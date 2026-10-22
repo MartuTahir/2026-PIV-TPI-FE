@@ -1,13 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import {
-  ActivatedRoute,
-  convertToParamMap,
-  provideRouter,
-  Router,
-  type NavigationExtras,
-  type Params,
-} from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { convertToParamMap, provideRouter, type Params } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -31,37 +23,39 @@ function course(
   } as CourseCohortItem;
 }
 
-/** The picker on `/ranking?<params>`; the stub router applies every navigation to the URL. */
+/**
+ * The picker on `/ranking?<params>`, played by the test as the page would: every `stateChange`
+ * is applied to the URL (back to page 1 when it says so) and handed back through `params`.
+ */
 function open(
   courses: CourseCohortItem[],
   params: Params = {},
   student = false,
-): { fixture: ComponentFixture<RankingCoursePickerComponent>; el: HTMLElement; url: () => Params } {
+): {
+  fixture: ComponentFixture<RankingCoursePickerComponent>;
+  el: HTMLElement;
+  url: () => Params;
+  opened: string[];
+} {
   let current: Params = { ...params };
-  const query = new BehaviorSubject(convertToParamMap(current));
+  const opened: string[] = [];
   TestBed.configureTestingModule({
     imports: [RankingCoursePickerComponent],
-    providers: [
-      provideRouter([]),
-      provideSpanishI18n(),
-      { provide: ActivatedRoute, useValue: { queryParamMap: query } },
-    ],
+    // Any path resolves: the card's routerLink navigates on a plain click, as it does in the app.
+    providers: [provideRouter([{ path: '**', children: [] }]), provideSpanishI18n()],
   });
-  vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(
-    (_commands: readonly unknown[], extras?: NavigationExtras) => {
-      if (extras?.queryParams) {
-        const next: Params = { ...current, ...extras.queryParams };
-        current = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null));
-        query.next(convertToParamMap(current));
-      }
-      return Promise.resolve(true);
-    },
-  );
   const fixture = TestBed.createComponent(RankingCoursePickerComponent);
   fixture.componentRef.setInput('courses', courses);
   fixture.componentRef.setInput('student', student);
+  fixture.componentRef.setInput('params', convertToParamMap(current));
+  fixture.componentInstance.stateChange.subscribe(({ changes, firstPage }) => {
+    const next: Params = { ...current, ...changes, ...(firstPage ? { page: null } : {}) };
+    current = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null));
+    fixture.componentRef.setInput('params', convertToParamMap(current));
+  });
+  fixture.componentInstance.opened.subscribe(id => opened.push(id));
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, url: () => current };
+  return { fixture, el: fixture.nativeElement as HTMLElement, url: () => current, opened };
 }
 
 const titles = (el: HTMLElement): string[] =>
@@ -204,11 +198,37 @@ describe('RankingCoursePickerComponent', () => {
   });
 
   it('makes the whole card the link to the ranking of the course', () => {
-    const { el } = open([course('a', 'Algoritmos', '2026-03-01')]);
+    const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
     const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
     expect(link.querySelector('.course-title')).not.toBeNull();
     expect(link.querySelector('.course-cta')?.textContent).toContain('Ver ranking');
+
+    // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    expect(opened).toEqual([]);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(opened).toEqual(['a']);
+  });
+
+  it('keeps what is typed while the URL catches up with an earlier search', () => {
+    vi.useFakeTimers();
+    const { fixture, el, url } = open([course('a', 'Algoritmos', '2026-03-01')]);
+    const input = el.querySelector<HTMLInputElement>('generic-search-field input')!;
+    const type = (value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    type('alg');
+    vi.advanceTimersByTime(300);
+    // The URL took 'alg', and the student kept typing before the field was synced from it.
+    type('algo');
+    fixture.detectChanges();
+
+    expect(url()).toEqual({ q: 'alg' });
+    expect(input.value).toBe('algo');
   });
 });

@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
 import {
   catchError,
   combineLatest,
@@ -49,10 +49,7 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
-import {
-  ExportService,
-  type CsvColumn,
-} from '../../../admin/slices/07-admin-dashboard-shell/services/export.service';
+import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -85,7 +82,10 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
-import { RankingCoursePickerComponent } from '../../ui/ranking-course-picker/ranking-course-picker.component';
+import {
+  RankingCoursePickerComponent,
+  type PickerStateChange,
+} from '../../ui/ranking-course-picker/ranking-course-picker.component';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
@@ -678,6 +678,21 @@ export class RankingPageComponent {
       ...this.groupOptions().map(g => ({ value: g.id, label: g.name })),
     ];
   });
+
+  /** Query params of the URL: the course picker keeps its search, filters and page there. */
+  protected readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: convertToParamMap({}),
+  });
+
+  /** Writes the picker's state in the URL in place (no history entry per key). */
+  protected onPickerChange({ changes, firstPage }: PickerStateChange): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: firstPage ? { ...changes, page: null } : changes,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
 
   /** Another course of the picker: its ranking, from the whole course (its groups are its own). */
   protected onCourseChange(courseId: string): void {

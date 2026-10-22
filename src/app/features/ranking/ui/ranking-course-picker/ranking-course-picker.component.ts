@@ -5,11 +5,12 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { convertToParamMap, RouterLink, type ParamMap } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import {
@@ -63,6 +64,15 @@ export interface PickerCourse {
   startTime: number;
 }
 
+/**
+ * A change of the picker's state for the page to write in the URL: the query params to set
+ * (null removes one), and whether the list goes back to the first page.
+ */
+export interface PickerStateChange {
+  changes: Record<string, string | null>;
+  firstPage: boolean;
+}
+
 /** One year of the page, with how many courses that year has in all the pages. */
 interface YearGroup {
   year: string;
@@ -76,6 +86,9 @@ interface YearGroup {
  * whole (the endpoint has no search), so search, year, order and page apply here; all of them
  * live in the URL (`?q=&year=&sort=&archived=1&view=&page=`), so going back from a ranking finds
  * the list as it was. Any change of filter, order or view goes back to the first page.
+ *
+ * Presentational: it reads that state from `params` and emits every change (`stateChange`) and
+ * the course picked (`opened`); the page owns the URL and the navigation.
  */
 @Component({
   selector: 'app-ranking-course-picker',
@@ -98,18 +111,25 @@ interface YearGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingCoursePickerComponent {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
   /** Courses of the user, as `/course/course-cohorts/me` lists them. */
   readonly courses = input.required<readonly CourseCohortItem[]>();
   /** A student only sees the active courses, so there is nothing archived to show. */
   readonly student = input(false);
+  /** Query params of the page's URL, where the picker's state lives. */
+  readonly params = input<ParamMap>(convertToParamMap({}));
 
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: convertToParamMap({}),
-  });
+  /** A filter, order, view or page change, for the page to write in the URL. */
+  readonly stateChange = output<PickerStateChange>();
+  /** The course picked: the page opens its ranking. */
+  readonly opened = output<string>();
+
+  /**
+   * Last query the search sent to the URL. When the URL comes back with it, the field is left as
+   * it is: the student may have kept typing meanwhile, and copying it back would erase that.
+   */
+  private sentQuery: string | null = null;
 
   protected readonly query = computed(() => this.params().get('q') ?? '');
   protected readonly year = computed(() => this.params().get('year') ?? '');
@@ -129,15 +149,23 @@ export class RankingCoursePickerComponent {
   protected readonly searchText = signal(untracked(() => this.query()));
 
   constructor() {
-    // Back from a ranking (or any URL change) puts its query in the field.
+    // Back from a ranking (or any URL change) puts its query in the field; the echo of what the
+    // search itself just sent does not.
     effect(() => {
       const query = this.query();
+      if (query === this.sentQuery) {
+        this.sentQuery = null;
+        return;
+      }
       if (untracked(() => this.searchText().trim()) !== query) this.searchText.set(query);
     });
     toObservable(this.searchText)
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(text => {
-        if (text.trim() !== this.query()) this.update({ q: text.trim() || null });
+        const query = text.trim();
+        if (query === this.query()) return;
+        this.sentQuery = query;
+        this.update({ q: query || null });
       });
   }
 
@@ -300,16 +328,11 @@ export class RankingCoursePickerComponent {
       return;
     }
     event.preventDefault();
-    void this.router.navigate(['/ranking', courseId]);
+    this.opened.emit(courseId);
   }
 
-  /** Writes the state in the URL in place (no history entry per key), back to page 1 by default. */
+  /** Asks the page to write the state in the URL, back to page 1 by default. */
   private update(changes: Record<string, string | null>, firstPage = true): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: firstPage ? { ...changes, page: null } : changes,
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    this.stateChange.emit({ changes, firstPage });
   }
 }

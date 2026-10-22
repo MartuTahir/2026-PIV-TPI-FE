@@ -25,7 +25,7 @@ import type {
   StudentRankingView,
 } from '../../data-access/ranking.models';
 import { anonymousAlias } from '../../domain/anonymous-alias';
-import { ExportService } from '../../../admin/slices/07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../core/services/export.service';
 import { exportFileName, RankingPageComponent } from './ranking-page.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 

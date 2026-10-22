@@ -140,6 +140,9 @@
       <app-ranking-course-picker
         [courses]="myCourses.value()?.content ?? []"
         [student]="isStudent()"
+        [params]="queryParams()"
+        (stateChange)="onPickerChange($event)"
+        (opened)="onCourseChange($event)"
       />
     }
   } @else if (loading()) {
