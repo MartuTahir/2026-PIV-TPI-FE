@@ -1,4 +1,4 @@
-import type { HelpTopic } from '../../core/ui/help-hint/help-topic.model';
+import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 
 /**
  * Contextual help topics for the community screens.
