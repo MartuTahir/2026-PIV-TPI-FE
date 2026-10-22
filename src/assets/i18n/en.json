@@ -15293,6 +15293,12 @@
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
       "chosenOne": "1 category chosen out of {{ max }}",
       "chosenMany": "{{ n }} categories chosen out of {{ max }}",
+      "searchLabel": "Search category",
+      "searchPlaceholder": "Search your categories…",
+      "searchClear": "Clear search",
+      "searchHint": "Type to search your {{ n }} categories.",
+      "moreHidden": "{{ n }} more: type to find them.",
+      "noMatch": "No category matches “{{ q }}”.",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
     },
@@ -15310,16 +15316,6 @@
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
-    },
-    "stats": {
-      "label": "Bank summary",
-      "total": "Questions",
-      "totalHint": "In this bank",
-      "uncategorized": "Uncategorized",
-      "uncategorizedFilter": "Show only those",
-      "categories": "Categories",
-      "categoriesHint": "To group your questions",
-      "uncategorizedAll": "Show all"
     },
     "view": {
       "label": "Bank view",

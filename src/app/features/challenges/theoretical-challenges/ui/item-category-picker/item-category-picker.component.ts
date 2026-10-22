@@ -1,22 +1,48 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
 
-import { GenericFilterChipOption, GenericFilterChips } from '@2026-p4-fe/ui';
+import { GenericFilterChipOption, GenericFilterChips, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
 
+/** Up to this many categories they are all shown; with more, they are found by searching. */
+export const SEARCH_FROM = 12;
+
+/** Matches of a search offered at once, so the list never pushes the form out of the window. */
+export const VISIBLE_MATCHES = 6;
+
+/** Lowercase and without accents, so «logica» finds «Lógica». */
+function normalize(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
 /**
- * HU110: picks the categories of one question among the professor's. Each category is a toggle
+ * HU110: picks the categories of one question among the professor's, who may have a hundred.
+ * Everything stays on the page, with no dropdown or modal: the chosen categories come first,
+ * followed by the first ones matching the search (all of them, when they are few). Each category is a toggle
  * button with its name as text, so the choice never depends on color; a live line says how many
  * are chosen. Once the question has the most categories it can hold, the rest are disabled.
  */
 @Component({
   selector: 'app-item-category-picker',
-  imports: [GenericFilterChips, TPipe],
+  imports: [GenericFilterChips, GenericSearchField, TPipe],
   template: `
     @if (categories().length === 0) {
       <p class="picker-empty">{{ 'theoryBankUi.categories.pickerEmpty' | t }}</p>
     } @else {
+      @if (searchable()) {
+        <generic-search-field
+          size="sm"
+          [label]="'theoryBankUi.categories.searchLabel' | t"
+          [placeholder]="'theoryBankUi.categories.searchPlaceholder' | t"
+          [clearLabel]="'theoryBankUi.categories.searchClear' | t"
+          [(value)]="query"
+        />
+      }
       <generic-filter-chips
         [multiple]="true"
         [label]="label()"
@@ -24,14 +50,28 @@ import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-ca
         [value]="chosenValues()"
         (valueChange)="onChange($event)"
       />
-      <p class="picker-count" aria-live="polite">
-        {{
-          (selected().length === 1
-            ? 'theoryBankUi.categories.chosenOne'
-            : 'theoryBankUi.categories.chosenMany'
-          ) | t: { n: selected().length, max: max }
-        }}
-      </p>
+      <!-- How to find more and how many are chosen share one line, to keep the form short. -->
+      <div class="picker-foot">
+        <p class="picker-count" aria-live="polite">
+          {{
+            (selected().length === 1
+              ? 'theoryBankUi.categories.chosenOne'
+              : 'theoryBankUi.categories.chosenMany'
+            ) | t: { n: selected().length, max: max }
+          }}
+        </p>
+        @if (searchable() && !query()) {
+          <p class="picker-hint">
+            {{ 'theoryBankUi.categories.searchHint' | t: { n: categories().length } }}
+          </p>
+        } @else if (hiddenCount() > 0) {
+          <p class="picker-hint">
+            {{ 'theoryBankUi.categories.moreHidden' | t: { n: hiddenCount() } }}
+          </p>
+        } @else if (query() && matches().length === 0) {
+          <p class="picker-hint">{{ 'theoryBankUi.categories.noMatch' | t: { q: query() } }}</p>
+        }
+      </div>
     }
   `,
   styles: [
@@ -42,7 +82,15 @@ import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-ca
         min-width: 0;
       }
 
+      .picker-foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-3);
+      }
+
       .picker-empty,
+      .picker-hint,
       .picker-count {
         margin: 0;
         color: var(--tpi-text-secondary);
@@ -65,18 +113,54 @@ export class ItemCategoryPickerComponent {
   /** Most categories a question can be in. */
   protected readonly max = MAX_CATEGORIES_PER_ITEM;
 
+  /** Too many categories to show them all: they are found by searching. */
+  protected readonly searchable = computed(() => this.categories().length > SEARCH_FROM);
+
+  /** What the professor typed to find a category. */
+  protected readonly query = signal('');
+
+  /** The categories not chosen yet that match the search, in the professor's order. */
+  protected readonly matches = computed((): readonly ItemCategory[] => {
+    const chosen = new Set(this.selected());
+    const query = normalize(this.query());
+    return this.categories().filter(
+      category => !chosen.has(category.id) && normalize(category.name).includes(query),
+    );
+  });
+
+  /** The categories offered to choose: all when they are few, else the first matches of the search. */
+  private readonly offered = computed((): readonly ItemCategory[] => {
+    if (!this.searchable()) {
+      return this.matches();
+    }
+    return this.query().trim() ? this.matches().slice(0, VISIBLE_MATCHES) : [];
+  });
+
+  /** Matching categories left out to keep the list short; typing more narrows them down. */
+  protected readonly hiddenCount = computed(() =>
+    this.query().trim() ? this.matches().length - this.offered().length : 0,
+  );
+
   /** The chosen ids as the chips read them. */
   protected readonly chosenValues = computed(() => this.selected().map(String));
 
-  /** One chip per category; past the limit only the chosen ones stay enabled, to take them out. */
+  /**
+   * The chosen categories first, then the offered ones. Past the limit only the chosen ones
+   * stay enabled, to take them out.
+   */
   protected readonly options = computed((): GenericFilterChipOption[] => {
     const chosen = new Set(this.selected());
     const full = chosen.size >= MAX_CATEGORIES_PER_ITEM;
-    return this.categories().map(category => ({
-      value: String(category.id),
-      label: category.name,
-      disabled: full && !chosen.has(category.id),
-    }));
+    const picked = this.categories().filter(category => chosen.has(category.id));
+    const offered = this.offered();
+    return [
+      ...picked.map(category => ({ value: String(category.id), label: category.name })),
+      ...offered.map(category => ({
+        value: String(category.id),
+        label: category.name,
+        disabled: full,
+      })),
+    ];
   });
 
   /**

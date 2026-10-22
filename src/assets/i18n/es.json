@@ -15293,6 +15293,12 @@
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
       "chosenOne": "1 categoría elegida de {{ max }} posibles",
       "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
+      "searchLabel": "Buscar categoría",
+      "searchPlaceholder": "Buscar entre tus categorías…",
+      "searchClear": "Borrar búsqueda",
+      "searchHint": "Escribí para buscar entre tus {{ n }} categorías.",
+      "moreHidden": "Hay {{ n }} más: escribí para encontrarlas.",
+      "noMatch": "Ninguna categoría coincide con «{{ q }}».",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
     },
@@ -15310,16 +15316,6 @@
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
-    },
-    "stats": {
-      "label": "Resumen del banco",
-      "total": "Preguntas",
-      "totalHint": "En este banco",
-      "uncategorized": "Sin categoría",
-      "uncategorizedFilter": "Ver solo esas",
-      "categories": "Categorías",
-      "categoriesHint": "Para agrupar tus preguntas",
-      "uncategorizedAll": "Ver todas"
     },
     "view": {
       "label": "Vista del banco",
