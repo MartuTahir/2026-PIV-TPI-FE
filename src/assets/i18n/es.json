@@ -6651,6 +6651,30 @@
           "title": "Importes estimados",
           "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
           "step2": "Por eso pueden diferir de lo que cobra el proveedor."
+        },
+        "monthSummary": {
+          "title": "Resumen del mes",
+          "step1": "Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
+          "step2": "El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.",
+          "step3": "No se cuentan los cursos con la IA desactivada."
+        },
+        "monthMetrics": {
+          "title": "Datos del mes",
+          "step1": "Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.",
+          "step2": "Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.",
+          "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso."
+        },
+        "ceilingUsage": {
+          "title": "Uso del techo mensual",
+          "step1": "El techo mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
+          "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.",
+          "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
+        },
+        "providersBalance": {
+          "title": "Saldo total de proveedores",
+          "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
+          "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
+          "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         }
       },
       "state": {
