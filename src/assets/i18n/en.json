@@ -4719,6 +4719,7 @@
           "publishGoal": "Publish goal",
           "saveDraft": "Save draft",
           "saveChanges": "Save changes",
+          "saveAndPublish": "Save and publish",
           "cancel": "Cancel",
           "validation": {
             "titleRequired": "Title is required.",
