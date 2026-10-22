@@ -947,20 +947,6 @@ export function registerCommunityMock(app) {
     });
   });
 
-  app.get('/api/course/course-cohorts/:cohortId', (req, res) => {
-    const { cohortId } = req.params;
-    res.json({
-      id: cohortId,
-      course_base_id: 'course-base-p4',
-      course_base_name: 'Programación IV',
-      status: 'ACTIVE',
-      start_date: '2026-03-01T00:00:00Z',
-      end_date: '2026-11-30T00:00:00Z',
-      is_active: true,
-      short_description: 'Comisión 2K6 - 2026',
-    });
-  });
-
   app.get('/api/course/course-cohorts/me', (req, res) => {
     res.json({
       content: [
@@ -989,6 +975,20 @@ export function registerCommunityMock(app) {
       size: 100,
       total_elements: 1,
       total_pages: 1,
+    });
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      id: cohortId,
+      course_base_id: 'course-base-p4',
+      course_base_name: 'Programación IV',
+      status: 'ACTIVE',
+      start_date: '2026-03-01T00:00:00Z',
+      end_date: '2026-11-30T00:00:00Z',
+      is_active: true,
+      short_description: 'Comisión 2K6 - 2026',
     });
   });
 
