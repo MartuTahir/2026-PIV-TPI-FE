@@ -60,11 +60,11 @@
 
 .hud-hearts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 0.25rem 0.35rem;
   max-width: 100%;
-  min-width: 0;
 }
 
 :host(.row) .hud-hearts {
@@ -76,14 +76,14 @@
   font-weight: 600;
   color: var(--tpi-text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
   text-align: center;
 }
 
 .gold-text {
   color: var(--tpi-warning);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .hud-inventory-btn {
