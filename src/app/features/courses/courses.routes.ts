@@ -465,6 +465,38 @@ export const COURSES_ROUTES: Routes = [
                 ],
               },
               {
+                path: 'challenges/:challengeId/rubric-overlay',
+                title: titleOf('courses.routes.calibrationOverlays.title'),
+                children: [
+                  {
+                    path: '',
+                    pathMatch: 'full',
+                    loadComponent: () =>
+                      import('../course-calibration/pages/challenge-rubric-overlays-page/challenge-rubric-overlays-page.component').then(
+                        m => m.ChallengeRubricOverlaysPageComponent,
+                      ),
+                    data: {
+                      title: 'courses.routes.calibrationOverlays.title',
+                      description: 'courses.routes.calibrationOverlays.description',
+                    },
+                  },
+                  {
+                    path: ':versionId',
+                    title: titleOf('courses.routes.calibrationOverlay.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [unsavedChangesGuard],
+                    loadComponent: () =>
+                      import('../course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component').then(
+                        m => m.ChallengeRubricOverlayEditorPageComponent,
+                      ),
+                    data: {
+                      title: 'courses.routes.calibrationOverlay.title',
+                      description: 'courses.routes.calibrationOverlay.description',
+                    },
+                  },
+                ],
+              },
+              {
                 path: 'shadow-runs',
                 title: titleOf('courses.routes.calibrationShadow.title'),
                 loadComponent: () =>
