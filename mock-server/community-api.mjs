@@ -1009,6 +1009,63 @@ export function registerCommunityMock(app) {
   });
 
   app.get('/api/course/enrollments/me', (req, res) => {
+    res.json([
+      {
+        enrollment_id: 'enr-1',
+        cohort_id: 'c-active',
+        course_base_name: 'Programación IV',
+        course_base_description: 'Comisión 2K6 - 2026',
+        cohort_status: 'ACTIVE',
+        start_date: '2026-03-01',
+        end_date: '2026-11-30',
+        enrollment_status: 'ENROLLED',
+        enrolled_datetime: '2026-03-01T00:00:00Z',
+      },
+    ]);
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId/participants', (req, res) => {
+    res.json({
+      content: [
+        {
+          id: 'part-1',
+          user_id: 'u-docente',
+          display_name: 'Prof. Carlos Sánchez',
+          email: 'profesor@utn.edu.ar',
+          role: 'PROFESSOR',
+          status: 'ACTIVE',
+        },
+      ],
+      page: 0,
+      size: 50,
+      total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
+  // Notifications & Chat mocks to silence proxy errors during local dev
+  app.get('/api/notifications/unread-count', (req, res) => {
+    res.json({ count: 0, unread_count: 0 });
+  });
+
+  app.get('/api/notifications/chat/channels', (req, res) => {
     res.json([]);
+  });
+
+  app.get('/api/notifications/chat/conversations', (req, res) => {
+    res.json([]);
+  });
+
+  app.get('/api/notifications/chat/unread', (req, res) => {
+    res.json({ count: 0, unread: 0 });
+  });
+
+  app.get('/api/notifications/stream', (req, res) => {
+    res.status(200).set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+    });
+    res.write(': keep-alive\n\n');
   });
 }
