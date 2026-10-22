@@ -155,6 +155,8 @@ export class AdminDashboardHomeComponent {
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
+  /** Administrative audit is available only on the platform, without organization context. */
+  readonly canReadPlatformAudit = this.permissions.can('readPlatformAccess');
   readonly canManageUsers = this.permissions.can('manageUsers');
   readonly canManageWhitelist = this.permissions.can('manageWhitelist');
 
@@ -204,7 +206,7 @@ export class AdminDashboardHomeComponent {
     ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
     : undefined;
 
-  private readonly audit = this.isAdmin
+  private readonly audit = this.canReadPlatformAudit
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
     : undefined;
 

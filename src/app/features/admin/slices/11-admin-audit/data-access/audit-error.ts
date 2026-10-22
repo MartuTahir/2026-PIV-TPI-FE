@@ -39,6 +39,12 @@ export function describeAuditError(error: unknown): AuditErrorView {
         detail: null,
         retryable: false,
       };
+    case 404:
+      return {
+        message: 'La auditoría no está disponible en este contexto.',
+        detail: null,
+        retryable: false,
+      };
     case 0:
     case 503:
       return {

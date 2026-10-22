@@ -122,6 +122,14 @@ describe('AdminDashboardHomeComponent', () => {
     fixture.detectChanges();
   }
 
+  it('does not request or link to platform audit from an organization admin dashboard', async () => {
+    create(['editGlobalConfig']);
+    http.expectNone(request => request.url.includes(AUDIT));
+    await settle();
+
+    expect(host().querySelector('.changes')).toBeNull();
+  });
+
   /** Lets the resources apply what they were answered and the effects ask for what comes next. */
   async function tick(): Promise<void> {
     await new Promise<void>(resolve => setTimeout(resolve));

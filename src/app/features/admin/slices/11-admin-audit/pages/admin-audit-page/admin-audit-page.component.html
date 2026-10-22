@@ -40,15 +40,16 @@
     </div>
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="danger" [title]="'No se pudo cargar la auditoría'">
-        <p>{{ error.message }}</p>
+      <app-error-state
+        [title]="'No se pudo cargar la auditoría'"
+        [description]="error.message"
+        [retryLabel]="error.retryable ? ('common.actions.retry' | t) : null"
+        (retry)="retry()"
+      >
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
         }
-        @if (error.retryable) {
-          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
-        }
-      </generic-callout>
+      </app-error-state>
     } @else {
       @if (exportNotice(); as notice) {
         <generic-callout tone="warning" [title]="'Exportación parcial'">

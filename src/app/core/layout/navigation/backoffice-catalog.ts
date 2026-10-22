@@ -207,7 +207,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'audit',
         labelKey: `${NAV}.audit`,
         route: '/admin/audit',
-        capability: 'editGlobalConfig',
+        capability: 'readPlatformAccess',
       },
     ],
   },

@@ -75,6 +75,15 @@ export const PLATFORM_ROUTES: Routes = [
             data: { scope: 'platform' },
           },
           {
+            path: 'audit',
+            title: () => inject(I18nPort).t('admin.backoffice.sections.audit'),
+            canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
+            loadComponent: () =>
+              import('../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
+                m => m.AdminAuditPageComponent,
+              ),
+          },
+          {
             path: '',
             pathMatch: 'full',
             title: () => inject(I18nPort).t('organization.platform.title'),

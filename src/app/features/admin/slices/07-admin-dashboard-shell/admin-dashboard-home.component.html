@@ -107,40 +107,42 @@
           }
         </section>
 
-        <section class="changes" aria-labelledby="changes-title">
-          <div class="panel-head">
-            <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-            <a class="panel-link" routerLink="/admin/audit">
-              {{ 'admin.backoffice.home.changes.link' | t }}
-            </a>
-          </div>
-          @switch (changesState()) {
-            @case ('loading') {
-              <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-            }
-            @case ('error') {
-              <ng-container
-                *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
-              />
-            }
-            @default {
-              @if (recentChanges().length === 0) {
-                <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
-              } @else {
-                <ul class="feed">
-                  @for (entry of recentChanges(); track entry.eventId) {
-                    <li>
-                      <time [attr.datetime]="entry.occurredAt">
-                        {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
-                      </time>
-                      <span>{{ entry.label }}</span>
-                    </li>
-                  }
-                </ul>
+        @if (canReadPlatformAudit) {
+          <section class="changes" aria-labelledby="changes-title">
+            <div class="panel-head">
+              <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+              <a class="panel-link" routerLink="/platform/audit">
+                {{ 'admin.backoffice.home.changes.link' | t }}
+              </a>
+            </div>
+            @switch (changesState()) {
+              @case ('loading') {
+                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+              }
+              @case ('error') {
+                <ng-container
+                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+                />
+              }
+              @default {
+                @if (recentChanges().length === 0) {
+                  <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+                } @else {
+                  <ul class="feed">
+                    @for (entry of recentChanges(); track entry.eventId) {
+                      <li>
+                        <time [attr.datetime]="entry.occurredAt">
+                          {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
+                        </time>
+                        <span>{{ entry.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
               }
             }
-          }
-        </section>
+          </section>
+        }
       </generic-card>
 
       <div class="stack">

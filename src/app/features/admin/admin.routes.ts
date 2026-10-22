@@ -68,10 +68,10 @@ export const ADMIN_ROUTES: Routes = [
             m => m.SystemSettingsPageComponent,
           ),
       },
-      // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
+      // Global administrative audit is platform-only, as GET /backoffice/audit.
       {
         path: 'audit',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('readPlatformAccess')],
         loadComponent: () =>
           import('./slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
             m => m.AdminAuditPageComponent,

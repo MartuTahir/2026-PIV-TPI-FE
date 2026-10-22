@@ -7,6 +7,7 @@ import {
   navigationForRole,
   NavItem,
   primaryRole,
+  platformNavigation,
 } from './navigation';
 
 describe('shell navigation', () => {
@@ -82,6 +83,14 @@ describe('shell navigation', () => {
 
     expect(admin.primary.map(item => item.path)).toEqual(['/dashboard', '/courses']);
     expect(admin.secondary).toEqual([]);
+  });
+
+  it('offers platform audit only with platform access capability', () => {
+    const withoutAccess = platformNavigation(() => false);
+    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+
+    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/audit');
+    expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
   });
 
   it('keeps every route of a role reachable only once', () => {

@@ -12,17 +12,12 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericPagination,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericCallout, GenericPagination, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
@@ -74,9 +69,9 @@ export function auditExportFileName(today: Date = new Date()): string {
     AnnouncePaginationDirective,
     GenericSkeleton,
     GenericCallout,
-    GenericButton,
     GenericPagination,
     GenericTitle,
+    ErrorStateComponent,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,

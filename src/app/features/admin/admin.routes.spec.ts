@@ -248,7 +248,6 @@ describe('ADMIN_ROUTES', () => {
     const ADMIN_ONLY_PATHS: readonly string[] = [
       'parameters',
       'parameters/:key/history',
-      'audit',
       'llm/providers',
       'llm/models',
       'llm/golden-set/cases',
@@ -280,6 +279,7 @@ describe('ADMIN_ROUTES', () => {
               roles: (): Role[] => roles,
               isAdmin: (): boolean => roles.includes('ADMIN'),
               hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
+              organizationId: (): string => 'org-tup',
             },
           },
         ],
@@ -309,6 +309,17 @@ describe('ADMIN_ROUTES', () => {
 
       it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
         signIn(['GESTOR']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
+    for (const path of ['audit']) {
+      it(`sends an organization ADMIN away from platform-only audit route "${path}"`, () => {
+        signIn(['ADMIN']);
 
         const [result] = runCanMatch(path);
 

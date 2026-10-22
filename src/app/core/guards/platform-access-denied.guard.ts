@@ -12,7 +12,11 @@ function destinationCapability(path: string): Capability | null {
   if (path === '/platform' || /^\/platform\/organizations\/[^/]+$/.test(path)) {
     return 'readPlatformOrganizations';
   }
-  if (/^\/platform\/accounts\/[^/]+\/access$/.test(path) || path === '/platform/permissions') {
+  if (
+    /^\/platform\/accounts\/[^/]+\/access$/.test(path) ||
+    path === '/platform/permissions' ||
+    path === '/platform/audit'
+  ) {
     return 'readPlatformAccess';
   }
   if (path === '/platform/accounts') return 'readPlatformAccounts';
