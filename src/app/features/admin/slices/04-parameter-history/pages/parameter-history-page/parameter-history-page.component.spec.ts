@@ -183,6 +183,28 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelectorAll('.after').length).toBe(1);
   });
 
+  it('should mark the first version as the initial value also when its value is a list', async () => {
+    // GIVEN a parameter whose value is a list (like PAR-26), which the list cannot compare
+    await createFixture({
+      value: [
+        {
+          ...entry,
+          version: 2,
+          value: ['frc.utn.edu.ar', 'utn.edu.ar'],
+          previousValue: ['frc.utn.edu.ar'],
+        },
+        { ...entry, version: 1, value: ['frc.utn.edu.ar'], previousValue: null },
+      ],
+    });
+
+    // WHEN
+    const items = Array.from(element().querySelectorAll('ol.version-list > li'));
+
+    // THEN only the first version is the initial value, as the help says
+    expect(items[1].textContent).toContain('Valor inicial');
+    expect(items[0].textContent).not.toContain('Valor inicial');
+  });
+
   it('should show the backend message and reload on retry', async () => {
     await createFixture({
       error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),

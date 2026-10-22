@@ -58,6 +58,12 @@
             </span>
           }
         } @else {
+          <!-- A value that cannot be compared (a list) is shown whole; the first one is still the initial value. -->
+          @if (item.initial) {
+            <span class="changes-title">
+              {{ 'admin.backoffice.parameters.history.initialValue' | t }}
+            </span>
+          }
           <app-parameter-value [value]="item.entry.value" [parameterKey]="parameterKey()" />
         }
       </div>
