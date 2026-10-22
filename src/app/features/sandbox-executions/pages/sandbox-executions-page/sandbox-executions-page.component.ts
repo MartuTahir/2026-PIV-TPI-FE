@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, map, of, switchMap, throwError } from 'rxjs';
 
@@ -47,6 +48,7 @@ import {
   SandboxExecutionFailure,
   SandboxExecutionsPort,
 } from '../../data-access/sandbox-executions.port';
+import { isPastMotorWindow } from '../../domain/execution-view';
 import { ExecutionFiltersComponent } from '../../ui/execution-filters/execution-filters.component';
 import {
   ExecutionSummaryComponent,
@@ -92,6 +94,7 @@ const CHALLENGE_QUERY = { type: 'PRACTICAL', size: 100 } as const;
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './sandbox-executions-page.component.html',
@@ -224,6 +227,11 @@ export class SandboxExecutionsPageComponent {
   // ── Grade again ──────────────────────────────────────────────────────────
   protected readonly confirmOpen = signal(false);
   protected readonly pending = signal<SandboxExecution | null>(null);
+  /** The Motor has probably closed the correction that is about to be graded again. */
+  protected readonly pendingPastMotorWindow = computed(() => {
+    const execution = this.pending();
+    return execution !== null && isPastMotorWindow(execution.queuedAt);
+  });
   /** Execution being graded again; while it is set, no other confirmation opens. */
   protected readonly regradingId = signal<string | null>(null);
 

@@ -168,6 +168,24 @@ describe('ExecutionTableComponent', () => {
     expect(button?.textContent).toContain('Corrigiendo…');
   });
 
+  it('warns, next to the action, that the Motor may have closed an old correction', () => {
+    render([FAILED]);
+
+    expect(rowOf('attempt-03').textContent).toContain('Pasó más de una hora');
+  });
+
+  it('does not warn about a recent correction', () => {
+    render([execution({ ...FAILED, queuedAt: new Date().toISOString(), finishedAt: null })]);
+
+    expect(rowOf('attempt-03').textContent).not.toContain('Pasó más de una hora');
+  });
+
+  it('does not warn on a row that has no regrade action', () => {
+    render([COMPLETED]);
+
+    expect(element.textContent).not.toContain('Pasó más de una hora');
+  });
+
   it('lets the wide table scroll inside a focusable, named region', () => {
     render([COMPLETED]);
 

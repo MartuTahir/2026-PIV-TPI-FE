@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { SANDBOX_EXECUTION_STATUSES } from '../../../core/models/sandbox-execution.model';
-import { causeKey, durationSeconds, statusFamily } from './execution-view';
+import {
+  MOTOR_WINDOW_MINUTES,
+  causeKey,
+  durationSeconds,
+  isPastMotorWindow,
+  statusFamily,
+} from './execution-view';
 
 describe('statusFamily', () => {
   it('maps every technical status to a family of the shared status map', () => {
@@ -55,5 +61,26 @@ describe('causeKey', () => {
 
   it('has no cause when there is no error', () => {
     expect(causeKey(null)).toBeNull();
+  });
+});
+
+describe('isPastMotorWindow', () => {
+  const now = Date.parse('2026-10-22T12:00:00Z');
+
+  it('waits one hour, the time the Motor waits for a correction', () => {
+    expect(MOTOR_WINDOW_MINUTES).toBe(60);
+  });
+
+  it('is false while the correction is inside the window', () => {
+    expect(isPastMotorWindow('2026-10-22T11:30:00Z', now)).toBe(false);
+  });
+
+  it('is false exactly at the limit and true one second later', () => {
+    expect(isPastMotorWindow('2026-10-22T11:00:00Z', now)).toBe(false);
+    expect(isPastMotorWindow('2026-10-22T10:59:59Z', now)).toBe(true);
+  });
+
+  it('is false with a date that cannot be read, so nothing is announced by mistake', () => {
+    expect(isPastMotorWindow('ayer', now)).toBe(false);
   });
 });

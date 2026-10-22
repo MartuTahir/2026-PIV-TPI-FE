@@ -18402,6 +18402,7 @@
   },
   "sandboxExecutions": {
     "title": "Sandbox executions",
+    "attemptsLink": "See the attempts of this challenge",
     "subtitle": "Review how the submissions of a challenge were graded and grade again the ones that failed because of a system error.",
     "simulated": {
       "title": "Sample data",
@@ -18475,6 +18476,8 @@
       "actionLabel": "Grade again the execution of attempt {{ attempt }}",
       "confirmTitle": "Grade this submission again?",
       "confirmMessage": "We will run the grading of attempt {{ attempt }} again. It does not use one of the student’s attempts and the execution goes back to the queue.",
+      "confirmMessageStale": "We will run the grading of attempt {{ attempt }} again. More than an hour has passed since the submission: the Motor has probably closed this correction already, so the student’s grade may not change. It does not use one of the student’s attempts.",
+      "staleHint": "More than an hour has passed: the student’s grade may not change.",
       "confirmLabel": "Grade again",
       "cancelLabel": "Cancel",
       "success": "The execution of attempt {{ attempt }} is back in the queue. We refreshed the table.",

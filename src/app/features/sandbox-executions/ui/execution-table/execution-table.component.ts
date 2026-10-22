@@ -14,7 +14,12 @@ import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SandboxExecution } from '../../../../core/models/sandbox-execution.model';
 import { statusView } from '../../../../core/ui/status/status-tone';
-import { causeKey, durationSeconds, statusFamily } from '../../domain/execution-view';
+import {
+  causeKey,
+  durationSeconds,
+  isPastMotorWindow,
+  statusFamily,
+} from '../../domain/execution-view';
 
 /** A teacher asked to grade an execution again; `trigger` is where the focus returns afterwards. */
 export interface RegradeRequest {
@@ -97,6 +102,11 @@ export class ExecutionTableComponent {
   /** Only a system error that the Sandbox says it can run again. */
   protected canRegrade(execution: SandboxExecution): boolean {
     return execution.status === 'INTERNAL_ERROR' && execution.regradable;
+  }
+
+  /** The Motor has probably closed the correction: a regrade would not change the student's grade. */
+  protected pastMotorWindow(execution: SandboxExecution): boolean {
+    return isPastMotorWindow(execution.queuedAt);
   }
 
   protected causeKeyOf(execution: SandboxExecution): string | null {

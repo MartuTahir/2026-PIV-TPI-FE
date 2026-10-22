@@ -18402,6 +18402,7 @@
   },
   "sandboxExecutions": {
     "title": "Ejecuciones del Sandbox",
+    "attemptsLink": "Ver los intentos de este desafío",
     "subtitle": "Revisá cómo se corrigieron las entregas de un desafío y volvé a corregir las que fallaron por un error del sistema.",
     "simulated": {
       "title": "Datos de ejemplo",
@@ -18475,6 +18476,8 @@
       "actionLabel": "Volver a corregir la ejecución del intento {{ attempt }}",
       "confirmTitle": "¿Volver a corregir esta entrega?",
       "confirmMessage": "Vamos a correr de nuevo la corrección del intento {{ attempt }}. No consume un intento del alumno y la ejecución vuelve a la cola.",
+      "confirmMessageStale": "Vamos a correr de nuevo la corrección del intento {{ attempt }}. Pasó más de una hora desde la entrega: el Motor probablemente ya cerró esta corrección y la nota del alumno puede no cambiar. No consume un intento del alumno.",
+      "staleHint": "Pasó más de una hora: puede no cambiar la nota del alumno.",
       "confirmLabel": "Volver a corregir",
       "cancelLabel": "Cancelar",
       "success": "La ejecución del intento {{ attempt }} volvió a la cola. Actualizamos la tabla.",

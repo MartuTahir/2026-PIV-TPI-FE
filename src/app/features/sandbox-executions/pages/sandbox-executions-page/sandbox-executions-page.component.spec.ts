@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,6 +93,7 @@ describe('SandboxExecutionsPageComponent', () => {
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         InMemorySandboxExecutionsAdapter,
         { provide: IN_MEMORY_LATENCY_MS, useValue: 0 },
@@ -381,6 +383,16 @@ describe('SandboxExecutionsPageComponent', () => {
       expect(dialog()?.textContent).toContain('¿Volver a corregir esta entrega?');
       expect(dialog()?.textContent).toContain('No consume un intento del alumno');
       expect(regrade).not.toHaveBeenCalled();
+    });
+
+    it('tells the teacher in the confirmation that an old correction may not change the grade', async () => {
+      await open();
+      await pickChallenge();
+
+      await openConfirmation();
+
+      expect(dialog()?.textContent).toContain('Pasó más de una hora');
+      expect(dialog()?.textContent).toContain('No consume un intento del alumno');
     });
 
     it('sends the regrade with an idempotency key, announces it and refreshes the table', async () => {

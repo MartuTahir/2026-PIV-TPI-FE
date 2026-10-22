@@ -68,6 +68,9 @@
             (running ? 'sandboxExecutions.regrade.running' : 'sandboxExecutions.regrade.action') | t
           }}
         </generic-button>
+        @if (pastMotorWindow(execution)) {
+          <span class="stale-hint">{{ 'sandboxExecutions.regrade.staleHint' | t }}</span>
+        }
       }
     </ng-template>
   </generic-table>

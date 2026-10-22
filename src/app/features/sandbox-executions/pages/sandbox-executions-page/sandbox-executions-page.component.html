@@ -53,6 +53,14 @@
       {{ 'sandboxExecutions.results.title' | t }}
     </generic-title>
 
+    @if (challengeId() !== '') {
+      <p class="attempts-link">
+        <a [routerLink]="['/challenges', challengeId(), 'attempts']">
+          {{ 'sandboxExecutions.attemptsLink' | t }}
+        </a>
+      </p>
+    }
+
     <p class="tpi-sr-only" role="status">
       @if (listState() === 'loading') {
         {{ 'sandboxExecutions.states.loading' | t }}
@@ -134,7 +142,10 @@
     [(open)]="confirmOpen"
     [title]="'sandboxExecutions.regrade.confirmTitle' | t"
     [message]="
-      'sandboxExecutions.regrade.confirmMessage' | t: { attempt: pending()?.attemptId ?? '' }
+      (pendingPastMotorWindow()
+        ? 'sandboxExecutions.regrade.confirmMessageStale'
+        : 'sandboxExecutions.regrade.confirmMessage'
+      ) | t: { attempt: pending()?.attemptId ?? '' }
     "
     [confirmLabel]="'sandboxExecutions.regrade.confirmLabel' | t"
     [cancelLabel]="'sandboxExecutions.regrade.cancelLabel' | t"

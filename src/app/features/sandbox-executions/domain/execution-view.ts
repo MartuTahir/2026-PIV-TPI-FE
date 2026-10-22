@@ -52,3 +52,21 @@ export function causeKey(cause: string | null): string | null {
   if (cause === null) return null;
   return `sandboxExecutions.causes.${KNOWN_CAUSES.has(cause) ? cause : 'unknown'}`;
 }
+
+/**
+ * Minutes after which the Motor (tpi-practical-challenge) stops waiting for a correction: the default
+ * `max-age` of its sweeper. Past it the correction is closed as an error, and a later regrade of the
+ * Sandbox no longer reaches the grade of the student (tpi-practical-challenge#253).
+ */
+export const MOTOR_WINDOW_MINUTES = 60;
+
+/**
+ * @param queuedAt ISO-8601 instant the execution entered the queue
+ * @param now instant to compare with, in milliseconds since the epoch
+ * @returns whether the Motor has probably stopped waiting for this correction; `false` with an
+ *   unreadable date
+ */
+export function isPastMotorWindow(queuedAt: string, now: number = Date.now()): boolean {
+  const start = Date.parse(queuedAt);
+  return !Number.isNaN(start) && now - start > MOTOR_WINDOW_MINUTES * 60_000;
+}
