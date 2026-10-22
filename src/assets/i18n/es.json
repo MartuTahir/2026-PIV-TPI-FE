@@ -6419,6 +6419,19 @@
           "title": "Error al guardar",
           "body": "No se pudo guardar el archivo en el navegador."
         }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "KPIs de satisfacción",
+          "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
+          "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
+          "step3": "Un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+        },
+        "starDistribution": {
+          "title": "Distribución por estrellas",
+          "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
+        }
       }
     },
     "courseCatalog": {
