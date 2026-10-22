@@ -56,10 +56,12 @@
       }
       @if (!isCourse()) {
         <app-chat-moderation-card
-          [status]="chatModerationStatus()"
-          [loading]="chatModeration.isLoading()"
-          [failed]="!!chatModeration.error()"
-          (retry)="chatModeration.reload()"
+          [loading]="chatModerationChain.isLoading()"
+          [choices]="choices()"
+          [fullProviders]="fullProviders()"
+          [saved]="chatModerationSaved()"
+          [busy]="chatModerationBusy()"
+          (saveRequested)="saveChatModeration($event)"
         />
       }
     </div>

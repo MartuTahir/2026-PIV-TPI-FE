@@ -1,75 +1,131 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
-  ChatModerationProvider,
-  ChatModerationStatus,
+  FunctionDraft,
+  MAX_CHAT_MODERATION_BACKUPS,
+  ModelChoice,
+  sameDraft,
 } from '../../data-access/function-models.models';
 
-type BadgeTone = 'success' | 'gold' | 'danger' | 'neutral';
-
 /**
- * "Moderador del chat": read-only card of Modelos por función. The chat moderation models are not
- * assigned from the UI (llm-service routes them from its configuration), so it only shows the
- * providers in order, the model each one uses, who decides and how its breaker is.
+ * "Moderador del chat": the classifier that reviews the chat between people. The admin picks the
+ * principal, which decides, and at most one backup, which answers when the principal fails (only
+ * moderation classifiers, of different kinds: the back answers 422 otherwise). Without an
+ * assignment the llm-service configuration rules, as before.
  */
 @Component({
   selector: 'app-chat-moderation-card',
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSkeleton, TPipe],
+  imports: [GenericButton, GenericCallout, GenericCard, GenericSelect, GenericSkeleton, TPipe],
   templateUrl: './chat-moderation-card.component.html',
   styleUrl: './chat-moderation-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatModerationCardComponent {
-  readonly status = input<ChatModerationStatus | null>(null);
+  private readonly i18n = inject(I18nPort);
+
+  /** The assignment is still loading. */
   readonly loading = input(false);
-  readonly failed = input(false);
-  /** "Reintentar" after the providers failed to load. */
-  readonly retry = output<void>();
+  /** Every model of the platform; the card keeps the moderation classifiers. */
+  readonly choices = input<readonly ModelChoice[]>([]);
+  /** Providers that already hold 3 registered models: their unregistered models are disabled. */
+  readonly fullProviders = input<readonly string[]>([]);
+  /** What is assigned today: the principal and, at most, one backup. */
+  readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
+  readonly busy = input(false);
+  readonly saveRequested = output<FunctionDraft>();
 
-  readonly providers = computed<readonly ChatModerationProvider[]>(
-    () => this.status()?.providers ?? [],
+  /** `saved` by value: a new object with the same models must not reset the draft. */
+  private readonly savedValue = computed(() => this.saved(), { equal: sameDraft });
+  readonly draft = linkedSignal<FunctionDraft>(() => this.savedValue());
+  readonly principal = computed(() => this.draft().principal);
+  readonly backup = computed(() => this.draft().backups[0] ?? null);
+  /** Whether an assignment is saved; without one the llm-service configuration rules. */
+  readonly assigned = computed(() => !!this.savedValue().principal);
+  readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
+  readonly sameModel = computed(() => !!this.principal() && this.principal() === this.backup());
+  readonly canSave = computed(() => !this.busy() && !!this.principal() && !this.sameModel());
+
+  private readonly classifiers = computed(() =>
+    this.choices().filter(choice => choice.kind === 'moderation'),
   );
+  readonly hasClassifiers = computed(() => this.classifiers().length > 0);
+  readonly principalOptions = computed(() => this.optionsFor(this.principal()));
+  readonly backupOptions = computed(() => this.optionsFor(this.backup()));
 
-  /** Null until the service reports its routing mode: the card never assumes one. */
-  readonly modeKey = computed(() => {
-    const mode = this.status()?.routingMode;
-    return mode ? `admin.llm.chatModeration.mode.${mode}` : null;
-  });
+  /** @param ref picked model, or empty */
+  pickPrincipal(ref: string): void {
+    this.draft.update(draft => ({ ...draft, principal: ref || null }));
+  }
 
-  /**
-   * @param provider a provider
-   * @returns the badge tone of its breaker; an unregistered one is neutral
-   */
-  breakerTone(provider: ChatModerationProvider): BadgeTone {
-    if (!provider.registered) {
-      return 'neutral';
-    }
-    switch (provider.breaker) {
-      case 'OPEN':
-        return 'danger';
-      case 'HALF_OPEN':
-        return 'gold';
-      default:
-        return 'success';
+  /** @param ref picked model, or empty to go without a backup */
+  pickBackup(ref: string): void {
+    this.draft.update(draft => ({ ...draft, backups: ref ? [ref] : [] }));
+  }
+
+  discard(): void {
+    this.draft.set(this.savedValue());
+  }
+
+  save(): void {
+    if (this.canSave()) {
+      this.saveRequested.emit({
+        principal: this.principal(),
+        backups: this.draft().backups.slice(0, MAX_CHAT_MODERATION_BACKUPS),
+      });
     }
   }
 
   /**
-   * @param provider a provider
-   * @returns the i18n key of its state
+   * The classifiers recommended for the chat moderation go first, with a badge. The picked row
+   * already carries the listbox check, so it gets no badge: it would sit out of line.
+   *
+   * @param picked what the selector has now
+   * @returns the options of one selector
    */
-  stateKey(provider: ChatModerationProvider): string {
-    return provider.registered
-      ? `admin.llm.chatModeration.breaker.${provider.breaker}`
-      : 'admin.llm.chatModeration.notRegistered';
+  private optionsFor(picked: string | null): GenericSelectOption[] {
+    const full = new Set(this.fullProviders());
+    const recommended = this.i18n.t('admin.llm.functions.recommended');
+    const fits = (choice: ModelChoice): boolean =>
+      choice.recommendedFor.includes('SOCIAL_MODERATION');
+    return [...this.classifiers()]
+      .sort((a, b) => Number(fits(b)) - Number(fits(a)))
+      .map(choice => {
+        const blocked = choice.deploymentId === null && full.has(choice.credentialId);
+        return {
+          value: choice.ref,
+          label:
+            `${choice.providerName} · ${choice.modelId}` +
+            (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
+          disabled: blocked,
+          // A text badge with its own accessible name, not only a color or the star.
+          ...(fits(choice) && choice.ref !== picked
+            ? {
+                badge: {
+                  label: `☆ ${recommended}`,
+                  tone: 'primary' as const,
+                  ariaLabel: recommended,
+                },
+              }
+            : {}),
+        };
+      });
   }
 }

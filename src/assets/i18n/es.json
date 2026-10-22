@@ -7788,25 +7788,20 @@
       },
       "chatModeration": {
         "name": "Moderador del chat",
-        "readOnly": "Solo lectura",
-        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
-        "loading": "Cargando los proveedores de moderación",
-        "loadError": "No se pudieron cargar los proveedores de moderación",
-        "empty": "No hay proveedores de moderación configurados.",
-        "mode": {
-          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
-          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        "description": "Revisa los mensajes del chat entre personas. Elegí qué clasificador decide y cuál responde si ese falla.",
+        "principal": "Principal (decide)",
+        "backup": "Respaldo (opcional)",
+        "noBackup": "Sin respaldo",
+        "sameModel": "El principal y el respaldo tienen que ser modelos distintos.",
+        "noClassifiersTitle": "Sin clasificadores para elegir",
+        "noClassifiers": "Cargá una key de Groq u OpenAI y probá la conexión: ofrecen los clasificadores de moderación.",
+        "save": "Guardar moderador",
+        "toast": {
+          "saved": "Moderador del chat guardado",
+          "savedBody": "Rige desde la próxima revisión; cada instancia lo toma en menos de 30 segundos."
         },
-        "deciding": "Decide",
-        "fallback": "Respaldo",
-        "notRegistered": "Sin clave",
-        "breaker": {
-          "CLOSED": "Disponible",
-          "HALF_OPEN": "Recuperándose",
-          "OPEN": "Cortado"
-        },
-        "timeout": "Límite de {{ ms }} ms",
-        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+        "loading": "Cargando el moderador del chat",
+        "hint": "Sin una asignación, rige la configuración de llm-service."
       },
       "functions": {
         "title": "Modelos por función",

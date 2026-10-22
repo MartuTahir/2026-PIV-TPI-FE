@@ -6,6 +6,12 @@ import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
 export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
 
+/**
+ * What llm-service can recommend a model for: the card functions and the chat moderation, which is
+ * assigned from its own card (`social_moderation`).
+ */
+export type RecommendedFor = LlmFunction | 'SOCIAL_MODERATION';
+
 /** A function card: its key and which model kind it accepts. Names and texts come from i18n. */
 export interface FunctionSpec {
   readonly key: LlmFunction;
@@ -61,7 +67,7 @@ export interface ModelChoice {
   readonly deploymentId: string | null;
   readonly origin: 'platform' | 'course';
   /** Functions llm-service suggests this model for; only a visual hint. */
-  readonly recommendedFor: readonly LlmFunction[];
+  readonly recommendedFor: readonly RecommendedFor[];
 }
 
 /** What a function card is editing: the principal and, for the Tutor, its backups. */
@@ -88,18 +94,19 @@ interface Discovered {
   readonly recommendedFor?: readonly string[];
 }
 
-const FUNCTION_CODES: Readonly<Record<string, LlmFunction>> = {
+const FUNCTION_CODES: Readonly<Record<string, RecommendedFor>> = {
   tutor: 'TUTOR',
   evaluator: 'EVALUATOR',
   generator: 'GENERATOR',
   moderator: 'MODERATOR',
+  social_moderation: 'SOCIAL_MODERATION',
 };
 
 /**
  * @param values `recommended_for` as llm-service sends it (`tutor`, `evaluator`...)
  * @returns the functions it names; unknown values are ignored, a missing field gives none
  */
-export function recommendedFunctions(values?: readonly string[]): LlmFunction[] {
+export function recommendedFunctions(values?: readonly string[]): RecommendedFor[] {
   return (values ?? []).flatMap(value => (FUNCTION_CODES[value] ? [FUNCTION_CODES[value]] : []));
 }
 
@@ -112,8 +119,8 @@ export function recommendedFunctions(values?: readonly string[]): LlmFunction[] 
  */
 function recommendationsOf(
   discovered: Readonly<Record<string, readonly Discovered[]>>,
-): Map<string, LlmFunction[]> {
-  const byModel = new Map<string, LlmFunction[]>();
+): Map<string, RecommendedFor[]> {
+  const byModel = new Map<string, RecommendedFor[]>();
   for (const model of Object.values(discovered).flat()) {
     const functions = recommendedFunctions(model.recommendedFor);
     if (functions.length) {
@@ -225,6 +232,12 @@ export interface TutorChain {
   readonly backups: readonly BackupEntry[];
 }
 
+/** `GET /llm/model-assignments/social_moderation/candidates`: the same chain as the Tutor's. */
+export type ChatModerationChain = TutorChain;
+
+/** The chat moderation takes a principal that decides and at most one backup (OpenAPI 4.6.0). */
+export const MAX_CHAT_MODERATION_BACKUPS = 1;
+
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string;
@@ -277,27 +290,6 @@ export interface PersonalKeyActivation {
   /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
   readonly lastFailureAt?: string | null;
   readonly updatedAt: string;
-}
-
-/** A chat moderation provider (`GET /llm/admin/moderation/providers`). */
-export interface ChatModerationProvider {
-  readonly provider: string;
-  /** Null when it is not registered (no key). */
-  readonly model: string | null;
-  /** Place in the routing order (1 is the first); null when it is not in the order. */
-  readonly position: number | null;
-  /** Answers in normal operation: the first one with PRIORITY, every one with ROUND_ROBIN. */
-  readonly deciding: boolean;
-  readonly registered: boolean;
-  readonly breaker: 'CLOSED' | 'HALF_OPEN' | 'OPEN';
-  /** Null when it uses the general timeout. */
-  readonly timeoutMs: number | null;
-}
-
-/** How the chat moderation picks a provider; its models are not assigned from the UI. */
-export interface ChatModerationStatus {
-  readonly routingMode: 'PRIORITY' | 'ROUND_ROBIN';
-  readonly providers: readonly ChatModerationProvider[];
 }
 
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */

@@ -112,7 +112,7 @@ export class PersonalKeysPanelComponent {
   /** Chat models of my keys, registered or only offered by the provider. */
   readonly choices = computed<ModelChoice[]>(() =>
     choicesOf(this.cards.value(), this.discovered(), 'course').filter(
-      choice => choice.kind !== 'embedding',
+      choice => choice.kind !== 'embedding' && choice.kind !== 'moderation',
     ),
   );
   readonly options = computed<GenericSelectOption[]>(() =>

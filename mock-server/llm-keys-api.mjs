@@ -61,12 +61,17 @@ const GPT_OSS = [
   ['openai/gpt-oss-20b', 'chat', ['moderator']],
   ['qwen/qwen3.8-27b', 'chat', ['evaluator']],
 ];
+// The chat moderation classifiers (OpenAPI 4.6.0): the safeguard of Groq is the recommended
+// principal and omni-moderation of OpenAI the recommended backup.
+const SAFEGUARD = ['openai/gpt-oss-safeguard-20b', 'moderation', ['social_moderation']];
+const OMNI = ['omni-moderation-latest', 'moderation', ['social_moderation']];
 const CATALOG = {
-  'api.groq.com': GPT_OSS,
+  'api.groq.com': [...GPT_OSS, SAFEGUARD],
   'api.openai.com': [
     ['gpt-4.1', 'chat'],
     ['gpt-4.1-mini', 'chat'],
     ['text-embedding-3-small', 'embedding'],
+    OMNI,
   ],
   'openrouter.ai': GPT_OSS,
   anthropic: [
@@ -545,6 +550,59 @@ export function registerLlmKeysMock(app, { requireSession }) {
       }
       state.global.TUTOR = { principal: ids[0], backups: ids.slice(1) };
       return send(res, 200, { function: 'TUTOR', enabled: true, ...req.body });
+    }),
+  );
+  // Chat moderation (OpenAPI 4.6.0): a principal that decides and at most one backup, both
+  // moderation classifiers of different kinds. Without an assignment the server configuration rules.
+  // Safeguard (Groq) and omni-moderation (OpenAI) are the two kinds of classifier.
+  const classifierOf = modelId => (modelId.includes('omni') ? 'omni' : 'safeguard');
+  const moderationChain = () => {
+    const a = state.global.SOCIAL_MODERATION;
+    return (
+      a && {
+        function: 'SOCIAL_MODERATION',
+        enabled: true,
+        principal_model_deployment_id: a.principal,
+        backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
+      }
+    );
+  };
+  app.get(
+    '/api/llm/model-assignments/social_moderation/candidates',
+    route((req, res) => {
+      const chain = moderationChain();
+      return chain
+        ? send(res, 200, chain)
+        : problem(res, 404, 'not_assigned', 'La moderación del chat no tiene asignación.');
+    }),
+  );
+  app.put(
+    '/api/llm/model-assignments/social_moderation/candidates',
+    route((req, res) => {
+      const ids = [
+        req.body.principal_model_deployment_id,
+        ...(req.body.backups ?? []).map(b => b.model_deployment_id),
+      ];
+      const found = ids.map(id => deployment(id));
+      if (found.some(d => !d)) return problem(res, 400, 'validation_error', 'Modelo desconocido.');
+      if (ids.length > 2 || found.some(d => d.kind !== 'moderation')) {
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'Solo se admiten clasificadores de moderación: un principal y, como mucho, un respaldo.',
+        );
+      }
+      if (new Set(found.map(d => classifierOf(d.model_id))).size !== found.length) {
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'El principal y el respaldo tienen que ser de tipos distintos.',
+        );
+      }
+      state.global.SOCIAL_MODERATION = { principal: ids[0], backups: ids.slice(1) };
+      return send(res, 200, moderationChain());
     }),
   );
   for (const fn of ['MODERATOR', 'GENERATOR', 'EMBEDDING']) {

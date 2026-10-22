@@ -109,11 +109,9 @@ export class LlmFunctionsPanelComponent {
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
-  /** Read only: the chat moderation models come from the llm-service configuration. */
-  readonly chatModeration = this.models.chatModerationResource(this.isGlobal);
-  readonly chatModerationStatus = computed(() =>
-    this.chatModeration.error() ? null : (this.chatModeration.value() ?? null),
-  );
+  /** The classifiers assigned to the chat moderation; none until an admin picks them. */
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationBusy = signal(false);
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
@@ -428,6 +426,50 @@ export class LlmFunctionsPanelComponent {
 
   private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
     return this.courseAssignments.value().find(item => item.function === fn);
+  }
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
+    return chain
+      ? {
+          principal: this.refOf(chain.principalModelDeploymentId),
+          backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        }
+      : EMPTY_DRAFT;
+  });
+
+  /**
+   * Registers the classifiers that are only discovered, then assigns them to the chat moderation.
+   *
+   * @param draft the principal and, at most, one backup
+   */
+  saveChatModeration(draft: FunctionDraft): void {
+    const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    this.chatModerationBusy.set(true);
+    this.registered(refs)
+      .pipe(
+        switchMap(([principal, backup]) =>
+          this.models.saveChatModeration(principal, backup ?? null, crypto.randomUUID()),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.chatModerationBusy.set(false);
+          this.toast.success(
+            this.i18n.t('admin.llm.chatModeration.toast.saved'),
+            this.i18n.t('admin.llm.chatModeration.toast.savedBody'),
+          );
+          this.cards.reload();
+          this.chatModerationChain.reload();
+        },
+        error: (failure: unknown) => {
+          this.chatModerationBusy.set(false);
+          this.toastProblem(toProviderProblem(failure));
+          this.cards.reload();
+        },
+      });
   }
 
   private refOf(deploymentId: string | null): string | null {

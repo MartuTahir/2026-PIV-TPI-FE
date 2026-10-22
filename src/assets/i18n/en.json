@@ -7788,25 +7788,20 @@
       },
       "chatModeration": {
         "name": "Chat moderator",
-        "readOnly": "Read only",
-        "description": "Reviews chat messages between people. Its models are set by the service configuration and are not changed here.",
-        "loading": "Loading the moderation providers",
-        "loadError": "The moderation providers could not be loaded",
-        "empty": "No moderation providers are configured.",
-        "mode": {
-          "PRIORITY": "The first one decides; the next one answers only if the first one fails.",
-          "ROUND_ROBIN": "Providers take turns, one message each."
+        "description": "Reviews chat messages between people. Pick which classifier decides and which one answers if it fails.",
+        "principal": "Principal (decides)",
+        "backup": "Backup (optional)",
+        "noBackup": "No backup",
+        "sameModel": "The principal and the backup must be different models.",
+        "noClassifiersTitle": "No classifiers to pick",
+        "noClassifiers": "Add a Groq or OpenAI key and test the connection: they offer the moderation classifiers.",
+        "save": "Save moderator",
+        "toast": {
+          "saved": "Chat moderator saved",
+          "savedBody": "It applies from the next review; every instance picks it up within 30 seconds."
         },
-        "deciding": "Decides",
-        "fallback": "Fallback",
-        "notRegistered": "No key",
-        "breaker": {
-          "CLOSED": "Available",
-          "HALF_OPEN": "Recovering",
-          "OPEN": "Cut off"
-        },
-        "timeout": "{{ ms }} ms limit",
-        "hint": "Changing a model requires changing the llm-service configuration."
+        "loading": "Loading the chat moderator",
+        "hint": "Without an assignment, the llm-service configuration rules."
       },
       "functions": {
         "title": "Models by function",

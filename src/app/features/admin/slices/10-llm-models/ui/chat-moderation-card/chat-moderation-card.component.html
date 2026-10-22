@@ -3,13 +3,12 @@
     <div class="head">
       <div class="title">
         <h3 id="function-chat-moderation">{{ 'admin.llm.chatModeration.name' | t }}</h3>
-        <generic-badge tone="neutral">{{ 'admin.llm.chatModeration.readOnly' | t }}</generic-badge>
       </div>
       <p>{{ 'admin.llm.chatModeration.description' | t }}</p>
     </div>
 
     <div class="body">
-      @if (loading() && !status()) {
+      @if (loading() && !assigned()) {
         <div
           class="loading"
           aria-busy="true"
@@ -17,50 +16,55 @@
         >
           <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
         </div>
-      } @else if (failed()) {
-        <generic-callout tone="danger" [title]="'admin.llm.chatModeration.loadError' | t">
-          <generic-button variant="link" size="sm" (click)="retry.emit()">
-            {{ 'admin.llm.common.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else {
-        @if (modeKey(); as mode) {
-          <p class="muted">{{ mode | t }}</p>
+      } @else if (hasClassifiers()) {
+        <div class="slot">
+          <generic-select
+            variant="listbox"
+            [label]="'admin.llm.chatModeration.principal' | t"
+            [placeholder]="'admin.llm.functions.pickModel' | t"
+            [options]="principalOptions()"
+            [value]="principal() ?? ''"
+            (valueChange)="pickPrincipal($event)"
+          />
+        </div>
+        <div class="slot">
+          <generic-select
+            variant="listbox"
+            [label]="'admin.llm.chatModeration.backup' | t"
+            [placeholder]="'admin.llm.chatModeration.noBackup' | t"
+            [options]="backupOptions()"
+            [value]="backup() ?? ''"
+            (valueChange)="pickBackup($event)"
+          />
+        </div>
+        @if (sameModel()) {
+          <generic-callout tone="danger" [title]="'admin.llm.functions.cannotSave' | t">
+            {{ 'admin.llm.chatModeration.sameModel' | t }}
+          </generic-callout>
         }
-        <ol class="providers">
-          @for (provider of providers(); track provider.provider) {
-            <li class="provider" [class.off]="!provider.registered">
-              <div class="row">
-                <span class="name">{{ provider.provider }}</span>
-                @if (provider.deciding) {
-                  <generic-badge tone="primary" size="sm">
-                    {{ 'admin.llm.chatModeration.deciding' | t }}
-                  </generic-badge>
-                } @else if (provider.registered) {
-                  <generic-badge tone="secondary" size="sm">
-                    {{ 'admin.llm.chatModeration.fallback' | t }}
-                  </generic-badge>
-                }
-                <generic-badge [tone]="breakerTone(provider)" size="sm">
-                  {{ stateKey(provider) | t }}
-                </generic-badge>
-              </div>
-              <span class="mono">{{ provider.model ?? ('admin.llm.functions.none' | t) }}</span>
-              @if (provider.timeoutMs !== null) {
-                <span class="muted">
-                  {{ 'admin.llm.chatModeration.timeout' | t: { ms: provider.timeoutMs } }}
-                </span>
-              }
-            </li>
-          } @empty {
-            <li class="muted">{{ 'admin.llm.chatModeration.empty' | t }}</li>
-          }
-        </ol>
+      } @else {
+        <generic-callout tone="info" [title]="'admin.llm.chatModeration.noClassifiersTitle' | t">
+          {{ 'admin.llm.chatModeration.noClassifiers' | t }}
+        </generic-callout>
       }
     </div>
 
-    <div class="foot">
-      <span class="hint">{{ 'admin.llm.chatModeration.hint' | t }}</span>
-    </div>
+    @if (dirty()) {
+      <div class="foot">
+        <span class="hint">{{ 'admin.llm.functions.notApplied' | t }}</span>
+        <span class="row">
+          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="discard()">
+            {{ 'admin.llm.functions.discard' | t }}
+          </generic-button>
+          <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+            {{ 'admin.llm.chatModeration.save' | t }}
+          </generic-button>
+        </span>
+      </div>
+    } @else if (!assigned()) {
+      <div class="foot">
+        <span class="hint">{{ 'admin.llm.chatModeration.hint' | t }}</span>
+      </div>
+    }
   </section>
 </generic-card>
