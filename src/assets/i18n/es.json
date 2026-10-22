@@ -17210,7 +17210,7 @@
       "UNSPECIFIED": "El Sandbox rechazó este valor."
     },
     "visibility": {
-      "label": "Qué ve el alumno",
+      "label": "Visibilidad para el alumno",
       "options": {
         "tests": "Detalle por test",
         "status": "Solo estado",
@@ -17220,6 +17220,10 @@
         "tests": "El alumno ve el estado de cada test.",
         "status": "El alumno ve si la prueba está aprobada y su puntaje, no cada test.",
         "score": "El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos)."
+      },
+      "summary": {
+        "status": "Visibilidad: solo estado",
+        "score": "Visibilidad: solo puntaje"
       }
     }
   },

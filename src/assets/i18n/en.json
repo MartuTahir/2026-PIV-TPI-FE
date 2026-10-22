@@ -17210,7 +17210,7 @@
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {
-      "label": "What the student sees",
+      "label": "Visibility for the student",
       "options": {
         "tests": "Per-test detail",
         "status": "Status only",
@@ -17220,6 +17220,10 @@
         "tests": "The student sees the status of each test.",
         "status": "The student sees whether the test passed and its score, not each test.",
         "score": "The student sees only the score of the test: they do not know what it checks (hidden tests)."
+      },
+      "summary": {
+        "status": "Visibility: status only",
+        "score": "Visibility: score only"
       }
     }
   },

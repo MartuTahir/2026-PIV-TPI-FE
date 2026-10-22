@@ -6,11 +6,11 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
 
 ## Specs
 
-- S1 — Control: "etiqueta "Qué ve el alumno"; opciones "Detalle por test" → `tests`, "Solo estado" → `status`, "Solo puntaje" → `score`; valor inicial `tests`."
+- S1 — Control: label "Visibilidad para el alumno" (L5, was "Qué ve el alumno" in the Taiga spec); "opciones "Detalle por test" → `tests`, "Solo estado" → `status`, "Solo puntaje" → `score`; valor inicial `tests`."
 - S2 — Help text per option (shown as each radio's description): `tests` "El alumno ve el estado de cada test."; `status` "El alumno ve si la prueba está aprobada y su puntaje, no cada test."; `score` "El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos)."
 - S3 — "Los valores de wire viven en una sola constante `VISIBILITY_VALUES = ['tests', 'status', 'score'] as const`".
 - S4 — "Compilación: usar la de HU-8.3-T8 (`visibility` solo si no es `tests`). No se duplica la lógica."
-- S5 — "Un error `suites[i].visibility` del Sandbox (regla `UNKNOWN_VISIBILITY`) aparece debajo del control (mapa de campos de HU-8.3-T9). La tarjeta contraída muestra la visibilidad elegida, como texto, si no es `tests`."
+- S5 — "Un error `suites[i].visibility` del Sandbox (regla `UNKNOWN_VISIBILITY`) aparece debajo del control (mapa de campos de HU-8.3-T9). La tarjeta contraída muestra la visibilidad elegida, como texto, si no es `tests`." Collapsed text (L5): "Visibilidad: solo estado" / "Visibilidad: solo puntaje".
 - S6 — Slice: `setVisibility(uid, value)`; duplicating copies the value. i18n keys `grading.visibility.*` in `es.json` and `en.json`; only kit components.
 - S7 — The control is a `GenericRadioGroup` with one radio group per card (L3). Deviation from the
   Taiga spec, which names `GenericSegmented`; no ui-kit issue is needed.
@@ -19,6 +19,9 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
   decisión 18, con evidencia en la PR." Checklist (1)-(6) of the Taiga task; the specific review ("se opera
   con teclado y anuncia su valor; el texto de ayuda se asocia al control; la diferencia entre las tres
   opciones no depende del color") applies to the `GenericRadioGroup` (L3). "No agrega código."
+
+- S9 — Position (L5): "mové la visibilidad al final de la tarjeta": order name/id/points/scoring →
+  class and methods → visibility. The radio group stays vertical (L5 design decision).
 
 Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of the proposed
 `…/grading/cards/`.
@@ -30,10 +33,13 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
       `test-card` and `test-cards-section`, i18n, specs. Route: delegated writer (single unit). Commit `cf932ca06`.
 - [x] T2 — S1, S2, S5, S7: `ui/visibility-selector/` on `GenericRadioGroup` (name from the card uid,
       per-option descriptions, kit error with `aria-invalid`/`aria-describedby`); specs updated.
-      Route: delegated writer. Commit: the `refactor(auto-grading)` commit right after `cf932ca06`.
+      Route: delegated writer. Commit `1f56e4d1a`.
 - [ ] T3 — S8: HU-8.4-T6 UI verification. Route: delegated worker (per-action). Done: (1), (2), (3),
       (4), `lint:all` + `npm run verify` (L4). Pending: visual check in arcade/sober x light/dark, and
       `local-verify` (`verify:push`) published with the push.
+- [x] T4 — S1, S5, S9: label "Visibilidad para el alumno", collapsed "Visibilidad: solo …" texts
+      (`grading.visibility.summary.*`), visibility field moved after the class/methods selector.
+      Route: delegated writer. Commit: the `fix(auto-grading)` commit right after `86690f915`.
 
 ## Log
 
@@ -75,3 +81,11 @@ docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report 
   `lint:all` first): exit 0; lint 0 errors, 97 warnings, none in auto-grading; `check:tokens`,
   `check:ui-kit`, `check:commits` OK; 1153 test files, 16705 passed (1 expected fail, 3 todo).
   `local-verify` (`verify:push`) is pending: it publishes a status and runs with the push.
+- L5 (22/10/2026, user, after the visual review): "1. si, totalmente de acuerdo, mové la visibilidad
+  al final de la tarjeta. 2. Dale, "Visibilidad para el alumno". 3. Podría ser "Visibilidad: solo
+  estado"." And: "Por mientras nos quedamos con la orientación actual y al final de la tarjeta."
+  Design decision: the radio group stays vertical. The kit `.tpi-radio-group` is
+  `flex-direction: column` (kit.css:2752-2757) and `GenericRadioGroup` has no orientation input, so
+  a horizontal layout would need a kit change; no kit issue is filed. Help (i) buttons are deferred
+  until the help texts are approved. en texts: "Visibility for the student", "Visibility: status
+  only", "Visibility: score only".

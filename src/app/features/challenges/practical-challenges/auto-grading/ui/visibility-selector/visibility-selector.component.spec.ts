@@ -89,9 +89,9 @@ describe('VisibilitySelectorComponent', () => {
     fixture.detectChanges();
   };
 
-  it('labels the group "Qué ve el alumno" and starts on "Detalle por test"', () => {
+  it('labels the group "Visibilidad para el alumno" and starts on "Detalle por test"', () => {
     expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
-      'Qué ve el alumno',
+      'Visibilidad para el alumno',
     );
     expect(radios().map(input => input.value)).toEqual(['tests', 'status', 'score']);
     expect(fixture.componentInstance.card().visibility).toBe('tests');

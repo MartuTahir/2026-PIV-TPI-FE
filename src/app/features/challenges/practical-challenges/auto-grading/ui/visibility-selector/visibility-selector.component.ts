@@ -7,7 +7,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { TestCardVisibility, VISIBILITY_VALUES } from '../../data-access/cards/test-card.model';
 
 /**
- * Presentational "Qué ve el alumno" field of a test card (HU-8.4-T3): a kit radio group with one
+ * Presentational "Visibilidad para el alumno" field of a test card (HU-8.4-T3): a kit radio group with one
  * option per `VISIBILITY_VALUES`, each with its description, and the Sandbox error of
  * `suites[i].visibility`. It only emits: the container stores the value.
  */

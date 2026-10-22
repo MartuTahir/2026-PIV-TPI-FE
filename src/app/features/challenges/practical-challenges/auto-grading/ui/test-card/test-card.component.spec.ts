@@ -247,6 +247,17 @@ describe('TestCardComponent', () => {
     expect(patches).toEqual([]);
   });
 
+  it('places the visibility field at the end of the card, after the class and methods', () => {
+    render();
+
+    const body = host.querySelector('.test-card-body');
+    const tags = Array.from(body?.children ?? []).map(child => child.tagName.toLowerCase());
+    expect(tags.slice(-2)).toEqual(['app-class-methods-selector', 'app-visibility-selector']);
+    expect(tags.indexOf('app-visibility-selector')).toBeGreaterThan(
+      tags.findIndex(tag => tag === 'div'),
+    );
+  });
+
   it('shows the Sandbox visibility error under the visibility selector', () => {
     fixture.componentRef.setInput('serverErrors', [
       serverError('visibility', 'UNKNOWN_VISIBILITY', { allowed: ['tests', 'status', 'score'] }),
@@ -262,12 +273,12 @@ describe('TestCardComponent', () => {
   it('shows the chosen visibility as text on a collapsed card unless it is per-test detail', () => {
     render({ card: { collapsed: true, visibility: 'score' } });
     expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
-      'Solo puntaje',
+      'Visibilidad: solo puntaje',
     );
 
     render({ card: { collapsed: true, visibility: 'status' } });
     expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
-      'Solo estado',
+      'Visibilidad: solo estado',
     );
 
     render({ card: { collapsed: true, visibility: 'tests' } });

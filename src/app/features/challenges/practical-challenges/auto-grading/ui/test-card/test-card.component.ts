@@ -204,7 +204,7 @@ export class TestCardComponent {
   readonly visibilitySummary = computed(() => {
     this.i18n.lang();
     const visibility = this.card().visibility;
-    return visibility === 'tests' ? '' : this.i18n.t(`grading.visibility.options.${visibility}`);
+    return visibility === 'tests' ? '' : this.i18n.t(`grading.visibility.summary.${visibility}`);
   });
 
   readonly errorCountText = computed(() => {

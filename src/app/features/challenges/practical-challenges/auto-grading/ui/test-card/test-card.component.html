@@ -126,13 +126,6 @@
           />
         </div>
 
-        <app-visibility-selector
-          [cardUid]="card().uid"
-          [value]="card().visibility"
-          [error]="visibilityServerError()"
-          (valueChange)="visibilityChange.emit($event)"
-        />
-
         <app-class-methods-selector
           [treeStatus]="treeStatus()"
           [classes]="classes()"
@@ -144,6 +137,13 @@
           [allTouched]="allTouched()"
           (classNameChange)="patch.emit({ className: $event })"
           (methodsChange)="patch.emit({ methods: $event })"
+        />
+
+        <app-visibility-selector
+          [cardUid]="card().uid"
+          [value]="card().visibility"
+          [error]="visibilityServerError()"
+          (valueChange)="visibilityChange.emit($event)"
         />
       </div>
     }
