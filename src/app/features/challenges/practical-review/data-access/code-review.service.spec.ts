@@ -12,6 +12,7 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { CodeReviewService } from './code-review.service';
 
 const BASE = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
+const REGRADES = '/api/practical-challenge/assessment/attempts/a1/regrades';
 
 /** Wire shape: snake_case, as the backend answers it. */
 const WIRE_REVIEW = {
@@ -127,6 +128,54 @@ describe('CodeReviewService', () => {
     TestBed.tick();
 
     http.expectNone('/api/practical-challenge/attempts/a1/code-reviews');
+  });
+
+  it('reads the re-corrections in camelCase, without the toast', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.regrades(() => 'a1'));
+    TestBed.tick();
+
+    const request = http.expectOne(`${REGRADES}`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      regrades: [
+        {
+          regrade_id: 'g1',
+          attempt_id: 'a1',
+          code_review_id: 'r1',
+          status: 'COMPLETED',
+          quality: '72.50',
+          regrade_snapshot_sha: 'c'.repeat(40),
+          completed_at: '2026-10-20T10:05:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.regrades[0]?.codeReviewId).toBe('r1');
+    expect(resource.value()?.regrades[0]?.regradeSnapshotSha).toBe('c'.repeat(40));
+  });
+
+  it('asks for a re-correction of a published round with snake_case and no toast', () => {
+    let regrade: unknown;
+    service.requestRegrade('a1', 'r1').subscribe(value => (regrade = value));
+
+    const request = http.expectOne(REGRADES);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ code_review_id: 'r1' });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ regrade_id: 'g1', status: 'PENDING' }, { status: 202, statusText: 'Accepted' });
+
+    expect(regrade).toMatchObject({ regradeId: 'g1', status: 'PENDING' });
+  });
+
+  it('maps the refusal of a re-correction to a conflict of that action', () => {
+    let error: unknown;
+    service.requestRegrade('a1', 'r1').subscribe({ error: (value: unknown) => (error = value) });
+
+    http.expectOne(REGRADES).flush(null, { status: 409, statusText: 'Conflict' });
+
+    expect(error).toEqual({ action: 'regrade', kind: 'conflict', fields: [] });
   });
 
   it('does not read anything without an attempt', () => {

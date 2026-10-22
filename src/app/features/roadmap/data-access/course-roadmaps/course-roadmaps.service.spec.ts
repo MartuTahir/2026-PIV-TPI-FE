@@ -18,6 +18,8 @@ const PRIMARY: CourseRoadmap = {
   progressScope: 'COURSE',
   archived: false,
   createdAt: '2026-10-01T00:00:00Z',
+  visibleToAll: true,
+  groupIds: [],
 };
 
 function envelope<T>(data: T): { data: T; success: boolean; timestamp: string } {
@@ -116,6 +118,42 @@ describe('CourseRoadmapsService', () => {
     request.flush(envelope({ ...PRIMARY, roadmapId: 'r-2' }));
   });
 
+  it('assigns a roadmap to groups with PUT /roadmaps/{id}/groups (T-61.3)', () => {
+    let saved: CourseRoadmap | undefined;
+    service.assignGroups('r-2', false, ['g-1', 'g-2']).subscribe(roadmap => (saved = roadmap));
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ all: false, groupIds: ['g-1', 'g-2'] });
+    request.flush(
+      envelope({ ...PRIMARY, roadmapId: 'r-2', visibleToAll: false, groupIds: ['g-1'] }),
+    );
+
+    expect(saved?.groupIds).toEqual(['g-1']);
+  });
+
+  it('marks a roadmap for everyone without sending groups', () => {
+    service.assignGroups('r-2', true, ['g-1']).subscribe();
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+    expect(request.request.body).toEqual({ all: true, groupIds: [] });
+    request.flush(envelope({ ...PRIMARY, roadmapId: 'r-2' }));
+  });
+
+  it('fails the group assignment with the backend code', () => {
+    let failure: unknown;
+    service.assignGroups('r-2', false, ['g-9']).subscribe({
+      error: (error: unknown) => (failure = error),
+    });
+
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2/groups')
+      .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect((failure as RoadmapApiError).code).toBe('roadmap.group-unknown');
+  });
+
   it('clones a roadmap with POST /roadmaps/{id}/clone and returns what lost its anchor', () => {
     let cloned: ClonedRoadmap | undefined;
     service.clone('r-1', 'c-2', 'Práctico B').subscribe(roadmap => (cloned = roadmap));
@@ -204,6 +242,8 @@ describe('roadmap management error messages', () => {
     ['course.not-owner', 'courseRoadmaps.errors.notOwner'],
     ['roadmap.not-found-by-id', 'courseRoadmaps.errors.notFound'],
     ['roadmap.conflict', 'courseRoadmaps.errors.conflict'],
+    ['roadmap.groups-required', 'courseRoadmaps.errors.groupsRequired'],
+    ['roadmap.group-unknown', 'courseRoadmaps.errors.groupUnknown'],
     ['something-else', 'courseRoadmaps.errors.unknown'],
   ])('explains %s with %s', (code, key) => {
     expect(roadmapErrorKey(code)).toBe(key);

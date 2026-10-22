@@ -18,10 +18,9 @@ export interface UserNotification {
   /** Category code from the admin catalog, `OTHER` when the type has none. */
   readonly category?: string | null;
   /**
-   * Set by the backend on an `APPEAL_RESOLUTION` notice: the appeal that was closed, its
-   * verdict and the message it was about. Absent on any other notice.
+   * Set by the backend on an `APPEAL_RESOLUTION` notice: the verdict and the message it
+   * was about. Absent on any other notice.
    */
-  readonly appealId?: string | null;
   readonly messageId?: string | null;
   readonly resolutionStatus?: 'ACCEPTED' | 'REJECTED' | null;
   readonly isActionable?: boolean;

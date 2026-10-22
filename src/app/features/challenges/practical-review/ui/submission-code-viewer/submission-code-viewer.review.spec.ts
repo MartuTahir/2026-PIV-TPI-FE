@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../../core/i18n';
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
 import {
@@ -10,6 +11,7 @@ import {
   CodeReview,
   CodeReviewList,
   CodeReviewView,
+  Regrade,
   ReviewError,
   StudentCodeReviews,
 } from '../../data-access/code-review.models';
@@ -218,6 +220,149 @@ describe('SubmissionCodeViewerComponent review', () => {
       setup(false, { published: [] });
 
       expect($$('article.thread')).toHaveLength(0);
+    });
+  });
+
+  describe('regrade', () => {
+    const regrade = (status: string, patch: Partial<Regrade> = {}): Regrade => ({
+      regradeId: 'g1',
+      attemptId: 'a1',
+      codeReviewId: 'r1',
+      baseCorrectionId: 'k1',
+      submittedSha: 'b'.repeat(40),
+      appliedCommentIds: ['c1'],
+      regradeSnapshotSha: null,
+      status,
+      quality: null,
+      verdict: null,
+      errorReason: null,
+      requestedAt: STAMP,
+      completedAt: null,
+      ...patch,
+    });
+    const button = (): HTMLButtonElement | null =>
+      $$('.review-action button').find(item =>
+        item.textContent?.includes('practicalReview.code.review.regrade.action'),
+      ) as HTMLButtonElement | null;
+
+    it('explains what is needed while no published round has a suggestion', () => {
+      setup(true, withDraft);
+
+      expect(button()?.disabled).toBe(true);
+      expect(text()).toContain('practicalReview.code.review.regrade.hint');
+    });
+
+    it('asks to re-grade when the last round has a suggestion', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeAvailable', true);
+      flush();
+      let asked = 0;
+      component().regradeRequest.subscribe(() => (asked += 1));
+
+      expect(button()?.disabled).toBe(false);
+      expect(text()).not.toContain('practicalReview.code.review.regrade.hint');
+      button()?.click();
+
+      expect(asked).toBe(1);
+    });
+
+    it('waits while the re-correction is pending, and while another request is in flight', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeAvailable', true);
+      fixture.componentRef.setInput('regrade', regrade('PENDING'));
+      flush();
+
+      expect(button()?.disabled).toBe(true);
+      expect(text()).toContain('practicalReview.code.review.regrade.pending');
+
+      fixture.componentRef.setInput('regrade', regrade('COMPLETED', { quality: 80 }));
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      expect(button()?.disabled).toBe(true);
+    });
+
+    it('shows the grade with the suggestions and the verdict', () => {
+      setup(true, withDraft);
+      const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+      fixture.componentRef.setInput('regradeAvailable', true);
+      fixture.componentRef.setInput(
+        'regrade',
+        regrade('COMPLETED', { quality: '72.50', verdict: 'NOT_PASSED' }),
+      );
+      flush();
+
+      expect(translate).toHaveBeenCalledWith('practicalReview.code.review.regrade.completed', {
+        quality: '72,5',
+      });
+
+      expect(text()).toContain('practicalReview.code.review.regrade.completed');
+      expect(text()).toContain('practicalReview.code.review.regrade.verdict.notPassed');
+      expect(button()?.disabled).toBe(false);
+    });
+
+    it('says when the delivery does not compile, and when the run failed', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regrade', regrade('NO_COMPILE'));
+      flush();
+      expect(text()).toContain('practicalReview.code.review.regrade.noCompile');
+
+      fixture.componentRef.setInput('regrade', regrade('ERROR', { errorReason: 'TIMEOUT' }));
+      flush();
+      expect(text()).toContain('practicalReview.code.review.regrade.error');
+    });
+
+    it('shows neither the action nor the hint when the feature is off', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeHidden', true);
+      flush();
+
+      expect(button() ?? null).toBeNull();
+      expect(text()).not.toContain('practicalReview.code.review.regrade.hint');
+    });
+
+    it('does not ask for a suggestion that is already there while the answer is awaited', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeNeedsSuggestion', false);
+      flush();
+
+      expect(button()?.disabled).toBe(true);
+      expect(text()).not.toContain('practicalReview.code.review.regrade.hint');
+    });
+
+    it('waits for the re-corrections to be read before a second request', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeAvailable', true);
+      fixture.componentRef.setInput('regradeBusy', true);
+      flush();
+      expect(button()?.disabled).toBe(true);
+
+      fixture.componentRef.setInput('regradeBusy', false);
+      flush();
+      expect(button()?.disabled).toBe(false);
+    });
+
+    it('explains an unavailable runner apart from the other refusals', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('reviewError', {
+        action: 'regrade',
+        kind: 'serviceDown',
+        fields: [],
+      } satisfies ReviewError);
+      flush();
+
+      expect(text()).toContain('practicalReview.code.review.errors.regrade.serviceDown');
+    });
+
+    it('shows the refusal of a re-correction in the review bar', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('reviewError', {
+        action: 'regrade',
+        kind: 'conflict',
+        fields: [],
+      } satisfies ReviewError);
+      flush();
+
+      expect(text()).toContain('practicalReview.code.review.errors.regrade.conflict');
     });
   });
 

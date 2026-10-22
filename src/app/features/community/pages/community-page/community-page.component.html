@@ -21,6 +21,20 @@
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
+    @if (canCreatePosts()) {
+      <div class="primary-action">
+        <a
+          genericButton
+          variant="primary"
+          size="md"
+          [routerLink]="['new']"
+          [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
+        >
+          <generic-icon name="plus" [size]="16" />
+          <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
+        </a>
+      </div>
+    }
   </header>
 
   <!-- Archived / Read-Only Callout -->

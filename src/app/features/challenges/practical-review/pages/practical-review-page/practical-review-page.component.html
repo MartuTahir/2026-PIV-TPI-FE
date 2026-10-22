@@ -319,6 +319,12 @@
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
           (reviewPublish)="publishReview($event)"
+          [regrade]="latestRegrade()"
+          [regradeAvailable]="regradeOffered()"
+          [regradeHidden]="regradeHidden()"
+          [regradeNeedsSuggestion]="regradeRound() === null"
+          [regradeBusy]="regrades.isLoading()"
+          (regradeRequest)="requestRegrade()"
         />
       }
     </section>
