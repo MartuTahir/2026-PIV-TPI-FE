@@ -18878,7 +18878,8 @@
       "costPointTwo": "The course pays for it according to the configured provider quota.",
       "costPointThree": "You can switch back to the internal engine at any time; attempts already graded are not recalculated.",
       "activate": "Enable LLM",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "readErrorBody": "We could not confirm the challenge evaluator. The internal engine is shown; retry to see the LLM configuration."
     },
     "criteria": {
       "title": "Public criteria",

@@ -18878,7 +18878,8 @@
       "costPointTwo": "El costo lo asume la cátedra según la cuota del proveedor configurado.",
       "costPointThree": "Podés volver al motor interno cuando quieras; los intentos ya corregidos no se recalculan.",
       "activate": "Activar LLM",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "readErrorBody": "No pudimos confirmar el evaluador del desafío. Se muestra el motor interno; reintentá para ver la configuración LLM."
     },
     "criteria": {
       "title": "Criterios públicos",

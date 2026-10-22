@@ -78,7 +78,7 @@ const EVALUATOR_OPTIONS: readonly GenericSegmentedOption[] = [
             <p class="evaluator-status" role="status">
               {{ 'llmGradingRubric.evaluator.loading' | t }}
             </p>
-          } @else if (evaluatorError(); as failure) {
+          } @else if (evaluatorFailure(); as failure) {
             <generic-callout tone="warning" [title]="'llmGradingRubric.evaluator.readError' | t">
               <p>{{ failure }}</p>
               <generic-button action variant="secondary" size="sm" (click)="reloadEvaluator()">
@@ -217,6 +217,16 @@ export class RubricAuthoringTabComponent {
   readonly evaluatorLoading = computed(
     () => this.aiEnabled() && !this.evaluatorResource.hasValue() && !this.evaluatorResource.error(),
   );
+  /**
+   * What the evaluator control explains: a failed selection, or a read that could not confirm the
+   * evaluator (the safe `INTERNAL` is shown meanwhile).
+   */
+  readonly evaluatorFailure = computed(() => {
+    if (this.evaluatorError()) return this.evaluatorError();
+    return this.evaluatorResource.error()
+      ? this.i18n.t('llmGradingRubric.evaluator.readErrorBody')
+      : null;
+  });
   /** Only when the challenge really grades with the LLM does the tab show its own rubric. */
   readonly showLlm = computed(() => this.aiEnabled() && this.evaluator() === 'LLM');
 
