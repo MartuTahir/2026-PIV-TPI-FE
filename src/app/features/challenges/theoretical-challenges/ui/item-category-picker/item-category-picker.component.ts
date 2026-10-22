@@ -9,7 +9,7 @@ import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-ca
 export const SEARCH_FROM = 12;
 
 /** Matches of a search offered at once, so the list never pushes the form out of the window. */
-export const VISIBLE_MATCHES = 6;
+export const VISIBLE_MATCHES = 4;
 
 /** Lowercase and without accents, so «logica» finds «Lógica». */
 function normalize(text: string): string {
@@ -32,17 +32,32 @@ function normalize(text: string): string {
   imports: [GenericFilterChips, GenericSearchField, TPipe],
   template: `
     @if (categories().length === 0) {
+      @if (heading()) {
+        <h2 class="picker-heading">{{ heading() }}</h2>
+      }
       <p class="picker-empty">{{ 'theoryBankUi.categories.pickerEmpty' | t }}</p>
     } @else {
-      @if (searchable()) {
-        <generic-search-field
-          size="sm"
-          [label]="'theoryBankUi.categories.searchLabel' | t"
-          [placeholder]="'theoryBankUi.categories.searchPlaceholder' | t"
-          [clearLabel]="'theoryBankUi.categories.searchClear' | t"
-          [(value)]="query"
-        />
-      }
+      <!-- Title, search and how many are chosen share one row, to keep the form short. -->
+      <div class="picker-head">
+        @if (heading()) {
+          <h2 class="picker-heading">{{ heading() }}</h2>
+        }
+        @if (searchable()) {
+          <generic-search-field
+            class="picker-search"
+            size="sm"
+            [label]="'theoryBankUi.categories.searchLabel' | t"
+            [placeholder]="
+              'theoryBankUi.categories.searchPlaceholder' | t: { n: categories().length }
+            "
+            [clearLabel]="'theoryBankUi.categories.searchClear' | t"
+            [(value)]="query"
+          />
+        }
+        <p class="picker-count" aria-live="polite">
+          {{ 'theoryBankUi.categories.chosenCount' | t: { n: selected().length, max: max } }}
+        </p>
+      </div>
       <generic-filter-chips
         [multiple]="true"
         [label]="label()"
@@ -50,28 +65,13 @@ function normalize(text: string): string {
         [value]="chosenValues()"
         (valueChange)="onChange($event)"
       />
-      <!-- How to find more and how many are chosen share one line, to keep the form short. -->
-      <div class="picker-foot">
-        <p class="picker-count" aria-live="polite">
-          {{
-            (selected().length === 1
-              ? 'theoryBankUi.categories.chosenOne'
-              : 'theoryBankUi.categories.chosenMany'
-            ) | t: { n: selected().length, max: max }
-          }}
+      @if (hiddenCount() > 0) {
+        <p class="picker-hint">
+          {{ 'theoryBankUi.categories.moreHidden' | t: { n: hiddenCount() } }}
         </p>
-        @if (searchable() && !query()) {
-          <p class="picker-hint">
-            {{ 'theoryBankUi.categories.searchHint' | t: { n: categories().length } }}
-          </p>
-        } @else if (hiddenCount() > 0) {
-          <p class="picker-hint">
-            {{ 'theoryBankUi.categories.moreHidden' | t: { n: hiddenCount() } }}
-          </p>
-        } @else if (query() && matches().length === 0) {
-          <p class="picker-hint">{{ 'theoryBankUi.categories.noMatch' | t: { q: query() } }}</p>
-        }
-      </div>
+      } @else if (query() && matches().length === 0) {
+        <p class="picker-hint">{{ 'theoryBankUi.categories.noMatch' | t: { q: query() } }}</p>
+      }
     }
   `,
   styles: [
@@ -82,17 +82,32 @@ function normalize(text: string): string {
         min-width: 0;
       }
 
-      .picker-foot {
+      .picker-head {
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
-        gap: var(--space-1) var(--space-3);
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
+
+      .picker-heading {
+        margin: 0;
+        font-size: var(--fs-body);
+        font-weight: 600;
+      }
+
+      .picker-search {
+        flex: 1 1 12rem;
+        min-width: 0;
+      }
+
+      .picker-count {
+        margin-left: auto;
       }
 
       .picker-empty,
       .picker-hint,
       .picker-count {
-        margin: 0;
+        margin-block: 0;
         color: var(--tpi-text-secondary);
         font-size: var(--fs-small);
       }
@@ -103,6 +118,9 @@ function normalize(text: string): string {
 export class ItemCategoryPickerComponent {
   /** The professor's categories to choose from. */
   readonly categories = input.required<readonly ItemCategory[]>();
+
+  /** Visible title, on the same row as the search; none when the page already titles it. */
+  readonly heading = input('');
 
   /** Accessible name of the group of categories. */
   readonly label = input.required<string>();

@@ -71,11 +71,9 @@
               [error]="fieldErrors()['type'] ?? ''"
             />
             <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
-            <section formTrail class="editor-categories" aria-labelledby="editor-categories-title">
-              <h2 id="editor-categories-title" class="editor-categories-title">
-                {{ 'theoryBankUi.categories.editorTitle' | t }}
-              </h2>
+            <section formTrail class="editor-categories">
               <app-item-category-picker
+                [heading]="'theoryBankUi.categories.editorTitle' | t"
                 [categories]="categories()"
                 [label]="'theoryBankUi.categories.pickerLabel' | t"
                 [(selected)]="selectedCategoryIds"
