@@ -15,15 +15,22 @@ import { Router } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
+  GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
+  GenericStatusIcon,
+  GenericTooltip,
   ToastService,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -45,11 +52,13 @@ import {
   gradebookRows,
 } from '../../data-access/cohort-grades.view';
 import { readGradesView, storeGradesView } from '../../data-access/grades-view-preference';
-import { BreakdownLoadState } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import {
+  BreakdownLoadState,
+  CohortGradeBreakdownComponent,
+} from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 10;
 
@@ -69,11 +78,21 @@ const CELL_STATES: GradeCellState[] = [
 /** What the page shows instead of (or as) the gradebook. */
 type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filtered' | 'ready';
 
+/** Fields and pickers own the arrow keys, so the drawer shortcut never steals them mid-edit. */
+function isArrowKeyField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
 /**
  * "Calificaciones" tab of a cohort: the read-only gradebook Motor computes for each student.
  * Defaults to the list view, since it is dense tabular data; the layout choice is remembered.
  * The whole cohort is loaded once and every filter, and the pagination, runs locally.
- * A student's breakdown opens under their row (or inside their card), keeping the grid in sight.
+ * A student's breakdown opens in a drawer, so the grid, its scroll position and the pager stay put;
+ * the footer of that drawer walks the filtered roster with two buttons and the arrow keys.
  */
 // ui-review: the cards/list GenericViewToggle lives in CohortGradesToolbarComponent.
 @Component({
@@ -81,10 +100,17 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    CohortGradeBreakdownComponent,
     GenericButton,
+    GenericButtonStyle,
+    GenericDrawer,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericSkeleton,
+    GenericStatusIcon,
+    GenericTooltip,
+    OverlayFocusDirective,
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
@@ -93,6 +119,10 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
   templateUrl: './cohort-grades-page.component.html',
   styleUrl: './cohort-grades-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    // The drawer owns the arrow keys only while it is open; `onDrawerKeydown` decides.
+    '(document:keydown)': 'onDrawerKeydown($event)',
+  },
 })
 export class CohortGradesPageComponent {
   private readonly facade = inject(CohortContextFacade);
@@ -135,6 +165,8 @@ export class CohortGradesPageComponent {
   readonly search = signal('');
   readonly groupId = signal('');
   readonly status = signal('');
+  /** Challenge modality filter (`'PRACTICAL' | 'THEORETICAL'`), `''` for every modality. */
+  readonly contentType = signal('');
   /** Section whose challenges are shown as columns, `''` for every section. */
   readonly sectionId = signal('');
   readonly viewMode = signal<ViewMode>(readGradesView());
@@ -175,12 +207,16 @@ export class CohortGradesPageComponent {
     return this.visibleRows().slice(start, start + this.pageSize);
   });
 
-  /** Indexes of the columns of the chosen section, so a long roadmap still fits the screen. */
+  /** Indexes of the columns of the chosen section and modality, so a long roadmap still fits. */
   private readonly shownIndexes = computed<number[]>(() => {
     const sectionId = this.sectionId();
-    return this.columns().flatMap((column, index) =>
-      !sectionId || column.sectionId === sectionId ? [index] : [],
-    );
+    const contentType = this.contentType();
+    return this.columns().flatMap((column, index) => {
+      const matchesSection = !sectionId || column.sectionId === sectionId;
+      const resolvedType = column.contentType ?? 'PRACTICAL';
+      const matchesType = !contentType || resolvedType === contentType;
+      return matchesSection && matchesType ? [index] : [];
+    });
   });
 
   readonly shownColumns = computed(() => this.shownIndexes().map(index => this.columns()[index]));
@@ -188,7 +224,15 @@ export class CohortGradesPageComponent {
   /** The grid only drops columns: the final grade is still the whole course's. */
   readonly shownPageRows = computed<GradebookRow[]>(() => {
     const indexes = this.shownIndexes();
-    return this.pageRows().map(row => ({ ...row, cells: indexes.map(index => row.cells[index]) }));
+    return this.pageRows().map(row => {
+      const cells = indexes.map(index => row.cells[index]);
+      return {
+        ...row,
+        cells,
+        passedChallenges: cells.filter(cell => cell.state === 'passed').length,
+        pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
+      };
+    });
   });
 
   readonly view = computed<GradebookView>(() => {
@@ -224,6 +268,16 @@ export class CohortGradesPageComponent {
     return [
       { value: '', label: this.i18n.t('courses.grades.toolbar.allSections') },
       ...Array.from(sections, ([value, label]) => ({ value, label })),
+    ];
+  });
+
+  /** Challenge modality filter options (All, Practical, Theoretical). */
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.grades.toolbar.allTypes') },
+      { value: 'PRACTICAL', label: this.i18n.t('courses.grades.toolbar.typePractical') },
+      { value: 'THEORETICAL', label: this.i18n.t('courses.grades.toolbar.typeTheoretical') },
     ];
   });
 
@@ -268,6 +322,17 @@ export class CohortGradesPageComponent {
     });
   });
 
+  readonly approvalThreshold = computed<number>(
+    () => this.snapshot()?.matrix?.approvalThreshold ?? 60,
+  );
+
+  readonly helpText = computed<string>(() => {
+    this.i18n.lang();
+    const intro = this.i18n.t('courses.grades.intro');
+    const policy = this.policy();
+    return policy ? `${intro} ${policy}` : intro;
+  });
+
   /** Spoken status of the list: loading, then how many students the filters leave. */
   readonly liveStatus = computed<string>(() => {
     this.i18n.lang();
@@ -282,10 +347,46 @@ export class CohortGradesPageComponent {
     }
   });
 
-  /** Student whose breakdown is open, or null; a new filter or page closes it. */
+  /** Student whose breakdown is open in the drawer, or null; a new filter or page closes it. */
   readonly selectedStudentId = linkedSignal<unknown, string | null>({
     source: () => [this.filters(), this.page()],
     computation: () => null,
+  });
+
+  /** The row behind the drawer: its name is the drawer heading, so it is read from the grid. */
+  readonly selectedStudent = computed<GradebookRow | null>(
+    () => this.visibleRows().find(row => row.student.userId === this.selectedStudentId()) ?? null,
+  );
+
+  /** Position of the open student in the filtered roster; -1 while the drawer is closed. */
+  readonly selectedStudentIndex = computed<number>(() =>
+    this.visibleRows().findIndex(row => row.student.userId === this.selectedStudentId()),
+  );
+
+  readonly hasPreviousStudent = computed<boolean>(() => this.selectedStudentIndex() > 0);
+
+  readonly hasNextStudent = computed<boolean>(() => {
+    const index = this.selectedStudentIndex();
+    return index >= 0 && index < this.visibleRows().length - 1;
+  });
+
+  /** What the drawer footer says while walking the roster: `Estudiante X de Y`. */
+  readonly selectedStudentPosition = computed<string>(() => {
+    this.i18n.lang();
+    const index = this.selectedStudentIndex();
+    return index < 0
+      ? ''
+      : this.i18n.t('courses.grades.drawer.counter', {
+          index: index + 1,
+          total: this.visibleRows().length,
+        });
+  });
+
+  /** Second line of the drawer: the student's file number, when the roster has one. */
+  readonly selectedStudentSubtitle = computed<string>(() => {
+    this.i18n.lang();
+    const number = this.selectedStudent()?.student.studentNumber;
+    return number ? this.i18n.t('courses.grades.table.studentNumber', { number }) : '';
   });
 
   readonly breakdown = this.gradesService.breakdown(() => {
@@ -307,6 +408,51 @@ export class CohortGradesPageComponent {
 
   selectStudent(studentId: string | null): void {
     this.selectedStudentId.set(studentId);
+  }
+
+  /** Drawer footer: walks back one student of the filtered roster, page included. */
+  selectPreviousStudent(): void {
+    if (this.hasPreviousStudent()) {
+      this.selectStudentAt(this.selectedStudentIndex() - 1);
+    }
+  }
+
+  /** Drawer footer: walks forward one student of the filtered roster, page included. */
+  selectNextStudent(): void {
+    if (this.hasNextStudent()) {
+      this.selectStudentAt(this.selectedStudentIndex() + 1);
+    }
+  }
+
+  /**
+   * Left and right arrows move through the roster while the breakdown is open, the way a professor
+   * reads a class list. Fields keep their own arrow-key behaviour, and with the drawer closed the
+   * keys mean nothing here.
+   */
+  onDrawerKeydown(event: KeyboardEvent): void {
+    if (this.selectedStudentId() === null || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (isArrowKeyField(event.target)) {
+      return;
+    }
+    if (event.key === 'ArrowRight' && this.hasNextStudent()) {
+      event.preventDefault();
+      this.selectNextStudent();
+    } else if (event.key === 'ArrowLeft' && this.hasPreviousStudent()) {
+      event.preventDefault();
+      this.selectPreviousStudent();
+    }
+  }
+
+  /** Moves the drawer and the grid behind it together, so closing it lands on the same student. */
+  private selectStudentAt(index: number): void {
+    const row = this.visibleRows()[index];
+    if (!row) {
+      return;
+    }
+    this.page.set(Math.floor(index / this.pageSize));
+    this.selectedStudentId.set(row.student.userId);
   }
 
   retryBreakdown(): void {
@@ -365,6 +511,8 @@ export class CohortGradesPageComponent {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
     this.status.set('');
+    this.contentType.set('');
+    this.sectionId.set('');
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */
