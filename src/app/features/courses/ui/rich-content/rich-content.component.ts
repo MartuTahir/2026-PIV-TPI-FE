@@ -34,6 +34,10 @@ export function cleanRichHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach(node => node.remove());
   doc.body.querySelectorAll('*').forEach(element => {
+    // Enforce rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing
+    if (element.tagName.toLowerCase() === 'a' && element.getAttribute('target') === '_blank') {
+      element.setAttribute('rel', 'noopener noreferrer');
+    }
     for (const attr of Array.from(element.attributes)) {
       const name = attr.name.toLowerCase();
       // Normalize value by stripping whitespace and control characters (e.g. &#x09; / tabs)
@@ -60,7 +64,16 @@ export function cleanRichHtml(html: string): string {
         name === 'formaction' ||
         name === 'xlink:href';
 
-      if (isUrlAttr && DANGEROUS_PROTOCOLS.some(proto => normalizedValue.startsWith(proto))) {
+      const isSafeImageDataUrl =
+        element.tagName.toLowerCase() === 'img' &&
+        name === 'src' &&
+        normalizedValue.startsWith('data:image/');
+
+      if (
+        isUrlAttr &&
+        !isSafeImageDataUrl &&
+        DANGEROUS_PROTOCOLS.some(proto => normalizedValue.startsWith(proto))
+      ) {
         element.removeAttribute(attr.name);
       }
     }

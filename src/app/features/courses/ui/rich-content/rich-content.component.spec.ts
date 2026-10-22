@@ -90,4 +90,23 @@ describe('RichContentComponent', () => {
     expect(cleaned).not.toContain('<embed');
     expect(cleaned).not.toContain('<object');
   });
+
+  it('enforces rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing', () => {
+    const cleaned = cleanRichHtml(
+      '<a href="https://example.org" target="_blank">external link</a>',
+    );
+
+    expect(cleaned).toContain('rel="noopener noreferrer"');
+    expect(cleaned).toContain('target="_blank"');
+  });
+
+  it('allows safe data:image/ urls on img elements while blocking data: on links and other tags', () => {
+    const cleaned = cleanRichHtml(
+      '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" alt="dot"><a href="data:text/html,<script>alert(1)</script>">bad link</a>',
+    );
+
+    expect(cleaned).toContain('<img');
+    expect(cleaned).toContain('src="data:image/png;base64,');
+    expect(cleaned).not.toContain('href="data:text/html');
+  });
 });
