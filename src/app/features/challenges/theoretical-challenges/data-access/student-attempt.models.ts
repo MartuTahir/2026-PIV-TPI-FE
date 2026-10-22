@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PresentationMode } from './content-catalog.models';
 import { GradeScale } from './grade-scale';
 
@@ -64,11 +65,16 @@ export interface StudentContent {
 export const DEADLINE_PASSED_CODE = 'THEORY_ATTEMPT_DEADLINE_PASSED';
 
 /**
- * Whether a failed call was rejected because the attempt's deadline passed.
+ * Whether a failed call was rejected because the attempt's deadline passed. In the app the
+ * `authInterceptor` turns the backend's problem+json into an `ApiError`, so the 409 arrives that
+ * way; a raw `HttpErrorResponse` is still read for a call that skips the interceptor.
  * @param error the failed call
  * @returns true for the backend's deadline 409
  */
 export function isDeadlinePassed(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.problem.status === 409 && error.problem.code === DEADLINE_PASSED_CODE;
+  }
   if (!(error instanceof HttpErrorResponse) || error.status !== 409) return false;
   const body: unknown = error.error;
   return (

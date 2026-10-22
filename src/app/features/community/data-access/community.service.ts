@@ -10,17 +10,21 @@ import {
   CohortMe,
   CreateAnswerRequest,
   CreateForumRequest,
+  CreatePostRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
   PostDetail,
+  PostResponse,
   ReportItem,
   ReportPage,
   ReportPageQuery,
   ReportTargetType,
   ResolveReportRequest,
   ThreadAnswer,
+  UpdateAnswerRequest,
   UpdateForumRequest,
+  UpdatePostRequest,
   VoteRequest,
   VoteResponse,
   VoteValue,
@@ -176,6 +180,21 @@ export class CommunityService {
   }
 
   /**
+   * Publishes a new question or challenge resolution in the specified forum.
+   *
+   * @param forumId UUID of the destination forum.
+   * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
+   * @returns Newly created post.
+   */
+  createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
+    return this.http.post<PostResponse, CreatePostRequest>(
+      `${COMMUNITY_BASE}/forums/${forumId}/posts`,
+      body,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
    * Casts or toggles a vote on a post.
    * Sending the same vote value cancels it.
    */
@@ -244,5 +263,39 @@ export class CommunityService {
    */
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
+  }
+
+  /**
+   * Partially updates a community post (title, tags, markdown content, and optional reason).
+   */
+  updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
+    return this.http.patch<PostDetail, UpdatePostRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}`,
+      request,
+    );
+  }
+
+  /**
+   * Soft deletes a post by marking is_deleted = true.
+   */
+  deletePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}`);
+  }
+
+  /**
+   * Partially updates an answer (markdown content, and optional reason).
+   */
+  updateAnswer(answerId: string, request: UpdateAnswerRequest): Observable<ThreadAnswer> {
+    return this.http.patch<ThreadAnswer, UpdateAnswerRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}`,
+      request,
+    );
+  }
+
+  /**
+   * Soft deletes an answer by marking is_deleted = true.
+   */
+  deleteAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`);
   }
 }

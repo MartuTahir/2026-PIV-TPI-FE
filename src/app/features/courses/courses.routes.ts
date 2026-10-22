@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -179,6 +180,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
+            canDeactivate: [leaveConfirmationGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-manual-page/attendance-manual-page.component').then(
                 m => m.AttendanceManualPageComponent,
@@ -187,6 +189,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'qr/:classId',
             title: () => inject(I18nPort).t('breadcrumb.attendanceQr'),
+            canDeactivate: [leaveConfirmationGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-qr-page/attendance-qr-page.component').then(
                 m => m.AttendanceQrPageComponent,
@@ -267,7 +270,7 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('correctAttempts')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
@@ -340,6 +343,16 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.aiConsumption.title',
           description: 'courses.routes.aiConsumption.description',
         },
+      },
+      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      {
+        path: 'parameters',
+        title: () => inject(I18nPort).t('courses.nav.parameters'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
+            m => m.CohortParametersPageComponent,
+          ),
       },
       // Configuración › Calibración › screen: every level adds its crumb to the top bar, so the screens
       // below need no back link of their own. The guard is shared by the whole subtree.
@@ -460,6 +473,38 @@ export const COURSES_ROUTES: Routes = [
                     data: {
                       title: 'courses.routes.calibrationPack.title',
                       description: 'courses.routes.calibrationPack.description',
+                    },
+                  },
+                ],
+              },
+              {
+                path: 'challenges/:challengeId/rubric-overlay',
+                title: titleOf('courses.routes.calibrationOverlays.title'),
+                children: [
+                  {
+                    path: '',
+                    pathMatch: 'full',
+                    loadComponent: () =>
+                      import('../course-calibration/pages/challenge-rubric-overlays-page/challenge-rubric-overlays-page.component').then(
+                        m => m.ChallengeRubricOverlaysPageComponent,
+                      ),
+                    data: {
+                      title: 'courses.routes.calibrationOverlays.title',
+                      description: 'courses.routes.calibrationOverlays.description',
+                    },
+                  },
+                  {
+                    path: ':versionId',
+                    title: titleOf('courses.routes.calibrationOverlay.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [unsavedChangesGuard],
+                    loadComponent: () =>
+                      import('../course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component').then(
+                        m => m.ChallengeRubricOverlayEditorPageComponent,
+                      ),
+                    data: {
+                      title: 'courses.routes.calibrationOverlay.title',
+                      description: 'courses.routes.calibrationOverlay.description',
                     },
                   },
                 ],

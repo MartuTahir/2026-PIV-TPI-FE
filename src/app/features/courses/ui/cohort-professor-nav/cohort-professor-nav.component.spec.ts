@@ -23,6 +23,7 @@ describe('CohortProfessorNavComponent', () => {
           { path: 'courses/:cohortId/roster', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings/ai', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
           {
             path: 'courses/:cohortId/general/sections/:sectionId/settings',
             component: DummyRouteComponent,
@@ -51,7 +52,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(8);
+    expect(links.length).toBe(9);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -68,6 +69,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).toContain('Banco de preguntas');
     expect(textContent).toContain('Configuración');
     expect(textContent).toContain('IA');
+    expect(textContent).toContain('Parámetros');
 
     const participantsLink = Array.from(links).find(l =>
       l.textContent?.includes('Participantes'),
@@ -236,6 +238,65 @@ describe('CohortProfessorNavComponent', () => {
 
       expect(compiled.querySelector('svg.gear-icon')).toBeNull();
       expect(compiled.textContent).not.toContain('Configuración');
+    });
+  });
+
+  describe('parameters tab', () => {
+    function links(): HTMLAnchorElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
+      );
+    }
+
+    function link(label: string): HTMLAnchorElement {
+      return links().find(l => l.textContent?.includes(label))!;
+    }
+
+    function activeLinks(): string[] {
+      return links()
+        .filter(l => l.classList.contains('active'))
+        .map(l => l.textContent?.trim() ?? '');
+    }
+
+    it('keeps AI and parameters after the settings tab', () => {
+      const labels = links().map(l => l.textContent?.trim());
+
+      expect(labels.slice(-3)).toEqual(['Configuración', 'IA', 'Parámetros']);
+    });
+
+    it('links to the parameters page of the cohort with its own icon', () => {
+      const parameters = link('Parámetros');
+
+      expect(parameters.getAttribute('href')).toBe('/courses/test-cohort-123/parameters');
+      expect(parameters.getAttribute('aria-label')).toBe('Parámetros');
+      expect(parameters.querySelector('generic-icon')).toBeTruthy();
+      expect(parameters.querySelector('svg.gear-icon')).toBeNull();
+    });
+
+    it('marks parameters as the only active tab on the parameters page', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/parameters');
+      fixture.detectChanges();
+
+      expect(activeLinks()).toEqual(['Parámetros']);
+      expect(link('Parámetros').getAttribute('aria-current')).toBe('page');
+      expect(link('Configuración').hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('leaves parameters inactive on the settings page and its inner screens', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/settings');
+      fixture.detectChanges();
+      expect(link('Parámetros').classList.contains('active')).toBe(false);
+
+      await router.navigateByUrl('/courses/test-cohort-123/settings/ai');
+      fixture.detectChanges();
+      expect(activeLinks()).toEqual(['Configuración']);
+    });
+
+    it('hides the parameters tab from a student', () => {
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(link('Parámetros')).toBeUndefined();
     });
   });
 });

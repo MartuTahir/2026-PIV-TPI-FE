@@ -457,7 +457,7 @@ const NODE_NAME_MIN = 2;
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
-          <generic-card tone="default" padding="md">
+          <generic-card padding="md">
             <dl class="review">
               <div>
                 <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>

@@ -23,13 +23,16 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
   TestCard,
+  TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import {
   countClassMethodsErrors,
   validateClassMethods,
@@ -42,6 +45,7 @@ import {
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ClassMethodsSelectorComponent } from '../class-methods-selector/class-methods-selector.component';
 import { ValidationErrorsComponent } from '../validation-errors/validation-errors.component';
+import { VisibilitySelectorComponent } from '../visibility-selector/visibility-selector.component';
 
 /** i18n key (under `autoGrading.cards.errors`) of each local field error. */
 const ERROR_KEYS: {
@@ -78,8 +82,10 @@ const ERROR_KEYS: {
     GenericInput,
     GenericSelect,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     ValidationErrorsComponent,
+    VisibilitySelectorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-card.component.html',
@@ -87,6 +93,7 @@ const ERROR_KEYS: {
 })
 export class TestCardComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly card = input.required<TestCard>();
   /** 1-based position of the card in the list. */
@@ -117,6 +124,8 @@ export class TestCardComponent {
   readonly duplicate = output<void>();
   readonly remove = output<void>();
   readonly toggleCollapsed = output<void>();
+  /** What the student sees of the suite (HU-8.4-T3); the container stores it with `setVisibility`. */
+  readonly visibilityChange = output<TestCardVisibility>();
 
   readonly bodyId = computed(() => `test-card-${this.card().uid}-body`);
   readonly titleId = computed(() => `test-card-${this.card().uid}-title`);
@@ -195,6 +204,13 @@ export class TestCardComponent {
       : this.i18n.t('autoGrading.cards.points', { n: points });
   });
 
+  /** Chosen visibility as text for the collapsed header; empty for the default `tests`. */
+  readonly visibilitySummary = computed(() => {
+    this.i18n.lang();
+    const visibility = this.card().visibility;
+    return visibility === 'tests' ? '' : this.i18n.t(`grading.visibility.summary.${visibility}`);
+  });
+
   readonly errorCountText = computed(() => {
     this.i18n.lang();
     return this.errorCount() === 1
@@ -233,6 +249,7 @@ export class TestCardComponent {
   /** Sandbox error texts of the class and methods selector; it shows its local errors first. */
   readonly classServerError = computed(() => this.serverText('classes'));
   readonly methodsServerError = computed(() => this.serverText('methods'));
+  readonly visibilityServerError = computed(() => this.serverText('visibility'));
 
   readonly pointsValue = computed(() => {
     const points = this.card().points;

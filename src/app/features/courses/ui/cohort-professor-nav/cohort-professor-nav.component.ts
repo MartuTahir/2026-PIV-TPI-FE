@@ -265,6 +265,12 @@ export class CohortProfessorNavComponent {
       path: 'ai-consumption',
       icon: 'star',
     },
+    {
+      id: 'parameters',
+      label: 'courses.nav.parameters',
+      path: 'parameters',
+      icon: 'sliders',
+    },
   ];
 
   /** Tabs a student sees: course content, their attempts and their attendance. */

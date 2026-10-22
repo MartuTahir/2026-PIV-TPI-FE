@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -108,6 +109,10 @@ describe('CommunityService', () => {
     service = TestBed.inject(CommunityService);
   });
 
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
   it('fetches community by cohortId', () => {
     httpMock.get.mockReturnValue(of(mockCommunity));
 
@@ -154,6 +159,51 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('posts a new question or challenge resolution to the forum', () => {
+    httpMock.post = vi.fn().mockReturnValue(
+      of({
+        id: 'post-1',
+        forumId: 'f-1',
+        cohortId: mockCohortId,
+        authorUserId: 'u-1',
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        status: 'OPEN',
+        score: 0,
+        answersCount: 0,
+        createdAt: '2026-10-21T18:00:00Z',
+        tags: [{ id: 1, name: 'java', slug: 'java' }],
+      }),
+    );
+
+    service
+      .createPost('f-1', {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      })
+      .subscribe(res => {
+        expect(res.id).toBe('post-1');
+        expect(res.postType).toBe('CHALLENGE_RESOLUTION');
+      });
+
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/forums/f-1/posts',
+      {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      },
+      expect.any(Object),
+    );
   });
 
   it('creates a forum with POST on the cohort forums collection', () => {
@@ -345,6 +395,78 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1');
+    expect(completed).toBe(true);
+  });
+
+  it('updates a post via PATCH /community/posts/:id', () => {
+    const mockUpdatedPost: Partial<PostDetail> = {
+      id: 'p-1',
+      title: 'Nuevo título',
+      contentMarkdown: 'Nuevo contenido',
+    };
+    httpMock.patch.mockReturnValue(of(mockUpdatedPost));
+
+    const request = {
+      title: 'Nuevo título',
+      contentMarkdown: 'Nuevo contenido',
+      tags: ['java'],
+    };
+
+    let result: PostDetail | undefined;
+    service.updatePost('p-1', request).subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.patch).toHaveBeenCalledWith('/community/posts/p-1', request);
+    expect(result).toEqual(mockUpdatedPost);
+  });
+
+  it('deletes a post via DELETE /community/posts/:id', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.deletePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1');
+    expect(completed).toBe(true);
+  });
+
+  it('updates an answer via PATCH /community/answers/:id', () => {
+    const mockUpdatedAnswer: Partial<ThreadAnswer> = {
+      id: 'a-1',
+      contentMarkdown: 'Respuesta corregida',
+    };
+    httpMock.patch.mockReturnValue(of(mockUpdatedAnswer));
+
+    const request = {
+      contentMarkdown: 'Respuesta corregida',
+      reason: 'Corrección ortográfica',
+    };
+
+    let result: ThreadAnswer | undefined;
+    service.updateAnswer('a-1', request).subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.patch).toHaveBeenCalledWith('/community/answers/a-1', request);
+    expect(result).toEqual(mockUpdatedAnswer);
+  });
+
+  it('deletes an answer via DELETE /community/answers/:id', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.deleteAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1');
     expect(completed).toBe(true);
   });
 });

@@ -78,6 +78,57 @@ describe('CodeReviewService', () => {
     expect(resource.value()?.published[0]?.reviewId).toBe('r1');
   });
 
+  it('reads the student projection in camelCase from the student route, without the toast', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.studentReview(() => 'a1'));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/practical-challenge/attempts/a1/code-reviews');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      published: [
+        {
+          summary: 'Bien.',
+          published_at: '2026-10-20T12:00:00Z',
+          comments: [
+            {
+              comment_id: 'c1',
+              path: 'src/Calculator.java',
+              start_line: 10,
+              end_line: 11,
+              body: 'Falta el punto y coma.',
+              suggestion: null,
+            },
+          ],
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.published[0]?.publishedAt).toBe('2026-10-20T12:00:00Z');
+    expect(resource.value()?.published[0]?.comments[0]?.startLine).toBe(10);
+  });
+
+  it('keeps the student without comments when the read fails', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.studentReview(() => 'a1'));
+    TestBed.tick();
+
+    http
+      .expectOne('/api/practical-challenge/attempts/a1/code-reviews')
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.hasValue()).toBe(false);
+    expect(resource.error()).toBeTruthy();
+  });
+
+  it('does not read the student route without an attempt', () => {
+    TestBed.runInInjectionContext(() => service.studentReview(() => undefined));
+    TestBed.tick();
+
+    http.expectNone('/api/practical-challenge/attempts/a1/code-reviews');
+  });
+
   it('does not read anything without an attempt', () => {
     TestBed.runInInjectionContext(() => service.review(() => undefined));
     TestBed.tick();

@@ -20,6 +20,7 @@ import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
+import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { provideI18n } from './core/i18n';
@@ -40,6 +41,7 @@ export const appConfig: ApplicationConfig = {
         loggingInterceptor,
         authInterceptor,
         caseConverterInterceptor,
+        acceptLanguageInterceptor,
       ]),
     ),
     provideAnimationsAsync(),
