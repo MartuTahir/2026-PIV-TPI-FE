@@ -128,28 +128,6 @@ describe('TheoryBankService', () => {
     expect(listing().params).toEqual({ page: 0, size: 8, type: 'ORDERING' });
   });
 
-  it('asks for the counts of the summary only once the bank page shows it', () => {
-    const service = TestBed.inject(TheoryBankService);
-    // The listing first, then the total and the uncategorized count.
-    const [, total, uncategorized] = resourceCallbacks;
-
-    // Shared with the quiz composer, which shows no summary: no request there.
-    expect(total()).toBeUndefined();
-    expect(uncategorized()).toBeUndefined();
-
-    service.useCourse('course-1');
-    service.showSummary();
-
-    expect(total()).toEqual({
-      url: ITEMS_PATH,
-      params: { page: 0, size: 1, cohortId: 'course-1' },
-    });
-    expect(uncategorized()).toEqual({
-      url: ITEMS_PATH,
-      params: { page: 0, size: 1, cohortId: 'course-1', uncategorized: 'true' },
-    });
-  });
-
   it('ignores a negative page', () => {
     const service = TestBed.inject(TheoryBankService);
     service.goToPage(1);

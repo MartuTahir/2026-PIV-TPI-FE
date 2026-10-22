@@ -32,7 +32,6 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSpinner,
-  GenericStat,
   GenericTableAction,
   GenericTitle,
   GenericViewToggle,
@@ -175,7 +174,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
-    GenericStat,
     GenericTitle,
     GenericViewToggle,
     ItemCategoriesManagerComponent,
@@ -220,39 +218,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
         </div>
       </header>
-
-      <!-- The bank at a glance, whatever the filters; the uncategorized count filters by itself. -->
-      <section class="bank-stats" [attr.aria-label]="'theoryBankUi.stats.label' | t">
-        <generic-stat
-          icon="quiz"
-          tone="primary"
-          [label]="'theoryBankUi.stats.total' | t"
-          [value]="service.totalCount.hasValue() ? service.totalCount.value().totalElements : '—'"
-          [hint]="'theoryBankUi.stats.totalHint' | t"
-        />
-        <generic-stat
-          icon="alert"
-          [tone]="uncategorizedCount() > 0 ? 'gold' : 'success'"
-          [label]="'theoryBankUi.stats.uncategorized' | t"
-          [value]="service.uncategorizedCount.hasValue() ? uncategorizedCount() : '—'"
-          [pressable]="uncategorizedCount() > 0"
-          [pressed]="service.selectedCategory() === uncategorized"
-          (pressedChange)="toggleUncategorized($event)"
-          [filterLabel]="
-            (service.selectedCategory() === uncategorized
-              ? 'theoryBankUi.stats.uncategorizedAll'
-              : 'theoryBankUi.stats.uncategorizedFilter'
-            ) | t
-          "
-        />
-        <generic-stat
-          icon="folder"
-          tone="secondary"
-          [label]="'theoryBankUi.stats.categories' | t"
-          [value]="categories().length"
-          [hint]="'theoryBankUi.stats.categoriesHint' | t"
-        />
-      </section>
 
       <div class="bank-filters">
         <!-- Searches as the professor types; Enter searches at once and the X clears it. -->
@@ -626,12 +591,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         margin-left: auto;
       }
 
-      .bank-stats {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-        gap: var(--space-3);
-      }
-
       .pagination {
         display: flex;
         justify-content: center;
@@ -735,16 +694,6 @@ export class TheoryBankPageComponent implements OnInit {
   /** Table or cards; the list is the default, since the bank is dense data to compare. */
   readonly viewMode = signal<ViewMode>(savedViewMode());
 
-  /** Filter value of the questions without a category, for the summary. */
-  protected readonly uncategorized = UNCATEGORIZED;
-
-  /** How many questions of the bank have no category, whatever the filters. */
-  readonly uncategorizedCount = computed(() =>
-    this.service.uncategorizedCount.hasValue()
-      ? this.service.uncategorizedCount.value().totalElements
-      : 0,
-  );
-
   /**
    * Shows the table or the cards, and remembers the choice for the next visit.
    * @param mode the chosen view
@@ -758,21 +707,11 @@ export class TheoryBankPageComponent implements OnInit {
     }
   }
 
-  /**
-   * The summary's "Sin categoría" filters the bank by those questions, and pressed again drops
-   * that filter.
-   * @param pressed whether the summary entry is now pressed
-   */
-  toggleUncategorized(pressed: boolean): void {
-    this.service.filterByCategory(pressed ? UNCATEGORIZED : undefined);
-  }
-
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit(): void {
     // Before the first reload, so it never lists the bank of the course seen before.
     this.service.useCourse(this.cohortId());
-    this.service.showSummary();
     const created = Number(this.created());
     if (created) {
       // A new question is the newest one: without filters it is the first row.

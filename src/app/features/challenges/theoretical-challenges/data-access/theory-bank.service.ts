@@ -6,7 +6,7 @@ import { HttpGenericService } from '../../../../core/http';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import { COHORT_PARAM } from './course-bank';
-import { UNCATEGORIZED, categoryFilterParams } from './item-category.models';
+import { categoryFilterParams } from './item-category.models';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_MAX_PAGE_SIZE,
@@ -132,34 +132,6 @@ export class TheoryBankService {
   );
 
   /**
-   * Whether a screen shows the summary of the bank. The service is shared (the quiz composer
-   * uses it too), so the counts are only asked for once the bank page turns them on.
-   */
-  private readonly summaryShown = signal(false);
-
-  /**
-   * How many questions the bank has, whatever the search and the filters: the summary on top
-   * of the bank. A page of one question is enough, the total comes with it.
-   */
-  readonly totalCount = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    this.summaryShown()
-      ? bankPageRequest({ page: 0, size: 1, cohortId: this.course() })
-      : undefined,
-  );
-
-  /** How many questions of the bank have no category, for the summary of the bank. */
-  readonly uncategorizedCount = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    this.summaryShown()
-      ? bankPageRequest({ page: 0, size: 1, cohortId: this.course(), category: UNCATEGORIZED })
-      : undefined,
-  );
-
-  /** Starts asking for the counts of the summary of the bank. */
-  showSummary(): void {
-    this.summaryShown.set(true);
-  }
-
-  /**
    * HU111: works on the bank of a course. Changing course starts again from the
    * first page, since the other course has other questions.
    * @param cohortId the course, or undefined for the whole bank outside a course
@@ -233,8 +205,6 @@ export class TheoryBankService {
    */
   reload(): void {
     this.items.reload?.();
-    this.totalCount.reload?.();
-    this.uncategorizedCount.reload?.();
   }
 
   /**
