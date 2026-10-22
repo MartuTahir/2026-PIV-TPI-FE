@@ -73,7 +73,7 @@ describe('ItemCategoryPickerComponent', () => {
     expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('keeps the chosen ones first and says how many more match the search', () => {
+  it('keeps the chosen ones first and offers the other matches in a panel', () => {
     const host = render(many(), [2]);
 
     search(host, 'logica');
@@ -85,7 +85,9 @@ describe('ItemCategoryPickerComponent', () => {
       'Lógica – tema 5',
       'Lógica – tema 7',
     ]);
-    expect(hint(host)).toBe('4 más: seguí escribiendo');
+    // The matches past the four in sight are one tap away, in the «+4 para elegir» panel.
+    expect(host.querySelector('.more-chip')?.textContent?.trim()).toBe('+4 para elegir');
+    expect(hint(host)).toBe('');
   });
 
   it('says nothing when every match is in sight, and says when nothing matches', () => {

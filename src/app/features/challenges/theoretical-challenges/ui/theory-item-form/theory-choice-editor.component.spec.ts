@@ -31,6 +31,7 @@ describe('TheoryChoiceEditorComponent', () => {
       modeHelp: 'Choose the scoring rule',
       partial: false,
       penaltyLabel: 'Apply a penalty',
+      penaltyHelp: 'Subtracts what the question is worth',
       penalty: false,
       usesWeights: false,
       multipleAnswers: false,
