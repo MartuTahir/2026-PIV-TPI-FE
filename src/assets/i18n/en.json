@@ -16566,6 +16566,13 @@
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
+    "loadSample": {
+      "label": "Load dev sample challenge",
+      "tooltip": "Dev only: replace the files with a prepared sample challenge",
+      "confirmTitle": "Replace the files with the sample challenge?",
+      "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
+      "confirm": "Replace files"
+    },
     "create": "Create",
     "openFiles": "Open files",
     "closeFile": "Close {{ path }}",

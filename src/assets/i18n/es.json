@@ -16566,6 +16566,13 @@
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",
+    "loadSample": {
+      "label": "Cargar desafío de ejemplo (dev)",
+      "tooltip": "Solo desarrollo: reemplaza los archivos por un desafío de ejemplo preparado",
+      "confirmTitle": "¿Reemplazar los archivos por el desafío de ejemplo?",
+      "confirmMessage": "Se reemplazará el borrador actual. No se guarda nada hasta que presiones Guardar.",
+      "confirm": "Reemplazar archivos"
+    },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
     "closeFile": "Cerrar {{ path }}",
