@@ -2,14 +2,18 @@ import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { expect, vi } from 'vitest';
+
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
+import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
+  DEFAULT_PERIOD,
   FUTURE_DATE_KEY,
   INVERTED_RANGE_KEY,
+  SEARCH_DEBOUNCE_MS,
   calculatePeriodBounds,
 } from './admin-audit-filters.component';
 
@@ -17,6 +21,8 @@ describe('AdminAuditFiltersComponent', () => {
   let fixture: ComponentFixture<AdminAuditFiltersComponent>;
   let component: AdminAuditFiltersComponent;
   let emitted: AuditFilters[];
+  /** What the bar emitted on start, before any test touched it. */
+  let initial: AuditFilters[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -28,7 +34,23 @@ describe('AdminAuditFiltersComponent', () => {
     emitted = [];
     outputToObservable(component.filtersApplied).subscribe(filters => emitted.push(filters));
     fixture.detectChanges();
+    initial = emitted;
+    emitted = [];
   });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Runs the change detection that flushes the effect which emits the filters. */
+  function settle(): void {
+    fixture.detectChanges();
+  }
+
+  /** The bounds of the default period, as the bar computes them now. */
+  function defaultBounds(): { from: string; to: string } {
+    return calculatePeriodBounds(DEFAULT_PERIOD, '', '');
+  }
 
   function buttons(): HTMLElement[] {
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'));
@@ -45,7 +67,29 @@ describe('AdminAuditFiltersComponent', () => {
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
     expect(element.querySelectorAll('generic-select').length).toBe(2);
-    expect(buttons().map(button => button.textContent?.trim())).toEqual(['Aplicar']);
+    // No "Aplicar": the filters apply as they change, and "Limpiar filtros" waits for a filter
+    expect(buttons()).toEqual([]);
+  });
+
+  it('init_emitsOnceTheLast7DaysTheBarShows', () => {
+    // GIVEN / WHEN the bar was just created (beforeEach)
+
+    // THEN the first query is the period on screen, with nothing else
+    expect(component.period()).toBe('7d');
+    expect(initial).toEqual([
+      { resource: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+    ]);
+  });
+
+  it('init_moreChangeDetection_doesNotEmitTheSameFiltersAgain', () => {
+    // GIVEN the start was emitted
+
+    // WHEN
+    settle();
+    settle();
+
+    // THEN
+    expect(emitted).toEqual([]);
   });
 
   it('layout_everyControlAndButtonSharesTheKitSize', () => {
@@ -72,14 +116,18 @@ describe('AdminAuditFiltersComponent', () => {
     expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
-  it('apply_searchByResource_emitsResourceAndPeriodDates', () => {
+  it('search_byResource_emitsTheTrimmedResourceOnceTheTypingStops', () => {
     // GIVEN
-    component.search.set('  PAR-13 ');
+    vi.useFakeTimers();
     component.selectedEvents.set(['PARAMETER_CHANGED']);
     component.period.set('any');
+    settle();
+    emitted = [];
 
     // WHEN
-    component.apply();
+    component.search.set('  PAR-13 ');
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
     // THEN
     expect(emitted).toEqual([
@@ -94,14 +142,18 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('apply_searchByActor_detectsActorAndEmitsActorId', () => {
+  it('search_byActor_detectsTheActorAndEmitsItsId', () => {
     // GIVEN
-    component.search.set('usr-admin-1');
+    vi.useFakeTimers();
     component.selectedEvents.set(['ADMIN_ASSIGNED', 'ADMIN_REVOKED']);
     component.period.set('any');
+    settle();
+    emitted = [];
 
     // WHEN
-    component.apply();
+    component.search.set('usr-admin-1');
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
     // THEN
     expect(emitted).toEqual([
@@ -114,6 +166,98 @@ describe('AdminAuditFiltersComponent', () => {
         to: '',
       },
     ]);
+  });
+
+  it('search_typing_waitsForTheLastKeyAndQueriesOnce', () => {
+    // GIVEN
+    vi.useFakeTimers();
+
+    // WHEN the text is typed a key at a time, faster than the wait
+    for (const text of ['P', 'PA', 'PAR', 'PAR-1', 'PAR-13']) {
+      component.search.set(text);
+      settle();
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+    }
+
+    // THEN nothing left yet; once the wait is over, one query with the whole text
+    expect(emitted).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(emitted.map(filters => filters.resource)).toEqual(['PAR-13']);
+  });
+
+  it('search_erased_appliesAtOnce', () => {
+    // GIVEN a text already applied
+    vi.useFakeTimers();
+    component.search.set('PAR-13');
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    emitted = [];
+
+    // WHEN
+    component.search.set('');
+    settle();
+
+    // THEN with no wait
+    expect(emitted.map(filters => filters.resource)).toEqual(['']);
+  });
+
+  it('search_typedBackToTheAppliedText_doesNotQueryAgain', () => {
+    // GIVEN a text already applied
+    vi.useFakeTimers();
+    component.search.set('PAR-13');
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    emitted = [];
+
+    // WHEN a key is added and erased before the wait is over
+    component.search.set('PAR-134');
+    settle();
+    component.search.set('PAR-13');
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+
+    // THEN
+    expect(emitted).toEqual([]);
+  });
+
+  it('period_changed_appliesAtOnce', () => {
+    // GIVEN / WHEN
+    component.setPeriod('any');
+    settle();
+
+    // THEN no timer to wait for
+    expect(emitted).toEqual([
+      { resource: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
+    ]);
+  });
+
+  it('events_toggled_applyAtOnceWithEveryChoice', () => {
+    // GIVEN / WHEN
+    component.toggleEvent('PARAMETER_CHANGED');
+    settle();
+    component.toggleEvent('ADMIN_ASSIGNED');
+    settle();
+
+    // THEN
+    expect(emitted.map(filters => filters.eventType)).toEqual([
+      'PARAMETER_CHANGED',
+      'PARAMETER_CHANGED,ADMIN_ASSIGNED',
+    ]);
+  });
+
+  it('customRange_validDates_appliesTheDayBounds', () => {
+    // GIVEN
+    component.setPeriod('custom');
+    component.customFrom.set('2026-09-20');
+    component.customTo.set('2026-09-27');
+
+    // WHEN
+    settle();
+
+    // THEN
+    expect(emitted.at(-1)).toEqual(
+      expect.objectContaining({ from: '2026-09-20T00:00', to: '2026-09-27T23:59' }),
+    );
   });
 
   it('eventMenu_toggleSingleEvent_updatesTriggerLabelToOneSelected', () => {
@@ -172,18 +316,36 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.selectedEvents().length).toBe(0);
   });
 
-  it('rangeError_customPeriodWithInvertedDates_blocksApply', () => {
+  it('rangeError_customPeriodWithInvertedDates_queriesNothing', () => {
     // GIVEN
     component.period.set('custom');
     component.customFrom.set('2026-09-28');
     component.customTo.set('2026-09-27');
 
     // WHEN
-    component.apply();
+    settle();
 
     // THEN
     expect(component.rangeError()).toBe(INVERTED_RANGE_KEY);
+    expect(component.currentFilters()).toBeNull();
     expect(emitted).toEqual([]);
+  });
+
+  it('rangeError_fixed_queriesTheFixedRange', () => {
+    // GIVEN an inverted range, which queried nothing
+    component.period.set('custom');
+    component.customFrom.set('2026-09-28');
+    component.customTo.set('2026-09-27');
+    settle();
+
+    // WHEN the end date is fixed
+    component.customTo.set('2026-09-30');
+    settle();
+
+    // THEN
+    expect(emitted).toEqual([
+      expect.objectContaining({ from: '2026-09-28T00:00', to: '2026-09-30T23:59' }),
+    ]);
   });
 
   it('rangeError_shown_isTiedToBothDateFields', () => {
@@ -241,35 +403,54 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('rangeError_customPeriodWithAFutureDate_blocksApply', () => {
+  it('rangeError_customPeriodWithAFutureDate_queriesNothing', () => {
     // GIVEN
     component.period.set('custom');
     component.customFrom.set('2026-09-27');
     component.customTo.set('2999-01-01');
 
     // WHEN
-    component.apply();
+    settle();
 
     // THEN
     expect(component.rangeError()).toBe(FUTURE_DATE_KEY);
     expect(emitted).toEqual([]);
   });
 
-  it('clear_valuesTyped_resetsFieldsAndEmitsEmptyFilters', () => {
+  it('clear_filtersApplied_goesBackToTheLast7DaysAtOnce', () => {
     // GIVEN
-    component.search.set('PAR-13');
     component.selectedEvents.set(['PARAMETER_CHANGED']);
     component.period.set('30d');
-    fixture.detectChanges();
+    settle();
+    emitted = [];
 
     // WHEN
     component.clear();
+    settle();
 
-    // THEN
+    // THEN the bar and the query are the ones of the start
     expect(component.search()).toBe('');
     expect(component.selectedEvents()).toEqual([]);
-    expect(component.period()).toBe('');
-    expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
+    expect(component.period()).toBe('7d');
+    expect(component.hasFilters()).toBe(false);
+    expect(emitted).toEqual([
+      { resource: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+    ]);
+  });
+
+  it('clear_whileTyping_dropsThePendingSearch', () => {
+    // GIVEN a text still waiting for the typing to stop
+    vi.useFakeTimers();
+    component.search.set('PAR-13');
+    settle();
+
+    // WHEN
+    component.clear();
+    settle();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+
+    // THEN the bar is back at the start, which was already applied: nothing is sent
+    expect(emitted).toEqual([]);
   });
 
   it('calculatePeriodBounds_variousOptions_returnsExpectedBounds', () => {
@@ -309,11 +490,11 @@ describe('AdminAuditFiltersComponent', () => {
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
     // GIVEN
-    component.setEntity('parameters');
     component.period.set('any');
 
     // WHEN
-    component.apply();
+    component.setEntity('parameters');
+    settle();
 
     // THEN
     expect(component.visibleCategories().map(c => c.groupKey)).toEqual(['parameters']);
@@ -393,7 +574,6 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.entity()).toBe('all');
     expect(component.selectedEvents()).toEqual([]);
     expect(component.visibleCategories().length).toBe(component.groupedCategories.length);
-    expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
   });
 
   it('setEntity_nonExistentKey_ignoresValueAndPreservesState', () => {

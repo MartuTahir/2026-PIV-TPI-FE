@@ -20,6 +20,7 @@ import {
   EMPTY_AUDIT_FILTERS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
+import { calculatePeriodBounds } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
 import {
   AdminAuditPageComponent,
@@ -80,7 +81,7 @@ const entry: AuditEntry = {
 describe('AdminAuditPageComponent', () => {
   let fixture: ComponentFixture<AdminAuditPageComponent>;
   let resource: FakeResource<AuditPage>;
-  let capturedQuery: (() => AuditQuery) | undefined;
+  let capturedQuery: (() => AuditQuery | undefined) | undefined;
   let exportFilters: AuditFilters[];
   let exportResult: Observable<AuditExport>;
   let exportService: {
@@ -109,7 +110,9 @@ describe('AdminAuditPageComponent', () => {
     exportResult = of({ entries: [entry], truncated: false });
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
     const serviceStub = {
-      auditResource: (query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> => {
+      auditResource: (
+        query: () => AuditQuery | undefined,
+      ): HttpResourceRef<AuditPage | undefined> => {
         capturedQuery = query;
         return resource as unknown as HttpResourceRef<AuditPage | undefined>;
       },
@@ -155,12 +158,32 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
-  it('init_firstLoad_queriesFirstPageWithoutFilters', async () => {
+  it('init_firstLoad_queriesTheFirstPageOfTheLast7DaysTheBarShows', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
 
-    // THEN
-    expect(capturedQuery?.()).toEqual({ filters: EMPTY_AUDIT_FILTERS, offset: 0 });
+    // THEN the query is the one the filter bar shows, not the whole history
+    const { from, to } = calculatePeriodBounds('7d', '', '');
+    expect(capturedQuery?.()).toEqual({
+      filters: { ...EMPTY_AUDIT_FILTERS, from, to },
+      offset: 0,
+    });
+    expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('init_beforeTheFilterBarAnswers_asksNothingAndShowsTheLoad', async () => {
+    // GIVEN a page whose filter bar has not emitted yet
+    await createFixture({ value: { items: [], total: 0, nextOffset: null } });
+    fixture.componentInstance.appliedFilters.set(null);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN no query leaves, and the skeleton stands in for the table (not an empty history)
+    expect(capturedQuery?.()).toBeUndefined();
+    expect(fixture.componentInstance.loading()).toBe(true);
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
@@ -297,7 +320,7 @@ describe('AdminAuditPageComponent', () => {
       page.showChange('evt-1');
 
       // WHEN
-      page.applyFilters({ ...page.appliedFilters() });
+      page.applyFilters({ ...(page.appliedFilters() ?? EMPTY_AUDIT_FILTERS) });
 
       // THEN
       expect(page.openChangeId()).toBeNull();
@@ -487,7 +510,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.offset()).toBe(AUDIT_PAGE_SIZE);
-    expect(capturedQuery?.().offset).toBe(AUDIT_PAGE_SIZE);
+    expect(capturedQuery?.()?.offset).toBe(AUDIT_PAGE_SIZE);
     expect(fixture.componentInstance.pageIndex()).toBe(1);
   });
 
