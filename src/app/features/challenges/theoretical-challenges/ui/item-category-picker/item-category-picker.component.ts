@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 
 import { GenericFilterChipOption, GenericFilterChips, GenericSearchField } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
 
 /** Up to this many categories they are all shown; with more, they are found by searching. */
 export const SEARCH_FROM = 12;
 
-/** Matches of a search offered at once, so the list never pushes the form out of the window. */
+/** Categories offered at once, so the list never pushes the form out of the window. */
 export const VISIBLE_MATCHES = 4;
 
 /** Lowercase and without accents, so «logica» finds «Lógica». */
@@ -23,9 +31,11 @@ function normalize(text: string): string {
 /**
  * HU110: picks the categories of one question among the professor's, who may have a hundred.
  * Everything stays on the page, with no dropdown or modal: the chosen categories come first,
- * followed by the first ones matching the search (all of them, when they are few). Each category is a toggle
- * button with its name as text, so the choice never depends on color; a live line says how many
- * are chosen. Once the question has the most categories it can hold, the rest are disabled.
+ * followed by the most used ones while the search is empty, or by the first matches while
+ * searching (all of them, when they are few). A line under them always says what is shown and how
+ * to find the rest. Each category is a toggle button with its name as text, so the choice never
+ * depends on color; a live line says how many are chosen. Once the question has the most
+ * categories it can hold, the rest are disabled.
  */
 @Component({
   selector: 'app-item-category-picker',
@@ -65,12 +75,9 @@ function normalize(text: string): string {
         [value]="chosenValues()"
         (valueChange)="onChange($event)"
       />
-      @if (hiddenCount() > 0) {
-        <p class="picker-hint">
-          {{ 'theoryBankUi.categories.moreHidden' | t: { n: hiddenCount() } }}
-        </p>
-      } @else if (query() && matches().length === 0) {
-        <p class="picker-hint">{{ 'theoryBankUi.categories.noMatch' | t: { q: query() } }}</p>
+      @if (searchable()) {
+        <!-- What the chips show and how to find the rest, so the search is never a guess. -->
+        <p class="picker-hint" aria-live="polite">{{ hint() }}</p>
       }
     }
   `,
@@ -116,6 +123,8 @@ function normalize(text: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemCategoryPickerComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The professor's categories to choose from. */
   readonly categories = input.required<readonly ItemCategory[]>();
 
@@ -146,18 +155,49 @@ export class ItemCategoryPickerComponent {
     );
   });
 
-  /** The categories offered to choose: all when they are few, else the first matches of the search. */
+  /** Whether the professor is searching, not just looking at the suggestions. */
+  private readonly searching = computed(() => this.query().trim() !== '');
+
+  /**
+   * The categories offered to choose: all when they are few; else the first matches of the
+   * search, or the most used ones while it is empty.
+   */
   private readonly offered = computed((): readonly ItemCategory[] => {
     if (!this.searchable()) {
       return this.matches();
     }
-    return this.query().trim() ? this.matches().slice(0, VISIBLE_MATCHES) : [];
+    if (this.searching()) {
+      return this.matches().slice(0, VISIBLE_MATCHES);
+    }
+    return [...this.matches()]
+      .sort((a, b) => b.itemCount - a.itemCount || a.name.localeCompare(b.name))
+      .slice(0, VISIBLE_MATCHES);
   });
 
-  /** Matching categories left out to keep the list short; typing more narrows them down. */
-  protected readonly hiddenCount = computed(() =>
-    this.query().trim() ? this.matches().length - this.offered().length : 0,
-  );
+  /** What the chips show and how to find the rest. */
+  protected readonly hint = computed(() => {
+    this.i18n.lang();
+    const shown = this.offered().length;
+    const total = this.categories().length;
+    if (!this.searching()) {
+      return shown > 0
+        ? this.i18n.t('theoryBankUi.categories.suggestedHint', { shown, total })
+        : this.i18n.t('theoryBankUi.categories.searchHint', { total });
+    }
+    const q = this.query().trim();
+    const n = this.matches().length;
+    if (n === 0) {
+      // Only the chosen ones may match: they are already in sight.
+      const chosen = new Set(this.selected());
+      const anyChosen = this.categories().some(
+        category => chosen.has(category.id) && normalize(category.name).includes(normalize(q)),
+      );
+      return this.i18n.t(`theoryBankUi.categories.${anyChosen ? 'matchesAll' : 'noMatch'}`, { q });
+    }
+    return shown < n
+      ? this.i18n.t('theoryBankUi.categories.matchesSome', { hidden: n - shown, q })
+      : this.i18n.t('theoryBankUi.categories.matchesAll', { q });
+  });
 
   /** The chosen ids as the chips read them. */
   protected readonly chosenValues = computed(() => this.selected().map(String));

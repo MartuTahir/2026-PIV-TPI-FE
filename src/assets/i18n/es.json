@@ -15295,7 +15295,10 @@
       "searchLabel": "Buscar categoría",
       "searchPlaceholder": "Buscar entre tus {{ n }} categorías…",
       "searchClear": "Borrar búsqueda",
-      "moreHidden": "Hay {{ n }} más: escribí para encontrarlas.",
+      "suggestedHint": "Las {{ shown }} más usadas de tus {{ total }} categorías. Escribí para buscar las demás.",
+      "searchHint": "Escribí para buscar entre tus {{ total }} categorías.",
+      "matchesAll": "Son todas las que coinciden con «{{ q }}».",
+      "matchesSome": "Hay {{ hidden }} más que coinciden con «{{ q }}»: seguí escribiendo para acotar.",
       "noMatch": "Ninguna categoría coincide con «{{ q }}».",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."

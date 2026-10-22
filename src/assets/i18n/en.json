@@ -15295,7 +15295,10 @@
       "searchLabel": "Search category",
       "searchPlaceholder": "Search your {{ n }} categories…",
       "searchClear": "Clear search",
-      "moreHidden": "{{ n }} more: type to find them.",
+      "suggestedHint": "Your {{ shown }} most used categories out of {{ total }}. Type to search the rest.",
+      "searchHint": "Type to search your {{ total }} categories.",
+      "matchesAll": "These are all the ones matching “{{ q }}”.",
+      "matchesSome": "{{ hidden }} more match “{{ q }}”: keep typing to narrow it down.",
       "noMatch": "No category matches “{{ q }}”.",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."

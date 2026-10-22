@@ -1,0 +1,103 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ItemCategory } from '../../data-access/item-category.models';
+import { ItemCategoryPickerComponent } from './item-category-picker.component';
+
+/** A professor with many categories: the four first ones are the most used. */
+const many = (): ItemCategory[] => [
+  { id: 1, name: 'Angular – signals', itemCount: 9 },
+  { id: 2, name: 'POO', itemCount: 7 },
+  { id: 3, name: 'HTTP y REST', itemCount: 5 },
+  { id: 4, name: 'Testing', itemCount: 3 },
+  ...Array.from({ length: 16 }, (_, index) => ({
+    id: 10 + index,
+    name: `${index % 2 === 0 ? 'Java' : 'Lógica'} – tema ${index}`,
+    itemCount: 0,
+  })),
+];
+
+describe('ItemCategoryPickerComponent', () => {
+  let fixture: ComponentFixture<ItemCategoryPickerComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
+  const render = (categories: ItemCategory[], selected: number[] = []): HTMLElement => {
+    fixture = TestBed.createComponent(ItemCategoryPickerComponent);
+    fixture.componentRef.setInput('categories', categories);
+    fixture.componentRef.setInput('label', 'Categorías de la pregunta');
+    fixture.componentRef.setInput('heading', 'Categorías');
+    fixture.componentInstance.selected.set(selected);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  const chips = (host: HTMLElement): string[] =>
+    Array.from(host.querySelectorAll('generic-filter-chips button'), chip =>
+      (chip.textContent ?? '').trim(),
+    );
+
+  const hint = (host: HTMLElement): string =>
+    (host.querySelector('.picker-hint')?.textContent ?? '').trim();
+
+  const search = (host: HTMLElement, text: string): void => {
+    const input = host.querySelector<HTMLInputElement>('generic-search-field input')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  it('shows every category, with no search, when they are few', () => {
+    const host = render(many().slice(0, 4));
+
+    expect(host.querySelector('generic-search-field')).toBeNull();
+    expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
+  });
+
+  it('offers the most used ones while the search is empty, and says so', () => {
+    const host = render([...many()].reverse());
+
+    expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
+    expect(hint(host)).toBe(
+      'Las 4 más usadas de tus 20 categorías. Escribí para buscar las demás.',
+    );
+  });
+
+  it('keeps the chosen ones first and says how many more match the search', () => {
+    const host = render(many(), [2]);
+
+    search(host, 'logica');
+
+    expect(chips(host)).toEqual([
+      'POO',
+      'Lógica – tema 1',
+      'Lógica – tema 3',
+      'Lógica – tema 5',
+      'Lógica – tema 7',
+    ]);
+    expect(hint(host)).toBe('Hay 4 más que coinciden con «logica»: seguí escribiendo para acotar.');
+  });
+
+  it('says when every match is in sight, and when nothing matches', () => {
+    const host = render(many());
+
+    search(host, 'tema 15');
+    expect(hint(host)).toBe('Son todas las que coinciden con «tema 15».');
+
+    search(host, 'redes');
+    expect(hint(host)).toBe('Ninguna categoría coincide con «redes».');
+  });
+
+  it('does not say nothing matches when the match is already chosen', () => {
+    const host = render(many(), [4]);
+
+    search(host, 'testing');
+
+    expect(chips(host)).toEqual(['Testing']);
+    expect(hint(host)).toBe('Son todas las que coinciden con «testing».');
+  });
+});
