@@ -68,3 +68,82 @@ describe('TermsService.currentTermsResource', () => {
     expect(terms.status()).toBe('idle');
   });
 });
+
+describe('TermsService.hasAcceptedAnotherThan', () => {
+  let http: HttpTestingController;
+  let service: TermsService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TermsService);
+  });
+
+  afterEach(() => http.verify());
+
+  interface LogEvent {
+    versionCode: string;
+    eventType: 'ACCEPTED' | 'REVOKED';
+    occurredAt: string;
+  }
+
+  function ask(current: string, content: LogEvent[]): boolean | undefined {
+    let answer: boolean | undefined;
+    service.hasAcceptedAnotherThan(current).subscribe(value => (answer = value));
+    http
+      .expectOne(
+        req => req.url === '/api/users/me/terms/history' && req.params.get('size') === '100',
+      )
+      .flush({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 });
+    return answer;
+  }
+
+  const event = (versionCode: string, eventType: LogEvent['eventType']): LogEvent => ({
+    versionCode,
+    eventType,
+    occurredAt: '2026-10-18T00:00:00Z',
+  });
+
+  it('is true when it accepted a different version earlier, even if it withdrew it', () => {
+    expect(ask('v1.0.1', [event('v1.0.0', 'ACCEPTED'), event('v1.0.0', 'REVOKED')])).toBe(true);
+  });
+
+  it('is false when it only ever accepted (and withdrew) the very version it is asked for', () => {
+    expect(ask('v1.0.0', [event('v1.0.0', 'ACCEPTED'), event('v1.0.0', 'REVOKED')])).toBe(false);
+  });
+
+  it('is false for an account whose log is empty (a first acceptance)', () => {
+    expect(ask('v1.0.0', [])).toBe(false);
+  });
+
+  it('ignores a withdrawal of another version: only an acceptance counts', () => {
+    expect(ask('v1.0.1', [event('v1.0.0', 'REVOKED')])).toBe(false);
+  });
+});
+
+describe('TermsService.rejectTerms', () => {
+  let http: HttpTestingController;
+  let service: TermsService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TermsService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('leaves the trace with POST /me/terms/reject', () => {
+    let done = false;
+    service.rejectTerms().subscribe({ complete: () => (done = true) });
+
+    const req = http.expectOne('/api/users/me/terms/reject');
+    expect(req.request.method).toBe('POST');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+  });
+});

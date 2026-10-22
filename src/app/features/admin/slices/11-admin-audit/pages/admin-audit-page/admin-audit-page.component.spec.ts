@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
@@ -163,6 +163,18 @@ describe('AdminAuditPageComponent', () => {
     expect(capturedQuery?.()).toEqual({ filters: EMPTY_AUDIT_FILTERS, offset: 0 });
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('init_showsOneVisibleLevelOneTitle', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Auditoría');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
   });
 
   it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {

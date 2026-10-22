@@ -306,6 +306,13 @@
           (filesNeeded)="filesNeeded.set(true)"
           (retryChanges)="reloadDiff()"
           (retryFiles)="reloadFiles()"
+          [reviewable]="isTeacher"
+          [review]="reviewList()"
+          [reviewBusy]="reviewBusy()"
+          [reviewError]="reviewError()"
+          (commentSave)="saveComment($event)"
+          (commentDelete)="deleteComment($event)"
+          (reviewPublish)="publishReview($event)"
         />
       }
     </section>

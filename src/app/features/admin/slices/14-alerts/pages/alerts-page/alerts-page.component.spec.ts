@@ -104,6 +104,29 @@ class AlertsServiceStub {
       reload: () => true,
     }) as unknown as HttpResourceRef<TeacherPanelResponse | undefined>;
 
+  /** Manual alerts already sent; reads counted like the other resources. */
+  manualReloads = 0;
+  readonly manualValue = signal<ManualAlert[] | undefined>([]);
+  readonly manualError = signal<unknown>(null);
+  readonly manualAlertsResource = (): HttpResourceRef<ManualAlert[] | undefined> =>
+    ({
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.manualError()) {
+          throw new Error('ResourceValueError: the manual alerts failed to load');
+        }
+        return this.manualValue();
+      },
+      isLoading: signal(false),
+      hasValue: () => !this.manualError() && this.manualValue() !== undefined,
+      error: this.manualError,
+      status: signal('resolved'),
+      reload: () => {
+        this.manualReloads++;
+        return true;
+      },
+    }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
+
   createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
     of({ noticesCount: 2 } as ManualAlert),
   );
@@ -181,7 +204,11 @@ describe('AlertsPageComponent', () => {
   });
 
   it('names the second tab after what it lists, every alert, not only the active ones', () => {
-    expect(component.tabs().map(tab => tab.label)).toEqual(['Umbrales configurados', 'Alertas']);
+    expect(component.tabs().map(tab => tab.label)).toEqual([
+      'Umbrales configurados',
+      'Alertas',
+      'Alertas manuales',
+    ]);
     expect(component.tabs()[1].count).toBe(1);
   });
 
@@ -623,6 +650,77 @@ describe('AlertsPageComponent', () => {
       // THEN
       expect(students.map(student => student.id)).toEqual(['stu-1', 'stu-2']);
       expect(students.every(student => student.name === 'Alumno sin nombre')).toBe(true);
+    });
+
+    it('manualTab_countsTheSentAlertsAndListsThem', () => {
+      // GIVEN
+      stub().manualValue.set([
+        {
+          id: 'ma-1',
+          courseId: 'c-1',
+          title: 'Recuperatorio',
+          message: 'Es el lunes.',
+          recipients: 'ALL_COURSE',
+          noticesCount: 3,
+          createdBy: 'usr-1',
+          createdAt: '2026-10-21T18:00:00Z',
+          replayed: false,
+        },
+      ]);
+
+      // WHEN
+      component.selectTab('manual');
+      fixture.detectChanges();
+
+      // THEN
+      const manualTab = component.tabs().find(tab => tab.id === 'manual');
+      expect(manualTab?.label).toBe('Alertas manuales');
+      expect(manualTab?.count).toBe(1);
+      expect(root().querySelector('app-manual-alerts-list')).not.toBeNull();
+      expect(root().textContent).toContain('Recuperatorio');
+    });
+
+    it('sendManualAlert_success_showsTheManualTabAndReadsItAgain', () => {
+      // GIVEN
+      const before = stub().manualReloads;
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.activeTab()).toBe('manual');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualTab_loadError_offersARetry', () => {
+      // GIVEN
+      stub().manualError.set(new Error('down'));
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const before = stub().manualReloads;
+
+      // WHEN
+      const retry = Array.from(root().querySelectorAll('generic-button')).find(
+        candidate => candidate.textContent?.trim() === 'Reintentar',
+      );
+      retry?.querySelector('button')?.click();
+
+      // THEN
+      expect(root().textContent).toContain('No se pudieron cargar las alertas manuales');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualAlerts_whileTheResourceIsInError_keepsTheWholePageAlive', () => {
+      // GIVEN the manual alerts fail while the thresholds tab is on screen
+      stub().manualError.set(new Error('down'));
+
+      // WHEN the tabs and the counters are read again
+      fixture.detectChanges();
+
+      // THEN nothing throws: the manual tab counts zero and the other tabs still render
+      expect(component.manualAlerts()).toEqual([]);
+      expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
+      expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
   });
 });
