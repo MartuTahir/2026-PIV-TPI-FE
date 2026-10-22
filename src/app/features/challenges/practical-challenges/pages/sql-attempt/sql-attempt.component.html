@@ -21,7 +21,16 @@
       @if (showCountdown()) {
         <div class="deadline">
           <span>{{ 'sqlAttempt.timeLeft' | t }}</span>
-          <generic-countdown-timer [endsAt]="attempt.deadline" (expired)="onTimeUp()" />
+          <generic-countdown-timer
+            [endsAt]="attempt.deadline"
+            [format]="timerFormat()"
+            [label]="'sqlAttempt.timer.label' | t"
+            [dayUnit]="'sqlAttempt.timer.day' | t"
+            [hourUnit]="'sqlAttempt.timer.hour' | t"
+            [minuteUnit]="'sqlAttempt.timer.minute' | t"
+            (tick)="remainingSeconds.set($event)"
+            (expired)="onTimeUp()"
+          />
         </div>
       }
     </header>
@@ -31,47 +40,47 @@
 
     <div class="workspace">
       <div class="info">
-        <section class="card" aria-labelledby="sql-statement-title">
+        <section class="card statement-card" aria-labelledby="sql-statement-title">
           <generic-title id="sql-statement-title" [level]="2">
             {{ 'sqlAttempt.statement' | t }}
           </generic-title>
           <p class="statement">{{ attempt.statement }}</p>
         </section>
+      </div>
 
-        <generic-disclosure [title]="'sqlAttempt.schema.title' | t" [(open)]="schemaOpen">
-          <p class="hint">{{ 'sqlAttempt.schema.hint' | t }}</p>
-          <div class="code-scroll">
-            <generic-code-block
-              language="sql"
-              [code]="attempt.schema"
-              [filename]="'sqlAttempt.schema.file' | t"
-            />
+      <div class="reference">
+        <app-sql-reference
+          [tables]="attempt.visibleTables"
+          [schema]="attempt.schema"
+          [seed]="attempt.visibleSeed"
+        />
+        @if (attempt.visibleTables; as tables) {
+          <div class="fill">
+            <generic-disclosure [title]="'sqlAttempt.diagram.title' | t" [(open)]="diagramOpen">
+              <app-sql-schema-diagram [tables]="tables" />
+            </generic-disclosure>
           </div>
-        </generic-disclosure>
-
-        <generic-disclosure [title]="'sqlAttempt.data.title' | t" [(open)]="dataOpen">
-          <p class="hint">{{ 'sqlAttempt.data.hint' | t }}</p>
-          <div class="code-scroll">
-            <generic-code-block
-              language="sql"
-              [code]="attempt.visibleSeed"
-              [filename]="'sqlAttempt.data.file' | t"
-            />
-          </div>
-        </generic-disclosure>
+        }
       </div>
 
       <div class="work">
         <section class="card" aria-labelledby="sql-editor-title">
-          <generic-title id="sql-editor-title" [level]="2">
-            {{ 'sqlAttempt.editor.title' | t }}
-          </generic-title>
+          <div class="card-head">
+            <generic-title id="sql-editor-title" [level]="2">
+              {{ 'sqlAttempt.editor.title' | t }}
+            </generic-title>
+            <generic-badge tone="neutral" appearance="outline" size="sm">
+              {{ 'sqlAttempt.editor.dialect' | t }}
+            </generic-badge>
+          </div>
 
           <div class="editor">
             <app-monaco-editor
               language="sql"
               [value]="script()"
               [readOnly]="locked()"
+              [autoHeight]="editorHeight"
+              [errorMarker]="errorMarker()"
               [ariaLabel]="'sqlAttempt.editor.label' | t"
               [escapeLeaves]="true"
               [runOnCtrlEnter]="true"
@@ -143,8 +152,8 @@
         </section>
 
         @if (!frozen()) {
-          <section class="card" aria-labelledby="sql-run-title" [attr.aria-busy]="running()">
-            <generic-title id="sql-run-title" [level]="2">
+          <section class="card run" aria-labelledby="sql-run-title" [attr.aria-busy]="running()">
+            <generic-title id="sql-run-title" [level]="2" tabindex="-1">
               {{ resultTitleKey() | t }}
             </generic-title>
             @if (attempt.kind !== 'QUERY') {
@@ -199,21 +208,26 @@
             }
             @if (runResult(); as outcome) {
               @if (outcome.status === 'ERROR') {
-                <generic-callout
-                  tone="danger"
-                  [live]="false"
-                  [title]="'sqlAttempt.run.error.' + outcome.errorKind + '.title' | t"
-                >
-                  <p>{{ 'sqlAttempt.run.error.' + outcome.errorKind + '.body' | t }}</p>
-                  @if (outcome.errorMessage) {
-                    <p class="server-message">
-                      {{ 'sqlAttempt.run.serverMessage' | t }}
-                      <code>{{ outcome.errorMessage }}</code>
-                    </p>
-                  }
-                </generic-callout>
+                @if (errorText(); as text) {
+                  <generic-callout tone="danger" [live]="false" [title]="text.title">
+                    <p>{{ text.body }}</p>
+                    @if (outcome.errorMessage) {
+                      <generic-disclosure
+                        [title]="'sqlAttempt.run.technicalDetail' | t"
+                        [(open)]="errorDetailOpen"
+                      >
+                        <p class="server-message">
+                          <code>{{ outcome.errorMessage }}</code>
+                        </p>
+                      </generic-disclosure>
+                    }
+                  </generic-callout>
+                }
               } @else {
-                <p class="hint">
+                <p class="hint meta-row">
+                  <generic-badge tone="success" size="sm">
+                    {{ 'sqlAttempt.run.success' | t }}
+                  </generic-badge>
                   {{
                     'sqlAttempt.run.meta' | t: { count: outcome.rowCount, ms: outcome.durationMs }
                   }}
@@ -232,12 +246,15 @@
                 <app-sql-result-table
                   [columns]="outcome.columns"
                   [rows]="outcome.rows"
+                  [scales]="resultScales()"
+                  [initialRows]="resultPreviewRows"
+                  [step]="resultStep"
                   [caption]="resultTitleKey() | t"
                   [emptyText]="'sqlAttempt.table.noRows' | t"
                 />
               }
             } @else if (!running() && !runFailure()) {
-              <p class="hint">{{ 'sqlAttempt.run.idle' | t }}</p>
+              <p class="hint empty">{{ 'sqlAttempt.run.idle' | t }}</p>
             }
           </section>
         }

@@ -1,9 +1,12 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .verdicts {
+  flex: 1;
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid var(--tpi-border);

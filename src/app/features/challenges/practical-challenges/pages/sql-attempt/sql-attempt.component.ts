@@ -17,9 +17,9 @@ import {
 import { Subscription } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCodeBlock,
   GenericConfirmModal,
   GenericCountdownTimer,
   GenericDisclosure,
@@ -41,7 +41,11 @@ import {
   toSqlFailure,
 } from '../../data-access/sql-attempt.models';
 import { SqlAttemptService } from '../../data-access/sql-attempt.service';
-import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { describeSqlError } from '../../data-access/sql-error-text';
+import { scalesOfResult } from '../../data-access/sql-number-format';
+import { EditorErrorMarker, MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { SqlReferenceComponent } from '../../ui/sql-reference/sql-reference.component';
+import { SqlSchemaDiagramComponent } from '../../ui/sql-schema-diagram/sql-schema-diagram.component';
 import { SqlResultTableComponent } from '../../ui/sql-result-table/sql-result-table.component';
 import { SqlVerdictPanelComponent } from '../../ui/sql-verdict-panel/sql-verdict-panel.component';
 
@@ -53,6 +57,15 @@ export const SQL_RESULT_POLL_INTERVAL_MS = 2000;
 
 /** Reads of a result still being graded before the screen offers a manual retry. */
 export const SQL_MAX_RESULT_POLLS = 15;
+
+const SECONDS_PER_DAY = 86400;
+
+/** Rows of a result shown at first, and how many each "show more" adds. */
+const RESULT_PREVIEW_ROWS = 10;
+const RESULT_STEP_ROWS = 20;
+
+/** The editor starts at this height, grows with its script up to the maximum and then scrolls. */
+const EDITOR_HEIGHT = { min: 150, max: 320 } as const;
 
 /** Where the autosave of the script stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
@@ -67,9 +80,9 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
 @Component({
   selector: 'app-sql-attempt',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCodeBlock,
     GenericConfirmModal,
     GenericCountdownTimer,
     GenericDisclosure,
@@ -77,7 +90,9 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
     GenericSpinner,
     GenericTitle,
     MonacoEditorComponent,
+    SqlReferenceComponent,
     SqlResultTableComponent,
+    SqlSchemaDiagramComponent,
     SqlVerdictPanelComponent,
     TPipe,
   ],
@@ -157,9 +172,21 @@ export class SqlAttemptComponent {
   /** Whether the deadline passed while the page was open. */
   readonly timeUp = signal(false);
 
-  /** Sections of the database the student reads. */
-  readonly schemaOpen = signal(true);
-  readonly dataOpen = signal(false);
+  readonly editorHeight = EDITOR_HEIGHT;
+  readonly resultPreviewRows = RESULT_PREVIEW_ROWS;
+  readonly resultStep = RESULT_STEP_ROWS;
+
+  /** The diagram card starts open; the student can fold it. */
+  readonly diagramOpen = signal(true);
+
+  /** Whether the technical detail of a run error is open. */
+  readonly errorDetailOpen = signal(false);
+
+  /** Seconds the deadline timer reports it has left; null until its first tick. */
+  readonly remainingSeconds = signal<number | null>(null);
+
+  /** Where the last run error points at in the script; cleared by the next edit. */
+  readonly errorMarker = signal<EditorErrorMarker | null>(null);
 
   private readonly submittedResult = linkedSignal<InlineResult | undefined>(() => {
     this.attemptId();
@@ -255,6 +282,34 @@ export class SqlAttemptComponent {
     this.view()?.kind === 'QUERY' ? 'sqlAttempt.run.resultTitle' : 'sqlAttempt.run.stateTitle',
   );
 
+  /** Digits after the point of each column of the last result, from the tables of the visible dataset. */
+  readonly resultScales = computed(() => {
+    const outcome = this.runResult();
+    return outcome?.status === 'OK'
+      ? scalesOfResult(outcome.columns, this.view()?.visibleTables ?? null)
+      : [];
+  });
+
+  /** Teaching text of the error of the last run, when it failed. */
+  readonly errorText = computed(() => {
+    this.i18n.lang();
+    const outcome = this.runResult();
+    return outcome?.status === 'ERROR'
+      ? describeSqlError(
+          { kind: outcome.errorKind, code: outcome.errorCode, params: outcome.errorParams },
+          (key, params) => this.i18n.t(key, params),
+        )
+      : null;
+  });
+
+  /** Days and hours while more than a day is left; the clock only below that. */
+  readonly timerFormat = computed<'clock' | 'compact'>(() => {
+    const deadline = this.view()?.deadline;
+    const left =
+      this.remainingSeconds() ?? (deadline ? (Date.parse(deadline) - Date.now()) / 1000 : 0);
+    return left > SECONDS_PER_DAY ? 'compact' : 'clock';
+  });
+
   readonly showCountdown = computed(() => !!this.view()?.deadline && !this.frozen());
 
   /** Sentence of the autosave state. */
@@ -292,6 +347,8 @@ export class SqlAttemptComponent {
         this.running.set(false);
         this.runResult.set(undefined);
         this.runFailure.set(undefined);
+        this.errorMarker.set(null);
+        this.remainingSeconds.set(null);
         this.confirmOpen.set(false);
         this.submitting.set(false);
         this.submitFailure.set(undefined);
@@ -322,6 +379,7 @@ export class SqlAttemptComponent {
     if (this.locked() || text === this.script()) {
       return;
     }
+    this.errorMarker.set(null);
     this.script.set(text);
     this.saveState.set('pending');
     clearTimeout(this.saveTimer);
@@ -346,12 +404,16 @@ export class SqlAttemptComponent {
           if (id !== this.attemptId()) return;
           this.running.set(false);
           this.runResult.set(outcome);
+          this.errorDetailOpen.set(false);
+          this.errorMarker.set(this.markerOf(outcome));
           this.announceOutcome(outcome);
+          this.focusResult();
         },
         error: (error: unknown) => {
           if (id !== this.attemptId()) return;
           this.running.set(false);
           this.onRunFailure(toSqlFailure(error));
+          this.focusResult();
         },
       }),
     );
@@ -423,6 +485,26 @@ export class SqlAttemptComponent {
   /** Retries the attempt read after a failure. */
   reload(): void {
     this.viewResource.reload();
+  }
+
+  /**
+   * Takes the focus to the heading of the result once a run ends, and brings it into view when
+   * it is off the screen, without animation for whoever asks for reduced motion.
+   */
+  private focusResult(): void {
+    afterNextRender(
+      () => {
+        const title = this.host.nativeElement.querySelector<HTMLElement>('#sql-run-title');
+        if (!title) return;
+        title.focus({ preventScroll: true });
+        const box = title.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight) {
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+          title.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Moves the focus to the grade once it is on the screen, so the result is not missed. */
@@ -530,6 +612,18 @@ export class SqlAttemptComponent {
     clearInterval(this.cooldownTimer);
     this.cooldownTimer = undefined;
     this.cooldown.set(0);
+  }
+
+  /** The place a failed run points at, with the title of its error as the message. */
+  private markerOf(outcome: SqlRunResult): EditorErrorMarker | null {
+    if (outcome.status !== 'ERROR' || !outcome.errorPosition) {
+      return null;
+    }
+    const text = describeSqlError(
+      { kind: outcome.errorKind, code: outcome.errorCode, params: outcome.errorParams },
+      (key, params) => this.i18n.t(key, params),
+    );
+    return { ...outcome.errorPosition, message: text.title };
   }
 
   private announceOutcome(outcome: SqlRunResult): void {

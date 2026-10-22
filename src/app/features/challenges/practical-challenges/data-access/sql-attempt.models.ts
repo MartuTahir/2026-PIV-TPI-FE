@@ -14,6 +14,39 @@ export type SqlKind = 'QUERY' | 'DML' | 'DDL';
 /** A value of a result cell: numbers and booleans travel as such, dates as ISO text. */
 export type SqlCell = string | number | boolean | null;
 
+/** A column a table references: the target of a foreign key. */
+export interface SqlColumnRef {
+  readonly table: string;
+  readonly column: string;
+}
+
+/** A column of a table of the visible dataset. */
+export interface SqlTableColumn {
+  readonly name: string;
+  /** Full type as the schema declares it, such as `NVARCHAR(50)`. */
+  readonly type: string;
+  readonly primaryKey: boolean;
+  readonly nullable: boolean;
+  readonly references: SqlColumnRef | null;
+}
+
+/** A table of the visible dataset, with its columns and its rows. */
+export interface SqlTable {
+  readonly name: string;
+  readonly columns: readonly SqlTableColumn[];
+  readonly rows: readonly (readonly SqlCell[])[];
+  readonly rowCount: number;
+  /** More rows existed than are returned. */
+  readonly truncated: boolean;
+}
+
+/** Where in the script an error was found: a character offset, or a line and column from 1. */
+export interface SqlErrorPosition {
+  readonly offset?: number;
+  readonly line?: number;
+  readonly column?: number;
+}
+
 /** Limits the server applies, shown to the student. */
 export interface SqlLimits {
   readonly maxScriptChars: number;
@@ -43,6 +76,8 @@ export interface SqlAttemptView {
   readonly deadline: string | null;
   readonly submittedAt: string | null;
   readonly limits: SqlLimits;
+  /** Tables of the visible dataset; null when the service does not send them (an older back). */
+  readonly visibleTables: readonly SqlTable[] | null;
 }
 
 /** Why a script did not produce a result. */
@@ -69,6 +104,10 @@ export type SqlRunResult =
       readonly errorKind: SqlErrorKind;
       /** Sanitized message of the server, shown as it came. */
       readonly errorMessage: string;
+      /** Stable code of the error, null when the service sends none (an older back). */
+      readonly errorCode: string | null;
+      readonly errorParams: Readonly<Record<string, unknown>>;
+      readonly errorPosition: SqlErrorPosition | null;
     };
 
 /** Verdict of one dataset. */
@@ -83,6 +122,9 @@ export interface SqlFeedbackTable extends SqlResultTable {
 /** What the server says about one dataset: hidden ones carry no data. */
 export interface SqlItemFeedback {
   readonly verdict: SqlVerdict;
+  /** Stable reason of the verdict, null when the service sends none (an older back). */
+  readonly reason: string | null;
+  readonly params: Readonly<Record<string, unknown>>;
   readonly message: string | null;
   readonly expected: SqlFeedbackTable | null;
   readonly actual: SqlFeedbackTable | null;
@@ -104,12 +146,28 @@ export interface SqlAttemptViewWire {
   readonly status: 'IN_PROGRESS' | 'SUBMITTED';
   readonly deadline?: string | null;
   readonly submitted_at?: string | null;
+  readonly visible_tables?: readonly SqlTableWire[] | null;
   readonly limits?: {
     readonly max_script_chars?: number;
     readonly max_run_rows?: number;
     readonly run_timeout_ms?: number;
     readonly runs_per_minute?: number;
   } | null;
+}
+
+/** Wire form of {@link SqlTable}. */
+export interface SqlTableWire {
+  readonly name: string;
+  readonly columns?: readonly {
+    readonly name: string;
+    readonly type: string;
+    readonly primary_key?: boolean;
+    readonly nullable?: boolean;
+    readonly references?: SqlColumnRef | null;
+  }[];
+  readonly rows?: readonly (readonly SqlCell[])[];
+  readonly row_count?: number;
+  readonly truncated?: boolean;
 }
 
 /** Wire form of {@link SqlRunResult}. */
@@ -120,7 +178,13 @@ export interface SqlRunResultWire {
   readonly row_count?: number;
   readonly truncated?: boolean;
   readonly duration_ms?: number;
-  readonly error?: { readonly kind: SqlErrorKind; readonly message: string } | null;
+  readonly error?: {
+    readonly kind: SqlErrorKind;
+    readonly code?: string | null;
+    readonly message: string;
+    readonly params?: Record<string, unknown> | null;
+    readonly position?: number | { line: number; column?: number } | null;
+  } | null;
 }
 
 /** Wire form of {@link SqlFeedbackTable}. */
@@ -134,6 +198,8 @@ export interface SqlFeedbackTableWire {
 /** Wire form of {@link SqlItemFeedback}. */
 export interface SqlItemFeedbackWire {
   readonly verdict: SqlVerdict;
+  readonly reason?: string | null;
+  readonly params?: Record<string, unknown> | null;
   readonly message?: string | null;
   readonly expected?: SqlFeedbackTableWire | null;
   readonly actual?: SqlFeedbackTableWire | null;
@@ -145,6 +211,27 @@ const DEFAULT_LIMITS: SqlLimits = {
   maxRunRows: 200,
   runTimeoutMs: 3000,
   runsPerMinute: 30,
+};
+
+const toSqlTable = (wire: SqlTableWire): SqlTable => ({
+  name: wire.name,
+  columns: (wire.columns ?? []).map(column => ({
+    name: column.name,
+    type: column.type,
+    primaryKey: column.primary_key ?? false,
+    nullable: column.nullable ?? true,
+    references: column.references ?? null,
+  })),
+  rows: (wire.rows ?? []).map(row => [...row]),
+  rowCount: wire.row_count ?? wire.rows?.length ?? 0,
+  truncated: wire.truncated ?? false,
+});
+
+const toErrorPosition = (
+  position: NonNullable<SqlRunResultWire['error']>['position'],
+): SqlErrorPosition | null => {
+  if (typeof position === 'number') return { offset: position };
+  return position ? { line: position.line, column: position.column } : null;
 };
 
 /**
@@ -167,6 +254,7 @@ export const toSqlAttemptView = (wire: SqlAttemptViewWire): SqlAttemptView => ({
   status: wire.status,
   deadline: wire.deadline ?? null,
   submittedAt: wire.submitted_at ?? null,
+  visibleTables: wire.visible_tables ? wire.visible_tables.map(toSqlTable) : null,
   limits: {
     maxScriptChars: wire.limits?.max_script_chars ?? DEFAULT_LIMITS.maxScriptChars,
     maxRunRows: wire.limits?.max_run_rows ?? DEFAULT_LIMITS.maxRunRows,
@@ -195,6 +283,9 @@ export const toSqlRunResult = (wire: SqlRunResultWire): SqlRunResult =>
         durationMs: wire.duration_ms ?? 0,
         errorKind: wire.error?.kind ?? 'SCRIPT_ERROR',
         errorMessage: wire.error?.message ?? '',
+        errorCode: wire.error?.code ?? null,
+        errorParams: { ...wire.error?.params },
+        errorPosition: toErrorPosition(wire.error?.position),
       };
 
 const toFeedbackTable = (wire: SqlFeedbackTableWire | null | undefined): SqlFeedbackTable | null =>
@@ -214,6 +305,8 @@ const toFeedbackTable = (wire: SqlFeedbackTableWire | null | undefined): SqlFeed
  */
 export const toSqlItemFeedback = (wire: SqlItemFeedbackWire): SqlItemFeedback => ({
   verdict: wire.verdict,
+  reason: wire.reason ?? null,
+  params: { ...wire.params },
   message: wire.message ?? null,
   expected: toFeedbackTable(wire.expected),
   actual: toFeedbackTable(wire.actual),

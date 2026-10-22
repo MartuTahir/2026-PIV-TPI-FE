@@ -85,6 +85,86 @@ describe('sql attempt models', () => {
     });
   });
 
+  it('maps the code, params and position of a run error, and tolerates their absence', () => {
+    const coded = toSqlRunResult({
+      status: 'ERROR',
+      error: {
+        kind: 'SCRIPT_ERROR',
+        code: 'COLUMN_NOT_FOUND',
+        message: 'm',
+        params: { name: 'salry', suggestion: 'salary' },
+        position: { line: 2, column: 8 },
+      },
+    });
+    const offset = toSqlRunResult({
+      status: 'ERROR',
+      error: { kind: 'SCRIPT_ERROR', message: 'm', position: 14 },
+    });
+
+    expect(coded).toMatchObject({
+      errorCode: 'COLUMN_NOT_FOUND',
+      errorParams: { name: 'salry', suggestion: 'salary' },
+      errorPosition: { line: 2, column: 8 },
+    });
+    expect(offset).toMatchObject({
+      errorCode: null,
+      errorParams: {},
+      errorPosition: { offset: 14 },
+    });
+  });
+
+  it('maps the tables of the visible dataset, and keeps null when the back sends none', () => {
+    const base = {
+      attempt_id: 'a',
+      challenge_id: 'c',
+      title: 't',
+      statement: 's',
+      kind: 'QUERY' as const,
+      schema: '',
+      revision: 0,
+      status: 'IN_PROGRESS' as const,
+    };
+    const withTables = toSqlAttemptView({
+      ...base,
+      visible_tables: [
+        {
+          name: 'employee',
+          columns: [
+            { name: 'id', type: 'INT', primary_key: true, nullable: false },
+            {
+              name: 'department_id',
+              type: 'INT',
+              references: { table: 'department', column: 'id' },
+            },
+          ],
+          rows: [[1, null]],
+          row_count: 5,
+          truncated: true,
+        },
+      ],
+    });
+
+    expect(withTables.visibleTables).toEqual([
+      {
+        name: 'employee',
+        columns: [
+          { name: 'id', type: 'INT', primaryKey: true, nullable: false, references: null },
+          {
+            name: 'department_id',
+            type: 'INT',
+            primaryKey: false,
+            nullable: true,
+            references: { table: 'department', column: 'id' },
+          },
+        ],
+        rows: [[1, null]],
+        rowCount: 5,
+        truncated: true,
+      },
+    ]);
+    expect(toSqlAttemptView(base).visibleTables).toBeNull();
+  });
+
   it('maps a run that failed as data, with the server message untouched', () => {
     const run = toSqlRunResult({
       status: 'ERROR',
@@ -97,6 +177,9 @@ describe('sql attempt models', () => {
       durationMs: 6,
       errorKind: 'SCRIPT_ERROR',
       errorMessage: 'Table "x" not found',
+      errorCode: null,
+      errorParams: {},
+      errorPosition: null,
     });
   });
 
@@ -111,7 +194,14 @@ describe('sql attempt models', () => {
 
     expect(visible.expected?.totalRows).toBe(1);
     expect(visible.actual?.rows).toEqual([[1], [2]]);
-    expect(hidden).toEqual({ verdict: 'MATCH', message: null, expected: null, actual: null });
+    expect(hidden).toEqual({
+      verdict: 'MATCH',
+      reason: null,
+      params: {},
+      message: null,
+      expected: null,
+      actual: null,
+    });
   });
 
   it('tells each failure of the endpoints apart', () => {

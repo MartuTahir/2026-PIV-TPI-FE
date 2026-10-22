@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericBadge,
@@ -8,10 +8,11 @@ import {
   type GenericStatusTone,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { InlineItemResult } from '../../data-access/inline-attempt.models';
 import { SqlFeedbackTable, SqlVerdict } from '../../data-access/sql-attempt.models';
+import { describeSqlFeedback } from '../../data-access/sql-feedback-text';
 import { SqlRowMark, diffSqlResults } from '../../data-access/sql-result-diff';
 import { SqlResultTableComponent } from '../sql-result-table/sql-result-table.component';
 
@@ -25,7 +26,10 @@ interface DatasetVerdict {
   /** Position among the hidden datasets, from 1; 0 for the visible one. */
   readonly hiddenNumber: number;
   readonly verdict: SqlVerdict;
+  /** Server message of the verdict; only shown when the service gave no reason. */
   readonly message: string | null;
+  readonly explanation: string;
+  readonly hasReason: boolean;
   readonly expected: SqlFeedbackTable | null;
   readonly actual: SqlFeedbackTable | null;
   /** False when the two results cannot be compared row by row (one was cut). */
@@ -97,15 +101,8 @@ const TONE_OF_VERDICT: Record<SqlVerdict, GenericStatusTone> = {
                 {{ 'sqlAttempt.result.verdict.' + dataset.verdict | t }}
               </generic-badge>
             </div>
-            <p class="explanation">
-              {{
-                'sqlAttempt.result.explain.' +
-                  (dataset.visible ? 'visible' : 'hidden') +
-                  '.' +
-                  dataset.verdict | t
-              }}
-            </p>
-            @if (dataset.visible && dataset.message) {
+            <p class="explanation">{{ dataset.explanation }}</p>
+            @if (dataset.visible && dataset.message && !dataset.hasReason) {
               <p class="hint">
                 {{ 'sqlAttempt.result.serverMessage' | t }}
                 <q>{{ dataset.message }}</q>
@@ -162,19 +159,30 @@ export class SqlVerdictPanelComponent {
   /** Grade from 0 to 100, null while there is none. */
   readonly quality = input<number | null>(null);
 
+  private readonly i18n = inject(I18nPort);
+
   protected readonly datasets = computed<DatasetVerdict[]>(() => {
+    this.i18n.lang();
     let hidden = 0;
     return this.items().map(item => {
       const feedback = item.feedback;
       const visible = item.itemId === VISIBLE_DATASET || !!feedback?.expected;
       const expected = feedback?.expected ?? null;
       const actual = feedback?.actual ?? null;
+      const verdict = feedback?.verdict ?? (item.correct ? 'MATCH' : 'DIFFERS');
+      const reasoned = feedback
+        ? describeSqlFeedback(feedback, visible, (key, params) => this.i18n.t(key, params))
+        : null;
       return {
         id: item.itemId,
         visible,
         hiddenNumber: visible ? 0 : ++hidden,
-        verdict: feedback?.verdict ?? (item.correct ? 'MATCH' : 'DIFFERS'),
+        verdict,
         message: feedback?.message ?? null,
+        hasReason: reasoned !== null,
+        explanation:
+          reasoned ??
+          this.i18n.t(`sqlAttempt.result.explain.${visible ? 'visible' : 'hidden'}.${verdict}`),
         expected,
         actual,
         ...marksOf(expected, actual),

@@ -27,6 +27,8 @@ class EditorStub {
   readonly language = input('plaintext');
   readonly readOnly = input(false);
   readonly ariaLabel = input('');
+  readonly autoHeight = input<unknown>(null);
+  readonly errorMarker = input<unknown>(null);
   readonly escapeLeaves = input(false);
   readonly runOnCtrlEnter = input(false);
   readonly escapePressed = output<void>();
@@ -42,6 +44,24 @@ const view = (overrides: Partial<SqlAttemptViewWire> = {}): SqlAttemptViewWire =
   schema: 'CREATE TABLE employee (id INT);',
   visible_dataset: { id: 'visible', seed: 'INSERT INTO employee VALUES (1);' },
   starter: '-- Escribí tu consulta\nSELECT\n',
+  visible_tables: [
+    {
+      name: 'employee',
+      columns: [
+        { name: 'id', type: 'INT', primary_key: true, nullable: false, references: null },
+        {
+          name: 'name',
+          type: 'NVARCHAR(60)',
+          primary_key: false,
+          nullable: false,
+          references: null,
+        },
+      ],
+      rows: [[1, 'Ana']],
+      row_count: 1,
+      truncated: false,
+    },
+  ],
   sql: 'SELECT 1',
   revision: 1,
   saved_at: '2026-10-22T10:00:00Z',
@@ -157,7 +177,8 @@ describe('SqlAttemptComponent', () => {
 
     expect(editor().value()).toBe('-- Escribí tu consulta\nSELECT\n');
     expect(editor().language()).toBe('sql');
-    expect(textOf(fixture)).toContain('CREATE TABLE employee');
+    expect(textOf(fixture)).toContain('Datos de referencia');
+    expect(textOf(fixture)).toContain('Tablas disponibles');
     expect(textOf(fixture)).toContain('Devolvé los empleados');
   });
 
@@ -212,7 +233,7 @@ describe('SqlAttemptComponent', () => {
     await settle();
 
     expect(textOf(fixture)).toContain(title);
-    expect(textOf(fixture)).toContain('Mensaje del servidor:');
+    expect(textOf(fixture)).toContain('Detalle técnico');
     expect(textOf(fixture)).toContain('Table "nowhere" not found');
   });
 
@@ -337,7 +358,9 @@ describe('SqlAttemptComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded);
     await settle();
 
-    expect(elementOf(fixture).querySelectorAll('app-sql-result-table').length).toBe(2);
+    expect(
+      elementOf(fixture).querySelectorAll('app-sql-verdict-panel app-sql-result-table').length,
+    ).toBe(2);
     expect(textOf(fixture)).not.toContain('differs on a hidden dataset');
   });
 
@@ -371,6 +394,188 @@ describe('SqlAttemptComponent', () => {
     expect(textOf(fixture)).toContain('No se pudo entregar');
     expect(textOf(fixture)).toContain('tu intento sigue abierto');
     expect(buttonWithText('Entregar').disabled).toBe(false);
+  });
+
+  it('explains a coded error in three parts, with the original message as a technical detail', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush({
+      status: 'ERROR',
+      duration_ms: 5,
+      error: {
+        kind: 'SCRIPT_ERROR',
+        code: 'COLUMN_NOT_FOUND',
+        message: 'Column "SALRY" not found',
+        params: { name: 'salry', suggestion: 'salary' },
+        position: { line: 1, column: 8 },
+      },
+    });
+    await settle();
+
+    const text = textOf(fixture);
+    expect(text).toContain('No existe la columna');
+    expect(text).toContain('¿Quisiste decir «salary»?');
+    expect(text).toContain('Tablas disponibles');
+    expect(text).toContain('Detalle técnico');
+    expect(text).not.toContain('{');
+  });
+
+  it('marks the place of the error in the editor and clears it with the next edit', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush({
+      status: 'ERROR',
+      error: {
+        kind: 'SCRIPT_ERROR',
+        code: 'SYNTAX_ERROR',
+        message: 'm',
+        params: { near: 'FORM' },
+        position: { line: 2, column: 10 },
+      },
+    });
+    await settle();
+    expect(fixture.componentInstance.errorMarker()).toMatchObject({ line: 2, column: 10 });
+
+    editor().value.set('SELECT 2');
+    expect(fixture.componentInstance.errorMarker()).toBeNull();
+  });
+
+  it('shows the generic text of the kind and the message when the service sends no code', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush({
+      status: 'ERROR',
+      error: { kind: 'SCRIPT_ERROR', message: 'Something failed' },
+    });
+    await settle();
+
+    expect(textOf(fixture)).toContain('El script tiene un error');
+    expect(textOf(fixture)).toContain('Something failed');
+  });
+
+  it('hides the diagram and the table tabs, but keeps the SQL, when the back sends no tables', async () => {
+    await load(view({ visible_tables: undefined }));
+
+    expect(textOf(fixture)).not.toContain('Tablas disponibles');
+    expect(textOf(fixture)).not.toContain('Estructura de tablas');
+    expect(textOf(fixture)).toContain('Ver SQL');
+    expect(buttonWithText('Probar').disabled).toBe(false);
+  });
+
+  it('shows days and hours while more than a day is left and the clock below that', async () => {
+    const ahead = (hours: number): string => new Date(Date.now() + hours * 3600_000).toISOString();
+
+    await load(view({ deadline: ahead(72) }));
+    expect(fixture.componentInstance.timerFormat()).toBe('compact');
+    expect(elementOf(fixture).querySelector('generic-countdown-timer')).not.toBeNull();
+  });
+
+  it('uses the clock below a day and shows no timer without a deadline', async () => {
+    const soon = new Date(Date.now() + 5 * 3600_000).toISOString();
+
+    await load(view({ deadline: soon }));
+    expect(fixture.componentInstance.timerFormat()).toBe('clock');
+  });
+
+  it('shows no timer at all when the attempt has no deadline', async () => {
+    await load(view({ deadline: null }));
+
+    expect(elementOf(fixture).querySelector('generic-countdown-timer')).toBeNull();
+    expect(textOf(fixture)).not.toContain('Tiempo restante');
+  });
+
+  it('lets the page be the only scroll: no block has an overflow or a max-height of its own', async () => {
+    await load();
+
+    const blocks = elementOf(fixture).querySelectorAll<HTMLElement>(
+      '.sql, .head, .workspace, .info, .reference, .work, .card, .editor',
+    );
+    expect(blocks.length).toBeGreaterThan(5);
+    for (const block of Array.from(blocks)) {
+      const style = getComputedStyle(block);
+      expect(style.overflowY, block.className).not.toMatch(/auto|scroll/);
+      expect(style.maxHeight, block.className).not.toMatch(/d/);
+    }
+  });
+
+  it('wraps the header so the time left never overflows it', async () => {
+    await load(view({ deadline: new Date(Date.now() + 3600_000).toISOString() }));
+
+    const head = elementOf(fixture).querySelector<HTMLElement>('.head');
+    const deadline = elementOf(fixture).querySelector<HTMLElement>('.deadline');
+    expect(getComputedStyle(head!).flexWrap).toBe('wrap');
+    expect(getComputedStyle(deadline!).flexWrap).toBe('wrap');
+    expect(getComputedStyle(head!).minWidth).not.toBe('');
+  });
+
+  it('shows the first 10 rows of a result and grows it in place by 20 more', async () => {
+    await load();
+    const many = {
+      status: 'OK',
+      columns: ['n'],
+      rows: Array.from({ length: 45 }, (_, index) => [index + 1]),
+      row_count: 45,
+      truncated: false,
+      duration_ms: 3,
+    };
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush(many);
+    await settle();
+    const resultRows = (): number =>
+      elementOf(fixture).querySelectorAll('#sql-run-title ~ app-sql-result-table tbody tr').length;
+    expect(resultRows()).toBe(10);
+
+    buttonWithText('Mostrar 20 más').click();
+    fixture.detectChanges();
+    expect(resultRows()).toBe(30);
+  });
+
+  it('shows a DECIMAL result column with the scale of the table of the same name', async () => {
+    await load(
+      view({
+        visible_tables: [
+          {
+            name: 'employee',
+            columns: [
+              { name: 'salary', type: 'DECIMAL(10,2)', primary_key: false, nullable: true },
+            ],
+            rows: [],
+            row_count: 0,
+            truncated: false,
+          },
+        ],
+      }),
+    );
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush({
+      status: 'OK',
+      columns: ['salary', 'other'],
+      rows: [[2300.5, 7.5]],
+      row_count: 1,
+      truncated: false,
+      duration_ms: 3,
+    });
+    await settle();
+
+    expect(textOf(fixture)).toContain('2300.50');
+    expect(textOf(fixture)).toContain('7.5');
+    expect(textOf(fixture)).not.toContain('7.50');
+  });
+
+  it('takes the focus to the heading of the result when a run ends', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush(ok);
+    await settle();
+    await settle();
+
+    expect(document.activeElement?.id).toBe('sql-run-title');
   });
 
   it('explains that SQL challenges are switched off', async () => {

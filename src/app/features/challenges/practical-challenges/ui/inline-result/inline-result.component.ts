@@ -39,7 +39,9 @@ interface ItemRow {
         @if (result().quality !== null) {
           <p class="grade">
             <generic-grade-badge [score]="result().quality ?? 0" />
-            <span>{{ 'inlineAttempt.result.quality' | t: { quality: result().quality } }}</span>
+            <span>
+              {{ 'inlineAttempt.result.quality' | t: { quality: result().quality ?? 0 } }}
+            </span>
           </p>
         }
         <ul class="items">

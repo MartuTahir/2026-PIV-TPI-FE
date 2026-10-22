@@ -16906,7 +16906,8 @@
     "editor": {
       "title": "Your script",
       "label": "SQL editor. Write your SQL Server script.",
-      "keyboardHint": "In the editor, Tab inserts a tab. Press Esc to leave the editor with the keyboard and Ctrl+Enter to run the script."
+      "keyboardHint": "In the editor, Tab inserts a tab. Press Esc to leave the editor with the keyboard and Ctrl+Enter to run the script.",
+      "dialect": "SQL Server"
     },
     "toolbar": {
       "label": "Script actions",
@@ -16973,7 +16974,9 @@
         "closed": "The attempt no longer accepts changes, so it cannot be run.",
         "cooldown": "You can run again in {{ seconds }} seconds.",
         "tooLong": "Your script is over {{ max }} characters: shorten it to run or submit it."
-      }
+      },
+      "success": "Run succeeded",
+      "technicalDetail": "Technical detail"
     },
     "submit": {
       "confirmTitle": "Submit your script?",
@@ -17029,7 +17032,11 @@
         "match": "Matches",
         "missing": "Missing from your result",
         "extra": "Extra in your result"
-      }
+      },
+      "showing": "Showing {{ shown }} of {{ total }} rows",
+      "showAll": "See all {{ total }} rows",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less"
     },
     "announce": {
       "running": "Running your script.",
@@ -17056,6 +17063,142 @@
         "stale": "Your script changed in another tab.",
         "unsupported": "SQL challenges are not enabled.",
         "other": "It could not be submitted. Try again."
+      }
+    },
+    "timer": {
+      "label": "Time left",
+      "day": "d",
+      "hour": "h",
+      "minute": "min"
+    },
+    "reference": {
+      "title": "Reference data",
+      "tabs": {
+        "data": "Test data",
+        "structure": "Table structure"
+      },
+      "tablesLabel": "Table to show",
+      "rowCount": "{{ count }} rows",
+      "truncated": "Showing {{ shown }} of {{ total }} rows.",
+      "gridCaption": "Rows of the table {{ table }}",
+      "structureCaption": "Columns of the table {{ table }}",
+      "structure": {
+        "column": "Column",
+        "type": "Type",
+        "constraints": "Constraints",
+        "fk": "FK → {{ table }}.{{ column }}"
+      },
+      "note": "Run uses this data. Submitting also grades hidden cases.",
+      "viewSql": "View SQL",
+      "sqlTitle": "Reference SQL",
+      "close": "Close"
+    },
+    "diagram": {
+      "title": "Available tables",
+      "label": "Diagram of the tables of the exercise",
+      "intro": "Diagram with {{ count }} tables.",
+      "textTitle": "View as text",
+      "relationsTitle": "Relationships",
+      "noRelations": "There are no relationships between tables.",
+      "primaryKey": "primary key",
+      "foreignKey": "foreign key to {{ table }}.{{ column }}",
+      "relation": "{{ fromTable }}.{{ fromColumn }} references {{ toTable }}.{{ toColumn }}: many rows of {{ fromTable }} (N) for each one of {{ toTable }} (1)."
+    },
+    "reasons": {
+      "MATCH": "Your result matches the expected one.",
+      "ROW_COUNT_DIFFERS": "Your query returns {{ actual_rows }} rows and {{ expected_rows }} were expected. Compare the two tables.",
+      "COLUMN_COUNT_DIFFERS": "Your result has {{ actual_columns }} columns and {{ expected_columns }} were expected. Check which columns the statement asks for.",
+      "COLUMN_NAMES_DIFFER": "The column names do not match: \"{{ expected_names }}\" was expected and your query returns \"{{ actual_names }}\". Hint: use aliases (AS) to name them.",
+      "VALUES_DIFFER": "The values of some rows do not match the expected ones. Look at the marked rows in the tables.",
+      "ORDER_DIFFERS": "The rows are the expected ones, but in another order. Hint: check whether the statement asks to sort the result.",
+      "NO_RESULT": "Your script did not return a result to compare. Hint: the last statement has to return rows.",
+      "hidden": "Your script fails with other data you do not see: check that it does not depend on specific values of the example.",
+      "hiddenMatch": "Your script gave the expected result with this data."
+    },
+    "errors": {
+      "SYNTAX_ERROR": {
+        "title": "Syntax error",
+        "body": "SQL Server does not understand how the script is written. Check the order of the clauses (SELECT, FROM, WHERE…), the commas and the parentheses. Hint: try a shorter query and add one clause at a time.",
+        "bodyWith": "There is a syntax error near \"{{ near }}\". Look at that part and at what you wrote right before it. Hint: it is usually a comma too many or too few, an unclosed parenthesis or a misspelled word."
+      },
+      "TABLE_NOT_FOUND": {
+        "title": "The table does not exist",
+        "body": "You used a table that does not exist in this challenge. The names are in \"Available tables\". Hint: check how each name is spelled.",
+        "bodyNamed": "The table \"{{ name }}\" does not exist. The tables of the challenge are in \"Available tables\". Hint: check how the name is spelled.",
+        "bodyWith": "The table \"{{ name }}\" does not exist. Did you mean \"{{ suggestion }}\"? The tables of the challenge are in \"Available tables\"."
+      },
+      "COLUMN_NOT_FOUND": {
+        "title": "The column does not exist",
+        "body": "You used a column that does not exist. The columns of each table are in \"Available tables\". Hint: check how each name is spelled.",
+        "bodyNamed": "The column \"{{ name }}\" does not exist. The columns of each table are in \"Available tables\". Hint: check how the name is spelled.",
+        "bodyWith": "The column \"{{ name }}\" does not exist. Did you mean \"{{ suggestion }}\"? The columns of each table are in \"Available tables\"."
+      },
+      "AMBIGUOUS_COLUMN": {
+        "title": "Ambiguous column",
+        "body": "A column appears in more than one table and SQL Server does not know which one you mean. See in \"Available tables\" which tables have it. Hint: put the table name or an alias before it.",
+        "bodyNamed": "The column \"{{ name }}\" exists in more than one table and SQL Server does not know which one you mean. See in \"Available tables\" which tables have it. Hint: put the table name or an alias before it."
+      },
+      "UNSUPPORTED_SYNTAX": {
+        "title": "Syntax not available in this environment",
+        "body": "You used a T-SQL construct this environment does not support. Hint: look for an equivalent way with what is available.",
+        "constructs": {
+          "FULL_JOIN": "FULL JOIN is not available in this environment. You can get the same result by combining LEFT JOIN and RIGHT JOIN with UNION.",
+          "UPDATE_FROM_JOIN": "UPDATE … FROM … JOIN cannot be used in this environment. Hint: try filtering the rows with a subquery in the WHERE.",
+          "DELETE_FROM_JOIN": "DELETE … FROM … JOIN cannot be used in this environment. Hint: try filtering the rows with a subquery in the WHERE.",
+          "CONVERT_STYLE": "CONVERT with a third argument (style) is not available. Hint: use CONVERT(type, value) with two arguments, or CAST.",
+          "CONSTRAINT_DEFAULT": "A DEFAULT cannot be named with CONSTRAINT. Hint: write DEFAULT and the value directly in the column definition.",
+          "SYS_CATALOG": "The sys.* catalog views are not available. Hint: the structure of the tables is in \"Available tables\".",
+          "SELECT_INTO": "SELECT … INTO is not available in this environment. Hint: check in the statement which instructions are allowed.",
+          "VARIABLES": "Variables (DECLARE and @name) are not available. Hint: write the values directly in the query.",
+          "EXEC": "EXEC and stored procedures are not available. Hint: write the logic as a plain query."
+        }
+      },
+      "STATEMENT_NOT_ALLOWED": {
+        "title": "Statement not allowed",
+        "body": "This statement is not allowed in this challenge. Check the statement of the challenge for the kind of script it asks for.",
+        "bodyWith": "\"{{ statement }}\" is not allowed in this challenge. {{ allowed }}",
+        "allowed": {
+          "QUERY": "It is a query challenge: you can only use SELECT (and WITH … SELECT).",
+          "DML": "It is a data challenge: besides SELECT you can use INSERT, UPDATE and DELETE.",
+          "DDL": "It is a table definition challenge: besides the above you can use CREATE TABLE, CREATE INDEX, ALTER TABLE and DROP TABLE."
+        }
+      },
+      "CONSTRAINT_VIOLATION": {
+        "title": "A constraint was violated",
+        "body": "Your script breaks a rule of the tables (primary key, foreign key, NOT NULL, CHECK or UNIQUE). The constraints are in \"Reference data\", tab \"Table structure\". Hint: check the values you insert or change.",
+        "bodyWith": "Your script violates the constraint \"{{ constraint }}\". The constraints are in \"Reference data\", tab \"Table structure\". Hint: check the values you insert or change."
+      },
+      "DATA_CONVERSION": {
+        "title": "A value could not be converted",
+        "body": "A value does not have the type the column or the operation expects. The types are in \"Table structure\". Hint: check the quotes and the date format."
+      },
+      "DIVISION_BY_ZERO": {
+        "title": "Division by zero",
+        "body": "Some row divides by zero. Look at the divisor of your calculation. Hint: think how to avoid that case."
+      },
+      "EMPTY_SCRIPT": {
+        "title": "The script is empty",
+        "body": "There is no statement to run: comments do not count. Write your script in the editor. Hint: start with the SELECT."
+      },
+      "SCRIPT_TOO_LONG": {
+        "title": "The script is too long",
+        "body": "You went over the maximum number of characters. Hint: keep only what is needed and remove long comments."
+      },
+      "TOO_MANY_STATEMENTS": {
+        "title": "Too many statements",
+        "body": "The script has more statements than allowed. Hint: a challenge is solved with a few; check there are none extra."
+      },
+      "TIMEOUT": {
+        "title": "The script took too long",
+        "body": "The query is too heavy and was stopped. Check for cross products (joins without a condition). Hint: make sure every JOIN has its ON condition."
+      },
+      "MEMORY": {
+        "title": "The script used too much memory",
+        "body": "The query is too heavy and was stopped. Check for cross products (joins without a condition). Hint: make sure every JOIN has its ON condition."
+      },
+      "UNKNOWN": {
+        "title": "Something went wrong",
+        "body": "The server could not run the script and we know nothing more. Check the script and try again. Hint: open the \"Technical detail\" in case it helps."
       }
     }
   },
@@ -18580,5 +18723,8 @@
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
+  },
+  "practicalAttempt": {
+    "routeTitle": "Practical challenge"
   }
 }

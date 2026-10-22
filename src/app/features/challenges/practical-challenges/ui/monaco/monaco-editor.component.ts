@@ -36,6 +36,20 @@ export interface LineSpan {
   readonly to: number;
 }
 
+/** Where an error marker goes: a character offset, or a line and column from 1. */
+export interface EditorErrorMarker {
+  readonly offset?: number;
+  readonly line?: number;
+  readonly column?: number;
+  readonly message: string;
+}
+
+/** Owner of the error markers the parent asks for. */
+/** Pixels the editor adds under its last line when it grows with its text. */
+const TEXT_PADDING = 12;
+
+const ERROR_MARKER_OWNER = 'app.error-marker';
+
 /** Prefix of the overlay widgets that tag the marked lines. */
 const LINE_MARK_TAG_ID = 'app.line-mark-tag.';
 
@@ -90,7 +104,7 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         description="Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido."
       />
     } @else {
-      <div class="monaco-host" #editorHost></div>
+      <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
       <div class="selection-menu" #selectionMenu [hidden]="!actionSelection()">
         <generic-button variant="primary" size="sm" (click)="runSelectionAction()">
           {{ selectionActionLabel() }}
@@ -214,9 +228,23 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   readonly pickLineNumbers = input(false);
 
   /**
+   * Lets the editor grow with its text between `min` and `max` pixels; past `max` it scrolls
+   * inside. Null keeps the height of the container.
+   */
+  readonly autoHeight = input<{ readonly min: number; readonly max: number } | null>(null);
+
+  /** Height the editor takes while it grows with its text; null follows the container. */
+  protected readonly hostHeight = signal<number | null>(null);
+
+  /**
    * Accessible name of the editor, read by screen readers; empty keeps the one of Monaco.
    */
   readonly ariaLabel = input('');
+
+  /**
+   * Position of an error to mark in the text (squiggle and gutter mark); null shows none.
+   */
+  readonly errorMarker = input<EditorErrorMarker | null>(null);
 
   /**
    * Whether Esc leaves the editor: it emits `escapePressed` instead of keeping
@@ -301,6 +329,11 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.refreshLineMarks();
   });
 
+  private readonly markerSync = effect(() => {
+    this.errorMarker();
+    this.refreshErrorMarker();
+  });
+
   private readonly valueSync = effect(() => {
     const next = this.value();
     if (this.model && next !== this.model.getValue()) {
@@ -335,6 +368,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     }
     try {
       this.ensureModel();
+      this.refreshErrorMarker();
       this.createEditor(host);
       this.lastTheme = this.domTheme();
       this.observeTheme();
@@ -412,6 +446,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       readOnly: this.readOnly(),
       ...(this.ariaLabel() ? { ariaLabel: this.ariaLabel() } : {}),
       minimap: { enabled: false },
+      // A growing editor is as tall as its lines: no empty page under the last one.
+      ...(this.autoHeight() ? { scrollBeyondLastLine: false } : {}),
       automaticLayout: true,
       mouseWheelZoom: true,
       // The editor sits inside clipped, resizable panes: overflow widgets
@@ -425,6 +461,64 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.wireLineNumberPicking(this.editor);
     this.wireTagLayout(this.editor);
     this.wireKeyboardExits(this.editor);
+    this.wireAutoHeight(this.editor);
+  }
+
+  /** Height of the text itself: its lines, with no empty space under the last one. */
+  private textHeight(editor: monaco.editor.IStandaloneCodeEditor): number {
+    const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
+    return (this.model?.getLineCount() ?? 1) * lineHeight + TEXT_PADDING;
+  }
+
+  /**
+   * Makes the editor as tall as its text, within the limits the parent set.
+   * @param editor the editor just created
+   */
+  private wireAutoHeight(editor: monaco.editor.IStandaloneCodeEditor): void {
+    if (!this.autoHeight()) {
+      this.hostHeight.set(null);
+      return;
+    }
+    const fit = (): void => {
+      const limits = this.autoHeight();
+      if (!limits) return;
+      this.hostHeight.set(Math.min(Math.max(this.textHeight(editor), limits.min), limits.max));
+      editor.layout();
+    };
+    this.editorDisposables.push(editor.onDidContentSizeChange(fit));
+    fit();
+  }
+
+  /**
+   * Marks the error the parent points at, over the word it falls on (or one
+   * character), and clears the mark when there is none.
+   */
+  private refreshErrorMarker(): void {
+    const model = this.model;
+    if (!model) {
+      return;
+    }
+    const marker = this.errorMarker();
+    if (!marker) {
+      monaco.editor.setModelMarkers(model, ERROR_MARKER_OWNER, []);
+      return;
+    }
+    const at =
+      marker.offset !== undefined
+        ? model.getPositionAt(marker.offset)
+        : model.validatePosition({ lineNumber: marker.line ?? 1, column: marker.column ?? 1 });
+    const word = model.getWordAtPosition(at);
+    const end = word && word.startColumn <= at.column ? word.endColumn : at.column + 1;
+    monaco.editor.setModelMarkers(model, ERROR_MARKER_OWNER, [
+      {
+        severity: monaco.MarkerSeverity.Error,
+        message: marker.message,
+        startLineNumber: at.lineNumber,
+        startColumn: at.column,
+        endLineNumber: at.lineNumber,
+        endColumn: end,
+      },
+    ]);
   }
 
   /**
