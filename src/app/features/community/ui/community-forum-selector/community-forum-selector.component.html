@@ -2,6 +2,7 @@
   <div class="tabs-wrapper">
     @if (tabItems().length > 0) {
       <generic-tabs
+        [idPrefix]="idPrefix"
         [tabs]="tabItems()"
         [activeId]="resolvedActiveId()"
         (tabChange)="onTabChange($event)"

@@ -175,6 +175,11 @@ export class UnitNodeListComponent {
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
   readonly unitName = input<string | null>();
   /**
+   * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP
+   * missing. A node locked by a previous unit shows it instead of the generic reason.
+   */
+  readonly unitLockReason = input<string | null>(null);
+  /**
    * Fires on every tap of a node, also when its `?node=` is already in the URL: tapping the same
    * node again does not change the URL, so the page would not notice it otherwise.
    */
@@ -212,6 +217,10 @@ export class UnitNodeListComponent {
           }),
           meta: '',
           reason: ((): string => {
+            const unitLockReason = this.unitLockReason();
+            if (node.blockReason === 'unit_prerequisite_pending' && unitLockReason) {
+              return unitLockReason;
+            }
             if (node.blockReason === 'date_restricted' && node.availableAt) {
               const { date } = formatUnlockDate(node.availableAt, this.i18n.locale());
               return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });

@@ -178,6 +178,31 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
 
+/**
+ * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
+ * case-converter interceptor).
+ */
+export interface CreateForumRequest {
+  /** 1 to 150 characters with some non-whitespace content. */
+  title: string;
+  /** Optional; blank is stored as null by the backend. */
+  description?: string;
+  /** Integer >= 0; the backend uses 0 when absent. */
+  displayOrder?: number;
+}
+
+/**
+ * Body of PATCH /api/community/forums/{forumId}. Every field is optional: an absent field keeps
+ * its current value, a blank `description` clears it.
+ */
+export interface UpdateForumRequest {
+  title?: string;
+  description?: string;
+  displayOrder?: number;
+  /** `true` archives the forum, `false` restores it. */
+  isArchived?: boolean;
+}
+
 /** One moderator assignment of a cohort, active or in the history. */
 export interface CohortModerator {
   readonly id: string;

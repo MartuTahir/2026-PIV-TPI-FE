@@ -89,7 +89,9 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
-      "community-read-only": "This community is archived and is in read-only mode."
+      "community-read-only": "This community is archived and is in read-only mode.",
+      "not-found": "We could not find what you were looking for.",
+      "bad-request": "We could not process the request. Check the data and try again."
     }
   },
   "core": {
@@ -2454,6 +2456,23 @@
     }
   },
   "auth": {
+    "passwordStrength": {
+      "label": "Password strength",
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "fair": "Fair",
+      "strong": "Strong",
+      "veryStrong": "Very strong",
+      "predictable": {
+        "sequence": "This password is easy to guess: it contains a sequence (like 123456 or abcdef).",
+        "repeat": "This password is easy to guess: it repeats the same character.",
+        "keyboard": "This password is easy to guess: it follows keyboard order (like qwerty).",
+        "common": "This password is easy to guess: it is built from very common words.",
+        "personal": "This password is easy to guess: it uses your own details, like your name or email.",
+        "block": "This password is easy to guess: it repeats the same chunk.",
+        "keepAnyway": "You can still use it, but we recommend picking another one."
+      }
+    },
     "help": {
       "rememberDevice": {
         "title": "Remember this device",
@@ -4260,7 +4279,6 @@
         "pausedMany": "paused or expired",
         "noOffers": "You have not published any offers yet",
         "summaryUnavailable": "Summary not available",
-        "progressAria": "Course progress",
         "build": "Build storefront",
         "manage": "Manage storefront",
         "view": "View storefront",
@@ -7651,6 +7669,7 @@
         "emptyDescription": "No calibration run has been recorded yet.",
         "emptyTable": "No runs.",
         "showDetail": "See detail",
+        "showDetailOf": "View detail of the run of {{ date }}",
         "detailTitle": "Run detail",
         "dimensionsTitle": "Errors by dimension",
         "noDimensions": "The run has no errors by dimension.",
@@ -7663,7 +7682,8 @@
           "dimension": "Dimension",
           "error": "Error",
           "field": "Field",
-          "value": "Value"
+          "value": "Value",
+          "actions": "Actions"
         },
         "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
         "help": {
@@ -7687,7 +7707,15 @@
         "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "emptyDimensions": "No errors by dimension.",
         "otherFieldsTitle": "Other fields",
-        "emptyOtherFields": "No other fields."
+        "emptyOtherFields": "No other fields.",
+        "verdicts": {
+          "approved": "Approved",
+          "disapproved": "Disapproved",
+          "error": "Failed",
+          "inProgress": "In progress",
+          "queued": "Queued",
+          "cancelled": "Cancelled"
+        }
       }
     },
     "courseParameters": {
@@ -10129,8 +10157,8 @@
       "title": "Course settings",
       "tabsAria": "Cohort settings sections",
       "tabs": {
-        "configuration": "Configuration",
-        "parameters": "Parameters"
+        "settings": "Settings",
+        "parameters": "Course parameters"
       },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
@@ -10217,27 +10245,39 @@
       "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
-        "unsaved": "You have unsaved changes",
+        "none": "No changes",
+        "countOne": "You have 1 unsaved change",
+        "countMany": "You have {{ count }} unsaved changes",
         "saved": "Changes saved"
       },
       "sections": {
         "general": {
           "title": "General information",
-          "tags": "{{ count }} tags"
+          "tags": "{{ count }} tags",
+          "visibleFor": "Visible to: {{ audience }}",
+          "audience": {
+            "PRIVATE": "professors",
+            "PUBLIC": "professors and students"
+          }
         },
         "appearance": {
           "title": "Appearance",
-          "custom": "Custom"
+          "custom": "Custom",
+          "color": "Color: {{ value }}",
+          "colorNone": "Color: not customized"
         },
         "schedule": {
-          "title": "Course dates and schedule"
+          "title": "Course dates and schedule",
+          "modality": "Modality: {{ value }}",
+          "dates": "Dates: {{ value }}",
+          "time": "Schedule: {{ value }}"
         },
         "enrollment": {
           "title": "Enrollment and invitations",
-          "open": "Open",
-          "closed": "Closed",
-          "opensOn": "Opens on {{ date }}",
-          "maxSummary": "Capacity {{ max }}",
+          "open": "Enrollment: open",
+          "closed": "Enrollment: closed",
+          "opensOn": "Enrollment: opens on {{ date }}",
+          "maxSummary": "Capacity: {{ max }}",
           "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
         },
         "integrations": {
@@ -10247,17 +10287,29 @@
           "many": "{{ count }} connected services"
         },
         "ai": {
-          "title": "Artificial intelligence"
+          "title": "Artificial intelligence",
+          "on": "AI: enabled",
+          "off": "AI: disabled"
         },
         "advanced": {
           "title": "Advanced settings",
-          "summary": "Enrollment alert after {{ days }} days",
+          "summary": "Enrollment alert: after {{ days }} days",
           "alertDaysHint": "Days without finishing the enrollment before you are alerted. Between {{ min }} and {{ max }}; if you leave it, it is {{ default }}."
         },
         "danger": {
           "title": "Danger zone",
           "summary": "Archive or remove the course"
+        },
+        "state": {
+          "modified": "Modified",
+          "invalid": "Has errors"
         }
+      },
+      "leave": {
+        "title": "Unsaved changes",
+        "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
       }
     },
     "settingsForm": {
@@ -15037,6 +15089,10 @@
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
+      "xp": "To enter you need {{ xp }} more XP",
+      "oneXp": "To enter, complete the unit {{ name }} and earn {{ xp }} more XP",
+      "allXp": "To enter, complete the units {{ names }} and earn {{ xp }} more XP",
+      "anyXp": "To enter, complete one of these units ({{ names }}) and earn {{ xp }} more XP",
       "generic": "This unit is still locked: first complete what its nodes require in other units."
     },
     "resetZoom": "100%",
@@ -16754,6 +16810,23 @@
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
         "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "limits": {
+        "title": "Execution limits",
+        "step1": "They are the maximum time and memory each run of the tests gets.",
+        "step2": "You can choose up to the cap the profile allows."
+      },
+      "dryRun": {
+        "title": "Try with the model solution",
+        "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
+        "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
+        "step3": "To publish, the try must score 100/100 with the current configuration."
+      },
+      "target": {
+        "title": "Execution target",
+        "step1": "It is the CI where the tests of this challenge run: Jenkins or GitHub Actions.",
+        "step2": "If you do not choose one, the default target is used.",
+        "step3": "It can change until real student submissions exist; after that it is fixed."
       }
     },
     "timeout": "Time limit",
@@ -16956,6 +17029,26 @@
       "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
       "neverPublishedTitle": "There is no saved version yet",
       "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
+    },
+    "limitsEdit": {
+      "title": "Profile and limits",
+      "cancel": "Cancel",
+      "save": "Save",
+      "dirty": "You have unsaved changes",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
+      "discard": "Discard",
+      "keepEditing": "Keep editing"
+    },
+    "target": {
+      "label": "Execution target",
+      "summaryDefault": "Default: {{ name }}",
+      "kind": {
+        "JENKINS": "Jenkins",
+        "GITHUB_ACTIONS": "GitHub Actions"
+      },
+      "locked": "There are already student submissions: the target cannot change.",
+      "saveFailed": "The target could not be saved. Try again."
     }
   },
   "studentAttempts": {
@@ -17475,6 +17568,107 @@
         "server": "The server had a problem and the assignment is still active. Try again in a while.",
         "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
         "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Check the forum data and try again.",
+        "field": {
+          "title": "Check the title: it must be 1 to 150 characters long with some content.",
+          "description": "Check the description: it contains characters that cannot be saved.",
+          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+        },
+        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
+        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "notFound": "We could not find the forum or the community. Reload the page and try again.",
+        "unavailable": "The community service is not available right now. Try again in a few minutes.",
+        "unknown": "We could not save the forum. Try again."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Title",
+            "hint": "Required. Up to {{ max }} characters."
+          },
+          "description": {
+            "label": "Description (optional)"
+          },
+          "displayOrder": {
+            "label": "Order",
+            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
+          }
+        },
+        "order": {
+          "decrease": "Lower the order number: the forum moves earlier",
+          "increase": "Raise the order number: the forum moves later"
+        },
+        "preview": {
+          "title": "How the selector will look",
+          "position": "Position {{ position }} of {{ total }}",
+          "thisForum": "This forum",
+          "archived": "Archived",
+          "untitled": "Untitled",
+          "moreBefore": "… {{ count }} more before",
+          "moreAfter": "… {{ count }} more after"
+        },
+        "summary": {
+          "title": "Review these fields to be able to save"
+        },
+        "actions": {
+          "cancel": "Cancel",
+          "create": "Create forum",
+          "creating": "Creating…",
+          "save": "Save changes",
+          "saving": "Saving…"
+        },
+        "errors": {
+          "title": {
+            "required": "Enter a title for the forum.",
+            "tooLong": "The title can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The title has a character that cannot be saved. Delete it and try again."
+          },
+          "description": {
+            "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
+          },
+          "displayOrder": {
+            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
+          }
+        }
+      },
+      "selector": {
+        "archivedTab": "{{ title }} (archived)"
+      },
+      "actions": {
+        "create": "New forum",
+        "menuLabel": "Actions for forum {{ title }}",
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore",
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+      },
+      "sectionLabel": "Community forums",
+      "archivedBadge": "Archived",
+      "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
+      "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
+      "toast": {
+        "created": "Forum \"{{ title }}\" created.",
+        "updated": "Forum \"{{ title }}\" updated.",
+        "archived": "Forum \"{{ title }}\" archived.",
+        "restored": "Forum \"{{ title }}\" restored."
+      },
+      "drawer": {
+        "createTitle": "New forum",
+        "createSubtitle": "Forums group the questions of the cohort.",
+        "editTitle": "Edit forum",
+        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "close": "Close without saving"
+      },
+      "archiveConfirm": {
+        "title": "Archive this forum?",
+        "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
+        "confirm": "Archive",
+        "cancel": "Cancel"
       }
     }
   },

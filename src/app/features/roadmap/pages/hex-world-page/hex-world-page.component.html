@@ -244,6 +244,7 @@
               [sectionId]="activeUnitId()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              [unitLockReason]="unitLockText()"
               (picked)="pickNode($event)"
             />
           }

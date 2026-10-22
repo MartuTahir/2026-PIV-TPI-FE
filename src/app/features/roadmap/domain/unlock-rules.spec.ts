@@ -276,7 +276,7 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
       'u2',
     );
 
-    expect(lock).toEqual({ mode: 'AND', pendingNames: ['u1'] });
+    expect(lock).toEqual({ mode: 'AND', pendingNames: ['u1'], missingXp: 0 });
     expect(unitLockMessage(lock!)).toEqual({
       key: 'worldsPage.unitLocked.one',
       params: { name: 'u1' },
@@ -294,17 +294,69 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
       'u2',
     );
 
-    expect(lock).toEqual({ mode: 'AND', pendingNames: ['u1'] });
+    expect(lock).toEqual({ mode: 'AND', pendingNames: ['u1'], missingXp: 0 });
   });
 
   it('reads several pending units as all or any, following the mode', () => {
-    expect(unitLockMessage({ mode: 'AND', pendingNames: ['u1', 'u3'] })).toEqual({
+    expect(unitLockMessage({ mode: 'AND', pendingNames: ['u1', 'u3'], missingXp: 0 })).toEqual({
       key: 'worldsPage.unitLocked.all',
       params: { names: 'u1, u3' },
     });
-    expect(unitLockMessage({ mode: 'OR', pendingNames: ['u1', 'u3'] }).key).toBe(
+    expect(unitLockMessage({ mode: 'OR', pendingNames: ['u1', 'u3'], missingXp: 0 }).key).toBe(
       'worldsPage.unitLocked.any',
     );
+  });
+
+  describe('minimum XP of the unit (HU-58, T-58.4)', () => {
+    const withMinXp = (unit: Section, minXp: number): Section => ({
+      ...unit,
+      rule: { op: 'AND', operands: [], minXp },
+    });
+    const xp = (xpTotal: number, nodes: Progress['nodes'] = []): Progress => ({
+      ...progress(nodes),
+      xpTotal,
+    });
+    const u1Done: Progress['nodes'] = [
+      { nodeId: 'a', status: 'completed' },
+      { nodeId: 'b', status: 'completed' },
+    ];
+
+    it('locks a unit that only asks for XP and says how much is missing', () => {
+      const first = withMinXp(section('u0', ['z']), 500);
+
+      const lock = unitLockOf([first], xp(320), 'u0');
+
+      expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 180 });
+      expect(unitLockMessage(lock!)).toEqual({
+        key: 'worldsPage.unitLocked.xp',
+        params: { xp: '180' },
+      });
+    });
+
+    it('keeps the unit locked for the XP once the required units are complete', () => {
+      const lock = unitLockOf([u1, withMinXp(u2, 500)], xp(100, u1Done), 'u2');
+
+      expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 400 });
+    });
+
+    it('asks for the pending units and the XP together', () => {
+      const lock = unitLockOf([u1, withMinXp(u2, 500)], xp(450), 'u2');
+
+      expect(unitLockMessage(lock!)).toEqual({
+        key: 'worldsPage.unitLocked.oneXp',
+        params: { name: 'u1', xp: '50' },
+      });
+    });
+
+    it('opens the unit when the units are complete and the XP is reached', () => {
+      expect(unitLockOf([u1, withMinXp(u2, 500)], xp(500, u1Done), 'u2')).toBeNull();
+    });
+
+    it('falls back to the generic text when nothing concrete is pending', () => {
+      expect(unitLockMessage({ mode: 'AND', pendingNames: [], missingXp: 0 }).key).toBe(
+        'worldsPage.unitLocked.generic',
+      );
+    });
   });
 });
 
