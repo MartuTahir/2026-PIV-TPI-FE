@@ -1,5 +1,65 @@
 <!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-@if (view() === 'list') {
+@if (view() === 'summary') {
+  <article
+    class="grid-card tile-card tpi-card tpi-studs summary-card"
+    [class.status-active]="course().active"
+    [class.status-archived]="!course().active"
+    [class.has-color]="!!course().color"
+    [style.--cohort-color]="course().color | visionColor"
+    (click)="onCardClick($event)"
+  >
+    <header class="tile-head">
+      <div class="header-main">
+        <h2 class="course-name" [title]="course().name">
+          @if (course().color) {
+            <span
+              class="color-mark"
+              [style.background]="course().color | visionColor"
+              aria-hidden="true"
+            ></span>
+          }
+          {{ course().name }}
+        </h2>
+      </div>
+    </header>
+
+    <div class="tile-body summary-body">
+      @if (course().stats; as stats) {
+        <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
+      }
+    </div>
+
+    <footer class="tile-foot summary-foot">
+      <div class="summary-actions">
+        <generic-button
+          class="action-enter"
+          variant="primary"
+          size="sm"
+          type="button"
+          [ariaLabel]="enterLabel() + ': ' + course().name"
+          (click)="opened.emit(course().id)"
+        >
+          {{ enterLabel() }}
+          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </generic-button>
+        <generic-button
+          class="action-roadmap"
+          variant="gold"
+          size="sm"
+          type="button"
+          [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+          (click)="openRoadmap.emit(course().id)"
+        >
+          <generic-icon name="star" [size]="14" />
+          {{ 'courses.card.roadmap' | t }}
+        </generic-button>
+      </div>
+    </footer>
+  </article>
+} @else if (view() === 'list') {
   <article
     class="row-card tile-card tpi-card tpi-studs"
     [class.status-active]="course().active"

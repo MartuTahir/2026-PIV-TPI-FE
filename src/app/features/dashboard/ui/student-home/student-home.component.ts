@@ -53,6 +53,7 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
           @for (course of courseCards(); track course.id) {
             <app-student-course-card
               [course]="course"
+              view="summary"
               [enterLabel]="'courses.list.student.enterFormal' | t"
               [opensAdventure]="opensAdventure"
               (opened)="openCourse($event)"

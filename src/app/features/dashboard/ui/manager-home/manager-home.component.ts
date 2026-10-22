@@ -8,6 +8,7 @@ import {
   GenericCard,
   GenericDashboard,
   GenericEmptyState,
+  GenericIcon,
   GenericListItem,
   GenericSkeleton,
   GenericStat,
@@ -31,6 +32,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
     GenericCard,
     GenericDashboard,
     GenericEmptyState,
+    GenericIcon,
     GenericListItem,
     GenericSkeleton,
     GenericStat,
@@ -161,10 +163,32 @@ import { DashboardService } from '../../data-access/dashboard.service';
                   <app-cohort-card
                     [cohort]="course"
                     [currentUser]="currentUser()"
-                    view="cards"
+                    view="summary"
                     (viewCohort)="openCourse($event.id)"
-                    (openRoadmap)="openRoadmap($event.id)"
-                  />
+                  >
+                    <div dashboard-body class="manager-cohort-summary">
+                      @if (course.startDate && course.endDate) {
+                        <p class="summary-period">
+                          <generic-icon name="clock" [size]="14" />
+                          <span>{{ course.startDate }} — {{ course.endDate }}</span>
+                        </p>
+                      }
+                      <p class="summary-role">
+                        <generic-icon name="user" [size]="14" />
+                        <span>{{ 'courses.card.roles.manager' | t }}</span>
+                      </p>
+                    </div>
+                    <div dashboard-actions class="summary-actions">
+                      <a
+                        genericButton
+                        variant="primary"
+                        size="sm"
+                        [routerLink]="['/courses', course.id, 'general']"
+                      >
+                        {{ 'homeSummary.openCourse' | t }}
+                      </a>
+                    </div>
+                  </app-cohort-card>
                 }
               </div>
             }
@@ -205,9 +229,5 @@ export class ManagerHomeComponent {
 
   protected openCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);
-  }
-
-  protected openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }

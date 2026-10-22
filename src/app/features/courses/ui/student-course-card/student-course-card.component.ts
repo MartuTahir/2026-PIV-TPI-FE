@@ -18,6 +18,8 @@ import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-a
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { StudentCourseHudComponent } from '../student-course-hud/student-course-hud.component';
 
+export type StudentCourseCardView = ViewMode | 'summary';
+
 /**
  * Student course card of "Mis Cursos".
  *
@@ -55,7 +57,7 @@ import { StudentCourseHudComponent } from '../student-course-hud/student-course-
 })
 export class StudentCourseCardComponent {
   readonly course = input.required<StudentCourse>();
-  readonly view = input<ViewMode>('cards');
+  readonly view = input<StudentCourseCardView>('cards');
   readonly enterLabel = input.required<string>();
   readonly opensAdventure = input(false);
   readonly opened = output<string>();
