@@ -46,11 +46,13 @@ import {
   ProviderChanges,
   ProviderDrawerMode,
 } from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
+import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-drawer/llm-provider-detail-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
-/** Open overlay: a drawer (add, edit, rotate) or the remove confirmation. */
+/** Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation. */
 type Overlay =
+  | { readonly kind: 'detail'; readonly card: ProviderCard }
   | { readonly kind: ProviderDrawerMode; readonly card: ProviderCard | null }
   | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
 
@@ -118,6 +120,7 @@ const PANEL_COPY: Readonly<
     GenericSkeleton,
     GenericViewToggle,
     LlmProviderCardComponent,
+    LlmProviderDetailDrawerComponent,
     LlmProviderDrawerComponent,
     LlmRemoveProviderModalComponent,
     TPipe,
@@ -241,6 +244,9 @@ export class LlmProvidersPanelComponent {
    */
   onAction(card: ProviderCard, action: ProviderCardAction): void {
     switch (action) {
+      case 'detail':
+        this.openOverlay({ kind: 'detail', card });
+        return;
       case 'test':
         this.testExisting(card);
         return;

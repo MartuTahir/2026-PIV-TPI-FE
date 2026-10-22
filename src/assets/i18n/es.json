@@ -7429,7 +7429,22 @@
           "remove": "Quitar proveedor",
           "usedBy": "Usado por",
           "inCourse": "(en un curso)",
-          "unused": "Ninguna función. Modelos disponibles: {{ count }}."
+          "detail": "Ver detalle",
+          "notInUse": "Sin uso",
+          "inUseOne": "Usado por {{ count }} función",
+          "inUseMany": "Usado por {{ count }} funciones"
+        },
+        "detail": {
+          "subtitle": "Detalle del proveedor",
+          "protocol": "Protocolo",
+          "destination": "Destino",
+          "key": "Clave",
+          "keyDate": "Última actualización de la clave",
+          "models": "Modelos registrados",
+          "noModels": "Todavía no tiene modelos registrados.",
+          "kindChat": "Chat",
+          "kindEmbedding": "Embeddings",
+          "noUsage": "Ninguna función usa este proveedor."
         },
         "drawer": {
           "addTitle": "Agregar proveedor",

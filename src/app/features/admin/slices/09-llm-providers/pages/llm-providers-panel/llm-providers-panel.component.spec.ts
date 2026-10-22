@@ -319,6 +319,47 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
+  it('seeDetailOpensTheReadOnlyDrawerOfThatProvider_andClosingItClosesIt', () => {
+    const host = render();
+
+    panel.onAction(GROQ_CARD, 'detail');
+    fixture.detectChanges();
+
+    const drawer = host.querySelector('app-llm-provider-detail-drawer');
+    expect(drawer).not.toBeNull();
+    expect(drawer?.textContent).toContain('Groq');
+    expect(drawer?.textContent).toContain('gsk_••••a91F');
+    expect(host.querySelector('app-llm-provider-drawer')).toBeNull();
+
+    panel.closeOverlay();
+    fixture.detectChanges();
+    expect(host.querySelector('app-llm-provider-detail-drawer')).toBeNull();
+  });
+
+  it('clickingACardOpensItsDetail', () => {
+    const host = render();
+    const firstCard = host.querySelector<HTMLElement>('app-llm-provider-card article');
+
+    firstCard?.querySelector<HTMLElement>('.usage')?.click();
+    fixture.detectChanges();
+
+    expect(panel.overlay()).toEqual({ kind: 'detail', card: GROQ_CARD });
+    expect(host.querySelector('app-llm-provider-detail-drawer')?.textContent).toContain('Groq');
+  });
+
+  it('theDetailShowsTheLastTestOfThatProvider', () => {
+    const host = render();
+    service['testExisting'].mockReturnValue(of<ConnectionTest>({ latencyMs: 250, models: [] }));
+    panel.onAction(GROQ_CARD, 'test');
+
+    panel.onAction(GROQ_CARD, 'detail');
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-llm-provider-detail-drawer')?.textContent).toContain(
+      'OK · 250 ms',
+    );
+  });
+
   it('goToModelsClosesTheConfirmation', () => {
     render();
     const go = vi.fn();

@@ -5,23 +5,35 @@
 }
 
 /*
- * One structure for every card: who it is and its status with the ⋮ menu on the first row, what
- * uses it and its key on the second. The second row takes the spare height, so a card stretched
- * by the grid keeps its content at the top, and opening "Usado por" only makes the card grow
- * downward.
+ * One structure for every card: who it is and its status with the ⋮ menu on the first row, how
+ * many functions use it on the second. The second row takes the spare height, so a card stretched
+ * by the grid keeps its content at the top. The whole card opens the detail, so it reads as
+ * clickable.
  */
 .provider {
   display: grid;
   grid-template:
     'identity side' auto
-    'usage key' 1fr / minmax(0, 1fr) minmax(8rem, auto);
-  gap: var(--space-3) var(--space-4);
+    'usage usage' 1fr / minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
   align-items: start;
   min-width: 0;
   padding: var(--space-3) var(--space-4);
+  cursor: pointer;
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.provider:hover {
+  border-color: var(--tpi-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider {
+    transition: none;
+  }
 }
 
 .identity-row {
@@ -49,46 +61,19 @@
 }
 
 .meta,
-.key,
-.none,
-.course {
+.usage {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
 .usage {
   grid-area: usage;
-  min-width: 0;
-}
-
-/* Lines up with the middle of the key mask beside it. */
-.none {
-  padding-block: var(--space-1);
   margin: 0;
 }
 
-.mono,
-.mask {
+.mono {
   font-family: var(--font-mono, ui-monospace, monospace);
   overflow-wrap: anywhere;
-}
-
-.key {
-  display: grid;
-  grid-area: key;
-  gap: var(--space-1);
-  justify-items: end;
-  text-align: right;
-}
-
-.mask {
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-small);
-  color: var(--tpi-text);
-  white-space: nowrap;
-  background: var(--tpi-bg);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
 }
 
 .side {
@@ -99,6 +84,7 @@
   align-items: center;
   justify-content: flex-end;
   justify-self: end;
+  cursor: auto;
 }
 
 .status {
@@ -108,35 +94,9 @@
   font-size: var(--fs-small);
 }
 
-.uses {
-  display: grid;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.use {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  font-size: var(--fs-small);
-}
-
-.use .mono {
-  color: var(--tpi-text-secondary);
-}
-
-/*
- * List view: one dense line (identity, key, status), with the usage right under it. The key
- * comes before the status here, the opposite of the card view; it is plain text, so the tab
- * order (status menu, then usage) still follows the screen.
- */
+/* List view: one dense line (identity, usage, status). */
 .row {
-  grid-template:
-    'identity key side' auto
-    'usage usage usage' auto / minmax(0, 1fr) auto auto;
+  grid-template: 'identity usage side' auto / minmax(0, 1fr) auto auto;
   align-items: center;
   padding-block: var(--space-2);
 }
@@ -147,14 +107,8 @@
     grid-template:
       'identity' auto
       'side' auto
-      'usage' auto
-      'key' auto / minmax(0, 1fr);
+      'usage' auto / minmax(0, 1fr);
     align-items: start;
-  }
-
-  .key {
-    justify-items: start;
-    text-align: left;
   }
 
   .side {

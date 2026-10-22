@@ -7429,7 +7429,22 @@
           "remove": "Remove provider",
           "usedBy": "Used by",
           "inCourse": "(in a course)",
-          "unused": "No function. Available models: {{ count }}."
+          "detail": "See details",
+          "notInUse": "Not in use",
+          "inUseOne": "Used by {{ count }} function",
+          "inUseMany": "Used by {{ count }} functions"
+        },
+        "detail": {
+          "subtitle": "Provider details",
+          "protocol": "Protocol",
+          "destination": "Destination",
+          "key": "Key",
+          "keyDate": "Last key update",
+          "models": "Registered models",
+          "noModels": "No models registered yet.",
+          "kindChat": "Chat",
+          "kindEmbedding": "Embeddings",
+          "noUsage": "No function uses this provider."
         },
         "drawer": {
           "addTitle": "Add provider",

@@ -108,7 +108,16 @@
 </section>
 
 @if (overlay(); as open) {
-  @if (open.kind === 'remove') {
+  @if (open.kind === 'detail') {
+    <app-llm-provider-detail-drawer
+      [card]="open.card"
+      [protocolName]="protocolName(open.card)"
+      [destination]="destination(open.card)"
+      [needsKey]="needsKeyFor(open.card)"
+      [test]="tests()[open.card.id] ?? null"
+      (closed)="closeOverlay()"
+    />
+  } @else if (open.kind === 'remove') {
     <app-llm-remove-provider-modal
       [name]="open.card.displayName"
       [protocolName]="protocolName(open.card)"

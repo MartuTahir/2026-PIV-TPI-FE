@@ -30,31 +30,50 @@ describe('LlmProviderCardComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
 
-  it('showsTheMaskTheRotationDateAndWhoUsesIt', () => {
+  function actionsOf(): ProviderCardAction[] {
+    const picked: ProviderCardAction[] = [];
+    fixture.componentInstance.action.subscribe(action => picked.push(action));
+    return picked;
+  }
+
+  it('showsOnlyTheEssentials_nameProtocolDestinationStatusAndHowManyFunctionsUseIt', () => {
     const host = render(GROQ_CARD);
 
     expect(text(host)).toContain('Groq');
     expect(text(host)).toContain('OpenAI compatible · api.groq.com');
-    expect(text(host)).toContain('gsk_••••a91F');
-    expect(text(host)).toContain('Rotada el 02/10/2026');
-    expect(text(host)).toContain('Tutor · Principal');
-    expect(text(host)).toContain('Clasificador del tutor · Principal');
     expect(text(host)).toContain('Activo');
+    expect(text(host)).toContain('Usado por 2 funciones');
   });
 
-  it('saysWhenItWasLoadedAndThatNoFunctionUsesIt', () => {
-    const host = render(ANTHROPIC_CARD);
+  it('leavesTheKeyTheDatesAndTheUsageListForTheDetail', () => {
+    const host = render(GROQ_CARD);
 
-    expect(text(host)).toContain('Cargada el 03/09/2026');
-    expect(text(host)).toContain('Ninguna función. Modelos disponibles: 1.');
+    expect(text(host)).not.toContain('gsk_••••a91F');
+    expect(text(host)).not.toContain('Rotada el');
+    expect(text(host)).not.toContain('Tutor · Principal');
+    expect(host.querySelector('generic-disclosure')).toBeNull();
   });
 
-  it('aBuiltInProviderHasNoKeyAndCanOnlyBeTested', () => {
-    const host = render(ONNX_CARD, { needsKey: false, builtin: true });
-    const component = fixture.componentInstance;
+  it('countsOneFunctionInTheSingular_andSaysWhenNoneUsesIt', () => {
+    const host = render({ ...GROQ_CARD, usage: [GROQ_CARD.usage[0]] });
+    expect(text(host)).toContain('Usado por 1 función');
 
-    expect(text(host)).toContain('No necesita clave');
-    expect(component.menuItems().map(item => item.id)).toEqual(['test']);
+    TestBed.resetTestingModule();
+    const unused = render(ANTHROPIC_CARD);
+    expect(text(unused)).toContain('Sin uso');
+  });
+
+  it('offersSeeDetailFirstInTheMenu', () => {
+    render(GROQ_CARD);
+
+    const items = fixture.componentInstance.menuItems();
+    expect(items[0]).toEqual({ id: 'detail', label: 'Ver detalle' });
+  });
+
+  it('aBuiltInProviderCanOnlyBeSeenAndTested', () => {
+    render(ONNX_CARD, { needsKey: false, builtin: true });
+
+    expect(fixture.componentInstance.menuItems().map(item => item.id)).toEqual(['detail', 'test']);
   });
 
   it('blocksRotationWhileTheVaultIsDown', () => {
@@ -81,27 +100,37 @@ describe('LlmProviderCardComponent', () => {
 
   it('emitsTheActionPickedInItsMenu', () => {
     render(GROQ_CARD);
-    const picked: ProviderCardAction[] = [];
-    fixture.componentInstance.action.subscribe(action => picked.push(action));
+    const picked = actionsOf();
 
     for (const item of fixture.componentInstance.menuItems()) {
       fixture.componentInstance.pick(item);
     }
 
-    expect(picked).toEqual(['edit', 'rotate', 'test', 'remove']);
+    expect(picked).toEqual(['detail', 'edit', 'rotate', 'test', 'remove']);
   });
 
-  it('marksCourseUsages', () => {
-    const host = render({
-      ...GROQ_CARD,
-      usage: [{ ...GROQ_CARD.usage[0], courseCohortId: 'c-1' }],
-    });
+  it('opensTheDetailWhenAnyPartOfTheCardIsClicked', () => {
+    const host = render(GROQ_CARD);
+    const picked = actionsOf();
 
-    expect(text(host)).toContain('(en un curso)');
+    host.querySelector<HTMLElement>('.name')?.click();
+    host.querySelector<HTMLElement>('.usage')?.click();
+    host.querySelector<HTMLElement>('article')?.click();
+
+    expect(picked).toEqual(['detail', 'detail', 'detail']);
   });
 
-  // Every card shares one structure (identity and status on top, usage and key below) whether it
-  // has the "Usado por" disclosure or the "Ninguna función" line, so a row of cards lines up.
+  it('aClickOnTheMenuDoesNotOpenTheDetail', () => {
+    const host = render(GROQ_CARD);
+    const picked = actionsOf();
+
+    host.querySelector<HTMLElement>('generic-dropdown button')?.click();
+
+    expect(picked).toEqual([]);
+  });
+
+  // Every card shares one structure (identity and status on top, usage below), so a row of cards
+  // lines up.
   it('placesEveryPieceInTheSameGridAreaWhetherOrNotAFunctionUsesIt', () => {
     const areaOf = (host: HTMLElement, selector: string): string | undefined => {
       const element = host.querySelector<HTMLElement>(selector);
@@ -113,17 +142,16 @@ describe('LlmProviderCardComponent', () => {
       const host = render(card);
 
       expect(areaOf(host, '.identity-row')).toBe('identity');
-      expect(areaOf(host, '.key')).toBe('key');
       expect(areaOf(host, '.usage')).toBe('usage');
       expect(areaOf(host, '.side')).toBe('side');
     }
   });
 
   // The tab order follows the screen: the status menu sits on the top row, so it comes before the
-  // usage disclosure of the row below, in the DOM as on screen.
+  // usage line of the row below, in the DOM as on screen.
   it('putsTheStatusMenuBeforeTheUsageInTheDomSoTheTabOrderFollowsTheScreen', () => {
     const host = render(GROQ_CARD);
-    const inReadingOrder = ['.identity-row', '.side', '.usage', '.key'].map(selector =>
+    const inReadingOrder = ['.identity-row', '.side', '.usage'].map(selector =>
       host.querySelector<HTMLElement>(selector)!,
     );
 
