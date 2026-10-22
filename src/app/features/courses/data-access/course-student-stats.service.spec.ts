@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountingService } from '../../accounting/data-access/accounting.service';
@@ -47,7 +47,9 @@ describe('CourseStudentStatsService', () => {
         {
           provide: AccountingService,
           useValue: {
-            userAccounting: userAccountingSignal,
+            userAccounting: {
+              value: userAccountingSignal,
+            },
           },
         },
         {
