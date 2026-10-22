@@ -274,6 +274,75 @@ describe('IntegrityTelemetryService', () => {
     expect(service.pending()).toHaveLength(1);
   });
 
+  it('keeps the normal flush out of the way while a delivery drains, and resumes after', () => {
+    const normal = new Subject<{ accepted: number }>();
+    const draining = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(normal).mockReturnValueOnce(draining);
+    service.record('WINDOW_BLUR');
+    service.flush();
+    expect(sendTelemetry).toHaveBeenCalledTimes(1);
+
+    let done = false;
+    service.drain().subscribe({ complete: () => (done = true) });
+    // The send in flight gave way: the drain carries the same event, and nothing else is sent.
+    expect(normal.observed).toBe(false);
+    expect(sendTelemetry).toHaveBeenCalledTimes(2);
+    expect(sendTelemetry.mock.calls[1][1]).toEqual(sendTelemetry.mock.calls[0][1]);
+
+    service.record('WINDOW_FOCUS');
+    service.flush();
+    vi.advanceTimersByTime(2000);
+    expect(sendTelemetry).toHaveBeenCalledTimes(2);
+
+    draining.next({ accepted: 1 });
+    draining.complete();
+    expect(done).toBe(true);
+    expect(service.pending().map(event => event.type)).toEqual(['WINDOW_FOCUS']);
+
+    sendTelemetry.mockReturnValueOnce(new Subject());
+    service.flush();
+    expect(sendTelemetry).toHaveBeenCalledTimes(3);
+  });
+
+  describe('exit fallback with fetch', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('keeps the events until fetch confirms them', async () => {
+      const answer = Promise.resolve({ ok: true, status: 202 });
+      const fetchStub = vi.fn().mockReturnValue(answer);
+      vi.stubGlobal('navigator', { sendBeacon: vi.fn().mockReturnValue(false) });
+      vi.stubGlobal('fetch', fetchStub);
+      service.record('PASTE', { length: 3, internal: false });
+      service.flushOnExit();
+      service.flushOnExit();
+
+      // Still queued while the answer is awaited, and not sent a second time.
+      expect(fetchStub).toHaveBeenCalledOnce();
+      expect(service.pending()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(service.pending()).toHaveLength(0);
+    });
+
+    it('keeps the events for the next try when fetch fails', async () => {
+      const fetchStub = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('offline'))
+        .mockResolvedValueOnce({ ok: false, status: 503 });
+      vi.stubGlobal('navigator', { sendBeacon: vi.fn().mockReturnValue(false) });
+      vi.stubGlobal('fetch', fetchStub);
+      service.record('PASTE', { length: 3, internal: false });
+
+      service.flushOnExit();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(service.pending()).toHaveLength(1);
+
+      service.flushOnExit();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchStub).toHaveBeenCalledTimes(2);
+      expect(service.pending()).toHaveLength(1);
+    });
+  });
+
   it('uses a JSON beacon for pending events on pagehide', () => {
     const sendBeacon = vi.fn().mockReturnValue(true);
     vi.stubGlobal('navigator', { sendBeacon });

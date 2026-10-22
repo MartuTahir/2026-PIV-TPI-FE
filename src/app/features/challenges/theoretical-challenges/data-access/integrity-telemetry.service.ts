@@ -7,6 +7,7 @@ import {
   catchError,
   concat,
   defaultIfEmpty,
+  finalize,
   ignoreElements,
   map,
   of,
@@ -45,6 +46,8 @@ const FLUSH_MS = 10_000;
 /** Backoff of a batch that could not be delivered: 1 s, 2 s, 4 s... up to this ceiling. */
 const MAX_BACKOFF_SECONDS = 30;
 /** Statuses worth retrying: no answer, an expired session and a back that is down or restarting. */
+/** Statuses the back gives for a batch it will never accept: sending it again is pointless. */
+const DISCARDED_STATUSES = new Set([400, 404, 409]);
 const RETRYABLE_STATUSES = new Set([0, 401, 500, 502, 503, 504]);
 /** The JSON frame around the events (`{"events":[` and `]}`), in bytes. */
 const BODY_FRAME_BYTES = 13;
@@ -78,6 +81,10 @@ export class IntegrityTelemetryService {
   /** Changes with every start/stop: a late answer of a previous attempt is ignored. */
   private generation = 0;
   private inFlight: Subscription | null = null;
+  /** A delivery is waiting for the queue to be accepted: the normal flush stays out of its way. */
+  private draining = false;
+  /** Events a fallback fetch is sending on exit; they stay queued until it confirms them. */
+  private readonly exitSending = new Set<number>();
 
   start(attemptId: string, activeItem: () => number | null): void {
     this.stop();
@@ -118,6 +125,8 @@ export class IntegrityTelemetryService {
     this.inFlight?.unsubscribe();
     this.inFlight = null;
     this.sending = false;
+    this.draining = false;
+    this.exitSending.clear();
     this.attemptId = null;
     this.activeItem = null;
     this.copiedText.clear();
@@ -159,9 +168,11 @@ export class IntegrityTelemetryService {
 
   flush(): void {
     // A batch waiting out a Retry-After or a backoff is not sent again by the periodic flush.
-    if (this.sending || this.retryTimer || !this.attemptId || !this.queue.length) return;
+    if (this.sending || this.draining || this.retryTimer || !this.attemptId || !this.queue.length) {
+      return;
+    }
     const attemptId = this.attemptId;
-    const batch = this.retryBatch ?? this.batchAt(0, MAX_BODY_BYTES).events;
+    const batch = this.retryBatch ?? this.batchAt(this.queue, 0, MAX_BODY_BYTES).events;
     const generation = this.generation;
     this.sending = true;
     this.inFlight = this.attempts.sendTelemetry(attemptId, batch).subscribe({
@@ -181,20 +192,25 @@ export class IntegrityTelemetryService {
    */
   drain(): Observable<void> {
     const attemptId = this.attemptId;
-    if (!attemptId || !this.queue.length) return of(undefined);
+    if (!attemptId || !this.queue.length || this.draining) return of(undefined);
     const generation = this.generation;
+    // One sender at a time: the normal send in flight (and any wait before its retry) gives way,
+    // and everything still queued goes in the drain. The back deduplicates by seq.
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.sending = false;
+    this.retryTimer?.unsubscribe();
+    this.retryTimer = null;
+    this.retryBatch = null;
+    this.draining = true;
     const requests: Observable<unknown>[] = [];
     for (let start = 0; start < this.queue.length;) {
-      const { events } = this.batchAt(start, MAX_BODY_BYTES);
+      const { events } = this.batchAt(this.queue, start, MAX_BODY_BYTES);
       start += events.length;
       requests.push(
         this.attempts.sendTelemetry(attemptId, events).pipe(
           tap(() => {
-            if (generation !== this.generation) return;
-            const sent = new Set(events.map(event => event.seq));
-            for (let index = this.queue.length - 1; index >= 0; index--) {
-              if (sent.has(this.queue[index].seq)) this.queue.splice(index, 1);
-            }
+            if (generation === this.generation) this.dropSent(events);
           }),
           // What fails stays queued for the exit flush; the delivery does not wait for retries.
           catchError(() => EMPTY),
@@ -207,43 +223,67 @@ export class IntegrityTelemetryService {
       catchError(() => EMPTY),
       defaultIfEmpty(undefined),
       map(() => undefined),
+      finalize(() => {
+        if (generation === this.generation) this.draining = false;
+      }),
     );
   }
 
   /** Uses cookie-authenticated sendBeacon; fetch with keepalive is the jsdom/unsupported fallback. */
   flushOnExit(): void {
     if (!this.attemptId || !this.queue.length || typeof navigator === 'undefined') return;
+    // What a fallback fetch is already sending is not sent twice.
+    const waiting = this.queue.filter(event => !this.exitSending.has(event.seq));
     const batches: Batch[] = [];
-    for (let start = 0; start < this.queue.length;) {
-      const batch = this.batchAt(start, BEACON_LIMIT_BYTES);
+    for (let start = 0; start < waiting.length;) {
+      const batch = this.batchAt(waiting, start, BEACON_LIMIT_BYTES);
       batches.push(batch);
       start += batch.events.length;
     }
     const endpoint = `${environment.apiUrl}/theoretical-challenge/attempts/${this.attemptId}/telemetry`;
-    const sent = new Set<number>();
+    const generation = this.generation;
+    const sent: IntegrityEvent[] = [];
     for (const { events, parts } of batches) {
       const body = `{"events":[${parts.join(',')}]}`;
       const payload = new Blob([body], { type: 'application/json' });
       const sentWithBeacon =
         typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(endpoint, payload);
       if (sentWithBeacon) {
-        for (const event of events) sent.add(event.seq);
+        sent.push(...events);
       } else if (typeof fetch === 'function') {
         // HttpGenericService uses cookie credentials; no Authorization header is added by an interceptor.
+        // The events leave the queue only when the back answers; a failed fetch keeps them.
+        for (const event of events) this.exitSending.add(event.seq);
         void fetch(endpoint, {
           method: 'POST',
           keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body,
-        }).catch(() => undefined);
-        for (const event of events) sent.add(event.seq);
+        })
+          .then(response => {
+            if (
+              generation === this.generation &&
+              (response.ok || DISCARDED_STATUSES.has(response.status))
+            ) {
+              this.dropSent(events);
+            }
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            for (const event of events) this.exitSending.delete(event.seq);
+          });
       }
     }
-    if (sent.size) {
-      for (let index = this.queue.length - 1; index >= 0; index--) {
-        if (sent.has(this.queue[index].seq)) this.queue.splice(index, 1);
-      }
+    this.dropSent(sent);
+  }
+
+  /** Takes sent events out of the queue (by seq, which is unique within an attempt). */
+  private dropSent(events: readonly IntegrityEvent[]): void {
+    if (!events.length) return;
+    const sent = new Set(events.map(event => event.seq));
+    for (let index = this.queue.length - 1; index >= 0; index--) {
+      if (sent.has(this.queue[index].seq)) this.queue.splice(index, 1);
     }
   }
 
@@ -251,14 +291,10 @@ export class IntegrityTelemetryService {
    * The events from `start` that fit one request: at most BATCH_SIZE and `limitBytes`. Each one
    * is serialized once and the size is added up, so the cost is linear in the queue.
    */
-  private batchAt(start: number, limitBytes: number): Batch {
+  private batchAt(source: readonly IntegrityEvent[], start: number, limitBytes: number): Batch {
     const batch: Batch = { events: [], parts: [], bytes: BODY_FRAME_BYTES };
-    for (
-      let index = start;
-      index < this.queue.length && batch.events.length < BATCH_SIZE;
-      index++
-    ) {
-      const event = this.queue[index];
+    for (let index = start; index < source.length && batch.events.length < BATCH_SIZE; index++) {
+      const event = source[index];
       const part = JSON.stringify(transformKeys(event, camelToSnake));
       const bytes = new Blob([part]).size + 1;
       if (batch.events.length && batch.bytes + bytes > limitBytes) break;
@@ -301,10 +337,7 @@ export class IntegrityTelemetryService {
   };
 
   private accept(batch: readonly IntegrityEvent[]): void {
-    const sent = new Set(batch.map(event => event.seq));
-    for (let index = this.queue.length - 1; index >= 0; index--) {
-      if (sent.has(this.queue[index].seq)) this.queue.splice(index, 1);
-    }
+    this.dropSent(batch);
     this.sending = false;
     this.retryBatch = null;
     this.failures = 0;
@@ -315,7 +348,7 @@ export class IntegrityTelemetryService {
     this.sending = false;
     // The interceptor turns a problem body into an ApiError, so the status is read from either form.
     const status = httpStatusOf(error) ?? -1;
-    if ([400, 404, 409].includes(status)) {
+    if (DISCARDED_STATUSES.has(status)) {
       this.accept(batch);
       return;
     }
