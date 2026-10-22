@@ -1181,14 +1181,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.errors.submitFailed');
@@ -1224,14 +1225,15 @@ export class ThreadPageComponent implements OnInit {
       if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
         return this.i18n.t('community.thread.edit.errors.validationFailed');
       }
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.edit.error');
@@ -1244,14 +1246,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.deleteConfirm.error');

@@ -1305,7 +1305,7 @@ describe('ThreadPageComponent', () => {
         return component.commentSubmitError();
       };
 
-      expect(failWith(fail(403, 'community-read-only'))).toBe(
+      expect(failWith(fail(409, 'community-read-only'))).toBe(
         'community.thread.comments.errors.readOnly',
       );
       expect(failWith(fail(403))).toBe('community.thread.comments.errors.accessDenied');
@@ -1408,6 +1408,20 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-on-answer');
       expect(component.answers()[0].comments?.[0].isDeleted).toBe(true);
+    });
+
+    it('tells a read-only community apart from a locked thread when deleting fails', async () => {
+      await load();
+      communityService.deleteComment.mockReturnValue(
+        throwError(() => fail(409, 'community-read-only')),
+      );
+
+      component.requestDeleteComment(myComment);
+      component.confirmDelete();
+
+      expect(toastService.error).toHaveBeenCalledWith(
+        'La comunidad se encuentra en modo solo lectura.',
+      );
     });
 
     it('keeps the comment and shows an error toast when deleting fails', async () => {
