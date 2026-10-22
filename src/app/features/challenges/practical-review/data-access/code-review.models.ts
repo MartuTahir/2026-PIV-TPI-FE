@@ -34,6 +34,36 @@ export interface CodeReviewList {
   readonly draft: CodeReview | null;
 }
 
+/** A published comment as the student reads it: no timestamps, the round is what dates it. */
+export type PublishedCodeComment = Pick<
+  CodeComment,
+  'commentId' | 'path' | 'startLine' | 'endLine' | 'body' | 'suggestion'
+>;
+
+/** One published round as the student reads it: no reviewer, round id, SHA or state. */
+export interface PublishedCodeRound {
+  readonly summary: string | null;
+  readonly publishedAt: string;
+  readonly comments: readonly PublishedCodeComment[];
+}
+
+/** The published rounds of an attempt for its owner, newest first. Never carries a draft. */
+export interface StudentCodeReviews {
+  readonly published: readonly PublishedCodeRound[];
+}
+
+/**
+ * What the code viewer needs to show review comments: the teacher's list (draft and rounds) and
+ * the student's projection (rounds only) both satisfy it.
+ */
+export interface CodeReviewView {
+  readonly published: readonly {
+    readonly publishedAt: string | null;
+    readonly comments: readonly PublishedCodeComment[];
+  }[];
+  readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;
+}
+
 /** Body of a new draft comment. */
 export interface CodeCommentInput {
   readonly path: string;
