@@ -74,6 +74,7 @@
         </div>
       }
       @case ('error') {
+        <!-- ui-review: `title` is the input of app-error-state, not the native attribute -->
         <app-error-state
           [title]="'sandboxExecutions.loadError.title' | t"
           [description]="loadErrorDescription()"

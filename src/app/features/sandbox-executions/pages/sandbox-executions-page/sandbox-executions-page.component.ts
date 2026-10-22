@@ -74,6 +74,8 @@ const CHALLENGE_QUERY = { type: 'PRACTICAL', size: 100 } as const;
  * the ones that failed because of the system. It coordinates; the table, the filters and the
  * summary only draw.
  */
+// ui-review: executions are a dense table to compare, not a collection to browse (no cards view).
+// ui-review: the shell owns the page width, so the page adds no max-width (ui-standardization §1).
 @Component({
   selector: 'app-sandbox-executions-page',
   imports: [

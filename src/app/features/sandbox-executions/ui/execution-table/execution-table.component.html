@@ -14,6 +14,7 @@
     [emptyMessage]="'sandboxExecutions.states.emptyTitle' | t"
   >
     <ng-template genericTableCell="status" let-row>
+      <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
       @let execution = executionOf(row);
       @let status = view(execution);
       <generic-badge size="sm" [tone]="status.tone" [appearance]="status.appearance">
@@ -47,6 +48,7 @@
     </ng-template>
 
     <ng-template genericTableCell="action" let-row>
+      <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
       @let execution = executionOf(row);
       @if (canRegrade(execution)) {
         @let running = regradingId() === execution.id;
