@@ -254,22 +254,6 @@ export interface ChatMessageDto {
   readonly blocked: boolean;
 }
 
-/** Lifecycle status for a blocked-message appeal. */
-export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
-
-/** Request payload for `POST /api/notifications/chat/messages/{messageId}/appeals`. */
-export interface ChatAppealSubmissionRequest {
-  readonly appealReason: string;
-}
-
-/** Response returned after a blocked-message appeal is created. */
-export interface ChatAppealSubmissionResponse {
-  readonly appealId: string;
-  readonly messageId: string;
-  readonly status: ChatAppealStatus;
-  readonly createdAt: string;
-}
-
 /**
  * Client payload for sending a message via HTTP REST command.
  */

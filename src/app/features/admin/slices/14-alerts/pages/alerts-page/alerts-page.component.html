@@ -12,9 +12,11 @@
       <generic-button variant="secondary" size="md" (click)="openManualAlert()">
         {{ 'admin.alerts.manual.create' | t }}
       </generic-button>
-      <generic-button variant="primary" size="md" (click)="openCreateModal()">
-        Nuevo umbral
-      </generic-button>
+      @if (activeTab() === 'thresholds') {
+        <generic-button variant="primary" size="md" (click)="openCreateModal()">
+          {{ 'admin.alerts.createThreshold' | t }}
+        </generic-button>
+      }
     </div>
   </header>
 
@@ -55,6 +57,7 @@
         <app-alert-threshold-table
           [thresholds]="thresholds()"
           [courseNames]="courses.names()"
+          (create)="openCreateModal()"
           (edit)="openEditModal($event)"
           (delete)="requestDeleteThreshold($event)"
         />
