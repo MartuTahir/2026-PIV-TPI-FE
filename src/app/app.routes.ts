@@ -173,6 +173,16 @@ export const routes: Routes = [
               ),
           },
 
+          // ── Sandbox executions (teacher view, tpi-sandbox#576) ──────
+          {
+            path: 'sandbox-executions',
+            canMatch: [permissionGuard('reviewSandboxExecutions')],
+            loadChildren: () =>
+              import('./features/sandbox-executions/sandbox-executions.routes').then(
+                m => m.SANDBOX_EXECUTIONS_ROUTES,
+              ),
+          },
+
           // ── G12: Backoffice (Admin) ──────────────────────────────────
           {
             path: 'admin',
