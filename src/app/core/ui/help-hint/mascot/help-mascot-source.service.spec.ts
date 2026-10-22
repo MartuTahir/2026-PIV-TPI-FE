@@ -1,0 +1,167 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { AuthService } from '../../../auth/auth.service';
+import { MeResponse } from '../../../models/auth.model';
+import { TokenStoreService } from '../../../services/token-store.service';
+import {
+  HelpMascotSourceService,
+  STUDENT_PET_ENDPOINT,
+  normalizeStudentPet,
+} from './help-mascot-source.service';
+
+const STUDENT_ME: MeResponse = {
+  id: 'student-1',
+  email: 'student@test.com',
+  firstNames: 'Ana',
+  lastNames: 'Pérez',
+  role: 'STUDENT',
+  accountStatus: 'ACTIVE',
+  mustChangePassword: false,
+  firstLogin: false,
+};
+
+const PROFESSOR_ME: MeResponse = {
+  ...STUDENT_ME,
+  id: 'prof-1',
+  role: 'PROFESSOR',
+};
+
+describe('normalizeStudentPet', () => {
+  it('normalizes uppercase pet names from the 20-pet catalog to lowercase', () => {
+    expect(normalizeStudentPet({ pet: 'FOX', color: null })).toEqual({ kind: 'fox' });
+    expect(normalizeStudentPet({ pet: 'OWL', color: null })).toEqual({ kind: 'owl' });
+    expect(normalizeStudentPet({ pet: 'ROBOT_V2', color: null })).toEqual({ kind: 'robot_v2' });
+    expect(normalizeStudentPet({ pet: 'DEMON_WALK', color: null })).toEqual({ kind: 'demon_walk' });
+  });
+
+  it('normalizes color variants A and B for CHICKEN and ROBOT', () => {
+    expect(normalizeStudentPet({ pet: 'CHICKEN', color: 'A' })).toEqual({
+      kind: 'chicken',
+      variant: 'A',
+    });
+    expect(normalizeStudentPet({ pet: 'CHICKEN', color: 'B' })).toEqual({
+      kind: 'chicken',
+      variant: 'B',
+    });
+    expect(normalizeStudentPet({ pet: 'CHICKEN', color: null })).toEqual({
+      kind: 'chicken',
+      variant: 'A',
+    });
+    expect(normalizeStudentPet({ pet: 'ROBOT', color: 'B' })).toEqual({
+      kind: 'robot',
+      variant: 'B',
+    });
+  });
+
+  it('falls back to null for null, NONE, empty, or legacy pets outside the 20-pet catalog', () => {
+    expect(normalizeStudentPet(null)).toBeNull();
+    expect(normalizeStudentPet({ pet: null, color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: 'NONE', color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: '', color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: 'DOG', color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: 'FROG', color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: 'DRAGONFLY', color: null })).toBeNull();
+    expect(normalizeStudentPet({ pet: 'SALAMANDER', color: null })).toBeNull();
+  });
+});
+
+describe('HelpMascotSourceService', () => {
+  it('works without HttpClient in unit tests and stays null', () => {
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(HelpMascotSourceService);
+
+    service.load();
+
+    expect(service.mascot()).toBeNull();
+  });
+
+  describe('with HttpClient', () => {
+    let httpMock: HttpTestingController;
+    let tokenStore: TokenStoreService;
+    let service: HelpMascotSourceService;
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          {
+            provide: AuthService,
+            useValue: {
+              roles: signal<string | undefined>(undefined),
+              currentUser: signal(null),
+            },
+          },
+        ],
+      });
+      httpMock = TestBed.inject(HttpTestingController);
+      tokenStore = TestBed.inject(TokenStoreService);
+      service = TestBed.inject(HelpMascotSourceService);
+    });
+
+    afterEach(() => {
+      httpMock.verify();
+      tokenStore.clear({ broadcast: false });
+    });
+
+    it('makes no HTTP call until load() is called', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+
+      httpMock.expectNone(req => req.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('does not call the endpoint for non-student roles', () => {
+      tokenStore.setFromMe(PROFESSOR_ME);
+
+      service.load();
+
+      httpMock.expectNone(req => req.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('fetches GET /api/roadmap/students/me/pet once for a student and caches the result', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      service.load(); // second call while in-flight or cached must not re-fetch
+
+      const req = httpMock.expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(req.request.method).toBe('GET');
+      req.flush({ message: 'OK', data: { pet: 'CHICKEN', color: 'B' } });
+
+      expect(service.mascot()).toEqual({ kind: 'chicken', variant: 'B' });
+
+      service.load();
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+    });
+
+    it('falls back to null without throwing when the request fails', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+
+      const req = httpMock.expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      req.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('clears the cached mascot when the student signs out', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'OWL', color: null } });
+      expect(service.mascot()).toEqual({ kind: 'owl' });
+
+      tokenStore.clear({ broadcast: false });
+      TestBed.tick();
+
+      expect(service.mascot()).toBeNull();
+    });
+  });
+});
