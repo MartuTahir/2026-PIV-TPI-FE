@@ -26,13 +26,18 @@ describe('MonacoEditorComponent reactive options', () => {
     vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
-  it('allows Tab to leave after Escape and toggles Tab focus with Control+M', () => {
+  it('keeps Tab indenting after Escape and toggles Tab focus only with Control+M', () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('tabFocusHint', 'Tab moves the focus');
     fixture.detectChanges();
-    const host = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.monaco-host')!;
+    const element = fixture.nativeElement as HTMLElement;
+    const host = element.querySelector<HTMLElement>('.monaco-host')!;
+    const status = (): string =>
+      element.querySelector('.tab-focus-status')?.textContent?.trim() ?? '';
     mocked.updateOptions.mockClear();
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
+    expect(mocked.updateOptions).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.tabFocusMode()).toBe(false);
     const toggle = new KeyboardEvent('keydown', {
       key: 'm',
       ctrlKey: true,
@@ -40,13 +45,17 @@ describe('MonacoEditorComponent reactive options', () => {
       cancelable: true,
     });
     host.dispatchEvent(toggle);
+    fixture.detectChanges();
     expect(toggle.defaultPrevented).toBe(true);
-    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: false });
-    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', ctrlKey: true, bubbles: true }));
     expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
+    expect(status()).toBe('Tab moves the focus');
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', ctrlKey: true, bubbles: true }));
+    fixture.detectChanges();
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: false });
+    expect(status()).toBe('');
     fixture.destroy();
     mocked.updateOptions.mockClear();
-    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true }));
     expect(mocked.updateOptions).not.toHaveBeenCalled();
   });
   it('unlocks the existing editor after a file is opened from the read-only empty state', () => {

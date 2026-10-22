@@ -706,20 +706,44 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentRef.setInput('challengeId', 'challenge-1');
       fixture.detectChanges();
     };
+    const runOf = (run: Record<string, unknown>): Record<string, unknown> => ({
+      baselineId: 'run-1',
+      failingTests: [],
+      passingTests: [],
+      reason: null,
+      ...run,
+    });
     const givenRun = (run: Record<string, unknown>): void => {
       api.bugFixBaseline.hasValue = (): boolean => true;
-      api.bugFixBaseline.value = (): unknown => ({
-        baselineId: 'run-1',
+      api.bugFixBaseline.value = (): unknown => runOf(run);
+    };
+    /** A run the test can change, so the page sees it move from one state to the next. */
+    const givenChangingRun = (
+      run: Record<string, unknown>,
+    ): ((next: Record<string, unknown>) => void) => {
+      const current = signal<Record<string, unknown>>(runOf(run));
+      api.bugFixBaseline.hasValue = (): boolean => true;
+      api.bugFixBaseline.value = (): unknown => current();
+      return next => {
+        current.set(runOf(next));
+        fixture.detectChanges();
+      };
+    };
+    const givenPreview = (preview: Record<string, unknown>): void => {
+      api.bugFixPreview.hasValue = (): boolean => true;
+      api.bugFixPreview.value = (): unknown => ({
+        previewId: 'preview-1',
         failingTests: [],
         passingTests: [],
         reason: null,
-        ...run,
+        ...preview,
       });
     };
+    const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const rerunButton = (): HTMLButtonElement | undefined =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.rerun-baseline button',
-      ) ?? undefined;
+      page().querySelector<HTMLButtonElement>('button.rerun-baseline') ?? undefined;
+    const text = (selector: string): string =>
+      page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
     it('tells nothing and offers no new run for an algorithms challenge', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -730,15 +754,37 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(toast.show).not.toHaveBeenCalled();
     });
 
-    it('tells in a toast, once, how many tests pass and how many the student must fix', () => {
+    it('does not repeat the outcome of the saved run each time the page opens', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      givenRun({
+      givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
+      renderBugFixing();
+      fixture.detectChanges();
+
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(text('[data-testid="bug-fix-run-status"]')).toBe('Validación guardada: Válido');
+      expect(
+        page().querySelector('[data-testid="action-group-tests"] .rerun-baseline'),
+      ).not.toBeNull();
+      expect(page().querySelector('[data-testid="action-group-save"] .save-button')).not.toBeNull();
+      expect(page().querySelector('[data-testid="action-group-status"] .status')).not.toBeNull();
+    });
+
+    it('tells in a toast, once, how a run seen pending ended', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const finish = givenChangingRun({ status: 'PENDING' });
+      renderBugFixing();
+      expect(toast.show).not.toHaveBeenCalled();
+
+      finish({
         status: 'READY',
         failingTests: ['CalcTest#divides', 'CalcTest#averages', 'CalcTest#mins'],
         passingTests: ['CalcTest#adds'],
       });
-      renderBugFixing();
-      fixture.detectChanges();
+      finish({
+        status: 'READY',
+        failingTests: ['CalcTest#divides', 'CalcTest#averages', 'CalcTest#mins'],
+        passingTests: ['CalcTest#adds'],
+      });
 
       expect(toast.show).toHaveBeenCalledTimes(1);
       expect(toast.show).toHaveBeenCalledWith(
@@ -747,24 +793,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
         '1 test/s pasan exitosamente (en verde) y 3 deben ser corregidos por el alumno (en rojo).',
         6000,
       );
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('generic-callout.baseline'),
-      ).toBeNull();
-      const page = fixture.nativeElement as HTMLElement;
-      expect(
-        page.querySelector('[data-testid="action-group-tests"] .rerun-baseline'),
-      ).not.toBeNull();
-      expect(
-        page.querySelector('[data-testid="action-group-tests"] [data-testid="bug-fix-run-status"]'),
-      ).not.toBeNull();
-      expect(page.querySelector('[data-testid="action-group-save"] .save-button')).not.toBeNull();
-      expect(page.querySelector('[data-testid="action-group-status"] .status')).not.toBeNull();
     });
 
-    it('warns when no test detects the bug', () => {
+    it('warns when the run requested by a save finds no test that detects the bug', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      givenRun({ status: 'INVALID', passingTests: ['CalcTest#adds'] });
+      const next = givenChangingRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
       renderBugFixing();
+
+      fixture.componentInstance.editContent('class Main { int fixed; }');
+      fixture.componentInstance.save();
+      next({ baselineId: 'run-2', status: 'INVALID', passingTests: ['CalcTest#adds'] });
 
       const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
       expect([kind, title, timeout]).toEqual(['warning', 'Ningún test detecta el bug', 6000]);
@@ -780,7 +818,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         expect(toast.show).not.toHaveBeenCalled();
         expect(rerunButton()?.disabled).toBe(true);
-        expect(rerunButton()?.textContent).toContain('Corriendo los tests');
+        expect(text('[data-testid="bug-fix-run-status"]')).toBe(
+          'Validación guardada: En ejecución',
+        );
         vi.advanceTimersByTime(4000);
         expect(api.bugFixBaseline.reload).toHaveBeenCalledTimes(1);
       } finally {
@@ -813,7 +853,54 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ]);
     });
 
-    it('marks in the editor the tests of the open file, red the ones that detect the bug', () => {
+    it('keeps the saved validation badge apart from a draft preview that passed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'INVALID', passingTests: ['CalcTest#adds'] });
+      givenPreview({ status: 'READY', failingTests: ['CalcTest#adds'] });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-run-status"]')).toBe('Validación guardada: Inválido');
+      expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Válido');
+    });
+
+    it('labels the preview as a draft test that does not open the attempts', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      renderBugFixing();
+
+      expect(rerunButton()?.textContent?.trim()).toBe('Probar el borrador');
+      expect(rerunButton()?.getAttribute('aria-describedby')).toBe('bug-fix-preview-hint');
+      expect(text('#bug-fix-preview-hint')).toContain('no habilita los intentos');
+      expect(page().querySelector('[data-testid="bug-fix-preview-status"]')).toBeNull();
+    });
+
+    it('tells, and shows in the badge, that the draft preview could not be read', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      api.bugFixPreview.error = (): unknown => ({ status: 503 });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Estado no disponible');
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      );
+      expect(rerunButton()?.disabled).toBe(false);
+    });
+
+    it('lists the tests of the saved validation outside the editor', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({
+        status: 'READY',
+        failingTests: ['CalcTest#divides'],
+        passingTests: ['CalcTest#adds'],
+      });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-tests-failing"]')).toBe('CalcTest#divides');
+      expect(text('[data-testid="bug-fix-tests-passing"]')).toBe('CalcTest#adds');
+    });
+
+    it('marks in the editor the tests of the open file, with a visible tag', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenRun({
         status: 'READY',
@@ -842,14 +929,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectedPath.set(testPath);
 
       expect(fixture.componentInstance.bugFixTestMarks()).toEqual([
-        {
-          from: 2,
-          to: 4,
-          label: '✓ Ya pasa con el código original',
-          tone: 'success',
-          showTag: false,
-        },
-        { from: 5, to: 7, label: '✗ Detecta el bug', tone: 'danger', showTag: false },
+        { from: 2, to: 4, label: '✓ Ya pasa con el código original', tone: 'success' },
+        { from: 5, to: 7, label: '✗ Detecta el bug', tone: 'danger' },
       ]);
     });
 
@@ -874,7 +955,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.bugFixBaseline.reload).toHaveBeenCalled();
     });
 
-    it('runs the original code again from the header and reads the new run', () => {
+    it('tests the draft from the header without the hidden tests', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
       renderBugFixing();
@@ -889,7 +970,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
 
-    it('tells the professor when a new run could not be requested', () => {
+    it('tells what to change instead of sending a draft the backend refuses', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      renderBugFixing([{ path: 'README.md', content: '# Calc' }]);
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador necesita al menos un archivo .java para probarlo.',
+      );
+    });
+
+    it('tells the professor when a draft test could not be requested', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
       renderBugFixing();
@@ -897,7 +991,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.rerunBugFixBaseline();
 
       expect(toast.error).toHaveBeenCalledWith(
-        'No se pudo pedir una nueva corrida del código original. Volvé a intentar.',
+        'No se pudo pedir la prueba del borrador. Volvé a intentar.',
       );
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });

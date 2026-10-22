@@ -79,7 +79,31 @@
 }
 
 .action-group-tests {
+  flex-wrap: wrap;
   justify-self: start;
+}
+
+.bug-fix-preview-hint {
+  flex-basis: 100%;
+}
+
+.bug-fix-tests {
+  display: block;
+  margin-block-end: var(--space-3);
+}
+
+.bug-fix-tests h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--fs-small);
+}
+
+.bug-fix-tests ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.bug-fix-tests code {
+  overflow-wrap: anywhere;
 }
 
 .action-group-save {

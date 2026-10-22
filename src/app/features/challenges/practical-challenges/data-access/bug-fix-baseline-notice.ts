@@ -1,7 +1,14 @@
 import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
+import { WorkspaceFileDto } from './practical-challenges.models';
 
 /** How often a pending run against the original code is read again, in milliseconds. */
 export const BUG_FIX_BASELINE_POLL_MS = 4000;
+
+/** Most files a draft preview may send, as the backend accepts them. */
+export const BUG_FIX_PREVIEW_MAX_FILES = 100;
+
+/** Most UTF-8 bytes of source a draft preview may send, as the backend accepts them. */
+export const BUG_FIX_PREVIEW_MAX_BYTES = 512 * 1024;
 
 /** Dictionary prefix of the notices. */
 const KEY = 'practicalAuthoringV2.bugFixBaseline';
@@ -12,26 +19,47 @@ export interface BugFixRunStatusView {
   readonly appearance: 'soft' | 'outline';
 }
 
-/** Maps the most recently requested original-code or editor-preview run to localized badge data. */
+/**
+ * Maps the saved validation (the run against the original code that opens the attempts) to
+ * localized badge data. A draft preview never changes it: the backend keeps both apart.
+ * @param baseline the last saved run, or null when there is none
+ * @param notRun whether the template was never saved, so there is no run
+ * @param loadFailed whether reading the run failed
+ * @returns the badge of the saved validation
+ */
 export function bugFixRunStatus(
   baseline: BugFixBaseline | null,
-  preview: BugFixPreview | null,
   notRun: boolean,
   loadFailed: boolean,
 ): BugFixRunStatusView {
-  const latest = [baseline, preview]
-    .filter((run): run is BugFixBaseline | BugFixPreview => run !== null)
-    .sort((left, right) => Date.parse(right.requestedAt) - Date.parse(left.requestedAt))[0];
-
-  if (!latest) {
+  if (!baseline) {
     return {
-      labelKey: `${KEY}.status.${notRun ? 'NOT_RUN' : loadFailed ? 'UNAVAILABLE' : 'NOT_RUN'}`,
+      labelKey: `${KEY}.status.${loadFailed && !notRun ? 'UNAVAILABLE' : 'NOT_RUN'}`,
       tone: 'neutral',
       appearance: 'outline',
     };
   }
+  return statusView(baseline.status);
+}
 
-  switch (latest.status) {
+/**
+ * Maps the last preview of the draft to localized badge data, apart from the saved validation.
+ * @param preview the last preview, or null when there is none
+ * @param loadFailed whether reading the preview failed
+ * @returns the badge of the draft preview, or null when no preview was requested
+ */
+export function bugFixPreviewStatus(
+  preview: BugFixPreview | null,
+  loadFailed: boolean,
+): BugFixRunStatusView | null {
+  if (loadFailed) {
+    return { labelKey: `${KEY}.status.UNAVAILABLE`, tone: 'neutral', appearance: 'outline' };
+  }
+  return preview ? statusView(preview.status) : null;
+}
+
+function statusView(status: BugFixBaseline['status']): BugFixRunStatusView {
+  switch (status) {
     case 'PENDING':
       return { labelKey: `${KEY}.status.PENDING`, tone: 'primary', appearance: 'soft' };
     case 'READY':
@@ -41,6 +69,23 @@ export function bugFixRunStatus(
     case 'FAILED':
       return { labelKey: `${KEY}.status.FAILED`, tone: 'danger', appearance: 'soft' };
   }
+}
+
+/**
+ * Checks a draft preview against the limits the backend enforces, so the professor is told what
+ * to change instead of a generic failure: between 1 and 100 files, at most 512 KiB of source and
+ * at least one Java file.
+ * @param files the draft files the preview would send
+ * @returns the dictionary key of the problem, or null when the backend accepts the files
+ */
+export function bugFixPreviewProblem(files: readonly WorkspaceFileDto[]): string | null {
+  if (files.length === 0 || files.length > BUG_FIX_PREVIEW_MAX_FILES) {
+    return `${KEY}.previewLimits.files`;
+  }
+  const encoder = new TextEncoder();
+  const bytes = files.reduce((total, file) => total + encoder.encode(file.content).length, 0);
+  if (bytes > BUG_FIX_PREVIEW_MAX_BYTES) return `${KEY}.previewLimits.size`;
+  return files.some(file => file.path.endsWith('.java')) ? null : `${KEY}.previewLimits.java`;
 }
 
 /** A toast that tells how the run of the tests against the original code ended. */
@@ -97,7 +142,13 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
         params: { passing: preview.passingTests.length, failing: preview.failingTests.length },
       };
     case 'INVALID':
-      return notice(key, 'warning', 'INVALID', {});
+      return {
+        key,
+        kind: 'warning',
+        titleKey: `${KEY}.previewInvalidTitle`,
+        detailKey: `${KEY}.previewInvalid`,
+        params: {},
+      };
     default:
       return {
         key,

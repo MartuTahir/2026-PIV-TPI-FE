@@ -4,6 +4,8 @@ import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge
 import {
   bugFixBaselineNotice,
   bugFixPreviewNotice,
+  bugFixPreviewProblem,
+  bugFixPreviewStatus,
   bugFixRunStatus,
 } from './bug-fix-baseline-notice';
 
@@ -72,13 +74,13 @@ describe('bugFixPreviewNotice', () => {
     completedAt: null,
   });
 
-  it('uses localized invalid-baseline copy instead of backend reason text', () => {
+  it('tells with its own copy that every test passes with the editor code', () => {
     expect(
       bugFixPreviewNotice(preview('INVALID', 'Every test passes with the original code')),
     ).toMatchObject({
       kind: 'warning',
-      titleKey: 'practicalAuthoringV2.bugFixBaseline.title.INVALID',
-      detailKey: 'practicalAuthoringV2.bugFixBaseline.body.INVALID',
+      titleKey: 'practicalAuthoringV2.bugFixBaseline.previewInvalidTitle',
+      detailKey: 'practicalAuthoringV2.bugFixBaseline.previewInvalid',
       params: {},
     });
   });
@@ -93,51 +95,92 @@ describe('bugFixPreviewNotice', () => {
 });
 
 describe('bugFixRunStatus', () => {
-  const preview = (status: BugFixBaselineStatus, requestedAt: string): BugFixPreview => ({
+  it('maps backend statuses to localized labels and kit tones', () => {
+    expect(bugFixRunStatus(run('READY'), false, false)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.READY',
+      tone: 'success',
+    });
+    expect(bugFixRunStatus(run('INVALID'), false, false)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.INVALID',
+      tone: 'gold',
+    });
+    expect(bugFixRunStatus(run('FAILED'), false, false)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.FAILED',
+      tone: 'danger',
+    });
+    expect(bugFixRunStatus(run('PENDING'), false, false)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.PENDING',
+      tone: 'primary',
+    });
+  });
+
+  it('distinguishes a missing run from a failed status read', () => {
+    expect(bugFixRunStatus(null, true, false)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.NOT_RUN',
+      tone: 'neutral',
+    });
+    expect(bugFixRunStatus(null, false, true)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.UNAVAILABLE',
+      tone: 'neutral',
+    });
+  });
+});
+
+describe('bugFixPreviewStatus', () => {
+  const preview = (status: BugFixBaselineStatus): BugFixPreview => ({
     previewId: 'preview-1',
     status,
     failingTests: [],
     passingTests: [],
     reason: null,
-    requestedAt,
+    requestedAt: '2026-10-21T12:01:00Z',
     completedAt: null,
   });
 
-  it('maps backend statuses to localized labels and kit tones', () => {
-    expect(bugFixRunStatus(run('READY'), null, false, false)).toMatchObject({
+  it('shows the draft preview apart, without a badge when none was run', () => {
+    expect(bugFixPreviewStatus(null, false)).toBeNull();
+    expect(bugFixPreviewStatus(preview('READY'), false)).toMatchObject({
       labelKey: 'practicalAuthoringV2.bugFixBaseline.status.READY',
       tone: 'success',
     });
-    expect(bugFixRunStatus(run('INVALID'), null, false, false)).toMatchObject({
-      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.INVALID',
-      tone: 'gold',
-    });
-    expect(bugFixRunStatus(run('FAILED'), null, false, false)).toMatchObject({
-      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.FAILED',
-      tone: 'danger',
-    });
   });
 
-  it('uses the most recently requested preview or baseline', () => {
-    expect(
-      bugFixRunStatus(run('READY'), preview('PENDING', '2026-10-21T12:01:00Z'), false, false),
-    ).toMatchObject({
-      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.PENDING',
-      tone: 'primary',
-    });
-    expect(
-      bugFixRunStatus(run('PENDING'), preview('INVALID', '2026-10-21T11:59:00Z'), false, false),
-    ).toMatchObject({ labelKey: 'practicalAuthoringV2.bugFixBaseline.status.PENDING' });
-  });
-
-  it('distinguishes a missing run from a failed status read', () => {
-    expect(bugFixRunStatus(null, null, true, false)).toMatchObject({
-      labelKey: 'practicalAuthoringV2.bugFixBaseline.status.NOT_RUN',
-      tone: 'neutral',
-    });
-    expect(bugFixRunStatus(null, null, false, true)).toMatchObject({
+  it('says the preview is unavailable when its read failed', () => {
+    expect(bugFixPreviewStatus(null, true)).toMatchObject({
       labelKey: 'practicalAuthoringV2.bugFixBaseline.status.UNAVAILABLE',
       tone: 'neutral',
     });
+  });
+});
+
+describe('bugFixPreviewProblem', () => {
+  const file = (path: string, content = 'class A {}'): { path: string; content: string } => ({
+    path,
+    content,
+  });
+
+  it('accepts Java sources within the backend limits', () => {
+    expect(bugFixPreviewProblem([file('src/A.java'), file('README.md')])).toBeNull();
+  });
+
+  it('rejects no files or more than 100', () => {
+    expect(bugFixPreviewProblem([])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.files',
+    );
+    expect(
+      bugFixPreviewProblem(Array.from({ length: 101 }, (_, index) => file(`src/A${index}.java`))),
+    ).toBe('practicalAuthoringV2.bugFixBaseline.previewLimits.files');
+  });
+
+  it('rejects more than 512 KiB of UTF-8 source', () => {
+    expect(bugFixPreviewProblem([file('src/A.java', 'ñ'.repeat(256 * 1024 + 1))])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.size',
+    );
+  });
+
+  it('rejects a draft without Java files', () => {
+    expect(bugFixPreviewProblem([file('README.md')])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.java',
+    );
   });
 });

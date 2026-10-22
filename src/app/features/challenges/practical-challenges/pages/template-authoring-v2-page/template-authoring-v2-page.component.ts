@@ -26,6 +26,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericBadge,
+  GenericDisclosure,
   GenericPageLoading,
   GenericInput,
   GenericText,
@@ -85,6 +86,8 @@ import {
   BUG_FIX_BASELINE_POLL_MS,
   bugFixBaselineNotice,
   bugFixPreviewNotice,
+  bugFixPreviewProblem,
+  bugFixPreviewStatus,
   bugFixRunStatus,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
@@ -117,6 +120,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButtonStyle,
     GenericCallout,
     GenericBadge,
+    GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
     GenericText,
@@ -160,10 +164,23 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
             @if (isBugFixing()) {
               <div class="action-group action-group-tests" data-testid="action-group-tests">
-                <generic-button
+                <generic-badge
+                  [tone]="bugFixRunStatus().tone"
+                  [appearance]="bugFixRunStatus().appearance"
+                  data-testid="bug-fix-run-status"
+                >
+                  {{
+                    'practicalAuthoringV2.bugFixBaseline.savedStatus'
+                      | t: { status: (bugFixRunStatus().labelKey | t) }
+                  }}
+                </generic-badge>
+                <button
+                  genericButton
+                  type="button"
                   class="rerun-baseline"
                   variant="ghost"
                   size="md"
+                  aria-describedby="bug-fix-preview-hint"
                   [disabled]="
                     !canPreviewBugFix() ||
                     rerunningBaseline() ||
@@ -174,19 +191,24 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   (click)="rerunBugFixBaseline()"
                 >
                   {{
-                    (rerunningBaseline() || bugFixPreviewPending() || bugFixBaselinePending()
-                      ? 'practicalAuthoringV2.bugFixBaseline.running'
-                      : 'practicalAuthoringV2.bugFixBaseline.rerun'
+                    (rerunningBaseline() || bugFixPreviewPending()
+                      ? 'practicalAuthoringV2.bugFixBaseline.previewRunning'
+                      : 'practicalAuthoringV2.bugFixBaseline.preview'
                     ) | t
                   }}
-                </generic-button>
-                <generic-badge
-                  [tone]="bugFixRunStatus().tone"
-                  [appearance]="bugFixRunStatus().appearance"
-                  data-testid="bug-fix-run-status"
-                >
-                  {{ bugFixRunStatus().labelKey | t }}
-                </generic-badge>
+                </button>
+                @if (bugFixPreviewStatus(); as previewStatus) {
+                  <generic-badge
+                    [tone]="previewStatus.tone"
+                    [appearance]="previewStatus.appearance"
+                    data-testid="bug-fix-preview-status"
+                  >
+                    {{
+                      'practicalAuthoringV2.bugFixBaseline.previewStatus'
+                        | t: { status: (previewStatus.labelKey | t) }
+                    }}
+                  </generic-badge>
+                }
                 @if (bugFixBaseline()?.status === 'FAILED') {
                   <generic-button
                     variant="ghost"
@@ -197,6 +219,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
                   </generic-button>
                 }
+                <generic-text size="sm" id="bug-fix-preview-hint" class="bug-fix-preview-hint">
+                  {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
+                </generic-text>
               </div>
             }
             <div class="action-group action-group-status" data-testid="action-group-status">
@@ -307,6 +332,39 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
+          }
+          @if (bugFixTestOutcomes(); as outcomes) {
+            <generic-disclosure
+              class="bug-fix-tests"
+              data-testid="bug-fix-tests"
+              [title]="'practicalAuthoringV2.bugFixBaseline.testsTitle' | t"
+              [count]="outcomes.failing.length + outcomes.passing.length"
+            >
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markFailing' | t }}</h3>
+              @if (outcomes.failing.length) {
+                <ul data-testid="bug-fix-tests-failing">
+                  @for (test of outcomes.failing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markPassing' | t }}</h3>
+              @if (outcomes.passing.length) {
+                <ul data-testid="bug-fix-tests-passing">
+                  @for (test of outcomes.passing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+            </generic-disclosure>
           }
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
@@ -510,6 +568,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [language]="languageForPath(selectedPath() ?? '')"
                   [readOnly]="!selectedFile() || saving()"
                   [lineMarks]="bugFixTestMarks()"
+                  [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
                   (valueChange)="editContent($event)"
                 />
               </section>
@@ -907,19 +966,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value() : null,
   );
   readonly bugFixPreviewPending = computed(() => this.bugFixPreview()?.status === 'PENDING');
+  /** Reading the draft preview failed, so its polling stopped. */
+  readonly bugFixPreviewLoadFailed = computed(() => !!this.service.bugFixPreview.error());
+  /** Badge of the saved validation, the only run that opens the attempts. */
   readonly bugFixRunStatus = computed(() =>
     bugFixRunStatus(
       this.bugFixBaseline(),
-      this.bugFixPreview(),
       this.bugFixBaselineNotRun(),
       this.bugFixBaselineLoadFailed(),
     ),
   );
+  /** Badge of the last draft preview, apart from the saved validation; null when none was run. */
+  readonly bugFixPreviewStatus = computed(() =>
+    bugFixPreviewStatus(this.bugFixPreview(), this.bugFixPreviewLoadFailed()),
+  );
   private announcedPreview: string | null = null;
+  private reportedPreviewError: unknown;
   /** Whether the last run against the original code is still running. */
   readonly bugFixBaselinePending = computed(() => this.bugFixBaseline()?.status === 'PENDING');
   /** The run and outcome last told in a toast, so each one is told once. */
   private announcedBaseline: string | null = null;
+  /** The saved run seen pending here: only its end is told, not the state found on opening. */
+  private watchedBaseline: string | null = null;
+  /** Set by a save or a retry, whose new run is told when it ends even if never seen pending. */
+  private awaitingBaseline = false;
+  /**
+   * The tests of the saved validation, failing (they detect the bug) and passing, listed outside
+   * the editor so the outcome is never conveyed by the line colors alone.
+   */
+  readonly bugFixTestOutcomes = computed(() => {
+    const baseline = this.isBugFixing() ? this.bugFixBaseline() : null;
+    if (baseline?.status !== 'READY' && baseline?.status !== 'INVALID') return null;
+    return { failing: baseline.failingTests, passing: baseline.passingTests };
+  });
   /**
    * The test methods of the open file, red when they fail with the original code (they detect the
    * bug) and green when they already pass. They follow the edits of the file.
@@ -1100,6 +1179,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const timer = setTimeout(() => this.service.bugFixPreview.reload(), BUG_FIX_BASELINE_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // A failed read of the draft preview ends its polling: tell it, and the badge says so too.
+    effect(() => {
+      const error = this.service.bugFixPreview.error();
+      if (!error || error === this.reportedPreviewError) return;
+      this.reportedPreviewError = error;
+      untracked(() =>
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.previewLoadFailed')),
+      );
+    });
     effect(() => {
       const preview = this.bugFixPreview();
       const notice = bugFixPreviewNotice(preview);
@@ -1143,6 +1231,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.baselineNotice.set(false);
         this.verifyingBaseline.set(false);
         this.verifyFailed.set(false);
+        this.watchedBaseline = null;
+        this.awaitingBaseline = false;
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
@@ -1227,12 +1317,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       );
       onCleanup(() => clearTimeout(timer));
     });
-    // How the run ended is told once per run and outcome, in a toast.
+    // How the run ended is told once per run and outcome, in a toast, and only when it ends here:
+    // a run seen pending, or the one a save or a retry requested. A failed read is always told.
     effect(() => {
       if (!this.isBugFixing()) return;
-      const notice = bugFixBaselineNotice(this.bugFixBaseline(), this.bugFixBaselineLoadFailed());
+      const baseline = this.bugFixBaseline();
+      if (baseline?.status === 'PENDING') {
+        this.watchedBaseline = baseline.baselineId;
+        return;
+      }
+      const loadFailed = this.bugFixBaselineLoadFailed();
+      const notice = bugFixBaselineNotice(baseline, loadFailed);
       if (!notice || notice.key === this.announcedBaseline) return;
       this.announcedBaseline = notice.key;
+      const ended =
+        loadFailed || this.awaitingBaseline || baseline?.baselineId === this.watchedBaseline;
+      if (!ended) return;
+      this.awaitingBaseline = false;
       untracked(() =>
         this.toast.show(
           notice.kind,
@@ -1587,7 +1688,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.rerunningBaseline() || this.bugFixBaseline()?.status !== 'FAILED') return;
     this.rerunningBaseline.set(true);
     this.service.retryStoredBugFixBaseline().subscribe({
-      next: () => this.rerunningBaseline.set(false),
+      next: () => {
+        this.awaitingBaseline = true;
+        this.rerunningBaseline.set(false);
+      },
       error: () => {
         this.rerunningBaseline.set(false);
         this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
@@ -1595,9 +1699,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
   }
 
+  /**
+   * Runs the hidden tests against the code in the editor, saved or not, as a draft preview. It
+   * never changes the saved validation, so it does not open the attempts: only a save or a retry
+   * of the saved validation does.
+   */
   rerunBugFixBaseline(): void {
     if (this.rerunningBaseline()) return;
-    this.rerunningBaseline.set(true);
     const files = this.draftFiles().filter(
       file =>
         !file.path
@@ -1605,13 +1713,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .split('/')
           .some(part => part === 'tests'),
     );
+    const problem = bugFixPreviewProblem(files);
+    if (problem) {
+      this.toast.error(this.i18n.t(problem));
+      return;
+    }
+    this.rerunningBaseline.set(true);
     this.service.rerunBugFixBaseline(files).subscribe({
       next: () => {
         this.rerunningBaseline.set(false);
       },
       error: () => {
         this.rerunningBaseline.set(false);
-        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.previewRequestFailed'));
       },
     });
   }
@@ -1640,6 +1754,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.filesResource.reload();
           this.service.contentStatus.reload();
           // Each save of a bug-fixing template runs its tests against the original code again.
+          this.awaitingBaseline = this.isBugFixing();
           this.service.bugFixBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);

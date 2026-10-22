@@ -112,6 +112,9 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
+      <p class="tab-focus-status" aria-live="polite">
+        {{ tabFocusMode() ? tabFocusHint() : '' }}
+      </p>
       <div class="selection-menu" #selectionMenu [hidden]="!actionSelection()">
         <generic-button variant="primary" size="sm" (click)="runSelectionAction()">
           {{ selectionActionLabel() }}
@@ -122,9 +125,29 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   styles: [
     `
       :host {
+        position: relative;
         display: block;
         width: 100%;
         height: 100%;
+      }
+
+      .tab-focus-status {
+        position: absolute;
+        right: var(--space-2);
+        bottom: var(--space-2);
+        z-index: 1;
+        margin: 0;
+        padding: var(--space-1) var(--space-2);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        color: var(--tpi-text);
+        font-size: var(--fs-small);
+        pointer-events: none;
+      }
+
+      .tab-focus-status:empty {
+        display: none;
       }
 
       .monaco-host {
@@ -283,6 +306,15 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * Esc still closes an open suggestion, find or hint widget first.
    */
   readonly escapeLeaves = input(false);
+
+  /**
+   * Text shown, and announced, while Ctrl+M has Tab moving the focus instead of indenting; empty
+   * shows nothing.
+   */
+  readonly tabFocusHint = input('');
+
+  /** Whether Tab moves the focus instead of indenting; Ctrl+M switches it. */
+  readonly tabFocusMode = signal(false);
 
   /**
    * Whether Ctrl/Cmd+Enter emits `runShortcut`, replacing Monaco's "insert line below".
@@ -490,17 +522,16 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       fixedOverflowWidgets: true,
     });
     // Capture before Monaco consumes the shortcut: the minimal bundle omits its Tab-focus action.
-    let tabFocusMode = false;
+    // Only Ctrl+M switches it, as in VS Code: Esc closes the suggestions and must keep Tab indenting.
+    if (this.tabFocusMode()) this.editor.updateOptions({ tabFocusMode: true });
     const keyboardListener = (event: KeyboardEvent): void => {
       const toggle =
         event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'm';
-      if (event.key !== 'Escape' && !toggle) return;
-      tabFocusMode = toggle ? !tabFocusMode : true;
-      this.editor?.updateOptions({ tabFocusMode });
-      if (toggle) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      if (!toggle) return;
+      this.tabFocusMode.update(on => !on);
+      this.editor?.updateOptions({ tabFocusMode: this.tabFocusMode() });
+      event.preventDefault();
+      event.stopPropagation();
     };
     host.addEventListener('keydown', keyboardListener, { capture: true });
     this.editorDisposables.push({

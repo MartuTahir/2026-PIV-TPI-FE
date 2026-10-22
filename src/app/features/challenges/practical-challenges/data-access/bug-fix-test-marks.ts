@@ -6,8 +6,6 @@ export interface BugFixTestMark {
   readonly to: number;
   readonly label: string;
   readonly tone: 'danger' | 'success';
-  /** The color says it all on the line: the label only shows on hover. */
-  readonly showTag: false;
 }
 
 /** Tags of the marked test methods: what each color means, so it is never conveyed by color alone. */
@@ -52,7 +50,7 @@ export function bugFixTestMarks(
     const test = parseTestId(outcome.id);
     if (!test || !declaredIn(path, test.classPath)) continue;
     const span = methodSpan(lines, test.method);
-    if (span) marks.push({ ...span, label: outcome.label, tone: outcome.tone, showTag: false });
+    if (span) marks.push({ ...span, label: outcome.label, tone: outcome.tone });
   }
   return marks.sort((first, second) => first.from - second.from);
 }
@@ -76,23 +74,34 @@ function declaredIn(path: string, classPath: string): boolean {
   return normalized.endsWith(`/${classPath}.java`);
 }
 
+/** Words that start a statement, never a method declaration (`return add(1);`). */
+const STATEMENT_KEYWORDS = /^\s*(return|new|throw|else|case|yield|assert)\b/;
+
 /**
  * Finds the lines of a method: its declaration, the annotations right above it and its body up to
- * the brace that closes it.
+ * the brace that closes it. Only a declaration counts (a type or modifier before the name, never a
+ * call such as `calc.add(`); when several match, the one annotated with `@Test` wins. Braces inside
+ * strings, characters and comments are not counted.
  * @param lines lines of the file
  * @param method method name
  * @returns the 1-based span, or null when the method is not declared in the file
  */
 function methodSpan(lines: readonly string[], method: string): { from: number; to: number } | null {
-  const declaration = new RegExp(`\\b${escapeRegExp(method)}\\s*\\(`);
-  const start = lines.findIndex(line => declaration.test(line) && !/^\s*(\/\/|\*)/.test(line));
-  if (start < 0) return null;
-  let from = start;
-  while (from > 0 && /^\s*@/.test(lines[from - 1])) from -= 1;
+  const code = withoutLiterals(lines);
+  const declaration = new RegExp(
+    `^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:[\\w$<>\\[\\],.?]+\\s+)+${escapeRegExp(method)}\\s*\\(`,
+  );
+  const candidates = code
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => declaration.test(line) && !STATEMENT_KEYWORDS.test(line))
+    .map(({ index }) => ({ index, from: annotationsStart(code, index) }));
+  const chosen =
+    candidates.find(({ index, from }) => isTestAnnotated(code, from, index)) ?? candidates[0];
+  if (!chosen) return null;
   let depth = 0;
   let opened = false;
-  for (let index = start; index < lines.length; index += 1) {
-    for (const character of lines[index]) {
+  for (let index = chosen.index; index < code.length; index += 1) {
+    for (const character of code[index]) {
       if (character === '{') {
         depth += 1;
         opened = true;
@@ -100,9 +109,71 @@ function methodSpan(lines: readonly string[], method: string): { from: number; t
         depth -= 1;
       }
     }
-    if (opened && depth <= 0) return { from: from + 1, to: index + 1 };
+    if (opened && depth <= 0) return { from: chosen.from + 1, to: index + 1 };
   }
-  return { from: from + 1, to: start + 1 };
+  return { from: chosen.from + 1, to: chosen.index + 1 };
+}
+
+function annotationsStart(code: readonly string[], declaration: number): number {
+  let from = declaration;
+  while (from > 0 && /^\s*@/.test(code[from - 1])) from -= 1;
+  return from;
+}
+
+function isTestAnnotated(code: readonly string[], from: number, declaration: number): boolean {
+  return code
+    .slice(from, declaration + 1)
+    .some(line => /@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b/.test(line));
+}
+
+/**
+ * Blanks the content of strings, text blocks, characters and comments, keeping the line count, so
+ * the braces and names inside them are never read as code.
+ * @param lines lines of the file
+ * @returns the same lines with only code left
+ */
+function withoutLiterals(lines: readonly string[]): string[] {
+  let state: 'code' | 'block' | 'text' = 'code';
+  return lines.map(line => {
+    let result = '';
+    let index = 0;
+    while (index < line.length) {
+      if (state === 'block') {
+        const end = line.indexOf('*/', index);
+        if (end < 0) break;
+        state = 'code';
+        index = end + 2;
+      } else if (state === 'text') {
+        const end = line.indexOf('"""', index);
+        if (end < 0) break;
+        state = 'code';
+        index = end + 3;
+      } else if (line.startsWith('//', index)) {
+        break;
+      } else if (line.startsWith('/*', index)) {
+        state = 'block';
+        index += 2;
+      } else if (line.startsWith('"""', index)) {
+        state = 'text';
+        index += 3;
+      } else if (line[index] === '"' || line[index] === "'") {
+        index = closingQuote(line, index) + 1;
+        result += ' ';
+      } else {
+        result += line[index];
+        index += 1;
+      }
+    }
+    return result;
+  });
+}
+
+function closingQuote(line: string, open: number): number {
+  for (let index = open + 1; index < line.length; index += 1) {
+    if (line[index] === '\\') index += 1;
+    else if (line[index] === line[open]) return index;
+  }
+  return line.length;
 }
 
 function escapeRegExp(text: string): string {

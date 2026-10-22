@@ -51,8 +51,8 @@ describe('bugFixTestMarks', () => {
     );
 
     expect(marks).toEqual([
-      { from: 5, to: 8, label: 'Ya pasa', tone: 'success', showTag: false },
-      { from: 10, to: 16, label: 'Detecta el bug', tone: 'danger', showTag: false },
+      { from: 5, to: 8, label: 'Ya pasa', tone: 'success' },
+      { from: 10, to: 16, label: 'Detecta el bug', tone: 'danger' },
     ]);
   });
 
@@ -117,8 +117,80 @@ describe('bugFixTestMarks', () => {
       LABELS,
     );
 
-    expect(marks).toEqual([
-      { from: 2, to: 2, label: 'Detecta el bug', tone: 'danger', showTag: false },
-    ]);
+    expect(marks).toEqual([{ from: 2, to: 2, label: 'Detecta el bug', tone: 'danger' }]);
+  });
+
+  it('marks the declaration of the test, not an earlier call with the same name', () => {
+    const source = [
+      'class CalcTest {', // 1
+      '    private final Calc calc = new Calc();', // 2
+      '    private int total() {', // 3
+      '        return add(calc.add(1, 2));', // 4
+      '    }', // 5
+      '    @Test', // 6
+      '    void add() {', // 7
+      '        assertEquals(3, calc.add(1, 2));', // 8
+      '    }', // 9
+      '}', // 10
+    ].join('\n');
+
+    const marks = bugFixTestMarks(
+      'tests/src/test/java/CalcTest.java',
+      source,
+      run(['CalcTest#add'], []),
+      LABELS,
+    );
+
+    expect(marks).toEqual([{ from: 6, to: 9, label: 'Detecta el bug', tone: 'danger' }]);
+  });
+
+  it('prefers the method annotated as a test over a helper with the same name', () => {
+    const source = [
+      'class CalcTest {', // 1
+      '    static int add(int a) {', // 2
+      '        return a;', // 3
+      '    }', // 4
+      '    @Test', // 5
+      '    void add() {', // 6
+      '    }', // 7
+      '}', // 8
+    ].join('\n');
+
+    const marks = bugFixTestMarks(
+      'tests/src/test/java/CalcTest.java',
+      source,
+      run([], ['CalcTest#add']),
+      LABELS,
+    );
+
+    expect(marks.map(mark => [mark.from, mark.to])).toEqual([[5, 7]]);
+  });
+
+  it('ignores braces inside strings, characters and comments', () => {
+    const source = [
+      'class CalcTest {', // 1
+      '    @Test', // 2
+      '    void braces() {', // 3
+      '        String open = "{ \\" {";', // 4
+      "        char close = '}';", // 5
+      '        // }', // 6
+      '        /* { */', // 7
+      '        /*', // 8
+      '          }', // 9
+      '        */', // 10
+      '    }', // 11
+      '    void after() {', // 12
+      '    }', // 13
+      '}', // 14
+    ].join('\n');
+
+    const marks = bugFixTestMarks(
+      'tests/src/test/java/CalcTest.java',
+      source,
+      run(['CalcTest#braces'], []),
+      LABELS,
+    );
+
+    expect(marks.map(mark => [mark.from, mark.to])).toEqual([[2, 11]]);
   });
 });

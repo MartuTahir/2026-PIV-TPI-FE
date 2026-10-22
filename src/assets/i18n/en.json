@@ -16507,14 +16507,28 @@
         "FAILED": "The original code could not be run. Check that it compiles and run the tests again.",
         "LOAD_FAILED": "Check your connection and open the challenge again."
       },
-      "rerun": "Run the tests again",
-      "running": "Running the tests…",
       "rerunFailed": "A new run of the original code could not be requested. Try again.",
       "previewFinished": "Test preview finished",
       "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
-      "markPassing": "✓ Already passes with the original code"
+      "markPassing": "✓ Already passes with the original code",
+      "savedStatus": "Saved validation: {{ status }}",
+      "previewStatus": "Draft: {{ status }}",
+      "preview": "Test the draft",
+      "previewRunning": "Testing the draft…",
+      "previewHint": "Testing the draft runs the tests against the unsaved editor code and does not open attempts: only the saved validation does.",
+      "previewInvalidTitle": "No test detects the bug in the draft",
+      "previewInvalid": "Every test passes with the editor code: check that it has the bug or add a test that detects it.",
+      "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
+      "previewLimits": {
+        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
+        "size": "The draft code exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one .java file to be tested."
+      },
+      "testsTitle": "Tests of the saved validation",
+      "testsNone": "None.",
+      "previewRequestFailed": "The draft test could not be requested. Try again."
     },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
@@ -16624,7 +16638,8 @@
     "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
-    "deleted": "Item deleted: {{ path }}. Pending save."
+    "deleted": "Item deleted: {{ path }}. Pending save.",
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

@@ -296,6 +296,24 @@ describe('ChallengeAuthoringService', () => {
       );
     });
 
+    it('forgets the draft preview when another challenge is selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-4', status: 'PENDING' });
+      service.rerunBugFixBaseline([]).subscribe();
+      const previewUrl = (): unknown => {
+        const request = resourceCallbacks.at(-1)?.();
+        return request && typeof request !== 'string' ? request.url : request;
+      };
+      expect(previewUrl()).toContain('/previews/preview-4');
+
+      service.select('challenge-1');
+      expect(previewUrl()).toContain('/previews/preview-4');
+
+      service.select('challenge-2');
+      expect(previewUrl()).toBeUndefined();
+    });
+
     it('rejects a new run when no challenge has been selected', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
 

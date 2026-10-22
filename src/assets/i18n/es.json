@@ -16507,14 +16507,28 @@
         "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
         "LOAD_FAILED": "Revisá tu conexión y volvé a abrir el desafío."
       },
-      "rerun": "Volver a correr los tests",
-      "running": "Corriendo los tests…",
       "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
       "previewFinished": "Vista previa de los tests finalizada",
       "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
-      "markPassing": "✓ Ya pasa con el código original"
+      "markPassing": "✓ Ya pasa con el código original",
+      "savedStatus": "Validación guardada: {{ status }}",
+      "previewStatus": "Borrador: {{ status }}",
+      "preview": "Probar el borrador",
+      "previewRunning": "Probando el borrador…",
+      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
+      "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
+      "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
+      "previewLimits": {
+        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
+        "size": "El código del borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java para probarlo."
+      },
+      "testsTitle": "Tests de la validación guardada",
+      "testsNone": "Ninguno.",
+      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar."
     },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
@@ -16624,7 +16638,8 @@
     "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
-    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",

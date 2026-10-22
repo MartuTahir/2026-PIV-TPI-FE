@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 
 import { Observable, catchError, map, tap, throwError } from 'rxjs';
@@ -194,10 +194,12 @@ export class ChallengeAuthoringService {
 
   /**
    * Selects the challenge to author. Repeated selections of the same identifier
-   * are safe: they resolve to the same single context.
+   * are safe: they resolve to the same single context. Selecting another challenge forgets the
+   * draft preview of the previous one, which belongs to that challenge only.
    * @param challengeId challenge identifier, or undefined to clear the selection
    */
   select(challengeId: string | undefined): void {
+    if (untracked(this.challengeId) !== challengeId) this.bugFixPreviewId.set(undefined);
     this.challengeId.set(challengeId);
   }
 
