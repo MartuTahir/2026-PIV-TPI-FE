@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -66,6 +67,7 @@ describe('LlmProvidersPanelComponent', () => {
       imports: [LlmProvidersPanelComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
       ],
@@ -317,6 +319,115 @@ describe('LlmProvidersPanelComponent', () => {
     service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
     panel.onAction(GROQ_CARD, 'test');
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
+  });
+
+  describe('provider detail', () => {
+    const drawer = (host: HTMLElement): HTMLElement | null =>
+      host.querySelector('app-llm-provider-detail-drawer');
+    const cardNamed = (host: HTMLElement, name: string): HTMLElement =>
+      Array.from(host.querySelectorAll<HTMLElement>('app-llm-provider-card')).find(
+        card => card.querySelector('h3')?.textContent?.trim() === name,
+      )!;
+    const nameButton = (host: HTMLElement, name: string): HTMLButtonElement =>
+      cardNamed(host, name).querySelector<HTMLButtonElement>('h3 button')!;
+
+    it('seeDetailInTheMenuOpensTheReadOnlyDrawerOfThatProvider', () => {
+      const host = render();
+
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      expect(drawer(host)?.textContent).toContain('Groq');
+      expect(drawer(host)?.textContent).toContain('gsk_••••a91F');
+      expect(host.querySelector('app-llm-provider-drawer')).toBeNull();
+    });
+
+    it('theProviderNameOpensItsDetail_andMarksItExpanded', () => {
+      const host = render();
+
+      nameButton(host, 'Anthropic').click();
+      fixture.detectChanges();
+
+      expect(drawer(host)?.textContent).toContain('Anthropic');
+      expect(nameButton(host, 'Anthropic').getAttribute('aria-expanded')).toBe('true');
+      expect(nameButton(host, 'Groq').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closingTheDetailGivesFocusBackToTheProviderName', async () => {
+      const host = render();
+      nameButton(host, 'Anthropic').click();
+      fixture.detectChanges();
+
+      panel.closeOverlay();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawer(host)).toBeNull();
+      expect(document.activeElement).toBe(nameButton(host, 'Anthropic'));
+    });
+
+    it('closingTheDetailOpenedFromTheMenuAlsoGivesFocusToTheProviderName', async () => {
+      const host = render();
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      panel.closeOverlay();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(nameButton(host, 'Groq'));
+    });
+
+    it('showsTheLastTestOfThatProvider', () => {
+      const host = render();
+      service['testExisting'].mockReturnValue(of<ConnectionTest>({ latencyMs: 250, models: [] }));
+      panel.onAction(GROQ_CARD, 'test');
+
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      expect(drawer(host)?.textContent).toContain('OK · 250 ms');
+    });
+
+    it('followsTheListWhenItReloads_insteadOfShowingAnOldCopy', () => {
+      const host = render();
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      cards.value.set([{ ...GROQ_CARD, mask: 'gsk_••••NEW1' }, ANTHROPIC_CARD, ONNX_CARD]);
+      fixture.detectChanges();
+
+      expect(drawer(host)?.textContent).toContain('gsk_••••NEW1');
+      expect(drawer(host)?.textContent).not.toContain('gsk_••••a91F');
+    });
+
+    it('closesWhenTheProviderIsGoneAfterAReload', () => {
+      const host = render();
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      cards.value.set([ANTHROPIC_CARD, ONNX_CARD]);
+      fixture.detectChanges();
+
+      expect(drawer(host)).toBeNull();
+      expect(panel.overlay()).toBeNull();
+    });
+
+    it('staysOpenWhileTheListIsStillLoading', () => {
+      const host = render();
+      panel.onAction(GROQ_CARD, 'detail');
+      fixture.detectChanges();
+
+      cards.isLoading.set(true);
+      cards.value.set([]);
+      fixture.detectChanges();
+      expect(panel.overlay()).not.toBeNull();
+
+      cards.value.set([GROQ_CARD]);
+      cards.isLoading.set(false);
+      fixture.detectChanges();
+      expect(drawer(host)?.textContent).toContain('Groq');
+    });
   });
 
   it('goToModelsClosesTheConfirmation', () => {
