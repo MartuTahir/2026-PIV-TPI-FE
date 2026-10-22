@@ -258,6 +258,12 @@ export class CohortProfessorNavComponent {
       icon: 'sliders',
       isGearIcon: true,
     },
+    {
+      id: 'parameters',
+      label: 'courses.nav.parameters',
+      path: 'parameters',
+      icon: 'sliders',
+    },
   ];
 
   /** Tabs a student sees: course content, their attempts and their attendance. */

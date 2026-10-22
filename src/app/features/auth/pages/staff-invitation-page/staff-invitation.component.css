@@ -8,7 +8,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  animation: step-in 0.28s var(--ease-out) both;
+
+  /* `backwards`, not `both`: holding the end keyframe would leave a transform on the form, and the
+     terms drawer (position: fixed) would anchor to it instead of the viewport. */
+  animation: step-in 0.28s var(--ease-out) backwards;
 }
 
 @keyframes step-in {

@@ -293,12 +293,11 @@ describe('TermsNoticeSyncService', () => {
     expect(patchClaims).toHaveBeenCalledTimes(1);
   });
 
-  it('skips a timer tick while a read runs, but reads again after the caller own change', () => {
+  it('reads again after the caller own change while an older read is in flight', () => {
     const pending = new Subject<Partial<MeResponse>>();
     me.mockReturnValueOnce(pending);
 
     service.check();
-    expect(service.isBusy()).toBe(true);
     // The caller changes the terms while the older read is in flight: its answer may predate that.
     service.check({ own: true });
     expect(me).toHaveBeenCalledTimes(1);

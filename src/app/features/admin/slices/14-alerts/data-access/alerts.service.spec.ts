@@ -208,6 +208,14 @@ describe('AlertsService', () => {
       ]);
     });
 
+    it('manualAlertsResource_readsTheManualAlertsEndpoint', () => {
+      // GIVEN / WHEN
+      service.manualAlertsResource();
+
+      // THEN
+      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(MANUAL_ALERTS_ENDPOINT);
+    });
+
     it('courseStudentsResource_readsTheTeacherPanelOfTheCourseOnlyOnceOneIsPicked', () => {
       // GIVEN
       const course = signal('');

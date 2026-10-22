@@ -1,6 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 import { AdminAuditExportComponent } from './admin-audit-export.component';
 
@@ -11,6 +12,7 @@ describe('AdminAuditExportComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditExportComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditExportComponent);
     requested = [];
@@ -106,6 +108,6 @@ describe('AdminAuditExportComponent', () => {
 
     // THEN
     expect(requested).toEqual([]);
-    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando...');
+    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando…');
   });
 });

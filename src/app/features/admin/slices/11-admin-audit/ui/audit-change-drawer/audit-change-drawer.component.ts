@@ -55,7 +55,7 @@ export const COPIED_FEEDBACK_MS = 2000;
       [open]="entry() !== null"
       side="right"
       size="md"
-      [title]="title()"
+      [title]="heading()"
       [subtitle]="subtitle()"
       [closeLabel]="'admin.backoffice.audit.diff.close' | t"
       (closed)="closed.emit()"
@@ -65,7 +65,7 @@ export const COPIED_FEEDBACK_MS = 2000;
           <app-audit-diff
             [oldValue]="current.oldValue"
             [newValue]="current.newValue"
-            [subject]="title()"
+            [subject]="heading()"
           />
         } @else {
           <p class="no-detail">{{ 'admin.backoffice.audit.diff.noDetail' | t }}</p>
@@ -95,7 +95,7 @@ export const COPIED_FEEDBACK_MS = 2000;
                 @if (copied() === item.value) {
                   <generic-icon name="check" [size]="16" />
                 } @else {
-                  <!-- TODO(ui-kit): the kit has no copy icon yet. -->
+                  <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
                   <svg
                     class="tpi-icon"
                     viewBox="0 0 24 24"
@@ -131,7 +131,7 @@ export class AuditChangeDrawerComponent {
   /** Entry whose detail is shown; null keeps the drawer closed. */
   readonly entry = input<AuditEntry | null>(null);
   /** Readable name of what changed (its current name, never a UUID). */
-  readonly title = input('');
+  readonly heading = input('');
   /** Event and moment of the change, already in the active language and format. */
   readonly subtitle = input('');
 

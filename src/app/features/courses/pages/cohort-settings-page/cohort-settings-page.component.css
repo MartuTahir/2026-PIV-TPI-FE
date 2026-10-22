@@ -81,10 +81,6 @@ h2 {
   text-align: right;
 }
 
-.tab-panel {
-  min-width: 0;
-}
-
 .slot-stack {
   display: grid;
   gap: 0.75rem;
@@ -185,20 +181,4 @@ h2 {
   .header-actions {
     justify-items: start;
   }
-}
-
-.ai-tab {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
-.ai-tab h3 {
-  margin: 0;
-}
-
-.ai-tab-body {
-  max-width: 62ch;
-  margin: 0;
-  color: var(--tpi-text-secondary);
 }
