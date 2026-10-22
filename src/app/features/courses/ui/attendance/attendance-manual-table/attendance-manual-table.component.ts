@@ -45,8 +45,21 @@ export interface AttendanceMarkChange {
   mark: AttendanceMark;
 }
 
-/** Width of the column of the present box and of the one of the letter, so changing mode moves nothing. */
-const MARK_COLUMN_WIDTH = '7rem';
+/**
+ * Widths in rem of the columns. The note column has none: it takes the space left over, which
+ * shrinks as tag columns are added. It never gets less than 30% of the table: once it reaches
+ * that, the tag columns are the ones that get narrower (see `tagColumnWidth`), so the table
+ * never scrolls sideways. The mark width is the one of the present box and of the one of the
+ * letter, so changing mode moves nothing.
+ */
+const STUDENT_COLUMN_REM = 16;
+const STUDENT_NUMBER_COLUMN_REM = 8;
+const MARK_COLUMN_REM = 7;
+const TAG_COLUMN_REM = 8;
+const TAG_COLUMN_MIN_REM = 3;
+/** Share of the table that the note column leaves to all the other columns together. */
+const OTHER_COLUMNS_SHARE = 70;
+const ALERTS_COLUMN_REM = 12;
 
 /** Key of the table column that holds the checkbox of the present mark. */
 const PRESENT_COLUMN = 'present';
@@ -204,26 +217,50 @@ const TAG_COLUMN_PREFIX = 'tag-';
     :host ::ng-deep .tpi-table-wrap {
       max-height: 32rem;
       overflow: auto;
+      container-type: inline-size;
     }
 
     :host ::ng-deep table.tpi-data thead th {
       position: sticky;
       top: 0;
       z-index: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
+    /* The student number and the name stay in place, side by side, when the table scrolls. */
     :host ::ng-deep table.tpi-data th:first-child,
-    :host ::ng-deep table.tpi-data td:first-child {
+    :host ::ng-deep table.tpi-data td:first-child,
+    :host ::ng-deep table.tpi-data th:nth-child(2),
+    :host ::ng-deep table.tpi-data td:nth-child(2) {
       position: sticky;
-      left: 0;
-      min-width: 20rem;
-      max-width: 20rem;
       overflow-wrap: anywhere;
       background: var(--tpi-surface);
     }
 
+    :host ::ng-deep table.tpi-data th:first-child,
     :host ::ng-deep table.tpi-data td:first-child {
+      left: 0;
+      min-width: 8rem;
+      max-width: 8rem;
+    }
+
+    :host ::ng-deep table.tpi-data th:nth-child(2),
+    :host ::ng-deep table.tpi-data td:nth-child(2) {
+      left: 8rem;
+      min-width: 16rem;
+      max-width: 16rem;
+    }
+
+    :host ::ng-deep table.tpi-data td:first-child,
+    :host ::ng-deep table.tpi-data td:nth-child(2) {
       z-index: 1;
+    }
+
+    /* The note column is the only one without a width, so it gets what the others leave. */
+    :host ::ng-deep table.tpi-data {
+      table-layout: fixed;
+      width: 100%;
     }
 
     /* A checkbox cell shows only the box; its label stays for screen readers. */
@@ -236,7 +273,8 @@ const TAG_COLUMN_PREFIX = 'tag-';
       white-space: nowrap;
     }
 
-    :host ::ng-deep table.tpi-data thead th:first-child {
+    :host ::ng-deep table.tpi-data thead th:first-child,
+    :host ::ng-deep table.tpi-data thead th:nth-child(2) {
       z-index: 3;
       background: var(--bg-surface-alt);
     }
@@ -378,13 +416,19 @@ export class AttendanceManualTableComponent {
       key: 'name',
       header: this.i18n.t('courses.attendance.manual.columns.student'),
       sortable: true,
+      width: `${STUDENT_COLUMN_REM}rem`,
+    };
+    const studentNumber: GenericTableColumn = {
+      key: 'studentNumber',
+      header: this.i18n.t('courses.attendance.manual.columns.studentNumber'),
+      width: `${STUDENT_NUMBER_COLUMN_REM}rem`,
     };
     const marks: GenericTableColumn[] = this.isKeysMode()
       ? [
           {
             key: 'status',
             header: this.i18n.t('courses.attendance.manual.columns.status'),
-            width: MARK_COLUMN_WIDTH,
+            width: `${MARK_COLUMN_REM}rem`,
           },
         ]
       : [
@@ -392,18 +436,18 @@ export class AttendanceManualTableComponent {
             key: PRESENT_COLUMN,
             header: this.presentName(),
             align: 'center' as const,
-            width: MARK_COLUMN_WIDTH,
+            width: `${MARK_COLUMN_REM}rem`,
           },
           ...this.tags().map(tag => ({
             key: this.tagColumnKey(tag.id),
             header: tag.name,
             align: 'center' as const,
+            width: this.tagColumnWidth(),
           })),
         ];
     const observation: GenericTableColumn = {
       key: 'observation',
       header: this.i18n.t('courses.attendance.manual.columns.observation'),
-      width: '100%',
     };
     const alerts: GenericTableColumn[] = this.alertsByStudent()
       ? [
@@ -411,16 +455,29 @@ export class AttendanceManualTableComponent {
             key: 'alerts',
             header: this.i18n.t('courses.attendance.manual.columns.alerts'),
             align: 'center' as const,
+            width: `${ALERTS_COLUMN_REM}rem`,
           },
         ]
       : [];
-    return [student, ...marks, observation, ...alerts];
+    return [studentNumber, student, ...marks, observation, ...alerts];
+  });
+
+  /**
+   * Width of a tag column: 8rem, or the share of the 70% of the table left by the columns of fixed
+   * width when the tags no longer fit with that much. `cqw` is relative to the box of the table.
+   */
+  private readonly tagColumnWidth = computed(() => {
+    const alerts = this.alertsByStudent() ? ALERTS_COLUMN_REM : 0;
+    const fixed = STUDENT_COLUMN_REM + STUDENT_NUMBER_COLUMN_REM + MARK_COLUMN_REM + alerts;
+    const share = `calc((${OTHER_COLUMNS_SHARE}cqw - ${fixed}rem) / ${Math.max(this.tags().length, 1)})`;
+    return `max(${TAG_COLUMN_MIN_REM}rem, min(${TAG_COLUMN_REM}rem, ${share}))`;
   });
 
   protected readonly rows = computed(() =>
     this.ordered().map(student => ({
       id: student.studentId,
       name: this.nameOf(student),
+      studentNumber: student.studentNumber ?? '',
     })),
   );
 

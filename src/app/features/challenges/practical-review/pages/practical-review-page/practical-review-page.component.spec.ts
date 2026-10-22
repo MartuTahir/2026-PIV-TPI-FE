@@ -987,6 +987,59 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
+  describe('inline attempts', () => {
+    const missing = { status: 404, statusText: 'Not Found' };
+
+    const openWithoutCorrection = async (): Promise<void> => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush({}, missing);
+      http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
+      await tick();
+    };
+
+    it('shows the result of the attempt when it was solved in the browser', async () => {
+      await openWithoutCorrection();
+      http.expectOne('/api/practical-challenge/attempts/a1').flush({
+        id: 'a1',
+        practical_challenge_id: 'c1',
+        resolution_mode: 'INLINE',
+      });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 50,
+        items: [{ item_id: 'bugs', correct: true }],
+      });
+      await tick();
+
+      expect(text()).toContain('inlineAttempt.result.bugsFound');
+      expect(text()).not.toContain('practicalReview.technical.unavailable');
+    });
+
+    it('keeps the notice of a missing correction for an attempt solved on the desktop', async () => {
+      await openWithoutCorrection();
+      http.expectOne('/api/practical-challenge/attempts/a1').flush({
+        id: 'a1',
+        practical_challenge_id: 'c1',
+        resolution_mode: 'WORKSPACE',
+      });
+      await tick();
+
+      expect(text()).toContain('practicalReview.technical.unavailable');
+      http.expectNone(PRACTICAL('a1', 'inline/result'));
+    });
+
+    it('does not ask how the attempt was solved when it has a correction', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
+      await tick();
+
+      http.expectNone('/api/practical-challenge/attempts/a1');
+    });
+  });
+
   describe('code section', () => {
     const openCode = async (): Promise<void> => {
       await openReady();

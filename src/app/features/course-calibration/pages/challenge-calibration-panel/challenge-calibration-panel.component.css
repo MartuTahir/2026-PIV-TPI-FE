@@ -14,7 +14,8 @@
 }
 
 .head h2,
-.own h3 {
+.own h3,
+.rubric h3 {
   margin: 0;
 }
 
@@ -43,7 +44,8 @@
   color: var(--tpi-text-secondary);
 }
 
-.own {
+.own,
+.rubric {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);

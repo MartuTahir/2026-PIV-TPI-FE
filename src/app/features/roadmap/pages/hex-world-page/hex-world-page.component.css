@@ -344,15 +344,11 @@
   background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
 }
 
-/* Same spinner and color as the rest of the app, not the orange accent of the dark scene. */
-.hex-spinner {
-  color: var(--rm-app-accent);
-}
-
 .hex-loading {
-  margin-top: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(80%, 28rem);
 }
 
 .hud-btn {
