@@ -15,6 +15,7 @@ import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericIcon,
   GenericConfirmModal,
@@ -62,7 +63,7 @@ import {
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-type CohortSettingsTab = 'configuration' | 'parameters';
+type CohortSettingsTab = 'configuration' | 'parameters' | 'ai';
 
 /** Whether an activation requirement is met, still being checked, or could not be checked. */
 type RequirementState = 'met' | 'unmet' | 'checking' | 'unknown';
@@ -167,6 +168,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     CohortParametersEditorComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericIcon,
     GenericConfirmModal,
@@ -304,6 +306,22 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
             (retryRequested)="parametersResource.reload()"
           />
         </div>
+        <!-- The course AI has its own page; this tab says what is there and opens it. -->
+        <div
+          role="tabpanel"
+          class="tab-panel"
+          [id]="tabs.panelId('ai')"
+          [attr.aria-labelledby]="tabs.tabId('ai')"
+          [hidden]="activeTab() !== 'ai'"
+        >
+          <section class="ai-tab" aria-labelledby="cohort-settings-ai-title">
+            <h3 id="cohort-settings-ai-title">{{ 'courses.settings.aiTab.title' | t }}</h3>
+            <p class="ai-tab-body">{{ 'courses.settings.aiTab.body' | t }}</p>
+            <a genericButton variant="primary" routerLink="ai">
+              {{ 'courses.settings.aiTab.open' | t }}
+            </a>
+          </section>
+        </div>
         <div
           role="tabpanel"
           class="tab-panel"
@@ -339,7 +357,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
 
             <div settingsAi class="slot-stack">
               <div class="links">
-                <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
                 <a class="ai-link" routerLink="calibration">
                   {{ 'courses.calibration.settingsLink' | t }} →
                 </a>
@@ -554,6 +571,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     return [
       { id: 'configuration', label: this.i18n.t('courses.settings.tabs.settings') },
       { id: 'parameters', label: this.i18n.t('courses.settings.tabs.parameters') },
+      { id: 'ai', label: this.i18n.t('courses.settings.tabs.ai') },
     ];
   });
 
@@ -762,7 +780,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }
 
   setActiveTab(tab: string): void {
-    if (tab === 'configuration' || tab === 'parameters') {
+    if (tab === 'configuration' || tab === 'parameters' || tab === 'ai') {
       this.activeTab.set(tab);
     }
   }

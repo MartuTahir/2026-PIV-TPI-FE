@@ -104,12 +104,13 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Este curso usa las claves de la plataforma');
   });
 
-  it('myKeysExplainTheyWorkInEveryCourseITeach', () => {
+  it('myKeysExplainTheyAreUsedOnlyWhereITurnThemOn', () => {
     const host = render(MINE_SCOPE, []);
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('cualquier curso donde seas docente');
+    expect(text).toContain('únicamente en los cursos donde las actives');
+    expect(text).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });

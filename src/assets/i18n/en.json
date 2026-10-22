@@ -2443,7 +2443,8 @@
       "themeToDark": "Switch to dark theme",
       "signOut": "Sign out",
       "signOutConfirmTitle": "Sign out?",
-      "signOutConfirmText": "Are you sure you want to sign out?"
+      "signOutConfirmText": "Are you sure you want to sign out?",
+      "aiKeys": "My AI keys"
     },
     "roles": {
       "STUDENT": "Student",
@@ -3346,6 +3347,10 @@
         "title": "Trusted devices",
         "step1": "On these browsers we do not ask for the verification code when you sign in."
       }
+    },
+    "aiKeys": {
+      "title": "My AI keys",
+      "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     }
   },
   "levelHud": {
@@ -7511,8 +7516,8 @@
           "removedBody": "Its key was deleted from the vault."
         },
         "mineTitle": "My keys",
-        "mineLede": "Your API keys. You use them in any course you teach, and only you see and manage them.",
-        "mineNote": "Rotating a key changes it in every course that uses it. Usage with your keys counts against each course's AI budget.",
+        "mineLede": "Your personal API keys. Only you see and manage them, and they are used only in the courses where you turn them on.",
+        "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
@@ -7625,44 +7630,6 @@
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}"
-      },
-      "setup": {
-        "open": "Use a key in this course",
-        "openHint": "Pick one of your keys, the model and the functions in one step.",
-        "title": "Use in this course",
-        "subtitle": "One of your keys, the model and the functions that use it",
-        "noKeysTitle": "You have not added keys yet",
-        "noKeysBody": "Add a key in My keys and come back to this step.",
-        "key": "Key",
-        "keyPlaceholder": "Pick one of your keys",
-        "keyHint": "Only your keys show up. Another teacher's key cannot be used here.",
-        "addKey": "Add a new key",
-        "newKey": "{{ name }} (new, saved when applied)",
-        "model": "Model",
-        "modelPlaceholder": "Pick a model",
-        "modelHint": "The ones you registered and the ones the provider offers with that key.",
-        "noModels": "This key has no models yet. Test the connection in My keys.",
-        "functions": "Functions that use it",
-        "uses": {
-          "TUTOR": "Answers the students' questions.",
-          "MODERATOR": "Reviews messages before they reach the tutor.",
-          "EVALUATOR": "Grades attempts; it stays pending until it is calibrated.",
-          "EMBEDDING": "Indexes the course material to search it."
-        },
-        "evaluatorTitle": "The evaluator needs calibration",
-        "evaluatorBody": "It stays pending until it passes the course calibration. Meanwhile the course keeps its previous evaluator.",
-        "failedTitle": "Nothing was applied",
-        "allOrNothing": "Everything is applied together: if something fails, nothing changes.",
-        "apply": "Use in this course",
-        "applying": "Applying…",
-        "done": "Done: the course uses {{ model }}",
-        "doneBody": "For {{ functions }}.",
-        "doneEvaluator": "For {{ functions }}. The evaluator stays pending calibration.",
-        "errors": {
-          "key": "Pick one of your keys.",
-          "model": "Pick a model of that key.",
-          "functions": "Pick at least one function."
-        }
       }
     },
     "calibration": {
@@ -10122,7 +10089,7 @@
       },
       "aiSettings": {
         "title": "Course AI",
-        "description": "AI keys and models of the course"
+        "description": "Your personal key and the AI your students use"
       },
       "calibrationCase": {
         "description": "Conversation, context and human scores of a reference case.",
@@ -10193,7 +10160,8 @@
       "tabsAria": "Cohort settings sections",
       "tabs": {
         "settings": "Settings",
-        "parameters": "Course parameters"
+        "parameters": "Course parameters",
+        "ai": "AI"
       },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
@@ -10277,7 +10245,6 @@
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
         "none": "No changes",
@@ -10345,6 +10312,11 @@
         "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
+      },
+      "aiTab": {
+        "title": "Course AI",
+        "body": "Turn on your personal key for what you generate and for your students’ tutor, and see which AI each course function uses.",
+        "open": "Open the course AI"
       }
     },
     "settingsForm": {
@@ -12000,8 +11972,57 @@
     },
     "aiSettings": {
       "title": "Course AI",
-      "intro": "API keys of this course and which model each AI function uses in it.",
-      "loading": "Loading the course…"
+      "intro": "Your personal key in this course and which AI your students use.",
+      "loading": "Loading the course…",
+      "personal": {
+        "title": "Your key in this course",
+        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The @agent, the material chat, moderation, embeddings and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
+        "manage": "Manage my keys",
+        "add": "Add a key",
+        "noKeysTitle": "You have not added a personal key yet",
+        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noModels": "Your keys do not offer chat models yet.",
+        "model": "Model of your key",
+        "modelPlaceholder": "Pick a model",
+        "use": "Use my key",
+        "using": "Turning on…",
+        "stop": "Stop using my key",
+        "stopOther": "Go back to the platform AI",
+        "stopping": "Saving…",
+        "platform": "Uses the platform AI.",
+        "mineActive": "Uses your key: {{ key }} · {{ model }}",
+        "otherActive": "Uses the personal key of another teacher of the course.",
+        "unavailable": "Your key or its model is no longer available: the platform AI is used.",
+        "statusPlatform": "Platform",
+        "statusMine": "Your key",
+        "statusOther": "Another teacher",
+        "uses": {
+          "generator": {
+            "title": "What you generate",
+            "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
+          },
+          "tutor": {
+            "title": "Your students’ tutor",
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
+          }
+        },
+        "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
+        "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "activated": "Your key is on",
+        "stopped": "Back to the platform AI",
+        "keyAdded": "Your key is saved in your account",
+        "loadError": "Your key in this course could not be loaded."
+      },
+      "functions": {
+        "title": "What your students use",
+        "lede": "The student functions use the platform AI. Only the administration changes them.",
+        "platform": "Platform",
+        "course": "Picked for this course",
+        "pending": "Waiting for the course calibration",
+        "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
+        "unknownModel": "Platform model",
+        "loadError": "The course functions could not be loaded."
+      }
     },
     "grades": {
       "heading": "Grades",

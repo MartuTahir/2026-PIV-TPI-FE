@@ -398,15 +398,27 @@ describe('CohortSettingsPageComponent', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('.settings-tabs [role="tab"]'),
     ].map(tab => tab.textContent?.trim());
 
-    expect(labels).toEqual(['Ajustes', 'Parámetros del curso']);
+    expect(labels).toEqual(['Ajustes', 'Parámetros del curso', 'IA']);
     expect(labels).not.toContain('Configuración');
+  });
+
+  // Decision of 2026-10-21: the AI tab says what the course AI page has and opens it.
+  it('theAiTabOpensTheCourseAiPage', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.setActiveTab('ai');
+    fixture.detectChanges();
+
+    const link = compiled.querySelector<HTMLAnchorElement>('.ai-tab a[genericButton]');
+    expect(link?.textContent).toContain('Abrir la IA del curso');
+    expect(link?.getAttribute('href')).toContain('ai');
+    expect(fixture.componentInstance.activeTab()).toBe('ai');
   });
 
   it('links each tab panel to its tab', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const panels = [...compiled.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
 
-    expect(panels.length).toBe(2);
+    expect(panels.length).toBe(3);
     for (const panel of panels) {
       const tab = compiled.querySelector(`#${panel.getAttribute('aria-labelledby')}`);
       expect(tab?.getAttribute('role')).toBe('tab');

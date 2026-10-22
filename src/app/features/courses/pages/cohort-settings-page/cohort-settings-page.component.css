@@ -186,3 +186,19 @@ h2 {
     justify-items: start;
   }
 }
+
+.ai-tab {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.ai-tab h3 {
+  margin: 0;
+}
+
+.ai-tab-body {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
