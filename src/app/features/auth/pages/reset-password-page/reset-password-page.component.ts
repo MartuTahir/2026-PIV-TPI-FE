@@ -7,7 +7,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericInput,
-  GenericSpinner,
+  GenericProgress,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -34,7 +34,7 @@ function passwordsMatch(group: {
     GenericCard,
     GenericInput,
     PasswordStrength,
-    GenericSpinner,
+    GenericProgress,
     GenericText,
     GenericTitle,
   ],

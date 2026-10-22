@@ -7,9 +7,9 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 /**
- * The teacher entry point of the evidence panel (DSH-001, Q4): a link on the
- * attempt page that opens the evidence view at its own URL. It is only rendered
- * for a caller with the `viewAttemptEvidence` capability, so a student never sees
+ * The teacher entry point to the review of an attempt from the submission tracking (DSH-001, Q4).
+ * It opens the teacher review, where the delivery and the telemetry of the attempt are tabs. It is
+ * only rendered for a caller with the `viewAttemptEvidence` capability, so a student never sees
  * it. Hiding the control is UX, not authorization: the backend enforces TML-021.
  */
 @Component({
@@ -17,16 +17,22 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
   imports: [GenericButton, TPipe],
   template: `
     @if (canReview()) {
-      <generic-button variant="ghost" size="sm" [ariaLabel]="ariaLabel()" (click)="openEvidence()">
-        {{ 'evidencePanel.entry.viewEvidence' | t }}
+      <generic-button variant="ghost" size="sm" [ariaLabel]="ariaLabel()" (click)="openReview()">
+        {{ 'submissionTracking.viewDelivery' | t }}
       </generic-button>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceEntryLinkComponent {
-  /** The attempt whose evidence is reviewed. */
+  /** The attempt whose delivery is reviewed. */
   readonly intentoId = input.required<string>();
+
+  /** The challenge of the attempt, which the review needs to read it from Motor. */
+  readonly challengeId = input.required<string>();
+
+  /** The cohort the tracking was opened for, so the review can go back to it. */
+  readonly cohortId = input<string>();
 
   /** Optional student name that names the reviewed attempt in the accessible name. */
   readonly label = input<string>();
@@ -41,12 +47,14 @@ export class EvidenceEntryLinkComponent {
    */
   readonly ariaLabel = computed<string | undefined>(() => {
     const label = this.label();
-    return label ? this.i18n.t('evidencePanel.entry.viewEvidenceFor', { label }) : undefined;
+    return label ? this.i18n.t('submissionTracking.viewDeliveryFor', { label }) : undefined;
   });
 
-  /** Navigates to the evidence view for the current attempt. */
-  openEvidence(): void {
-    void this.router.navigate(['/challenges/practical/attempts', this.intentoId(), 'evidence']);
+  /** Navigates to the teacher review of the attempt. Names never travel in the URL. */
+  openReview(): void {
+    void this.router.navigate(['/challenges/practical/attempts', this.intentoId(), 'review'], {
+      queryParams: { challengeId: this.challengeId(), cohortId: this.cohortId() },
+    });
   }
 
   /**

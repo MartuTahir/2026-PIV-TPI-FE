@@ -87,6 +87,10 @@ function todayIso(): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @let loadingDetail = classId() && detail.isLoading() && !detail.value();
+    <p class="tpi-sr-only" role="status">
+      {{ loadingDetail ? ('courses.attendance.loading' | t) : '' }}
+    </p>
     @if (!classId()) {
       <generic-empty-state
         [title]="'courses.attendance.manual.noClassTitle' | t"
@@ -97,7 +101,9 @@ function todayIso(): string {
         </a>
       </generic-empty-state>
     } @else if (detail.isLoading() && !detail.value()) {
-      <generic-skeleton variant="card" />
+      <div class="loading">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
     } @else if (detail.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.manual.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="detail.reload()">
@@ -189,6 +195,10 @@ function todayIso(): string {
     }
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .manual {
       display: flex;
       flex-direction: column;

@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericSectionCard,
+  GenericStat,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -34,6 +40,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
     GenericEmptyState,
     GenericSectionCard,
     GenericStat,
+    GenericTitle,
     TPipe,
     ConsumptionStateComponent,
     DomainModelsTableComponent,
@@ -61,9 +68,9 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
         </generic-empty-state>
       } @else {
         <header class="page-header">
-          <h2 id="domain-detail-title" class="page-title">
+          <generic-title id="domain-detail-title" [level]="1">
             {{ domainLabel() }}
-          </h2>
+          </generic-title>
           <p class="page-subtitle">
             {{ 'admin.aiConsumption.domainDetail.subtitle' | t }}
           </p>
@@ -81,9 +88,9 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
 
           @if (detail(); as data) {
             <section class="kpi-section" aria-labelledby="kpi-heading">
-              <h3 id="kpi-heading" class="sr-only">
+              <h2 id="kpi-heading" class="tpi-sr-only">
                 {{ 'admin.aiConsumption.domainDetail.metricsTitle' | t }}
-              </h3>
+              </h2>
 
               <div class="kpi-grid">
                 <generic-stat
@@ -149,78 +156,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
       }
     </article>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .domain-detail-page {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .back-nav {
-      margin-bottom: 0.5rem;
-    }
-    .page-header {
-      margin-bottom: 0.5rem;
-    }
-    .page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin: 0 0 0.25rem 0;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .page-subtitle {
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      margin: 0;
-    }
-    .kpi-section {
-      margin-bottom: 1.5rem;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1rem;
-    }
-    .latency-section {
-      display: block;
-    }
-    .latency-grid {
-      display: flex;
-      gap: 2rem;
-      flex-wrap: wrap;
-    }
-    .latency-item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .latency-label {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-    }
-    .latency-val {
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .font-mono {
-      font-family: var(--font-arcade, monospace);
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  `,
+  styleUrl: './domain-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainDetailPageComponent {

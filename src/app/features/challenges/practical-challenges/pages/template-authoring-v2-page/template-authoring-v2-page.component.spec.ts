@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -44,18 +44,29 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { PublishState } from '../../auto-grading/data-access/publish-state';
+import { DryRunSectionComponent } from '../../auto-grading/pages/dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
   AutoGradingStore,
 } from '../../auto-grading/data-access/auto-grading.store';
 import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
+import { initialGradingValidationState } from '../../auto-grading/data-access/validation/grading-validation.store-slice';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 /** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly publishState = input<PublishState>('idle');
+  readonly publish = output<void>();
 }
 
 describe('TemplateAuthoringV2PageComponent', () => {
@@ -75,7 +86,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'java21-junit',
       displayName: 'Java 21 + JUnit 5',
-      image: 'ghcr.io/example/java21-runner@sha256:1234',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {
@@ -90,7 +100,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'python3-pytest',
       displayName: 'Python 3 + PyTest',
-      image: 'ghcr.io/example/python3-runner@sha256:5678',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {
@@ -107,6 +116,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const autoGradingSelectedProfileIdSignal = signal<string | null>('java21-junit');
   const autoGradingTimeoutSecSignal = signal<number | null>(120);
   const autoGradingMemoryMbSignal = signal<number | null>(1024);
+  const autoGradingCanSaveSignal = signal(true);
+  const autoGradingSaveReasonSignal = signal<string | null>(null);
+  const autoGradingAllTouchedSignal = signal(false);
 
   const autoGradingStoreMock = {
     profiles: autoGradingProfilesSignal,
@@ -118,7 +130,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    cards: signal([]),
+    suitesUnsupported: signal(false),
+    canSaveGradingConfig: autoGradingCanSaveSignal,
+    saveDisabledReason: autoGradingSaveReasonSignal,
+    allTouched: autoGradingAllTouchedSignal,
+    markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     setLanguage: vi.fn(),
+    compiledYaml: signal('schemaVersion: 1\nprofile: java21-junit\n'),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -141,6 +160,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
+    setChallengeId: vi.fn(),
+    gradingYamlChanged: vi.fn(),
+    validation: signal(initialGradingValidationState),
+    clearServerErrors: vi.fn(),
   };
 
   const resource = (): {
@@ -301,8 +324,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
     });
   });
 
@@ -679,6 +702,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();
     expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  describe('publishCorrection', () => {
+    beforeEach(() => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    });
+
+    it('syncsTheWorkingCopyAndReportsItAsPublished', () => {
+      fixture.componentInstance.editContent('class Main { int x; }');
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int x; }' }],
+        [],
+      );
+      expect(fixture.componentInstance.publishState()).toBe('published');
+    });
+
+    it('reportsAFailedSyncAndKeepsTheDraft', () => {
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int x; }');
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(fixture.componentInstance.publishState()).toBe('failed');
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('isPublishedWithoutSyncingWhenThereIsNothingLeftToSave', () => {
+      api.syncTemplate.mockClear();
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.publishState()).toBe('published');
+    });
+
+    it('goesBackToIdleWhenTheWorkingCopyChangesAfterPublishing', () => {
+      fixture.componentInstance.publishCorrection();
+
+      fixture.componentInstance.editContent('class Main { int y; }');
+
+      expect(fixture.componentInstance.publishState()).toBe('idle');
+    });
   });
 
   it('keeps the editor when the entry was standalone', () => {
@@ -1763,6 +1832,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
   });
 
+  it('keeps Save focusable but does not save while the grading configuration is invalid', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'class Main {}' },
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+    ]);
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set(
+      'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+    );
+    try {
+      fixture.componentInstance.editContent('class Main { int x; }');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+
+      expect(save.disabled).toBe(false);
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        'Sumá 10 puntos',
+      );
+
+      save.click();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+    }
+  });
+
   it('editing profile and limits through the execution tab patches tests/grading.yml without losing suites or other yaml contents', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const initialYaml = [
@@ -1812,6 +1911,63 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
       [],
     );
+  });
+
+  it('blocks saving the files while the grading.yml is invalid and shows the reason', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set('Hay errores en las pruebas configuradas.');
+    try {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.canSave()).toBe(false);
+      expect(host.querySelector('.save-button')?.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        'Hay errores en las pruebas configuradas.',
+      );
+      fixture.componentInstance.saveHeader();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSave()).toBe(true);
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+    }
+  });
+
+  it('does not block saving the files for a teacher who cannot configure the auto-grading', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set('Hay errores en las pruebas configuradas.');
+    try {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.canSave()).toBe(true);
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      fixture.componentInstance.saveHeader();
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+      canConfigureAutoGrading.set(true);
+    }
   });
 
   it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {

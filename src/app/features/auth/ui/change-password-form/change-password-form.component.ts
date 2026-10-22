@@ -6,7 +6,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericSpinner,
+  GenericProgress,
   GenericText,
 } from '@2026-p4-fe/ui';
 
@@ -36,7 +36,7 @@ function passwordsMatch(group: {
     GenericCallout,
     GenericInput,
     PasswordStrength,
-    GenericSpinner,
+    GenericProgress,
     GenericText,
   ],
   templateUrl: './change-password-form.component.html',

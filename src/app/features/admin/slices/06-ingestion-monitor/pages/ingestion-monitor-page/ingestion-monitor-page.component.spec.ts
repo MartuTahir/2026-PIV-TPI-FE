@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
@@ -104,6 +104,7 @@ describe('IngestionMonitorPageComponent', () => {
       imports: [IngestionMonitorPageComponent],
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
+        provideRouter([]),
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -175,7 +176,9 @@ describe('IngestionMonitorPageComponent', () => {
       'Fecha de Registro',
     );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
+    expect(element().querySelector('.view-head generic-title')?.textContent?.trim()).toBe(
+      'Desafíos',
+    );
     // The "Ingestión" crumb of the top bar is the way back.
     expect(element().textContent).not.toContain('← Temas');
 
@@ -437,6 +440,35 @@ describe('IngestionMonitorPageComponent', () => {
     expect(description).toContain('Monitoreo en tiempo real');
   });
 
+  it('render_anyView_namesThePageWithOneLevelOneTitleAndSectionsInLevelTwo', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const levels = (): string[] =>
+      Array.from(element().querySelectorAll('[role="heading"]')).map(
+        heading => heading.getAttribute('aria-level') ?? '',
+      );
+
+    // THEN: the overview
+    expect(levels()[0]).toBe('1');
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
+
+    // WHEN: the detail of a source
+    openSource();
+
+    // THEN
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
+  });
+
   it('bothViews_loaded_doNotRenderUpdatedText', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
@@ -448,22 +480,19 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('.view-updated')).toBeNull();
   });
 
-  it('detailView_rendersGenericBackLink_andClickingItClosesDetail', async () => {
+  it('detailView_rendersAppBackLink_pointingAtTheOverview', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
-    openSource();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    const backLink = element().querySelector('generic-back-link');
-    expect(backLink).not.toBeNull();
-    expect(backLink?.textContent).toContain('Temas');
 
     // WHEN
-    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
+    openSource();
 
-    // THEN
-    expect(navigate).toHaveBeenCalledWith(['/admin/ingestion']);
+    // THEN: a real link to the overview, not the kit one whose href reloaded the whole app
+    expect(element().querySelector('generic-back-link')).toBeNull();
+    const link = element().querySelector('app-back-link a');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Temas');
+    expect(link?.getAttribute('href')).toBe('/admin/ingestion');
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

@@ -4,6 +4,7 @@
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state
+        role="status"
         [title]="'teacherCatalog.errorTitle' | t"
         [description]="'teacherCatalog.errorDescription' | t"
       >

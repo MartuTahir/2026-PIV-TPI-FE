@@ -141,6 +141,23 @@ describe('ClassMethodsSelectorComponent', () => {
     inputs[1].dispatchEvent(new Event('input'));
     expect(methodChanges).toEqual([['testUno', 'testDos']]);
   });
+
+  it('shows the Sandbox errors of the class and the methods under their controls', () => {
+    fixture.componentRef.setInput('classServerError', 'Se solapa con la prueba 1.');
+    fixture.componentRef.setInput('methodsServerError', 'Hay un valor repetido.');
+    render({ className: BASIC, methods: ['testPesoCero'] });
+
+    expect(host.textContent).toContain('Se solapa con la prueba 1.');
+    expect(host.textContent).toContain('Hay un valor repetido.');
+  });
+
+  it('shows the local error instead of the Sandbox one when the class has both', () => {
+    fixture.componentRef.setInput('classServerError', 'Se solapa con la prueba 1.');
+    render({ status: 'manual', selectsMethods: false, className: 'ar.edu.9utn.Foo' });
+
+    expect(host.textContent).toContain('El nombre de la clase no es válido');
+    expect(host.textContent).not.toContain('Se solapa con la prueba 1.');
+  });
 });
 
 describe('ClassMethodsSelectorComponent when the language changes', () => {

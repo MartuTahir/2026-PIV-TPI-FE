@@ -87,6 +87,7 @@
               </div>
             } @else if (movementsError()) {
               <generic-empty-state
+                role="status"
                 [title]="'accounting.movements.loadErrorTitle' | t"
                 [description]="'accounting.movements.loadErrorDescription' | t"
               >

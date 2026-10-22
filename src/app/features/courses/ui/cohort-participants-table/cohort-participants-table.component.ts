@@ -20,6 +20,7 @@ import {
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Supported columns for sorting in the participants table. */
 export type ParticipantSortKey = 'name' | 'email' | 'role' | 'group' | 'status' | 'lastConnection';
@@ -35,6 +36,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
   selector: 'app-cohort-participants-table',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
     GenericEmptyState,
@@ -114,6 +116,9 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when the user requests deactivating a participant (dar de baja). */
   readonly deactivate = output<CohortParticipant>();
+
+  /** Emitted when the user requests reactivating a participant (volver a activar). */
+  readonly reactivate = output<CohortParticipant>();
 
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
@@ -239,6 +244,14 @@ export class CohortParticipantsTableComponent {
     }
     this.closeDropdown();
     this.deactivate.emit(participant);
+  }
+
+  onReactivateClick(participant: CohortParticipant): void {
+    if (!this.canManage(participant) || !this.isInactive(participant)) {
+      return;
+    }
+    this.closeDropdown();
+    this.reactivate.emit(participant);
   }
 
   toggleEditRow(participant: CohortParticipant): void {

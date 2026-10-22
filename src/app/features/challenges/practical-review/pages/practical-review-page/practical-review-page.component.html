@@ -2,11 +2,7 @@
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
-    <app-back-link
-      [to]="backUrl()"
-      [queryParams]="backQuery()"
-      [label]="'practicalReview.back' | t"
-    />
+    <app-back-link [to]="backUrl()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
     <div class="title-row">
       <generic-title #heading [level]="1" tabindex="-1">
         {{ 'practicalReview.title' | t }}
@@ -14,6 +10,13 @@
       <app-help-hint [topic]="help.review" />
     </div>
     <generic-subtitle>{{ title() }}</generic-subtitle>
+    @if (isTeacher && !studentNameLoading()) {
+      @if (studentName(); as name) {
+        <p class="muted" data-testid="student-name">{{ name }}</p>
+      } @else {
+        <p class="muted">{{ 'evidencePanel.summary.studentUnavailable' | t }}</p>
+      }
+    }
     @if (current()) {
       <div class="chips">
         @if (attemptNumber(); as number) {
@@ -42,7 +45,7 @@
       [activeId]="activeTab()"
       (activeIdChange)="selectTab($event)"
     />
-    @for (tab of tabs(); track tab.id) {
+    @for (tab of panels(); track tab.id) {
       <section
         class="review-panel"
         role="tabpanel"
@@ -52,14 +55,14 @@
         tabindex="0"
       >
         <header class="tab-intro">
-          <h2>{{ 'practicalReview.tabs.' + tab.id + '.title' | t }}</h2>
-          <p>{{ 'practicalReview.tabs.' + tab.id + '.description' | t }}</p>
+          <h2>{{ tab.titleKey | t }}</h2>
+          <p>{{ tab.descriptionKey | t }}</p>
         </header>
         @switch (tab.id) {
           @case ('summary') {
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="scoreSummary" />
-              @if (reviewMarkData()) {
+              @if (!isTeacher && reviewMarkData()) {
                 <generic-callout tone="warning" [title]="'practicalReview.tabs.markNotice' | t">
                   {{ 'practicalReview.tabs.markNoticeBody' | t }}
                 </generic-callout>
@@ -68,14 +71,23 @@
                 <generic-button variant="primary" (click)="selectTab('review')">
                   {{ 'practicalReview.tabs.openReview' | t }}
                 </generic-button>
-                <generic-button variant="secondary" (click)="selectTab('technical')">
-                  {{ 'practicalReview.tabs.openTechnical' | t }}
-                </generic-button>
+                @if (hasDelivery()) {
+                  <generic-button variant="secondary" (click)="selectTab('technical')">
+                    {{
+                      (isTeacher
+                        ? 'practicalReview.teacher.openDelivery'
+                        : 'practicalReview.tabs.openTechnical'
+                      ) | t
+                    }}
+                  </generic-button>
+                }
               </div>
             }
           }
           @case ('review') {
-            <ng-container [ngTemplateOutlet]="teacherMark" />
+            @if (!isTeacher) {
+              <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+            }
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="feedbackContent" />
               <ng-container [ngTemplateOutlet]="evaluationContent" />
@@ -85,6 +97,13 @@
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="codeContent" />
               <ng-container [ngTemplateOutlet]="runContent" />
+            }
+          }
+          @case ('telemetry') {
+            @if (telemetryOpen()) {
+              @if (attemptId(); as id) {
+                <app-evidence-panel-page [intentoId]="id" [embedded]="true" />
+              }
             }
           }
         }
@@ -108,7 +127,7 @@
     }
   }
 
-  <ng-template #teacherMark>
+  <ng-template #reviewMarkContent>
     @if (reviewMark.error()) {
       <generic-callout tone="warning" [title]="'practicalReview.reviewMark.loadError' | t">
         {{ 'practicalReview.reviewMark.loadErrorBody' | t }}
@@ -145,6 +164,7 @@
     }
     @case ('error') {
       <generic-empty-state
+        role="status"
         [title]="'practicalReview.states.error.title' | t"
         [description]="'practicalReview.states.error.body' | t"
       >
@@ -272,14 +292,20 @@
         </dl>
       }
       @if (codeOpen()) {
-        <app-submitted-code
+        <app-submission-code-viewer
+          [(view)]="codeView"
           [languageCode]="codeLanguage()"
-          [state]="codeState()"
-          [failure]="codeFailure()"
+          [diff]="diffData()"
+          [changesState]="changesState()"
+          [changesFailure]="changesFailure()"
           [files]="filesList()"
+          [filesState]="codeState()"
+          [filesFailure]="codeFailure()"
           [selectedPath]="selectedPath()"
           (selected)="selectFile($event)"
-          (retry)="reloadFiles()"
+          (filesNeeded)="filesNeeded.set(true)"
+          (retryChanges)="reloadDiff()"
+          (retryFiles)="reloadFiles()"
         />
       }
     </section>

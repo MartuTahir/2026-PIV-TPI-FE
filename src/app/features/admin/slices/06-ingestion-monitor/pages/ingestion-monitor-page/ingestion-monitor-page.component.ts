@@ -13,16 +13,11 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import {
-  GenericBackLink,
-  GenericButton,
-  GenericCallout,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -54,7 +49,7 @@ function readFine(resource: {
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
@@ -68,7 +63,7 @@ function readFine(resource: {
     <section class="ingestion-monitor-page">
       <header class="page-head">
         <div>
-          <generic-title [level]="2">
+          <generic-title [level]="1">
             {{ 'admin.backoffice.ingestion.pageTitle' | t }}
           </generic-title>
           <p class="page-description">
@@ -80,7 +75,7 @@ function readFine(resource: {
       @if (refreshFailed()) {
         <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
           <p>{{ 'admin.backoffice.ingestion.freshnessFailed' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
             {{ 'admin.backoffice.ingestion.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -89,13 +84,12 @@ function readFine(resource: {
       @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-back-link
+          <app-back-link
             class="back-to-sources"
-            href="#"
+            [to]="['/admin/ingestion']"
             [label]="'admin.backoffice.ingestion.topics' | t"
-            (click)="$event.preventDefault(); closeSource()"
           />
-          <h3>{{ sourceName(team) }}</h3>
+          <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
@@ -108,7 +102,7 @@ function readFine(resource: {
             [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t"
           >
             <p>{{ 'admin.backoffice.ingestion.eventsFailed' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -123,7 +117,7 @@ function readFine(resource: {
         } @else if (!hasEvents() && eventsResource.error()) {
           <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
             <p>{{ 'admin.backoffice.ingestion.loadEventsError' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -134,7 +128,7 @@ function readFine(resource: {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
           <div>
-            <h3>{{ 'admin.backoffice.ingestion.topics' | t }}</h3>
+            <generic-title [level]="2">{{ 'admin.backoffice.ingestion.topics' | t }}</generic-title>
             <p class="view-description">
               {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
             </p>
@@ -154,7 +148,7 @@ function readFine(resource: {
         } @else if (freshnessResource.error()) {
           <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
             <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -167,58 +161,7 @@ function readFine(resource: {
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      /* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
-      .ingestion-monitor-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap, 1.5rem);
-      }
-
-      .page-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .page-description {
-        margin: 0.25rem 0 0;
-        font-size: 0.9375rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .view-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-        min-height: 2.5rem;
-      }
-
-      .view-head h3 {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-
-      .view-description {
-        margin: 0.125rem 0 0;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .view-age {
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-    `,
-  ],
+  styleUrl: './ingestion-monitor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
@@ -343,13 +286,6 @@ export class IngestionMonitorPageComponent {
    */
   openSource(sourceTeam: string): void {
     void this.router.navigate(['/admin/ingestion', sourceTeam]);
-  }
-
-  /**
-   * Closes the active source view and returns to the overview topics list.
-   */
-  closeSource(): void {
-    void this.router.navigate(['/admin/ingestion']);
   }
 
   /**

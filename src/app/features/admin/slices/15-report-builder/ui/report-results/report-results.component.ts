@@ -19,6 +19,7 @@ import { TPipe } from '../../../../../../core/i18n';
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import { DIMENSION_LABELS, METRIC_LABELS } from '../../data-access/report-builder.models';
 import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
@@ -33,7 +34,14 @@ const UNNAMED_COURSE = 'Curso sin nombre';
  */
 @Component({
   selector: 'app-report-results',
-  imports: [GenericCallout, GenericEmptyState, GenericPagination, GenericTable, TPipe],
+  imports: [
+    AnnouncePaginationDirective,
+    GenericCallout,
+    GenericEmptyState,
+    GenericPagination,
+    GenericTable,
+    TPipe,
+  ],
   templateUrl: './report-results.component.html',
   styleUrl: './report-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

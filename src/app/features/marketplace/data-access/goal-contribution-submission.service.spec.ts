@@ -6,6 +6,7 @@ import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../core/logger/logger.service';
+import { provideMarketHeaderTesting } from '../../../testing/market-header.testing';
 import {
   GoalContributionRequest,
   GoalContributionResponse,
@@ -65,6 +66,7 @@ describe('GoalContributionSubmissionService', () => {
   >;
   let responses: Subject<GoalContributionResponse>[];
   let reload: Mock<() => void>;
+  let reloadAccount: Mock<() => void>;
 
   const lastRequest = (): GoalContributionRequest => {
     const call = contribute.mock.calls.at(-1);
@@ -81,10 +83,12 @@ describe('GoalContributionSubmissionService', () => {
       return response;
     });
     reload = vi.fn<() => void>();
+    reloadAccount = vi.fn<() => void>();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         GoalContributionSubmissionService,
+        provideMarketHeaderTesting(undefined, reloadAccount),
         { provide: CourseGoalsStudentService, useValue: { contribute } },
         { provide: LoggerService, useValue: { error: vi.fn(), warn: vi.fn() } },
       ],
@@ -219,5 +223,55 @@ describe('GoalContributionSubmissionService', () => {
     service.reset();
     expect(service.state()).toBeNull();
     expect(service.busy()).toBe(false);
+  });
+
+  describe('header wallet', () => {
+    const track = (): void => {
+      service.submit('C1', goal, 100, { reload });
+      responses[0].next(accepted);
+    };
+
+    it('reads the account once when the contribution is confirmed', () => {
+      track();
+      service.observe(withMine({ confirmedAmount: 90, pendingAmount: 0, status: 'HELD' }));
+      expect(service.state()?.phase).toBe('confirmed');
+      expect(reloadAccount).toHaveBeenCalledOnce();
+    });
+
+    it('reads the account once when the contribution is rejected', () => {
+      track();
+      service.observe(withMine({ confirmedAmount: 30, pendingAmount: 0, status: 'REJECTED' }));
+      expect(service.state()?.phase).toBe('rejected');
+      expect(reloadAccount).toHaveBeenCalledOnce();
+    });
+
+    it('reads the account once when the contribution is released', () => {
+      track();
+      service.observe(withMine({ confirmedAmount: 30, pendingAmount: 0, status: 'RELEASED' }));
+      expect(service.state()?.phase).toBe('released');
+      expect(reloadAccount).toHaveBeenCalledOnce();
+    });
+
+    it('does not read the account while Accounting has not answered', () => {
+      track();
+      service.observe(withMine({ pendingAmount: 60, status: 'INCREASE_REQUESTED' }));
+      vi.advanceTimersByTime(CONTRIBUTION_POLL_INTERVAL_MS * 3);
+      expect(service.state()?.phase).toBe('tracking');
+      expect(reloadAccount).not.toHaveBeenCalled();
+    });
+
+    it('does not read the account again when a settled contribution is observed again', () => {
+      track();
+      service.observe(withMine({ confirmedAmount: 90, pendingAmount: 0, status: 'HELD' }));
+      service.observe(withMine({ confirmedAmount: 90, pendingAmount: 0, status: 'HELD' }));
+      expect(reloadAccount).toHaveBeenCalledOnce();
+    });
+
+    it('does not read the account when the request fails', () => {
+      service.submit('C1', goal, 100, { reload });
+      responses[0].error(new TimeoutError());
+      expect(service.state()?.phase).toBe('failed');
+      expect(reloadAccount).not.toHaveBeenCalled();
+    });
   });
 });

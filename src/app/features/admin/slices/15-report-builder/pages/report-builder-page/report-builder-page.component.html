@@ -1,6 +1,11 @@
 <section class="report-builder-page">
-  <generic-title class="visually-hidden" [level]="2">
-    {{ activeView() === 'export' ? 'Exportar reportes' : 'Reportes dinámicos' }}
+  <generic-title [level]="1">
+    {{
+      (activeView() === 'export'
+        ? 'admin.reportBuilder.page.titleExport'
+        : 'admin.reportBuilder.page.titleBuilder'
+      ) | t
+    }}
   </generic-title>
 
   @if (canExportReports) {
@@ -17,20 +22,22 @@
     <generic-card padding="md">
       @if (metricsResource.isLoading() && !metricsResource.hasValue()) {
         <div role="status" aria-busy="true">
-          <span class="tpi-sr-only">Cargando el catálogo de métricas...</span>
+          <span class="tpi-sr-only">{{ 'admin.reportBuilder.page.loadingMetrics' | t }}</span>
           <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
         </div>
       } @else if (metricsResource.error()) {
         <generic-callout tone="danger" [title]="''">
-          <p><strong>No se pudo cargar el catálogo de métricas.</strong></p>
+          <p>
+            <strong>{{ 'admin.reportBuilder.page.metricsError' | t }}</strong>
+          </p>
           <generic-button variant="ghost" size="sm" (click)="metricsResource.reload()">
-            Reintentar
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (metrics().length === 0) {
         <generic-empty-state
-          [title]="'Sin métricas disponibles'"
-          description="El backend no informó ninguna métrica para armar reportes."
+          [title]="'admin.reportBuilder.page.noMetricsTitle' | t"
+          [description]="'admin.reportBuilder.page.noMetricsBody' | t"
         />
       } @else {
         <app-report-config-form
@@ -52,7 +59,7 @@
 
     <div aria-live="polite">
       @if (saveMessage()) {
-        <generic-callout tone="success" [title]="'Plantilla guardada'">
+        <generic-callout tone="success" [title]="'admin.reportBuilder.page.templateSaved' | t">
           <p>{{ saveMessage() }}</p>
         </generic-callout>
       }
@@ -61,7 +68,7 @@
     @if (saveError()) {
       <generic-callout tone="danger" [title]="''">
         <p role="alert">
-          <strong>No se pudo guardar la plantilla:</strong>
+          <strong>{{ 'admin.reportBuilder.page.saveErrorPrefix' | t }}</strong>
           {{ saveError() }}
         </p>
       </generic-callout>
@@ -70,7 +77,7 @@
     @if (runError()) {
       <generic-callout tone="danger" [title]="''">
         <p role="alert">
-          <strong>No se pudo generar el reporte:</strong>
+          <strong>{{ 'admin.reportBuilder.page.runErrorPrefix' | t }}</strong>
           {{ runError() }}
         </p>
       </generic-callout>
@@ -78,10 +85,10 @@
 
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast (3.97:1)
          on the dark theme, so the message carries its own bold heading instead. -->
-    <p class="visually-hidden" aria-live="polite">{{ runStatus() }}</p>
+    <p class="tpi-sr-only" aria-live="polite">{{ runStatus() }}</p>
 
     @if (running()) {
-      <generic-spinner size="sm" label="Generando el reporte..." />
+      <generic-spinner size="sm" [label]="'admin.reportBuilder.page.running' | t" />
     } @else if (result(); as result) {
       <generic-card padding="md">
         <app-report-results

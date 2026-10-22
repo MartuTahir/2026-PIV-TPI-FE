@@ -143,11 +143,10 @@
       class="submit"
       [disabled]="loading() || uploadingPhoto()"
     >
-      @if (loading()) {
-        <generic-spinner size="sm" [label]="'invitation.register.creatingAccount' | t" />
-      } @else {
-        {{ 'invitation.register.createAccount' | t }}
-      }
+      {{
+        (loading() ? 'invitation.register.creatingAccount' : 'invitation.register.createAccount')
+          | t
+      }}
     </generic-button>
   </form>
 </app-auth-shell>

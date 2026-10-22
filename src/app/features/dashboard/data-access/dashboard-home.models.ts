@@ -10,8 +10,8 @@ import { MyCohortSummary } from '../../courses/data-access/course-cohort.models'
  * GET /course/course-cohorts/me; the timeline has no backend contract yet.
  */
 
-/** Deadline filter of the student timeline (mock `timeline-filter-select`). */
-export type TimelineFilter = 'all' | 'overdue' | 'upcoming';
+/** Deadline filter of the student timeline (mock `timeline-filter-select`); `''` is "all". */
+export type TimelineFilter = '' | 'overdue' | 'upcoming';
 
 /** Ordering of the student timeline (mock `timeline-sort-select`). */
 export type TimelineSort = 'date' | 'course';

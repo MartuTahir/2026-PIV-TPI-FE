@@ -23,6 +23,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 import { AlertSeverityBadgeComponent } from '../../ui/alert-severity-badge/alert-severity-badge.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Page size of the console. The backend paginates; nothing is loaded eagerly. */
 const PAGE_SIZE = 10;
@@ -45,6 +46,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
   selector: 'app-governance-alerts-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     DecimalPipe,
     GenericButton,
@@ -178,6 +180,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         !alertsResource.isLoading() && !alertsResource.error() && (total() > pageSize || page() > 0)
       ) {
         <generic-pagination
+          appAnnouncePagination
           [page]="page()"
           (pageChange)="onPageChange($event)"
           [pageSize]="pageSize"

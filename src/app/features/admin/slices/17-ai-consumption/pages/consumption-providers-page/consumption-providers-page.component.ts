@@ -39,6 +39,7 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { ProviderFundsDrawerComponent } from '../../ui/provider-funds-drawer/provider-funds-drawer.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
 export interface ProviderView {
@@ -113,6 +114,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   selector: 'app-consumption-providers-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCard,
@@ -283,7 +285,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                 <article class="card-content">
                   <header class="card-header">
                     <div class="card-identity">
-                      <h3 class="card-title">{{ item.displayName }}</h3>
+                      <h2 class="card-title">{{ item.displayName }}</h2>
                       @if (item.displayName.toLowerCase() !== item.providerKey.toLowerCase()) {
                         <span class="provider-key">{{ item.providerKey }}</span>
                       }
@@ -336,7 +338,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [attr.aria-label]="
+                      [ariaLabel]="
                         'admin.aiConsumption.providers.actions.setFundsAria'
                           | t: { provider: item.displayName }
                       "
@@ -354,6 +356,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
         @if (filteredItems().length > pageSize()) {
           <div class="pagination-row">
             <generic-pagination
+              appAnnouncePagination
               [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"

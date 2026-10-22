@@ -36,6 +36,19 @@
   margin: 0;
 }
 
+/* The name as a link to the detail page keeps the heading's type: the kit link is semibold, which
+   would fake-bold the pixel font. */
+.tpi-offer-name a {
+  padding-block: 0;
+  font-weight: inherit;
+}
+
+/* The compact name is clamped with overflow: hidden, which would clip an outer focus ring: draw it
+   inside the link instead. */
+.tpi-offer-name a:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 /* Secondary to the name: the effect is supporting text. */
 .tpi-offer-effect {
   color: var(--text-secondary);
