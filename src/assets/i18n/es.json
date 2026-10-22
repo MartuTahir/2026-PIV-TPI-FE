@@ -15210,6 +15210,7 @@
     "title": "Banco de preguntas",
     "countOne": "{{ n }} pregunta",
     "countMany": "{{ n }} preguntas",
+    "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
     "createdNumbered": "Pregunta #{{ id }} creada",

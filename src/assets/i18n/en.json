@@ -15210,6 +15210,7 @@
     "title": "Question bank",
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
+    "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "createdNumbered": "Question #{{ id }} created",

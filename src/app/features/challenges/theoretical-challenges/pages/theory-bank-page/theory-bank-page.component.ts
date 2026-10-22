@@ -82,6 +82,7 @@ import {
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
 
 /** Select value that stands for "every type". */
@@ -989,10 +990,19 @@ export class TheoryBankPageComponent implements OnInit {
     if (this.items.isLoading()) {
       return this.i18n.t('theoryBankUi.searching');
     }
-    return this.items.hasValue() ? this.countText() : '';
+    if (!this.items.hasValue()) {
+      return '';
+    }
+    const pages = this.totalPages();
+    return pages > 1
+      ? `${this.countText()}. ${this.i18n.t('theoryBankUi.pageStatus', { page: this.currentPage() + 1, pages })}`
+      : this.countText();
   });
 
   constructor() {
+    // ← and → page the bank, as the arrows of its pager do.
+    arrowPaging({ step: delta => this.stepPage(delta) });
+
     // A page past the end (e.g. after deleting the last question of the last
     // page) comes back empty: move to the last page that still has questions.
     effect(() => {
@@ -1372,5 +1382,16 @@ export class TheoryBankPageComponent implements OnInit {
   goToPage(page: number): void {
     this.service.goToPage(page);
     this.results()?.nativeElement.focus();
+  }
+
+  /**
+   * Moves one page back or forward, when there is one.
+   * @param delta -1 for the previous page, 1 for the next one
+   */
+  stepPage(delta: -1 | 1): void {
+    const next = this.currentPage() + delta;
+    if (next >= 0 && next < this.totalPages()) {
+      this.goToPage(next);
+    }
   }
 }
