@@ -659,8 +659,12 @@ describe('ThreadPageComponent', () => {
   });
 
   describe('HU-C2.6-T3: permissions and actions menu', () => {
-    it('allows author to edit and delete their own open post', () => {
+    beforeEach(async () => {
       fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('allows author to edit and delete their own open post', () => {
       expect(component.canEditPost(mockPost)).toBe(true);
       expect(component.canDeletePost(mockPost)).toBe(true);
 
@@ -752,14 +756,14 @@ describe('ThreadPageComponent', () => {
     });
 
     it('manages answer permissions according to author and staff roles', () => {
-      const answer = mockPost.answers[0]; // author is 'user-1'
+      const answer = mockPost.answers[0]; // author is 'user-other'
       // Current user is 'user-author'
       expect(component.canEditAnswer(answer)).toBe(false);
       expect(component.canDeleteAnswer(answer)).toBe(false);
 
       // Now set current user to answer author
       store.setMe({
-        userId: 'user-1',
+        userId: answer.authorUserId,
         cohortId: 'c-100',
         cohortRole: 'STUDENT',
         isCohortModerator: false,
@@ -787,6 +791,11 @@ describe('ThreadPageComponent', () => {
   });
 
   describe('HU-C2.6-T3: inline editing', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
     it('starts and cancels post inline editing', () => {
       component.startEditPost();
       expect(component.isEditingPost()).toBe(true);
@@ -838,7 +847,7 @@ describe('ThreadPageComponent', () => {
     it('starts, validates and submits answer inline editing', () => {
       const answer = mockPost.answers[0];
       component.startEditAnswer(answer);
-      expect(component.editingAnswerId()).toBe('ans-1');
+      expect(component.editingAnswerId()).toBe('answer-1');
       expect(component.editAnswerContent()).toBe(answer.contentMarkdown);
 
       // Validate empty content
@@ -860,15 +869,68 @@ describe('ThreadPageComponent', () => {
 
       component.submitEditAnswer();
 
-      expect(communityService.updateAnswer).toHaveBeenCalledWith('ans-1', {
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Respuesta editada y clara',
       });
       expect(component.editingAnswerId()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
     });
+
+    it('handles server errors when editing post', () => {
+      communityService.updatePost.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError({
+              type: 'https://api.example.com/errors/conflict',
+              title: 'Conflict',
+              status: 409,
+              detail: 'Post is locked',
+              instance: '/posts/post-1',
+            }),
+        ),
+      );
+
+      component.startEditPost();
+      component.editPostTitle.set('Nuevo título válido de más de diez letras');
+      component.editPostTags.set('tag1');
+      component.submitEditPost();
+
+      expect(component.isUpdatingPost()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
+    });
+
+    it('handles server errors when editing answer', () => {
+      communityService.updateAnswer.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError({
+              type: 'https://api.example.com/errors/access-denied',
+              title: 'Forbidden',
+              status: 403,
+              detail: 'Not allowed',
+              instance: '/answers/answer-1',
+            }),
+        ),
+      );
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Contenido válido y suficiente');
+      component.submitEditAnswer();
+
+      expect(component.isUpdatingAnswer()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith(
+        'No tenés permisos para realizar esta acción.',
+      );
+    });
   });
 
   describe('HU-C2.6-T3: in-page delete confirmation', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
     it('opens confirm modal for post and soft deletes on confirm', () => {
       component.requestDeletePost(mockPost);
       expect(component.isDeleteConfirmOpen()).toBe(true);
@@ -895,11 +957,11 @@ describe('ThreadPageComponent', () => {
       const answer = mockPost.answers[0];
       component.requestDeleteAnswer(answer);
       expect(component.isDeleteConfirmOpen()).toBe(true);
-      expect(component.deleteTarget()).toEqual({ type: 'answer', id: 'ans-1' });
+      expect(component.deleteTarget()).toEqual({ type: 'answer', id: 'answer-1' });
 
       component.confirmDelete();
 
-      expect(communityService.deleteAnswer).toHaveBeenCalledWith('ans-1');
+      expect(communityService.deleteAnswer).toHaveBeenCalledWith('answer-1');
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');

@@ -412,6 +412,7 @@ export class ThreadPageComponent implements OnInit {
   startEditPost(): void {
     const p = this.post();
     if (!p) return;
+    this.cancelEditAnswer();
     this.editPostTitle.set(p.title);
     this.editPostTags.set(p.tags?.map(t => t.name).join(', ') ?? '');
     this.editPostContent.set(p.contentMarkdown ?? '');
@@ -442,7 +443,7 @@ export class ThreadPageComponent implements OnInit {
     };
 
     if (this.canEditPostBody()) {
-      request.contentMarkdown = this.editPostContent();
+      request.contentMarkdown = this.editPostContent().trim();
     }
     if (this.isPostReasonRequired()) {
       request.reason = this.editPostReason().trim();
@@ -458,14 +459,15 @@ export class ThreadPageComponent implements OnInit {
           this.isUpdatingPost.set(false);
           this.toastService.success(this.i18n.t('community.thread.edit.successPost'));
         },
-        error: () => {
+        error: err => {
           this.isUpdatingPost.set(false);
-          this.toastService.error(this.i18n.t('community.thread.edit.error'));
+          this.toastService.error(this.resolveEditError(err));
         },
       });
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
+    this.cancelEditPost();
     this.editingAnswerId.set(answer.id);
     this.editAnswerContent.set(answer.contentMarkdown ?? '');
     this.editAnswerReason.set('');
@@ -506,9 +508,9 @@ export class ThreadPageComponent implements OnInit {
           this.isUpdatingAnswer.set(false);
           this.toastService.success(this.i18n.t('community.thread.edit.successAnswer'));
         },
-        error: () => {
+        error: err => {
           this.isUpdatingAnswer.set(false);
-          this.toastService.error(this.i18n.t('community.thread.edit.error'));
+          this.toastService.error(this.resolveEditError(err));
         },
       });
   }
@@ -546,9 +548,9 @@ export class ThreadPageComponent implements OnInit {
             this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
             this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
           },
-          error: () => {
+          error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.i18n.t('community.thread.deleteConfirm.error'));
+            this.toastService.error(this.resolveDeleteError(err));
           },
         });
     } else {
@@ -567,9 +569,9 @@ export class ThreadPageComponent implements OnInit {
             );
             this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successAnswer'));
           },
-          error: () => {
+          error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.i18n.t('community.thread.deleteConfirm.error'));
+            this.toastService.error(this.resolveDeleteError(err));
           },
         });
     }
@@ -914,6 +916,46 @@ export class ThreadPageComponent implements OnInit {
       }
     }
     return this.i18n.t('community.thread.errors.acceptFailed');
+  }
+
+  /**
+   * Resolves a user-facing error message for failed inline edit operations.
+   */
+  private resolveEditError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = type.split('/').pop() ?? '';
+      if (slug === 'conflict' || error.problem.status === 409) {
+        return this.i18n.t('community.thread.errors.locked');
+      }
+      if (slug === 'access-denied' || error.problem.status === 403) {
+        return this.i18n.t('community.thread.errors.accessDenied');
+      }
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
+    }
+    return this.i18n.t('community.thread.edit.error');
+  }
+
+  /**
+   * Resolves a user-facing error message for failed delete operations.
+   */
+  private resolveDeleteError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = type.split('/').pop() ?? '';
+      if (slug === 'conflict' || error.problem.status === 409) {
+        return this.i18n.t('community.thread.errors.locked');
+      }
+      if (slug === 'access-denied' || error.problem.status === 403) {
+        return this.i18n.t('community.thread.errors.accessDenied');
+      }
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
+    }
+    return this.i18n.t('community.thread.deleteConfirm.error');
   }
 
   /**
