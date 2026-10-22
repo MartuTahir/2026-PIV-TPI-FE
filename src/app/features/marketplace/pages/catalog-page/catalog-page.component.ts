@@ -605,7 +605,7 @@ export class CatalogPageComponent {
   /** Size of the offers area, measured; it decides how many offers fit on a page. */
   private readonly area = signal({ width: 0, height: 0 });
   /** Phones and short windows stack everything and scroll, so the page size stops following the height. */
-  private readonly narrow = signal(false);
+  protected readonly narrow = signal(false);
   protected readonly cardMin = CARD_MIN;
   protected readonly rowMinHeight = ROW_MIN_HEIGHT;
   protected readonly gap = GAP;

@@ -635,7 +635,9 @@ describe('GoalFormComponent', () => {
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
         typeInto(inputLabelled('Título de la meta'), 'Meta editada');
 
-        expect(closesAt.getAttribute('max')).toBe('2026-12-18T12:01');
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-18T12:01',
+        );
         expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
       });
     });

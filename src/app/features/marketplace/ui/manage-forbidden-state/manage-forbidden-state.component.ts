@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { ErrorStateComponent } from '../../../../core/ui/error-state';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /**
  * Presentational forbidden state for the per-course manage pages (catalog

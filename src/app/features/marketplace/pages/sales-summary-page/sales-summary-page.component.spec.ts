@@ -171,7 +171,7 @@ describe('SalesSummaryPageComponent', () => {
     await settle();
 
     const element = elementOf(fixture);
-    expect(element.querySelector('h1')?.textContent).toContain('Resumen de ventas');
+    expect(element.querySelector('generic-title, h1')?.textContent).toContain('Resumen de ventas');
     expect(textOf(element.querySelector('app-sales-summary-stats')!)).toContain(
       'Pedidos fallidos 3',
     );
@@ -334,7 +334,7 @@ describe('SalesSummaryPageComponent', () => {
       await settle();
 
       expect(offerRows()[0]).toContain('Oferta 1');
-      expect(offerRows().length).toBe(5);
+      expect(offerRows().length).toBe(10);
     });
 
     it('hides the pager when the offers fit in one page', async () => {
@@ -379,7 +379,7 @@ describe('SalesSummaryPageComponent', () => {
 
     it('finds an offer that is on another page and counts only the matches', async () => {
       await renderSearchable();
-      expect(textOf(fixture)).toContain('Mostrando 1–5 de 8 ofertas');
+      expect(textOf(fixture)).toContain('Mostrando 1–10 de 13 ofertas');
 
       search('Reforzado');
       await settle();
@@ -405,14 +405,14 @@ describe('SalesSummaryPageComponent', () => {
         .querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')
         ?.click();
       await settle();
-      expect(offerRows()[0]).toContain('Oferta 6');
+      expect(offerRows()[0]).toContain('Oferta 11');
 
       search('Oferta');
       await settle();
 
-      expect(offerRows().length).toBe(5);
+      expect(offerRows().length).toBe(10);
       expect(offerRows()[0]).toContain('Oferta 1');
-      expect(textOf(fixture)).toContain('Mostrando 1–5 de 7 ofertas');
+      expect(textOf(fixture)).toContain('Mostrando 1–10 de 12 ofertas');
     });
 
     it('says nothing matches, not that there were no sales', async () => {

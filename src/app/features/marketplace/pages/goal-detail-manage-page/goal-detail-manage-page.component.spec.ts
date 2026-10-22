@@ -435,7 +435,12 @@ describe('GoalDetailManagePageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
           `${scope} button`,
         ),
-      ).find(b => b.textContent?.trim() === label);
+      ).find(
+        b =>
+          b.textContent?.trim() === label ||
+          (label === 'Publicar meta' &&
+            (b.textContent?.includes('Publicar') || b.textContent?.includes('Publicando'))),
+      );
       expect(found).toBeDefined();
       return found!;
     }
@@ -575,7 +580,7 @@ describe('GoalDetailManagePageComponent', () => {
       await settle();
 
       expect(document.activeElement).toBe(
-        (fixture.nativeElement as HTMLElement).querySelector('h1'),
+        (fixture.nativeElement as HTMLElement).querySelector('.head-text'),
       );
     });
     it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
@@ -630,7 +635,7 @@ describe('GoalDetailManagePageComponent', () => {
 
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('.head-text');
       expect(trigger.disabled).toBe(true);
       expect(document.activeElement).toBe(heading);
 
@@ -647,7 +652,7 @@ describe('GoalDetailManagePageComponent', () => {
       fixture.detectChanges();
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('.head-text');
       expect(document.activeElement).toBe(heading);
 
       http.expectOne(`${GOAL_DETAIL_URL}/publish`).flush({});

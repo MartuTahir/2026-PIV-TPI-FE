@@ -281,7 +281,8 @@ describe('OfferStatusToggleComponent', () => {
 
     expect(dialog()).toBeNull();
     expect(mainButton()?.disabled).toBe(true);
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(mainButton()?.textContent).toContain('Desactivando la oferta');
     expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
       'Desactivando la oferta',
     );

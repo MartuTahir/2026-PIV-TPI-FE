@@ -108,7 +108,7 @@ describe('CatalogManagePageComponent', () => {
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Programación IV');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
     expect(text()).toContain('Escudos, potenciadores y vidas que tus alumnos pueden comprar');
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
 
@@ -116,7 +116,7 @@ describe('CatalogManagePageComponent', () => {
     await renderAs('GESTOR');
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
-    expect(element().querySelector('h1')?.textContent).toContain('Programación IV');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
   });
 
   it('falls back to a generic heading while the cohort name is unknown', async () => {
@@ -125,7 +125,7 @@ describe('CatalogManagePageComponent', () => {
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Catálogo');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Catálogo');
   });
 
   it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
@@ -249,7 +249,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
 
       const labels = Array.from(
-        element().querySelectorAll('generic-segmented:first-of-type button'),
+        element().querySelector('generic-segmented')!.querySelectorAll('button'),
       ).map(button => button.textContent?.trim());
       expect(labels).toEqual([
         'Todas',
@@ -366,7 +366,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
 
       const block = element().querySelector('.head-block');
-      expect(block?.querySelector('h1')).not.toBeNull();
+      expect(block?.querySelector('generic-title, h1')).not.toBeNull();
     });
 
     it('turns an offer expired when its deadline passes while the page is open', async () => {
