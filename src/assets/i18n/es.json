@@ -7830,8 +7830,12 @@
           "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
         },
         "GENERATOR": {
-          "name": "Generador",
-          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
+          "name": "Generador teóricos",
+          "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
+        },
+        "AUTHORING": {
+          "name": "Generador prácticos",
+          "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
           "name": "Embeddings",

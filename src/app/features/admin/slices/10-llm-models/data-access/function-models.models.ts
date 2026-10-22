@@ -5,7 +5,13 @@ import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
 export type LlmFunction =
-  'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'EMBEDDING';
+  | 'TUTOR'
+  | 'MODERATOR'
+  | 'EVALUATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'EMBEDDING';
 
 /**
  * What llm-service can recommend a model for: the card functions and the chat moderation, which is
@@ -27,6 +33,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
   { key: 'GENERATOR', kind: 'chat', platformOnly: true },
+  { key: 'AUTHORING', kind: 'chat' },
   { key: 'PRACTICAL_GRADER', kind: 'chat' },
   { key: 'EMBEDDING', kind: 'embedding' },
 ];
@@ -100,6 +107,7 @@ const FUNCTION_CODES: Readonly<Record<string, RecommendedFor>> = {
   tutor: 'TUTOR',
   evaluator: 'EVALUATOR',
   generator: 'GENERATOR',
+  authoring: 'AUTHORING',
   moderator: 'MODERATOR',
   social_moderation: 'SOCIAL_MODERATION',
 };

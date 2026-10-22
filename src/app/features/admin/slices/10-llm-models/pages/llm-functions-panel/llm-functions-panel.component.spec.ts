@@ -57,6 +57,7 @@ describe('LlmFunctionsPanelComponent', () => {
       moderator: fakeResource({ modelDeploymentId: 'd2' }),
       practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
+      authoring: fakeResource({ modelDeploymentId: 'd3' }),
       embedding: fakeResource(undefined),
       chatModerationChain: fakeResource(undefined),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
@@ -130,7 +131,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -145,7 +146,10 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
     expect(resources['generator'].reload).toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith('Generador actualizado', expect.any(String));
+    expect(toast.success).toHaveBeenCalledWith(
+      'Generador teóricos actualizado',
+      expect.any(String),
+    );
   });
 
   it('thePracticalGraderHasItsOwnModel_savedAsASingleModel', () => {
@@ -177,9 +181,44 @@ describe('LlmFunctionsPanelComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
+  });
+
+  it('thePracticalGeneratorHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().AUTHORING.principal).toBe('p2|claude-haiku-5-5');
+    expect(host.textContent).toContain('Generador prácticos');
+    expect(host.textContent).toContain('Generador teóricos');
+
+    panel.save('AUTHORING', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('AUTHORING', 'd2', expect.any(String));
+    expect(resources['authoring'].reload).toHaveBeenCalled();
+  });
+
+  it('anLlmServiceWithoutThePracticalGenerator_hidesItsCardWithoutBreakingTheScreen', () => {
+    const host = render();
+    resources['authoring'].error.set(problem(400));
+    resources['authoring'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('AUTHORING');
+    expect(host.textContent).not.toContain('Generador prácticos');
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
+    render();
+    resources['authoring'].error.set(problem(409));
+    resources['authoring'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).toContain('AUTHORING');
+    expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
@@ -189,7 +228,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -230,14 +269,14 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 

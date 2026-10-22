@@ -40,7 +40,8 @@ export class CourseAiFunctionsSummaryComponent {
 
   readonly items = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    return COURSE_FUNCTIONS.map(fn => ({
+    // The practical generator is a teacher's tool, not something the students run on.
+    return COURSE_FUNCTIONS.filter(fn => fn.key !== 'AUTHORING').map(fn => ({
       label: this.i18n.t(`admin.llm.functions.${fn.key}.name`),
       value: this.valueOf(fn.key),
     }));

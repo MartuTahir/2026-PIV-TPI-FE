@@ -88,9 +88,14 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
-  /** A course only shows the functions it may override; the Generator is platform only. */
+  /**
+   * A course only shows the functions it may override; the theory generator is platform only. The
+   * practical generator shows only once llm-service knows the function.
+   */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(
+      fn => fn.key !== 'AUTHORING' || this.authoringSupported(),
+    ),
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -101,6 +106,19 @@ export class LlmFunctionsPanelComponent {
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
+  /**
+   * Read in a course too: an llm-service that does not know AUTHORING answers other than 409, and
+   * the card hides instead of failing the screen, so it stays out of `singles`.
+   */
+  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
+  /** Hidden until the first answer; a reload keeps the card while the last value stays. */
+  readonly authoringSupported = computed(() => {
+    const error = this.authoring.error();
+    if (error) {
+      return isUnassigned(error);
+    }
+    return !this.authoring.isLoading() || this.authoring.value() !== undefined;
+  });
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
@@ -212,6 +230,8 @@ export class LlmFunctionsPanelComponent {
         return this.singleDraft(this.practicalGrader);
       case 'GENERATOR':
         return this.singleDraft(this.generator);
+      case 'AUTHORING':
+        return this.singleDraft(this.authoring);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -541,6 +561,9 @@ export class LlmFunctionsPanelComponent {
         return;
       case 'GENERATOR':
         this.generator.reload();
+        return;
+      case 'AUTHORING':
+        this.authoring.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();

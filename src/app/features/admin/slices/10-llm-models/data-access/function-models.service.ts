@@ -25,7 +25,7 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'EMBEDDING';
+type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
 
 /** The screen explains these read failures in place, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);

@@ -26,6 +26,7 @@ describe('function models', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
@@ -35,6 +36,7 @@ describe('function models', () => {
       'TUTOR',
       'MODERATOR',
       'EVALUATOR',
+      'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);

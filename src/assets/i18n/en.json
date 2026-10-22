@@ -7830,8 +7830,12 @@
           "description": "Grades the students' practical challenges. It has its own model, apart from the tutor evaluator, and does not go through this service's calibration."
         },
         "GENERATOR": {
-          "name": "Generator",
-          "description": "Drafts theory and practice assessments from the course material. It is set for the whole platform only."
+          "name": "Theory generator",
+          "description": "Drafts theory questions from the course material. It is set for the whole platform only."
+        },
+        "AUTHORING": {
+          "name": "Practical generator",
+          "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
           "name": "Embeddings",
