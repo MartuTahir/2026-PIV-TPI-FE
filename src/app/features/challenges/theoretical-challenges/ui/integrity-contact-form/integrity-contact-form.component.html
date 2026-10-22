@@ -54,4 +54,22 @@
       <p class="contact-text">{{ key | t }}</p>
     </generic-callout>
   }
+
+  @if (history().length > 0) {
+    <section class="contact-history" aria-labelledby="integrity-contact-history-title">
+      <h4 id="integrity-contact-history-title" class="contact-history-title">
+        {{ 'integrityContactUi.historyTitle' | t }}
+      </h4>
+      <ol class="contact-history-list">
+        @for (entry of history(); track entry.contactId) {
+          <li class="contact-history-item">
+            <time class="contact-history-date" [attr.datetime]="entry.contactedAt">
+              {{ entry.contactedAt | appDateTime }}
+            </time>
+            <span class="contact-history-text">{{ entry.message }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+  }
 </section>

@@ -13,6 +13,14 @@ export interface IntegrityContactFlag {
   status: string;
 }
 
+/** One contact in the history of an alert, oldest first (HU117). The history does not say if the notification left. */
+export interface IntegrityContactHistoryItem {
+  contactId: string;
+  actorId: string;
+  message: string;
+  contactedAt: string;
+}
+
 /** The body the professor sends (HU117). The back reads `message` as the student's text. */
 export interface IntegrityContactRequest {
   message: string;

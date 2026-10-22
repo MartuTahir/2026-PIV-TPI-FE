@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { IntegrityContactHistoryItem } from '../../data-access/integrity-contact.models';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-page.component';
@@ -15,6 +16,15 @@ describe('IntegrityReviewDetailPageComponent', () => {
   let httpMock: HttpTestingController;
 
   const CONTACT_URL = '/corrections/integrity/eval-1/flags/f-1/contact';
+  const HISTORY_URL = '/corrections/integrity/eval-1/flags/f-1/contacts';
+  const HISTORY: IntegrityContactHistoryItem[] = [
+    {
+      contactId: 'c-1',
+      actorId: 'teacher-1',
+      message: 'Pasá por mi consulta.',
+      contactedAt: '2026-10-22T14:05:00Z',
+    },
+  ];
 
   const initialDetail: IntegrityReviewDetail = {
     evaluationId: 'eval-1',
@@ -86,6 +96,33 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  const sendButton = (host: HTMLElement): HTMLButtonElement =>
+    Array.from(host.querySelectorAll('button')).find(candidate =>
+      candidate.textContent?.includes('Contactar al alumno'),
+    )!;
+
+  const type = (host: HTMLElement, text: string): void => {
+    const textarea = host.querySelector('textarea')!;
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  /** Creates the page; the history read it sends on the first render is left for the caller to answer. */
+  const create = (): void => {
+    fixture = TestBed.createComponent(IntegrityReviewDetailPageComponent);
+    fixture.detectChanges();
+  };
+
+  /** Creates the page and answers the history read it sent on the first render with `history`. */
+  const mount = (history: IntegrityContactHistoryItem[] = []): void => {
+    create();
+    httpMock
+      .expectOne(request => request.method === 'GET' && request.url.endsWith(HISTORY_URL))
+      .flush(history);
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
     detail.set(initialDetail);
     reload.mockReset();
@@ -106,13 +143,12 @@ describe('IntegrityReviewDetailPageComponent', () => {
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(IntegrityReviewDetailPageComponent);
-    fixture.detectChanges();
   });
 
   afterEach(() => httpMock.verify());
 
   it('shows questions in order, the suspicious badge, and readable event text', () => {
+    mount();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text.indexOf('Primera')).toBeLessThan(text.indexOf('Segunda'));
     expect(text).toContain('Sospechosa');
@@ -124,12 +160,14 @@ describe('IntegrityReviewDetailPageComponent', () => {
   });
 
   it('shows the unavailable-student label when the name is null', () => {
+    mount();
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
   });
 
   it('shows the contact form for an open alert and not for a dismissed one', () => {
+    mount();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-integrity-contact-form')).not.toBeNull();
 
@@ -138,35 +176,41 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(host.querySelector('app-integrity-contact-form')).toBeNull();
   });
 
-  it('posts the message to the contact endpoint of the alert and reloads the detail', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    const textarea = host.querySelector('textarea')!;
-    textarea.value = 'Pasá por mi consulta.';
-    textarea.dispatchEvent(new Event('input'));
+  it('reads the contact history of an open alert and shows the contacts it has', () => {
+    create();
+    const request = httpMock.expectOne(
+      req => req.method === 'GET' && req.url.endsWith(HISTORY_URL),
+    );
+    request.flush(HISTORY);
     fixture.detectChanges();
-    Array.from(host.querySelectorAll('button'))
-      .find(candidate => candidate.textContent?.includes('Contactar al alumno'))!
-      .click();
 
-    const request = httpMock.expectOne(req => req.url.endsWith(CONTACT_URL));
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ message: 'Pasá por mi consulta.' });
-    request.flush({ contactId: 'c-1', flagStatus: 'CONTACTED', notified: true });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pasá por mi consulta.');
+  });
+
+  it('posts the message to the contact endpoint of the alert, reloads the detail and reads the history again', () => {
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Pasá por mi consulta.');
+    sendButton(host).click();
+
+    const post = httpMock.expectOne(req => req.url.endsWith(CONTACT_URL));
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ message: 'Pasá por mi consulta.' });
+    post.flush({ contactId: 'c-1', flagStatus: 'CONTACTED', notified: true });
+
+    httpMock.expectOne(req => req.method === 'GET' && req.url.endsWith(HISTORY_URL)).flush(HISTORY);
     fixture.detectChanges();
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain('El alumno recibió la notificación con tu mensaje.');
+    expect(host.textContent).toContain('Pasá por mi consulta.');
   });
 
   it('keeps the message and shows the failure when the back is unavailable', () => {
+    mount();
     const host = fixture.nativeElement as HTMLElement;
-    const textarea = host.querySelector('textarea')!;
-    textarea.value = 'Hola';
-    textarea.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    Array.from(host.querySelectorAll('button'))
-      .find(candidate => candidate.textContent?.includes('Contactar al alumno'))!
-      .click();
+    type(host, 'Hola');
+    sendButton(host).click();
 
     httpMock
       .expectOne(req => req.url.endsWith(CONTACT_URL))
@@ -176,5 +220,10 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(host.querySelector('textarea')!.value).toBe('Hola');
     expect(host.textContent).toContain('Revisá tu conexión e intentá de nuevo.');
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the page usable with an empty history: the form shows no contacts yet', () => {
+    mount([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.contact-history')).toBeNull();
   });
 });

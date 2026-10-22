@@ -4,10 +4,23 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { IntegrityContactRequest, IntegrityContactResponse } from './integrity-contact.models';
+import {
+  IntegrityContactHistoryItem,
+  IntegrityContactRequest,
+  IntegrityContactResponse,
+} from './integrity-contact.models';
 
 /** Base path of the professor's integrity queue (HU115, HU116, HU117). */
 export const INTEGRITY_PATH = '/theoretical-challenge/corrections/integrity';
+
+/**
+ * Builds the endpoint that reads the contact history of an alert (HU117).
+ * @param evaluationId the evaluation the alert belongs to
+ * @param flagId the alert
+ * @returns the `GET /corrections/integrity/{evaluation_id}/flags/{flag_id}/contacts` endpoint
+ */
+export const integrityContactsEndpoint = (evaluationId: string, flagId: string): string =>
+  `${INTEGRITY_PATH}/${evaluationId}/flags/${flagId}/contacts`;
 
 /**
  * Builds the endpoint that records a contact with the student behind an integrity alert (HU117).
@@ -26,6 +39,22 @@ export const integrityContactEndpoint = (evaluationId: string, flagId: string): 
 @Injectable({ providedIn: 'root' })
 export class IntegrityContactService {
   private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Reads the contacts already recorded for an alert, oldest first (HU117). The form shows them, so a failure is
+   * not toasted here.
+   * @param evaluationId the evaluation of the alert
+   * @param flagId the alert
+   * @returns the contacts, oldest first
+   */
+  contacts(evaluationId: string, flagId: string): Observable<IntegrityContactHistoryItem[]> {
+    return this.httpService.get<IntegrityContactHistoryItem[]>(
+      integrityContactsEndpoint(evaluationId, flagId),
+      {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      },
+    );
+  }
 
   /**
    * Records the contact and, when the notices are on, asks for the student's notification.

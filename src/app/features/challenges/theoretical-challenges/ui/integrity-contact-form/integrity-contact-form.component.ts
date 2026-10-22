@@ -10,10 +10,12 @@ import {
 } from '@angular/core';
 import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../../core/format';
 import { TPipe } from '../../../../../core/i18n';
 import {
   INTEGRITY_CONTACT_MAX_LENGTH,
   IntegrityContactFlag,
+  IntegrityContactHistoryItem,
   IntegrityContactResponse,
 } from '../../data-access/integrity-contact.models';
 
@@ -29,7 +31,7 @@ import {
  */
 @Component({
   selector: 'app-integrity-contact-form',
-  imports: [GenericButton, GenericCallout, GenericTextarea, TPipe],
+  imports: [AppDateTimePipe, GenericButton, GenericCallout, GenericTextarea, TPipe],
   templateUrl: './integrity-contact-form.component.html',
   styleUrl: './integrity-contact-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +45,8 @@ export class IntegrityContactFormComponent {
   readonly errorKey = input<string | null>(null);
   /** The last acknowledgement from the back, to say whether the notification left. */
   readonly lastResult = input<IntegrityContactResponse | null>(null);
+  /** The contacts already recorded for this alert, oldest first, as the back reads them (HU117 CA5). */
+  readonly history = input<readonly IntegrityContactHistoryItem[]>([]);
   /** Emitted with the trimmed message when the professor asks to contact the student. */
   readonly contactRequested = output<string>();
 

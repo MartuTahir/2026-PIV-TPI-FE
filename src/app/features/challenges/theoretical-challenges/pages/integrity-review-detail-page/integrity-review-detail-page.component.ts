@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -12,7 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 import { httpStatusOf } from '../../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { IntegrityContactResponse } from '../../data-access/integrity-contact.models';
+import {
+  IntegrityContactHistoryItem,
+  IntegrityContactResponse,
+} from '../../data-access/integrity-contact.models';
 import { IntegrityContactService } from '../../data-access/integrity-contact.service';
 import {
   IntegrityFlag,
@@ -37,6 +48,7 @@ interface FlagContactState {
 }
 
 const IDLE_CONTACT: FlagContactState = { sending: false, errorKey: null, lastResult: null };
+const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
 
 @Component({
   selector: 'app-integrity-review-detail-page',
@@ -109,6 +121,7 @@ const IDLE_CONTACT: FlagContactState = { sending: false, errorKey: null, lastRes
                           [sending]="contactStateOf(flag.flagId).sending"
                           [errorKey]="contactStateOf(flag.flagId).errorKey"
                           [lastResult]="contactStateOf(flag.flagId).lastResult"
+                          [history]="historyOf(flag.flagId)"
                           (contactRequested)="contact(flag.flagId, $event)"
                         />
                       }
@@ -211,6 +224,26 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly detail = this.review.detail(this.evaluationId);
   /** Contact state per alert, so each form keeps its own request, failure and acknowledgement. */
   private readonly contactStates = signal<Readonly<Record<string, FlagContactState>>>({});
+  /** The contact history of each alert, read from the back (HU117). */
+  private readonly historyStates = signal<
+    Readonly<Record<string, readonly IntegrityContactHistoryItem[]>>
+  >({});
+  /** The alerts that take a contact, as one string: the history is read again only when that set changes. */
+  private readonly contactableFlagIds = computed(() =>
+    (this.detail.value()?.questions ?? [])
+      .flatMap(question => question.flags)
+      .filter(flag => this.canContact(flag))
+      .map(flag => flag.flagId)
+      .join(','),
+  );
+
+  constructor() {
+    effect(() => {
+      const ids = this.contactableFlagIds();
+      if (!ids) return;
+      untracked(() => ids.split(',').forEach(flagId => this.loadHistory(flagId)));
+    });
+  }
   protected readonly orderedQuestions = computed(() =>
     [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
@@ -221,6 +254,16 @@ export class IntegrityReviewDetailPageComponent {
   protected contactStateOf(flagId: string): FlagContactState {
     return this.contactStates()[flagId] ?? IDLE_CONTACT;
   }
+  protected historyOf(flagId: string): readonly IntegrityContactHistoryItem[] {
+    return this.historyStates()[flagId] ?? NO_HISTORY;
+  }
+  /** Reads the contacts the back has for one alert. A failed read leaves the history empty, without a toast. */
+  private loadHistory(flagId: string): void {
+    this.contacts.contacts(this.evaluationId(), flagId).subscribe({
+      next: items => this.historyStates.update(states => ({ ...states, [flagId]: items })),
+      error: () => undefined,
+    });
+  }
   /** Sends the professor's message to the student behind one alert, then reloads the detail so its state is the back's. */
   protected contact(flagId: string, message: string): void {
     if (this.contactStateOf(flagId).sending) return;
@@ -229,6 +272,7 @@ export class IntegrityReviewDetailPageComponent {
       next: response => {
         this.setContactState(flagId, { sending: false, errorKey: null, lastResult: response });
         this.detail.reload();
+        this.loadHistory(flagId);
       },
       error: (error: unknown) => {
         this.setContactState(flagId, {

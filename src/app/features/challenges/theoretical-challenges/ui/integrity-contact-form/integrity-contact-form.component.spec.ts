@@ -136,4 +136,35 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     expect(host.querySelector('button')).toBeNull();
     expect(host.textContent).toContain('Esta alerta ya fue descartada o confirmada');
   });
+  it('shows the contact history it receives, with the date and the message of each contact', () => {
+    const host = render();
+
+    fixture.componentRef.setInput('history', [
+      {
+        contactId: 'c-1',
+        actorId: 'teacher-1',
+        message: 'Pasá por mi consulta.',
+        contactedAt: '2026-10-22T14:05:00Z',
+      },
+      {
+        contactId: 'c-2',
+        actorId: 'teacher-1',
+        message: 'Traé el apunte.',
+        contactedAt: '2026-10-22T15:00:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const items = host.querySelectorAll('.contact-history-item');
+    expect(items.length).toBe(2);
+    expect(items[0].textContent).toContain('Pasá por mi consulta.');
+    expect(items[1].textContent).toContain('Traé el apunte.');
+    expect(host.querySelector('.contact-history-date')?.textContent?.trim()).not.toBe('');
+  });
+
+  it('shows no history section while the alert has no contacts', () => {
+    const host = render();
+
+    expect(host.querySelector('.contact-history')).toBeNull();
+  });
 });

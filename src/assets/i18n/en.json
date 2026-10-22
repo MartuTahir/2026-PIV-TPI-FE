@@ -15682,6 +15682,7 @@
     "resolved": "This alert was already dismissed or confirmed, so it takes no more contacts.",
     "failedTitle": "The student could not be contacted",
     "failed": "Check your connection and try again. Your message is still written.",
+    "historyTitle": "Contacts saved for this alert",
     "invalid": "The message is not valid. Write between 1 and 500 characters."
   },
   "theoryBankUi": {

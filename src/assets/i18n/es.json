@@ -15682,6 +15682,7 @@
     "resolved": "Esta alerta ya fue descartada o confirmada, así que no admite más contactos.",
     "failedTitle": "No se pudo contactar al alumno",
     "failed": "Revisá tu conexión e intentá de nuevo. Tu mensaje sigue escrito.",
+    "historyTitle": "Contactos guardados de esta alerta",
     "invalid": "El mensaje no es válido. Escribí entre 1 y 500 caracteres."
   },
   "theoryBankUi": {
