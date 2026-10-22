@@ -4,10 +4,13 @@ export const INTEGRITY_CONTACT_MAX_LENGTH = 500;
 /** The states an integrity alert can be in (HU113, HU117). */
 export type IntegrityContactFlagStatus = 'OPEN' | 'CONTACTED' | 'DISMISSED' | 'CONFIRMED';
 
-/** The part of an integrity alert this flow needs: its id and the state the back last reported. */
+/**
+ * The part of an integrity alert this flow needs: its id and the state the back last reported. The status
+ * is a plain string, as the review list sends it; the form only compares it with DISMISSED and CONFIRMED.
+ */
 export interface IntegrityContactFlag {
   flagId: string;
-  status: IntegrityContactFlagStatus;
+  status: string;
 }
 
 /** The body the professor sends (HU117). The back reads `message` as the student's text. */

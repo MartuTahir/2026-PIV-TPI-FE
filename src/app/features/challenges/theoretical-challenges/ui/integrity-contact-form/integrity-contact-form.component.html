@@ -33,7 +33,7 @@
     </div>
   }
 
-  @if (notice(); as result) {
+  @if (lastResult(); as result) {
     @if (result.notified) {
       <generic-callout tone="success" [live]="true" [title]="'integrityContactUi.sentTitle' | t">
         <p class="contact-text">{{ 'integrityContactUi.sent' | t }}</p>
@@ -49,36 +49,9 @@
     }
   }
 
-  @if (failure() === 'resolved') {
-    <generic-callout tone="warning" [live]="true" [title]="'integrityContactUi.resolvedTitle' | t">
-      <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
-    </generic-callout>
-  } @else if (failure() === 'unavailable') {
+  @if (errorKey(); as key) {
     <generic-callout tone="danger" [live]="true" [title]="'integrityContactUi.failedTitle' | t">
-      <p class="contact-text">{{ 'integrityContactUi.failed' | t }}</p>
+      <p class="contact-text">{{ key | t }}</p>
     </generic-callout>
-  }
-
-  @if (history().length > 0) {
-    <section class="contact-history" aria-labelledby="integrity-contact-history-title">
-      <h4 id="integrity-contact-history-title" class="contact-history-title">
-        {{ 'integrityContactUi.historyTitle' | t }}
-      </h4>
-      <ol class="contact-history-list">
-        @for (entry of history(); track $index) {
-          <li class="contact-history-item">
-            <span class="contact-history-text">{{ entry.message }}</span>
-            <span class="contact-history-state">
-              {{
-                (entry.notified
-                  ? 'integrityContactUi.historyNotified'
-                  : 'integrityContactUi.historyRecorded'
-                ) | t
-              }}
-            </span>
-          </li>
-        }
-      </ol>
-    </section>
   }
 </section>
