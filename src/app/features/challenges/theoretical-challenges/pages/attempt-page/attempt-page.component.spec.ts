@@ -20,6 +20,7 @@ import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.c
 import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
@@ -122,6 +123,17 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
+        {
+          provide: IntegrityTelemetryService,
+          useValue: {
+            start: vi.fn(),
+            stop: vi.fn(),
+            flushOnExit: vi.fn(),
+            record: vi.fn(),
+            markCopied: vi.fn(),
+            wasCopied: vi.fn(),
+          },
+        },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
       ],
