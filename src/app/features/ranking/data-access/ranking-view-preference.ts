@@ -1,5 +1,7 @@
 import { ViewMode } from '@2026-p4-fe/ui';
 
+import type { RankingOrder } from './ranking.models';
+
 export const RANKING_VIEW_STORAGE_KEY = 'tpi.view.ranking.list';
 export const RANKING_PICKER_VIEW_STORAGE_KEY = 'tpi.view.ranking.picker';
 
@@ -40,6 +42,30 @@ export function readRankingPickerView(): ViewMode {
 export function storeRankingPickerView(mode: ViewMode): void {
   try {
     localStorage.setItem(RANKING_PICKER_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Local storage may be disabled or restricted in private browsing.
+  }
+}
+
+export const RANKING_ORDER_STORAGE_KEY = 'tpi.view.ranking.order';
+
+/**
+ * Order a staff member picked to look at the ranking (XP or grade). It is only their view, kept in
+ * this browser: null when they never picked one, so the course order applies.
+ */
+export function readRankingViewOrder(): RankingOrder | null {
+  try {
+    const value = localStorage.getItem(RANKING_ORDER_STORAGE_KEY);
+    return value === 'XP' || value === 'SCORE' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stores the order a staff member looks at the ranking with. Storage errors are ignored. */
+export function storeRankingViewOrder(order: RankingOrder): void {
+  try {
+    localStorage.setItem(RANKING_ORDER_STORAGE_KEY, order);
   } catch {
     // Local storage may be disabled or restricted in private browsing.
   }

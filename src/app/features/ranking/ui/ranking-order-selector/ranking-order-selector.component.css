@@ -2,21 +2,6 @@
   display: block;
 }
 
-.order-selector-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .order-select {
-  min-width: 11rem;
-}
-
-.saving-indicator {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.error-wrap {
-  margin-top: var(--space-2);
+  min-width: 8rem;
 }
