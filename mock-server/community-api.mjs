@@ -425,4 +425,49 @@ export function registerCommunityMock(app) {
     initialPosts.unshift(newPost);
     res.status(201).json(newPost);
   });
+  // --- Cohort & Course mocks to satisfy course layout guards during local dev ---
+  app.get('/api/course/students/me/pending-surveys', (req, res) => {
+    res.json([]);
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      course_cohort_id: cohortId,
+      role: 'STUDENT',
+      can_read: true,
+      can_write: true,
+    });
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      id: cohortId,
+      course_base_id: 'course-base-p4',
+      course_base_name: 'Programación IV',
+      status: 'ACTIVE',
+      start_date: '2026-03-01T00:00:00Z',
+      end_date: '2026-11-30T00:00:00Z',
+      is_active: true,
+      short_description: 'Comisión 2K6 - 2026',
+    });
+  });
+
+  app.get('/api/course/course-cohorts/me', (req, res) => {
+    res.json({
+      content: [
+        {
+          id: 'c1',
+          course_base_name: 'Programación IV',
+          status: 'ACTIVE',
+        },
+      ],
+      total_elements: 1,
+    });
+  });
+
+  app.get('/api/course/enrollments/me', (req, res) => {
+    res.json([]);
+  });
 }

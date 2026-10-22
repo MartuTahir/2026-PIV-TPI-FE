@@ -174,4 +174,22 @@ describe('Community Mock API Integration', () => {
     const toggle2 = await (await fetch(`${base}/mock/toggle`, { method: 'POST' })).json();
     assert.equal(toggle2.isReadOnly, false);
   });
+  it('GET /api/course/course-cohorts/:id/membership returns student membership', async () => {
+    const origin = base.replace('/api/community', '');
+    const res = await fetch(`${origin}/api/course/course-cohorts/c1/membership`);
+    assert.equal(res.status, 200);
+    const membership = await res.json();
+    assert.equal(membership.course_cohort_id, 'c1');
+    assert.equal(membership.role, 'STUDENT');
+    assert.equal(membership.can_read, true);
+  });
+
+  it('GET /api/course/students/me/pending-surveys returns empty array', async () => {
+    const origin = base.replace('/api/community', '');
+    const res = await fetch(`${origin}/api/course/students/me/pending-surveys`);
+    assert.equal(res.status, 200);
+    const surveys = await res.json();
+    assert.ok(Array.isArray(surveys));
+    assert.equal(surveys.length, 0);
+  });
 });
