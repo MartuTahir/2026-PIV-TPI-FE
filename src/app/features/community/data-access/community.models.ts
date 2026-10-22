@@ -136,14 +136,30 @@ export function isImageAttachment(attachment: PostAttachment): boolean {
   return /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
 
+/**
+ * Comment on a question or an answer (`PostCommentResponse`). `contentText` is `null`
+ * when the comment was deleted, or hidden by moderation for a viewer who cannot read it.
+ */
 export interface PostComment {
   id: string;
+  cohortId?: string;
+  postId: string;
+  /** Answer the comment hangs from, or `null` when it comments the question itself. */
+  answerId: string | null;
   authorUserId: string;
   author: PostAuthor;
-  contentMarkdown: string;
+  contentText: string | null;
+  isHidden: boolean;
   isDeleted: boolean;
   createdAt: string;
-  updatedAt: string;
+}
+
+/** Longest comment the backend accepts. */
+export const MAX_COMMENT_LENGTH = 1000;
+
+/** Body of `POST /posts/{postId}/comments` and `POST /answers/{answerId}/comments`. */
+export interface CreateCommentRequest {
+  contentText: string;
 }
 
 export interface ThreadAnswer {
