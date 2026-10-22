@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -10,7 +9,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
@@ -59,7 +58,12 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
-import { readRankingView, storeRankingView } from '../../data-access/ranking-view-preference';
+import {
+  readRankingView,
+  readRankingViewOrder,
+  storeRankingView,
+  storeRankingViewOrder,
+} from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
   RankingLoadError,
@@ -357,7 +361,6 @@ export class RankingPageComponent {
   private readonly roadmapData = inject(RoadmapDataPort);
 
   private readonly injector = inject(Injector);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   private readonly exporter = inject(ExportService);
@@ -719,58 +722,26 @@ export class RankingPageComponent {
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
 
-  /** Ranking order mode: 'XP' (total XP) or 'SCORE' (average score) (T-45.11). */
-  protected readonly currentOrder = computed<RankingOrder>(() => this.view()?.rankingOrder ?? 'XP');
+  /** Order of the course (T-45.11): the one the backend ranks with, and every student sees. */
+  protected readonly officialOrder = computed<RankingOrder>(
+    () => this.view()?.rankingOrder ?? 'XP',
+  );
 
-  /** Roadmap ID that owns the ranking order configuration (T-45.11). */
-  protected readonly roadmapId = computed<string | null>(() => this.view()?.roadmapId ?? null);
+  /** Order a staff member picked for their own view, kept in this browser; null = the course's. */
+  private readonly viewOrder = signal<RankingOrder | null>(readRankingViewOrder());
 
-  /** Whether a ranking order PATCH mutation is currently in flight (T-45.11). */
-  protected readonly isOrderSaving = signal(false);
-
-  /** Whether the last ranking order PATCH mutation failed (T-45.11). */
-  protected readonly orderError = signal(false);
-
-  private pendingOrder: RankingOrder | null = null;
+  /**
+   * Order the page shows: staff look with their own pick (it changes nothing for anyone else and
+   * never reaches the backend); a student always sees the course order.
+   */
+  protected readonly currentOrder = computed<RankingOrder>(() =>
+    this.staff() ? (this.viewOrder() ?? this.officialOrder()) : this.officialOrder(),
+  );
 
   protected onOrderSelected(order: RankingOrder): void {
-    const rid = this.roadmapId();
-    if (!rid || this.isOrderSaving()) return;
-
-    this.pendingOrder = order;
-    this.saveOrder(rid, order);
-  }
-
-  protected onOrderRetry(): void {
-    const rid = this.roadmapId();
-    if (!rid || !this.pendingOrder || this.isOrderSaving()) return;
-    this.saveOrder(rid, this.pendingOrder);
-  }
-
-  protected onOrderCancel(): void {
-    this.orderError.set(false);
-    this.pendingOrder = null;
-  }
-
-  private saveOrder(roadmapId: string, order: RankingOrder): void {
-    this.isOrderSaving.set(true);
-    this.orderError.set(false);
-
-    this.data
-      .updateRankingOrder(roadmapId, order)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.isOrderSaving.set(false);
-          this.orderError.set(false);
-          this.pendingOrder = null;
-          this.retry();
-        },
-        error: () => {
-          this.isOrderSaving.set(false);
-          this.orderError.set(true);
-        },
-      });
+    this.viewOrder.set(order);
+    storeRankingViewOrder(order);
+    this.page.set(0);
   }
 
   /**
@@ -786,7 +757,7 @@ export class RankingPageComponent {
     const lang = this.i18n.lang();
     const all =
       v.role === 'TEACHER'
-        ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
+        ? this.inViewOrder(v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)))
         : v.list.map((r, index) => {
             // The own row shows the translated "you" in the template, never a name.
             if ('name' in r) return this.toLine(r, '', true);
@@ -798,6 +769,25 @@ export class RankingPageComponent {
     // Group by zone so each header shows once; the sort is stable, so order holds inside a zone.
     return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
   });
+
+  /**
+   * The staff view in the order its viewer picked, when it is not the course's: places by that
+   * metric (rows without a grade last), level rows sharing the place. The tiebreak note told how
+   * the course order settled a tie, so it does not apply here.
+   */
+  private inViewOrder(lines: Line[]): Line[] {
+    const order = this.currentOrder();
+    if (order === this.officialOrder()) return lines;
+    const metric = (l: Line): number => (order === 'SCORE' ? (l.avgScore ?? -1) : l.xp);
+    const sorted = [...lines].sort((a, b) => metric(b) - metric(a) || a.position - b.position);
+    const placed: Line[] = [];
+    for (const [i, line] of sorted.entries()) {
+      const previous = placed.at(-1);
+      const tied = previous !== undefined && metric(sorted[i - 1]) === metric(line);
+      placed.push({ ...line, position: tied ? previous.position : i + 1, tiebreakKey: null });
+    }
+    return placed;
+  }
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
 

@@ -1585,7 +1585,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       expect(cells).toContain('Sin nota');
     });
 
-    it('renders app-ranking-order-selector for staff when roadmapId is present', () => {
+    it('renders the order selector for staff', () => {
       const el = create({
         ...staffOf(2),
         rankingOrder: 'SCORE',
@@ -1595,73 +1595,118 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       expect(el.querySelector('app-ranking-order-selector')).toBeTruthy();
     });
 
-    it('calls updateRankingOrder when selector emits orderSelected and reloads ranking on success', () => {
-      const updateRankingOrder = vi.fn().mockReturnValue(of(undefined));
-      const getRanking = vi.fn().mockReturnValue(
-        of({
-          ...staffOf(2),
-          rankingOrder: 'XP',
-          roadmapId: 'rm-1',
-        }),
-      );
+    describe('the order a staff member picks is only their view', () => {
+      afterEach(() => localStorage.removeItem('tpi.view.ranking.order'));
 
-      TestBed.configureTestingModule({
-        imports: [RankingPageComponent],
-        providers: [
-          provideRouter([]),
-          provideSpanishI18n(),
-          IN_COURSE,
-          {
-            provide: RankingDataPort,
-            useValue: { getRanking, updateRankingOrder },
-          },
-        ],
+      function staffPage(rows: RankingRow[]): {
+        fixture: ReturnType<typeof TestBed.createComponent<RankingPageComponent>>;
+        getRanking: ReturnType<typeof vi.fn>;
+        updateRankingOrder: ReturnType<typeof vi.fn>;
+      } {
+        const updateRankingOrder = vi.fn().mockReturnValue(of(undefined));
+        const getRanking = vi.fn().mockReturnValue(
+          of({
+            role: 'TEACHER',
+            rows,
+            cutoffs: null,
+            totalEnrolled: rows.length,
+            rankingOrder: 'XP',
+          }),
+        );
+        TestBed.configureTestingModule({
+          imports: [RankingPageComponent],
+          providers: [
+            provideRouter([]),
+            provideSpanishI18n(),
+            IN_COURSE,
+            { provide: RankingDataPort, useValue: { getRanking, updateRankingOrder } },
+          ],
+        });
+        const fixture = TestBed.createComponent(RankingPageComponent);
+        fixture.detectChanges();
+        return { fixture, getRanking, updateRankingOrder };
+      }
+
+      const bodyRows = (el: HTMLElement): string[][] =>
+        [...el.querySelectorAll('tbody tr:not(.zone)')].map(tr =>
+          [...tr.querySelectorAll('td')].slice(0, 2).map(td => td.textContent?.trim() ?? ''),
+        );
+
+      it('orders the table by grade without asking the backend, and keeps the pick here', () => {
+        const { fixture, getRanking, updateRankingOrder } = staffPage([
+          row(1, { xpTotal: 900, avgScore: 50, tiebreak: 'badges' }),
+          row(2, { xpTotal: 800, avgScore: 90 }),
+          row(3, { xpTotal: 700, avgScore: null }),
+        ]);
+        const el = fixture.nativeElement as HTMLElement;
+
+        fixture.debugElement
+          .query(By.directive(RankingOrderSelectorComponent))
+          .triggerEventHandler('orderSelected', 'SCORE');
+        fixture.detectChanges();
+
+        // Places by grade; a row without a grade goes last. The course order did not change.
+        expect(bodyRows(el)).toEqual([
+          ['1', expect.stringContaining('Ana N2')],
+          ['2', expect.stringContaining('Ana N1')],
+          ['3', expect.stringContaining('Ana N3')],
+        ]);
+        // The tiebreak note told how the course order settled a tie: not this order's.
+        expect(el.querySelector('tbody .tiebreak')).toBeNull();
+        expect(updateRankingOrder).not.toHaveBeenCalled();
+        expect(getRanking).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem('tpi.view.ranking.order')).toBe('SCORE');
       });
-      const fixture = TestBed.createComponent(RankingPageComponent);
-      fixture.detectChanges();
 
-      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
-      expect(selectorDebug).toBeTruthy();
+      it('gives rows with the same grade the same place', () => {
+        localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+        const { fixture } = staffPage([
+          row(1, { avgScore: 70 }),
+          row(2, { avgScore: 90 }),
+          row(3, { avgScore: 90 }),
+        ]);
 
-      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
-      fixture.detectChanges();
-
-      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
-      expect(getRanking).toHaveBeenCalledTimes(2);
-    });
-
-    it('sets error on selector when updateRankingOrder fails', () => {
-      const updateRankingOrder = vi.fn().mockReturnValue(throwError(() => new Error('fail')));
-      const getRanking = vi.fn().mockReturnValue(
-        of({
-          ...staffOf(2),
-          rankingOrder: 'XP',
-          roadmapId: 'rm-1',
-        }),
-      );
-
-      TestBed.configureTestingModule({
-        imports: [RankingPageComponent],
-        providers: [
-          provideRouter([]),
-          provideSpanishI18n(),
-          IN_COURSE,
-          {
-            provide: RankingDataPort,
-            useValue: { getRanking, updateRankingOrder },
-          },
-        ],
+        expect(bodyRows(fixture.nativeElement as HTMLElement).map(([place]) => place)).toEqual([
+          '1',
+          '1',
+          '3',
+        ]);
       });
-      const fixture = TestBed.createComponent(RankingPageComponent);
-      fixture.detectChanges();
 
-      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
-      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
-      fixture.detectChanges();
+      it('never reaches a student, who sees the course order', () => {
+        localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+        const me = row(1);
+        const view: StudentRankingView = {
+          role: 'STUDENT',
+          me,
+          top3: [],
+          bottom3: [],
+          cutoffs: null,
+          list: [me],
+          totalEnrolled: 5,
+          rankingOrder: 'XP',
+        };
+        TestBed.configureTestingModule({
+          imports: [RankingPageComponent],
+          providers: [
+            provideRouter([]),
+            provideSpanishI18n(),
+            IN_COURSE,
+            {
+              provide: RankingDataPort,
+              useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+            },
+          ],
+        });
+        const fixture = TestBed.createComponent(RankingPageComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
 
-      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
-      const selectorComp = selectorDebug.componentInstance as RankingOrderSelectorComponent;
-      expect(selectorComp.error()).toBe(true);
+        expect(el.querySelector('app-ranking-order-selector')).toBeNull();
+        expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+          'Orden: XP',
+        );
+      });
     });
   });
 });

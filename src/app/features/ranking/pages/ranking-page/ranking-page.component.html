@@ -58,15 +58,12 @@
             (valueChange)="onGroupChange($event)"
           />
         }
-        @if (staff() && roadmapId()) {
+        <!-- Staff only, and only for whoever picks it: the course order (students) stays. -->
+        @if (staff()) {
           <app-ranking-order-selector
             class="filter-select"
             [currentOrder]="currentOrder()"
-            [saving]="isOrderSaving()"
-            [error]="orderError()"
             (orderSelected)="onOrderSelected($event)"
-            (retry)="onOrderRetry()"
-            (cancelled)="onOrderCancel()"
           />
         }
         @if (!staff() && me()) {
