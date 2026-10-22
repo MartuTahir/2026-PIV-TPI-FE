@@ -24,10 +24,11 @@ import {
 import { TPipe } from '../../../../../core/i18n';
 import { CATEGORY_NAME_MAX_LENGTH, ItemCategory } from '../../data-access/item-category.models';
 
-/** Height of one category row, and of the pager with the room a row being renamed takes. */
-const ROW_HEIGHT = 52;
+/** Height of one category row and the space between rows, as drawn. */
+const ROW_HEIGHT = 50;
 const ROW_GAP = 8;
-const FOOTER_HEIGHT = 64 + 64;
+/** The pager below the list (its buttons and the «Mostrando» line) with the gap above it. */
+const FOOTER_HEIGHT = 96;
 
 /** A rename the professor confirmed. */
 export interface CategoryRename {
@@ -129,7 +130,7 @@ export interface CategoryRename {
                   </div>
                 </form>
               } @else {
-                <span class="category-name">{{ category.name }}</span>
+                <span class="category-name" [attr.title]="category.name">{{ category.name }}</span>
                 <span class="category-count">
                   {{
                     (category.itemCount === 1
@@ -197,10 +198,11 @@ export interface CategoryRename {
         min-height: 0;
       }
 
+      /* The list on top and the pager pinned to the bottom of the drawer. */
       .category-results {
         flex: 1;
-        display: grid;
-        align-content: start;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         min-height: 0;
         overflow: hidden;
@@ -211,6 +213,7 @@ export interface CategoryRename {
         display: block;
         width: 100%;
         min-width: 0;
+        margin-top: auto;
       }
 
       .create-form,
@@ -255,11 +258,14 @@ export interface CategoryRename {
         border-radius: var(--tpi-radius-md);
       }
 
+      /* One line per row, so every row is as tall as the page measured; the full name on hover. */
       .category-name {
         flex: 1 1 10rem;
         min-width: 0;
+        overflow: hidden;
         font-weight: 600;
-        overflow-wrap: anywhere;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .category-count,
