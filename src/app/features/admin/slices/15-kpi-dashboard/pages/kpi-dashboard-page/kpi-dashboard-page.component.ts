@@ -33,7 +33,7 @@ import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
-import { CsatKpi } from '../../data-access/csat-kpi.models';
+import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';
 import {
   CourseCsvButtonComponent,
@@ -176,12 +176,21 @@ export class KpiDashboardPageComponent {
   /** Load failure of the platform KPIs. */
   readonly loadError = this.service.platformKpis.error;
 
+  /** Why the values on screen are shown or hidden; null while there is no KPI. */
+  readonly status = computed<CsatKpiStatus | null>(() => {
+    const kpi = this.kpi();
+    return kpi ? csatKpiStatus(kpi) : null;
+  });
+
+  /** Whether no survey reached the Backoffice yet: there is nothing to show, not even zeros. */
+  readonly noData = computed(() => this.status() === 'NO_DATA');
+
   /** Whether the answers are below the PAR-18 threshold. */
-  readonly insufficientSample = computed(() => this.kpi()?.insufficientSample ?? false);
+  readonly insufficientSample = computed(() => this.status() === 'INSUFFICIENT_SAMPLE');
 
   /** Whether the scores are only visible after the course closes. */
   readonly availableAfterCourseClose = computed(
-    () => this.kpi()?.availableAfterCourseClose ?? false,
+    () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
   );
 
   constructor() {

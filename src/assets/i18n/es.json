@@ -6370,6 +6370,10 @@
         "title": "Sin KPIs",
         "description": "Todavía no hay métricas de satisfacción para mostrar."
       },
+      "noData": {
+        "title": "Sin datos todavía",
+        "description": "Todavía no llegaron encuestas de los cursos. Los KPIs aparecen cuando haya respuestas."
+      },
       "tabs": {
         "general": "General",
         "courses": "Cursos"

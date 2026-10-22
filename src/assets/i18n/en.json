@@ -6370,6 +6370,10 @@
         "title": "No KPIs",
         "description": "There are no satisfaction metrics to show yet."
       },
+      "noData": {
+        "title": "No data yet",
+        "description": "No course surveys have arrived yet. The KPIs appear once there are answers."
+      },
       "tabs": {
         "general": "General",
         "courses": "Courses"
