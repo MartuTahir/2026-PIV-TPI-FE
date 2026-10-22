@@ -25,7 +25,7 @@ import {
 } from '../../data-access/section.models';
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
-import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';

@@ -18,7 +18,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
-import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';

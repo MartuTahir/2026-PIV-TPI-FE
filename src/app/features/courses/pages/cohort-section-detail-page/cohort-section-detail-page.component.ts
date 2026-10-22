@@ -32,7 +32,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
-import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {

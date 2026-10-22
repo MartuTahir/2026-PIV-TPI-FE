@@ -8,11 +8,25 @@ import {
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
-const BLOCKED_TAGS = ['script', 'iframe', 'object', 'embed', 'base', 'meta', 'link'];
+const BLOCKED_TAGS = [
+  'script',
+  'iframe',
+  'object',
+  'embed',
+  'base',
+  'meta',
+  'link',
+  'style',
+  'form',
+];
+
+const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:'];
 
 /**
- * Removes the parts of authored HTML that can run code (script-like tags, `on*` handlers and
- * `javascript:` URLs) while keeping every other markup the course editor can produce
+ * Removes the parts of authored HTML that can run code or break page integrity
+ * (script, style, form, embed-like tags, `on*` event handlers, `srcdoc`, and
+ * dangerous protocol URLs like `javascript:`, `vbscript:`, `data:` including obfuscated variants)
+ * while keeping safe markup that the course editor can produce
  * (buttons, tables, code samples, styled blocks, media, ...).
  */
 export function cleanRichHtml(html: string): string {
@@ -22,12 +36,31 @@ export function cleanRichHtml(html: string): string {
   doc.body.querySelectorAll('*').forEach(element => {
     for (const attr of Array.from(element.attributes)) {
       const name = attr.name.toLowerCase();
-      const value = attr.value.trim().toLowerCase();
-      if (
-        name.startsWith('on') ||
-        ((name === 'href' || name === 'src' || name === 'action' || name === 'formaction') &&
-          value.startsWith('javascript:'))
-      ) {
+      // Normalize value by stripping whitespace and control characters (e.g. &#x09; / tabs)
+      // eslint-disable-next-line no-control-regex
+      const normalizedValue = attr.value.replace(/[\s\u0000-\u001F]/g, '').toLowerCase();
+
+      // Block inline event handlers (onclick, onload, onerror, etc.)
+      if (name.startsWith('on')) {
+        element.removeAttribute(attr.name);
+        continue;
+      }
+
+      // Block srcdoc attributes which allow arbitrary HTML/script execution
+      if (name === 'srcdoc') {
+        element.removeAttribute(attr.name);
+        continue;
+      }
+
+      // Check URL attributes for dangerous protocols (javascript:, vbscript:, data:)
+      const isUrlAttr =
+        name === 'href' ||
+        name === 'src' ||
+        name === 'action' ||
+        name === 'formaction' ||
+        name === 'xlink:href';
+
+      if (isUrlAttr && DANGEROUS_PROTOCOLS.some(proto => normalizedValue.startsWith(proto))) {
         element.removeAttribute(attr.name);
       }
     }
@@ -133,7 +166,7 @@ export function cleanRichHtml(html: string): string {
       border-inline-start: 3px solid var(--tpi-primary);
     }
 
-    .app-rich-content :where(img, video, iframe) {
+    .app-rich-content :where(img, video) {
       max-width: 100%;
       height: auto;
     }
