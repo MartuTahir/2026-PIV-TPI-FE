@@ -15,6 +15,7 @@
 :host(.grid) .gamification-hud {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+  align-items: center;
 }
 
 :host(.row) .gamification-hud {
@@ -26,23 +27,48 @@
 .hud-item {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 0.2rem;
   min-width: 0;
+  width: 100%;
+}
+
+:host(.row) .hud-item {
+  align-items: flex-start;
+  text-align: left;
+  width: auto;
 }
 
 .hud-label {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.25rem;
+  max-width: 100%;
   font-size: var(--fs-micro);
   font-weight: 500;
   color: var(--tpi-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:host(.row) .hud-label {
+  justify-content: flex-start;
 }
 
 .hud-hearts {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+:host(.row) .hud-hearts {
+  justify-content: flex-start;
 }
 
 .hud-val {
@@ -50,6 +76,10 @@
   font-weight: 600;
   color: var(--tpi-text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: center;
 }
 
 .gold-text {
@@ -132,4 +162,8 @@
   font-weight: 600;
   color: var(--tpi-primary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: center;
 }
