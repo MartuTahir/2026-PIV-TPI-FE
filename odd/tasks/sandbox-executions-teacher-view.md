@@ -40,10 +40,18 @@ Filtro por `attempt_id` en la UI (el contrato lo admite; el issue lo marca opcio
 - [x] T3: adaptador HTTP (spec con `HttpTestingController`: parámetros, cabecera, mapeo).
 - [x] T4: errores de re-corrección por código y `Retry-After` + almacén de claves de idempotencia.
 - [x] T5: ámbito de tests del desafío + estadísticas (ventana de `most_failed_tests`).
-- [ ] T6: componentes `ui/` (filtros, tabla, resumen) y página contenedora con sus specs de DOM.
-- [ ] T7: i18n es/en, rutas y entrada en `app.routes.ts`.
-- [ ] T8: chequeos (`ui:review`, `ui:review:pr`, scripts del harness, tests) y reporte.
+- [x] T6: componentes `ui/` (filtros, tabla, resumen) y página contenedora con sus specs de DOM.
+- [x] T7: i18n es/en, rutas y entrada en `app.routes.ts`.
+- [x] T8: chequeos (`ui:review`, `ui:review:pr`, scripts del harness, tests) y reporte.
 
 ## Provisorio (`TODO(#575): confirmar contrato`)
 
 Todo lo marcado con ese comentario: nombres de campos del listado, forma de la respuesta paginada, formato de la «causa del error», nombres de los parámetros `from`/`to` (instante o fecha) y el adaptador en memoria como enlace por defecto.
+
+## Desvíos respecto del plan inicial
+
+- **Forma de la página.** El listado usa `SandboxExecutionPage` (`items`, `page`, `size`, `totalElements`, `totalPages`, página base 0), la misma forma que el Sandbox ya devuelve en `GET /executions?attempt_id` (`ExecutionPageResponse`), y no el sobre `PaginatedResponse` de otros servicios. Si #575 usa otro sobre, solo cambia el mapeo en `HttpSandboxExecutionsAdapter`.
+- **Textos de la causa del error.** Las frases de `sandboxExecutions.causes.*` interpretan los códigos que el Sandbox reporta (issue 555); falta que el equipo del Sandbox confirme el texto.
+- **Sin ayuda contextual (`help-hint`).** Las definiciones las escribe la persona, así que no se agregó ninguna.
+- **Sin entrada de menú.** La ruta `/sandbox-executions` existe y está protegida, pero no se enlaza desde la navegación hasta que el prototipo y Martín confirmen la ubicación.
+- **Hallazgo de ui-review sin resolver.** `UI-058` marca `[title]` de `app-error-state`: es una entrada del componente compartido, no el atributo nativo `title`.
