@@ -616,7 +616,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       const widget: monaco.editor.IOverlayWidget = {
         getId: () => LINE_MARK_TAG_ID + index,
         getDomNode: () => tag,
-        getPosition: () => null,
+        getPosition: () => ({
+          preference: {
+            top: Number.parseFloat(tag.style.top) || 0,
+            left: Number.parseFloat(tag.style.left) || 0,
+          },
+        }),
       };
       editor.addOverlayWidget(widget);
       return widget;
@@ -668,6 +673,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       tag.style.top = `${top}px`;
       tag.style.left = `${layout.width - layout.verticalScrollbarWidth - tag.offsetWidth - TAG_GAP}px`;
       tag.style.display = top < 0 || top > layout.height - font.lineHeight ? 'none' : '';
+      editor.layoutOverlayWidget(widget);
     });
   }
 
@@ -702,7 +708,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     }
     const range = monaco.Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end));
     if (this.editor) {
+      this.editor.pushUndoStop();
       this.editor.executeEdits(SELECTION_ACTION_ID, [{ range, text, forceMoveMarkers: true }]);
+      this.editor.pushUndoStop();
       this.editor.focus();
     } else {
       model.applyEdits([{ range, text }]);

@@ -14149,7 +14149,8 @@
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Encontrar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
-      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
+      "SQL_QUERY": "Consulta SQL"
     },
     "action": {
       "ensure": "preparar el desafío",
@@ -16255,7 +16256,8 @@
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
-      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
+      "SQL_QUERY": "Consulta SQL"
     },
     "difficulty": {
       "BASIC": "Básica",
