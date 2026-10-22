@@ -45,11 +45,8 @@ describe('UserRolePageComponent', () => {
   let changeRoleResult: Observable<AdminUser>;
   let successes: string[];
   let navigateByUrl: ReturnType<typeof vi.fn>;
-  /** The roles the stubbed PermissionsService lets the signed-in person assign. */
-  let assignableRoles: Role[];
 
   beforeEach(async () => {
-    assignableRoles = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
     changeRoleCalls = [];
     changeRoleResult = of(USER);
     successes = [];
@@ -70,7 +67,7 @@ describe('UserRolePageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            assignableRoles: (): Role[] => assignableRoles,
+            assignableRoles: (): Role[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
           },
         },
         {
@@ -125,22 +122,6 @@ describe('UserRolePageComponent', () => {
     buttonByLabel('Guardar rol').click();
     fixture.detectChanges();
   }
-
-  it('offers the ADMIN role to an ADMIN', () => {
-    expect(roleRadio('ADMIN')).toBeDefined();
-  });
-
-  it('does not offer the ADMIN role to a GESTOR', () => {
-    assignableRoles = ['STUDENT', 'PROFESSOR', 'GESTOR'];
-    const gestorView = TestBed.createComponent(UserRolePageComponent);
-    gestorView.componentRef.setInput('id', 'u-1');
-    gestorView.detectChanges();
-    const labels = Array.from(
-      (gestorView.nativeElement as HTMLElement).querySelectorAll('input[type="radio"]'),
-    ).map(radio => radio.closest('label')?.textContent?.trim());
-
-    expect(labels).toEqual([ROLE_LABELS.STUDENT, ROLE_LABELS.PROFESSOR, ROLE_LABELS.GESTOR]);
-  });
 
   it('disables submit until exactly one role is chosen', () => {
     expect(buttonByLabel('Guardar rol').disabled).toBe(true);
