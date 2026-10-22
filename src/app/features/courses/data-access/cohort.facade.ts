@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   CloneCourseCohortRequest,
   CohortProfessorRole,
@@ -21,6 +22,7 @@ import { CoursesService } from './courses.service';
 export class CohortFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
@@ -101,11 +103,25 @@ export class CohortFacade {
   });
 
   /**
+   * Whether the authenticated user is an administrator.
+   * Admins have read-only access to courses and cannot create or mutate anything.
+   */
+  readonly isAdmin = computed<boolean>(() => {
+    return (
+      this.tokenStore.isAdmin() ||
+      (this.authService.currentUser()?.role ?? '').toUpperCase() === 'ADMIN'
+    );
+  });
+
+  /**
    * Whether the authenticated professor has manager privileges.
    * Evaluated via the authenticated user role claim ('gestor') or a cohort-level
    * manager assignment on any of the currently loaded cohorts.
    */
   readonly isGestor = computed<boolean>(() => {
+    if (this.isAdmin()) {
+      return false;
+    }
     const user = this.authService.currentUser();
     if (!user) {
       return false;
@@ -123,6 +139,9 @@ export class CohortFacade {
    * mutation access on at least one associated cohort, or to a manager.
    */
   readonly canManageRoster = computed<boolean>(() => {
+    if (this.isAdmin()) {
+      return false;
+    }
     if (this.isGestor()) {
       return true;
     }
@@ -186,9 +205,12 @@ export class CohortFacade {
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
    * Professors and managers are granted mutation permissions; the read-only
-   * professor role is strictly query-only.
+   * professor role is strictly query-only. Admins have strictly read-only access.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
+    if (this.isAdmin()) {
+      return false;
+    }
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
     return role === CohortRole.Manager || role === CohortRole.Professor;
@@ -196,9 +218,12 @@ export class CohortFacade {
 
   /**
    * Evaluates if the authenticated professor is authorized to create a Course Base.
-   * Business rule: Course Base creation is strictly restricted to Gestors.
+   * Business rule: Course Base creation is strictly restricted to Gestors (and never Admins).
    */
   canCreateCourseBase(): boolean {
+    if (this.isAdmin()) {
+      return false;
+    }
     return this.isGestor();
   }
 }
