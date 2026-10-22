@@ -96,12 +96,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
-  const sendButton = (host: HTMLElement): HTMLButtonElement =>
+  const button = (host: HTMLElement, text: string): HTMLButtonElement =>
     Array.from(host.querySelectorAll('button')).find(candidate =>
-      candidate.textContent?.includes('Contactar al alumno'),
+      candidate.textContent?.includes(text),
     )!;
 
+  const sendButton = (host: HTMLElement): HTMLButtonElement => button(host, 'Enviar mensaje');
+
+  /** Opens the contact form of the alert, which starts closed, and writes the message. */
   const type = (host: HTMLElement, text: string): void => {
+    if (!host.querySelector('textarea')) {
+      button(host, 'Contactar al alumno').click();
+      fixture.detectChanges();
+    }
     const textarea = host.querySelector('textarea')!;
     textarea.value = text;
     textarea.dispatchEvent(new Event('input'));

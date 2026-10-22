@@ -26,6 +26,9 @@ import {
  * Presentational: it does not call the back. It emits the message with `contactRequested`, and the page
  * sends it and feeds back `sending`, `errorKey` and `lastResult`.
  *
+ * It starts closed, as a button: an alert detail can list several alerts per question, and an open
+ * form under each one buried the evidence. The professor opens the one they want to write about.
+ *
  * A `notified: false` answer is not a failure: the contact was recorded and the notification did not go out
  * (notices switched off on the server, or the student id is not valid). The form says so in words, not color.
  */
@@ -56,6 +59,13 @@ export class IntegrityContactFormComponent {
   /** The text the professor is writing. */
   readonly message = signal('');
 
+  /** Whether the form is open; it closes again when the message is delivered or cancelled. */
+  readonly expanded = signal(false);
+
+  /** Heading ids per alert: the detail renders one form per alert. */
+  readonly titleId = computed(() => `integrity-contact-title-${this.flag().flagId}`);
+  readonly historyTitleId = computed(() => `integrity-contact-history-${this.flag().flagId}`);
+
   /** A dismissed or confirmed alert takes no more contacts. */
   readonly resolved = computed(
     () => this.flag().status === 'DISMISSED' || this.flag().status === 'CONFIRMED',
@@ -68,12 +78,21 @@ export class IntegrityContactFormComponent {
   });
 
   constructor() {
-    // A new acknowledgement means the message was delivered: the field starts over.
+    // A new acknowledgement means the message was delivered: the field starts over and closes.
     effect(() => {
       if (this.lastResult()) {
-        untracked(() => this.message.set(''));
+        untracked(() => {
+          this.message.set('');
+          this.expanded.set(false);
+        });
       }
     });
+  }
+
+  /** Closes the form and drops the draft. */
+  cancel(): void {
+    this.message.set('');
+    this.expanded.set(false);
   }
 
   /** Emits the trimmed message for the page to send. */

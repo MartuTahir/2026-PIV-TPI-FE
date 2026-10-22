@@ -23,17 +23,25 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     notified: false,
   };
 
-  const render = (flag: IntegrityContactFlag = OPEN_FLAG): HTMLElement => {
+  const button = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
+    Array.from(host.querySelectorAll('button')).find(candidate =>
+      candidate.textContent?.includes(text),
+    );
+
+  /** Renders the form already opened, as the professor sees it after choosing to write. */
+  const render = (flag: IntegrityContactFlag = OPEN_FLAG, open = true): HTMLElement => {
     fixture = TestBed.createComponent(IntegrityContactFormComponent);
     fixture.componentRef.setInput('flag', flag);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    const host = fixture.nativeElement as HTMLElement;
+    if (open) {
+      button(host, 'Contactar al alumno')?.click();
+      fixture.detectChanges();
+    }
+    return host;
   };
 
-  const sendButton = (host: HTMLElement): HTMLButtonElement =>
-    Array.from(host.querySelectorAll('button')).find(candidate =>
-      candidate.textContent?.includes('Contactar al alumno'),
-    )!;
+  const sendButton = (host: HTMLElement): HTMLButtonElement => button(host, 'Enviar mensaje')!;
 
   const type = (host: HTMLElement, text: string): void => {
     const textarea = host.querySelector('textarea')!;
@@ -44,6 +52,30 @@ describe('IntegrityContactFormComponent (HU117)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
+  it('starts closed as a single button and opens the form on demand', () => {
+    const host = render(OPEN_FLAG, false);
+
+    expect(host.querySelector('textarea')).toBeNull();
+    const opener = button(host, 'Contactar al alumno')!;
+    expect(opener.closest('generic-button')!.getAttribute('aria-expanded')).toBe('false');
+
+    opener.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('textarea')).not.toBeNull();
+  });
+
+  it('closes the form and drops the draft on cancel', () => {
+    const host = render();
+    type(host, 'Hola');
+
+    button(host, 'Cancelar')!.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(fixture.componentInstance.message()).toBe('');
   });
 
   it('caps the message at 500 characters and keeps the button off while it is blank or too long', () => {
@@ -83,7 +115,7 @@ describe('IntegrityContactFormComponent (HU117)', () => {
 
     expect(host.querySelector('textarea')!.disabled).toBe(true);
     expect(sendButton(host).disabled).toBe(true);
-    expect(host.querySelector('generic-button')!.getAttribute('aria-busy')).toBe('true');
+    expect(sendButton(host).closest('generic-button')!.getAttribute('aria-busy')).toBe('true');
   });
 
   it('says the notification left when the last result says notified', () => {
@@ -107,7 +139,7 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     expect(host.textContent).not.toContain('El alumno recibió la notificación');
   });
 
-  it('starts the message over when a new acknowledgement arrives', () => {
+  it('starts the message over and closes the form when a new acknowledgement arrives', () => {
     const host = render();
     type(host, 'Hola');
     expect(host.querySelector('textarea')!.value).toBe('Hola');
@@ -115,7 +147,8 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.componentRef.setInput('lastResult', NOTIFIED);
     fixture.detectChanges();
 
-    expect(host.querySelector('textarea')!.value).toBe('');
+    expect(fixture.componentInstance.message()).toBe('');
+    expect(host.querySelector('textarea')).toBeNull();
   });
 
   it('keeps the message and shows the failure text it is given', () => {

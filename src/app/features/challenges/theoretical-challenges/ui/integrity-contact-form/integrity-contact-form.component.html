@@ -1,11 +1,22 @@
-<section class="contact" aria-labelledby="integrity-contact-title">
-  <h3 id="integrity-contact-title" class="contact-title">{{ 'integrityContactUi.title' | t }}</h3>
-
+<section class="contact" [attr.aria-labelledby]="titleId()">
   @if (resolved()) {
     <generic-callout tone="info" [live]="false" [title]="'integrityContactUi.resolvedTitle' | t">
       <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
     </generic-callout>
+  } @else if (!expanded()) {
+    <div class="contact-opener">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        type="button"
+        [attr.aria-expanded]="false"
+        (click)="expanded.set(true)"
+      >
+        <span [id]="titleId()">{{ 'integrityContactUi.title' | t }}</span>
+      </generic-button>
+    </div>
   } @else {
+    <h4 [id]="titleId()" class="contact-title">{{ 'integrityContactUi.title' | t }}</h4>
     <p class="contact-text">{{ 'integrityContactUi.help' | t }}</p>
 
     <generic-textarea
@@ -21,6 +32,9 @@
     />
 
     <div class="contact-actions">
+      <generic-button variant="ghost" type="button" [disabled]="sending()" (click)="cancel()">
+        {{ 'integrityContactUi.cancel' | t }}
+      </generic-button>
       <generic-button
         variant="primary"
         type="button"
@@ -56,10 +70,10 @@
   }
 
   @if (history().length > 0) {
-    <section class="contact-history" aria-labelledby="integrity-contact-history-title">
-      <h4 id="integrity-contact-history-title" class="contact-history-title">
+    <section class="contact-history" [attr.aria-labelledby]="historyTitleId()">
+      <h5 [id]="historyTitleId()" class="contact-history-title">
         {{ 'integrityContactUi.historyTitle' | t }}
-      </h4>
+      </h5>
       <ol class="contact-history-list">
         @for (entry of history(); track entry.contactId) {
           <li class="contact-history-item">
