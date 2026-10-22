@@ -15042,7 +15042,10 @@
       "groups": "Comisiones",
       "loading": "Cargando las comisiones del curso…",
       "loadError": "No pudimos cargar las comisiones del curso.",
-      "noGroups": "El curso todavía no tiene comisiones. Crealas en Materias para asignarle el roadmap a una."
+      "noGroups": "El curso todavía no tiene comisiones. Crealas en Materias para asignarle el roadmap a una.",
+      "withDeleted": "{{ names }} (borradas: {{ count }})",
+      "onlyDeleted": "Comisiones borradas: {{ count }}",
+      "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
     }
   },
   "courseBuilder": {

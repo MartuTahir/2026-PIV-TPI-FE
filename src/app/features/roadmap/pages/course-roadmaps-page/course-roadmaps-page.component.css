@@ -27,7 +27,8 @@
 
 .roadmaps-lead,
 .toolbar-hint,
-.scope-note {
+.scope-note,
+.groups-note {
   margin: 0;
   max-width: 70ch;
   font-size: var(--fs-small);

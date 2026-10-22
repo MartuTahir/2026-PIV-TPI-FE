@@ -111,6 +111,7 @@
           [viewMode]="viewMode()"
           [readOnly]="readOnly()"
           [groupNames]="groupNames()"
+          [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
           (archive)="askArchive($event)"
@@ -187,6 +188,11 @@
                   (checkedChange)="toggleGroup(group.id, $event)"
                 />
               }
+            }
+            @if (editDeletedGroups() > 0) {
+              <p class="groups-note">
+                {{ 'courseRoadmaps.audience.deletedNote' | t: { count: editDeletedGroups() } }}
+              </p>
             }
           } @else if (groups.error()) {
             <generic-callout tone="danger" [title]="'courseRoadmaps.audience.loadError' | t">

@@ -501,13 +501,88 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
       harness.detectChanges();
       http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
-      await settle();
+      await expectReload([PRIMARY, FOR_2W1]);
 
       expect(page().querySelector('.groups-error')?.textContent).toContain(
         'Una de las comisiones ya no existe',
       );
       expect(toast.error).not.toHaveBeenCalled();
       expect(component().editOpen()).toBe(true);
+    });
+
+    describe('a group deleted in Courses (review of the PR)', () => {
+      const WITH_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-1', 'g-9'] };
+      const ONLY_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-9'] };
+
+      it('names the groups that still exist and counts the deleted ones in the list', async () => {
+        await open([PRIMARY, WITH_DELETED, { ...ONLY_DELETED, roadmapId: 'r-3', name: 'Otro' }]);
+        const rows = page().querySelectorAll('tbody tr');
+
+        expect(rows[1].textContent).toContain('2W1 (borradas: 1)');
+        expect(rows[2].textContent).toContain('Comisiones borradas: 1');
+      });
+
+      it('says in the drawer that a deleted group goes away on save', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+
+        expect(page().querySelector('.groups-note')?.textContent).toContain(
+          'Comisiones asignadas que ya no existen en el curso: 1. Se quitan al guardar.',
+        );
+      });
+
+      it('saves only the groups that still exist, so the roadmap is never stuck', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-1'] });
+        request.flush(envelope(FOR_2W1));
+        await expectReload([PRIMARY, FOR_2W1]);
+
+        expect(component().editOpen()).toBe(false);
+      });
+
+      it('asks for a group that exists when only deleted ones were assigned', async () => {
+        await open([PRIMARY, ONLY_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        expect(page().querySelector('.groups-error')?.textContent).toContain(
+          'Elegí al menos una comisión',
+        );
+
+        groupBox('2W2').click();
+        harness.detectChanges();
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-2'] });
+        request.flush(envelope({ ...FOR_2W1, groupIds: ['g-2'] }));
+        await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-2'] }]);
+      });
+    });
+
+    it('reads the list again when the name was saved but the groups were not', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+      harness.detectChanges();
+      http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
     });
 
     it('explains that the course has no groups yet', async () => {

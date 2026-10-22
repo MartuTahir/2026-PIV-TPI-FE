@@ -57,6 +57,8 @@ export class CourseRoadmapsListComponent {
   readonly readOnly = input(false);
   /** Names of the groups of the course by id, to say who sees each roadmap (HU-61). */
   readonly groupNames = input<ReadonlyMap<string, string>>(new Map());
+  /** Courses answered with the groups: an id missing from `groupNames` is a deleted group. */
+  readonly groupsLoaded = input(false);
 
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
@@ -84,17 +86,25 @@ export class CourseRoadmapsListComponent {
   );
 
   /**
-   * Who sees the roadmap, in words: everyone, or the names of its groups. While the names are not
-   * known (Courses did not answer), the number of groups.
+   * Who sees the roadmap, in words: everyone, or the names of its groups plus how many of them
+   * were deleted in Courses. While Courses did not answer, only the number of groups.
    */
   audienceOf(roadmap: CourseRoadmap): string {
     if (!isForSomeGroups(roadmap)) return this.i18n.t('courseRoadmaps.audience.all');
     const groupIds = roadmap.groupIds ?? [];
-    const names = groupIds.map(id => this.groupNames().get(id));
-    if (names.some(name => name === undefined)) {
+    if (!this.groupsLoaded()) {
       return this.i18n.t('courseRoadmaps.audience.someGroups', { count: groupIds.length });
     }
-    return names.join(', ');
+    const names = groupIds.flatMap(id => this.groupNames().get(id) ?? []);
+    const deleted = groupIds.length - names.length;
+    if (deleted === 0) return names.join(', ');
+    if (names.length === 0) {
+      return this.i18n.t('courseRoadmaps.audience.onlyDeleted', { count: deleted });
+    }
+    return this.i18n.t('courseRoadmaps.audience.withDeleted', {
+      names: names.join(', '),
+      count: deleted,
+    });
   }
 
   private readonly byId = computed(

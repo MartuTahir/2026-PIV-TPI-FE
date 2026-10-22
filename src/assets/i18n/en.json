@@ -15042,7 +15042,10 @@
       "groups": "Groups",
       "loading": "Loading the groups of the course…",
       "loadError": "The groups of the course could not be loaded.",
-      "noGroups": "The course has no groups yet. Create them in Courses to assign the roadmap to one."
+      "noGroups": "The course has no groups yet. Create them in Courses to assign the roadmap to one.",
+      "withDeleted": "{{ names }} (deleted: {{ count }})",
+      "onlyDeleted": "Deleted groups: {{ count }}",
+      "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
     }
   },
   "courseBuilder": {

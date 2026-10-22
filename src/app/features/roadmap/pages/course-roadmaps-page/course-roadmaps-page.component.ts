@@ -140,6 +140,21 @@ export class CourseRoadmapsPageComponent {
     () => new Map(this.courseGroups().map(group => [group.id, group.name])),
   );
 
+  /**
+   * Groups of the edited roadmap that still exist in the course. A group deleted in Courses has
+   * no checkbox, so it is dropped on save instead of being sent back (the backend rejects it).
+   * While the groups are not read, the chosen ones stay as they are.
+   */
+  readonly editKnownGroupIds = computed(() =>
+    this.groups.hasValue()
+      ? this.editGroupIds().filter(id => this.groupNames().has(id))
+      : this.editGroupIds(),
+  );
+  /** Groups of the edited roadmap deleted in Courses; the drawer says they go away on save. */
+  readonly editDeletedGroups = computed(
+    () => this.editGroupIds().length - this.editKnownGroupIds().length,
+  );
+
   /** Message of a failed list read, by backend error code (e.g. not the owner of the course). */
   readonly listErrorKey = computed(() => {
     const error = this.list.error();
@@ -347,7 +362,7 @@ export class CourseRoadmapsPageComponent {
       return;
     }
     const all = this.editAudience() !== AUDIENCE_GROUPS;
-    const groupIds = all ? [] : this.editGroupIds();
+    const groupIds = all ? [] : this.editKnownGroupIds();
     if (!all && groupIds.length === 0) {
       this.editGroupsError.set(this.i18n.t('courseRoadmaps.errors.groupsRequired'));
       return;
@@ -384,12 +399,16 @@ export class CourseRoadmapsPageComponent {
       });
   }
 
-  /** A group error shows at the groups field (and reads the groups again); the rest as usual. */
+  /**
+   * A group error shows at the groups field and reads the groups again; the rest as usual. The
+   * list is read again too: the name or XP mode may have been saved before the groups failed.
+   */
   private failEdit(error: unknown): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
     if (GROUP_ERRORS.has(code)) {
       this.editGroupsError.set(this.i18n.t(roadmapErrorKey(code)));
       this.groups.reload();
+      this.list.reload();
       return;
     }
     this.fail(error, this.editError);
