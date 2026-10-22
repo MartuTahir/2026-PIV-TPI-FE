@@ -6427,20 +6427,21 @@
         "title": "No courses with KPIs",
         "description": "There are no courses with satisfaction metrics to show yet."
       },
-      "csv": {
-        "download": "Download CSV",
-        "downloading": "Downloading..."
+      "export": {
+        "button": "Download",
+        "buttonDownloading": "Downloading…",
+        "platformName": "the whole platform"
       },
       "toast": {
         "downloaded": {
           "title": "Report downloaded",
-          "body": "The CSV of the course {{ course }} was downloaded"
+          "body": "The KPIs file of {{ course }} was downloaded"
         },
         "downloadFailed": {
           "title": "Download failed",
-          "emptyFile": "The CSV report is empty.",
-          "notCsv": "The CSV report could not be generated.",
-          "requestFailed": "The CSV report could not be downloaded"
+          "emptyFile": "The file is empty.",
+          "notFile": "The file could not be generated.",
+          "requestFailed": "The file could not be downloaded"
         },
         "saveFailed": {
           "title": "Could not save",
