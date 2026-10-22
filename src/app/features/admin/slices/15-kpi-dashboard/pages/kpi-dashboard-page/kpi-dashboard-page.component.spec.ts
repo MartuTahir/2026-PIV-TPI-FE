@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
@@ -152,6 +152,105 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+    const labels = (): (string | null)[] =>
+      triggers().map(button => button.getAttribute('aria-label'));
+
+    it('explains the page and the distribution, one help per heading', () => {
+      // GIVEN / WHEN the KPIs are shown
+      // THEN
+      expect(triggers().length).toBe(2);
+      expect(labels()).toEqual([
+        'Ayuda: KPIs de satisfacción',
+        'Ayuda: Distribución por estrellas',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings and labels', () => {
+      // GIVEN
+      const buttons = triggers();
+
+      // WHEN / THEN there are buttons to check, and none sits inside a heading or a label
+      expect(buttons.length).toBe(2);
+      for (const button of buttons) {
+        expect(button.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+      }
+    });
+
+    it('leaves the date fields without a heading or a help, as the backend applies no period', () => {
+      // GIVEN the toolbar of the dates
+      const toolbar = host().querySelector('.export-toolbar');
+
+      // WHEN / THEN
+      expect(toolbar).not.toBeNull();
+      expect(toolbar?.querySelector('[role="heading"]')).toBeNull();
+      expect(toolbar?.querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('leaves only the help of the page when the distribution is hidden', () => {
+      // GIVEN the consolidated KPIs are hidden by anonymity
+      kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
+    it('leaves only the help of the page while the survey has not closed', () => {
+      // GIVEN the consolidated KPIs wait for the survey to close
+      kpi.set({
+        ...PLATFORM_KPI,
+        distribution: {},
+        satisfiedPct: null,
+        detractorPct: null,
+        availableAfterCourseClose: true,
+      });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
+    it('keeps the help of the page above the tabs when Cursos is open', () => {
+      // GIVEN
+      const cursos = Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        tab => tab.textContent?.trim() === 'Cursos',
+      );
+
+      // WHEN
+      cursos?.click();
+      fixture.detectChanges();
+
+      // THEN the distribution is gone and the help of the page is not inside the tab panel
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+      expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+    });
+
+    it('opens the help of the page and reads its first step', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('KPIs de satisfacción');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas',
+      );
+    });
+  });
+
   it('names the page with its only level 1 heading and the distribution one level under it', () => {
     const title = host().querySelector('generic-title [role="heading"]');
 
@@ -161,30 +260,6 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().querySelector('.kpi-distribution [aria-level]')?.getAttribute('aria-level')).toBe(
       '2',
     );
-  });
-
-  it('explains the KPIs beside the page heading and the distribution beside its own', () => {
-    const triggers = Array.from(
-      host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
-    );
-
-    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
-      'Ayuda: KPIs de satisfacción',
-      'Ayuda: Distribución por estrellas',
-    ]);
-    expect(triggers.filter(button => button.closest('h1, h2, h3, [role="heading"]'))).toEqual([]);
-    expect(host().textContent).not.toContain('Métricas CSAT consolidadas y agregadas por curso.');
-  });
-
-  it('keeps only the help of the page while the distribution is hidden', () => {
-    kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
-    fixture.detectChanges();
-
-    expect(
-      Array.from(host().querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
-        button.getAttribute('aria-label'),
-      ),
-    ).toEqual(['Ayuda: KPIs de satisfacción']);
   });
 
   it('writes the star in the singular only for the first row of the distribution', () => {
@@ -522,6 +597,40 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).toContain('Abstentions');
       });
 
+      it('names the help buttons in English', () => {
+        // GIVEN / WHEN the KPIs are shown in English
+        const names = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+        ).map(button => button.getAttribute('aria-label'));
+
+        // THEN
+        expect(names).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
+      });
+
+      it('reads in English that the values wait for the survey to close', async () => {
+        // GIVEN the help of the page is open
+        host().querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]')?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        // WHEN it goes forward to the third step
+        for (let step = 0; step < 2; step++) {
+          const buttons = document.querySelectorAll<HTMLButtonElement>(
+            '[role="dialog"] .nav button',
+          );
+          buttons[buttons.length - 1].click();
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+        }
+
+        // THEN it says the survey has not closed yet, never that it is closed
+        const text = document.querySelector('[role="dialog"] .step')?.textContent ?? '';
+        expect(text).toContain('before its survey closes');
+        expect(text).not.toContain('still closed');
+      });
+
       it('translates the title, the notice and the period of the page', () => {
         const text = host().textContent ?? '';
         const labels = Array.from(host().querySelectorAll('label')).map(label =>
@@ -529,12 +638,7 @@ describe('KpiDashboardPageComponent', () => {
         );
 
         expect(text).toContain('Satisfaction KPIs');
-        expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
-        expect(
-          Array.from(host().querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
-            button.getAttribute('aria-label'),
-          ),
-        ).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
+        expect(text).toContain('CSAT metrics, consolidated and aggregated by course.');
         expect(text).toContain('Anonymity protected');
         expect(text).toContain('Results are shown aggregated by course');
         expect(labels.join('|')).toContain('From');

@@ -2487,9 +2487,9 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Economy",
-      "community": "Community",
-      "gamification": "Gamification"
+      "economy": "Wallet",
+      "wallet": "Wallet",
+      "community": "Community"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -5859,7 +5859,8 @@
         "material": "Course material",
         "quantity": "Number of questions",
         "quantityLabel": "Questions to generate",
-        "typeSplit": "Split by type (%)",
+        "typeSplit": "Split across the types the AI generates (%)",
+        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.",
         "difficultySplit": "Split by difficulty (%)",
         "optional": "Optional instructions",
         "focus": "Focus topic",
@@ -6337,6 +6338,7 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
+      "subtitle": "CSAT metrics, consolidated and aggregated by course.",
       "anonymity": {
         "title": "Anonymity protected",
         "body": "Results are shown aggregated by course; who answered is never published."
@@ -6421,13 +6423,14 @@
       "help": {
         "satisfactionKpis": {
           "title": "Satisfaction KPIs",
-          "step1": "They are the results of the satisfaction survey (CSAT) of each course, rated from 1 to 5 stars.",
-          "step2": "“Satisfaction” is the share of answers with 4 or 5 stars and “Detractors”, with 1 or 2; abstentions are counted apart.",
-          "step3": "The percentages show only once the course reaches the minimum number of answers (PAR-18) and the survey has closed."
+          "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
+          "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
+          "step3": "A course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
         },
         "starDistribution": {
           "title": "Distribution by stars",
-          "step1": "It is how many answers each rating got, from 1 to 5 stars; abstentions are not included."
+          "step1": "It shows how many answers each score received, from 1 to 5 stars.",
+          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
         }
       }
     },
@@ -6663,6 +6666,30 @@
           "title": "Estimated amounts",
           "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
           "step2": "That is why they may differ from what the provider charges."
+        },
+        "monthSummary": {
+          "title": "Month summary",
+          "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
+          "step3": "Courses with AI turned off are not counted."
+        },
+        "monthMetrics": {
+          "title": "Month data",
+          "step1": "Cost of the month is the estimated AI spending and Calls, the number of times it was used.",
+          "step2": "Input tokens are what is sent to the model; output tokens, what it answers.",
+          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month."
+        },
+        "ceilingUsage": {
+          "title": "Monthly ceiling usage",
+          "step1": "The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.",
+          "step2": "Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
+          "step3": "The bar fills up to 100% at most, even if usage is higher."
+        },
+        "providersBalance": {
+          "title": "Total balance of the providers",
+          "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
+          "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         }
       },
       "state": {
@@ -7272,7 +7299,8 @@
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}"
+          "rowActionsAria": "Actions for {{ key }}",
+          "title": "Global parameters"
         },
         "create": {
           "button": "Create parameter",
@@ -7354,6 +7382,25 @@
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
             "numericMaxInvalid": "Maximum value is not a valid number."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Global parameters",
+            "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
+            "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
+            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded."
+          },
+          "validationRules": {
+            "title": "Validation constraints",
+            "step1": "They are optional limits the value must meet before it can be saved.",
+            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+          },
+          "difficultiesAndLevels": {
+            "title": "Difficulties and levels",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
+            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
           }
         }
       },
@@ -7523,9 +7570,22 @@
         "actor": {
           "system": "System"
         },
+        "help": {
+          "overview": {
+            "title": "Audit",
+            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
+            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved after that, and also the platform’s initial values.",
+            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
+          },
+          "beforeAfter": {
+            "title": "Before and after",
+            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “— (new record)”."
+          }
+        },
         "page": {
           "title": "Audit",
-          "description": "History of administrative actions.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -7560,6 +7620,7 @@
           "removedValue": "Removed: {{ value }}"
         },
         "diff": {
+          "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
           "field": "Field",
@@ -8731,7 +8792,7 @@
   },
   "ranking": {
     "order": {
-      "label": "Order criterion",
+      "label": "Order",
       "xp": "XP",
       "score": "Grades",
       "saving": "Saving...",
@@ -8762,20 +8823,42 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
-      "studentsCount": "{{ count }} students",
-      "searchLabel": "Search courses",
-      "searchPlaceholder": "Filter by name or cohort...",
-      "sortLabel": "Sort by",
-      "showArchived": "Show archived courses",
-      "emptySearchTitle": "No matches found",
-      "emptySearchBody": "No courses found matching that criteria.",
-      "clearSearch": "Clear search",
-      "sortYearDesc": "Most recent year",
-      "sortName": "Name (A-Z)",
+      "courseCount": "1 course",
+      "coursesCount": "{{ count }} courses",
+      "noun": "courses",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, commission or year",
+      "searchClear": "Clear search",
+      "yearLabel": "Year",
+      "yearAll": "All",
+      "sortLabel": "Sort",
+      "sortRecent": "Most recent first",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "showArchived": "Show archived",
+      "emptySearchTitle": "No results",
+      "emptySearchBody": "No course matches the chosen filters.",
+      "clearFilters": "Clear filters",
+      "commission": "Com. {{ commission }}",
       "noYear": "Other"
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "staff": "The places of the course, with the promotion and risk zones of each student."
+      },
+      "shortcuts": {
+        "label": "By zone",
+        "promo": "Promotion candidates: {{ count }}",
+        "risk": "In the risk zone: {{ count }}"
+      },
+      "export": {
+        "csv": "Export CSV",
+        "position": "Place",
+        "lastName": "Last name",
+        "firstName": "First name"
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {
@@ -8820,9 +8903,12 @@
       "meBarScore": "Progress to the next position",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "zoneGap": {
+        "behind": "{{ xp }} XP to go to enter the promotion zone",
+        "level": "You are level with the promotion zone cutoff: the tiebreak decides"
+      },
       "noScore": "No grade",
       "order": {
-        "label": "Order",
         "activeXp": "Order: XP",
         "activeScore": "Order: Grades"
       },
@@ -8867,9 +8953,6 @@
         "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
-      "course": {
-        "label": "Course"
-      },
       "group": {
         "label": "Group",
         "all": "Whole course"
@@ -8877,11 +8960,11 @@
       "view": {
         "label": "View mode",
         "cards": "Cards",
-        "list": "Table"
+        "list": "Rows"
       },
       "filter": {
         "searchPlaceholder": "Search student or file number...",
-        "searchLabel": "Search student",
+        "searchLabel": "Search",
         "standingLabel": "Status",
         "standingAll": "All statuses",
         "standingPromo": "Promoted",
@@ -8897,7 +8980,8 @@
         "title": "Honor podium",
         "first": "1st place · Gold",
         "second": "2nd place · Silver",
-        "third": "3rd place · Bronze"
+        "third": "3rd place · Bronze",
+        "shared": "+{{ count }} sharing this place"
       },
       "card": {
         "xp": "{{ xp }} XP",
@@ -10695,8 +10779,7 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
-      "createChallenge": "Create challenge",
-      "addChallenge": "Add challenge",
+      "challenge": "Challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -14160,7 +14243,8 @@
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Find the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
-      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks",
+      "SQL_QUERY": "SQL query"
     },
     "action": {
       "ensure": "prepare the challenge",
@@ -15164,6 +15248,8 @@
         "PRACTICAL": "Practical"
       }
     },
+    "createChallenge": "Create a new challenge",
+    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
@@ -16266,7 +16352,8 @@
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
-      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks",
+      "SQL_QUERY": "SQL query"
     },
     "difficulty": {
       "BASIC": "Basic",
@@ -16528,6 +16615,13 @@
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
+    "loadSample": {
+      "label": "Load dev sample challenge",
+      "tooltip": "Dev only: replace the files with a prepared sample challenge",
+      "confirmTitle": "Replace the files with the sample challenge?",
+      "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
+      "confirm": "Replace files"
+    },
     "create": "Create",
     "openFiles": "Open files",
     "closeFile": "Close {{ path }}",
@@ -16889,6 +16983,330 @@
     "timeUpTitle": "Time is up",
     "timeUpBody": "The last saved answer will be submitted."
   },
+  "sqlAttempt": {
+    "loading": "Loading the challenge…",
+    "loadFailedTitle": "The attempt could not be loaded",
+    "loadFailedBody": "Check your connection and try again.",
+    "unsupportedTitle": "SQL challenges are not enabled",
+    "unsupportedBody": "SQL challenges are not switched on in this environment yet. Tell your teacher.",
+    "retry": "Retry",
+    "reload": "Reload",
+    "kind": {
+      "QUERY": "SQL challenge · Query",
+      "DML": "SQL challenge · Data change",
+      "DDL": "SQL challenge · Table definition"
+    },
+    "timeLeft": "Time left:",
+    "statement": "Statement",
+    "schema": {
+      "title": "Schema",
+      "hint": "The tables you work with. Read only.",
+      "file": "schema.sql"
+    },
+    "data": {
+      "title": "Sample data",
+      "hint": "The data \"Run\" works on. Your submission is also graded with other data you do not see.",
+      "file": "sample-data.sql"
+    },
+    "editor": {
+      "title": "Your script",
+      "label": "SQL editor. Write your SQL Server script.",
+      "keyboardHint": "In the editor, Tab inserts a tab. Press Esc to leave the editor with the keyboard and Ctrl+Enter to run the script.",
+      "dialect": "SQL Server"
+    },
+    "toolbar": {
+      "label": "Script actions",
+      "run": "Run",
+      "running": "Running…",
+      "submit": "Submit"
+    },
+    "chars": "{{ count }} / {{ max }} characters",
+    "charsOver": "over the maximum",
+    "save": {
+      "idle": "Your script saves itself while you work.",
+      "pending": "Unsaved changes…",
+      "saving": "Saving…",
+      "saved": "Script saved.",
+      "error": "It could not be saved. We will retry with your next change.",
+      "conflict": "Your script changed in another tab.",
+      "closed": "The attempt no longer accepts changes."
+    },
+    "conflictTitle": "There is a newer version",
+    "conflictBody": "You saved this script from another tab. Reload to continue with the latest version.",
+    "timeUpTitle": "Time is up",
+    "timeUpBody": "The last saved script will be submitted.",
+    "run": {
+      "resultTitle": "Result of your query",
+      "stateTitle": "State your script leaves",
+      "stateHint": "It shows how the data looks after your script runs, not what each statement returns.",
+      "idle": "You have not run your script yet. Use \"Run\": it works on the sample data and is not a submission.",
+      "running": "Running your script…",
+      "meta": "{{ count }} rows · {{ ms }} ms",
+      "truncatedTitle": "Result cut",
+      "truncatedBody": "There are more results than the ones shown (up to {{ max }} rows). Add a filter or a TOP to see fewer.",
+      "serverMessage": "Server message:",
+      "failedTitle": "The script could not be run",
+      "rateLimitedTitle": "You ran too many times",
+      "rateLimitedBody": "Up to {{ max }} runs per minute are allowed. You can run again in {{ seconds }} seconds.",
+      "busyTitle": "The service is busy",
+      "busyBody": "Nothing was run and nothing changed. Wait a few seconds and retry.",
+      "failure": {
+        "closed": "The attempt no longer accepts runs: it was submitted or time ran out.",
+        "unsupported": "SQL challenges are not enabled in this environment.",
+        "stale": "There is a newer version of your attempt. Reload the screen.",
+        "other": "Something went wrong running the script. Try again in a few seconds."
+      },
+      "error": {
+        "REJECTED": {
+          "title": "The script is not allowed",
+          "body": "This challenge does not accept that statement. Check what kind of script the statement asks for."
+        },
+        "SCRIPT_ERROR": {
+          "title": "The script has an error",
+          "body": "SQL Server could not run it. Check the syntax and the table and column names."
+        },
+        "TIMEOUT": {
+          "title": "The script took too long",
+          "body": "It was stopped for exceeding the maximum run time. Try a simpler version or add filters."
+        },
+        "MEMORY": {
+          "title": "The script used too much memory",
+          "body": "It was stopped for using more memory than allowed. Avoid cartesian products and huge results."
+        }
+      },
+      "hint": {
+        "empty": "Write your script to be able to run it.",
+        "closed": "The attempt no longer accepts changes, so it cannot be run.",
+        "cooldown": "You can run again in {{ seconds }} seconds.",
+        "tooLong": "Your script is over {{ max }} characters: shorten it to run or submit it."
+      },
+      "success": "Run succeeded",
+      "technicalDetail": "Technical detail"
+    },
+    "submit": {
+      "confirmTitle": "Submit your script?",
+      "confirmMessage": "It is graded with the last saved script and you will not be able to change it afterwards.",
+      "confirmEmpty": "Your script is empty or only has comments, so it will be graded as wrong. You will not be able to change it afterwards.",
+      "confirmAction": "Yes, submit",
+      "cancel": "Keep editing",
+      "failedTitle": "It could not be submitted",
+      "failure": {
+        "busy": "The service is busy and nothing was submitted: your attempt is still open. Retry in a few seconds.",
+        "closed": "This attempt no longer accepts submissions: it was already submitted or time ran out.",
+        "stale": "Your script changed in another tab. Reload to continue with the latest version.",
+        "unsupported": "SQL challenges are not enabled in this environment.",
+        "other": "Try again in a few seconds. Your script is kept."
+      }
+    },
+    "result": {
+      "title": "Result",
+      "loading": "Loading the result…",
+      "failed": "The result could not be loaded.",
+      "quality": "Grade: {{ quality }} out of 100",
+      "visibleDataset": "Sample data",
+      "hiddenDataset": "Hidden data {{ n }}",
+      "verdict": {
+        "MATCH": "Matches",
+        "DIFFERS": "Differs",
+        "ERROR": "Failed"
+      },
+      "explain": {
+        "visible": {
+          "MATCH": "Your result is the expected one.",
+          "DIFFERS": "Your result is not the expected one. Compare the two results.",
+          "ERROR": "Your script did not produce a result."
+        },
+        "hidden": {
+          "MATCH": "Your script gave the expected result.",
+          "DIFFERS": "Your script gave a different result than expected. For safety we do not show this data.",
+          "ERROR": "Your script failed with this data. For safety we do not show the detail."
+        }
+      },
+      "serverMessage": "Server detail:",
+      "notComparable": "One of the results is cut, so we do not mark which rows differ.",
+      "expected": "Expected",
+      "actual": "Obtained",
+      "expectedCaption": "Expected result",
+      "actualCaption": "Result obtained with your script",
+      "rowCount": "{{ count }} rows in total"
+    },
+    "table": {
+      "noRows": "No rows",
+      "rowState": "Row",
+      "mark": {
+        "match": "Matches",
+        "missing": "Missing from your result",
+        "extra": "Extra in your result"
+      },
+      "showing": "Showing {{ shown }} of {{ total }} rows",
+      "showAll": "See all {{ total }} rows",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less"
+    },
+    "announce": {
+      "running": "Running your script.",
+      "runOk": "Done: {{ count }} rows in {{ ms }} milliseconds.",
+      "runError": {
+        "REJECTED": "The script is not allowed.",
+        "SCRIPT_ERROR": "The script has an error.",
+        "TIMEOUT": "The script took too long and was stopped.",
+        "MEMORY": "The script used too much memory and was stopped."
+      },
+      "run": {
+        "rate-limited": "You ran too many times. You can run again in {{ seconds }} seconds.",
+        "busy": "The service is busy. Nothing was run: retry in a few seconds.",
+        "closed": "The attempt no longer accepts runs.",
+        "stale": "There is a newer version of your attempt.",
+        "unsupported": "SQL challenges are not enabled.",
+        "other": "The script could not be run. Try again."
+      },
+      "cooldownOver": "You can run your script again.",
+      "submitted": "You submitted your script. Grade: {{ quality }} out of 100.",
+      "submit": {
+        "busy": "The service is busy. Nothing was submitted: your attempt is still open.",
+        "closed": "The attempt no longer accepts submissions.",
+        "stale": "Your script changed in another tab.",
+        "unsupported": "SQL challenges are not enabled.",
+        "other": "It could not be submitted. Try again."
+      }
+    },
+    "timer": {
+      "label": "Time left",
+      "day": "d",
+      "hour": "h",
+      "minute": "min"
+    },
+    "reference": {
+      "title": "Reference data",
+      "tabs": {
+        "data": "Test data",
+        "structure": "Table structure"
+      },
+      "tablesLabel": "Table to show",
+      "rowCount": "{{ count }} rows",
+      "truncated": "Showing {{ shown }} of {{ total }} rows.",
+      "gridCaption": "Rows of the table {{ table }}",
+      "structureCaption": "Columns of the table {{ table }}",
+      "structure": {
+        "column": "Column",
+        "type": "Type",
+        "constraints": "Constraints",
+        "fk": "FK → {{ table }}.{{ column }}"
+      },
+      "note": "Run uses this data. Submitting also grades hidden cases.",
+      "viewSql": "View SQL",
+      "sqlTitle": "Reference SQL",
+      "close": "Close"
+    },
+    "diagram": {
+      "title": "Available tables",
+      "label": "Diagram of the tables of the exercise",
+      "intro": "Diagram with {{ count }} tables.",
+      "textTitle": "View as text",
+      "relationsTitle": "Relationships",
+      "noRelations": "There are no relationships between tables.",
+      "primaryKey": "primary key",
+      "foreignKey": "foreign key to {{ table }}.{{ column }}",
+      "relation": "{{ fromTable }}.{{ fromColumn }} references {{ toTable }}.{{ toColumn }}: many rows of {{ fromTable }} (N) for each one of {{ toTable }} (1)."
+    },
+    "reasons": {
+      "MATCH": "Your result matches the expected one.",
+      "ROW_COUNT_DIFFERS": "Your query returns {{ actual_rows }} rows and {{ expected_rows }} were expected. Compare the two tables.",
+      "COLUMN_COUNT_DIFFERS": "Your result has {{ actual_columns }} columns and {{ expected_columns }} were expected. Check which columns the statement asks for.",
+      "COLUMN_NAMES_DIFFER": "The column names do not match: \"{{ expected_names }}\" was expected and your query returns \"{{ actual_names }}\". Hint: use aliases (AS) to name them.",
+      "VALUES_DIFFER": "The values of some rows do not match the expected ones. Look at the marked rows in the tables.",
+      "ORDER_DIFFERS": "The rows are the expected ones, but in another order. Hint: check whether the statement asks to sort the result.",
+      "NO_RESULT": "Your script did not return a result to compare. Hint: the last statement has to return rows.",
+      "hidden": "Your script fails with other data you do not see: check that it does not depend on specific values of the example.",
+      "hiddenMatch": "Your script gave the expected result with this data."
+    },
+    "errors": {
+      "SYNTAX_ERROR": {
+        "title": "Syntax error",
+        "body": "SQL Server does not understand how the script is written. Check the order of the clauses (SELECT, FROM, WHERE…), the commas and the parentheses. Hint: try a shorter query and add one clause at a time.",
+        "bodyWith": "There is a syntax error near \"{{ near }}\". Look at that part and at what you wrote right before it. Hint: it is usually a comma too many or too few, an unclosed parenthesis or a misspelled word."
+      },
+      "TABLE_NOT_FOUND": {
+        "title": "The table does not exist",
+        "body": "You used a table that does not exist in this challenge. The names are in \"Available tables\". Hint: check how each name is spelled.",
+        "bodyNamed": "The table \"{{ name }}\" does not exist. The tables of the challenge are in \"Available tables\". Hint: check how the name is spelled.",
+        "bodyWith": "The table \"{{ name }}\" does not exist. Did you mean \"{{ suggestion }}\"? The tables of the challenge are in \"Available tables\"."
+      },
+      "COLUMN_NOT_FOUND": {
+        "title": "The column does not exist",
+        "body": "You used a column that does not exist. The columns of each table are in \"Available tables\". Hint: check how each name is spelled.",
+        "bodyNamed": "The column \"{{ name }}\" does not exist. The columns of each table are in \"Available tables\". Hint: check how the name is spelled.",
+        "bodyWith": "The column \"{{ name }}\" does not exist. Did you mean \"{{ suggestion }}\"? The columns of each table are in \"Available tables\"."
+      },
+      "AMBIGUOUS_COLUMN": {
+        "title": "Ambiguous column",
+        "body": "A column appears in more than one table and SQL Server does not know which one you mean. See in \"Available tables\" which tables have it. Hint: put the table name or an alias before it.",
+        "bodyNamed": "The column \"{{ name }}\" exists in more than one table and SQL Server does not know which one you mean. See in \"Available tables\" which tables have it. Hint: put the table name or an alias before it."
+      },
+      "UNSUPPORTED_SYNTAX": {
+        "title": "Syntax not available in this environment",
+        "body": "You used a T-SQL construct this environment does not support. Hint: look for an equivalent way with what is available.",
+        "constructs": {
+          "FULL_JOIN": "FULL JOIN is not available in this environment. You can get the same result by combining LEFT JOIN and RIGHT JOIN with UNION.",
+          "UPDATE_FROM_JOIN": "UPDATE … FROM … JOIN cannot be used in this environment. Hint: try filtering the rows with a subquery in the WHERE.",
+          "DELETE_FROM_JOIN": "DELETE … FROM … JOIN cannot be used in this environment. Hint: try filtering the rows with a subquery in the WHERE.",
+          "CONVERT_STYLE": "CONVERT with a third argument (style) is not available. Hint: use CONVERT(type, value) with two arguments, or CAST.",
+          "CONSTRAINT_DEFAULT": "A DEFAULT cannot be named with CONSTRAINT. Hint: write DEFAULT and the value directly in the column definition.",
+          "SYS_CATALOG": "The sys.* catalog views are not available. Hint: the structure of the tables is in \"Available tables\".",
+          "SELECT_INTO": "SELECT … INTO is not available in this environment. Hint: check in the statement which instructions are allowed.",
+          "VARIABLES": "Variables (DECLARE and @name) are not available. Hint: write the values directly in the query.",
+          "EXEC": "EXEC and stored procedures are not available. Hint: write the logic as a plain query."
+        }
+      },
+      "STATEMENT_NOT_ALLOWED": {
+        "title": "Statement not allowed",
+        "body": "This statement is not allowed in this challenge. Check the statement of the challenge for the kind of script it asks for.",
+        "bodyWith": "\"{{ statement }}\" is not allowed in this challenge. {{ allowed }}",
+        "allowed": {
+          "QUERY": "It is a query challenge: you can only use SELECT (and WITH … SELECT).",
+          "DML": "It is a data challenge: besides SELECT you can use INSERT, UPDATE and DELETE.",
+          "DDL": "It is a table definition challenge: besides the above you can use CREATE TABLE, CREATE INDEX, ALTER TABLE and DROP TABLE."
+        }
+      },
+      "CONSTRAINT_VIOLATION": {
+        "title": "A constraint was violated",
+        "body": "Your script breaks a rule of the tables (primary key, foreign key, NOT NULL, CHECK or UNIQUE). The constraints are in \"Reference data\", tab \"Table structure\". Hint: check the values you insert or change.",
+        "bodyWith": "Your script violates the constraint \"{{ constraint }}\". The constraints are in \"Reference data\", tab \"Table structure\". Hint: check the values you insert or change."
+      },
+      "DATA_CONVERSION": {
+        "title": "A value could not be converted",
+        "body": "A value does not have the type the column or the operation expects. The types are in \"Table structure\". Hint: check the quotes and the date format."
+      },
+      "DIVISION_BY_ZERO": {
+        "title": "Division by zero",
+        "body": "Some row divides by zero. Look at the divisor of your calculation. Hint: think how to avoid that case."
+      },
+      "EMPTY_SCRIPT": {
+        "title": "The script is empty",
+        "body": "There is no statement to run: comments do not count. Write your script in the editor. Hint: start with the SELECT."
+      },
+      "SCRIPT_TOO_LONG": {
+        "title": "The script is too long",
+        "body": "You went over the maximum number of characters. Hint: keep only what is needed and remove long comments."
+      },
+      "TOO_MANY_STATEMENTS": {
+        "title": "Too many statements",
+        "body": "The script has more statements than allowed. Hint: a challenge is solved with a few; check there are none extra."
+      },
+      "TIMEOUT": {
+        "title": "The script took too long",
+        "body": "The query is too heavy and was stopped. Check for cross products (joins without a condition). Hint: make sure every JOIN has its ON condition."
+      },
+      "MEMORY": {
+        "title": "The script used too much memory",
+        "body": "The query is too heavy and was stopped. Check for cross products (joins without a condition). Hint: make sure every JOIN has its ON condition."
+      },
+      "UNKNOWN": {
+        "title": "Something went wrong",
+        "body": "The server could not run the script and we know nothing more. Check the script and try again. Hint: open the \"Technical detail\" in case it helps."
+      }
+    }
+  },
   "notifications": {
     "categories": {
       "CHALLENGES": "Challenges",
@@ -17223,6 +17641,34 @@
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
         "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "tests": {
+        "title": "Tests",
+        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
+        "step3": "The scores of all the tests must add up to exactly 100."
+      },
+      "scoring": {
+        "title": "Scoring mode",
+        "step1": "The scoring mode sets how the test's score is computed from its tests.",
+        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
+        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+      },
+      "visibility": {
+        "title": "Visibility for the student",
+        "step1": "It sets how much of this test's result the student sees.",
+        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names."
+      },
+      "id": {
+        "title": "ID",
+        "step1": "The ID identifies the test in the grading.yml and in the result of each submission.",
+        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores."
+      },
+      "classMethods": {
+        "title": "Test class and methods",
+        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
+        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step3": "If the class is not in the list, you can type its name by hand."
       },
       "limits": {
         "title": "Execution limits",
@@ -18298,6 +18744,23 @@
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
       "UNSPECIFIED": "The Sandbox rejected this value."
+    },
+    "visibility": {
+      "label": "Visibility for the student",
+      "options": {
+        "tests": "Per-test detail",
+        "status": "Status only",
+        "score": "Score only"
+      },
+      "help": {
+        "tests": "Sees each test, passed or not.",
+        "status": "Sees whether the test passed and its score.",
+        "score": "Sees only the score."
+      },
+      "summary": {
+        "status": "Visibility: status only",
+        "score": "Visibility: score only"
+      }
     }
   },
   "breadcrumb": {
@@ -18410,5 +18873,8 @@
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
+  },
+  "practicalAttempt": {
+    "routeTitle": "Practical challenge"
   }
 }

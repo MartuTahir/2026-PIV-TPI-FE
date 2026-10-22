@@ -15,6 +15,7 @@ import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
+import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
 import {
   AUTOSAVE_DELAY_MS,
@@ -28,6 +29,11 @@ const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
 
 @Component({ selector: 'app-attempt-entry', template: 'launch page' })
 class EntryStub {
+  readonly attemptId = input<string>();
+}
+
+@Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
+class SqlStub {
   readonly attemptId = input<string>();
 }
 
@@ -66,8 +72,8 @@ describe('PracticalAttemptPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
-      remove: { imports: [AttemptEntryComponent] },
-      add: { imports: [EntryStub] },
+      remove: { imports: [AttemptEntryComponent, SqlAttemptComponent] },
+      add: { imports: [EntryStub, SqlStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PracticalAttemptPageComponent);
@@ -144,6 +150,31 @@ describe('PracticalAttemptPageComponent', () => {
     await settle();
 
     expect(textOf(fixture)).toContain('launch page');
+  });
+
+  it('opens the SQL workspace for an SQL attempt, which reads its own result', async () => {
+    await load(bugHunting({ challenge_type: ChallengeType.SqlQuery, status: 'SUBMITTED' }));
+
+    expect(textOf(fixture)).toContain('sql workspace');
+    expect(textOf(fixture)).not.toContain('Encontrá el error');
+    http.expectNone(`${BASE}/inline/result`);
+  });
+
+  it('says SQL challenges are switched off when the inline read answers it', async () => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
+    http.expectOne(`${BASE}/inline`).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/unsupported-language',
+        status: 422,
+        params: { language: 'SQL' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await settle();
+
+    expect(textOf(fixture)).toContain('Los desafíos SQL no están habilitados');
   });
 
   it('marks a bug range with two picks and autosaves it', async () => {

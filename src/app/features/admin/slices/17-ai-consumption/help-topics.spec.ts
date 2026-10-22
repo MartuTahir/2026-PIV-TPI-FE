@@ -32,7 +32,13 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
     const topicKeys = Object.keys(AI_CONSUMPTION_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['estimatedAmounts']);
+    expect(topicKeys).toEqual([
+      'ceilingUsage',
+      'estimatedAmounts',
+      'monthMetrics',
+      'monthSummary',
+      'providersBalance',
+    ]);
   });
 
   for (const topic of topics) {

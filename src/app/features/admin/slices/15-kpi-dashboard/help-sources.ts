@@ -1,36 +1,45 @@
 import type { HelpSources } from '../../../../core/ui/help-hint/help-hint.models';
 import type { KPI_DASHBOARD_HELP_TOPICS } from './help-topics';
 
-/**
- * How the KPIs are computed: 4 and 5 stars over the answers, 1 and 2 over the answers, abstentions
- * apart, and values hidden below the PAR-18 minimum or before the survey closes.
- */
-const CALCULATOR =
-  'tpi-backoffice@d3b04d89:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/kpi/CsatKpiCalculator.java';
+/** Document that explains the CSAT formulas, the states and the PAR-18 threshold. */
+const CSAT_DOC = 'tpi-backoffice@d3b04d894:docs/Privacy/CSAT-PRIVACIDAD-Y-FORMULAS.md';
 
-/** The privacy rules and formulas of the CSAT, as the Backoffice documents them. */
-const PRIVACY_AND_FORMULAS = 'tpi-backoffice@d3b04d89:docs/Privacy/CSAT-PRIVACIDAD-Y-FORMULAS.md';
+/** Seed of PAR-18, the minimum number of answers to show the percentages (5 by default). */
+const PAR18_SEED =
+  'tpi-backoffice@d3b04d894:src/main/resources/db/migration/V2__global_parameter.sql';
 
-/** What the screen calls each value, the words the help quotes. */
-const SCREEN_LABELS = '2026-PIV-TPI-FE@223e9143:src/assets/i18n/es.json (admin.kpiDashboard.kpi.*)';
+/** Backend rule that adds up the platform view: only the courses whose values are shown. */
+const PLATFORM_AGGREGATOR =
+  'tpi-backoffice@d3b04d894:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/kpi/PlatformCsatAggregator.java';
+
+/** Screen the definitions were checked against, at the commit they were read from. */
+const SCREEN = '2026-PIV-TPI-FE@2bbec9659:src/app/features/admin/slices/15-kpi-dashboard';
+
+/** Template of the page: labels of the four cards and the distribution with the condition that hides it. */
+const PAGE_HTML = `${SCREEN}/pages/kpi-dashboard-page/kpi-dashboard-page.component.html`;
+
+/** Format of the values: a hidden value is drawn as a dash. */
+const KPI_FORMAT = '2026-PIV-TPI-FE@2bbec9659:src/app/features/admin/utils/kpi-format.util.ts';
 
 /** The definitions were written and approved by the owner of the screen. */
-const OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
+const OWNER = 'defined by Joaquín Cortez (Group 06, Backoffice), 2026-10-21, revised 2026-10-22';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
- * `KPI_DASHBOARD_HELP_TOPICS` and each entry for at least one source: a help without evidence does
- * not compile.
+ * `KPI_DASHBOARD_HELP_TOPICS` and each entry for at least one source: a help without evidence
+ * does not compile.
  */
 export const KPI_DASHBOARD_HELP_SOURCES: Readonly<
   Record<keyof typeof KPI_DASHBOARD_HELP_TOPICS, HelpSources>
 > = {
   satisfactionKpis: [
-    `${CALCULATOR} (L8-10, L42-55, L74-81)`,
-    PRIVACY_AND_FORMULAS,
-    SCREEN_LABELS,
+    `${CSAT_DOC} (L58-71, L94-104, L124, L135-137)`,
+    `${PAR18_SEED} (L37)`,
+    `${PLATFORM_AGGREGATOR} (L19-23, L41-44)`,
+    `${PAGE_HTML} (L134-152)`,
+    `${KPI_FORMAT} (L1-12)`,
     OWNER,
   ],
-  starDistribution: [`${CALCULATOR} (L74-78)`, PRIVACY_AND_FORMULAS, OWNER],
+  starDistribution: [`${CSAT_DOC} (L104)`, `${PAGE_HTML} (L155-176)`, OWNER],
 };

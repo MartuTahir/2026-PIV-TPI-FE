@@ -32,17 +32,17 @@ import {
 } from '../../../../utils/date-range.util';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';
+import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import {
   CourseCsvButtonComponent,
   CourseCsvDownloadRequest,
 } from '../../ui/course-csv-button/course-csv-button.component';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
-import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
@@ -91,7 +91,7 @@ export class KpiDashboardPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Help beside the page heading and the distribution (HC-07). */
+  /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
   /** Star keys of the distribution. */

@@ -1,6 +1,7 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { GenericBadge } from '@2026-p4-fe/ui';
 import { provideRouter, RouterLink } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -108,6 +109,16 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain(`${active?.sections} unidades`);
     expect(text(fixture)).toContain('Borrador');
     expect(text(fixture)).toContain('Archivado');
+  });
+
+  it('draws the status of each course with the current badge appearance, not the deprecated solid', async () => {
+    const fixture = await create();
+
+    const badges = fixture.debugElement.queryAll(By.directive(GenericBadge));
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) {
+      expect((badge.componentInstance as GenericBadge).appearance()).not.toBe('solid');
+    }
   });
 
   it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
