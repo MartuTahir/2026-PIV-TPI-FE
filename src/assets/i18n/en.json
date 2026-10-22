@@ -7717,6 +7717,32 @@
           "queued": "Queued",
           "cancelled": "Cancelled"
         }
+      },
+      "verdict": {
+        "title": "Active evaluator calibration",
+        "exceedsLimit": "exceeds the limit",
+        "outOfToleranceTitle": "Evaluator out of tolerance.",
+        "outOfToleranceBody": "The model remains active: choose a reserve model and switch to it from the list.",
+        "crossedLimit": "{{ label }}: {{ value }} ({{ limit }}).",
+        "reviewReserves": "See reserve models",
+        "labels": {
+          "WITHIN_TOLERANCE": "Within tolerance",
+          "OUT_OF_TOLERANCE": "Out of tolerance",
+          "IN_PROGRESS": "Calibrating",
+          "NOT_CALIBRATED": "Not calibrated"
+        },
+        "summaries": {
+          "WITHIN_TOLERANCE": "The last calibration of the active evaluator meets PAR-14.",
+          "OUT_OF_TOLERANCE": "The last calibration of the active evaluator does not meet PAR-14. The model remains active until you change it.",
+          "IN_PROGRESS": "A calibration is in progress; the verdict will appear when it finishes.",
+          "NOT_CALIBRATED": "The active evaluator does not have a finished calibration yet."
+        },
+        "measures": {
+          "averageError": "Average error",
+          "worstCase": "Worst case",
+          "points": "{{ value }} points",
+          "maxLimit": "maximum {{ value }}"
+        }
       }
     },
     "courseParameters": {
