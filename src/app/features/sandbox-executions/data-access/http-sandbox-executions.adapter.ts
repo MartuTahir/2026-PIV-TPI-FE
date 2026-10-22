@@ -1,22 +1,47 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   ChallengeStatistics,
+  SandboxExecution,
   SandboxExecutionPage,
   SandboxExecutionQuery,
+  SandboxExecutionStatus,
   SandboxRegradeAccepted,
 } from '../../../core/models/sandbox-execution.model';
 import { SANDBOX_API_PATH } from '../../challenges/practical-challenges/auto-grading/data-access/auto-grading.models';
 import { TestsScope } from '../../challenges/practical-challenges/auto-grading/data-access/execution-target/execution-target.models';
+import { ChallengeTestsScopeService } from './challenge-tests-scope.service';
 import { toSandboxExecutionError } from './sandbox-execution-error.mapper';
 import { SandboxExecutionsPort } from './sandbox-executions.port';
 
 /** Collection of the teacher listing; the regrade hangs from each member of it. */
 const EXECUTIONS_PATH = `${SANDBOX_API_PATH}/admin/executions`;
+
+/** One row of `GET /admin/executions`, camelCase once the case converter has run (tpi-sandbox#575). */
+interface TeacherExecutionWire {
+  readonly executionId: string;
+  readonly attemptId: string;
+  readonly status: SandboxExecutionStatus;
+  readonly createdAt: string;
+  readonly completedAt: string | null;
+  readonly durationMs: number | null;
+  readonly errorCause: string | null;
+  readonly regradeCount: number;
+  readonly rerunnable: boolean;
+}
+
+/** Envelope of `GET /admin/executions`. */
+interface TeacherExecutionPageWire {
+  readonly items: readonly TeacherExecutionWire[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
 
 /**
  * Talks to the Sandbox through the gateway. The case-converter interceptor maps the keys of the
@@ -25,18 +50,31 @@ const EXECUTIONS_PATH = `${SANDBOX_API_PATH}/admin/executions`;
  * as a {@link SandboxExecutionError}.
  *
  * - `regrade` and `statistics` are real endpoints (PR 574 and PR 579).
- * - `list` is the endpoint proposed in tpi-sandbox#575 and does not exist yet.
- *   TODO(#575): confirmar contrato (path, query names, paginated envelope, page base).
+ * - `list` follows the contract of tpi-sandbox#575: the challenge is identified by the repository and
+ *   path of its tests (the same key as `statistics`, resolved from the challenge), pages start at 0
+ *   and a row carries the Sandbox names, which this adapter maps to the screen model.
  */
 @Injectable()
 export class HttpSandboxExecutionsAdapter extends SandboxExecutionsPort {
   readonly isSimulated = false;
 
   private readonly http = inject(HttpGenericService);
+  private readonly scopes = inject(ChallengeTestsScopeService);
 
   list(query: SandboxExecutionQuery): Observable<SandboxExecutionPage> {
+    return this.scopes.scopeOf(query.challengeId).pipe(
+      switchMap(scope => (scope ? this.listOf(scope, query) : of(emptyPage(query)))),
+      catchError((error: unknown) => throwError(() => toSandboxExecutionError(error))),
+    );
+  }
+
+  private listOf(
+    scope: TestsScope,
+    query: SandboxExecutionQuery,
+  ): Observable<SandboxExecutionPage> {
     const params: Record<string, string | number> = {
-      challenge_id: query.challengeId,
+      tests_repo: scope.testsRepo,
+      tests_path: scope.testsPath,
       page: query.page,
       size: query.pageSize,
     };
@@ -46,11 +84,11 @@ export class HttpSandboxExecutionsAdapter extends SandboxExecutionsPort {
     if (query.attemptId) params['attempt_id'] = query.attemptId;
 
     return this.http
-      .get<SandboxExecutionPage>(EXECUTIONS_PATH, {
+      .get<TeacherExecutionPageWire>(EXECUTIONS_PATH, {
         params,
         context: this.screenHandlesErrors(),
       })
-      .pipe(catchError((error: unknown) => throwError(() => toSandboxExecutionError(error))));
+      .pipe(map(page => toPage(page, query.challengeId)));
   }
 
   regrade(executionId: string, idempotencyKey: string): Observable<SandboxRegradeAccepted> {
@@ -78,4 +116,34 @@ export class HttpSandboxExecutionsAdapter extends SandboxExecutionsPort {
   private screenHandlesErrors(): HttpContext {
     return new HttpContext().set(SKIP_ERROR_TOAST, true);
   }
+}
+
+/** The Sandbox rows as the screen reads them; the challenge is the one that was asked for. */
+function toPage(page: TeacherExecutionPageWire, challengeId: string): SandboxExecutionPage {
+  return {
+    items: page.items.map(row => toExecution(row, challengeId)),
+    page: page.page,
+    size: page.size,
+    totalElements: page.totalElements,
+    totalPages: page.totalPages,
+  };
+}
+
+function toExecution(row: TeacherExecutionWire, challengeId: string): SandboxExecution {
+  return {
+    id: row.executionId,
+    attemptId: row.attemptId,
+    challengeId,
+    status: row.status,
+    queuedAt: row.createdAt,
+    finishedAt: row.completedAt,
+    errorCause: row.errorCause,
+    regradeCount: row.regradeCount,
+    regradable: row.rerunnable,
+  };
+}
+
+/** A challenge without a tests repository has no Sandbox executions to list. */
+function emptyPage(query: SandboxExecutionQuery): SandboxExecutionPage {
+  return { items: [], page: query.page, size: query.pageSize, totalElements: 0, totalPages: 0 };
 }
