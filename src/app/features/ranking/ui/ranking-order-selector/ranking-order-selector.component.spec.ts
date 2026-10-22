@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericButton, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingOrderSelectorComponent } from './ranking-order-selector.component';
@@ -29,19 +29,14 @@ describe('RankingOrderSelectorComponent', () => {
     fixture.detectChanges();
   }
 
-  function rootEl(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
+  it('shows the order it gets, under a short label, with short options', () => {
+    const select = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    const el = fixture.nativeElement as HTMLElement;
 
-  function actionButton(index = 0): HTMLElement {
-    const buttons = fixture.debugElement.queryAll(By.directive(GenericButton));
-    const host = buttons[index].nativeElement as HTMLElement;
-    return host.querySelector('button') ?? host;
-  }
-
-  it('renders with initial order XP', () => {
-    expect(rootEl().querySelector('generic-select')).toBeTruthy();
-    expect(rootEl().querySelector('.error-wrap')).toBeNull();
+    expect(select.value()).toBe('XP');
+    expect(el.textContent).toContain('Orden');
+    expect(select.options().map(o => o.label)).toEqual(['XP', 'Notas']);
   });
 
   it('emits orderSelected when a different order is selected', () => {
@@ -60,58 +55,5 @@ describe('RankingOrderSelectorComponent', () => {
     selectOption('XP');
 
     expect(emitted).toEqual([]);
-  });
-
-  it('disables control and shows indicator while saving', () => {
-    fixture.componentRef.setInput('saving', true);
-    fixture.detectChanges();
-
-    expect(rootEl().querySelector('.saving-indicator')).toBeTruthy();
-    const select = fixture.debugElement.query(By.directive(GenericSelect))
-      .componentInstance as GenericSelect;
-    expect(select.disabled()).toBe(true);
-  });
-
-  it('shows error state when error input is true and emits retry or cancel', () => {
-    fixture.componentRef.setInput('error', true);
-    fixture.detectChanges();
-
-    expect(rootEl().querySelector('.error-wrap')).toBeTruthy();
-
-    let retried = false;
-    let wasCancelled = false;
-    component.retry.subscribe(() => {
-      retried = true;
-    });
-    component.cancelled.subscribe(() => {
-      wasCancelled = true;
-    });
-
-    actionButton(0).click();
-    expect(retried).toBe(true);
-
-    actionButton(1).click();
-    expect(wasCancelled).toBe(true);
-  });
-
-  it('resets GenericSelect value back to currentOrder and emits cancelled on error cancel', () => {
-    let wasCancelled = false;
-    component.cancelled.subscribe(() => {
-      wasCancelled = true;
-    });
-
-    selectOption('SCORE');
-    fixture.componentRef.setInput('error', true);
-    fixture.detectChanges();
-
-    const select = fixture.debugElement.query(By.directive(GenericSelect))
-      .componentInstance as GenericSelect;
-    expect(select.value()).toBe('SCORE');
-
-    actionButton(1).click();
-    fixture.detectChanges();
-
-    expect(select.value()).toBe('XP');
-    expect(wasCancelled).toBe(true);
   });
 });

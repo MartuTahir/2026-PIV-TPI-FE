@@ -41,3 +41,12 @@
 .item > generic-stat {
   display: grid;
 }
+
+/* A heading and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}

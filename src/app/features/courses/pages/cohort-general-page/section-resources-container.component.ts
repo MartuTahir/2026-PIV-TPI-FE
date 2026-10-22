@@ -177,11 +177,6 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.addChallenge();
   }
 
-  /** «Añadir contenido → Crear desafío»: opens the challenge authoring form of the section's unit. */
-  createChallenge(): void {
-    this.nodes()?.createChallenge();
-  }
-
   /**
    * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
    * the section is not a roadmap unit yet, so the card falls back to the resources page.

@@ -270,7 +270,7 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('correctAttempts')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(

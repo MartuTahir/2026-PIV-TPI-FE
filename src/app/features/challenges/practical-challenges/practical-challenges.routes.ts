@@ -34,7 +34,8 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'attempts/:attemptId',
-    title: () => inject(I18nPort).t('practicalReview.title'),
+    // The screen where the attempt is solved, not its review: that has its own route below.
+    title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
   },
   {

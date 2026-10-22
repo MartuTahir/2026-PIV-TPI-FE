@@ -81,6 +81,31 @@ describe('GenerationRequestFormComponent (HU85)', () => {
     expect(Number.isNaN(fixture.componentInstance.value().typePercent.openAnswer)).toBe(true);
   });
 
+  describe('the help of the split by type (HU92, task 10910)', () => {
+    const typeGroup = (): HTMLFieldSetElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>(
+        'fieldset[aria-describedby~="type-sum"]',
+      )!;
+
+    it('says which types the AI generates and that the rest are made by hand', () => {
+      expect(typeGroup().querySelector('legend')?.textContent?.trim()).toBe(
+        'Reparto entre los tipos que genera la IA (%)',
+      );
+      expect(typeGroup().querySelector('#type-hint')?.textContent?.trim()).toBe(
+        'La IA genera estos 4 tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.',
+      );
+    });
+
+    it('describes the group with the help and the sum, and adds the error when there is one', () => {
+      expect(typeGroup().getAttribute('aria-describedby')).toBe('type-hint type-sum');
+
+      fixture.componentRef.setInput('errors', { typePercent: 'Los tipos deben sumar 100 %.' });
+      fixture.detectChanges();
+
+      expect(typeGroup().getAttribute('aria-describedby')).toBe('type-hint type-sum type-error');
+    });
+  });
+
   describe('when the page loads a value into it (HU92 CA4, "Ajustar el pedido")', () => {
     const loaded: GenerationFormValue = {
       totalQuestions: 5,
@@ -192,5 +217,10 @@ describe('GenerationRequestFormComponent in English (HU92)', () => {
 
     expect(textarea.hint()).toBe('Optional. These do not change the number, types or difficulty.');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Opcional.');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#type-hint')?.textContent?.trim(),
+    ).toBe(
+      'The AI generates these 4 question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.',
+    );
   });
 });

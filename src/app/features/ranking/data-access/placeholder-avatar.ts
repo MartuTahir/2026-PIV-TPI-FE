@@ -2,8 +2,7 @@ import { assembleAvatar, AvatarConfig } from '../../roadmap/data-access/avatar/a
 
 /**
  * Deterministic avatar for a row whose real avatar is not known: the same `seed` always gives the
- * same look, built from the catalog of the avatar editor. Used by the cohort fixture and by the
- * HTTP adapter until the profiles arrive with the ranking (T-24.3).
+ * same look, built from the catalog of the avatar editor. Used by the HTTP adapter until the profiles arrive with the ranking (T-24.3).
  */
 export function placeholderAvatar(seed: string): AvatarConfig {
   // One hash per field: with 12 fields, splitting the 32 bits of a single hash at 3 bits per
