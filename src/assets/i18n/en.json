@@ -7435,13 +7435,36 @@
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
-          "title": "Course risk",
-          "high": "High",
-          "medium": "Medium",
-          "low": "Low",
+          "title": "Students’ academic risk",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "low": "Low risk",
           "link": "View teacher panel",
+          "captionOne": "{{ course }} · 1 student, by days without activity and failed challenges",
+          "captionMany": "{{ course }} · {{ count }} students, by days without activity and failed challenges",
+          "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk."
+          "emptyDescription": "Choose a course to see its students’ risk.",
+          "noStudentsTitle": "No students with a computed risk",
+          "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
+          "approval": "Course approval {{ rate }}%",
+          "computedAt": "Computed {{ when }}",
+          "worsenedOne": "1 got worse",
+          "worsenedMany": "{{ count }} got worse",
+          "improvedOne": "1 improved",
+          "improvedMany": "{{ count }} improved",
+          "sincePrevious": "since the previous computation",
+          "noChange": "Nobody changed level since the previous computation",
+          "reasonsTitle": "Most frequent reasons",
+          "reasons": {
+            "INACTIVITY_GT_10_DAYS": "More than 10 days without activity",
+            "INACTIVITY_5_TO_10_DAYS": "Between 5 and 10 days without activity",
+            "FAILURE_RATE_GT_60": "Fail more than 60% of challenges",
+            "FAILURE_RATE_40_TO_60": "Fail between 40% and 60% of challenges",
+            "LIVES_EXHAUSTED": "Ran out of lives",
+            "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
+            "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
+          }
         },
         "csatChart": {
           "title": "Satisfaction by course",

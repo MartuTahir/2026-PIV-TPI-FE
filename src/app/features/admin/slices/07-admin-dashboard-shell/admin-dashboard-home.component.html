@@ -151,6 +151,12 @@
               <a class="panel-link" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
+              @if (selectedCourse() && riskState() === 'ready') {
+                <span class="meta sub">{{ riskCaption() }}</span>
+                @if (riskFacts()) {
+                  <span class="meta sub">{{ riskFacts() }}</span>
+                }
+              }
             </div>
             @if (!selectedCourse()) {
               <generic-empty-state
@@ -168,20 +174,78 @@
                   />
                 }
                 @default {
-                  <ul class="meters">
-                    @for (row of riskRows(); track row.key) {
-                      <li>
-                        <generic-progress
-                          size="sm"
-                          [label]="row.label"
-                          [tone]="row.tone"
-                          [value]="row.value"
-                          [max]="riskMax()"
-                          [showValue]="true"
-                        />
-                      </li>
+                  @if (studentsInCourse() === 0) {
+                    <generic-empty-state
+                      [title]="'admin.backoffice.home.riskChart.noStudentsTitle' | t"
+                      [description]="'admin.backoffice.home.riskChart.noStudentsDescription' | t"
+                    />
+                  } @else {
+                    <!-- Each bar is a link to the students of its level in the teacher panel. -->
+                    <ul class="meters">
+                      @for (row of riskRows(); track row.key) {
+                        <li>
+                          <a
+                            class="risk-level"
+                            [routerLink]="riskRoute()"
+                            [queryParams]="{ risk: row.level }"
+                            [attr.aria-label]="row.linkLabel"
+                          >
+                            <generic-progress
+                              size="sm"
+                              [label]="row.label"
+                              [tone]="row.tone"
+                              [value]="row.value"
+                              [max]="riskMax()"
+                              [showValue]="true"
+                            />
+                            <generic-icon name="arrow-right" />
+                          </a>
+                        </li>
+                      }
+                    </ul>
+
+                    @if (riskTrend(); as trend) {
+                      <p class="risk-trend">
+                        @if (trend.worsened || trend.improved) {
+                          @if (trend.worsened) {
+                            <span class="worse">
+                              <generic-icon name="arrow-up" />
+                              {{ trend.worsened }}
+                            </span>
+                          }
+                          @if (trend.improved) {
+                            <span class="better">
+                              <generic-icon name="arrow-down" />
+                              {{ trend.improved }}
+                            </span>
+                          }
+                          <span class="muted">
+                            {{ 'admin.backoffice.home.riskChart.sincePrevious' | t }}
+                          </span>
+                        } @else {
+                          <span class="muted">
+                            {{ 'admin.backoffice.home.riskChart.noChange' | t }}
+                          </span>
+                        }
+                      </p>
                     }
-                  </ul>
+
+                    @if (riskReasons().length > 0) {
+                      <div class="risk-reasons">
+                        <h4 id="risk-reasons-title">
+                          {{ 'admin.backoffice.home.riskChart.reasonsTitle' | t }}
+                        </h4>
+                        <ul aria-labelledby="risk-reasons-title">
+                          @for (reason of riskReasons(); track reason.code) {
+                            <li>
+                              <span class="reason-count">{{ reason.count }}</span>
+                              {{ reason.text }}
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  }
                 }
               }
             }

@@ -146,6 +146,83 @@ h3 {
   list-style: none;
 }
 
+/* A risk bar is a link: the whole row opens its students, the arrow says it goes somewhere. */
+.risk-level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.risk-level > generic-progress {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.risk-level > generic-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.risk-level:hover > generic-icon {
+  color: var(--tpi-primary);
+}
+
+/* Evolution and reasons of the risk: secondary lines under the bars, never louder than them. */
+.risk-trend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-small);
+}
+
+.risk-trend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.worse {
+  color: var(--tpi-danger);
+}
+
+.better {
+  color: var(--tpi-success);
+}
+
+.risk-reasons {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.risk-reasons h4 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.risk-reasons ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+}
+
+.reason-count {
+  display: inline-block;
+  min-width: 2ch;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .meta,
 .muted {
   font-size: 0.75rem;
@@ -266,6 +343,7 @@ h3 {
 }
 
 .stat:focus-visible,
+.risk-level:focus-visible,
 .panel-link:focus-visible,
 .quick-links a:focus-visible {
   outline: 2px solid var(--tpi-primary);

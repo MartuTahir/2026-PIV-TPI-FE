@@ -627,6 +627,23 @@ describe('TeacherPanelPageComponent', () => {
     expect(filterMenus()[0]).toContain('Riesgo medio');
   });
 
+  it('should open filtered by the risk level the link asks for', async () => {
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open with every student when the link asks for an unknown level', async () => {
+    fixture.componentRef.setInput('risk', 'PURPLE');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames().length).toBe(3);
+  });
+
   it('should say no student matches when the filters leave nobody', async () => {
     openCourse();
     await answer(

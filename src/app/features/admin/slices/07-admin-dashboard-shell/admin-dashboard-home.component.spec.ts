@@ -364,13 +364,142 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      const risk = host().querySelector('#risk-title')?.closest('section')?.textContent ?? '';
-      expect(risk).toContain('Alto');
-      expect(risk).toContain('6/120');
-      expect(risk).toContain('Medio');
-      expect(risk).toContain('12/120');
-      expect(risk).toContain('Bajo');
-      expect(risk).toContain('102/120');
+      const bars = Array.from(host().querySelectorAll('a.risk-level generic-progress'), bar =>
+        (bar.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+      expect(bars.length).toBe(3);
+      expect(bars[0]).toMatch(/Riesgo alto.*6\/120/);
+      expect(bars[1]).toMatch(/Riesgo medio.*12\/120/);
+      expect(bars[2]).toMatch(/Riesgo bajo.*102\/120/);
+    });
+
+    it('says which course the risk is about, how many students it counts and what it weighs', async () => {
+      create('all');
+      await settle();
+
+      expect(host().querySelector('#risk-title')?.closest('section')?.textContent).toContain(
+        '120 alumnos, según sus días sin actividad y los desafíos que reprobaron',
+      );
+    });
+
+    it('opens the teacher panel filtered by the level that was touched', async () => {
+      create('all');
+      await settle();
+
+      const links = Array.from(host().querySelectorAll('a.risk-level'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/reports/teacher/C-1?risk=RED',
+        '/admin/reports/teacher/C-1?risk=YELLOW',
+        '/admin/reports/teacher/C-1?risk=GREEN',
+      ]);
+      expect(links[0].getAttribute('aria-label')).toBe('Riesgo alto: ver 6 en el panel docente');
+    });
+
+    it('says the course has no risk computed yet instead of drawing three empty bars', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
+
+      const risk = host().querySelector('#risk-title')?.closest('section');
+      expect(risk?.textContent).toContain('Sin alumnos con riesgo calculado');
+      expect(risk?.querySelector('generic-progress')).toBeNull();
+    });
+
+    describe('with the students of the course', () => {
+      const computedAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+      const student = (
+        riskLevel: string,
+        previousRiskLevel: string | null,
+        riskFactors: string | null,
+      ): unknown => ({
+        courseId: 'C-1',
+        studentId: `S-${Math.random()}`,
+        lastActivityAt: null,
+        attempts: 0,
+        passed: 0,
+        failed: 0,
+        livesExhausted: 0,
+        riskLevel,
+        riskFactors,
+        riskComputedAt: computedAt,
+        previousRiskLevel,
+      });
+      const withStudents = (students: unknown[], courseApprovalRate: number | null): Responses => ({
+        ...HEALTHY,
+        [panelOf('C-1')]: {
+          ...(panel('C-1', 2, 1, 1) as object),
+          students,
+          courseApprovalRate,
+        },
+      });
+      const riskText = (): string =>
+        (host().querySelector('#risk-title')?.closest('section')?.textContent ?? '').replace(
+          /\s+/g,
+          ' ',
+        );
+
+      it('tells the approval of the course and when its risk was computed', async () => {
+        create('all');
+        await settle(withStudents([student('GREEN', 'GREEN', null)], 72.4));
+
+        expect(riskText()).toContain('Aprobación del curso 72 % · Calculado hace 2 h');
+      });
+
+      it('says how many students got worse and how many better since the previous computation', async () => {
+        create('all');
+        await settle(
+          withStudents(
+            [
+              student('RED', 'YELLOW', null),
+              student('RED', 'GREEN', null),
+              student('GREEN', 'YELLOW', null),
+            ],
+            null,
+          ),
+        );
+
+        expect(riskText()).toContain('2 empeoraron');
+        expect(riskText()).toContain('1 mejoró');
+        expect(riskText()).toContain('desde el cálculo anterior');
+        expect(riskText()).not.toContain('Aprobación del curso');
+      });
+
+      it('says nothing about the evolution before there is a previous computation', async () => {
+        create('all');
+        await settle(withStudents([student('RED', null, null)], null));
+
+        expect(riskText()).not.toContain('desde el cálculo anterior');
+      });
+
+      it('lists the most frequent reasons among the students at high or medium risk', async () => {
+        create('all');
+        await settle(
+          withStudents(
+            [
+              student('RED', null, 'INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED'),
+              student('RED', null, 'INACTIVITY_GT_10_DAYS'),
+              student('YELLOW', null, 'FAILURE_RATE_40_TO_60,UNKNOWN_CODE'),
+              student('GREEN', null, 'APPROVAL_RATE_GE_70,INACTIVITY_GT_10_DAYS'),
+            ],
+            null,
+          ),
+        );
+
+        const reasons = Array.from(host().querySelectorAll('.risk-reasons li'), item =>
+          (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        );
+        expect(reasons).toEqual([
+          '2 Más de 10 días sin actividad',
+          '1 Se quedaron sin vidas',
+          '1 Reprueban entre el 40 % y el 60 % de los desafíos',
+        ]);
+      });
+
+      it('lists no reasons when nobody is at risk', async () => {
+        create('all');
+        await settle(withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null));
+
+        expect(host().querySelector('.risk-reasons')).toBeNull();
+      });
     });
 
     it('lists the least satisfied courses first, with their percentage', async () => {
@@ -412,7 +541,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(failed?.textContent).toContain('No se pudieron cargar estos datos.');
       // the rest of the screen still reads
       expect(statTexts()[0]).toContain('3');
-      expect(host().querySelector('generic-progress')).not.toBeNull();
+      expect(host().querySelector('a.risk-level')).not.toBeNull();
 
       failed?.querySelector<HTMLElement>('generic-button')?.click();
       fixture.detectChanges();

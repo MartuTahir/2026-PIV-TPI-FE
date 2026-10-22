@@ -7435,13 +7435,36 @@
           "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
-          "title": "Riesgo del curso",
-          "high": "Alto",
-          "medium": "Medio",
-          "low": "Bajo",
+          "title": "Riesgo académico de los alumnos",
+          "high": "Riesgo alto",
+          "medium": "Riesgo medio",
+          "low": "Riesgo bajo",
           "link": "Ver panel docente",
+          "captionOne": "{{ course }} · 1 alumno, según sus días sin actividad y los desafíos que reprobó",
+          "captionMany": "{{ course }} · {{ count }} alumnos, según sus días sin actividad y los desafíos que reprobaron",
+          "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
           "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Elegí un curso para ver el riesgo de sus alumnos."
+          "emptyDescription": "Elegí un curso para ver el riesgo de sus alumnos.",
+          "noStudentsTitle": "Sin alumnos con riesgo calculado",
+          "noStudentsDescription": "El riesgo aparece cuando los alumnos del curso empiezan a resolver desafíos.",
+          "approval": "Aprobación del curso {{ rate }} %",
+          "computedAt": "Calculado {{ when }}",
+          "worsenedOne": "1 empeoró",
+          "worsenedMany": "{{ count }} empeoraron",
+          "improvedOne": "1 mejoró",
+          "improvedMany": "{{ count }} mejoraron",
+          "sincePrevious": "desde el cálculo anterior",
+          "noChange": "Nadie cambió de nivel desde el cálculo anterior",
+          "reasonsTitle": "Motivos más frecuentes",
+          "reasons": {
+            "INACTIVITY_GT_10_DAYS": "Más de 10 días sin actividad",
+            "INACTIVITY_5_TO_10_DAYS": "Entre 5 y 10 días sin actividad",
+            "FAILURE_RATE_GT_60": "Reprueban más del 60 % de los desafíos",
+            "FAILURE_RATE_40_TO_60": "Reprueban entre el 40 % y el 60 % de los desafíos",
+            "LIVES_EXHAUSTED": "Se quedaron sin vidas",
+            "INSUFFICIENT_SAMPLE": "Menos de 3 desafíos evaluados",
+            "MODERATE_PERFORMANCE_GAP": "Rendimiento algo por debajo del esperado"
+          }
         },
         "csatChart": {
           "title": "Satisfacción por curso",
