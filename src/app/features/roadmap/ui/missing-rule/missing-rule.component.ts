@@ -15,8 +15,8 @@ import { formatRule } from '../../domain/rule-tree';
 
 /**
  * What the student lacks to unlock a node (HU-59 CA4, T-59.3): the node's rule in words with what is
- * already done marked, then what is left and the XP missing. Done nodes are a green badge, pending
- * ones a yellow one, and both carry a hidden «done» / «pending» text, so nothing depends
+ * already done marked, then what is left and the XP missing. Done nodes are a filled neutral badge
+ * that says «done», pending ones an outlined one with a hidden «pending» text, so nothing depends
  * on color. A node the student cannot see by name reads as a neutral «another node», never its id.
  */
 @Component({
@@ -55,23 +55,23 @@ import { formatRule } from '../../domain/rule-tree';
             <span>{{ piece.text }}</span>
           }
           @case ('done') {
-            <generic-badge tone="success" size="sm">
+            <generic-badge tone="neutral" size="sm">
               {{ 'missingRule.groupDone' | t }}
             </generic-badge>
           }
           @case ('element') {
             @if (piece.met === true) {
-              <generic-badge tone="success" size="sm">
+              <generic-badge tone="neutral" size="sm">
                 {{ piece.name }}
-                <span class="visually-hidden">{{ ' (' + ('missingRule.done' | t) + ')' }}</span>
+                {{ ' · ' + ('missingRule.done' | t) }}
               </generic-badge>
             } @else if (piece.met === false) {
-              <generic-badge tone="gold" size="sm">
+              <generic-badge tone="neutral" appearance="outline" size="sm">
                 {{ piece.name }}
                 <span class="visually-hidden">{{ ' (' + ('missingRule.pending' | t) + ')' }}</span>
               </generic-badge>
             } @else {
-              <generic-badge tone="neutral" size="sm">{{ piece.name }}</generic-badge>
+              <span>{{ piece.name }}</span>
             }
           }
         }
@@ -82,7 +82,7 @@ import { formatRule } from '../../domain/rule-tree';
     }
     @if (missingXp() > 0) {
       <span>
-        <generic-badge tone="gold" size="sm">
+        <generic-badge tone="neutral" size="sm">
           {{ 'missingRule.missingXp' | t: { xp: missingXp() } }}
         </generic-badge>
       </span>
