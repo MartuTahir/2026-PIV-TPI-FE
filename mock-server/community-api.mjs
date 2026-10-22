@@ -458,12 +458,35 @@ export function registerCommunityMock(app) {
     res.json({
       content: [
         {
-          id: 'c1',
+          id: 'c-active',
           course_base_name: 'Programación IV',
           status: 'ACTIVE',
         },
       ],
       total_elements: 1,
+    });
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId/sections', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      content: [
+        {
+          id: 'sec-1',
+          course_cohort_id: cohortId,
+          title: 'Unidad 1: Arquitectura y Componentes',
+          description: 'Fundamentos de Angular y Single Page Applications',
+          order_index: 0,
+          parent_section_id: null,
+          is_visible: true,
+          active_activity_count: 2,
+          access_state: 'AVAILABLE',
+        },
+      ],
+      page: 0,
+      size: 50,
+      total_elements: 1,
+      total_pages: 1,
     });
   });
 
