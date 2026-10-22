@@ -23,7 +23,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -169,7 +169,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './edit-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditGoalPageComponent implements FormLeaveConfirmable {
+export class EditGoalPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);

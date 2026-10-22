@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDateTimeField,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -81,6 +82,7 @@ function parseAmount(raw: string): number | undefined {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDateTimeField,
     GenericInput,
     GenericRadioGroup,
     GenericSegmented,
@@ -186,12 +188,8 @@ function parseAmount(raw: string): number | undefined {
                   [label]="'marketplace.goals.manage.form.rewardItemSource' | t"
                   [options]="rewardSourceOptions()"
                   [(value)]="rewardItemSource"
+                  [error]="fieldError('rewardItem')"
                 />
-                @if (fieldError('rewardItem')) {
-                  <p class="field-error" role="alert" [id]="errorId('rewardItem')">
-                    {{ fieldError('rewardItem') }}
-                  </p>
-                }
                 @if (hasContributions()) {
                   <p class="help-text" [id]="helpId('rewardItem')">
                     {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
@@ -461,12 +459,8 @@ function parseAmount(raw: string): number | undefined {
               [label]="'marketplace.goals.manage.form.onFailure' | t"
               [options]="onFailureOptions()"
               [(value)]="onFailure"
+              [error]="fieldError('onFailure')"
             />
-            @if (fieldError('onFailure')) {
-              <p class="field-error" role="alert" [id]="errorId('onFailure')">
-                {{ fieldError('onFailure') }}
-              </p>
-            }
             @if (hasContributions()) {
               <p class="help-text" [id]="helpId('onFailure')">
                 {{ 'marketplace.goals.manage.form.studentFavorHelp' | t }}
@@ -484,8 +478,7 @@ function parseAmount(raw: string): number | undefined {
 
           <div class="divider"></div>
 
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'marketplace.goals.manage.form.closesAt' | t"
             [error]="fieldError('closesAt')"
             [hint]="
@@ -495,6 +488,7 @@ function parseAmount(raw: string): number | undefined {
             "
             [disabled]="submitting() || hasContributions()"
             [max]="maxClosesAtValue()"
+            [attr.max]="maxClosesAtValue()"
             [(value)]="closesAt"
           />
         </fieldset>
