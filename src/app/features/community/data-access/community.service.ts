@@ -10,10 +10,12 @@ import {
   CohortMe,
   CreateAnswerRequest,
   CreateForumRequest,
+  CreatePostRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
   PostDetail,
+  PostResponse,
   ReportItem,
   ReportPage,
   ReportPageQuery,
@@ -172,6 +174,21 @@ export class CommunityService {
   resolveReport(reportId: string, body: ResolveReportRequest): Observable<ReportItem> {
     return this.http.patch<ReportItem>(
       `${COMMUNITY_BASE}/reports/${reportId}`,
+      body,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Publishes a new question or challenge resolution in the specified forum.
+   *
+   * @param forumId UUID of the destination forum.
+   * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
+   * @returns Newly created post.
+   */
+  createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
+    return this.http.post<PostResponse, CreatePostRequest>(
+      `${COMMUNITY_BASE}/forums/${forumId}/posts`,
       body,
       INLINE_FAILURE,
     );
