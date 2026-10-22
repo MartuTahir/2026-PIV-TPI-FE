@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericIcon,
+  GenericSpinner,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
@@ -9,7 +15,7 @@ import type { Section } from '../../domain/world-gen/world-types';
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericSpinner, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, GenericSpinner, GenericTooltip, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
@@ -62,26 +68,32 @@ import type { Section } from '../../domain/world-gen/world-types';
           </div>
           @if (lockedMessage(); as message) {
             <!-- The unit waits for others: the student is told which before trying to enter. -->
-            <p class="island-lock" role="status">🔒 {{ message }}</p>
+            <p class="island-lock" role="status">
+              <generic-icon name="lock" [size]="16" />
+              {{ message }}
+            </p>
           }
         </div>
 
-        <generic-button
-          class="island-enter"
-          variant="primary"
-          [disabled]="docking() || !!lockedMessage()"
-          [title]="(lockedMessage() ? 'islandCard.lockedTitle' : 'islandCard.enterTitle') | t"
-          (click)="enter.emit()"
+        <generic-tooltip
+          [text]="(lockedMessage() ? 'islandCard.lockedTitle' : 'islandCard.enterTitle') | t"
         >
-          @if (docking()) {
-            <generic-spinner size="sm" />
-            <span>{{ 'islandCard.docking' | t }}</span>
-          } @else if (lockedMessage()) {
-            <span>{{ 'islandCard.locked' | t }}</span>
-          } @else {
-            <span>{{ label() }}</span>
-          }
-        </generic-button>
+          <generic-button
+            class="island-enter"
+            variant="primary"
+            [disabled]="docking() || !!lockedMessage()"
+            (click)="enter.emit()"
+          >
+            @if (docking()) {
+              <generic-spinner size="sm" />
+              <span>{{ 'islandCard.docking' | t }}</span>
+            } @else if (lockedMessage()) {
+              <span>{{ 'islandCard.locked' | t }}</span>
+            } @else {
+              <span>{{ label() }}</span>
+            }
+          </generic-button>
+        </generic-tooltip>
       </div>
     </aside>
   `,

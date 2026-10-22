@@ -15,7 +15,7 @@ import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 
 import { AudioService } from '../../engine/audio.service';
@@ -33,7 +33,15 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
  */
 @Component({
   selector: 'app-shop-interior',
-  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    GenericTooltip,
+    MarketAccessComponent,
+    A11yModule,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -68,15 +76,13 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         </div>
 
         <div class="shop-side">
-          <generic-button
-            variant="secondary"
-            size="sm"
-            (click)="startExit()"
-            [attr.title]="'shop.closeTitle' | t"
-          >
-            ✕ {{ 'shop.exit' | t }}
-            <kbd class="shop-kbd">ESC</kbd>
-          </generic-button>
+          <generic-tooltip [text]="'shop.closeTitle' | t">
+            <generic-button variant="secondary" size="sm" (click)="startExit()">
+              <generic-icon name="close" [size]="16" />
+              {{ 'shop.exit' | t }}
+              <kbd class="shop-kbd">ESC</kbd>
+            </generic-button>
+          </generic-tooltip>
         </div>
       </header>
 

@@ -35,6 +35,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -217,6 +218,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericModal,
     GenericSelect,
     GenericTitle,
+    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).

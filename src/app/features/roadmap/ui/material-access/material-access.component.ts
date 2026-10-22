@@ -19,6 +19,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericSkeleton,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -64,6 +65,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericCallout,
     GenericDrawer,
     GenericSkeleton,
+    GenericTooltip,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -131,7 +133,9 @@ type MaterialMode = 'view' | 'download' | 'external';
         @switch (view()) {
           @case ('published') {
             <div class="material-head">
-              <p class="material-title" [attr.title]="m.title">{{ m.title }}</p>
+              <generic-tooltip [text]="m.title ?? ('materialAccess.material' | t)">
+                <p class="material-title">{{ m.title }}</p>
+              </generic-tooltip>
               @if (m.type; as type) {
                 <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
               }

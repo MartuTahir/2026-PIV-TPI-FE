@@ -205,7 +205,7 @@
             [attr.aria-label]="'npcDialogue.close' | t"
             (click)="contentsOpen.set(false)"
           >
-            ✕
+            <generic-icon name="close" [size]="16" />
           </generic-button>
         </div>
         @if (unitContent.isLoading()) {
@@ -306,7 +306,7 @@
             </a>
           </div>
         } @else {
-          <p class="hud-icon">🔒</p>
+          <p class="hud-icon"><generic-icon name="lock" [size]="24" /></p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.finalWaits' | t }}
           </generic-title>

@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericIcon,
   GenericSelect,
   type GenericSelectOption,
   type GenericTabItem,
@@ -229,7 +230,7 @@ const GROUPS: readonly Group[] = [
 @Component({
   selector: 'app-avatar-panel',
   standalone: true,
-  imports: [GenericButton, GenericButtonStyle, GenericSelect, GenericTabs, TPipe],
+  imports: [GenericButton, GenericButtonStyle, GenericIcon, GenericSelect, GenericTabs, TPipe],
   template: `
     <div class="panel-grid">
       <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
@@ -279,7 +280,7 @@ const GROUPS: readonly Group[] = [
                       [attr.aria-label]="'avatarPanel.previous' | t: { label: row.label | t }"
                       (click)="step(row, -1)"
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                      <generic-icon name="arrow-left" [size]="18" />
                     </button>
                     <generic-select
                       class="row-select"
@@ -296,7 +297,7 @@ const GROUPS: readonly Group[] = [
                       [attr.aria-label]="'avatarPanel.next' | t: { label: row.label | t }"
                       (click)="step(row, 1)"
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      <generic-icon name="arrow-right" [size]="18" />
                     </button>
                   </div>
 

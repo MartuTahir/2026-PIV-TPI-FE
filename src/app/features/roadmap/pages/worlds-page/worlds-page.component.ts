@@ -39,11 +39,14 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
+  GenericTooltip,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -72,10 +75,13 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
     GenericPageLoading,
     GenericSegmented,
     GenericSelect,
+    GenericTooltip,
     TPipe,
   ],
   template: `
@@ -84,9 +90,12 @@ function supportsWebgl(): boolean {
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
-            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
-              {{ 'worldsPage.back' | t }}
-            </a>
+            <generic-tooltip [text]="'worldsPage.backTitle' | t">
+              <a genericButton variant="quiet" size="sm" routerLink="/courses" class="worlds-back">
+                <generic-icon name="arrow-left" [size]="16" />
+                {{ 'worldsPage.back' | t }}
+              </a>
+            </generic-tooltip>
             <div>
               <h1 class="worlds-title">
                 {{ 'worldsPage.title' | t: { name: courseName() } }}
@@ -188,9 +197,9 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="primary" size="sm" routerLink="/courses">
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state [title]="'worldsPage.loadError' | t">
