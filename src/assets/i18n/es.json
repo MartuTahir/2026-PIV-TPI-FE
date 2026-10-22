@@ -6256,6 +6256,67 @@
         "saveTemplate": "Guardar plantilla"
       }
     },
+    "reportExport": {
+      "title": "Exportar reportes",
+      "description": "El archivo se genera en el servidor. Cuando esté listo te avisamos acá y vas a poder descargarlo durante 24 horas.",
+      "fields": {
+        "report": "Reporte",
+        "course": "Curso",
+        "format": "Formato"
+      },
+      "types": {
+        "cohortSummary": "Resumen de curso",
+        "teacherPanel": "Panel docente",
+        "studentsAtRisk": "Alumnos en riesgo",
+        "dynamicMetrics": "Métricas dinámicas",
+        "parametersAudit": "Auditoría de parámetros"
+      },
+      "platformOnlyHint": "Este reporte abarca toda la plataforma.",
+      "courseRequired": "El curso es obligatorio para este reporte.",
+      "wholePlatform": "Toda la plataforma",
+      "unnamedCourse": "Curso sin nombre",
+      "submit": {
+        "generate": "Generar {{ format }}",
+        "generating": "Generando…"
+      },
+      "ready": {
+        "title": "Tu archivo está listo",
+        "availableUntil": "disponible hasta el",
+        "download": "Descargar ahora",
+        "dismiss": "Cerrar aviso",
+        "downloadLabel": "Descargar ahora {{ report }} · {{ course }} ({{ format }})"
+      },
+      "jobs": {
+        "label": "Exports de esta sesión",
+        "availableUntil": "Disponible hasta el",
+        "download": "Descargar",
+        "downloading": "Descargando…",
+        "downloadLabel": "Descargar {{ report }} · {{ course }} ({{ format }})"
+      },
+      "error": {
+        "title": "No se pudo completar el export"
+      },
+      "errors": {
+        "forbiddenCourse": "No tenés acceso a los reportes de ese curso.",
+        "forbiddenReport": "No tenés permisos para exportar este reporte.",
+        "notFound": "No encontramos ese export. Volvé a generarlo.",
+        "generic": "No pudimos completar la solicitud. Probá de nuevo en unos segundos.",
+        "stillRunning": "El export sigue en proceso. Volvé a generarlo en unos minutos.",
+        "expired": "El enlace de descarga venció. Volvé a generar el archivo."
+      },
+      "failedDetail": "No pudimos generar el archivo. Probá de nuevo en unos segundos.",
+      "toast": {
+        "ready": "Tu {{ format }} está listo",
+        "failed": "No se pudo generar el {{ format }}"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "processing": "Procesando",
+        "completed": "Listo",
+        "failed": "Falló",
+        "expired": "Vencido"
+      }
+    },
     "parameterEditor": {
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva",
