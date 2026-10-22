@@ -68,7 +68,7 @@
           </div>
 
           @if (!isEditingPost()) {
-            <h1 class="thread-title">{{ p.title }}</h1>
+            <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
 
             <div class="thread-meta-row">
               <div class="author-info">
@@ -103,6 +103,21 @@
           </div>
         }
       </header>
+
+      <!-- Rendered only while an action waits for its reason, so each one starts with an empty form. -->
+      @if (moderationAction(); as action) {
+        <app-community-post-moderation-panel
+          [action]="action"
+          [submitting]="isModerating()"
+          [errorKey]="moderationErrorKey()"
+          [results]="duplicateResults()"
+          [searching]="isSearchingDuplicates()"
+          [searchFailed]="duplicateSearchFailed()"
+          (searched)="onDuplicateSearch($event)"
+          (confirmed)="confirmModeration($event)"
+          (cancelled)="cancelModeration()"
+        />
+      }
 
       <div class="thread-body">
         @if (p.isDeleted) {
@@ -578,31 +593,6 @@
       </section>
     }
   }
-
-  <!-- Rendered only while an action waits for its reason, so each one starts with an empty box. -->
-  @if (moderationAction(); as action) {
-    <app-community-post-moderation-modal
-      [open]="true"
-      (openChange)="onModerationOpenChange($event)"
-      [action]="action"
-      [submitting]="isModerating()"
-      [errorKey]="moderationErrorKey()"
-      (confirmed)="confirmModeration($event)"
-    />
-  }
-
-  <app-community-post-duplicate-drawer
-    [open]="isDuplicateOpen()"
-    (openChange)="onDuplicateOpenChange($event)"
-    (closed)="onDuplicateClosed()"
-    [results]="duplicateResults()"
-    [searching]="isSearchingDuplicates()"
-    [searchFailed]="duplicateSearchFailed()"
-    [submitting]="isMarkingDuplicate()"
-    [errorKey]="duplicateErrorKey()"
-    (searched)="onDuplicateSearch($event)"
-    (confirmed)="confirmDuplicate($event)"
-  />
 
   <generic-confirm-modal
     [open]="isDeleteConfirmOpen()"

@@ -1166,7 +1166,7 @@ describe('ThreadPageComponent', () => {
       expect(menuIds()).toEqual([]);
     });
 
-    it('opens the reason dialog when a status action is picked', async () => {
+    it('opens the inline reason panel when a status action is picked', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       const compiled = await load(mockPost);
 
@@ -1174,7 +1174,74 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.moderationAction()).toBe('CLOSE');
-      expect(compiled.querySelector('app-community-post-moderation-modal')).not.toBeNull();
+      expect(compiled.querySelector('app-community-post-moderation-panel')).not.toBeNull();
+    });
+
+    it('shows the panel under the header of the question, not in an overlay', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const compiled = await load(mockPost);
+
+      component.onPostMenuSelect({ id: 'moderate:LOCK', label: 'Bloquear' });
+      fixture.detectChanges();
+
+      const panel = compiled.querySelector(
+        '.thread-main-card > app-community-post-moderation-panel',
+      );
+      expect(panel?.previousElementSibling?.matches('header.thread-header')).toBe(true);
+      expect(compiled.querySelector('generic-modal, generic-drawer')).toBeNull();
+    });
+
+    it('closes the panel on cancel without running the action', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const compiled = await load(mockPost);
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      fixture.detectChanges();
+
+      component.cancelModeration();
+      fixture.detectChanges();
+
+      expect(component.moderationAction()).toBeNull();
+      expect(compiled.querySelector('app-community-post-moderation-panel')).toBeNull();
+      expect(communityService.moderate).not.toHaveBeenCalled();
+    });
+
+    it('does not close the panel while the action is being sent', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.isModerating.set(true);
+
+      component.cancelModeration();
+
+      expect(component.moderationAction()).toBe('CLOSE');
+    });
+
+    it('gives the focus back to the actions menu when the panel is cancelled', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const compiled = await load(mockPost);
+      document.body.appendChild(compiled);
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      fixture.detectChanges();
+
+      component.cancelModeration();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(compiled.querySelector('#post-actions-dropdown button'));
+      compiled.remove();
+    });
+
+    it('moves the focus to the title of the question once the action ran', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const compiled = await load(mockPost);
+      document.body.appendChild(compiled);
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      fixture.detectChanges();
+
+      component.confirmModeration({ reason: 'Ya está resuelta' });
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(compiled.querySelector('#thread-title'));
+      compiled.remove();
     });
 
     it('sends the action with its reason, refreshes the status and confirms with a toast', async () => {
@@ -1183,7 +1250,7 @@ describe('ThreadPageComponent', () => {
       communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
-      component.confirmModeration('Ya está resuelta en clase');
+      component.confirmModeration({ reason: 'Ya está resuelta en clase' });
 
       expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
         action: 'CLOSE',
@@ -1204,7 +1271,7 @@ describe('ThreadPageComponent', () => {
       );
 
       component.onPostMenuSelect({ id: 'moderate:LOCK', label: 'Bloquear' });
-      component.confirmModeration('Discusión fuera de tema');
+      component.confirmModeration({ reason: 'Discusión fuera de tema' });
 
       expect(component.post()?.status).toBe('LOCKED');
       expect(component.answers()).toHaveLength(1);
@@ -1232,7 +1299,7 @@ describe('ThreadPageComponent', () => {
       communityService.getPostThread.mockClear();
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
-      component.confirmModeration('motivo');
+      component.confirmModeration({ reason: 'motivo' });
 
       expect(component.moderationErrorKey()).toBe('community.postModeration.errors.conflict');
       expect(component.moderationAction()).toBe('CLOSE');
@@ -1246,7 +1313,7 @@ describe('ThreadPageComponent', () => {
       communityService.moderate.mockReturnValue(throwError(() => new Error('boom')));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
-      component.confirmModeration('motivo');
+      component.confirmModeration({ reason: 'motivo' });
 
       expect(component.moderationErrorKey()).toBe('community.postModeration.errors.generic');
       expect(component.isModerating()).toBe(false);
@@ -1323,15 +1390,15 @@ describe('ThreadPageComponent', () => {
       expect(hasDuplicateItem()).toBe(false);
     });
 
-    it('opens the drawer from the menu', async () => {
+    it('opens the panel from the menu', async () => {
       asModerator(true);
       const compiled = await load(mockPost);
 
       component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
       fixture.detectChanges();
 
-      expect(component.isDuplicateOpen()).toBe(true);
-      expect(compiled.querySelector('app-community-post-duplicate-drawer')).not.toBeNull();
+      expect(component.moderationAction()).toBe('DUPLICATE');
+      expect(compiled.querySelector('app-community-post-moderation-panel')).not.toBeNull();
     });
 
     it('searches the cohort and leaves the question itself out of the results', async () => {
@@ -1392,7 +1459,7 @@ describe('ThreadPageComponent', () => {
       );
       component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
 
-      component.confirmDuplicate({ canonicalPostId: 'post-2', reason: 'Misma duda' });
+      component.confirmModeration({ canonicalPostId: 'post-2', reason: 'Misma duda' });
 
       expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
         action: 'DUPLICATE',
@@ -1402,11 +1469,11 @@ describe('ThreadPageComponent', () => {
       });
       expect(component.post()?.status).toBe('DUPLICATE');
       expect(component.post()?.canonicalPost?.title).toBe('Pregunta original');
-      expect(component.isDuplicateOpen()).toBe(false);
+      expect(component.moderationAction()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('community.duplicate.toast');
     });
 
-    it('keeps the drawer open and explains an invalid original', async () => {
+    it('keeps the panel open and explains an invalid original', async () => {
       asModerator(true);
       await load(mockPost);
       communityService.moderate.mockReturnValue(
@@ -1427,11 +1494,11 @@ describe('ThreadPageComponent', () => {
       );
       component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
 
-      component.confirmDuplicate({ canonicalPostId: 'post-2', reason: 'Misma duda' });
+      component.confirmModeration({ canonicalPostId: 'post-2', reason: 'Misma duda' });
 
-      expect(component.duplicateErrorKey()).toBe('community.duplicate.errors.invalid');
-      expect(component.isDuplicateOpen()).toBe(true);
-      expect(component.isMarkingDuplicate()).toBe(false);
+      expect(component.moderationErrorKey()).toBe('community.duplicate.errors.invalid');
+      expect(component.moderationAction()).toBe('DUPLICATE');
+      expect(component.isModerating()).toBe(false);
     });
 
     it('warns on a duplicate with a router link to the original', async () => {
@@ -1511,7 +1578,7 @@ describe('ThreadPageComponent', () => {
       communityService.getPostThread.mockReturnValue(of({ ...mockPost, isFeatured: true }));
 
       component.onPostMenuSelect({ id: 'moderate:FEATURE', label: 'Destacar' });
-      component.confirmModeration('Resume bien la duda de la clase');
+      component.confirmModeration({ reason: 'Resume bien la duda de la clase' });
 
       expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
         action: 'FEATURE',
@@ -1528,7 +1595,7 @@ describe('ThreadPageComponent', () => {
       communityService.getPostThread.mockReturnValue(of({ ...mockPost, isFeatured: false }));
 
       component.onPostMenuSelect({ id: 'moderate:UNFEATURE', label: 'Quitar destacado' });
-      component.confirmModeration('Ya no aporta');
+      component.confirmModeration({ reason: 'Ya no aporta' });
 
       expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
         action: 'FEATURE',

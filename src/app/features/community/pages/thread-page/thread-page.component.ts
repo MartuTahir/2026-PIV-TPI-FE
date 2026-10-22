@@ -55,13 +55,10 @@ import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
-  PostDuplicateDrawerComponent,
-  type DuplicateSelection,
-} from '../../ui/post-duplicate-drawer/post-duplicate-drawer.component';
-import {
-  PostModerationModalComponent,
-  type PostModerationDialogAction,
-} from '../../ui/post-moderation-modal/post-moderation-modal.component';
+  PostModerationPanelComponent,
+  type ModerationSubmission,
+  type PostModerationPanelAction,
+} from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
@@ -72,7 +69,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
 /** Prefix of the menu item ids that run a status action on the post. */
 const MODERATION_ITEM_PREFIX = 'moderate:';
 
-/** Menu item id that opens the mark-as-duplicate drawer. */
+/** Menu item id that opens the mark-as-duplicate panel. */
 const DUPLICATE_ITEM_ID = 'duplicate';
 
 @Component({
@@ -97,8 +94,7 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     GenericTooltip,
     HelpHintComponent,
     PostAttachmentsComponent,
-    PostDuplicateDrawerComponent,
-    PostModerationModalComponent,
+    PostModerationPanelComponent,
     RelativeTimePipe,
     VoteButtonsComponent,
   ],
@@ -747,57 +743,14 @@ export class ThreadPageComponent implements OnInit {
     }
   }
 
-  /** Status action waiting for its reason, or `null` while the dialog is closed. */
-  readonly moderationAction = signal<PostModerationDialogAction | null>(null);
+  /** Moderation action waiting for its reason, or `null` while the panel is closed. */
+  readonly moderationAction = signal<PostModerationPanelAction | null>(null);
 
-  /** Whether the status action is being sent. */
+  /** Whether the moderation action is being sent. */
   readonly isModerating = signal(false);
 
-  /** i18n key of the failure the last status action answered, or `null`. */
+  /** i18n key of the failure the last moderation action answered, or `null`. */
   readonly moderationErrorKey = signal<string | null>(null);
-
-  onModerationOpenChange(open: boolean): void {
-    if (open || this.isModerating()) return;
-    this.moderationAction.set(null);
-    this.moderationErrorKey.set(null);
-    this.restorePostFocus();
-  }
-
-  /** Runs the pending status action with the reason the moderator wrote. */
-  confirmModeration(reason: string): void {
-    const action = this.moderationAction();
-    const post = this.post();
-    if (!action || !post || this.isModerating()) return;
-
-    this.isModerating.set(true);
-    this.moderationErrorKey.set(null);
-    this.communityService
-      .moderate('POST', post.id, {
-        action: action === 'UNFEATURE' ? 'FEATURE' : action,
-        reason,
-        reportId: null,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.isModerating.set(false);
-          this.moderationAction.set(null);
-          this.toastService.success(this.i18n.t(`community.postModeration.toast.${action}`));
-          this.refreshPostState(post.id);
-          this.restorePostFocus();
-        },
-        error: err => {
-          this.isModerating.set(false);
-          this.moderationErrorKey.set(this.resolveModerationErrorKey(err));
-          if (err instanceof ApiError && err.problem.status === 409) {
-            this.refreshPostState(post.id);
-          }
-        },
-      });
-  }
-
-  /** Whether the mark-as-duplicate drawer is open. */
-  readonly isDuplicateOpen = signal(false);
 
   /** Questions the last duplicate search found, without the post being marked. */
   readonly duplicateResults = signal<FeedItem[]>([]);
@@ -808,33 +761,34 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the last duplicate search failed. */
   readonly duplicateSearchFailed = signal(false);
 
-  /** Whether the duplicate mark is being sent. */
-  readonly isMarkingDuplicate = signal(false);
-
-  /** i18n key of the failure the last duplicate mark answered, or `null`. */
-  readonly duplicateErrorKey = signal<string | null>(null);
-
   /** Search in flight; a newer query replaces it. */
   private duplicateSearch: Subscription | null = null;
 
-  private openDuplicateDrawer(): void {
-    this.duplicateErrorKey.set(null);
-    this.isDuplicateOpen.set(true);
+  /** Opens the inline panel of an action, always from an empty state. */
+  private openModerationPanel(action: PostModerationPanelAction): void {
+    this.forgetDuplicateSearch();
+    this.moderationErrorKey.set(null);
+    this.moderationAction.set(action);
   }
 
-  onDuplicateOpenChange(open: boolean): void {
-    this.isDuplicateOpen.set(open);
+  /** Closes the panel without running the action and gives the focus back to the ⋮ menu. */
+  cancelModeration(): void {
+    if (this.isModerating()) return;
+    this.closeModerationPanel();
+    this.restorePostFocus();
   }
 
-  /** Forgets the search once the drawer is dismissed, so the next one starts empty. */
-  onDuplicateClosed(): void {
-    if (this.isMarkingDuplicate()) return;
+  private closeModerationPanel(): void {
+    this.forgetDuplicateSearch();
+    this.moderationAction.set(null);
+    this.moderationErrorKey.set(null);
+  }
+
+  private forgetDuplicateSearch(): void {
     this.duplicateSearch?.unsubscribe();
     this.duplicateResults.set([]);
     this.isSearchingDuplicates.set(false);
     this.duplicateSearchFailed.set(false);
-    this.duplicateErrorKey.set(null);
-    this.restorePostFocus();
   }
 
   /** Looks for the original question among the cohort's; `''` clears the results. */
@@ -866,32 +820,43 @@ export class ThreadPageComponent implements OnInit {
       });
   }
 
-  /** Marks the post as a duplicate of the chosen original. */
-  confirmDuplicate(selection: DuplicateSelection): void {
+  /** Runs the pending action with what the moderator wrote in the panel. */
+  confirmModeration(submission: ModerationSubmission): void {
+    const action = this.moderationAction();
     const post = this.post();
-    if (!post || this.isMarkingDuplicate()) return;
+    if (!action || !post || this.isModerating()) return;
 
-    this.isMarkingDuplicate.set(true);
-    this.duplicateErrorKey.set(null);
+    this.isModerating.set(true);
+    this.moderationErrorKey.set(null);
+    const isDuplicate = action === 'DUPLICATE';
     this.communityService
       .moderate('POST', post.id, {
-        action: 'DUPLICATE',
-        reason: selection.reason,
+        action: action === 'UNFEATURE' ? 'FEATURE' : action,
+        reason: submission.reason,
         reportId: null,
-        canonicalPostId: selection.canonicalPostId,
+        ...(isDuplicate && { canonicalPostId: submission.canonicalPostId }),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.isMarkingDuplicate.set(false);
-          this.isDuplicateOpen.set(false);
-          this.onDuplicateClosed();
-          this.toastService.success(this.i18n.t('community.duplicate.toast'));
+          this.isModerating.set(false);
+          this.closeModerationPanel();
+          this.toastService.success(
+            this.i18n.t(
+              isDuplicate
+                ? 'community.duplicate.toast'
+                : `community.postModeration.toast.${action}`,
+            ),
+          );
           this.refreshPostState(post.id);
+          this.focusPostHeading();
         },
         error: err => {
-          this.isMarkingDuplicate.set(false);
-          this.duplicateErrorKey.set(this.resolveDuplicateErrorKey(err));
+          this.isModerating.set(false);
+          const base = isDuplicate
+            ? 'community.duplicate.errors.'
+            : 'community.postModeration.errors.';
+          this.moderationErrorKey.set(this.resolveModerationErrorKey(err, base));
           if (err instanceof ApiError && err.problem.status === 409) {
             this.refreshPostState(post.id);
           }
@@ -899,19 +864,11 @@ export class ThreadPageComponent implements OnInit {
       });
   }
 
-  private resolveDuplicateErrorKey(error: unknown): string {
-    const base = 'community.duplicate.errors.';
-    if (!(error instanceof ApiError)) return `${base}generic`;
-    const slug = (error.problem.type ?? '').split('/').pop() ?? '';
-    const status = error.problem.status;
-    if (slug === 'community-read-only') return `${base}readOnly`;
-    if (slug === 'conflict' || status === 409) return `${base}conflict`;
-    if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
-    if (status === 404) return `${base}notFound`;
-    if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
-      return `${base}invalid`;
-    }
-    return `${base}generic`;
+  /** Moves the focus to the title of the question, where the result of the action shows. */
+  private focusPostHeading(): void {
+    afterNextRender(() => this.document.querySelector<HTMLElement>('#thread-title')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** Re-reads the post and keeps only the fields a moderation action can change. */
@@ -937,8 +894,8 @@ export class ThreadPageComponent implements OnInit {
       });
   }
 
-  private resolveModerationErrorKey(error: unknown): string {
-    const base = 'community.postModeration.errors.';
+  /** Maps a failed moderation call to an i18n key under the `base` of the action. */
+  private resolveModerationErrorKey(error: unknown, base: string): string {
     if (!(error instanceof ApiError)) return `${base}generic`;
     const slug = (error.problem.type ?? '').split('/').pop() ?? '';
     const status = error.problem.status;
@@ -960,11 +917,10 @@ export class ThreadPageComponent implements OnInit {
     } else if (item.id === 'delete') {
       this.requestDeletePost(p);
     } else if (item.id === DUPLICATE_ITEM_ID) {
-      this.openDuplicateDrawer();
+      this.openModerationPanel('DUPLICATE');
     } else if (item.id.startsWith(MODERATION_ITEM_PREFIX)) {
-      this.moderationErrorKey.set(null);
-      this.moderationAction.set(
-        item.id.slice(MODERATION_ITEM_PREFIX.length) as PostModerationDialogAction,
+      this.openModerationPanel(
+        item.id.slice(MODERATION_ITEM_PREFIX.length) as PostModerationPanelAction,
       );
     }
   }

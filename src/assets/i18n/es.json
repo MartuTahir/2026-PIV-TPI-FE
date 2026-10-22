@@ -18250,20 +18250,16 @@
     "duplicate": {
       "title": "Marcar como duplicada",
       "subtitle": "Buscá la pregunta original de la cohorte",
-      "closeLabel": "Cerrar el panel",
       "searchLabel": "Buscar pregunta original",
       "searchPlaceholder": "Escribí parte del título o del texto",
       "searchClear": "Borrar búsqueda",
       "searchHint": "Escribí al menos 2 letras para buscar.",
       "searching": "Buscando preguntas",
       "searchError": "No pudimos buscar preguntas. Probá de nuevo en un rato.",
-      "noResults": {
-        "title": "Sin resultados",
-        "description": "Ninguna pregunta de la cohorte coincide con esa búsqueda."
-      },
+      "noResults": "Ninguna pregunta de la cohorte coincide con esa búsqueda.",
       "originalLabel": "Pregunta original",
       "originalRequired": "Elegí la pregunta original",
-      "resultMeta": "{{ author }} · {{ count }} respuestas",
+      "originalPlaceholder": "Elegí la pregunta original",
       "reasonLabel": "Motivo",
       "reasonHint": "Queda registrado en el historial y lo ve el autor.",
       "reasonRequired": "El motivo es obligatorio",

@@ -18250,20 +18250,16 @@
     "duplicate": {
       "title": "Mark as duplicate",
       "subtitle": "Find the original question in the cohort",
-      "closeLabel": "Close panel",
       "searchLabel": "Search original question",
       "searchPlaceholder": "Type part of the title or the text",
       "searchClear": "Clear search",
       "searchHint": "Type at least 2 letters to search.",
       "searching": "Searching questions",
       "searchError": "We could not search questions. Try again in a moment.",
-      "noResults": {
-        "title": "No results",
-        "description": "No question in the cohort matches that search."
-      },
+      "noResults": "No question in the cohort matches that search.",
       "originalLabel": "Original question",
       "originalRequired": "Pick the original question",
-      "resultMeta": "{{ author }} · {{ count }} answers",
+      "originalPlaceholder": "Pick the original question",
       "reasonLabel": "Reason",
       "reasonHint": "It is recorded in the history and the author can see it.",
       "reasonRequired": "The reason is required",

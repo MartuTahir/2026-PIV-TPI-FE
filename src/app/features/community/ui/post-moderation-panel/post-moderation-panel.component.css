@@ -1,19 +1,17 @@
-.duplicate {
+.moderation-panel {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4);
 }
 
-.duplicate-hint {
+.moderation-panel-hint {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
 
-.duplicate-actions {
+.moderation-panel-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-4);
 }
