@@ -18009,11 +18009,13 @@
           "contentRequired": "El contenido no puede estar vacío.",
           "contentLength": "El contenido no puede superar los 30.000 caracteres.",
           "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
-          "reasonLength": "El motivo no puede superar los 500 caracteres."
+          "reasonLength": "El motivo no puede superar los 500 caracteres.",
+          "validationFailed": "Revisá los datos ingresados en la edición."
         },
         "summary": {
           "title": "Revisa los siguientes campos:"
         },
+        "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
         "successPost": "Publicación actualizada correctamente.",
         "successAnswer": "Respuesta actualizada correctamente.",
         "error": "No se pudieron guardar los cambios. Intenta de nuevo más tarde."

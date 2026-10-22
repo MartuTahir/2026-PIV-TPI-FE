@@ -78,6 +78,7 @@
         @if (!p.isDeleted && getPostMenuItems(p).length > 0 && !isEditingPost()) {
           <div class="thread-header-actions">
             <generic-dropdown
+              id="post-actions-dropdown"
               [iconOnly]="true"
               [label]="'community.thread.actions.postLabel' | t"
               [items]="getPostMenuItems(p)"
@@ -98,7 +99,6 @@
               <generic-callout
                 tone="danger"
                 density="compact"
-                [live]="false"
                 [title]="'community.thread.edit.summary.title' | t"
               >
                 <ul class="summary-list">
@@ -110,6 +110,7 @@
             }
 
             <generic-input
+              id="edit-post-title-input"
               name="title"
               [label]="'community.thread.edit.titleLabel' | t"
               [hint]="'community.thread.edit.titleHint' | t"
@@ -346,6 +347,7 @@
                     ) {
                       <div class="answer-header-actions">
                         <generic-dropdown
+                          [id]="'answer-actions-dropdown-' + answer.id"
                           [iconOnly]="true"
                           [label]="'community.thread.actions.answerLabel' | t"
                           [items]="getAnswerMenuItems(answer)"
@@ -366,7 +368,6 @@
                           <generic-callout
                             tone="danger"
                             density="compact"
-                            [live]="false"
                             [title]="'community.thread.edit.summary.title' | t"
                           >
                             <ul class="summary-list">
@@ -378,6 +379,7 @@
                         }
 
                         <generic-textarea
+                          [id]="'edit-answer-content-input-' + answer.id"
                           [label]="'community.thread.edit.contentLabel' | t"
                           [required]="true"
                           [showCount]="true"

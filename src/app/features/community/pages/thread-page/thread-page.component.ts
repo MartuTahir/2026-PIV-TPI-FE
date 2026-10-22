@@ -409,9 +409,43 @@ export class ThreadPageComponent implements OnInit {
       .filter(t => t.length > 0);
   }
 
+  private postEditTrigger: HTMLElement | null = null;
+  private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
+
+  isPostEditDirty(): boolean {
+    if (!this.isEditingPost()) return false;
+    const p = this.post();
+    if (!p) return false;
+    const originalTags = p.tags?.map(t => t.name).join(', ') ?? '';
+    const originalContent = p.contentMarkdown ?? '';
+    return (
+      this.editPostTitle() !== p.title ||
+      this.editPostTags() !== originalTags ||
+      this.editPostContent() !== originalContent ||
+      this.editPostReason().trim() !== ''
+    );
+  }
+
+  isAnswerEditDirty(): boolean {
+    const answerId = this.editingAnswerId();
+    if (!answerId) return false;
+    const answer = this.answers().find(a => a.id === answerId);
+    if (!answer) return false;
+    const originalContent = answer.contentMarkdown ?? '';
+    return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
+  }
+
   startEditPost(): void {
     const p = this.post();
     if (!p) return;
+    if (this.isEditingPost()) return;
+
+    if (this.isAnswerEditDirty()) {
+      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      return;
+    }
+
+    this.postEditTrigger = (this.document.activeElement as HTMLElement) ?? null;
     this.cancelEditAnswer();
     this.editPostTitle.set(p.title);
     this.editPostTags.set(p.tags?.map(t => t.name).join(', ') ?? '');
@@ -419,10 +453,35 @@ export class ThreadPageComponent implements OnInit {
     this.editPostReason.set('');
     this.editPostSubmitted.set(false);
     this.isEditingPost.set(true);
+
+    afterNextRender(
+      () => {
+        const input =
+          this.document.querySelector<HTMLElement>('#edit-post-title-input input') ??
+          this.document.querySelector<HTMLElement>('#edit-post-title-input') ??
+          this.document.querySelector<HTMLElement>('.post-section .inline-edit-form input');
+        input?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   cancelEditPost(): void {
     this.isEditingPost.set(false);
+    this.restorePostFocus();
+  }
+
+  private restorePostFocus(): void {
+    afterNextRender(
+      () => {
+        const trigger =
+          this.document.querySelector<HTMLElement>('#post-actions-dropdown button') ??
+          this.document.querySelector<HTMLElement>('#post-actions-dropdown') ??
+          this.postEditTrigger;
+        trigger?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   submitEditPost(): void {
@@ -458,6 +517,7 @@ export class ThreadPageComponent implements OnInit {
           this.isEditingPost.set(false);
           this.isUpdatingPost.set(false);
           this.toastService.success(this.i18n.t('community.thread.edit.successPost'));
+          this.restorePostFocus();
         },
         error: err => {
           this.isUpdatingPost.set(false);
@@ -467,15 +527,58 @@ export class ThreadPageComponent implements OnInit {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
+    if (this.editingAnswerId() === answer.id) return;
+
+    if (
+      this.isPostEditDirty() ||
+      (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id)
+    ) {
+      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      return;
+    }
+
+    this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
     this.cancelEditPost();
     this.editingAnswerId.set(answer.id);
     this.editAnswerContent.set(answer.contentMarkdown ?? '');
     this.editAnswerReason.set('');
     this.editAnswerSubmitted.set(false);
+
+    afterNextRender(
+      () => {
+        const textarea =
+          this.document.querySelector<HTMLElement>(
+            `#edit-answer-content-input-${answer.id} textarea`,
+          ) ??
+          this.document.querySelector<HTMLElement>(`#edit-answer-content-input-${answer.id}`) ??
+          this.document.querySelector<HTMLElement>(
+            `#answer-${answer.id} .inline-edit-form textarea`,
+          );
+        textarea?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   cancelEditAnswer(): void {
+    const id = this.editingAnswerId();
     this.editingAnswerId.set(null);
+    if (id) {
+      this.restoreAnswerFocus(id);
+    }
+  }
+
+  private restoreAnswerFocus(answerId: string): void {
+    afterNextRender(
+      () => {
+        const trigger =
+          this.document.querySelector<HTMLElement>(`#answer-actions-dropdown-${answerId} button`) ??
+          this.document.querySelector<HTMLElement>(`#answer-actions-dropdown-${answerId}`) ??
+          this.answerEditTriggers.get(answerId);
+        trigger?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   submitEditAnswer(): void {
@@ -507,6 +610,7 @@ export class ThreadPageComponent implements OnInit {
           this.editingAnswerId.set(null);
           this.isUpdatingAnswer.set(false);
           this.toastService.success(this.i18n.t('community.thread.edit.successAnswer'));
+          this.restoreAnswerFocus(answerId);
         },
         error: err => {
           this.isUpdatingAnswer.set(false);
@@ -924,7 +1028,10 @@ export class ThreadPageComponent implements OnInit {
   private resolveEditError(error: unknown): string {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
+      const slug = error.slug ?? type.split('/').pop() ?? '';
+      if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
+        return this.i18n.t('community.thread.edit.errors.validationFailed');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }

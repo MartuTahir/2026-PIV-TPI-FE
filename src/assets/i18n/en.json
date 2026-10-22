@@ -18009,11 +18009,13 @@
           "contentRequired": "Content cannot be empty.",
           "contentLength": "Content cannot exceed 30,000 characters.",
           "reasonRequired": "Reason is required when editing third-party content.",
-          "reasonLength": "Reason cannot exceed 500 characters."
+          "reasonLength": "Reason cannot exceed 500 characters.",
+          "validationFailed": "Please review the information entered in the edit form."
         },
         "summary": {
           "title": "Review the following fields:"
         },
+        "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
         "successPost": "Post updated successfully.",
         "successAnswer": "Answer updated successfully.",
         "error": "Could not save changes. Please try again later."

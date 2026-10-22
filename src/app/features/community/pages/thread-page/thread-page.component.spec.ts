@@ -85,6 +85,9 @@ describe('ThreadPageComponent', () => {
     'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
+    'community.thread.errors.locked': 'Esta publicación está cerrada.',
+    'community.thread.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
+    'community.thread.errors.accessDenied': 'No tenés permisos para realizar esta acción.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
@@ -121,7 +124,10 @@ describe('ThreadPageComponent', () => {
     'community.thread.edit.errors.reasonRequired':
       'El motivo es obligatorio al editar contenido ajeno.',
     'community.thread.edit.errors.reasonLength': 'El motivo no puede superar los 500 caracteres.',
+    'community.thread.edit.errors.validationFailed': 'Revisá los datos ingresados en la edición.',
     'community.thread.edit.summary.title': 'Revisa los siguientes campos:',
+    'community.thread.edit.unsavedWarning':
+      'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
     'community.thread.edit.successPost': 'Publicación actualizada correctamente.',
     'community.thread.edit.successAnswer': 'Respuesta actualizada correctamente.',
     'community.thread.edit.error':
@@ -880,13 +886,17 @@ describe('ThreadPageComponent', () => {
       communityService.updatePost.mockReturnValue(
         throwError(
           () =>
-            new ApiError({
-              type: 'https://api.example.com/errors/conflict',
-              title: 'Conflict',
-              status: 409,
-              detail: 'Post is locked',
-              instance: '/posts/post-1',
-            }),
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/conflict',
+                title: 'Conflict',
+                status: 409,
+                detail: 'Post is locked',
+                instance: '/posts/post-1',
+                requestId: 'req-conflict',
+              },
+              'conflict',
+            ),
         ),
       );
 
@@ -899,17 +909,48 @@ describe('ThreadPageComponent', () => {
       expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
     });
 
+    it('handles 422 validation server error when editing post', () => {
+      communityService.updatePost.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/validation',
+                title: 'Validation Failed',
+                status: 422,
+                detail: 'Invalid content format',
+                instance: '/posts/post-1',
+                requestId: 'req-val-1',
+              },
+              'validation',
+            ),
+        ),
+      );
+
+      component.startEditPost();
+      component.editPostTitle.set('Nuevo título válido de más de diez letras');
+      component.editPostTags.set('tag1');
+      component.submitEditPost();
+
+      expect(component.isUpdatingPost()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
+    });
+
     it('handles server errors when editing answer', () => {
       communityService.updateAnswer.mockReturnValue(
         throwError(
           () =>
-            new ApiError({
-              type: 'https://api.example.com/errors/access-denied',
-              title: 'Forbidden',
-              status: 403,
-              detail: 'Not allowed',
-              instance: '/answers/answer-1',
-            }),
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/access-denied',
+                title: 'Forbidden',
+                status: 403,
+                detail: 'Not allowed',
+                instance: '/answers/answer-1',
+                requestId: 'req-access-denied',
+              },
+              'access-denied',
+            ),
         ),
       );
 
@@ -922,6 +963,34 @@ describe('ThreadPageComponent', () => {
       expect(toastService.error).toHaveBeenCalledWith(
         'No tenés permisos para realizar esta acción.',
       );
+    });
+
+    it('warns and does not start answer edit when post edit has unsaved changes', () => {
+      component.startEditPost();
+      component.editPostTitle.set('Título modificado pero sin guardar');
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
+      );
+      expect(component.editingAnswerId()).toBeNull();
+      expect(component.isEditingPost()).toBe(true);
+    });
+
+    it('warns and does not start post edit when answer edit has unsaved changes', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Respuesta modificada pero sin guardar');
+
+      component.startEditPost();
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
+      );
+      expect(component.isEditingPost()).toBe(false);
+      expect(component.editingAnswerId()).toBe('answer-1');
     });
   });
 
