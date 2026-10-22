@@ -213,6 +213,67 @@ describe('IntegrityTelemetryService', () => {
     vi.unstubAllGlobals();
   });
 
+  it('ignores the late answer of a send that belongs to the previous attempt', () => {
+    const late = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(late).mockReturnValue(new Subject());
+    service.record('WINDOW_BLUR');
+    service.flush();
+    service.start('attempt-2', () => 5);
+    service.record('WINDOW_FOCUS');
+    const queued = service.pending().map(event => event.seq);
+
+    late.next({ accepted: 1 });
+    late.error(new HttpErrorResponse({ status: 0 }));
+    vi.advanceTimersByTime(5000);
+
+    expect(late.observed).toBe(false);
+    expect(service.pending().map(event => event.seq)).toEqual(queued);
+    expect(sendTelemetry).toHaveBeenCalledOnce();
+  });
+
+  it('cuts a normal send by bytes so it never goes over what the back accepts', () => {
+    for (let index = 0; index < 100; index++) {
+      service.record('ANSWER_SNAPSHOT', { text: 'x'.repeat(10_000) });
+    }
+    sendTelemetry.mockReturnValue(new Subject());
+    service.flush();
+
+    const events = sendTelemetry.mock.calls[0][1] as unknown[];
+    expect(events.length).toBeLessThan(100);
+    expect(new Blob([JSON.stringify({ events })]).size).toBeLessThan(256 * 1024);
+  });
+
+  it('drain sends everything queued and completes once the back answers', () => {
+    const answer = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValue(answer);
+    service.record('WINDOW_BLUR');
+    let done = false;
+    service.drain().subscribe({ complete: () => (done = true) });
+
+    expect(done).toBe(false);
+    answer.next({ accepted: 1 });
+    answer.complete();
+    expect(done).toBe(true);
+    expect(service.pending()).toHaveLength(0);
+  });
+
+  it('drain does not hold the delivery when the back is down or slow', () => {
+    sendTelemetry.mockReturnValueOnce(new Subject());
+    service.record('WINDOW_BLUR');
+    let done = false;
+    service.drain().subscribe({ complete: () => (done = true) });
+    vi.advanceTimersByTime(3000);
+    expect(done).toBe(true);
+
+    const failing = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(failing);
+    let failedDone = false;
+    service.drain().subscribe({ complete: () => (failedDone = true) });
+    failing.error(new HttpErrorResponse({ status: 503 }));
+    expect(failedDone).toBe(true);
+    expect(service.pending()).toHaveLength(1);
+  });
+
   it('uses a JSON beacon for pending events on pagehide', () => {
     const sendBeacon = vi.fn().mockReturnValue(true);
     vi.stubGlobal('navigator', { sendBeacon });

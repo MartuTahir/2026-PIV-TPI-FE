@@ -1841,12 +1841,10 @@ export class AttemptPageComponent {
     }
     const canSave = this.canAnswer();
     const attemptId = this.attemptId();
-    this.integrity.flushOnExit();
     this.submitting.set(true);
     this.submitError.set(null);
     clearTimeout(this.timer);
     this.delivery.set('sending');
-    afterNextRender(() => this.integrity.flushOnExit(), { injector: this.injector });
     this.sendingSince = Date.now();
     // Include the final answer without freezing it locally before the backend confirms the save.
     if (canSave && this.forward()) {
@@ -1875,6 +1873,8 @@ export class AttemptPageComponent {
     // delivery, and the callbacks only write signals of a component that is gone.
     saved$
       .pipe(
+        // The last events are confirmed before the delivery closes the attempt to telemetry.
+        switchMap(() => this.integrity.drain()),
         switchMap(() => submit$),
         takeUntil(this.attemptChanged),
       )

@@ -133,6 +133,7 @@ describe('AttemptPageComponent', () => {
             start: vi.fn(),
             stop: vi.fn(),
             flushOnExit: vi.fn(),
+            drain: vi.fn(() => of(undefined)),
             record: vi.fn(),
             markCopied: vi.fn(),
             wasCopied: vi.fn(),
@@ -393,6 +394,7 @@ describe('AttemptPageComponent', () => {
 
     page.submit();
 
+    expect(integrity.drain).toHaveBeenCalled();
     expect(integrity.stop).toHaveBeenCalled();
   });
 
