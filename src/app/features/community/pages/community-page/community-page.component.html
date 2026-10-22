@@ -1,4 +1,18 @@
 <div class="community-page-container">
+  <!-- Back navigation without full page reload -->
+  <div class="navigation-bar">
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', cohortId(), 'general']"
+      [attr.aria-label]="'community.backToCohort' | t"
+    >
+      <generic-icon name="arrow-left" [size]="16" />
+      <span>{{ 'community.backToCohort' | t }}</span>
+    </a>
+  </div>
+
   <!-- Header with title and contextual help button -->
   <header class="header-row">
     <div class="title-with-help">
