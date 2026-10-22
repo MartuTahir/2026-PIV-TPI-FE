@@ -6021,6 +6021,7 @@
             "selected": "Alumnos elegidos"
           },
           "noticesCount": "{{ count }} avisos",
+          "noticesCountOne": "{{ count }} aviso",
           "unnamedCourse": "Curso sin nombre",
           "unnamedAuthor": "Usuario sin nombre",
           "emptyTitle": "Todavía no se enviaron alertas manuales",

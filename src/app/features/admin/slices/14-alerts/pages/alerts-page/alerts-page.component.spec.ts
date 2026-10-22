@@ -110,9 +110,15 @@ class AlertsServiceStub {
   readonly manualError = signal<unknown>(null);
   readonly manualAlertsResource = (): HttpResourceRef<ManualAlert[] | undefined> =>
     ({
-      value: this.manualValue,
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.manualError()) {
+          throw new Error('ResourceValueError: the manual alerts failed to load');
+        }
+        return this.manualValue();
+      },
       isLoading: signal(false),
-      hasValue: () => this.manualValue() !== undefined,
+      hasValue: () => !this.manualError() && this.manualValue() !== undefined,
       error: this.manualError,
       status: signal('resolved'),
       reload: () => {
@@ -702,6 +708,19 @@ describe('AlertsPageComponent', () => {
       // THEN
       expect(root().textContent).toContain('No se pudieron cargar las alertas manuales');
       expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualAlerts_whileTheResourceIsInError_keepsTheWholePageAlive', () => {
+      // GIVEN the manual alerts fail while the thresholds tab is on screen
+      stub().manualError.set(new Error('down'));
+
+      // WHEN the tabs and the counters are read again
+      fixture.detectChanges();
+
+      // THEN nothing throws: the manual tab counts zero and the other tabs still render
+      expect(component.manualAlerts()).toEqual([]);
+      expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
+      expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
   });
 });

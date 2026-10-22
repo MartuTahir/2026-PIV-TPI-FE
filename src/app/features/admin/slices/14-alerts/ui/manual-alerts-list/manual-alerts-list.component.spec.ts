@@ -80,6 +80,17 @@ describe('ManualAlertsListComponent', () => {
     expect(root().textContent).not.toContain('c-unknown');
   });
 
+  it('notices_reachingOneStudent_useTheSingular', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1, { noticesCount: 1 })]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.rows()[0]['notices']).toBe('1 aviso');
+  });
+
   it('table_hasACaption', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('alerts', [alert(1)]);

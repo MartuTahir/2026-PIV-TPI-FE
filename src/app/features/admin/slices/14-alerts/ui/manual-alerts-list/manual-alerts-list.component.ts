@@ -100,7 +100,12 @@ export class ManualAlertsListComponent {
       recipients: this.i18n.t(
         `${KEYS}.recipients.${alert.recipients === 'SELECTED' ? 'selected' : 'allCourse'}`,
       ),
-      notices: this.i18n.t(`${KEYS}.noticesCount`, { count: alert.noticesCount }),
+      notices: this.i18n.t(
+        `${KEYS}.${alert.noticesCount === 1 ? 'noticesCountOne' : 'noticesCount'}`,
+        {
+          count: alert.noticesCount,
+        },
+      ),
       sentAt: this.format.dateTime(alert.createdAt),
       author: this.authorNames().get(alert.createdBy) ?? this.i18n.t(`${KEYS}.unnamedAuthor`),
     }));

@@ -84,15 +84,19 @@ export class AlertsPageComponent {
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
    * "active alerts"; its count is the alerts that are still active.
    */
-  readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
-    {
-      id: 'manual',
-      label: this.i18n.t('admin.alerts.manual.list.tab'),
-      count: this.manualAlerts().length,
-    },
-  ]);
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    // t() does not read the language signal: reading it here re-labels the tabs on a switch.
+    this.i18n.lang();
+    return [
+      { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
+      { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
+      {
+        id: 'manual',
+        label: this.i18n.t('admin.alerts.manual.list.tab'),
+        count: this.manualAlerts().length,
+      },
+    ];
+  });
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
@@ -103,13 +107,20 @@ export class AlertsPageComponent {
   readonly manualAlertsResource = this.alertsService.manualAlertsResource();
 
   /** Thresholds list */
-  readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
+  // value() throws while a resource is in error (Angular 22): read it only when there is one.
+  readonly thresholds = computed<AlertThreshold[]>(() =>
+    this.thresholdsResource.hasValue() ? this.thresholdsResource.value() : [],
+  );
 
   /** Alerts list */
-  readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
+  readonly alerts = computed<Alert[]>(() =>
+    this.alertsResource.hasValue() ? this.alertsResource.value() : [],
+  );
 
   /** Manual alerts already sent (#11865), newest first. */
-  readonly manualAlerts = computed<ManualAlert[]>(() => this.manualAlertsResource.value() ?? []);
+  readonly manualAlerts = computed<ManualAlert[]>(() =>
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value() : [],
+  );
 
   /** Who wrote each manual alert, by user id: the list never shows the id. */
   readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
