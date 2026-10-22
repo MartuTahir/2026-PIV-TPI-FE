@@ -108,3 +108,21 @@
 .editor-categories {
   min-width: 0;
 }
+
+/* The type select and the help of the chosen type, side by side. */
+.type-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.type-row > generic-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Centered on the select box (38 px tall), not on its label above. */
+.type-row > app-help-hint {
+  margin-bottom: var(--space-2);
+}

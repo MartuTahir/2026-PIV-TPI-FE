@@ -39,6 +39,8 @@ import {
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
 import { windowFitHeight } from '../../ui/window-fit';
+import { THEORY_TYPE_HELP_TOPICS, TypeWithHelp } from '../../help-topics';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -89,6 +91,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
     ItemCategoryPickerComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './question-editor-page.component.html',
@@ -205,6 +208,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       label: theoryItemTypeLabel(this.i18n, type),
     }));
   });
+
+  /** What the chosen type is, beside its select; none for a type without an approved help. */
+  readonly typeHelp = computed(
+    () => THEORY_TYPE_HELP_TOPICS[this.selectedType() as TypeWithHelp] ?? null,
+  );
 
   /** The editor takes what the window leaves below the course header: the page never scrolls. */
   readonly frameHeight = windowFitHeight();

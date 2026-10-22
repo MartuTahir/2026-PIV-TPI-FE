@@ -60,16 +60,21 @@
             [item]="activeItem() ?? sourceItem()"
             [fieldErrors]="fieldErrors()"
           >
-            <generic-select
-              formLead
-              [label]="'theoryBankUi.editor.typeLabel' | t"
-              [options]="typeOptions()"
-              [value]="selectedType()"
-              (valueChange)="selectedType.set($any($event))"
-              [disabled]="isEditMode()"
-              [hint]="isEditMode() ? ('theoryBankUi.editor.typeLocked' | t) : ''"
-              [error]="fieldErrors()['type'] ?? ''"
-            />
+            <!-- What each type is, beside its select; the help follows the chosen type. -->
+            <div formLead class="type-row">
+              <generic-select
+                [label]="'theoryBankUi.editor.typeLabel' | t"
+                [options]="typeOptions()"
+                [value]="selectedType()"
+                (valueChange)="selectedType.set($any($event))"
+                [disabled]="isEditMode()"
+                [hint]="isEditMode() ? ('theoryBankUi.editor.typeLocked' | t) : ''"
+                [error]="fieldErrors()['type'] ?? ''"
+              />
+              @if (typeHelp(); as topic) {
+                <app-help-hint [topic]="topic" [iconSize]="20" />
+              }
+            </div>
             <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
             <section formTrail class="editor-categories">
               <app-item-category-picker
