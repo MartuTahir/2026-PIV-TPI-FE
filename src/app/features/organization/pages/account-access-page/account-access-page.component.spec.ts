@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import type { AccountAccess, EffectivePermissions } from '../../data-access/access-admin.models';
 import { AccessAdminService } from '../../data-access/access-admin.service';
 import { AccountAccessPageComponent } from './account-access-page.component';
 
@@ -33,8 +34,9 @@ describe('AccountAccessPageComponent', () => {
   let assignPack: ReturnType<typeof vi.fn>;
   let setPermission: ReturnType<typeof vi.fn>;
   let clearPermission: ReturnType<typeof vi.fn>;
+  const permittedCapabilities = signal<Set<string> | null>(null);
   const accessResource = {
-    value: signal({
+    value: signal<AccountAccess>({
       userId: 'account-1',
       account: {
         displayName: 'Ana Pérez',
@@ -57,7 +59,7 @@ describe('AccountAccessPageComponent', () => {
     reload: vi.fn(),
   };
   const effectiveResource = {
-    value: signal({
+    value: signal<EffectivePermissions>({
       userId: 'account-1',
       organizationId: null,
       version: 4,
@@ -126,6 +128,8 @@ describe('AccountAccessPageComponent', () => {
     hasValue: signal(true),
     reload: vi.fn(),
   };
+  const baseAccountAccess = accessResource.value();
+  const baseEffectivePermissions = effectiveResource.value();
 
   function createFixture(
     scope: 'platform' | 'organization' = 'platform',
@@ -144,7 +148,12 @@ describe('AccountAccessPageComponent', () => {
             paramMap: of(paramMap),
           },
         },
-        { provide: PermissionsService, useValue: { can: (_capability: string): boolean => true } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => permittedCapabilities()?.has(capability) ?? true,
+          },
+        },
         {
           provide: AccessAdminService,
           useValue: {
@@ -175,11 +184,16 @@ describe('AccountAccessPageComponent', () => {
     catalogueResource.reload.mockClear();
     packsResource.reload.mockClear();
     rolePackResource.reload.mockClear();
+    permittedCapabilities.set(null);
+    accessResource.value.set(baseAccountAccess);
+    effectiveResource.value.set(baseEffectivePermissions);
     accessResource.error.set(null);
     effectiveResource.error.set(null);
     catalogueResource.error.set(null);
+    catalogueResource.hasValue.set(true);
     catalogueResource.value.set(baseCatalogue);
     packsResource.error.set(null);
+    packsResource.hasValue.set(true);
     assignPack = vi.fn(() => of(undefined));
     setPermission = vi.fn(() => of(undefined));
     clearPermission = vi.fn(() => of(undefined));
@@ -223,6 +237,44 @@ describe('AccountAccessPageComponent', () => {
     expect(statusCounts?.closest('generic-disclosure')).toBe(disclosure);
     expect(permissionGroup?.querySelector('.permission-group-heading')).toBeNull();
     expect(caption?.classList.contains('tpi-sr-only')).toBe(true);
+  });
+
+  it('keeps effective access visible when catalogue and pack reads are denied', () => {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    accessResource.value.set({
+      userId: 'account-1',
+      account: { displayName: 'Ana Pérez', email: 'ana@example.edu', role: 'PROFESSOR' },
+      sources: {
+        'users.access.read': [{ type: 'DIRECT', effect: 'ALLOW' }],
+      },
+      packs: [],
+      extras: ['users.access.read'],
+      denials: [],
+    });
+    effectiveResource.value.set({
+      userId: 'account-1',
+      organizationId: 'organization-1',
+      version: 1,
+      permissions: ['users.access.read'],
+    });
+    createFixture('organization');
+    permittedCapabilities.set(new Set(['readOrganizationAccess']));
+    catalogueResource.error.set(new Error('forbidden'));
+    catalogueResource.hasValue.set(false);
+    packsResource.error.set(new Error('forbidden'));
+    packsResource.hasValue.set(false);
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Consulta parcial');
+    expect(root().textContent).toContain(
+      'No tenés permiso para consultar el catálogo o los packs.',
+    );
+    expect(root().querySelector('generic-empty-state')).toBeNull();
+    expect(root().querySelector('generic-table')).not.toBeNull();
+    expect(root().textContent).toContain('users.access.read');
+    expect(root().textContent).toContain('Otorgado');
+    expect(root().textContent).not.toContain('Packs asignados');
   });
 
   it('filters effective permissions from the exception card across service groups', () => {

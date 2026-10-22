@@ -26,7 +26,7 @@
       [title]="'organization.permissions.deniedTitle' | t"
       [description]="'organization.permissions.deniedDescription' | t"
     />
-  } @else if (access.error() || effective.error() || catalogue.error() || packs.error()) {
+  } @else if (access.error() || effective.error()) {
     <generic-empty-state
       [title]="'organization.permissions.loadErrorTitle' | t"
       [description]="'organization.permissions.loadErrorDescription' | t"
@@ -35,15 +35,18 @@
         {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-empty-state>
-  } @else if (
-    !access.hasValue() || !effective.hasValue() || !catalogue.hasValue() || !packs.hasValue()
-  ) {
+  } @else if (!access.hasValue() || !effective.hasValue()) {
     <div class="loading" aria-busy="true">
       <span class="visually-hidden">{{ 'organization.permissions.loading' | t }}</span>
       <generic-skeleton variant="text" />
       <generic-skeleton variant="card" />
     </div>
   } @else {
+    @if (catalogue.error() || packs.error()) {
+      <generic-callout tone="warning" [title]="'organization.permissions.partialAccessTitle' | t">
+        {{ 'organization.permissions.partialAccessDescription' | t }}
+      </generic-callout>
+    }
     @if (mutationSuccess(); as successKey) {
       <generic-callout tone="success" [title]="'organization.permissions.actionComplete' | t">
         {{ successKey | t }}
@@ -59,16 +62,16 @@
       #accessSections
       idPrefix="account-access"
       [tabs]="tabs()"
-      [activeId]="activeTab()"
+      [activeId]="activeTabId()"
       (tabChange)="activeTab.set($event.id)"
     />
     <div
       class="tab-panel"
       role="tabpanel"
-      [id]="accessSections.panelId(activeTab())"
-      [attr.aria-labelledby]="accessSections.tabId(activeTab())"
+      [id]="accessSections.panelId(activeTabId())"
+      [attr.aria-labelledby]="accessSections.tabId(activeTabId())"
     >
-      @switch (activeTab()) {
+      @switch (activeTabId()) {
         @case ('packs') {
           <section aria-labelledby="assigned-packs-title">
             <div class="section-heading">

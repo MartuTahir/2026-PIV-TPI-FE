@@ -134,6 +134,9 @@ export class AccountAccessPageComponent {
   readonly selectedPermissionCode = signal('');
   readonly selectedEffect = signal<PermissionEffect>('ALLOW');
   readonly activeTab = signal('accesses');
+  protected readonly activeTabId = computed(() =>
+    this.activeTab() === 'packs' && this.packs.hasValue() ? 'packs' : 'accesses',
+  );
   readonly permissionSearch = signal('');
   readonly permissionGroupPages = signal<Record<string, number>>({});
   readonly permissionGroupOpenOverrides = signal<Record<string, boolean>>({});
@@ -222,10 +225,15 @@ export class AccountAccessPageComponent {
       permissionCount: this.packPermissionCount(pack),
     })),
   );
-  protected readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'accesses', label: this.i18n.t('organization.permissions.tabs.accesses') },
-    { id: 'packs', label: this.i18n.t('organization.permissions.tabs.packs') },
-  ]);
+  protected readonly tabs = computed<GenericTabItem[]>(() => {
+    const items: GenericTabItem[] = [
+      { id: 'accesses', label: this.i18n.t('organization.permissions.tabs.accesses') },
+    ];
+    if (this.packs.hasValue()) {
+      items.push({ id: 'packs', label: this.i18n.t('organization.permissions.tabs.packs') });
+    }
+    return items;
+  });
   protected readonly accountName = computed(() => {
     const displayName = this.access.value()?.account?.displayName?.trim();
     return displayName?.length
@@ -289,19 +297,29 @@ export class AccountAccessPageComponent {
       header: this.i18n.t('organization.permissions.table.action'),
     },
   ]);
-  protected readonly permissionRows = computed<GenericTableRow[]>(() =>
-    this.scopedCatalogue().map(item => ({
-      code: item.code,
-      permission: this.permissionLabel(item.code),
+  protected readonly permissionRows = computed<GenericTableRow[]>(() => {
+    const catalogueAvailable = this.catalogue.hasValue();
+    const codes = catalogueAvailable
+      ? this.scopedCatalogue().map(item => item.code)
+      : [
+          ...(this.effective.value()?.permissions ?? []),
+          ...(this.access.value()?.extras ?? []),
+          ...(this.access.value()?.denials ?? []),
+          ...Object.keys(this.access.value()?.sources ?? {}),
+        ];
+
+    return [...new Set(codes)].map(code => ({
+      code,
+      permission: catalogueAvailable ? this.permissionLabel(code) : code,
       status: this.i18n.t(
-        this.effectiveCodes().has(item.code)
+        this.effectiveCodes().has(code)
           ? 'organization.permissions.effectiveAllowed'
           : 'organization.permissions.effectiveDenied',
       ),
-      sources: this.sourceSummary(item.code),
+      sources: this.sourceSummary(code),
       access: '',
-    })),
-  );
+    }));
+  });
   protected readonly permissionGroups = computed<PermissionServiceGroup[]>(() => {
     const query = this.permissionSearch().trim().toLowerCase();
     const groups = new Map<string, PermissionServiceGroup>();

@@ -17823,6 +17823,8 @@
       "packTechnicalDetails": "Detalles técnicos",
       "accessToggleLabel": "Permitir {{ permission }}",
       "loadErrorTitle": "No pudimos cargar los permisos",
+      "partialAccessTitle": "Consulta parcial",
+      "partialAccessDescription": "No tenés permiso para consultar el catálogo o los packs. La tabla muestra solo los accesos disponibles para tu cuenta.",
       "packPermissionCountOne": "{{ count }} permiso",
       "noEffectiveDescription": "Los permisos efectivos aparecerán cuando se asigne un pack o un permiso directo.",
       "packsTitle": "Packs de permisos",

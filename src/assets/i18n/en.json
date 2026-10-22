@@ -17823,6 +17823,8 @@
       "packTechnicalDetails": "Technical details",
       "accessToggleLabel": "Allow {{ permission }}",
       "loadErrorTitle": "We could not load permissions",
+      "partialAccessTitle": "Partial view",
+      "partialAccessDescription": "You do not have permission to view the catalogue or packs. The table shows only the access available to your account.",
       "packPermissionCountOne": "{{ count }} permission",
       "noEffectiveDescription": "Effective permissions appear after a pack or direct permission is assigned.",
       "packsTitle": "Permission packs",
