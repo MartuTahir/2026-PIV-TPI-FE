@@ -1,12 +1,9 @@
-<!-- The click on the card is a pointer shortcut: the keyboard opens the same detail from "Ver detalle" in the ⋮ menu. -->
-<!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
 <!-- ui-review: @let declaration, not visible text -->
 @let provider = card();
 <article
   class="provider"
   [class.row]="layout() === 'row'"
   [attr.aria-labelledby]="'provider-' + provider.id"
-  (click)="onCardClick($event)"
 >
   <div class="identity-row">
     <generic-avatar
@@ -16,7 +13,20 @@
       [size]="layout() === 'row' ? 'sm' : 'md'"
     />
     <div class="identity">
-      <h3 class="name" [id]="'provider-' + provider.id">{{ provider.displayName }}</h3>
+      <h3 class="name" [id]="'provider-' + provider.id">
+        <button
+          #openButton
+          genericButton
+          variant="link"
+          type="button"
+          class="open"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="detailOpen()"
+          (click)="openDetail()"
+        >
+          {{ provider.displayName }}
+        </button>
+      </h3>
       <span class="meta">
         {{ protocolName() }} ·
         <span class="mono">{{ destination() }}</span>
@@ -25,16 +35,12 @@
   </div>
 
   <div class="side">
-    <span class="status" aria-live="polite">
-      <!-- ui-review: @let declaration, not visible text -->
-      @let result = test();
-      @if (result?.status === 'running') {
-        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
-        <span>{{ 'admin.llm.common.testing' | t }}</span>
-      } @else if (testBadge(); as badge) {
-        <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
-      }
-    </span>
+    <app-llm-provider-status
+      [state]="provider.state"
+      [test]="test()"
+      [live]="!detailOpen()"
+      [compact]="true"
+    />
     <generic-dropdown
       align="right"
       iconOnly

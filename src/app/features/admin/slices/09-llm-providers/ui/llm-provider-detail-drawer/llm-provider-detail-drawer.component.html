@@ -1,26 +1,16 @@
-@let provider = card();
 <generic-drawer
   [open]="true"
   size="md"
-  [title]="provider.displayName"
+  [title]="card().displayName"
   [subtitle]="'admin.llm.providers.detail.subtitle' | t"
   [closeLabel]="'admin.llm.common.close' | t"
   (closed)="closed.emit()"
 >
   <div class="detail">
-    <div class="status" aria-live="polite">
-      <!-- ui-review: @let declaration, not visible text -->
-      @let result = test();
-      @if (result?.status === 'running') {
-        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
-        <span>{{ 'admin.llm.common.testing' | t }}</span>
-      } @else if (statusBadge(); as badge) {
-        <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
-      }
-    </div>
+    <app-llm-provider-status [state]="card().state" [test]="test()" />
 
     <generic-data-list [items]="facts()">
-      <ng-template genericDataValue="destination" let-item>
+      <ng-template genericDataValue="mono" let-item>
         <span class="mono">{{ item.value }}</span>
       </ng-template>
       <ng-template genericDataValue="mask" let-item>
@@ -34,7 +24,7 @@
       </h3>
       @if (models().length) {
         <ul class="items" role="list">
-          @for (model of models(); track model.id) {
+          @for (model of models(); track $index) {
             <li class="item">
               <span class="mono">{{ model.modelId }}</span>
               <generic-badge tone="neutral" size="sm">{{ model.kind }}</generic-badge>
@@ -48,16 +38,16 @@
 
     <section class="block" aria-labelledby="provider-detail-usage">
       <h3 class="block-title" id="provider-detail-usage">
-        {{ 'admin.llm.providers.card.usedBy' | t }}
+        {{ 'admin.llm.providers.detail.usedBy' | t }}
       </h3>
       @if (usages().length) {
         <ul class="items" role="list">
-          @for (usage of usages(); track usage.key) {
+          @for (usage of usages(); track $index) {
             <li class="item">
               <generic-badge tone="primary" size="sm">{{ usage.label }}</generic-badge>
               <span class="mono">{{ usage.modelId }}</span>
               @if (usage.course) {
-                <span class="none">{{ 'admin.llm.providers.card.inCourse' | t }}</span>
+                <span class="none">{{ 'admin.llm.providers.detail.inCourse' | t }}</span>
               }
             </li>
           }

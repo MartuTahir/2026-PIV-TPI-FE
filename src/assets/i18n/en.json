@@ -7419,31 +7419,37 @@
         },
         "card": {
           "actions": "Actions",
-          "active": "Active",
           "createdAt": "Loaded on {{ date }}",
           "rotatedAt": "Rotated on {{ date }}",
-          "noKey": "No key needed",
           "edit": "Edit",
           "rotate": "Rotate key",
           "test": "Test connection",
           "remove": "Remove provider",
-          "usedBy": "Used by",
-          "inCourse": "(in a course)",
           "detail": "See details",
           "notInUse": "Not in use",
           "inUseOne": "Used by {{ count }} function",
           "inUseMany": "Used by {{ count }} functions"
         },
+        "status": {
+          "active": "Active",
+          "disabled": "Disabled",
+          "unknown": "Status: {{ state }}",
+          "lastTest": "Last test: {{ result }}"
+        },
         "detail": {
           "subtitle": "Provider details",
           "protocol": "Protocol",
           "destination": "Destination",
+          "baseUrl": "Base URL",
           "key": "Key",
+          "noKey": "No key needed",
           "keyDate": "Last key update",
           "models": "Registered models",
           "noModels": "No models registered yet.",
           "kindChat": "Chat",
           "kindEmbedding": "Embeddings",
+          "usedBy": "Used by",
+          "inCourse": "(in a course)",
           "noUsage": "No function uses this provider."
         },
         "drawer": {

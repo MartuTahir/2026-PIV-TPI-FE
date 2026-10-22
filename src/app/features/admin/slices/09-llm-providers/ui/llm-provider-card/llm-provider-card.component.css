@@ -7,10 +7,10 @@
 /*
  * One structure for every card: who it is and its status with the ⋮ menu on the first row, how
  * many functions use it on the second. The second row takes the spare height, so a card stretched
- * by the grid keeps its content at the top. The whole card opens the detail, so it reads as
- * clickable.
+ * by the grid keeps its content at the top.
  */
 .provider {
+  position: relative;
   display: grid;
   grid-template:
     'identity side' auto
@@ -19,21 +19,58 @@
   align-items: start;
   min-width: 0;
   padding: var(--space-3) var(--space-4);
-  cursor: pointer;
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.provider:hover {
+/*
+ * The provider name is a real button, and its hit area stretches over the whole card, so a click
+ * anywhere opens the detail through that button (and focus can come back to it). The border
+ * follows that area: it lights up on hover and on keyboard focus, not over the ⋮ menu.
+ */
+.provider:has(.open:hover),
+.provider:has(.open:focus-visible) {
   border-color: var(--tpi-primary);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .provider {
-    transition: none;
-  }
+.provider:has(.open:focus-visible) {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.open {
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+/* The card draws the focus ring, so the button does not draw a second one inside it. */
+.open:focus-visible {
+  outline: none;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+/* The menu and the destination stay above the button's area: the menu keeps its own clicks and
+   the destination can be selected and copied. */
+.side,
+.meta {
+  position: relative;
+  z-index: 1;
 }
 
 .identity-row {
@@ -57,13 +94,16 @@
 .name {
   margin: 0;
   font-size: var(--fs-h3);
-  overflow-wrap: anywhere;
 }
 
 .meta,
 .usage {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.meta {
+  justify-self: start;
 }
 
 .usage {
@@ -84,14 +124,6 @@
   align-items: center;
   justify-content: flex-end;
   justify-self: end;
-  cursor: auto;
-}
-
-.status {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  font-size: var(--fs-small);
 }
 
 /* List view: one dense line (identity, usage, status). */

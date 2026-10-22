@@ -7419,31 +7419,37 @@
         },
         "card": {
           "actions": "Acciones",
-          "active": "Activo",
           "createdAt": "Cargada el {{ date }}",
           "rotatedAt": "Rotada el {{ date }}",
-          "noKey": "No necesita clave",
           "edit": "Editar",
           "rotate": "Rotar clave",
           "test": "Probar conexión",
           "remove": "Quitar proveedor",
-          "usedBy": "Usado por",
-          "inCourse": "(en un curso)",
           "detail": "Ver detalle",
           "notInUse": "Sin uso",
           "inUseOne": "Usado por {{ count }} función",
           "inUseMany": "Usado por {{ count }} funciones"
         },
+        "status": {
+          "active": "Activo",
+          "disabled": "Deshabilitado",
+          "unknown": "Estado: {{ state }}",
+          "lastTest": "Última prueba: {{ result }}"
+        },
         "detail": {
           "subtitle": "Detalle del proveedor",
           "protocol": "Protocolo",
           "destination": "Destino",
+          "baseUrl": "URL base",
           "key": "Clave",
+          "noKey": "No necesita clave",
           "keyDate": "Última actualización de la clave",
           "models": "Modelos registrados",
           "noModels": "Todavía no tiene modelos registrados.",
           "kindChat": "Chat",
           "kindEmbedding": "Embeddings",
+          "usedBy": "Usado por",
+          "inCourse": "(en un curso)",
           "noUsage": "Ninguna función usa este proveedor."
         },
         "drawer": {

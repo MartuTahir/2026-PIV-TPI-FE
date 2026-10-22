@@ -1,72 +1,57 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericAvatar,
-  GenericBadge,
+  GenericButtonStyle,
   GenericDropdown,
   GenericMenuItem,
-  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ProviderCard } from '../../data-access/llm-provider.models';
+import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-status.component';
 
-/** Result of the last "Probar conexión" of a provider. */
-export type ProviderTestState =
-  | { readonly status: 'running' }
-  | { readonly status: 'ok'; readonly latencyMs: number }
-  | { readonly status: 'error'; readonly message: string };
+// The test result moved to the models; it stays importable from here for the screens that used it.
+export type { ProviderTestState } from '../../data-access/llm-provider.models';
 
 /** Menu actions of a provider card. */
 export type ProviderCardAction = 'detail' | 'edit' | 'rotate' | 'test' | 'remove';
 
-/** Badge of a provider status: the result of its last test, or "Activo". */
-export interface ProviderStatusBadge {
-  readonly tone: 'success' | 'danger';
-  readonly text: string;
-}
-
-/**
- * Badge for the status of a provider, shared by the card and the detail drawer.
- *
- * @param test result of the last test, if any
- * @param i18n translation port
- * @returns the badge, or null while a test is running (the spinner shows instead)
- */
-export function providerStatusBadge(
-  test: ProviderTestState | null,
-  i18n: Pick<I18nPort, 't'>,
-): ProviderStatusBadge | null {
-  if (test?.status === 'running') {
-    return null;
-  }
-  if (test?.status === 'error') {
-    return { tone: 'danger', text: test.message };
-  }
-  if (test?.status === 'ok') {
-    return { tone: 'success', text: i18n.t('admin.llm.common.testOk', { ms: test.latencyMs }) };
-  }
-  return { tone: 'success', text: i18n.t('admin.llm.providers.card.active') };
-}
-
-/** Controls of the card that keep their own click instead of opening the detail. */
-const OWN_CONTROLS = 'a, button, generic-button, generic-dropdown, input, select, textarea';
-
 /**
  * One configured provider, reduced to what tells it apart: name, protocol and destination, status
  * and how many functions use it, with the actions in its ⋮ menu. The rest (key, dates, models and
- * who uses each one) lives in the detail drawer, which opens from "Ver detalle" in the menu or by
- * clicking anywhere on the card. `layout="row"` is the dense variant of the list view.
+ * who uses each one) lives in the detail drawer.
+ *
+ * The provider name is the card's primary action: a real button that opens the detail, whose hit
+ * area covers the whole card, so a click anywhere on it opens the detail too. The ⋮ menu sits
+ * above that area and keeps its own clicks. "Ver detalle" in the menu is the same action.
+ * `layout="row"` is the dense variant of the list view.
  */
 @Component({
   selector: 'app-llm-provider-card',
-  imports: [GenericAvatar, GenericBadge, GenericDropdown, GenericSpinner, TPipe],
+  imports: [GenericAvatar, GenericButtonStyle, GenericDropdown, LlmProviderStatusComponent, TPipe],
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmProviderCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
 
   readonly card = input.required<ProviderCard>();
   /** Protocol display name ("OpenAI compatible", "Anthropic"...). */
@@ -80,15 +65,16 @@ export class LlmProviderCardComponent {
   readonly vaultDown = input(false);
   readonly test = input<ProviderTestState | null>(null);
   readonly layout = input<'card' | 'row'>('card');
+  /** Whether the detail of this provider is open: the drawer then announces the test result. */
+  readonly detailOpen = input(false);
 
   readonly action = output<ProviderCardAction>();
 
-  /** Badge of the status column: the last test, or "Activo". */
-  readonly testBadge = computed(() => providerStatusBadge(this.test(), this.i18n));
+  private readonly openButton = viewChild.required<ElementRef<HTMLButtonElement>>('openButton');
 
   /** "Usado por 2 funciones", or "Sin uso" when no function uses the provider. */
   readonly usageText = computed(() => {
-    const count = this.card().usage.length;
+    const count = this.card().usage?.length ?? 0;
     if (count === 0) {
       return this.i18n.t('admin.llm.providers.card.notInUse');
     }
@@ -123,20 +109,34 @@ export class LlmProviderCardComponent {
     return items;
   });
 
+  constructor() {
+    // When the detail closes, focus comes back to the provider name, the card's own way into it,
+    // whether the detail was opened from the name, the card or the ⋮ menu (whose entry is gone).
+    let wasOpen = false;
+    effect(() => {
+      const open = this.detailOpen();
+      if (wasOpen && !open) {
+        untracked(() =>
+          afterNextRender(() => this.openButton().nativeElement.focus(), {
+            injector: this.injector,
+          }),
+        );
+      }
+      wasOpen = open;
+    });
+  }
+
   /** @param item the picked menu entry */
   pick(item: GenericMenuItem): void {
     this.action.emit(item.id as ProviderCardAction);
   }
 
   /**
-   * A click anywhere on the card opens its detail, except on its own controls (the ⋮ menu). It
-   * is a shortcut for the pointer: the keyboard reaches the same detail through "Ver detalle".
-   *
-   * @param event the click on the card
+   * The provider name, or a click anywhere on the card, opens the detail. A click that ends a
+   * text selection does not: the admin was copying, not opening.
    */
-  onCardClick(event: MouseEvent): void {
-    const target = event.target as Element | null;
-    if (target?.closest(OWN_CONTROLS)) {
+  openDetail(): void {
+    if (this.document.getSelection()?.toString()) {
       return;
     }
     this.action.emit('detail');

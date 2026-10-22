@@ -3,11 +3,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
@@ -30,6 +32,7 @@ import {
   ProviderCard,
   ProviderProblem,
   ProviderProtocol,
+  ProviderTestState,
   toProviderProblem,
   usageLabel,
 } from '../../data-access/llm-provider.models';
@@ -38,7 +41,6 @@ import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import {
   LlmProviderCardComponent,
   ProviderCardAction,
-  ProviderTestState,
 } from '../../ui/llm-provider-card/llm-provider-card.component';
 import {
   DrawerError,
@@ -50,9 +52,12 @@ import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-d
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
-/** Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation. */
+/**
+ * Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation.
+ * The detail keeps only the provider id: it always shows the provider as the list has it now.
+ */
 type Overlay =
-  | { readonly kind: 'detail'; readonly card: ProviderCard }
+  | { readonly kind: 'detail'; readonly id: string }
   | { readonly kind: ProviderDrawerMode; readonly card: ProviderCard | null }
   | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
 
@@ -186,7 +191,29 @@ export class LlmProvidersPanelComponent {
       .filter(key => this.cards.value().some(card => card.providerKey === key)),
   );
 
-  readonly overlayCard = computed(() => this.overlay()?.card ?? null);
+  /** Id of the provider whose detail is open. */
+  readonly detailId = computed(() => {
+    const overlay = this.overlay();
+    return overlay?.kind === 'detail' ? overlay.id : null;
+  });
+  /** The provider of the open detail as the list has it now, or null once it is gone. */
+  readonly detailCard = computed(() => {
+    const id = this.detailId();
+    return id === null ? null : (this.cards.value().find(card => card.id === id) ?? null);
+  });
+  /** A provider removed while its detail is open (a reload, another tab) closes the detail. */
+  private readonly closeGoneDetail = effect(() => {
+    if (this.detailId() !== null && !this.cards.isLoading() && this.detailCard() === null) {
+      untracked(() => this.overlay.set(null));
+    }
+  });
+  readonly overlayCard = computed(() => {
+    const overlay = this.overlay();
+    if (!overlay) {
+      return null;
+    }
+    return overlay.kind === 'detail' ? this.detailCard() : overlay.card;
+  });
   readonly overlayUsedBy = computed(() => [
     ...new Set((this.overlayCard()?.usage ?? []).map(usage => usage.function)),
   ]);
@@ -245,7 +272,7 @@ export class LlmProvidersPanelComponent {
   onAction(card: ProviderCard, action: ProviderCardAction): void {
     switch (action) {
       case 'detail':
-        this.openOverlay({ kind: 'detail', card });
+        this.openOverlay({ kind: 'detail', id: card.id });
         return;
       case 'test':
         this.testExisting(card);
