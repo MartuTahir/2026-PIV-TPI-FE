@@ -400,21 +400,27 @@ describe('ReportExportPanelComponent', () => {
       return host().querySelector('.ready-notice');
     }
 
-    function formatRadios(): HTMLInputElement[] {
-      return Array.from(host().querySelectorAll<HTMLInputElement>('input[name="export-format"]'));
+    // The report select comes first in the form, the format select second.
+    function formatSelect(): HTMLSelectElement {
+      return host().querySelectorAll<HTMLSelectElement>('form select')[1];
     }
 
-    it('offers CSV, PDF and XLSX in the format radio group and updates the submit button', () => {
-      const radios = formatRadios();
-      expect(radios.map(radio => radio.value)).toEqual(['CSV', 'PDF', 'XLSX']);
+    function chooseFormat(value: string): void {
+      formatSelect().value = value;
+      formatSelect().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    it('offers CSV, PDF and XLSX in the format dropdown and updates the submit button', () => {
+      const values = Array.from(formatSelect().options).map(option => option.value);
+      expect(values).toEqual(['CSV', 'PDF', 'XLSX']);
+      expect(host().querySelector('input[type="radio"]')).toBeNull();
       expect(button('Generar CSV')).toBeDefined();
 
-      radios[1].click();
-      fixture.detectChanges();
+      chooseFormat('PDF');
       expect(button('Generar PDF')).toBeDefined();
 
-      radios[2].click();
-      fixture.detectChanges();
+      chooseFormat('XLSX');
       expect(button('Generar XLSX')).toBeDefined();
 
       chooseReport('DYNAMIC_METRICS');

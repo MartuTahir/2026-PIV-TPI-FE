@@ -16,8 +16,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericIcon,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
@@ -69,7 +67,6 @@ const STATUS_PRESENTATION: Record<ReportExportStatus, { labelKey: string; family
     GenericCallout,
     GenericCard,
     GenericIcon,
-    GenericRadioGroup,
     GenericSelect,
     GenericTitle,
     TPipe,
@@ -114,10 +111,11 @@ export class ReportExportPanelComponent {
   );
 
   /**
-   * Formats the server generates, as options of the radio group. A format it cannot generate yet is
-   * not offered at all, and with a single one left there is nothing to choose: the picker is hidden.
+   * Formats the server generates, as options of the format dropdown. A format it cannot generate
+   * yet is not offered at all, and with a single one left there is nothing to choose: the dropdown
+   * is hidden.
    */
-  readonly formatOptions: GenericRadioOption[] = REPORT_EXPORT_FORMATS.filter(
+  readonly formatOptions: GenericSelectOption[] = REPORT_EXPORT_FORMATS.filter(
     option => option.available,
   ).map(option => ({ value: option.format, label: option.label }));
 

@@ -65,30 +65,31 @@
     />
 
     @if (formatOptions.length > 1) {
-      <div class="format-field">
-        <generic-radio-group
-          name="export-format"
-          [label]="'admin.reportExport.fields.format' | t"
-          [options]="formatOptions"
-          [value]="selectedFormat()"
-          (valueChange)="onFormatChange($event)"
-        />
-      </div>
+      <generic-select
+        [label]="'admin.reportExport.fields.format' | t"
+        [options]="formatOptions"
+        [value]="selectedFormat()"
+        (valueChange)="onFormatChange($event)"
+      />
     }
 
-    <generic-button
-      #submitButton
-      type="submit"
-      variant="primary"
-      size="md"
-      [disabled]="submitting()"
-    >
-      {{
-        submitting()
-          ? ('admin.reportExport.submit.generating' | t)
-          : ('admin.reportExport.submit.generate' | t: { format: selectedFormat() })
-      }}
-    </generic-button>
+    <div class="submit-field">
+      <!-- Same height as the label of the fields next to it, so the button lines up with their controls. -->
+      <span class="submit-spacer" aria-hidden="true">&nbsp;</span>
+      <generic-button
+        #submitButton
+        type="submit"
+        variant="primary"
+        size="md"
+        [disabled]="submitting()"
+      >
+        {{
+          submitting()
+            ? ('admin.reportExport.submit.generating' | t)
+            : ('admin.reportExport.submit.generate' | t: { format: selectedFormat() })
+        }}
+      </generic-button>
+    </div>
   </form>
 
   @if (error(); as message) {
