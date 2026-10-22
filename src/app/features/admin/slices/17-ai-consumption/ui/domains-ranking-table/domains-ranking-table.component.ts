@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericButton,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -13,18 +14,20 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
-import { toFilterParams } from '../../data-access/ai-consumption.service';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /** Display row contract for the GenericTable in the domains ranking view. */
 export interface DomainsRankingRow extends GenericTableRow {
   [key: string]: string | number | boolean | null;
   domain: string;
+  domainCode: string;
   label: string;
   calls: number;
   callsFormatted: string;
   tokensFormatted: string;
+  cost: number;
   costFormatted: string;
+  avgCost: number;
   avgCostFormatted: string;
   errors: number;
   errorsFormatted: string;
@@ -32,12 +35,13 @@ export interface DomainsRankingRow extends GenericTableRow {
 
 /**
  * Presentational table displaying the domain consumption ranking, preserving the order
- * given by the backend (highest cost first). Uses institutional GenericTable.
+ * given by the backend (highest cost first). Uses institutional GenericTable with filtering
+ * and actions drawer integration (menu with three dots).
  */
 @Component({
   selector: 'app-domains-ranking-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, RouterLink, TPipe],
+  imports: [GenericButton, GenericTable, GenericTableCell, TPipe],
   template: `
     <div
       class="table-wrapper"
@@ -50,15 +54,21 @@ export interface DomainsRankingRow extends GenericTableRow {
         [searchable]="false"
         [pageSize]="rows().length"
         [caption]="'admin.aiConsumption.domainsRanking.tableCaption' | t"
+        actionsMode="menu"
+        actionsLabelKey="label"
+        [actionsHeader]="'admin.aiConsumption.domainsRanking.actions' | t"
+        [actions]="rowActions()"
+        (actionClick)="onActionClick($any($event.row), $event.action)"
       >
         <ng-template genericTableCell="domain" let-row>
-          <a
-            class="domain-link"
-            [routerLink]="['/admin/ai-consumption/domains', row.domain]"
-            [queryParams]="queryParams()"
+          <generic-button
+            variant="quiet"
+            size="sm"
+            class="domain-btn"
+            (click)="detailRequested.emit(row.domainCode)"
           >
             {{ row.label }}
-          </a>
+          </generic-button>
         </ng-template>
 
         <ng-template genericTableCell="calls" let-row>
@@ -82,20 +92,6 @@ export interface DomainsRankingRow extends GenericTableRow {
             {{ row.errorsFormatted }}
           </span>
         </ng-template>
-
-        <ng-template genericTableCell="action" let-row>
-          <a
-            class="action-link"
-            [routerLink]="['/admin/ai-consumption/domains', row.domain]"
-            [queryParams]="queryParams()"
-            [attr.aria-label]="
-              'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: row.label }
-            "
-          >
-            {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
-            <span aria-hidden="true">&rarr;</span>
-          </a>
-        </ng-template>
       </generic-table>
     </div>
   `,
@@ -107,65 +103,84 @@ export class DomainsRankingTableComponent {
   readonly filters = input<ConsumptionFilters>({ includeNonAi: false });
   readonly viewMode = input<ViewMode>('list');
 
+  /** Emitted when the user requests the detail drawer for a domain. */
+  readonly detailRequested = output<string>();
+
   private readonly i18n = inject(I18nPort);
 
+  protected readonly rowActions = computed<GenericTableAction[]>(() => [
+    {
+      id: 'detail',
+      label: this.i18n.t('admin.aiConsumption.domainsRanking.viewDetail'),
+    },
+  ]);
+
   protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'domain', header: this.i18n.t('admin.aiConsumption.domainsRanking.domain') },
+    {
+      key: 'domain',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.domain'),
+      sortable: true,
+    },
     {
       key: 'calls',
       header: this.i18n.t('admin.aiConsumption.domainsRanking.calls'),
       align: 'right',
+      sortable: true,
     },
     {
       key: 'tokens',
       header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens'),
       align: 'right',
     },
-    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'), align: 'right' },
+    {
+      key: 'cost',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'),
+      align: 'right',
+      sortable: true,
+    },
     {
       key: 'avgCost',
       header: this.i18n.t('admin.aiConsumption.domainsRanking.avgCost'),
       align: 'right',
+      sortable: true,
     },
     {
       key: 'errors',
       header: this.i18n.t('admin.aiConsumption.domainsRanking.errors'),
       align: 'right',
-    },
-    {
-      key: 'action',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.actions'),
-      align: 'right',
+      sortable: true,
     },
   ]);
-
-  protected readonly queryParams = computed(() => {
-    const params: Record<string, string | number | boolean> = {
-      ...toFilterParams(this.filters()),
-    };
-    if (this.viewMode() === 'cards') {
-      params['view'] = 'cards';
-    }
-    return params;
-  });
 
   protected readonly rows = computed<DomainsRankingRow[]>(() => {
     const locale = this.i18n.locale();
     const numberFormatter = new Intl.NumberFormat(locale);
 
-    return this.items().map(item => ({
-      domain: item.domain,
-      label: this.i18n.t(domainLabelKey(item.domain)),
-      calls: item.calls,
-      callsFormatted: numberFormatter.format(item.calls),
-      tokensFormatted: `${numberFormatter.format(item.tokensIn)} / ${numberFormatter.format(item.tokensOut)}`,
-      costFormatted: formatUsd(item.costUsd, locale),
-      avgCostFormatted: formatUsd(item.avgCostPerCallUsd, locale),
-      errors: item.errors,
-      errorsFormatted:
-        item.errors > 0
-          ? `${numberFormatter.format(item.errors)} (${formatPercent(item.errorRatePct, locale)})`
-          : '0',
-    }));
+    return this.items().map(item => {
+      const label = this.i18n.t(domainLabelKey(item.domain));
+      return {
+        domain: label,
+        domainCode: item.domain,
+        label,
+        calls: item.calls,
+        callsFormatted: numberFormatter.format(item.calls),
+        tokensFormatted: `${numberFormatter.format(item.tokensIn)} / ${numberFormatter.format(item.tokensOut)}`,
+        cost: Number(item.costUsd),
+        costFormatted: formatUsd(item.costUsd, locale),
+        avgCost: Number(item.avgCostPerCallUsd),
+        avgCostFormatted: formatUsd(item.avgCostPerCallUsd, locale),
+        errors: item.errors,
+        errorsFormatted:
+          item.errors > 0
+            ? `${numberFormatter.format(item.errors)} (${formatPercent(item.errorRatePct, locale)})`
+            : '0',
+      };
+    });
   });
+
+  protected onActionClick(row: DomainsRankingRow, action: GenericTableAction): void {
+    if (action.id === 'detail') {
+      this.detailRequested.emit(row.domainCode);
+    }
+  }
 }

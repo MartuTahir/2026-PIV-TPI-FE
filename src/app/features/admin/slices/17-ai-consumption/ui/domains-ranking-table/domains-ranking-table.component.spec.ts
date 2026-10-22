@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -31,6 +32,7 @@ const SAMPLE_ITEMS: DomainConsumption[] = [
 
 describe('DomainsRankingTableComponent', () => {
   let fixture: ComponentFixture<DomainsRankingTableComponent>;
+  let component: DomainsRankingTableComponent;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -38,6 +40,7 @@ describe('DomainsRankingTableComponent', () => {
       providers: [provideRouter([]), provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(DomainsRankingTableComponent);
+    component = fixture.componentInstance;
   });
 
   it('renders rows in the order given by items', () => {
@@ -55,21 +58,44 @@ describe('DomainsRankingTableComponent', () => {
     expect(rows[1].textContent).toContain('5 (1 %)');
   });
 
-  it('links to domain detail including current query filters', () => {
+  it('emits detailRequested when clicking the domain name button', () => {
     fixture.componentRef.setInput('items', SAMPLE_ITEMS);
-    fixture.componentRef.setInput('filters', {
-      from: '2026-10-01',
-      to: '2026-10-10',
-      includeNonAi: true,
-    });
     fixture.detectChanges();
 
+    let emittedDomain: string | undefined;
+    component.detailRequested.subscribe(domain => {
+      emittedDomain = domain;
+    });
+
     const host = fixture.nativeElement as HTMLElement;
-    const link = host.querySelector<HTMLAnchorElement>('a.domain-link');
-    expect(link).not.toBeNull();
-    expect(link?.getAttribute('href')).toContain('/admin/ai-consumption/domains/tutor');
-    expect(link?.getAttribute('href')).toContain('from=2026-10-01');
-    expect(link?.getAttribute('href')).toContain('to=2026-10-10');
-    expect(link?.getAttribute('href')).toContain('include_non_ai=true');
+    const btn =
+      host.querySelector<HTMLElement>('.domain-btn button') ??
+      host.querySelector<HTMLElement>('generic-button button');
+    btn?.click();
+
+    expect(emittedDomain).toBe('tutor');
+  });
+
+  it('emits detailRequested when picking Ver detalle from row actions menu', () => {
+    fixture.componentRef.setInput('items', SAMPLE_ITEMS);
+    fixture.detectChanges();
+
+    let emittedDomain: string | undefined;
+    component.detailRequested.subscribe(domain => {
+      emittedDomain = domain;
+    });
+
+    const host = fixture.nativeElement as HTMLElement;
+    const menuBtn = host.querySelector<HTMLButtonElement>('tbody tr generic-dropdown button');
+    menuBtn?.click();
+    fixture.detectChanges();
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const actionItem = Array.from(overlay.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      el => el.textContent?.trim().includes('Ver detalle'),
+    );
+    actionItem?.click();
+
+    expect(emittedDomain).toBe('tutor');
   });
 });

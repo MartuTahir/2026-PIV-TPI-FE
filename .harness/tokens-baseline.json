@@ -193,7 +193,7 @@
     "color": 10
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
-    "font-size": 16
+    "font-size": 15
   },
   "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
     "font-size": 1

@@ -6131,6 +6131,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
         "create": "New alert",
@@ -6682,6 +6683,13 @@
       "readOnlyTitle": "Read-only access"
     },
     "aiConsumption": {
+      "help": {
+        "estimated": {
+          "title": "Estimated amounts",
+          "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
+          "step2": "The displayed values are estimates and may differ from the AI provider's final invoice."
+        }
+      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
@@ -6936,6 +6944,7 @@
         "filterTo": "To",
         "includeNonAi": "Include courses without AI",
         "filtersAria": "Consumption filters",
+        "searchPlaceholder": "Search domain...",
         "actions": "Actions",
         "viewDetail": "View detail",
         "viewDetailAria": "View details for domain {{ domain }}",
@@ -6946,6 +6955,7 @@
       "domainDetail": {
         "title": "Domain detail",
         "subtitle": "Usage metrics and breakdown of consumed models.",
+        "close": "Close",
         "backToRanking": "Back to domains",
         "backNavAria": "Return navigation",
         "notFoundTitle": "Domain not found",
