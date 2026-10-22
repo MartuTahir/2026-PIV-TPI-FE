@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { PostType } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
@@ -30,7 +30,7 @@ import {
 })
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
-  private readonly http = inject(HttpGenericService);
+  private readonly attemptsService = inject(MyAttemptsService);
   private readonly store = inject(CommunityStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -39,7 +39,14 @@ export class PostEditorPageComponent {
 
   readonly loading = signal(false);
   readonly serverError = signal<string | null>(null);
-  readonly challengesList = signal<ChallengeOption[]>([]);
+
+  protected readonly attemptsResource = this.attemptsService.resource(() => ({
+    page: 0,
+    size: 50,
+    search: '',
+    status: 'COMPLETED',
+    type: '',
+  }));
 
   readonly cohortId = computed(
     () =>
@@ -91,49 +98,44 @@ export class PostEditorPageComponent {
     return 'QUESTION';
   });
 
-  constructor() {
-    this.loadAvailableChallenges();
-  }
-
-  private loadAvailableChallenges(): void {
+  readonly challengesList = computed<ChallengeOption[]>(() => {
     const fromRouteId = this.routeChallengeId();
     const fromRouteTitle = this.routeChallengeTitle();
+    const cohortCourseId = this.store.community()?.courseBaseId;
 
-    this.http
-      .get<{ content?: { challengeId?: string; title?: string | null }[] }>(
-        '/engine-challenge/attempts/me?size=50',
-      )
-      .subscribe({
-        next: res => {
-          const list: ChallengeOption[] = [];
-          const seen = new Set<string>();
+    const attempts = this.attemptsResource.hasValue()
+      ? (this.attemptsResource.value()?.data ?? [])
+      : [];
 
-          if (fromRouteId) {
-            const fallbackTitle = fromRouteTitle.trim() ? fromRouteTitle : fromRouteId;
-            list.push({ id: fromRouteId, title: fallbackTitle });
-            seen.add(fromRouteId);
-          }
+    const list: ChallengeOption[] = [];
+    const seen = new Set<string>();
 
-          for (const item of res?.content ?? []) {
-            if (item.challengeId && !seen.has(item.challengeId)) {
-              seen.add(item.challengeId);
-              const label = item.title?.trim();
-              list.push({
-                id: item.challengeId,
-                title: label && label.length > 0 ? label : item.challengeId,
-              });
-            }
-          }
-          this.challengesList.set(list);
-        },
-        error: () => {
-          if (fromRouteId) {
-            const fallbackTitle = fromRouteTitle.trim() ? fromRouteTitle : fromRouteId;
-            this.challengesList.set([{ id: fromRouteId, title: fallbackTitle }]);
-          }
-        },
-      });
-  }
+    if (fromRouteId) {
+      const fallbackTitle = fromRouteTitle.trim() ? fromRouteTitle : fromRouteId;
+      list.push({ id: fromRouteId, title: fallbackTitle });
+      seen.add(fromRouteId);
+    }
+
+    for (const attempt of attempts) {
+      if (!attempt.challengeId) continue;
+      if (attempt.detail?.status && attempt.detail.status !== 'COMPLETED') {
+        continue;
+      }
+      if (cohortCourseId && attempt.courseId && attempt.courseId !== cohortCourseId) {
+        continue;
+      }
+      if (!seen.has(attempt.challengeId)) {
+        seen.add(attempt.challengeId);
+        const label = attempt.title?.trim();
+        list.push({
+          id: attempt.challengeId,
+          title: label && label.length > 0 ? label : attempt.challengeId,
+        });
+      }
+    }
+
+    return list;
+  });
 
   onSubmit(event: SubmitPostEvent): void {
     this.loading.set(true);

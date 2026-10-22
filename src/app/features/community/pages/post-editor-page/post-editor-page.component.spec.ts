@@ -1,12 +1,17 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  MyAttemptsPage,
+  MyAttemptsQuery,
+} from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortMe, Forum, PostResponse } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -17,7 +22,8 @@ describe('PostEditorPageComponent', () => {
   let fixture: ComponentFixture<PostEditorPageComponent>;
   let component: PostEditorPageComponent;
   let communityServiceMock: { createPost: ReturnType<typeof vi.fn> };
-  let httpGenericServiceMock: { get: ReturnType<typeof vi.fn> };
+  let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
+  let lastAttemptsQuery: MyAttemptsQuery | null = null;
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -107,20 +113,108 @@ describe('PostEditorPageComponent', () => {
       slug as never,
     );
 
+  const mockAttemptsData: MyAttemptsPage = {
+    data: [
+      {
+        challengeId: 'chal-1',
+        courseId: 'course-1',
+        title: 'Desafío 1',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-1',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: '2026-10-20T10:00:00Z',
+          submittedAt: '2026-10-20T11:00:00Z',
+          completedAt: '2026-10-20T11:00:00Z',
+          score: 100,
+          effectiveScore: 100,
+          verdict: 'PASSED',
+          closureReason: null,
+          late: false,
+          durationMinutes: 60,
+        },
+      },
+      {
+        challengeId: 'chal-2',
+        courseId: 'course-1',
+        title: 'Desafío 2',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-2',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: '2026-10-20T10:00:00Z',
+          submittedAt: '2026-10-20T11:00:00Z',
+          completedAt: '2026-10-20T11:00:00Z',
+          score: 90,
+          effectiveScore: 90,
+          verdict: 'PASSED',
+          closureReason: null,
+          late: false,
+          durationMinutes: 60,
+        },
+      },
+      {
+        challengeId: 'chal-other-course',
+        courseId: 'other-course-999',
+        title: 'Desafío Otro Curso',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-3',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: null,
+          submittedAt: null,
+          completedAt: null,
+          score: null,
+          effectiveScore: null,
+          verdict: null,
+          closureReason: null,
+          late: false,
+          durationMinutes: null,
+        },
+      },
+      {
+        challengeId: 'chal-open',
+        courseId: 'course-1',
+        title: 'Desafío En Curso',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-4',
+          attemptNumber: 1,
+          status: 'STARTED',
+          startedAt: null,
+          submittedAt: null,
+          completedAt: null,
+          score: null,
+          effectiveScore: null,
+          verdict: null,
+          closureReason: null,
+          late: false,
+          durationMinutes: null,
+        },
+      },
+    ],
+    pagination: { page: 0, pageSize: 50, totalItems: 4, totalPages: 1 },
+  };
+
   beforeEach(async () => {
     communityServiceMock = {
       createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
     };
 
-    httpGenericServiceMock = {
-      get: vi.fn().mockReturnValue(
-        of({
-          content: [
-            { challengeId: 'chal-1', title: 'Desafío 1' },
-            { challengeId: 'chal-2', title: 'Desafío 2' },
-          ],
-        }),
-      ),
+    myAttemptsServiceMock = {
+      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery) => {
+        lastAttemptsQuery = queryFn();
+        return {
+          value: signal(mockAttemptsData),
+          hasValue: (): boolean => true,
+          isLoading: signal(false),
+          error: signal(undefined),
+          reload: vi.fn(),
+        };
+      }),
     };
 
     routerMock = {
@@ -154,7 +248,7 @@ describe('PostEditorPageComponent', () => {
         provideSpanishI18n(),
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
-        { provide: HttpGenericService, useValue: httpGenericServiceMock },
+        { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
@@ -326,9 +420,14 @@ describe('PostEditorPageComponent', () => {
     expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
   });
 
-  it('loads available challenges from attempts and automatically switches initialType to CHALLENGE_RESOLUTION when challengeId query param is present', () => {
+  it('loads available challenges using MyAttemptsService, filters by cohort course and COMPLETED status, and adds route challenge if present', () => {
+    expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
+    expect(lastAttemptsQuery?.status).toBe('COMPLETED');
+
+    // Only chal-1 and chal-2 (course-1 + COMPLETED) are included.
+    // chal-other-course (other-course-999) and chal-open (STARTED) are filtered out.
     expect(component.challengesList().length).toBe(2);
-    expect(component.challengesList()[0]).toEqual({ id: 'chal-1', title: 'Desafío 1' });
+    expect(component.challengesList().map(c => c.id)).toEqual(['chal-1', 'chal-2']);
 
     activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
       if (key === 'desafio' || key === 'challengeId') return 'chal-999';
