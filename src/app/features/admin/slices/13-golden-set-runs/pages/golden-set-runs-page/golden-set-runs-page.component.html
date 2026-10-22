@@ -1,9 +1,8 @@
 <section class="page golden-set-runs-page">
   <header class="head">
-    <div class="intro">
+    <div class="title-row">
       <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
-      <p class="lede">{{ 'admin.calibration.runs.lede' | t }}</p>
-      <p class="hint">{{ 'admin.calibration.runs.startHint' | t }}</p>
+      <app-help-hint [topic]="help.calibrationRuns" />
     </div>
     <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
       {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
@@ -21,18 +20,6 @@
       <p>{{ message }}</p>
     </generic-callout>
   }
-
-  <generic-disclosure
-    [title]="'admin.calibration.runs.help.title' | t"
-    [summary]="'admin.calibration.runs.help.summary' | t"
-  >
-    <ul class="help">
-      <li>{{ 'admin.calibration.runs.help.mae' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.PASSED' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.FAILED' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.ERROR' | t }}</li>
-    </ul>
-  </generic-disclosure>
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
     <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>

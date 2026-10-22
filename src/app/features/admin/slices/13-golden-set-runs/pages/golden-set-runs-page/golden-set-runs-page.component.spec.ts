@@ -102,6 +102,57 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(levelOne[0].textContent?.trim()).toBe('Corridas de calibración');
   });
 
+  it('puts the help beside the page heading, out of the heading itself', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const buttons = Array.from(
+      host(fixture).querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+
+    // THEN
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Corridas de calibración',
+    ]);
+    expect(host(fixture).querySelector('.head .title-row app-help-hint')).not.toBeNull();
+    expect(buttons[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+  });
+
+  it('lets the help replace the lines under the heading and the reading guide', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const text = host(fixture).textContent ?? '';
+
+    // THEN
+    expect(host(fixture).querySelector('generic-disclosure, .lede')).toBeNull();
+    expect(text).not.toContain('¿Cómo leer una corrida?');
+    expect(text).not.toContain('Comprobá si el modelo candidato');
+  });
+
+  it('opens the help and reads its first step', async () => {
+    // GIVEN
+    const { fixture } = setup();
+    const trigger = host(fixture).querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    )!;
+
+    // WHEN
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(panel?.getAttribute('aria-label')).toBe('Corridas de calibración');
+    expect(panel?.querySelector('.step')?.textContent).toContain(
+      'Cada corrida hace calificar al modelo marcado como candidato a evaluador',
+    );
+  });
+
   it('labels the runs section with a visually hidden level 2 heading', () => {
     // GIVEN
     const { fixture } = setup();

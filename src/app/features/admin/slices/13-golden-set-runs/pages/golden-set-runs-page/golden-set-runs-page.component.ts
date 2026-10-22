@@ -15,7 +15,6 @@ import {
   GenericCallout,
   GenericDataItem,
   GenericDataList,
-  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericSkeleton,
@@ -28,6 +27,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
@@ -43,6 +43,7 @@ import {
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
+import { GOLDEN_SET_RUNS_HELP_TOPICS } from '../../help-topics';
 
 /** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
 const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
@@ -63,7 +64,6 @@ const SCORE_FORMAT = '1.0-2';
     GenericButton,
     GenericCallout,
     GenericDataList,
-    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericSkeleton,
@@ -71,6 +71,7 @@ const SCORE_FORMAT = '1.0-2';
     GenericTableCell,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -86,6 +87,8 @@ export class GoldenSetRunsPageComponent {
 
   /** Sequence of the last detail request, to drop out-of-order responses. */
   private detailRequestId = 0;
+
+  protected readonly help = GOLDEN_SET_RUNS_HELP_TOPICS;
 
   /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
