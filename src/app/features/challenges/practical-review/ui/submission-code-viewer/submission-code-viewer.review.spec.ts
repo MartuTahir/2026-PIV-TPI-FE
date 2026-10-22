@@ -191,6 +191,19 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(row(7)?.classList.contains('row-selected')).toBe(false);
     });
 
+    it('starts a new comment on shift+click once the previous composer is closed', () => {
+      setup(true, null, 'files');
+      trigger(3)?.click();
+      flush();
+      component().closeComposer();
+      flush();
+
+      shiftClick(trigger(6));
+      flush();
+
+      expect(component().composer()).toMatchObject({ startLine: 6, endLine: 6, commentId: null });
+    });
+
     it('keeps the text of the composer when a shift+click extends its range', () => {
       setup(true, null, 'files');
       trigger(3)?.click();
@@ -391,6 +404,14 @@ describe('SubmissionCodeViewerComponent review', () => {
 
       expect(text()).toContain('practicalReview.code.review.pendingOne');
       expect(component().canPublish()).toBe(true);
+    });
+
+    it('treats a draft left without comments as no pending review', () => {
+      setup(true, { draft: review('DRAFT', []), published: [] });
+
+      expect(text()).toContain('practicalReview.code.review.none');
+      expect(text()).not.toContain('practicalReview.code.review.pendingMany');
+      expect(component().canPublish()).toBe(false);
     });
 
     it('explains why there is nothing to publish without a draft', () => {

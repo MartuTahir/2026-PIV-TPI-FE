@@ -708,6 +708,8 @@ export class SubmissionCodeViewerComponent {
   closeComposer(): void {
     const current = this.composer();
     this.composer.set(null);
+    // A shift+click after a closed composer starts a new comment instead of reaching back to it.
+    this.rangeAnchor.set(null);
     if (current) this.focusTrigger(current.path, current.endLine);
   }
 
