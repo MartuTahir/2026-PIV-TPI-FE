@@ -15,6 +15,11 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
 - S7 — The control is a `GenericRadioGroup` with one radio group per card (L3). Deviation from the
   Taiga spec, which names `GenericSegmented`; no ui-kit issue is needed.
 
+- S8 — HU-8.4-T6 (UI verification, decision 18): "el control de visibilidad cumple el checklist de la
+  decisión 18, con evidencia en la PR." Checklist (1)-(6) of the Taiga task; the specific review ("se opera
+  con teclado y anuncia su valor; el texto de ayuda se asocia al control; la diferencia entre las tres
+  opciones no depende del color") applies to the `GenericRadioGroup` (L3). "No agrega código."
+
 Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of the proposed
 `…/grading/cards/`.
 
@@ -26,6 +31,9 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
 - [x] T2 — S1, S2, S5, S7: `ui/visibility-selector/` on `GenericRadioGroup` (name from the card uid,
       per-option descriptions, kit error with `aria-invalid`/`aria-describedby`); specs updated.
       Route: delegated writer. Commit: the `refactor(auto-grading)` commit right after `cf932ca06`.
+- [ ] T3 — S8: HU-8.4-T6 UI verification. Route: delegated worker (per-action). Done: (1), (2), (3),
+      (4), `lint:all` + `npm run verify` (L4). Pending: visual check in arcade/sober x light/dark, and
+      `local-verify` (`verify:push`) published with the push.
 
 ## Log
 
@@ -39,3 +47,31 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
   form field (persisted to YAML, validated by the Sandbox, with errors). `GenericRadioGroup` brings a
   visible legend, per-option `description`, `error` with `aria-invalid` + `aria-describedby` and
   native radio keyboard behaviour, so the L2 workarounds were removed and no kit gap remains.
+- L4 (21/10/2026, HU-8.4-T6 verification, no code changes). (1) Kit only: the HU-8.4 templates use
+  `generic-radio-group` and plain text; no native control, colour or font; no CSS added;
+  `check:ui-kit` and `check:tokens` OK. (2) `npm run ui:review -- challenges --out
+docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report header says
+  2026-10-22, UTC): 112 frozen harness blockers (0 new), 424 suggestions, none in the HU-8.4 files.
+  The only auto-grading rows are two UI-080 on `pages/auto-grading-page/auto-grading-page.component.html`
+  lines 72 and 86 (HU-8.1; the regex reads the `@let` lines as fixed text, a false positive; out of
+  scope). The reports folder is git-ignored, so the report is attached to the PR, not committed.
+  (3) `/impeccable audit` (code level, no PRODUCT.md, no browser): detector on `ui/visibility-selector`
+  and `ui/test-card` clean (regex rules only). Specific review: native radios in a `fieldset` with a
+  `legend` ("Qué ve el alumno"); arrow keys move and select, the checked state and "n of 3" are
+  announced; each help text sits inside its radio's `label`, so it is part of the accessible name;
+  the Sandbox error is tied with `aria-invalid` + `aria-describedby`; options differ by text, not
+  colour; the group `name` comes from the card uid. No accessibility fix needed. Scores:
+  Accessibility 3 (P3: the collapsed text "Solo estado"/"Solo puntaje" has no label; kit focus ring
+  and touch size not measured in a browser), Performance 4, Theming 4, Responsive 3 (not measured),
+  Implementation Integrity 4: 18/20, Excellent. Nielsen severity (0 none, 4 catastrophe): 1-0, 2-0,
+  3-0, 4-0, 5-0 (constrained control, default `tests`), 6-1 (collapsed text without its label),
+  7-0, 8-1 (three help texts always visible in every card), 9-0 (error under the control, cleared on
+  change), 10-0 (in-context help). No 3-4. (4) `grading.visibility.*`: 7 keys in `es.json` and 7 in
+  `en.json`, same paths; the legend uses the `t` pipe and the option, help and collapsed texts use
+  `I18nPort.t` in computed signals (no fixed text). (5) `git fetch origin && npm run ui:review:pr`:
+  no new harness blockers, no suggestions on the branch lines. The branch is 105 commits behind
+  `origin/develop`; rerun before the PR. Visual check in the four themes: pending (no Sandbox
+  back-end here). (6) `NODE_OPTIONS=--max-old-space-size=6144 npm run verify` (Node 24.22.0, it runs
+  `lint:all` first): exit 0; lint 0 errors, 97 warnings, none in auto-grading; `check:tokens`,
+  `check:ui-kit`, `check:commits` OK; 1153 test files, 16705 passed (1 expected fail, 3 todo).
+  `local-verify` (`verify:push`) is pending: it publishes a status and runs with the push.
