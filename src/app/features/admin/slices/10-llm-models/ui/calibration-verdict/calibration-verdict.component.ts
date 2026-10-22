@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+import { injectVerdictView } from '../../data-access/calibration-verdict-view';
 import { CalibrationVerdictView } from '../../data-access/calibration-verdict.models';
 
 /**
@@ -11,24 +13,28 @@ import { CalibrationVerdictView } from '../../data-access/calibration-verdict.mo
  */
 @Component({
   selector: 'app-calibration-verdict',
-  imports: [GenericBadge],
+  imports: [GenericBadge, TPipe],
   template: `
     <section class="calibration-verdict" aria-labelledby="calibration-verdict-title">
       <header class="head">
-        <h3 id="calibration-verdict-title">Calibración del evaluador activo</h3>
-        <generic-badge [tone]="view().tone">{{ view().label }}</generic-badge>
+        <h3 id="calibration-verdict-title">{{ 'admin.calibration.verdict.title' | t }}</h3>
+        <generic-badge [tone]="resolvedView().tone">{{ resolvedView().label }}</generic-badge>
       </header>
-      <p class="summary">{{ view().summary }}</p>
-      @if (view().measures.length > 0) {
+      <p class="summary">{{ resolvedView().summary }}</p>
+      @if (resolvedView().measures.length > 0) {
         <dl class="measures">
-          @for (measure of view().measures; track measure.label) {
+          @for (measure of resolvedView().measures; track measure.label) {
             <div class="measure" [class.exceeded]="measure.exceeded">
               <dt>{{ measure.label }}</dt>
               <dd>
                 {{ measure.value }}
-                <span class="limit">({{ measure.limit }})</span>
+                @if (measure.limit) {
+                  <span class="limit">({{ measure.limit }})</span>
+                }
                 @if (measure.exceeded) {
-                  <span class="exceeded-note">supera el límite</span>
+                  <span class="exceeded-note">
+                    {{ 'admin.calibration.verdict.exceedsLimit' | t }}
+                  </span>
                 }
               </dd>
             </div>
@@ -37,64 +43,13 @@ import { CalibrationVerdictView } from '../../data-access/calibration-verdict.mo
       }
     </section>
   `,
-  styles: `
-    .calibration-verdict {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    h3 {
-      margin: 0;
-      font-size: 1rem;
-    }
-
-    .summary {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
-    .measures {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1.5rem;
-      margin: 0;
-    }
-
-    dt {
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    dd {
-      margin: 0;
-      font-weight: 600;
-    }
-
-    .limit {
-      font-weight: 400;
-      color: var(--tpi-text-secondary);
-    }
-
-    .exceeded dd,
-    .exceeded-note {
-      color: var(--tpi-danger);
-    }
-
-    .exceeded-note {
-      display: block;
-      font-size: 0.85rem;
-    }
-  `,
+  styleUrl: './calibration-verdict.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationVerdictComponent {
   /** Verdict of the last run, already worked out by the page. */
   readonly view = input.required<CalibrationVerdictView>();
+
+  /** The verdict in the active language and SYS-04 number format. */
+  readonly resolvedView = injectVerdictView(this.view);
 }

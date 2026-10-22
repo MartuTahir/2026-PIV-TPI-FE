@@ -1,6 +1,8 @@
-import { Component, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -8,7 +10,12 @@ import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import { of, throwError } from 'rxjs';
+import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
+import { PublishState } from '../../data-access/publish-state';
 import {
   compileGradingYaml,
   compileSuitesYaml,
@@ -18,6 +25,7 @@ import {
   initialGradingValidationState,
 } from '../../data-access/validation/grading-validation.store-slice';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -25,6 +33,21 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly publishState = input<PublishState>('idle');
+  readonly publish = output<void>();
+}
+
+/** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
+@Component({ selector: 'app-grading-yaml-panel', template: '' })
+class GradingYamlPanelStubComponent {
+  readonly compiledYaml = input.required<string>();
+  readonly publishedYaml = input<string | null>(null);
 }
 
 const SAMPLE_PROFILE: GradingProfile = {
@@ -57,13 +80,28 @@ describe('AutoGradingPageComponent', () => {
   const cardsSignal = signal<TestCard[]>([]);
   const suitesUnsupportedSignal = signal<boolean>(false);
   const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
+  const compiledYamlSignal = signal<string>('schemaVersion: 1\nprofile: java21-junit\n');
 
   const loadProfilesMock = vi.fn();
   const applyGradingYamlMock = vi.fn();
+  const TARGET_ASSIGNMENT: ExecutionTargetAssignment = {
+    testsRepo: 'org/repo',
+    testsPath: 'tests',
+    availableTargets: [
+      { id: 1, name: 'Jenkins UTN', kind: 'JENKINS', isDefault: true, active: true },
+      { id: 2, name: 'Actions org', kind: 'GITHUB_ACTIONS', isDefault: false, active: true },
+    ],
+    assignedTargetId: null,
+    effectiveTargetId: 1,
+    locked: false,
+    lockReason: null,
+  };
+  const targetService = { get: vi.fn(), assign: vi.fn() };
   const selectProfileMock = vi.fn();
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
   const resetMock = vi.fn();
+  const setChallengeIdMock = vi.fn();
   const gradingYamlChangedMock = vi.fn();
   const clearServerErrorsMock = vi.fn();
 
@@ -79,12 +117,14 @@ describe('AutoGradingPageComponent', () => {
     cards: cardsSignal,
     suitesUnsupported: suitesUnsupportedSignal,
     setLanguage: vi.fn(),
+    compiledYaml: compiledYamlSignal,
     loadProfiles: loadProfilesMock,
     applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
     reset: resetMock,
+    setChallengeId: setChallengeIdMock,
     gradingYamlChanged: gradingYamlChangedMock,
     validation: validationSignal,
     clearServerErrors: clearServerErrorsMock,
@@ -103,13 +143,21 @@ describe('AutoGradingPageComponent', () => {
     cardsSignal.set([]);
     suitesUnsupportedSignal.set(false);
     validationSignal.set(initialGradingValidationState);
+    compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
 
+    targetService.get.mockReset().mockReturnValue(of(TARGET_ASSIGNMENT));
+    targetService.assign.mockReset();
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
+        { provide: ExecutionTargetService, useValue: targetService },
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
+          'autoGrading.configure': 'Configurar',
+          'autoGrading.target.label': 'Destino de ejecución',
+          'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
+          'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
           'autoGrading.loading': 'Cargando perfiles...',
           'autoGrading.errorTitle': 'Error al cargar perfiles',
           'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
@@ -121,12 +169,24 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
+          'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
+          'autoGrading.yamlPanel.title': 'YAML y cambios',
+          'autoGrading.yamlPanel.subtitle':
+            'Mirá el YAML que se guardaría y qué cambia respecto de lo publicado.',
         }),
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: {
+        imports: [TestCardsSectionComponent, DryRunSectionComponent, GradingYamlPanelComponent],
+      },
+      add: {
+        imports: [
+          TestCardsSectionStubComponent,
+          DryRunSectionStubComponent,
+          GradingYamlPanelStubComponent,
+        ],
+      },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
@@ -255,11 +315,234 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('.auto-grading-summary')).not.toBeNull();
     expect(host.querySelector('app-execution-limits-form')).toBeNull();
 
-    fixture.componentInstance.drawerOpen.set(true);
+    fixture.componentInstance.openLimitsEditor();
     fixture.detectChanges();
 
     const formEl = host.querySelector('app-execution-limits-form');
     expect(formEl).not.toBeNull();
+  });
+
+  describe('limits edit view', () => {
+    const editView = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-edit-view');
+
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      timeoutOptionsSignal.set([30, 60, 120]);
+      memoryOptionsSignal.set([256, 512, 1024]);
+      fixture.detectChanges();
+    });
+
+    it('opensBelowTheSummaryWhenConfigureIsPressed', () => {
+      expect(editView()).toBeNull();
+      const configure = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).find(button => button.textContent?.includes('Configurar'));
+
+      configure?.click();
+      fixture.detectChanges();
+
+      expect(editView()).not.toBeNull();
+    });
+
+    it('isNotDirtyUntilAValueDiffersFromTheOneItOpenedWith', () => {
+      fixture.componentInstance.openLimitsEditor();
+      expect(fixture.componentInstance.limitsDirty()).toBe(false);
+
+      timeoutSecSignal.set(60);
+
+      expect(fixture.componentInstance.limitsDirty()).toBe(true);
+    });
+
+    it('putsBackTheValuesItOpenedWithWhenCancelled', () => {
+      fixture.componentInstance.openLimitsEditor();
+      timeoutSecSignal.set(60);
+      memoryMbSignal.set(512);
+      fixture.componentInstance.cancelLimitsEditing();
+
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(120);
+      expect(setMemoryMbMock).toHaveBeenCalledWith(1024);
+      expect(selectProfileMock).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.editingLimits()).toBe(false);
+    });
+
+    it('restoresTheProfileBeforeTheLimits', () => {
+      fixture.componentInstance.openLimitsEditor();
+      selectedProfileIdSignal.set('python3-pytest');
+      timeoutSecSignal.set(60);
+      fixture.componentInstance.cancelLimitsEditing();
+
+      expect(selectProfileMock.mock.invocationCallOrder[0]).toBeLessThan(
+        setTimeoutSecMock.mock.invocationCallOrder[0],
+      );
+      expect(selectProfileMock).toHaveBeenCalledWith('java21-junit');
+    });
+
+    it('keepsTheAppliedValuesAndClosesWhenSaved', () => {
+      fixture.componentInstance.openLimitsEditor();
+      timeoutSecSignal.set(60);
+      fixture.componentInstance.saveLimitsEditing();
+      fixture.detectChanges();
+
+      expect(setTimeoutSecMock).not.toHaveBeenCalled();
+      expect(editView()).toBeNull();
+    });
+  });
+
+  it('explainsTheTimeAndMemoryLimitsWithAnInfoHintEach', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    selectedProfileIdSignal.set('java21-junit');
+    fixture.detectChanges();
+
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item'),
+    );
+    expect(items.map(item => item.querySelector('app-help-hint') !== null)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  describe('execution target', () => {
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      timeoutOptionsSignal.set([30, 60, 120]);
+      memoryOptionsSignal.set([256, 512, 1024]);
+      fixture.componentRef.setInput('testsScope', { testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+    });
+
+    it('asksForTheAssignmentOfTheChallengeAndShowsTheDefaultTargetInTheSummary', () => {
+      expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
+      const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.auto-grading-summary-item',
+      );
+      expect(items.length).toBe(4);
+      expect(items[3].textContent).toContain('Por defecto: Jenkins UTN');
+    });
+
+    it('doesNotAskWithoutAScope', () => {
+      targetService.get.mockClear();
+      fixture.componentRef.setInput('testsScope', null);
+      fixture.detectChanges();
+
+      expect(targetService.get).not.toHaveBeenCalled();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')
+          .length,
+      ).toBe(3);
+    });
+
+    it('offersJenkinsAndGitHubActionsInTheForm', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(form.targetOptions().map(option => option.value)).toEqual([
+        'JENKINS',
+        'GITHUB_ACTIONS',
+      ]);
+    });
+
+    it('countsAChangedTargetAsUnsavedChanges', () => {
+      component.openLimitsEditor();
+      expect(component.limitsDirty()).toBe(false);
+
+      component.onTargetChange('GITHUB_ACTIONS');
+
+      expect(component.limitsDirty()).toBe(true);
+    });
+
+    it('savesTheChosenTargetAndClosesTheFormOnSuccess', () => {
+      targetService.assign.mockReturnValue(
+        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).toHaveBeenCalledWith(
+        { testsRepo: 'org/repo', testsPath: 'tests' },
+        2,
+      );
+      expect(component.editingLimits()).toBe(false);
+    });
+
+    it('clearsTheAssignmentWhenTheDefaultIsChosenAgain', () => {
+      targetService.get.mockReturnValue(
+        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+      );
+      fixture.componentRef.setInput('testsScope', { testsRepo: 'org/other', testsPath: 'tests' });
+      fixture.detectChanges();
+      targetService.assign.mockReturnValue(of(TARGET_ASSIGNMENT));
+      component.openLimitsEditor();
+      component.onTargetChange('JENKINS');
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).toHaveBeenCalledWith(
+        { testsRepo: 'org/other', testsPath: 'tests' },
+        null,
+      );
+    });
+
+    it('keepsTheFormOpenAndShowsTheErrorWhenTheAssignmentFails', () => {
+      targetService.assign.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+
+      component.saveLimitsEditing();
+      fixture.detectChanges();
+
+      expect(component.editingLimits()).toBe(true);
+      expect(component.targetError()).toBe('No se pudo guardar el destino.');
+    });
+
+    it('explainsThatTheTargetIsLockedWhenTheSandboxRefusesTheChange', () => {
+      targetService.assign.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+
+      component.saveLimitsEditing();
+
+      expect(component.editingLimits()).toBe(true);
+      expect(component.targetError()).toBe('autoGrading.target.locked');
+    });
+
+    it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {
+      component.openLimitsEditor();
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).not.toHaveBeenCalled();
+      expect(component.editingLimits()).toBe(false);
+    });
+
+    it('goesBackToTheTargetItOpenedWithWhenCancelled', () => {
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+
+      component.cancelLimitsEditing();
+
+      expect(component.draftTarget()).toBe('JENKINS');
+      expect(targetService.assign).not.toHaveBeenCalled();
+    });
   });
 
   it('puts the help button beside the profile term of the summary, not inside a heading', () => {
@@ -283,6 +566,16 @@ describe('AutoGradingPageComponent', () => {
       expect(loadProfilesMock).toHaveBeenCalledTimes(1);
       expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
         loadProfilesMock.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('tells the store which challenge it edits right after the reset', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(setChallengeIdMock).toHaveBeenCalledWith('challenge-a');
+      expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
+        setChallengeIdMock.mock.invocationCallOrder[0],
       );
     });
 
@@ -366,7 +659,7 @@ describe('AutoGradingPageComponent', () => {
     });
 
     it('passes each error to its control of the limits form', () => {
-      component.drawerOpen.set(true);
+      component.openLimitsEditor();
       fixture.detectChanges();
       const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
         .componentInstance as ExecutionLimitsFormComponent;
@@ -825,5 +1118,110 @@ suites: []
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
     expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+  });
+
+  it('gives the dry-run section the template files, to validate the classes of the cards', () => {
+    const files: WorkspaceFileDto[] = [
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ];
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('testFiles', files);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    expect((section.componentInstance as DryRunSectionStubComponent).testFiles()).toEqual(files);
+  });
+
+  describe('yaml panel (HU-9.3-T3)', () => {
+    it('shows the "Ver YAML y cambios" button once the profiles are loaded', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const actions = host.querySelector('.auto-grading-summary-actions');
+      expect(actions).not.toBeNull();
+      expect(actions?.textContent).toContain('Ver YAML y cambios');
+    });
+
+    it('keeps the YAML panel closed until the button is pressed', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-grading-yaml-panel')).toBeNull();
+    });
+
+    it('opens the panel with the compiled YAML when the button is pressed', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\nsuites: []\n');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const button = Array.from(host.querySelectorAll('button')).find(element =>
+        element.textContent?.includes('Ver YAML y cambios'),
+      );
+      button?.click();
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect(panel).not.toBeNull();
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).compiledYaml()).toBe(
+        'schemaVersion: 1\nprofile: java21-junit\nsuites: []\n',
+      );
+    });
+
+    it('passes no published YAML while the challenge has never been published', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).publishedYaml()).toBeNull();
+    });
+
+    it('passes the published YAML down when the host provides one', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.componentRef.setInput('publishedGradingYaml', 'schemaVersion: 1\nprofile: old\n');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).publishedYaml()).toBe(
+        'schemaVersion: 1\nprofile: old\n',
+      );
+    });
+  });
+
+  it('passesThePublishStateToTheSectionAndForwardsItsPublishRequest', () => {
+    let emitted = 0;
+    fixture.componentInstance.publish.subscribe(() => emitted++);
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('publishState', 'publishing');
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    const stub = section.componentInstance as DryRunSectionStubComponent;
+    expect(stub.publishState()).toBe('publishing');
+
+    stub.publish.emit();
+
+    expect(emitted).toBe(1);
   });
 });

@@ -60,6 +60,7 @@ import {
   isZombieBuilding,
   isZombieCharacter,
   zombieFitOf,
+  zombieThin,
   type ZombieFit,
 } from '../domain/world-gen/zombie-assets';
 import type { TileRef } from '../domain/world-gen/hex-math';
@@ -1993,7 +1994,7 @@ export class World3dService {
     // Skyline in depth: a far ring of towers, a middle ring that mixes towers and blocks, and a
     // near ring of low, heavily damaged blocks. Each ring is smaller and denser than the one
     // behind it, so the blocks overlap and the haze (fog) separates them like real distance.
-    const count = 46;
+    const count = zombieThin(46);
     for (let i = 0; i < count; i++) {
       const model = pool[Math.floor(jitter(i, 1) * pool.length)];
       const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
@@ -2009,7 +2010,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const midCount = 36;
+    const midCount = zombieThin(36);
     for (let i = 0; i < midCount; i++) {
       const model = pool[Math.floor(jitter(i, 51) * pool.length)];
       const a = nudge((i / midCount) * Math.PI * 2 + (jitter(i, 52) - 0.5) * 0.2);
@@ -2025,7 +2026,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const innerCount = 34;
+    const innerCount = zombieThin(34);
     for (let i = 0; i < innerCount; i++) {
       const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
       const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
@@ -2044,7 +2045,7 @@ export class World3dService {
 
     // Wasteland dressing: wrecks, dead trees, fallen poles and junk, along the avenues and loose
     let burning = 0;
-    for (let j = 0; j < 82; j++) {
+    for (let j = 0; j < zombieThin(82); j++) {
       const rnd = seededRand(900 + j);
       let x: number;
       let z: number;

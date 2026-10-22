@@ -19,7 +19,7 @@ export const REPORT_RUN_ENDPOINT = '/backoffice/reports/run';
 /** Page size bounds of a run, mirroring ReportRunRequestDto on the backend. */
 export const MIN_PAGE_SIZE = 1;
 export const MAX_PAGE_SIZE = 100;
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 20;
 
 /** UI label of every metric of the closed catalog. */
 export const METRIC_LABELS: Record<ReportMetric, string> = {

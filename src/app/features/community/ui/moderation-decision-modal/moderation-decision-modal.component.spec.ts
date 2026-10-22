@@ -81,12 +81,15 @@ describe('ModerationDecisionModalComponent', () => {
     expect(host.textContent).toContain('Restaurar contenido');
   });
 
-  it('explains what restoring does, and hides that body for hiding', () => {
+  it('explains what each decision does and that it reaches every pending report of the content', () => {
     open('restore');
     expect(host.textContent).toContain('El contenido vuelve a ser visible');
 
     open('hide');
-    expect(host.textContent).not.toContain('El contenido vuelve a ser visible');
+    expect(host.textContent).toContain('todos los reportes pendientes sobre él se resuelven');
+
+    open('dismiss');
+    expect(host.textContent).toContain('se desestiman todos los reportes pendientes');
   });
 
   it('quotes the content at stake so the moderator confirms what it is', () => {

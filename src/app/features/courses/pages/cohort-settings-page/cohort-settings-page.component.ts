@@ -49,6 +49,7 @@ import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/co
 import { CoursesService } from '../../data-access/courses.service';
 import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
@@ -179,16 +180,18 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
-          <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+          <div class="title-row">
+            <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+            <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
+              {{ statusLabel() | t }}
+            </generic-badge>
+          </div>
           <p class="intro">{{ 'courses.settings.intro' | t }}</p>
         </div>
         <div class="header-actions">
           <div class="header-buttons">
-            <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
-              {{ statusLabel() | t }}
-            </generic-badge>
             <generic-button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               [disabled]="isCloning()"
               (click)="openCloneModal()"
@@ -273,6 +276,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
 
       <nav class="settings-tabs" [attr.aria-label]="'courses.settings.tabsAria' | t">
         <generic-tabs
+          #tabs
+          idPrefix="cohort-settings"
           [tabs]="settingsTabs()"
           [activeId]="activeTab()"
           (activeIdChange)="setActiveTab($event)"
@@ -280,7 +285,14 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       </nav>
 
       @if (cohort(); as current) {
-        @if (activeTab() === 'parameters') {
+        <!-- Both panels stay rendered: switching tabs must not drop the unsaved settings. -->
+        <div
+          role="tabpanel"
+          class="tab-panel"
+          [id]="tabs.panelId('parameters')"
+          [attr.aria-labelledby]="tabs.tabId('parameters')"
+          [hidden]="activeTab() !== 'parameters'"
+        >
           <app-cohort-parameters-editor
             [configuration]="parametersConfiguration()"
             [loading]="parametersResource.isLoading()"
@@ -291,7 +303,14 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
             (restoreRequested)="restoreParameter($event)"
             (retryRequested)="parametersResource.reload()"
           />
-        } @else {
+        </div>
+        <div
+          role="tabpanel"
+          class="tab-panel"
+          [id]="tabs.panelId('configuration')"
+          [attr.aria-labelledby]="tabs.tabId('configuration')"
+          [hidden]="activeTab() !== 'configuration'"
+        >
           <app-cohort-settings-form
             [settings]="settings()"
             [initialStartDate]="current.startDate"
@@ -362,7 +381,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               }
             </div>
           </app-cohort-settings-form>
-        }
+        </div>
       }
 
       <generic-modal
@@ -475,6 +494,18 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </p>
       </generic-confirm-modal>
 
+      <generic-confirm-modal
+        class="leave-confirmation"
+        [(open)]="isLeaveConfirmationOpen"
+        [title]="'courses.settings.leave.title' | t"
+        [message]="'courses.settings.leave.message' | t"
+        [confirmLabel]="'courses.settings.leave.confirm' | t"
+        [cancelLabel]="'courses.settings.leave.cancel' | t"
+        destructive
+        (confirmed)="confirmLeave()"
+        (cancelled)="cancelLeave()"
+      />
+
       <!-- Modal de Clonación -->
       @if (isCloneModalOpen()) {
         <app-course-cohort-form-modal
@@ -490,178 +521,11 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
     </section>
   `,
-  styles: `
-    .ai-link {
-      align-self: flex-start;
-      font-size: var(--fs-small);
-      color: var(--tpi-primary);
-    }
-
-    .ai-link:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    :host {
-      display: block;
-    }
-
-    .settings-page {
-      display: grid;
-      gap: 1.25rem;
-      width: 100%;
-      max-width: 100%;
-    }
-
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-
-    h2 {
-      margin-bottom: 0.25rem;
-      font-size: var(--fs-h2);
-      font-weight: 700;
-      color: var(--tpi-text);
-      letter-spacing: -0.01em;
-    }
-
-    .intro {
-      color: var(--tpi-text-secondary);
-      font-size: 0.9rem;
-    }
-
-    .page-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
-    }
-
-    .header-actions {
-      display: grid;
-      justify-items: end;
-      gap: 0.35rem;
-    }
-
-    .header-buttons {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .header-actions .action-hint {
-      max-width: 22rem;
-      text-align: right;
-    }
-
-    .slot-stack {
-      display: grid;
-      gap: 0.75rem;
-      min-width: 0;
-    }
-
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1.25rem;
-    }
-
-    .danger-item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding: 1.25rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 12px;
-      background: var(--tpi-surface);
-    }
-
-    .card-title {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .card-title h3 {
-      font-size: 1.05rem;
-      color: var(--tpi-text);
-      margin: 0;
-    }
-
-    .card-desc {
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-      margin: 0;
-    }
-
-    .activation-copy {
-      line-height: 1.5;
-    }
-
-    .requirements {
-      display: grid;
-      gap: 0.5rem;
-      margin: 0.75rem 0;
-      padding: 0;
-      list-style: none;
-      font-size: 0.85rem;
-      color: var(--tpi-text);
-    }
-
-    .requirement {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5rem;
-    }
-
-    .requirement-icon {
-      display: inline-flex;
-      flex: none;
-      margin-top: 0.1rem;
-    }
-
-    .requirement-note {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .action-hint {
-      font-size: 0.8rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .modal-message {
-      line-height: 1.5;
-      margin: 0;
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    .loading-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .error-help {
-      margin-top: 0.4rem;
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './cohort-settings-page.component.css',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CohortSettingsPageComponent {
+export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
@@ -688,7 +552,7 @@ export class CohortSettingsPageComponent {
   readonly settingsTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'configuration', label: this.i18n.t('courses.settings.tabs.configuration') },
+      { id: 'configuration', label: this.i18n.t('courses.settings.tabs.settings') },
       { id: 'parameters', label: this.i18n.t('courses.settings.tabs.parameters') },
     ];
   });
@@ -852,6 +716,47 @@ export class CohortSettingsPageComponent {
     return '';
   });
 
+  readonly isLeaveConfirmationOpen = signal(false);
+  /** URL the router was heading to when the leave confirmation opened. */
+  private pendingLeaveUrl: string | null = null;
+  /** Set once the user accepted to leave, or after an action that already moves away. */
+  private leaveAllowed = false;
+
+  /** Whether a navigation away would lose edits: only an editable form can hold them. */
+  private readonly losesChangesOnLeave = computed(
+    () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
+  );
+
+  /** Holds a navigation back while the form has unsaved changes and asks first. */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveAllowed || !this.losesChangesOnLeave()) return true;
+    this.pendingLeaveUrl = targetUrl;
+    this.isLeaveConfirmationOpen.set(true);
+    return false;
+  }
+
+  confirmLeave(): void {
+    const target = this.pendingLeaveUrl;
+    this.pendingLeaveUrl = null;
+    this.isLeaveConfirmationOpen.set(false);
+    if (target === null) return;
+    this.leaveAllowed = true;
+    void this.router.navigateByUrl(target).then(navigated => {
+      // A later guard or a redirect may cancel it; the page stays protected then.
+      if (!navigated) this.leaveAllowed = false;
+    });
+  }
+
+  cancelLeave(): void {
+    this.pendingLeaveUrl = null;
+    this.isLeaveConfirmationOpen.set(false);
+  }
+
+  /** Asks the browser to confirm closing or reloading the tab with unsaved changes. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.leaveAllowed && this.losesChangesOnLeave()) event.preventDefault();
+  }
+
   requirementTone(state: RequirementState): GenericStatusTone {
     return REQUIREMENT_TONES[state];
   }
@@ -974,6 +879,7 @@ export class CohortSettingsPageComponent {
           this.isCloneModalOpen.set(false);
           this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
           this.cohortList.reload();
+          this.leaveAllowed = true;
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
@@ -1000,6 +906,7 @@ export class CohortSettingsPageComponent {
         next: () => {
           this.isDeleteModalOpen.set(false);
           this.cohortList.reload();
+          this.leaveAllowed = true;
           void this.router.navigate(['/courses']);
         },
         error: (error: HttpErrorResponse) => {

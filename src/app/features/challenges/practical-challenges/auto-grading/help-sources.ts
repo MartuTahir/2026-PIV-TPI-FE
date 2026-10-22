@@ -16,6 +16,8 @@ const OWNER = 'defined by Martin Lantieri (G08), 2026-10-19';
 
 /** Owner of the test card helps (HU-8.4). */
 const CARDS_OWNER = 'defined by Lautaro Atampiz (G08), 2026-10-22';
+/** The same owner asked for these two on 2026-10-21. */
+const OWNER_LATER = 'requested by Martin Lantieri (G08), 2026-10-21';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
@@ -51,5 +53,14 @@ export const AUTO_GRADING_HELP_SOURCES: Readonly<
     `${CARDS_DOC} (L97-98, section 2.3)`,
     '2026-PIV-TPI-FE@6fc4d54f4:src/app/features/challenges/practical-challenges/auto-grading/ui/class-methods-selector/class-methods-selector.component.html',
     CARDS_OWNER,
+  ],
+  limits: [`${DOC} (section 4, row "Límites de Ejecución")`, OWNER_LATER],
+  target: [
+    `${DOC} (section 3.3 and section 4, row "Destino de Ejecución (CI)": the assignment locks once real student submissions exist)`,
+    OWNER_LATER,
+  ],
+  dryRun: [
+    `${DOC} (section 3.2: dry-run is asynchronous, limited per challenge, and publishing needs 100/100)`,
+    OWNER_LATER,
   ],
 };

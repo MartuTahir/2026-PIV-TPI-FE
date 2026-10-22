@@ -90,6 +90,60 @@ function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTM
 }
 
 describe('GoldenSetRunsPageComponent', () => {
+  it('names the page with its only level 1 heading', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const levelOne = host(fixture).querySelectorAll('[aria-level="1"], h1');
+
+    // THEN
+    expect(levelOne.length).toBe(1);
+    expect(levelOne[0].textContent?.trim()).toBe('Corridas de calibración');
+  });
+
+  it('labels the runs section with a visually hidden level 2 heading', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const runsHeading = host(fixture).querySelector('h2#h-runs');
+
+    // THEN
+    expect(runsHeading?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(runsHeading?.textContent?.trim()).toBe('Corridas');
+  });
+
+  it('opens the detail of the run of the row whose action was clicked', () => {
+    // GIVEN
+    const { fixture, getRunMock } = setup();
+    const detailButtons = Array.from(
+      host(fixture).querySelectorAll<HTMLButtonElement>('.runs-table tbody tr button'),
+    ).filter(button => button.textContent?.trim() === 'Ver detalle');
+    expect(detailButtons.length).toBe(2);
+
+    // WHEN
+    detailButtons[1].click();
+
+    // THEN
+    expect(getRunMock).toHaveBeenCalledWith('run-2');
+  });
+
+  it('names each row action after its run, starting with the visible text', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const names = Array.from(
+      host(fixture).querySelectorAll<HTMLButtonElement>('.runs-table tbody tr button'),
+    ).map(button => button.getAttribute('aria-label') ?? '');
+
+    // THEN: each name is unique and begins with "Ver detalle" (WCAG 2.5.3)
+    expect(names.length).toBe(2);
+    expect(new Set(names).size).toBe(2);
+    expect(names.every(name => name.startsWith('Ver detalle de la corrida del '))).toBe(true);
+  });
+
   it('renders one row per run', () => {
     const { fixture } = setup();
 
@@ -102,7 +156,7 @@ describe('GoldenSetRunsPageComponent', () => {
     const { fixture } = setup({ runs: { isLoading: true } });
 
     expect(host(fixture).querySelector('generic-skeleton')).not.toBeNull();
-    expect(host(fixture).querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+    expect(host(fixture).querySelector('p.tpi-sr-only[role="status"]')?.textContent?.trim()).toBe(
       'Cargando corridas…',
     );
     expect(host(fixture).querySelector('.runs-table')).toBeNull();

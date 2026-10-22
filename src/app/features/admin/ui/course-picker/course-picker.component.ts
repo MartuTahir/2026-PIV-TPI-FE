@@ -66,11 +66,7 @@ interface PickerCourse {
       (valueChange)="valueChange.emit($event)"
     />
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-  `,
+  styleUrl: './course-picker.component.css',
 })
 export class CoursePickerComponent {
   private readonly catalog = inject(AdminCourseCatalogService);

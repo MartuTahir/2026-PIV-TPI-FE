@@ -604,87 +604,79 @@ describe('ReportConfigFormComponent', () => {
     expect(component.from()).toBe('2026-09-01');
   });
 
+  /** The kit field of a period date (0 = start, 1 = end), with the error it shows. */
+  function dateField(index: 0 | 1): { input: HTMLInputElement; error: HTMLElement | null } {
+    const host = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.scope generic-input',
+    )[index];
+    return {
+      input: host.querySelector<HTMLInputElement>('input[type="date"]')!,
+      error: host.querySelector<HTMLElement>('.tpi-err'),
+    };
+  }
+
+  function typeDate(index: 0 | 1, value: string): void {
+    const { input } = dateField(index);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
   it('typing_aFutureDate_showsTheFieldErrorAndMarksItInvalid', () => {
     // GIVEN a valid definition and a future day typed into the start field
     fillValidDefinition();
-    const element = fixture.nativeElement as HTMLElement;
-    const from = element.querySelector<HTMLInputElement>('#report-from');
 
     // WHEN
-    if (from) {
-      from.value = '2999-01-01';
-      from.dispatchEvent(new Event('input'));
-    }
+    typeDate(0, '2999-01-01');
     fixture.detectChanges();
 
     // THEN
     expect(component.fromError()).toBe(FUTURE_DATE_MESSAGE);
-    expect(element.querySelector('#report-from')?.getAttribute('aria-invalid')).toBe('true');
+    expect(dateField(0).input.getAttribute('aria-invalid')).toBe('true');
     expect(renderedText()).toContain(FUTURE_DATE_MESSAGE);
   });
 
-  it('dateFields_wearTheKitFieldClasses_soTheyAlignWithTheKitInputs', () => {
+  it('dateFields_areKitInputs_soTheyAlignWithTheKitControls', () => {
     // GIVEN the form, with the kit's template picker and course input next to the two date fields
-    const element = fixture.nativeElement as HTMLElement;
-
     // WHEN the period fields are read
-    const fields = ['report-from', 'report-to'].map(id => ({
-      input: element.querySelector<HTMLInputElement>(`#${id}`),
-      label: element.querySelector(`label[for="${id}"]`),
-    }));
+    const fields = [dateField(0), dateField(1)];
 
-    // THEN each one is a kit field (label above a control), not a hand-made copy of it
-    for (const { input, label } of fields) {
-      expect(input).not.toBeNull();
-      expect(label).not.toBeNull();
-      expect(input!.classList.contains('tpi-control')).toBe(true);
-      expect(label!.parentElement!.classList.contains('tpi-field')).toBe(true);
-      expect(input!.parentElement).toBe(label!.parentElement);
+    // THEN each one is a kit field (label above a control), named by its own label
+    for (const { input } of fields) {
+      expect(input.classList.contains('tpi-control')).toBe(true);
+      expect(input.labels?.length).toBe(1);
+      expect(input.labels![0].parentElement!.classList.contains('tpi-field')).toBe(true);
     }
   });
 
   it('dateFieldError_wearsTheKitErrorClassAndDescribesTheInput', () => {
     // GIVEN a valid definition and a future day typed into the start field
     fillValidDefinition();
-    const element = fixture.nativeElement as HTMLElement;
-    const from = element.querySelector<HTMLInputElement>('#report-from');
-    expect(from).not.toBeNull();
-    from!.value = '2999-01-01';
-    from!.dispatchEvent(new Event('input'));
+    typeDate(0, '2999-01-01');
 
     // WHEN the form renders the error
     fixture.detectChanges();
 
     // THEN the message uses the kit's error style and is the description of the input
-    const error = element.querySelector('#report-from-error');
+    const { input, error } = dateField(0);
     expect(error).not.toBeNull();
     expect(error!.classList.contains('tpi-err')).toBe(true);
-    expect(error!.getAttribute('role')).toBe('alert');
-    expect(from!.getAttribute('aria-describedby')).toBe('report-from-error');
+    expect(error!.id).not.toBe('');
+    expect(input.getAttribute('aria-describedby')).toContain(error!.id);
   });
 
   it('dateToError_whenTheEndIsBeforeTheStart_wearsTheKitErrorClassAndDescribesTheInput', () => {
     // GIVEN a start day and an end day typed before it
-    const element = fixture.nativeElement as HTMLElement;
-    const from = element.querySelector<HTMLInputElement>('#report-from');
-    const to = element.querySelector<HTMLInputElement>('#report-to');
-    expect(from).not.toBeNull();
-    expect(to).not.toBeNull();
-    from!.value = '2026-09-10';
-    from!.dispatchEvent(new Event('input'));
-    to!.value = '2026-09-01';
-    to!.dispatchEvent(new Event('input'));
+    typeDate(0, '2026-09-10');
+    typeDate(1, '2026-09-01');
 
     // WHEN the form renders the error
     fixture.detectChanges();
 
     // THEN the message of the end field uses the kit's error style and describes that input
-    const error = element.querySelector('#report-to-error');
+    const { input, error } = dateField(1);
     expect(error).not.toBeNull();
-    expect(error!.classList.contains('tpi-err')).toBe(true);
-    expect(error!.getAttribute('role')).toBe('alert');
     expect(error!.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED);
-    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+    expect(input.getAttribute('aria-describedby')).toContain(error!.id);
   });
 
   it('dateToError_whenThePeriodIsTooLong_wearsTheKitErrorClassAndDescribesTheInput', () => {
@@ -698,14 +690,10 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN the message of the end field uses the kit's error style and describes that input
-    const element = fixture.nativeElement as HTMLElement;
-    const to = element.querySelector<HTMLInputElement>('#report-to');
-    const error = element.querySelector('#report-to-error');
-    expect(to).not.toBeNull();
+    const { input, error } = dateField(1);
     expect(error).not.toBeNull();
     expect(error!.classList.contains('tpi-err')).toBe(true);
-    expect(error!.getAttribute('role')).toBe('alert');
-    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+    expect(input.getAttribute('aria-describedby')).toContain(error!.id);
   });
 
   it('dateToError_whenThePeriodIsTooShort_wearsTheKitErrorClassAndDescribesTheInput', () => {
@@ -719,15 +707,11 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN the end field says how to fix it, in the kit's error style, and describes that input
-    const element = fixture.nativeElement as HTMLElement;
-    const to = element.querySelector<HTMLInputElement>('#report-to');
-    const error = element.querySelector('#report-to-error');
-    expect(to).not.toBeNull();
+    const { input, error } = dateField(1);
     expect(error).not.toBeNull();
     expect(error!.classList.contains('tpi-err')).toBe(true);
-    expect(error!.getAttribute('role')).toBe('alert');
     expect(error!.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+    expect(input.getAttribute('aria-describedby')).toContain(error!.id);
   });
 
   it('dateToError_whenTheShortPeriodIsFixed_clearsTheErrorAndTheInvalidMark', () => {
@@ -743,11 +727,9 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN the end field is no longer invalid and the message is gone
-    const element = fixture.nativeElement as HTMLElement;
-    const to = element.querySelector<HTMLInputElement>('#report-to');
-    expect(element.querySelector('#report-to-error')).toBeNull();
-    expect(to!.hasAttribute('aria-invalid')).toBe(false);
-    expect(to!.hasAttribute('aria-describedby')).toBe(false);
+    const { input, error } = dateField(1);
+    expect(error).toBeNull();
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {

@@ -89,7 +89,9 @@
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
       "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
-      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura."
+      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
+      "not-found": "No encontramos lo que buscabas.",
+      "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
     }
   },
   "core": {
@@ -2315,7 +2317,11 @@
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
         "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
         "genericEdit": "Algo falló al guardar la insignia. Intentá nuevamente en unos segundos.",
-        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos.",
+        "deleteTitle": "No se pudo dar de baja la insignia",
+        "deleteGeneric": "Algo falló al dar de baja la insignia. Intentá nuevamente en unos segundos.",
+        "notFound": "La insignia ya no está en el catálogo: se recargó la lista.",
+        "notFoundTitle": "La insignia ya no está en el catálogo"
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
@@ -2325,6 +2331,11 @@
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
       "editBlocked": "No se puede editar: a su regla le falta el criterio.",
+      "delete": "Dar de baja",
+      "deleteAria": "Dar de baja la insignia {{ name }}",
+      "deleteDialogTitle": "¿Dar de baja esta insignia?",
+      "deleteDialogMessage": "«{{ name }}» dejará de otorgarse a los alumnos. Las insignias que ya ganaron se conservan.",
+      "deleteConfirm": "Dar de baja",
       "description": "Descripción",
       "save": "guardar cambios",
       "saving": "guardando…",
@@ -2446,6 +2457,23 @@
     }
   },
   "auth": {
+    "passwordStrength": {
+      "label": "Fuerza de la contraseña",
+      "veryWeak": "Muy débil",
+      "weak": "Débil",
+      "fair": "Media",
+      "strong": "Fuerte",
+      "veryStrong": "Muy fuerte",
+      "predictable": {
+        "sequence": "Esta contraseña es fácil de adivinar: contiene una secuencia (como 123456 o abcdef).",
+        "repeat": "Esta contraseña es fácil de adivinar: repite el mismo carácter.",
+        "keyboard": "Esta contraseña es fácil de adivinar: sigue el orden del teclado (como qwerty).",
+        "common": "Esta contraseña es fácil de adivinar: se arma con palabras muy comunes.",
+        "personal": "Esta contraseña es fácil de adivinar: usa datos tuyos, como tu nombre o tu correo.",
+        "block": "Esta contraseña es fácil de adivinar: repite un mismo tramo.",
+        "keepAnyway": "Podés usarla igual, pero te recomendamos elegir otra."
+      }
+    },
     "help": {
       "rememberDevice": {
         "title": "Recordar este dispositivo",
@@ -4252,7 +4280,6 @@
         "pausedMany": "pausadas o vencidas",
         "noOffers": "Todavía no publicaste ofertas",
         "summaryUnavailable": "Resumen no disponible",
-        "progressAria": "Avance de la cursada",
         "build": "Armar vitrina",
         "manage": "Gestionar vitrina",
         "view": "Ver vitrina",
@@ -4692,6 +4719,7 @@
           "publishGoal": "Publicar meta",
           "saveDraft": "Guardar borrador",
           "saveChanges": "Guardar cambios",
+          "saveAndPublish": "Guardar y publicar",
           "cancel": "Cancelar",
           "validation": {
             "titleRequired": "El título es obligatorio.",
@@ -6004,6 +6032,42 @@
     },
     "alerts": {
       "thresholdsCaption": "Umbrales de alerta configurados",
+      "manual": {
+        "create": "Nueva alerta",
+        "drawerTitle": "Nueva alerta",
+        "drawerSubtitle": "Un aviso para alumnos de un curso, sin umbral de por medio.",
+        "close": "Cerrar nueva alerta",
+        "title": "Título",
+        "titleHint": "Identifica la alerta en el Backoffice. Los alumnos no lo ven: reciben solo el mensaje.",
+        "message": "Mensaje para los alumnos",
+        "messageHint": "Les llega en la campana como «Aviso de tu docente».",
+        "course": "Curso",
+        "recipients": "Destinatarios",
+        "allCourse": "Todo el curso",
+        "allCourseDescription": "Cada alumno inscripto en el curso.",
+        "selected": "Alumnos elegidos",
+        "selectedDescription": "Solo los que marques en la lista.",
+        "students": "Alumnos del curso",
+        "selectedCount": "Alumnos elegidos: {{ count }}",
+        "loadingStudents": "Cargando los alumnos del curso…",
+        "studentsLoadError": "No pudimos cargar los alumnos del curso. Reintentá.",
+        "retryStudents": "Reintentar",
+        "noStudents": "Este curso no tiene alumnos inscriptos.",
+        "pickCourseFirst": "Elegí un curso para ver sus alumnos.",
+        "unnamedStudent": "Alumno sin nombre",
+        "cancel": "Cancelar",
+        "send": "Enviar alerta",
+        "sending": "Enviando…",
+        "sent": "Alerta enviada: {{ count }} avisos en camino a los alumnos.",
+        "errors": {
+          "title": "Escribí un título.",
+          "message": "Escribí el mensaje para los alumnos.",
+          "course": "Elegí un curso.",
+          "students": "Elegí al menos un alumno.",
+          "send": "No se pudo enviar la alerta. Revisá los datos y probá de nuevo.",
+          "forbidden": "No podés enviar alertas a ese curso."
+        }
+      },
       "list": {
         "emptyTitle": "No hay alertas registradas",
         "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
@@ -6050,11 +6114,63 @@
     },
     "reportBuilder": {
       "rowsNoun": "filas",
-      "resultsCaption": "Resultados del reporte"
+      "resultsCaption": "Resultados del reporte",
+      "page": {
+        "titleBuilder": "Reportes dinámicos",
+        "titleExport": "Exportar reportes",
+        "loadingMetrics": "Cargando el catálogo de métricas…",
+        "metricsError": "No se pudo cargar el catálogo de métricas.",
+        "noMetricsTitle": "Sin métricas disponibles",
+        "noMetricsBody": "El backend no informó ninguna métrica para armar reportes.",
+        "templateSaved": "Plantilla guardada",
+        "saveErrorPrefix": "No se pudo guardar la plantilla:",
+        "runErrorPrefix": "No se pudo generar el reporte:",
+        "running": "Generando el reporte…"
+      },
+      "results": {
+        "label": "Resultado del reporte",
+        "emptyTitle": "Sin resultados",
+        "emptyBody": "No hay datos para el período y los filtros elegidos."
+      },
+      "form": {
+        "label": "Definición del reporte",
+        "template": "Plantilla guardada",
+        "templatePromptNone": "Sin plantillas guardadas",
+        "templatePrompt": "Elegí una para cargarla",
+        "templatesError": "No se pudieron cargar tus plantillas.",
+        "course": "Curso",
+        "from": "Desde",
+        "to": "Hasta",
+        "metricsLegend": "Métricas (columnas del reporte)",
+        "unavailableMetrics": "No disponibles todavía",
+        "groupByLegend": "Agrupar por",
+        "riskLegend": "Filtrar por nivel de riesgo",
+        "riskHint": "Sin selección se incluyen todos los niveles.",
+        "errorsTitle": "Revisá la definición del reporte",
+        "summary": "Resumen:",
+        "saveAsTemplate": "Guardar como plantilla",
+        "run": "Generar reporte",
+        "running": "Generando…",
+        "saveTemplateTitle": "Guardar como plantilla",
+        "saveTemplateSubtitle": "Guarda la definición actual para volver a generarla en un clic",
+        "templateName": "Nombre de la plantilla",
+        "templateNamePlaceholder": "Ej.: Aprobación semanal del curso",
+        "favorite": "Marcar como favorita",
+        "saveTemplate": "Guardar plantilla"
+      }
     },
     "parameterEditor": {
       "removeAria": "Eliminar {{ name }}",
-      "newOption": "la opción nueva"
+      "newOption": "la opción nueva",
+      "frequencyLabel": "Frecuencia de actualización",
+      "levelCurveHint": "La curva debe tener exactamente {{ count }} niveles.",
+      "newOptionNameLabel": "Nombre de la opción nueva",
+      "newOptionNamePlaceholder": "Nombre, ej. Muy fácil",
+      "optionValue": "Valor de {{ name }}",
+      "addOption": "Agregar opción",
+      "newNumericValueLabel": "Nuevo valor numérico",
+      "newNumericValuePlaceholder": "Ingresá el nuevo valor numérico",
+      "newTextValueLabel": "Nuevo valor de texto"
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
@@ -6872,7 +6988,26 @@
         "export": "Exportar",
         "edit": {
           "title": "Modificar parámetro",
-          "close": "Cerrar edición"
+          "close": "Cerrar edición",
+          "requestErrorTitle": "No se pudo modificar el parámetro",
+          "notRetroactiveTitle": "Este cambio no es retroactivo",
+          "notRetroactiveBody": "La modificación entrará en vigencia a partir de su guardado y no afectará registros históricos.",
+          "currentValue": "Valor vigente actual (v{{ version }})",
+          "newValue": "Nuevo valor a aplicar",
+          "reasonLabel": "Motivo del cambio",
+          "reasonPlaceholder": "Explicá por qué se modifica este parámetro",
+          "lowXp": {
+            "title": "XP menor que otras dificultades",
+            "confirm": "Confirmar y guardar",
+            "cancel": "Revisar el valor",
+            "question": "Una dificultad nueva suele otorgar más XP que las existentes. ¿Confirmás que el valor es correcto?"
+          },
+          "discard": {
+            "title": "Hay cambios sin guardar",
+            "confirm": "Salir sin guardar",
+            "cancel": "Seguir editando"
+          },
+          "submit": "Guardar cambio"
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -7210,6 +7345,11 @@
           "entity": "Entidad / Tema",
           "allEntities": "Todos los temas"
         }
+      },
+      "notifications": {
+        "region": "Notificaciones administrativas",
+        "dismiss": "Descartar",
+        "dismissNamed": "Descartar {{ title }}"
       }
     },
     "llm": {
@@ -7567,6 +7707,7 @@
         "emptyDescription": "Todavía no se registró ninguna corrida de calibración.",
         "emptyTable": "Sin corridas.",
         "showDetail": "Ver detalle",
+        "showDetailOf": "Ver detalle de la corrida del {{ date }}",
         "detailTitle": "Detalle de la corrida",
         "dimensionsTitle": "Errores por dimensión",
         "noDimensions": "La corrida no tiene errores por dimensión.",
@@ -7579,7 +7720,8 @@
           "dimension": "Dimensión",
           "error": "Error",
           "field": "Campo",
-          "value": "Valor"
+          "value": "Valor",
+          "actions": "Acciones"
         },
         "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
         "help": {
@@ -7603,7 +7745,41 @@
         "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "emptyDimensions": "Sin errores por dimensión.",
         "otherFieldsTitle": "Otros campos",
-        "emptyOtherFields": "Sin otros campos."
+        "emptyOtherFields": "Sin otros campos.",
+        "verdicts": {
+          "approved": "Aprobado",
+          "disapproved": "Desaprobado",
+          "error": "Con error",
+          "inProgress": "En proceso",
+          "queued": "En cola",
+          "cancelled": "Cancelada"
+        }
+      },
+      "verdict": {
+        "title": "Calibración del evaluador activo",
+        "exceedsLimit": "supera el límite",
+        "outOfToleranceTitle": "Evaluador fuera de tolerancia.",
+        "outOfToleranceBody": "El modelo sigue activo: elegí un modelo de reserva y conmutalo desde la lista.",
+        "crossedLimit": "{{ label }}: {{ value }} ({{ limit }}).",
+        "reviewReserves": "Ver modelos de reserva",
+        "labels": {
+          "WITHIN_TOLERANCE": "Dentro de tolerancia",
+          "OUT_OF_TOLERANCE": "Fuera de tolerancia",
+          "IN_PROGRESS": "Calibrando",
+          "NOT_CALIBRATED": "Sin calibrar"
+        },
+        "summaries": {
+          "WITHIN_TOLERANCE": "La última calibración del evaluador activo cumple PAR-14.",
+          "OUT_OF_TOLERANCE": "La última calibración del evaluador activo no cumple PAR-14. El modelo sigue activo hasta que lo cambies.",
+          "IN_PROGRESS": "Hay una calibración en curso; el veredicto aparece cuando termine.",
+          "NOT_CALIBRATED": "El evaluador activo todavía no tiene una calibración terminada."
+        },
+        "measures": {
+          "averageError": "Error promedio",
+          "worstCase": "Peor caso",
+          "points": "{{ value }} puntos",
+          "maxLimit": "máximo {{ value }}"
+        }
       }
     },
     "courseParameters": {
@@ -7748,6 +7924,41 @@
         "cancel": "Cancelar",
         "confirmSend": "Confirmar y enviar",
         "sending": "Enviando..."
+      },
+      "page": {
+        "title": "Panel docente",
+        "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
+        "freshnessUnknown": "Frescura no informada",
+        "pickCourseTitle": "Elegí un curso",
+        "pickCourseBody": "Elegí un curso de la lista para ver el panel de sus alumnos.",
+        "refreshFailedTitle": "No se pudo actualizar el panel",
+        "refreshFailedBody": "Se muestran los últimos datos.",
+        "namesWarningTitle": "Alumnos sin nombre",
+        "namesWarningBody": "No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su identificador.",
+        "noStudentsTitle": "Sin alumnos con datos",
+        "noStudentsBody": "Todavía no hay alumnos con actividad registrada en este curso.",
+        "orderNote": "Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva más tiempo sin actividad.",
+        "searchLabel": "Buscar alumno",
+        "searchPlaceholder": "Nombre o apellido",
+        "filterRisk": "Riesgo",
+        "filterTrend": "Evolución",
+        "searchTooShort": "Escribí al menos 2 letras para buscar.",
+        "noMatchTitle": "Ningún alumno coincide con la búsqueda",
+        "noMatchPending": "Todavía se están cargando los nombres de los alumnos.",
+        "noMatchHint": "Probá con otro nombre o ajustá los filtros.",
+        "noFilterMatchTitle": "Ningún alumno con esos filtros",
+        "noFilterMatchBody": "Elegí otras opciones o volvé a ver a todos los alumnos.",
+        "compare": "Comparar alumnos"
+      },
+      "courseForm": {
+        "course": "Curso"
+      },
+      "summary": {
+        "label": "Resumen del curso",
+        "students": "Alumnos",
+        "approvalRate": "Tasa de aprobación",
+        "worsened": "Empeoraron",
+        "improved": "Mejoraron"
       }
     },
     "rubricTemplates": {
@@ -9128,10 +9339,6 @@
     "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
     "recentCourses": {
       "title": "Mis cursos activos",
-      "prev": "Cursos anteriores",
-      "next": "Cursos siguientes",
-      "scrollLeft": "Desplazar a la izquierda",
-      "scrollRight": "Desplazar a la derecha",
       "emptyTitle": "Sin cursos activos",
       "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
       "continue": "Continuar cursada"
@@ -9825,9 +10032,7 @@
       "classroom": "Aula: {{ value }}",
       "studentStatsAria": "Tus estadísticas en esta asignatura",
       "inventoryTitle": "Mochila e inventario del curso",
-      "inventoryLink": "Ver inventario y equipamiento del curso",
       "myBadges": "Mis insignias",
-      "myBadgesTitle": "Ver insignias obtenidas",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
@@ -9987,8 +10192,8 @@
       "title": "Configuración del curso",
       "tabsAria": "Secciones de configuración de la cohorte",
       "tabs": {
-        "configuration": "Configuración",
-        "parameters": "Parámetros"
+        "settings": "Ajustes",
+        "parameters": "Parámetros del curso"
       },
       "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
@@ -10075,27 +10280,39 @@
       "aiKeysLink": "Claves y modelos de IA del curso",
       "saveBar": {
         "aria": "Guardar la configuración",
-        "unsaved": "Tenés cambios sin guardar",
+        "none": "Sin cambios",
+        "countOne": "Tenés 1 cambio sin guardar",
+        "countMany": "Tenés {{ count }} cambios sin guardar",
         "saved": "Cambios guardados"
       },
       "sections": {
         "general": {
           "title": "Información general",
-          "tags": "{{ count }} etiquetas"
+          "tags": "{{ count }} etiquetas",
+          "visibleFor": "Visible para: {{ audience }}",
+          "audience": {
+            "PRIVATE": "profesores",
+            "PUBLIC": "profesores y alumnos"
+          }
         },
         "appearance": {
           "title": "Apariencia",
-          "custom": "Personalizado"
+          "custom": "Personalizado",
+          "color": "Color: {{ value }}",
+          "colorNone": "Color: sin personalizar"
         },
         "schedule": {
-          "title": "Cursada y horarios"
+          "title": "Cursada y horarios",
+          "modality": "Modalidad: {{ value }}",
+          "dates": "Fechas: {{ value }}",
+          "time": "Horario: {{ value }}"
         },
         "enrollment": {
           "title": "Inscripción e invitaciones",
-          "open": "Abierta",
-          "closed": "Cerrada",
-          "opensOn": "Abre el {{ date }}",
-          "maxSummary": "Cupo {{ max }}",
+          "open": "Inscripción: abierta",
+          "closed": "Inscripción: cerrada",
+          "opensOn": "Inscripción: abre el {{ date }}",
+          "maxSummary": "Cupo: {{ max }}",
           "linkTtlHint": "Entre {{ min }} y {{ max }} horas. Si no lo cambiás, vale {{ default }} horas."
         },
         "integrations": {
@@ -10105,17 +10322,29 @@
           "many": "{{ count }} servicios conectados"
         },
         "ai": {
-          "title": "Inteligencia artificial"
+          "title": "Inteligencia artificial",
+          "on": "IA: habilitada",
+          "off": "IA: deshabilitada"
         },
         "advanced": {
           "title": "Configuración avanzada",
-          "summary": "Alerta de inscripción a los {{ days }} días",
+          "summary": "Alerta de inscripción: a los {{ days }} días",
           "alertDaysHint": "Días sin completar la inscripción antes de avisarte. Entre {{ min }} y {{ max }}; si no lo cambiás, vale {{ default }}."
         },
         "danger": {
           "title": "Zona de peligro",
           "summary": "Archivar o dar de baja el curso"
+        },
+        "state": {
+          "modified": "Modificado",
+          "invalid": "Con errores"
         }
+      },
+      "leave": {
+        "title": "Cambios sin guardar",
+        "message": "Tenés cambios sin guardar en la configuración. Si salís ahora, se pierden.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
       }
     },
     "settingsForm": {
@@ -14327,6 +14556,15 @@
     "download": "Descargar material",
     "downloadNamed": "Descargar material: {{ title }}"
   },
+  "missingRule": {
+    "requires": "Requiere:",
+    "done": "cumplido",
+    "pending": "pendiente",
+    "groupDone": "grupo cumplido",
+    "missing": "Te falta: {{ rule }}",
+    "missingXp": "Te faltan {{ xp }} XP",
+    "anotherNode": "otro nodo"
+  },
   "unitNodeList": {
     "here": "Estás acá",
     "listNamed": "Nodos de {{ name }}",
@@ -14895,6 +15133,10 @@
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "xp": "Para entrar te faltan {{ xp }} XP",
+      "oneXp": "Para entrar completá la unidad {{ name }} y sumá {{ xp }} XP más",
+      "allXp": "Para entrar completá las unidades {{ names }} y sumá {{ xp }} XP más",
+      "anyXp": "Para entrar completá alguna de estas unidades ({{ names }}) y sumá {{ xp }} XP más",
       "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
     },
     "resetZoom": "100%",
@@ -16640,6 +16882,23 @@
         "step1": "La clase de prueba es una clase JUnit de los tests privados de la plantilla del desafío.",
         "step2": "Con \"Métodos específicos de una clase\" elegís qué métodos @Test cuentan para esta prueba; con \"Clase completa\" se corren todos los de la clase.",
         "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
+      },
+      "limits": {
+        "title": "Límites de ejecución",
+        "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
+        "step2": "Podés elegir hasta el tope que permite el perfil."
+      },
+      "dryRun": {
+        "title": "Probar con la solución modelo",
+        "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
+        "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
+        "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
+      },
+      "target": {
+        "title": "Destino de ejecución",
+        "step1": "Es el CI donde se corren las pruebas de este desafío: Jenkins o GitHub Actions.",
+        "step2": "Si no elegís uno, se usa el destino por defecto.",
+        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo."
       }
     },
     "timeout": "Límite de tiempo",
@@ -16678,6 +16937,79 @@
       "validationInvalidOne": "El Sandbox encontró 1 error en la configuración.",
       "counts": "Pruebas: {{ n }} · Métodos: {{ m }} de 500",
       "validateNeeds100": "Las pruebas deben sumar exactamente 100 puntos para poder validar."
+    },
+    "dryRun": {
+      "sectionTitle": "3. Probar y publicar",
+      "start": "Probar con la solución modelo",
+      "starting": "Probando…",
+      "disabled": {
+        "noProfile": "Elegí un perfil de ejecución para probar.",
+        "yamlInvalid": "Corregí el archivo grading.yml para probar.",
+        "noCards": "Agregá al menos una prueba para probar.",
+        "cardErrors": "Corregí los errores de las pruebas para probar.",
+        "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
+        "noTarget": "Falta la solución modelo del desafío."
+      },
+      "status": {
+        "submitting": "Enviando la prueba…",
+        "queued": "En cola",
+        "running": "Corriendo",
+        "completed": "{{ earned }} de {{ max }} puntos",
+        "completedNoScore": "La prueba terminó sin puntaje",
+        "compilationFailed": "La solución modelo no compila",
+        "timeout": "La solución modelo superó el tiempo máximo",
+        "memoryLimit": "La solución modelo superó la memoria máxima",
+        "internalError": "No se pudo ejecutar la prueba por un problema de la plataforma, no de tu configuración. Probá de nuevo."
+      },
+      "stale": "Este resultado es de una configuración anterior. Probá de nuevo para actualizarlo.",
+      "timedOut": {
+        "title": "La prueba sigue en curso",
+        "description": "Todavía no terminó. Podés seguir esperando el resultado.",
+        "resume": "Seguir esperando"
+      },
+      "error": {
+        "validation": "El Sandbox no aceptó la configuración",
+        "validationBody": {
+          "gradingConfig": "Revisá el archivo grading.yml y volvé a probar.",
+          "target": "Revisá la solución modelo del desafío y volvé a probar.",
+          "generic": "Revisá la configuración y volvé a probar."
+        },
+        "permission": "No tenés permiso para probar la corrección",
+        "rateLimited": "Hiciste demasiadas pruebas seguidas",
+        "rateLimitedBody": "Esperá un momento y volvé a intentar.",
+        "rateLimitedWait": "Podés volver a probar en {{ seconds }} s.",
+        "unavailable": "No pudimos enviar la prueba. Probá de nuevo.",
+        "poll": "No pudimos consultar el estado",
+        "pollBody": "La prueba puede seguir corriendo. Reintentá para ver el resultado.",
+        "pollRetry": "Reintentar"
+      },
+      "suitesTitle": "Resultado por prueba",
+      "suite": {
+        "points": "{{ earned }} de {{ max }} pts",
+        "tests": "{{ passed }} de {{ total }} tests",
+        "noTests": "Sin tests para mostrar",
+        "status": {
+          "COMPLETED": "Completada",
+          "TIMEOUT": "Tiempo agotado",
+          "OOM": "Sin memoria",
+          "ERROR": "Con error"
+        }
+      },
+      "test": {
+        "PASSED": "Pasó",
+        "FAILED": "Falló",
+        "ERROR": "Con error",
+        "SKIPPED": "Omitido"
+      },
+      "publish": {
+        "action": "Publicar corrección",
+        "publishing": "Publicando…",
+        "published": "Corrección publicada",
+        "blocked": "Para publicar, la prueba con la solución modelo tiene que dar 100/100 con la configuración actual.",
+        "successTitle": "La corrección quedó publicada",
+        "failedTitle": "No se pudo publicar la corrección",
+        "failedBody": "Los cambios siguen como borrador. Probá de nuevo en unos instantes."
+      }
     },
     "testTree": {
       "classLabel": "Clase de prueba",
@@ -16757,6 +17089,38 @@
       "cardErrors": "Hay errores en las pruebas configuradas.",
       "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
+    },
+    "yamlPanel": {
+      "open": "Ver YAML y cambios",
+      "title": "YAML y cambios",
+      "subtitle": "Mirá el YAML que se guardaría y qué cambia respecto de la versión guardada.",
+      "compiledTitle": "YAML de esta versión",
+      "diffTitle": "Cambios respecto de lo guardado",
+      "diffLoading": "Cargando el comparador de cambios...",
+      "noChanges": "No hay cambios respecto de la versión guardada.",
+      "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
+      "neverPublishedTitle": "Todavía no hay una versión guardada",
+      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
+    },
+    "limitsEdit": {
+      "title": "Perfil y límites",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "dirty": "Tenés cambios sin guardar",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
+      "discard": "Descartar",
+      "keepEditing": "Seguir editando"
+    },
+    "target": {
+      "label": "Destino de ejecución",
+      "summaryDefault": "Por defecto: {{ name }}",
+      "kind": {
+        "JENKINS": "Jenkins",
+        "GITHUB_ACTIONS": "GitHub Actions"
+      },
+      "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
+      "saveFailed": "No se pudo guardar el destino. Probá de nuevo."
     }
   },
   "studentAttempts": {
@@ -16887,6 +17251,94 @@
     }
   },
   "community": {
+    "moderators": {
+      "status": {
+        "active": "Activo",
+        "revoked": "Revocado",
+        "expired": "Vencido"
+      },
+      "table": {
+        "caption": "Historial de moderadores de la cohorte",
+        "student": "Estudiante",
+        "assignedBy": "Asignado por",
+        "assignedAt": "Asignado el",
+        "expiresAt": "Vence el",
+        "status": "Estado",
+        "reason": "Motivo",
+        "actions": "Acciones",
+        "actionsFor": "Acciones para {{ name }}",
+        "revoke": "Revocar",
+        "unknownStudent": "Estudiante sin nombre disponible",
+        "noExpiry": "Sin vencimiento",
+        "revocationReasonLabel": "Motivo de la revocación:",
+        "revokedByLabel": "Revocado por",
+        "loading": "Cargando historial de moderadores",
+        "emptyTitle": "Todavía no hay moderadores",
+        "emptyDescription": "Cuando asignes a un estudiante como moderador, va a aparecer acá con su historial.",
+        "noun": "asignaciones"
+      },
+      "assign": {
+        "title": "Asignar moderador",
+        "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
+        "closeLabel": "Cerrar el panel de asignar moderador",
+        "requiredText": "Completá los campos marcados como obligatorios.",
+        "studentLabel": "Estudiante (obligatorio)",
+        "studentHint": "Solo aparecen los estudiantes que todavía no son moderadores activos.",
+        "studentPlaceholder": "Elegí un estudiante",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
+        "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
+        "expiresAtLabel": "Vence el (opcional)",
+        "expiresAtHint": "Dejalo vacío si no tiene fecha de fin. Tiene que ser a futuro.",
+        "submit": "Asignar moderador",
+        "submitting": "Asignando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "studentRequired": "Elegí un estudiante.",
+          "reasonTooLong": "El motivo puede tener como máximo 1000 caracteres.",
+          "expiresAtPast": "El vencimiento tiene que ser una fecha y hora futuras."
+        }
+      },
+      "revoke": {
+        "title": "Revocar a {{ name }}",
+        "message": "Va a dejar de ser moderador de esta cohorte. Esta acción queda registrada en el historial.",
+        "unknownStudent": "este estudiante",
+        "requiredText": "El motivo es obligatorio.",
+        "reasonLabel": "Motivo de la revocación (obligatorio)",
+        "reasonHint": "Queda guardado en el historial de moderadores.",
+        "reasonPlaceholder": "Por ejemplo: no cumplió con las normas de convivencia",
+        "confirm": "Revocar",
+        "confirming": "Revocando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "reasonRequired": "Escribí el motivo de la revocación."
+        }
+      },
+      "page": {
+        "title": "Moderadores",
+        "subtitle": "Asigná estudiantes como moderadores de la cohorte y revisá el historial de designaciones.",
+        "assignButton": "Asignar moderador",
+        "loading": "Cargando los moderadores de la cohorte",
+        "loadError": {
+          "title": "No pudimos cargar los moderadores",
+          "description": "No pudimos cargar los moderadores. Probá de nuevo en unos instantes."
+        },
+        "retry": "Reintentar",
+        "denied": {
+          "title": "No tenés permisos para gestionar moderadores",
+          "description": "Solo el equipo docente de la cohorte puede asignar y revocar moderadores."
+        },
+        "permissionsError": {
+          "title": "No pudimos cargar tus permisos en esta cohorte",
+          "description": "Sin tus permisos no podemos saber si podés gestionar moderadores. Reintentá en unos segundos."
+        },
+        "toast": {
+          "assigned": "Moderador asignado.",
+          "revoked": "Designación revocada."
+        },
+        "entryLink": "Gestionar moderadores"
+      }
+    },
     "markdown": {
       "opensInNewTab": "(se abre en una pestaña nueva)"
     },
@@ -16924,6 +17376,22 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
+        "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
+      },
+      "answers": {
+        "title": "Respuestas de la comunidad",
+        "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
+        "step2": "El autor de la pregunta o un docente pueden marcar la respuesta que resuelve la duda."
+      },
+      "yourAnswer": {
+        "title": "Cómo responder",
+        "step1": "Escribí tu respuesta de forma clara y respetuosa.",
+        "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
       }
     },
     "moderation": {
@@ -17051,8 +17519,9 @@
       "subtitleAuthorOnly": "De {{ author }}",
       "subtitleReporterOnly": "Reportado por {{ reporter }}",
       "body": {
-        "restore": "El contenido vuelve a ser visible para toda la cohorte.",
-        "dismiss": "El contenido queda visible y el reporte se cierra como desestimado."
+        "hide": "El contenido se oculta para la cohorte y todos los reportes pendientes sobre él se resuelven con esta razón.",
+        "restore": "El contenido vuelve a ser visible para toda la cohorte. Los reportes pendientes sobre él se desestiman con esta razón.",
+        "dismiss": "El contenido queda visible y se desestiman todos los reportes pendientes sobre él."
       },
       "reasonLabel": "Razón de la decisión",
       "reasonHint": "Queda registrada en el historial y la ve el autor.",
@@ -17143,13 +17612,215 @@
       },
       "field": {
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
         "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
         "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
         "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
         "page": "La página pedida no existe. Volvé a la primera página.",
-        "search": "La búsqueda no es válida. Probá con otras palabras."
+        "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "student": "Solo se puede asignar a estudiantes de esta cohorte. Elegí a otra persona de la lista.",
+        "expiresAt": "El vencimiento tiene que ser una fecha futura. Elegí otra fecha u hora.",
+        "revocationReason": "Escribí el motivo de la revocación para poder continuar."
+      },
+      "assign": {
+        "offline": "No pudimos asignar al moderador: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de asignar al moderador. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para asignar moderadores en esta cohorte. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "No encontramos a ese estudiante en esta cohorte. Actualizá la página y elegí a otra persona.",
+        "conflict": "Ese estudiante ya es moderador activo. Si querés cambiarlo, revocá primero su designación actual.",
+        "readOnly": "La comunidad está archivada: no se pueden asignar moderadores.",
+        "invalid": "No pudimos asignar al moderador con esos datos. Revisá el estudiante, el motivo y el vencimiento, y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a asignar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y no se asignó a nadie. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y no se asignó a nadie. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede asignar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió asignar al moderador. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "revoke": {
+        "offline": "No pudimos revocar la designación: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de revocar la designación. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para revocar moderadores en esta cohorte. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "Esa designación ya no está activa, así que no hay nada para revocar. Cerrá este aviso y actualizá la página.",
+        "conflict": "Otra persona ya cambió esta designación. Actualizá la página para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden revocar moderadores.",
+        "invalid": "No pudimos revocar la designación con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a revocar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y la designación sigue activa. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y la designación sigue activa. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede revocar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió revocar la designación. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Revisá los datos del foro e intentá de nuevo.",
+        "field": {
+          "title": "Revisá el título: tiene que tener entre 1 y 150 caracteres y algún contenido.",
+          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
+          "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
+        },
+        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear ni editar foros.",
+        "forbidden": "No tenés permisos para crear o editar foros en esta cohorte.",
+        "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unknown": "No pudimos guardar el foro. Intentá de nuevo."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Título",
+            "hint": "Obligatorio. Hasta {{ max }} caracteres."
+          },
+          "description": {
+            "label": "Descripción (opcional)"
+          },
+          "displayOrder": {
+            "label": "Orden",
+            "hint": "Se muestran de menor a mayor. Si dos foros tienen el mismo número, van por orden alfabético."
+          }
+        },
+        "order": {
+          "decrease": "Bajar el número de orden: el foro pasa antes",
+          "increase": "Subir el número de orden: el foro pasa después"
+        },
+        "preview": {
+          "title": "Así se verá el selector",
+          "position": "Posición {{ position }} de {{ total }}",
+          "thisForum": "Este foro",
+          "archived": "Archivado",
+          "untitled": "Sin título",
+          "moreBefore": "… {{ count }} más antes",
+          "moreAfter": "… {{ count }} más después"
+        },
+        "summary": {
+          "title": "Revisá estos campos para poder guardar"
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "create": "Crear foro",
+          "creating": "Creando…",
+          "save": "Guardar cambios",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "title": {
+            "required": "Ingresá un título para el foro.",
+            "tooLong": "El título puede tener hasta {{ max }} caracteres. Acortalo para continuar.",
+            "invalidCharacter": "El título tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "description": {
+            "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
+            "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "displayOrder": {
+            "invalid": "Ingresá un número entero, 0 o mayor. Si lo dejás vacío se usa 0."
+          }
+        }
+      },
+      "selector": {
+        "archivedTab": "{{ title }} (archivado)"
+      },
+      "actions": {
+        "create": "Nuevo foro",
+        "menuLabel": "Acciones del foro {{ title }}",
+        "edit": "Editar",
+        "archive": "Archivar",
+        "restore": "Restaurar",
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+      },
+      "sectionLabel": "Foros de la comunidad",
+      "archivedBadge": "Archivado",
+      "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
+      "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
+      "toast": {
+        "created": "Foro «{{ title }}» creado.",
+        "updated": "Foro «{{ title }}» actualizado.",
+        "archived": "Foro «{{ title }}» archivado.",
+        "restored": "Foro «{{ title }}» restaurado."
+      },
+      "drawer": {
+        "createTitle": "Nuevo foro",
+        "createSubtitle": "Los foros agrupan las preguntas de la cohorte.",
+        "editTitle": "Editar foro",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en el selector.",
+        "close": "Cerrar sin guardar"
+      },
+      "archiveConfirm": {
+        "title": "¿Archivar este foro?",
+        "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
+        "confirm": "Archivar",
+        "cancel": "Cancelar"
+      }
+    },
+    "thread": {
+      "back": "Volver a la comunidad",
+      "answersCount": "Respuestas ({{ count }})",
+      "answersTitle": "Respuestas",
+      "yourAnswerTitle": "Tu respuesta",
+      "answerPlaceholder": "Escribe tu respuesta aquí...",
+      "submitAnswer": "Publicar respuesta",
+      "submitting": "Publicando...",
+      "answerRequired": "La respuesta no puede estar vacía",
+      "noAnswers": "Todavía no hay respuestas. ¡Sé el primero en responder!",
+      "acceptedBadge": "Respuesta aceptada",
+      "teacherValidatedBadge": "Validada por el docente",
+      "acceptAsSolution": "Aceptar respuesta",
+      "unacceptSolution": "Quitar aceptación",
+      "lockedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
+      "deletedPost": "Esta publicación fue eliminada.",
+      "deletedAnswer": "Esta respuesta fue eliminada.",
+      "status": {
+        "OPEN": "Abierta",
+        "ANSWERED": "Respondida",
+        "SOLVED": "Resuelta",
+        "LOCKED": "Cerrada",
+        "DUPLICATE": "Duplicada"
+      },
+      "badgeFeatured": "Destacada",
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "download": "Descargar",
+        "downloadAria": "Descargar {{ filename }}",
+        "delete": "Eliminar",
+        "deleteAria": "Eliminar archivo adjunto {{ filename }}",
+        "deleteConfirmTitle": "Eliminar archivo adjunto",
+        "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.",
+        "deleteConfirm": "Eliminar",
+        "deleteCancel": "Cancelar",
+        "deleteSuccess": "Archivo adjunto eliminado correctamente.",
+        "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde."
+      },
+      "errors": {
+        "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
+        "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
+        "locked": "Esta publicación está cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "accessDenied": "No tenés permisos para realizar esta acción.",
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+      },
+      "report": "Reportar",
+      "reportSent": "Reporte enviado para moderación.",
+      "loadMore": "Cargar más respuestas",
+      "loadingMore": "Cargando más respuestas...",
+      "tagsAria": "Etiquetas de la publicación"
+    },
+    "votes": {
+      "upvote": "Votar a favor",
+      "downvote": "Votar en contra",
+      "cancelUpvote": "Quitar voto a favor",
+      "cancelDownvote": "Quitar voto en contra",
+      "score": "Puntuación de la publicación: {{ score }}",
+      "errors": {
+        "selfVote": "No podés votar tu propio contenido.",
+        "locked": "Esta publicación está cerrada y no acepta votos.",
+        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde.",
+        "conflict": "Esta publicación se encuentra cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "forbidden": "No tenés permiso para votar en esta cohorte."
       }
     }
   },

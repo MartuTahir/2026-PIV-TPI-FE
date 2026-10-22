@@ -227,6 +227,14 @@ export interface BackendRulesResponse {
 /** Node status as the backend names it (only these three; no `failed` — see `NodeStatus`, FE model). */
 export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
 
+/** What is left of a combined rule (`MissingRule` of the backend, T-59.5); element ids are nodes or units. */
+export interface BackendMissingRule {
+  op: PrerequisiteMode;
+  missingXp: number;
+  missingElements: string[];
+  missingGroups: BackendMissingRule[];
+}
+
 /** One node's status within `BackendStudentProgress.nodes`. */
 export interface BackendNodeProgressView {
   nodeId: string;
@@ -243,6 +251,10 @@ export interface BackendNodeProgressView {
   availableAt?: string | null;
   /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
   hidden?: boolean | null;
+  /** Left of the node's rule; only with `prerequisite_pending`, omitted by an older backend (T-59.5). */
+  missing?: BackendMissingRule | null;
+  /** Left of the unit's rule; only with `unit_prerequisite_pending` (T-59.5). */
+  unitMissing?: BackendMissingRule | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */

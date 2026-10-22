@@ -15,7 +15,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericEditView,
   GenericEmptyState,
+  GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -47,8 +49,25 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { TestsScope } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
+import { PublishState } from '../../data-access/publish-state';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
+import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
+
+/** Profile and limits of the form at the moment it was opened. */
+/** The CIs the Sandbox can send a grading job to. */
+const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
+
+interface LimitsSnapshot {
+  readonly target: string;
+  readonly profileId: string | null;
+  readonly timeoutSec: number | null;
+  readonly memoryMb: number | null;
+}
 
 /**
  * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
@@ -63,22 +82,27 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericEditView,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    DryRunSectionComponent,
     ExecutionLimitsFormComponent,
+    GradingYamlPanelComponent,
     OverlayFocusDirective,
     TestCardsSectionComponent,
     TPipe,
     ValidationErrorsComponent,
   ],
+  providers: [ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  readonly executionTarget = inject(ExecutionTargetStore);
   private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
@@ -89,12 +113,78 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     () => languageDefinition(this.languageCode()).javaTestSelectors,
   );
   readonly gradingYaml = input<string | null>(null);
+  /**
+   * `tests/grading.yml` as the branch already has it committed, or null when the challenge
+   * has no grading file yet. The "Ver YAML y cambios" panel compares the working copy
+   * against it; with null, the panel explains that there is nothing to compare against.
+   */
+  readonly publishedGradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Outcome of the last publish, which the authoring page owns and writes back. */
+  readonly publishState = input<PublishState>('idle');
+  /** Repository and path of the tests of the challenge; without it there is no target to pick. */
+  readonly testsScope = input<TestsScope | null>(null);
   readonly gradingYamlChange = output<string>();
+  /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
+  readonly publish = output<void>();
 
   readonly patchError = signal(false);
-  readonly drawerOpen = signal(false);
+  /** Values of the limits form when it was opened; `null` while the form is closed. */
+  private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
+  /** CI chosen in the form, saved with the rest when the teacher presses Guardar. */
+  readonly draftTarget = signal('');
+  /** The two CIs a challenge can run on; one is disabled when no active target runs on it. */
+  readonly targetOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    if (this.executionTarget.availableTargets().length === 0) {
+      return [];
+    }
+    const locked = this.executionTarget.locked();
+    return TARGET_KINDS.map(kind => ({
+      value: kind,
+      label: this.i18n.t(`autoGrading.target.kind.${kind}`),
+      disabled: locked || this.executionTarget.targetOfKind(kind) === null,
+    }));
+  });
+  /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
+  readonly targetSummary = computed(() => {
+    this.i18n.lang();
+    const effective = this.executionTarget.effectiveTarget();
+    if (effective === null) {
+      return null;
+    }
+    const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
+    return assigned
+      ? effective.name
+      : this.i18n.t('autoGrading.target.summaryDefault', { name: effective.name });
+  });
+  readonly targetLockedReason = computed(() =>
+    this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
+  );
+  readonly targetError = computed(() => {
+    switch (this.executionTarget.saveStatus()) {
+      case 'failed':
+        return this.i18n.t('autoGrading.target.saveFailed');
+      case 'locked':
+        return this.i18n.t('autoGrading.target.locked');
+      default:
+        return '';
+    }
+  });
+  readonly editingLimits = computed(() => this.limitsSnapshot() !== null);
+  /** Whether the profile or a limit differs from what it was when the form was opened. */
+  readonly limitsDirty = computed(() => {
+    const snapshot = this.limitsSnapshot();
+    return (
+      snapshot !== null &&
+      (snapshot.profileId !== this.store.selectedProfileId() ||
+        snapshot.timeoutSec !== this.store.timeoutSec() ||
+        snapshot.memoryMb !== this.store.memoryMb() ||
+        snapshot.target !== this.draftTarget())
+    );
+  });
+  readonly yamlDrawerOpen = signal(false);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
@@ -139,6 +229,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(false);
         this.store.reset();
+        this.store.setChallengeId(currentId);
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
@@ -172,11 +263,67 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       const cards = this.store.cards();
       untracked(() => this.emitCards(cards));
     });
+
+    effect(() => {
+      const scope = this.testsScope();
+      untracked(() =>
+        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
+      );
+    });
   }
 
   ngOnDestroy(): void {
     this.patchError.set(false);
     this.store.reset();
+  }
+
+  /** Opens the limits form below the summary, remembering the values Cancel puts back. */
+  openLimitsEditor(): void {
+    this.draftTarget.set(this.executionTarget.effectiveKind() ?? '');
+    this.limitsSnapshot.set({
+      target: this.draftTarget(),
+      profileId: this.store.selectedProfileId(),
+      timeoutSec: this.store.timeoutSec(),
+      memoryMb: this.store.memoryMb(),
+    });
+  }
+
+  /** Puts back the values the form had when it was opened and closes it. */
+  cancelLimitsEditing(): void {
+    const snapshot = this.limitsSnapshot();
+    if (snapshot !== null) {
+      this.restoreLimits(snapshot);
+      this.draftTarget.set(snapshot.target);
+    }
+    this.limitsSnapshot.set(null);
+  }
+
+  /** Records the CI the teacher picked in the form. */
+  onTargetChange(value: string): void {
+    this.draftTarget.set(value);
+  }
+
+  /**
+   * Closes the form. The profile and the limits were already applied to the configuration as they
+   * were made; the target is the only part saved now, and the form stays open if that fails.
+   */
+  saveLimitsEditing(): void {
+    const scope = this.testsScope();
+    const snapshot = this.limitsSnapshot();
+    if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
+      this.limitsSnapshot.set(null);
+      return;
+    }
+    const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
+    if (target === null) {
+      return;
+    }
+    // Choosing the CI of the default target goes back to the default instead of pinning it.
+    this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved => {
+      if (saved) {
+        this.limitsSnapshot.set(null);
+      }
+    });
   }
 
   onProfileChange(profileId: string): void {
@@ -210,6 +357,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.store.setMemoryMb(previous);
       }
     });
+  }
+
+  /** The profile goes first: choosing one resets the limits to what it allows. */
+  private restoreLimits(snapshot: LimitsSnapshot): void {
+    if (snapshot.profileId !== null && snapshot.profileId !== this.store.selectedProfileId()) {
+      this.onProfileChange(snapshot.profileId);
+    }
+    if (snapshot.timeoutSec !== null && snapshot.timeoutSec !== this.store.timeoutSec()) {
+      this.onTimeoutChange(snapshot.timeoutSec);
+    }
+    if (snapshot.memoryMb !== null && snapshot.memoryMb !== this.store.memoryMb()) {
+      this.onMemoryChange(snapshot.memoryMb);
+    }
   }
 
   private applyGradingYaml(yaml: string | null): void {
