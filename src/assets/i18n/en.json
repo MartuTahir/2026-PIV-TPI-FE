@@ -2487,7 +2487,8 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Economy",
+      "economy": "Wallet",
+      "wallet": "Wallet",
       "community": "Community"
     },
     "mainNav": "Main navigation",
@@ -5858,7 +5859,8 @@
         "material": "Course material",
         "quantity": "Number of questions",
         "quantityLabel": "Questions to generate",
-        "typeSplit": "Split by type (%)",
+        "typeSplit": "Split across the types the AI generates (%)",
+        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.",
         "difficultySplit": "Split by difficulty (%)",
         "optional": "Optional instructions",
         "focus": "Focus topic",
@@ -6417,6 +6419,19 @@
           "title": "Could not save",
           "body": "The file could not be saved in the browser."
         }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "Satisfaction KPIs",
+          "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
+          "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
+          "step3": "A course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
+        },
+        "starDistribution": {
+          "title": "Distribution by stars",
+          "step1": "It shows how many answers each score received, from 1 to 5 stars.",
+          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
+        }
       }
     },
     "courseCatalog": {
@@ -6651,6 +6666,30 @@
           "title": "Estimated amounts",
           "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
           "step2": "That is why they may differ from what the provider charges."
+        },
+        "monthSummary": {
+          "title": "Month summary",
+          "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
+          "step3": "Courses with AI turned off are not counted."
+        },
+        "monthMetrics": {
+          "title": "Month data",
+          "step1": "Cost of the month is the estimated AI spending and Calls, the number of times it was used.",
+          "step2": "Input tokens are what is sent to the model; output tokens, what it answers.",
+          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month."
+        },
+        "ceilingUsage": {
+          "title": "Monthly ceiling usage",
+          "step1": "The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.",
+          "step2": "Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
+          "step3": "The bar fills up to 100% at most, even if usage is higher."
+        },
+        "providersBalance": {
+          "title": "Total balance of the providers",
+          "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
+          "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         }
       },
       "state": {
@@ -7253,14 +7292,29 @@
           "retry": "Retry",
           "emptyTitle": "No history",
           "emptyBody": "No additional changes are recorded for {{ key }}.",
-          "loadError": "The parameter history could not be loaded."
+          "loadError": "The parameter history could not be loaded.",
+          "pageTitle": "History",
+          "inForce": "Current",
+          "loadedBy": "Loaded by",
+          "initialValue": "Initial value",
+          "noReason": "No reason",
+          "unchanged": "Unchanged: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Version history",
+              "step1": "Each version is a value saved for the parameter; the top one, “Current”, is the one in use today.",
+              "step2": "Each version shows when and who loaded it and the reason. When its value can be compared, it also shows what changed from the previous one.",
+              "step3": "The first version shows the “Initial value”; versions are never edited or deleted."
+            }
+          }
         },
         "catalog": {
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}"
+          "rowActionsAria": "Actions for {{ key }}",
+          "title": "Global parameters"
         },
         "create": {
           "button": "Create parameter",
@@ -7342,6 +7396,25 @@
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
             "numericMaxInvalid": "Maximum value is not a valid number."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Global parameters",
+            "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
+            "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
+            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded."
+          },
+          "validationRules": {
+            "title": "Validation constraints",
+            "step1": "They are optional limits the value must meet before it can be saved.",
+            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+          },
+          "difficultiesAndLevels": {
+            "title": "Difficulties and levels",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
+            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
           }
         }
       },
@@ -7511,9 +7584,22 @@
         "actor": {
           "system": "System"
         },
+        "help": {
+          "overview": {
+            "title": "Audit",
+            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
+            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved after that, and also the platform’s initial values.",
+            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
+          },
+          "beforeAfter": {
+            "title": "Before and after",
+            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “— (new record)”."
+          }
+        },
         "page": {
           "title": "Audit",
-          "description": "History of administrative actions.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -7548,6 +7634,7 @@
           "removedValue": "Removed: {{ value }}"
         },
         "diff": {
+          "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
           "field": "Field",
@@ -16542,6 +16629,13 @@
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
+    "loadSample": {
+      "label": "Load dev sample challenge",
+      "tooltip": "Dev only: replace the files with a prepared sample challenge",
+      "confirmTitle": "Replace the files with the sample challenge?",
+      "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
+      "confirm": "Replace files"
+    },
     "create": "Create",
     "openFiles": "Open files",
     "closeFile": "Close {{ path }}",
@@ -18327,9 +18421,32 @@
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
         "search": "The search is not valid. Try other words.",
+        "challengeId": "Please enter a valid challenge ID.",
+        "postTitle": "The title must be between 10 and 255 characters.",
+        "content": "Content cannot be empty (up to 30,000 characters).",
+        "tags": "Enter between 1 and 5 valid tags separated by commas.",
+        "postType": "The selected post type is not valid.",
+        "forumId": "Please select a target forum.",
         "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
         "expiresAt": "The expiry must be a future date. Pick another date or time.",
         "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "publish": {
+        "offline": "Could not publish: no connection to server. Check your internet connection and try again.",
+        "session": "Your session expired before publishing. Please sign in again to continue.",
+        "forbidden": "You do not have permission to publish in this cohort.",
+        "notFound": "The target forum does not exist or is no longer available.",
+        "conflict": "The selected forum is archived or the community is in read-only mode.",
+        "readOnly": "The community is archived: new posts cannot be created.",
+        "invalid": "Could not publish with provided data. Please review the highlighted fields and try again.",
+        "tooMany": "You made too many posts in a short time. Please wait a few seconds and try again.",
+        "unavailable": "The community service is currently unavailable. Please try again in a few minutes.",
+        "server": "The server encountered an error while publishing content. Please try again later.",
+        "contract": "This version of the application cannot publish to the server. Reload the page; if it persists, contact support.",
+        "resolutionNotAllowed": "You cannot publish a resolution until your attempt is closed or the challenge deadline has passed.",
+        "challengeNotFound": "The specified challenge does not exist in the catalog.",
+        "challengeNotPublished": "The specified challenge is not published yet.",
+        "unexpected": "An unexpected error prevented publishing. Reload the page and try again; if it persists, contact support."
       },
       "assign": {
         "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
@@ -18579,6 +18696,43 @@
         "readOnly": "The community is in read-only mode.",
         "forbidden": "You do not have permission to vote in this cohort."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Ask a Question",
+      "titleResolution": "Publish Challenge Resolution",
+      "subtitle": "Share your question or challenge resolution with your cohort",
+      "typeLabel": "Post type",
+      "typeQuestion": "Question",
+      "typeResolution": "Challenge Resolution",
+      "challengeLabel": "Challenge",
+      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Unique identifier of the challenge being resolved.",
+      "forumLabel": "Target forum",
+      "forumPlaceholder": "Select a forum",
+      "titleInputLabel": "Title",
+      "titleInputPlaceholder": "What is your question or the objective of your resolution?",
+      "titleHint": "Between 10 and 255 characters.",
+      "contentLabel": "Content",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
+      "tabWrite": "Write",
+      "tabPreview": "Preview",
+      "tabsAriaLabel": "Content editor",
+      "previewEmpty": "No content to preview.",
+      "challengeSelectLabel": "Select challenge",
+      "challengeSelectPlaceholder": "Choose the corresponding challenge",
+      "challengeManualToggle": "Enter ID manually",
+      "challengeListToggle": "Choose from my challenges",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "java, spring, algorithms",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "submitQuestion": "Publish question",
+      "submitResolution": "Publish resolution",
+      "submitting": "Publishing...",
+      "cancel": "Cancel",
+      "validationSummary": "Please check the errors before submitting:",
+      "successToastTitle": "Post published",
+      "successQuestionBody": "Your question was successfully published.",
+      "successResolutionBody": "Your resolution was successfully published."
     }
   },
   "homeSummary": {
