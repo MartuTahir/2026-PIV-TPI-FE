@@ -48,6 +48,15 @@ Everything is pushed. The head is `7a59f125`.
 - **`GENERATOR_ENABLED` stays `false`** (it was turned off in HU74 until it works in production).
   Turning it on is a team decision tied to the deployment of llm-service 4.0.0 (§3).
 
+- **HTTP errors behind `authInterceptor` (found in the real walkthrough of §2.2):** the global
+  `authInterceptor` turns every `problem+json` answer (llm-service and the bank send them) into an
+  `ApiError`, and the generator only read `HttpErrorResponse`. Every error of a call (a 400 with its
+  violations, a 409 `ai_disabled`, a 422, a 429 with its wait, a 503) showed "Algo salió mal", a
+  rejected retry did not get a new idempotency key, the draft conflicts lost their message and the
+  bank rejections of the import lost their reason. `httpFailureOf` (`question-generator.rules.ts`)
+  reads both shapes and every handler of the feature uses it. A regeneration answered with 409
+  `ai_disabled` says that the course does not use AI instead of "the draft changed".
+
 ### 1.3 Type mapping, generator to bank (tasks 10908 and 10909)
 
 Decision (2026-10-20): the generator writes 4 of the 15 bank types and uses the bank names, so
@@ -121,6 +130,29 @@ restored afterwards. Checklist of `docs/skills/accessibility/SKILL.md` §3:
 | 200% zoom / 320px         | Passes after the fix of §1.2 (the draft review was cut off at 320px before it)                                                                                                                                                                            |
 | `prefers-reduced-motion`  | The pages of the generator add no animation of their own                                                                                                                                                                                                  |
 | Lighthouse / axe          | axe, as above                                                                                                                                                                                                                                             |
+
+### 2.2 Real walkthrough (2026-10-22)
+
+Against the real services, with `GENERATOR_ENABLED` turned on only in the working tree:
+
+- **llm-service `develop`** (`204c0158d`) with `scripts/up.sh local generador-demo debug`: the fake
+  provider, `LLM_GENERATOR_JOBS_ENABLED=true`, the `fake-generator` model assigned to `generator`
+  from the demo page (`http://localhost:8092`) and the demo cohort forced as AI-enabled with
+  `LLM_DEMO_FORCE_AI_COHORTS` (as the deployed server does). Without that variable every request
+  answers 409 `ai_disabled`, because llm-service reads `ai_enabled` from the courses service.
+- **Theoretical challenges `develop`** (`c23c98eb`), `dev` profile on H2.
+- **Courses service:** a local mock of the professor's cohorts, the membership and the service
+  token. The llm-service courses mock only knows professor `11111111-1111-1111-1111-111111111111`,
+  so the local proxy sent that user to `/api/llm` instead of the one in `proxy.conf.json`.
+
+Result: a request of 4 questions went from queued to ready in about 3 s; the draft showed the 4
+types with their source fragment; 3 approved and 1 discarded; the set approved; the import created 3
+items (3 × 201) and importing again created none (3 × 200). A request of 30 questions over 3
+short documents failed with `INSUFFICIENT_MATERIAL` and offered "Ajustar el pedido". The same
+walkthrough found the bug of §1.2 (HTTP errors behind `authInterceptor`), fixed in this branch.
+
+Production depends on the llm-service image that is deployed: the image is built only from `main`
+(still 1.0.0, with `SINGLE_WORD` and `ESSAY`) and the server compose defaults to tag `v12`.
 
 BDD scenarios walked on the mock: 1 (a request is followed until its draft is ready), 2 (3 approved,
 2 discarded, the set approved and 3 questions created in the bank, 3 POSTs) and 3 (a failed request
