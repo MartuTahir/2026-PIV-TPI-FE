@@ -126,3 +126,10 @@
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }
+
+.xp-text {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-primary);
+  white-space: nowrap;
+}

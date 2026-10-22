@@ -12,7 +12,11 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
-import { StudentCourse, professorLabel } from '../../data-access/student-courses.models';
+import {
+  StudentCourse,
+  StudentCourseStats,
+  professorLabel,
+} from '../../data-access/student-courses.models';
 import { CourseTagsComponent } from '../course-tags/course-tags.component';
 import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
@@ -66,6 +70,17 @@ export class StudentCourseCardComponent {
   readonly openRoadmap = output<string>();
 
   private readonly i18n = inject(I18nPort);
+
+  protected readonly cardStats = computed<StudentCourseStats>(() => {
+    return (
+      this.course().stats ?? {
+        lives: 5,
+        maxLives: 5,
+        coins: 0,
+        xp: 0,
+      }
+    );
+  });
 
   /** The whole card opens the chosen mode, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {

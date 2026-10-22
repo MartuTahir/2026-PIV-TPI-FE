@@ -155,7 +155,17 @@ export class StudentHomeComponent {
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
   protected readonly opensAdventure = loadOpensAdventure();
   protected readonly courseCards = computed(() =>
-    this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id) ?? null)),
+    this.cohorts().map(cohort =>
+      toStudentCourse(
+        cohort,
+        this.stats().get(cohort.id) ?? {
+          lives: 5,
+          maxLives: 5,
+          coins: 0,
+          xp: 0,
+        },
+      ),
+    ),
   );
 
   protected readonly attempts = inject(MyAttemptsService).resource(() => ({
