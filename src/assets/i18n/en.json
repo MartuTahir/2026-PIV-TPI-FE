@@ -14131,6 +14131,8 @@
     "create": "Create challenge and add {{ count }} questions to the quiz"
   },
   "avatarPanel": {
+    "saveFailedTitle": "We could not save your avatar",
+    "saveFailedDetail": "It is only saved in this browser for now. Check your connection and make another change to retry.",
     "class": {
       "Knight": "Knight",
       "Barbarian": "Barbarian",
