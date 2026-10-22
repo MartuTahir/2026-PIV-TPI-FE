@@ -7259,9 +7259,9 @@
           "help": {
             "versionHistory": {
               "title": "Version history",
-              "step1": "Each version is a value saved for the parameter; the top one, «Current», is the one in use today.",
+              "step1": "Each version is a value saved for the parameter; the top one, “Current”, is the one in use today.",
               "step2": "Each version shows when and who loaded it, the reason, and what changed from the previous one.",
-              "step3": "The first version shows the «Initial value»; versions are never edited or deleted."
+              "step3": "The first version shows the “Initial value”; versions are never edited or deleted."
             }
           }
         },
