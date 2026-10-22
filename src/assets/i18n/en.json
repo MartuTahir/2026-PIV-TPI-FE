@@ -8760,9 +8760,7 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "reachedFirst": "Tie broken by reaching it first",
-      "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives, more completed exercises and who reached that XP first, in that order.",
-      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives, more completed exercises and who reached their current XP first, in that order (the amount of XP does not count)."
+      "shared": "Shared position"
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -8954,8 +8952,7 @@
       },
       "zoneBadgePromo": "{{ count }} top performing students",
       "zoneBadgeRisk": "⚠️ {{ count }} at risk",
-      "zoneBadgeRegular": "{{ count }} students",
-      "promoSummary": "Requirements to achieve promotion standing."
+      "zoneBadgeRegular": "{{ count }} students"
     },
     "detail": {
       "title": "Ranking detail",
@@ -8970,6 +8967,7 @@
       "scoreHint": "Best grade of each challenge",
       "noScoreHint": "No challenges attempted",
       "lives": "Lives",
+      "livesOf": "{{ lives }} of {{ max }} lives",
       "closing": "Course closing",
       "badges": "Badges",
       "lostLives": "Lost lives",

@@ -10,6 +10,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericProgress,
   GenericStat,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -28,7 +29,6 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
-import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -64,10 +64,10 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericProgress,
     GenericStat,
     GenericAvatar,
     GenericTitle,
-    LivesComponent,
     StreakComponent,
     TPipe,
   ],
@@ -88,6 +88,17 @@ export class RankingDetailComponent {
    * lives are then shown alone, never against a made-up maximum.
    */
   readonly maxLives = input<number | null>(null);
+
+  /**
+   * Lives and the course maximum (PAR-12), drawn as hearts like the course card. Null while either
+   * is unknown: then the number alone, never hearts out of a made-up maximum.
+   */
+  protected readonly livesKnown = computed<{ lives: number; max: number } | null>(() => {
+    const lives = this.row().lives;
+    const max = this.maxLives();
+    if (lives === null || lives === undefined || max === null) return null;
+    return { lives, max: Math.max(max, lives) };
+  });
 
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);

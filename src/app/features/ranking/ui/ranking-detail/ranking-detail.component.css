@@ -72,6 +72,13 @@
   color: var(--text-muted);
 }
 
+/* Hearts of the kit and "3/5", as on the course card. */
+.rk-detail-hearts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .rk-detail-lives-value {
   font-size: var(--fs-h3);
   font-variant-numeric: tabular-nums;

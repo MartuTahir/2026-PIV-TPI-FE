@@ -30,6 +30,7 @@ import {
   GenericCard,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericProgress,
   GenericSearchField,
@@ -85,6 +86,7 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
+import { SokobanConfettiComponent } from '../../../challenges/practical-challenges/ui/sokoban-confetti/sokoban-confetti.component';
 import {
   RankingCoursePickerComponent,
   type PickerStateChange,
@@ -303,6 +305,9 @@ interface PodiumStep {
   others: number;
 }
 
+/** How long the confetti of the podium stays when the ranking opens. */
+const CELEBRATION_MS = 3000;
+
 const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'tone' | 'medal'>[] = [
   { tier: 'gold', tone: 'gold', medal: 'ranking.page.topThree.gold' },
   { tier: 'silver', tone: 'secondary', medal: 'ranking.page.topThree.silver' },
@@ -348,6 +353,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericCard,
     GenericDrawer,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericProgress,
     GenericSearchField,
@@ -362,6 +368,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
+    SokobanConfettiComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
     RankingDetailComponent,
@@ -1018,6 +1025,21 @@ export class RankingPageComponent {
    * 4th place. A row that has not earned anything yet (0 XP, or no grade in grade mode) is not on
    * it; a step nobody reached stays, empty. No podium at all while nobody earned anything.
    */
+  /**
+   * Confetti over the podium for a moment when a ranking with a podium opens (the burst of the
+   * Sokoban victory: decorative, no pointer events, off with reduced motion). Once per course.
+   */
+  protected readonly celebrating = signal(false);
+  private celebratedCourse: string | null = null;
+  private readonly celebrate = effect(onCleanup => {
+    const courseId = this.courseId();
+    if (!courseId || this.podium().length === 0 || this.celebratedCourse === courseId) return;
+    this.celebratedCourse = courseId;
+    this.celebrating.set(true);
+    const timer = setTimeout(() => this.celebrating.set(false), CELEBRATION_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+
   protected readonly podium = computed<PodiumStep[]>(() => {
     if (this.page() !== 0 || this.hasActiveFilters()) return [];
     const byGrade = this.currentOrder() === 'SCORE';

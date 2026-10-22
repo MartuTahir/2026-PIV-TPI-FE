@@ -8760,9 +8760,7 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
       "reachedFirst": "Desempate por llegar primero",
-      "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
-      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a su XP actual, en ese orden (la cantidad de XP no entra)."
+      "shared": "Puesto compartido"
     },
     "picker": {
       "loading": "Cargando tus cursos...",
@@ -8954,8 +8952,7 @@
       },
       "zoneBadgePromo": "{{ count }} estudiantes destacados",
       "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
-      "zoneBadgeRegular": "{{ count }} estudiantes",
-      "promoSummary": "Requisitos para acceder a la condición de promoción."
+      "zoneBadgeRegular": "{{ count }} estudiantes"
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -8970,6 +8967,7 @@
       "scoreHint": "Mejor nota de cada desafío",
       "noScoreHint": "Sin desafíos rendidos",
       "lives": "Vidas",
+      "livesOf": "{{ lives }} de {{ max }} vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
       "lostLives": "Vidas perdidas",

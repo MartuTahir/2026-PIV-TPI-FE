@@ -31,6 +31,7 @@
     <!-- Staff search by name or file number; a student sees the others anonymous (RF-RNK-03). -->
     <div
       class="ranking-toolbar"
+      [class.bare]="!staff()"
       [attr.role]="staff() ? 'search' : null"
       [attr.aria-label]="staff() ? ('ranking.page.filter.searchLabel' | t) : null"
     >
@@ -117,9 +118,9 @@
             (modeChange)="setViewMode($event)"
             [groupLabel]="'ranking.page.view.label' | t"
             [cardsLabel]="'ranking.page.view.cards' | t"
-            [cardsTitle]="'ranking.page.view.cards' | t"
+            [cardsTitle]="''"
             [listLabel]="'ranking.page.view.list' | t"
-            [listTitle]="'ranking.page.view.list' | t"
+            [listTitle]="''"
           />
         }
       </div>
@@ -219,30 +220,6 @@
         (opened)="openGroup.set($event)"
       />
     } @else {
-      <!-- Staff only: how a tie is broken. A student has the promotion
-         rules in the help of the title and their progress in their own card. -->
-      @if (staff()) {
-        <generic-card padding="md" class="promo-overview-card">
-          <div class="promo-overview-content">
-            <div class="promo-overview-header">
-              <div class="title-row">
-                <generic-title [level]="2" class="promo-overview-title">
-                  {{ 'ranking.page.promoSummary' | t }}
-                </generic-title>
-              </div>
-            </div>
-            <!-- How a tie is broken; the zones and the promotion rules are in the help hint. -->
-            <p class="promo-overview-summary">
-              @if (currentOrder() === 'SCORE') {
-                {{ 'ranking.tiebreak.legendScore' | t }}
-              } @else {
-                {{ 'ranking.tiebreak.legend' | t }}
-              }
-            </p>
-          </div>
-        </generic-card>
-      }
-
       @if (me(); as m) {
         <generic-callout
           class="me-callout"
@@ -387,6 +364,9 @@
           middle, silver and bronze on its sides. A tie shares its step, so the third step may be
           the 4th place; a step nobody reached yet stays, empty.
         -->
+          @if (celebrating()) {
+            <app-sokoban-confetti />
+          }
           @if (podium().length > 0) {
             <section class="podium-section" [attr.aria-label]="'ranking.page.topThree.title' | t">
               <h2 class="visually-hidden">{{ 'ranking.page.topThree.title' | t }}</h2>
@@ -402,16 +382,19 @@
                     >
                       <div class="podium-card-content">
                         <div class="podium-top-bar">
-                          <generic-badge [tone]="step.tone" size="sm">
-                            @if (step.position) {
-                              {{
-                                'ranking.page.topThree.place'
-                                  | t: { position: step.position, medal: (step.medal | t) }
-                              }}
-                            } @else {
-                              {{ step.medal | t }}
-                            }
-                          </generic-badge>
+                          <span class="podium-medal" [class]="step.tier">
+                            <generic-icon name="medal" [size]="22" />
+                            <generic-badge [tone]="step.tone" size="sm">
+                              @if (step.position) {
+                                {{
+                                  'ranking.page.topThree.place'
+                                    | t: { position: step.position, medal: (step.medal | t) }
+                                }}
+                              } @else {
+                                {{ step.medal | t }}
+                              }
+                            </generic-badge>
+                          </span>
                           @if (step.lead; as lead) {
                             @if (currentOrder() === 'SCORE') {
                               <div class="podium-xp-pill">
@@ -501,8 +484,6 @@
                           🌟
                         } @else if (group.standing === 'risk') {
                           ⚠️
-                        } @else {
-                          🎯
                         }
                       </span>
                       <h3 class="zone-heading">{{ group.zoneLabel | t }}</h3>

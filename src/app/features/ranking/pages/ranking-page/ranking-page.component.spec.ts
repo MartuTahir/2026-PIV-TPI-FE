@@ -327,6 +327,14 @@ describe('RankingPageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('shows the view toggle on its own, without the filter box', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+
+      expect(el.querySelector('.ranking-toolbar')?.classList.contains('bare')).toBe(true);
+      expect(el.querySelector('.ranking-toolbar generic-view-toggle')).not.toBeNull();
+    });
+
     it('offers no search, no state filter and no column sort', () => {
       const me = row(2);
       const el = student({ me, list: [anon(1), me, anon(3)] });
@@ -677,6 +685,55 @@ describe('RankingPageComponent', () => {
     expect(exportFileName(null, new Date(2026, 0, 5))).toBe('ranking-2026-01-05');
   });
 
+  it('throws confetti over the podium for three seconds when the ranking opens', () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('tpi.view.ranking.list', 'cards');
+      const el = create({
+        role: 'TEACHER',
+        rows: [row(1), row(2), row(3)],
+        cutoffs: null,
+        totalEnrolled: 3,
+      });
+      const fixture = TestBed.inject(ApplicationRef);
+
+      expect(el.querySelector('app-sokoban-confetti')).not.toBeNull();
+      expect(
+        el.querySelectorAll('.podium-card generic-icon[name="medal"], .podium-medal generic-icon'),
+      ).toHaveLength(3);
+      vi.advanceTimersByTime(3000);
+      fixture.tick();
+      expect(el.querySelector('app-sokoban-confetti')).toBeNull();
+    } finally {
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks the zones with no icon on the regular one', () => {
+    localStorage.setItem('tpi.view.ranking.list', 'cards');
+    try {
+      const rows = [
+        row(1, { zone: 'p90' }),
+        row(2),
+        row(3, { zone: 'p10', mandatoryPassedPct: 50 }),
+      ];
+      const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+      const icons = [...el.querySelectorAll('.zone-enclosure')].map(z => [
+        [...z.classList].find(c => c.startsWith('zone-') && c !== 'zone-enclosure'),
+        z.querySelector('.zone-icon')?.textContent?.trim(),
+      ]);
+
+      expect(icons).toEqual([
+        ['zone-promo', '🌟'],
+        ['zone-regular', ''],
+        ['zone-risk', '⚠️'],
+      ]);
+    } finally {
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    }
+  });
+
   it('keeps the search and the state filter for staff', () => {
     const el = create(staffOf(3));
 
@@ -782,15 +839,12 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
   });
 
-  it('explains promotion and the tiebreak order to staff too, in the promotion card', () => {
+  it('explains promotion and the tiebreak order to staff too, in the help of the title', () => {
     const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 30 });
-    const card = el.querySelector('.promo-overview-card');
 
-    expect(card?.textContent).toContain('Requisitos para acceder a la condición de promoción');
+    // No promotion card for anyone: the help next to the title has the rules and the tiebreak.
+    expect(el.querySelector('.promo-overview-card')).toBeNull();
     expect(el.querySelector('.page-header .title-row app-help-hint')).not.toBeNull();
-    expect(card?.textContent).toContain(
-      'más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero',
-    );
     // The old notes below the table repeated the help: they are gone.
     expect(el.querySelector('p.foot')).toBeNull();
   });
@@ -1230,9 +1284,9 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     // Lives come from the student's progress, out of the course's PAR-12 (5 here, not a fixed 3).
     const lives = detail?.querySelector('.rk-detail-lives');
     expect(lives?.textContent).toContain('Vidas');
-    const hearts = lives?.querySelector('app-lives');
-    expect(hearts).not.toBeNull();
-    expect(hearts?.querySelectorAll('[class*="heart"]').length ?? 5).toBeGreaterThan(0);
+    // The hearts of the kit, as on the course card, and "2/5" next to them.
+    expect(lives?.querySelector('.rk-detail-hearts generic-progress')).not.toBeNull();
+    expect(lives?.querySelector('.rk-detail-lives-value')?.textContent?.trim()).toBe('2/5');
     // The promotion conditions replace the percentile: each one says if it is met.
     expect(detail?.textContent).toContain('Condiciones de promoción');
     expect(detail?.textContent).toContain('Aprobar todos los obligatorios');
@@ -1255,7 +1309,7 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     const lives = el.querySelector('app-ranking-detail .rk-detail-lives');
     expect(lives?.querySelector('.rk-detail-lives-value')?.textContent).toContain('2');
     // No hearts out of a made-up maximum.
-    expect(lives?.querySelector('app-lives')).toBeNull();
+    expect(lives?.querySelector('.rk-detail-hearts')).toBeNull();
   });
 });
 

@@ -44,49 +44,6 @@
   margin-inline-end: var(--space-2);
 }
 
-.promo-overview-card {
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.promo-overview-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.promo-overview-header {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.promo-icon {
-  font-size: var(--fs-h2);
-  line-height: 1;
-}
-
-.promo-overview-titles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.promo-overview-title {
-  margin: 0;
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  color: var(--tpi-text);
-}
-
-.promo-overview-summary {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary);
-  line-height: 1.5;
-}
-
 .me-callout ::ng-deep generic-status-icon {
   display: none;
 }
@@ -141,6 +98,13 @@
 .zones-off {
   margin: 0;
   color: var(--tpi-text-secondary);
+}
+
+/* A student only picks the view: no box around a lone toggle, it sits at the right. */
+.ranking-toolbar.bare {
+  padding: 0;
+  border: none;
+  background: none;
 }
 
 .ranking-toolbar {
@@ -277,6 +241,24 @@
   gap: var(--space-3);
 }
 
+.podium-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.podium-medal.gold {
+  color: var(--accent-gold);
+}
+
+.podium-medal.silver {
+  color: var(--tpi-text-secondary);
+}
+
+.podium-medal.bronze {
+  color: var(--tpi-warning);
+}
+
 .podium-top-bar {
   display: flex;
   align-items: center;
@@ -373,8 +355,8 @@
 }
 
 .zone-enclosure.zone-promo {
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 55%, var(--tpi-border));
+  background: color-mix(in srgb, var(--tpi-success) 6%, var(--tpi-surface));
   padding: var(--space-3);
 }
 
@@ -384,8 +366,8 @@
 }
 
 .zone-enclosure.zone-risk {
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
+  border: 1px solid color-mix(in srgb, var(--tpi-danger) 55%, var(--tpi-border));
+  background: color-mix(in srgb, var(--tpi-danger) 6%, var(--tpi-surface));
   padding: var(--space-3);
 }
 
@@ -472,10 +454,11 @@
   border-color: var(--tpi-primary);
 }
 
+/* RF-RNK-06: a row at risk of losing the regularity is highlighted in red. */
 .leaderboard-row.standing-risk {
-  border: 1px solid var(--tpi-border);
-  border-left: 3px solid var(--tpi-danger);
-  background: var(--tpi-surface);
+  border: 1px solid color-mix(in srgb, var(--tpi-danger) 45%, var(--tpi-border));
+  border-left: 4px solid var(--tpi-danger);
+  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
 }
 
 .leaderboard-row.standing-risk:hover {
@@ -483,10 +466,11 @@
   box-shadow: var(--shadow-card);
 }
 
+/* RF-RNK-05: a promotion candidate is highlighted in green. */
 .leaderboard-row.standing-promo {
-  border: 1px solid var(--tpi-border);
-  border-left: 3px solid var(--tpi-success);
-  background: var(--tpi-surface);
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 45%, var(--tpi-border));
+  border-left: 4px solid var(--tpi-success);
+  background: color-mix(in srgb, var(--tpi-success) 12%, var(--tpi-surface));
 }
 
 .leaderboard-row.standing-promo:hover {
@@ -795,12 +779,13 @@ tr.zone td {
   border-bottom: 1px solid var(--tpi-border);
 }
 
+/* Same highlight in the table: green candidates (RF-RNK-05), red risk (RF-RNK-06). */
 tr.row-standing-promo td {
-  background: color-mix(in srgb, var(--tpi-success) 2%, var(--tpi-surface));
+  background: color-mix(in srgb, var(--tpi-success) 12%, var(--tpi-surface));
 }
 
 tr.row-standing-risk td {
-  background: color-mix(in srgb, var(--tpi-danger) 4%, var(--tpi-surface));
+  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
 }
 
 tr.zone.promo td {

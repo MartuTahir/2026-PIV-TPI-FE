@@ -51,14 +51,19 @@
          course is unknown, a dash while the lives themselves are. -->
     <div class="rk-detail-lives">
       <span class="rk-detail-lives-label">{{ 'ranking.detail.lives' | t }}</span>
-      @if (row().lives; as lives) {
-        @if (maxLives(); as max) {
-          <app-lives [current]="lives" [max]="max" [size]="18" />
-        } @else {
-          <strong class="rk-detail-lives-value">{{ lives }}</strong>
-        }
-      } @else if (row().lives === 0) {
-        <app-lives [current]="0" [max]="maxLives() ?? 3" [size]="18" />
+      @if (livesKnown(); as known) {
+        <span class="rk-detail-hearts">
+          <generic-progress
+            [hearts]="true"
+            [value]="known.lives"
+            [max]="known.max"
+            size="sm"
+            [label]="'ranking.detail.livesOf' | t: { lives: known.lives, max: known.max }"
+          />
+          <strong class="rk-detail-lives-value">{{ known.lives }}/{{ known.max }}</strong>
+        </span>
+      } @else if (row().lives !== null && row().lives !== undefined) {
+        <strong class="rk-detail-lives-value">{{ row().lives }}</strong>
       } @else {
         <strong class="rk-detail-lives-value">—</strong>
       }
