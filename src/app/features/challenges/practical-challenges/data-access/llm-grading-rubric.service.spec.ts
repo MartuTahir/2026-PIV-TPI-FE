@@ -27,12 +27,18 @@ describe('LlmGradingRubricService', () => {
 
   const resourceCallbacks: (() => string | HttpResourceRequest | undefined)[] = [];
   let putResult$: Observable<unknown>;
+  let getResult$: Observable<unknown>;
   let lastPut: CapturedPut | undefined;
+  let lastGet: { path: string; options?: RequestOptions } | undefined;
 
   const httpStub = {
     resource: (urlOrRequestFn: () => string | HttpResourceRequest | undefined): object => {
       resourceCallbacks.push(urlOrRequestFn);
       return { reload: (): void => undefined };
+    },
+    get: (path: string, options?: RequestOptions): Observable<unknown> => {
+      lastGet = { path, options };
+      return getResult$;
     },
     put: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       lastPut = { path, body, options };
@@ -83,7 +89,9 @@ describe('LlmGradingRubricService', () => {
   beforeEach(() => {
     resourceCallbacks.length = 0;
     putResult$ = of(stored);
+    getResult$ = of(stored);
     lastPut = undefined;
+    lastGet = undefined;
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -125,6 +133,35 @@ describe('LlmGradingRubricService', () => {
     const built = resourceCallbacks.at(-1)!() as HttpResourceRequest;
     expect(built.url).toBe('/practical-challenge/challenges/c-1/llm-grading-rubric');
     expect(built.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('reads the stored rubric now and treats a 204 as no content', async () => {
+    getResult$ = of(null);
+    const result = await firstValueFrom(service().readRubric('c-1'));
+    expect(lastGet?.path).toBe('/practical-challenge/challenges/c-1/llm-grading-rubric');
+    expect(lastGet?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(result).toBeNull();
+  });
+
+  it('maps a rejected rubric read to an error with its status', async () => {
+    getResult$ = throwError(() => problem(403, 'Only the creator can read it'));
+    const failure = (await failureOf(service().readRubric('c-1'))) as LlmRubricWriteError;
+    expect(failure).toBeInstanceOf(LlmRubricWriteError);
+    expect(failure.status).toBe(403);
+    expect(failure.detail).toBe('Only the creator can read it');
+  });
+
+  it('reads the editable template without the global toast', async () => {
+    const result = await firstValueFrom(service().readTemplate());
+    expect(lastGet?.path).toBe('/practical-challenge/llm-grading-rubric-template');
+    expect(lastGet?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(result).toEqual(stored);
+  });
+
+  it('rejects an empty template answer as a protocol failure', async () => {
+    getResult$ = of(null);
+    const failure = await failureOf(service().readTemplate());
+    expect(failure).toBeInstanceOf(WriteHttpResponseError);
   });
 
   it('saves the complete rubric and returns the stored version', async () => {

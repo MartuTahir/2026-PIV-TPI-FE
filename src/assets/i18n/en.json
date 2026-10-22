@@ -18869,6 +18869,11 @@
       "loading": "Reading the challenge evaluator…",
       "readError": "We could not read the evaluator",
       "saveError": "The evaluator could not be changed. Try again.",
+      "changeError": "The evaluator could not be changed",
+      "changeErrorBody": "The evaluator did not change. Try again.",
+      "invalidRubric": "The LLM rubric is not ready",
+      "invalidRubricBody": "The evaluator stays on the internal engine. {{ reasons }}",
+      "backendReason": "Backend reason:",
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "activated": "LLM evaluator enabled for new attempts.",
       "deactivated": "The challenge is back on the internal engine.",
@@ -18917,11 +18922,13 @@
       "labelRequired": "Every criterion needs a name.",
       "descriptionRequired": "Every criterion needs a description.",
       "duplicateCriterion": "The identifier {{ criterion }} is repeated.",
+      "invalidCriterionId": "The identifier {{ criterion }} is not valid: use lowercase letters, numbers and underscores, starting with a letter.",
       "weightRange": "The weight must be between {{ min }} and {{ max }}.",
       "weightTotal": "Weights add up to {{ total }}%. Adjust them to 100% to save.",
       "sectionTitleRequired": "Every private section needs a title.",
       "sectionContentRequired": "Every private section needs instructions.",
-      "duplicateSection": "The identifier {{ section }} is repeated."
+      "duplicateSection": "The identifier {{ section }} is repeated.",
+      "invalidSectionId": "The identifier {{ section }} is not valid: use lowercase letters, numbers and underscores, starting with a letter."
     },
     "errors": {
       "load": "We could not load the LLM rubric",

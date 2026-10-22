@@ -94,6 +94,40 @@ export class LlmGradingRubricService {
   }
 
   /**
+   * Reads the stored rubric now, instead of tracking it: an activation asks whether there is
+   * content to save before it touches the evaluator.
+   * @param challengeId owning challenge
+   * @returns the stored version, or `null` when the challenge has none yet
+   */
+  readRubric(challengeId: string): Observable<LlmGradingRubric | null> {
+    const path = llmRubricEndpoint(challengeId);
+    const operation = `GET ${path}`;
+    return this.http.get<LlmGradingRubric | null>(path, { context: silent() }).pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => value ?? null),
+    );
+  }
+
+  /**
+   * Reads the editable starting content. It creates no version and enables nothing.
+   * @returns complete criteria and private sections the teacher can save as they are
+   */
+  readTemplate(): Observable<LlmGradingRubricRequest> {
+    const operation = `GET ${LLM_RUBRIC_TEMPLATE_ENDPOINT}`;
+    return this.http
+      .get<LlmGradingRubricRequest | null>(LLM_RUBRIC_TEMPLATE_ENDPOINT, { context: silent() })
+      .pipe(
+        catchError(error => throwError(() => this.toWriteError(error, operation))),
+        map(value => {
+          if (value === null) {
+            throw new WriteHttpResponseError('empty-body', operation);
+          }
+          return value;
+        }),
+      );
+  }
+
+  /**
    * Replaces the rubric of the challenge. The version is immutable: earlier attempts keep the
    * criteria they pinned.
    * @param challengeId owning challenge
@@ -150,7 +184,7 @@ export class LlmGradingRubricService {
   }
 }
 
-/** Failure of a rubric or evaluator write; carries the HTTP status the screen branches on. */
+/** Failure of a rubric or evaluator request; carries the HTTP status the screen branches on. */
 export class LlmRubricWriteError extends WriteHttpError {
   constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
     super(status, message, details);

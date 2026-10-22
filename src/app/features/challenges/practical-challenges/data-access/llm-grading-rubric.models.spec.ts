@@ -124,6 +124,36 @@ describe('llm grading rubric models', () => {
     );
   });
 
+  it('rejects identifiers the backend would refuse', () => {
+    const invalid = draft({
+      criteria: [
+        { criterionId: 'Not_Snake', label: 'A', description: 'A.', weight: '100' },
+        { criterionId: 'trailing_', label: 'B', description: 'B.', weight: '0' },
+      ],
+      sections: [{ sectionId: 'two__underscores', title: 'T', content: 'C' }],
+    });
+    const issues = validateLlmRubric(invalid);
+
+    expect(issues).toContainEqual({
+      field: 'criteria',
+      index: 0,
+      key: 'invalidCriterionId',
+      params: { criterion: 'Not_Snake' },
+    });
+    expect(issues).toContainEqual({
+      field: 'criteria',
+      index: 1,
+      key: 'invalidCriterionId',
+      params: { criterion: 'trailing_' },
+    });
+    expect(issues).toContainEqual({
+      field: 'sections',
+      index: 0,
+      key: 'invalidSectionId',
+      params: { section: 'two__underscores' },
+    });
+  });
+
   it('requires a titled section with content', () => {
     const invalid = draft({
       sections: [{ sectionId: 'empty', title: ' ', content: ' ' }],

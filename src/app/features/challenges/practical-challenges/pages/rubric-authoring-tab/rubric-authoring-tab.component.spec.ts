@@ -1,14 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
-import { GradingEvaluator } from '../../data-access/llm-grading-rubric.models';
+import {
+  GradingEvaluator,
+  LlmGradingRubric,
+  LlmGradingRubricRequest,
+} from '../../data-access/llm-grading-rubric.models';
 import {
   LlmGradingRubricService,
   LlmRubricWriteError,
@@ -52,6 +56,31 @@ describe('RubricAuthoringTabComponent', () => {
     set: vi.fn(),
   });
   const toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  /** Template the backend offers as editable starting content; its weights total exactly 100. */
+  const templateRubric: LlmGradingRubricRequest = {
+    criteria: [
+      {
+        criterionId: 'functional_correctness',
+        label: 'Functional correctness',
+        description: 'Satisfy the stated requirements.',
+        weight: 70,
+      },
+      {
+        criterionId: 'code_quality',
+        label: 'Code quality',
+        description: 'Clear naming.',
+        weight: 30,
+      },
+    ],
+    instructionSections: [],
+  };
+  const storedLlmRubric: LlmGradingRubric = {
+    ...templateRubric,
+    rubricVersionId: 'version-1',
+    challengeId: 'challenge-1',
+    rubricVersion: 2,
+    promptTemplateVersion: 'practical-grading-v1',
+  };
   let api: {
     profiles: FakeResource;
     rubric: FakeResource;
@@ -65,6 +94,8 @@ describe('RubricAuthoringTabComponent', () => {
     rubric: ReturnType<typeof vi.fn>;
     evaluator: ReturnType<typeof vi.fn>;
     attemptCriteria: ReturnType<typeof vi.fn>;
+    readRubric: ReturnType<typeof vi.fn>;
+    readTemplate: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     selectEvaluator: ReturnType<typeof vi.fn>;
   };
@@ -95,7 +126,9 @@ describe('RubricAuthoringTabComponent', () => {
       rubric: vi.fn(() => resource()),
       evaluator: vi.fn(() => evaluatorResource),
       attemptCriteria: vi.fn(() => resource()),
-      save: vi.fn(),
+      readRubric: vi.fn(() => of(null)),
+      readTemplate: vi.fn(() => of(templateRubric)),
+      save: vi.fn(() => of(storedLlmRubric)),
       selectEvaluator: vi.fn(() => of({ challengeId: 'challenge-1', evaluator: 'LLM' })),
     };
     TestBed.configureTestingModule({
@@ -369,6 +402,8 @@ describe('RubricAuthoringTabComponent', () => {
 
       fixture.componentInstance.confirmLlm();
 
+      expect(llm.readRubric).toHaveBeenCalledWith('challenge-1');
+      expect(llm.save).toHaveBeenCalledWith('challenge-1', templateRubric);
       expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
       expect(evaluatorResource.set).toHaveBeenCalledWith({
         challengeId: 'challenge-1',
@@ -377,6 +412,121 @@ describe('RubricAuthoringTabComponent', () => {
       expect(toast.success).toHaveBeenCalledWith(
         'Evaluador LLM activado para los intentos nuevos.',
       );
+    });
+
+    it('stores the rubric first and writes the evaluator only when the rubric was accepted', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      const saved = new Subject<LlmGradingRubric>();
+      llm.save.mockReturnValue(saved);
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+
+      expect(llm.save).toHaveBeenCalledTimes(1);
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+      saved.next(storedLlmRubric);
+      saved.complete();
+
+      expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
+    });
+
+    it('does not call the evaluator when the editor content does not add up to 100', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.readTemplate.mockReturnValue(
+        of({
+          ...templateRubric,
+          criteria: [
+            { ...templateRubric.criteria[0], weight: 60 },
+            { ...templateRubric.criteria[1], weight: 30 },
+          ],
+        }),
+      );
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(llm.save).not.toHaveBeenCalled();
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      expect(evaluatorResource.set).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+      expect(host().textContent).toContain('Los pesos suman 90 %');
+      expect(host().textContent).toContain('El evaluador sigue en el motor interno');
+    });
+
+    it('keeps INTERNAL and shows the backend reason when the rubric write is refused', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.save.mockReturnValue(
+        throwError(
+          () =>
+            new LlmRubricWriteError(400, 'LLM grading requires configured rubric content', {
+              code: 'PRACTICAL_EVALUATION_RUBRIC_INVALID',
+              type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+              title: 'PRACTICAL_EVALUATION_RUBRIC_INVALID',
+              detail: 'LLM grading requires configured rubric content',
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      expect(evaluatorResource.set).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+      expect(fixture.componentInstance.evaluatorSaving()).toBe(false);
+      expect(host().textContent).toContain('No se pudo cambiar el evaluador');
+      expect(host().textContent).toContain('LLM grading requires configured rubric content');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('only writes the evaluator when the challenge already has a stored rubric', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.readRubric.mockReturnValue(of(storedLlmRubric));
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+
+      expect(llm.readTemplate).not.toHaveBeenCalled();
+      expect(llm.save).not.toHaveBeenCalled();
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(1);
+      expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
+    });
+
+    it('recovers on the next attempt without leaving anything half activated', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.save.mockReturnValueOnce(throwError(() => new LlmRubricWriteError(500, 'unavailable')));
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+
+      fixture.componentInstance.confirmLlm();
+
+      expect(llm.save).toHaveBeenCalledTimes(2);
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(1);
+      expect(evaluatorResource.set).toHaveBeenCalledWith({
+        challengeId: 'challenge-1',
+        evaluator: 'LLM',
+      });
+      expect(fixture.componentInstance.evaluatorSaving()).toBe(false);
+    });
+
+    it('leaves the confirmation without writing anything', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      render(true);
+
+      fixture.componentInstance.chooseEvaluator('LLM');
+      fixture.componentInstance.cancelLlm();
+
+      expect(fixture.componentInstance.costOpen()).toBe(false);
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+      expect(llm.readRubric).not.toHaveBeenCalled();
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
     });
 
     it('switches back to INTERNAL without confirmation', () => {
@@ -389,11 +539,14 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.chooseEvaluator('INTERNAL');
 
       expect(fixture.componentInstance.costOpen()).toBe(false);
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(1);
       expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'INTERNAL');
+      expect(llm.readRubric).not.toHaveBeenCalled();
+      expect(llm.save).not.toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalledWith('El desafío vuelve al motor interno.');
     });
 
-    it('explains that LLM needs a saved rubric and re-reads the evaluator', () => {
+    it('explains that LLM needs a saved rubric when the evaluator write is refused', () => {
       evaluatorResource = evaluatorOf('INTERNAL');
       llm.selectEvaluator.mockReturnValue(
         throwError(() => new LlmRubricWriteError(400, 'no rubric')),
@@ -401,9 +554,10 @@ describe('RubricAuthoringTabComponent', () => {
       render(true);
 
       fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
 
-      expect(fixture.componentInstance.evaluatorError()).toContain('necesita una rúbrica guardada');
-      expect(evaluatorResource.reload).toHaveBeenCalledTimes(1);
+      expect(host().textContent).toContain('necesita una rúbrica guardada');
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
       expect(toast.error).not.toHaveBeenCalled();
     });
 

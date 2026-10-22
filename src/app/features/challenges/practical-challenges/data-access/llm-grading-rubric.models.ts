@@ -19,6 +19,9 @@ export const LLM_RUBRIC_WEIGHT_MAX = 100;
 /** Weights may carry two decimals; the backend rejects anything else that does not total 100. */
 const WEIGHT_SCALE = 2;
 
+/** Lowercase snake_case identifier the backend accepts for a criterion or a private section. */
+const IDENTIFIER = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
 /** One public grading expectation. `weight` is a percentage. */
 export interface LlmGradingCriterion {
   readonly criterionId: string;
@@ -102,6 +105,19 @@ export function roundWeight(value: number): number {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 
+/** @returns whether the value is the lowercase snake_case identifier the backend stores. */
+export function isValidIdentifier(value: string): boolean {
+  return IDENTIFIER.test(value);
+}
+
+/** The content cannot be stored yet: the screen explains the issues instead of calling the API. */
+export class LlmRubricValidationError extends Error {
+  constructor(readonly issues: readonly LlmRubricIssue[]) {
+    super('LLM rubric content is not valid');
+    this.name = 'LlmRubricValidationError';
+  }
+}
+
 /** Reads a weight from the text of its field; anything that is not a number counts as 0. */
 export function weightValue(weight: number | string | null | undefined): number {
   const value = typeof weight === 'number' ? weight : Number(weight ?? 0);
@@ -176,7 +192,7 @@ export function requestOf(draft: LlmRubricDraft): LlmGradingRubricRequest {
 /**
  * Validates the draft against the backend rules that the UI can check first: at least one
  * criterion with a label and a description, weights from 0.01 to 100 that add up to exactly 100,
- * unique identifiers, and sections with a title and content.
+ * lowercase snake_case identifiers, and sections with a title and content.
  * @param draft the draft as the form holds it
  * @returns every issue found, in the order the screen shows them; empty when it can be saved
  */
@@ -200,6 +216,14 @@ export function validateLlmRubric(draft: LlmRubricDraft): readonly LlmRubricIssu
         field: 'criteria',
         index,
         key: 'duplicateCriterion',
+        params: { criterion: criterion.criterionId },
+      });
+    }
+    if (!isValidIdentifier(criterion.criterionId)) {
+      issues.push({
+        field: 'criteria',
+        index,
+        key: 'invalidCriterionId',
         params: { criterion: criterion.criterionId },
       });
     }
@@ -234,6 +258,14 @@ export function validateLlmRubric(draft: LlmRubricDraft): readonly LlmRubricIssu
         field: 'sections',
         index,
         key: 'duplicateSection',
+        params: { section: section.sectionId },
+      });
+    }
+    if (!isValidIdentifier(section.sectionId)) {
+      issues.push({
+        field: 'sections',
+        index,
+        key: 'invalidSectionId',
         params: { section: section.sectionId },
       });
     }

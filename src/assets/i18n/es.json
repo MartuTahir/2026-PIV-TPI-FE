@@ -18869,6 +18869,11 @@
       "loading": "Consultando el evaluador del desafío…",
       "readError": "No pudimos consultar el evaluador",
       "saveError": "No se pudo cambiar el evaluador. Probá de nuevo.",
+      "changeError": "No se pudo cambiar el evaluador",
+      "changeErrorBody": "El evaluador no cambió. Probá de nuevo.",
+      "invalidRubric": "La rúbrica LLM no está lista",
+      "invalidRubricBody": "El evaluador sigue en el motor interno. {{ reasons }}",
+      "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
@@ -18917,11 +18922,13 @@
       "labelRequired": "Cada criterio necesita un nombre.",
       "descriptionRequired": "Cada criterio necesita una descripción.",
       "duplicateCriterion": "El identificador {{ criterion }} está repetido.",
+      "invalidCriterionId": "El identificador {{ criterion }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra.",
       "weightRange": "El peso debe estar entre {{ min }} y {{ max }}.",
       "weightTotal": "Los pesos suman {{ total }} %. Ajustalos hasta llegar a 100 % para poder guardar.",
       "sectionTitleRequired": "Cada sección privada necesita un título.",
       "sectionContentRequired": "Cada sección privada necesita instrucciones.",
-      "duplicateSection": "El identificador {{ section }} está repetido."
+      "duplicateSection": "El identificador {{ section }} está repetido.",
+      "invalidSectionId": "El identificador {{ section }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra."
     },
     "errors": {
       "load": "No pudimos cargar la rúbrica LLM",
