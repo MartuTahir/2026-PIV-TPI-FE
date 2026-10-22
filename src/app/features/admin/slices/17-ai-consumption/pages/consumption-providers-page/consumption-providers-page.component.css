@@ -41,13 +41,6 @@
   line-height: 1.2;
 }
 
-.page-subtitle {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  margin: 0;
-  line-height: 1.35;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
