@@ -426,7 +426,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
           });
           // HU110: categories chosen along with the edit are saved after the new version.
           if (this.categoriesChanged()) {
-            this.saveCategories(id, () => this.backToBank(updated));
+            this.saveCategories(id, () => this.backToBank(updated), updated);
           } else {
             this.isSaving.set(false);
             this.backToBank(updated);
@@ -440,8 +440,10 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * HU110: saves the categories of an existing question. It does not create a version.
    * @param itemId the question
    * @param done what to show once they are saved
+   * @param versionSaved the note of the version just saved with them, if any: when only the
+   * categories fail, the professor learns that the version did save
    */
-  private saveCategories(itemId: number, done: () => void): void {
+  private saveCategories(itemId: number, done: () => void, versionSaved?: string): void {
     const submitted = this.selectedCategoryIds();
     this.categoryService.assign(itemId, submitted).subscribe({
       next: saved => {
@@ -458,10 +460,17 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       error: err => {
         this.isSaving.set(false);
         const parsed = parseBackendError(this.i18n, err);
-        this.generalError.set(
+        const reason =
           parsed.fieldErrors['category_ids'] ??
-            parsed.generalError ??
-            this.i18n.t('theoryBankUi.categories.assignFailed'),
+          parsed.generalError ??
+          this.i18n.t('theoryBankUi.categories.assignFailed');
+        this.generalError.set(
+          versionSaved
+            ? this.i18n.t('theoryBankUi.editor.versionSavedCategoriesFailed', {
+                saved: versionSaved,
+                reason,
+              })
+            : reason,
         );
       },
     });

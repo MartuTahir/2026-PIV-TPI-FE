@@ -30,6 +30,7 @@ import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank
 import {
   ALL_TYPES,
   DEFAULT_SORT,
+  CAPACITY_DELAY_MS,
   SEARCH_DELAY_MS,
   TheoryBankPageComponent,
   VIEW_KEY,
@@ -129,6 +130,8 @@ describe('TheoryBankPageComponent', () => {
     filterByCategory,
     reload,
     pageSize: signal(8),
+    pageSizeMeasured: signal(true),
+    cohortId: signal<string | undefined>(undefined),
     setPageSize: vi.fn(),
     items: {
       value,
@@ -173,6 +176,9 @@ describe('TheoryBankPageComponent', () => {
     resetFilters.mockClear();
     reload.mockClear();
     useCourse.mockClear();
+    serviceStub.pageSizeMeasured.set(true);
+    serviceStub.cohortId.set(undefined);
+    serviceStub.setPageSize.mockClear();
     selectedCategory.set(undefined);
     filterByCategory.mockClear();
     categories.set([]);
@@ -455,6 +461,9 @@ describe('TheoryBankPageComponent', () => {
       expect.arrayContaining(['new']),
       expect.anything(),
     );
+    expect(toastStub.error).toHaveBeenCalledWith(
+      'Abrí el banco desde un curso para duplicar la pregunta.',
+    );
   });
 
   it('offers to duplicate every question of the course bank', () => {
@@ -733,12 +742,60 @@ describe('TheoryBankPageComponent', () => {
     });
 
     it('lists as many questions as fit the window, in as many columns as fit', () => {
+      serviceStub.pageSizeMeasured.set(false);
       const page = render();
 
       page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
 
       expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
       expect(page.cardColumns()).toBe(3);
+    });
+
+    it('asks for a new size once the window settles, not on every step of a resize', () => {
+      vi.useFakeTimers();
+      const page = render();
+      serviceStub.setPageSize.mockClear();
+
+      page.onCapacity({ columns: 1, rows: 5, pageSize: 5 });
+      page.onCapacity({ columns: 1, rows: 6, pageSize: 6 });
+      expect(serviceStub.setPageSize).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(CAPACITY_DELAY_MS);
+      expect(serviceStub.setPageSize.mock.calls).toEqual([[6]]);
+      vi.useRealTimers();
+    });
+
+    it('never shows the questions of another course while the new one loads', () => {
+      serviceStub.cohortId.set('course-1');
+      value.set(bankPage([question(1)]));
+      const page = render();
+      expect(page.pageItems().length).toBe(1);
+
+      serviceStub.cohortId.set('course-2');
+      value.set(undefined);
+
+      expect(page.pageItems()).toEqual([]);
+    });
+
+    it('says a one-letter search is too short, as the list keeps the last search', () => {
+      const page = render();
+
+      page.onSearchInput('a');
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
+    });
+
+    it('opens the categories as a dialog', () => {
+      render();
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.bank-header-actions button',
+        ),
+      ).find(candidate => candidate.textContent?.trim() === 'Categorías');
+
+      expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(button?.getAttribute('aria-expanded')).toBe('false');
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

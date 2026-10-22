@@ -1988,6 +1988,21 @@ describe('QuestionEditorPageComponent', () => {
       expect(assign).toHaveBeenCalledWith(7, [7]);
     });
 
+    it('says the version was saved when only its categories fail', () => {
+      updateItem.mockReturnValue(of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2 }));
+      assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const page = render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalled();
+      expect(page.generalError()).toContain('Pregunta #7 guardada como v2');
+      expect(page.generalError()).toContain('las categorías no se guardaron');
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
     it('CA2 - opening a question shows the categories it already has', () => {
       getItem.mockReturnValue(
         of({ ...EXISTING_ITEM, categories: [{ id: 8, name: CATEGORIES[1].name }] }),

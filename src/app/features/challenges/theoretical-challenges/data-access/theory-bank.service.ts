@@ -100,12 +100,19 @@ export class TheoryBankService {
   private readonly course = signal<string | undefined>(undefined);
   private readonly categoryFilter = signal<string | undefined>(undefined);
   private readonly pageLength = signal(BANK_LIST_PAGE_SIZE);
+  private readonly measured = signal(false);
 
   /** Question type currently used to filter the bank, if any. */
   readonly selectedType = this.typeFilter.asReadonly();
 
   /** Questions per page: as many as fit the bank page without scrolling. */
   readonly pageSize = this.pageLength.asReadonly();
+
+  /**
+   * Whether the bank page told how many questions fit. Until then the listing asks for nothing,
+   * so it is not requested once with the default size and again with the measured one.
+   */
+  readonly pageSizeMeasured = this.measured.asReadonly();
 
   /** Zero-based page of the bank currently listed. */
   readonly currentPage = this.pageIndex.asReadonly();
@@ -124,15 +131,17 @@ export class TheoryBankService {
 
   /** One page of the professor's bank with the current version of each question. */
   readonly items = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    bankPageRequest({
-      type: this.typeFilter(),
-      page: this.pageIndex(),
-      size: this.pageLength(),
-      q: this.searchText(),
-      sort: this.sortOrder(),
-      cohortId: this.course(),
-      category: this.categoryFilter(),
-    }),
+    !this.measured()
+      ? undefined
+      : bankPageRequest({
+          type: this.typeFilter(),
+          page: this.pageIndex(),
+          size: this.pageLength(),
+          q: this.searchText(),
+          sort: this.sortOrder(),
+          cohortId: this.course(),
+          category: this.categoryFilter(),
+        }),
   );
 
   /**
@@ -200,6 +209,7 @@ export class TheoryBankService {
   setPageSize(size: number): void {
     const next = Math.min(Math.max(Math.floor(size), 1), BANK_MAX_PAGE_SIZE);
     const previous = this.pageLength();
+    this.measured.set(true);
     if (next !== previous) {
       this.pageIndex.set(Math.floor((this.pageIndex() * previous) / next));
       this.pageLength.set(next);

@@ -16006,6 +16006,8 @@
     "serverValidation": "Error de validación en el servidor"
   },
   "theoryBankUi": {
+    "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
+    "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
     "help": {
       "types": {
         "MULTIPLE_CHOICE": {
@@ -16095,6 +16097,7 @@
       "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, pero las categorías no se guardaron ({{ reason }}). Guardá de nuevo para reintentarlo.",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",

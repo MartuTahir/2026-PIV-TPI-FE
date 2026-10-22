@@ -52,13 +52,25 @@ describe('TheoryBankService', () => {
     });
   });
 
+  it('asks for nothing until the bank page says how many questions fit', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const listing = resourceCallbacks[0];
+
+    expect(listing()).toBeUndefined();
+    service.setPageSize(6);
+
+    expect(service.pageSizeMeasured()).toBe(true);
+    expect(listing().params).toEqual({ page: 0, size: 6 });
+  });
+
   it('lists the first page of every type until a filter or another page is chosen', () => {
     const service = TestBed.inject(TheoryBankService);
+    service.setPageSize(8);
     const listing = resourceCallbacks[0];
 
     expect(service.selectedType()).toBeUndefined();
     expect(service.currentPage()).toBe(0);
-    // Eight rows fit the bank page without scrolling.
+    // The bank page measured eight rows.
     expect(listing().params).toEqual({ page: 0, size: 8 });
 
     service.goToPage(2);
@@ -68,6 +80,7 @@ describe('TheoryBankService', () => {
 
   it('goes back to the first page when the type filter changes', () => {
     const service = TestBed.inject(TheoryBankService);
+    service.setPageSize(8);
     const listing = resourceCallbacks[0];
     service.goToPage(3);
 
@@ -104,6 +117,9 @@ describe('TheoryBankService', () => {
 
   it('searches and orders from the first page, keeping the type filter', () => {
     const service = TestBed.inject(TheoryBankService);
+    service.setPageSize(8);
+    service.setPageSize(8);
+    service.setPageSize(8);
     const listing = resourceCallbacks[0];
     service.filterByType('ORDERING');
     service.goToPage(2);

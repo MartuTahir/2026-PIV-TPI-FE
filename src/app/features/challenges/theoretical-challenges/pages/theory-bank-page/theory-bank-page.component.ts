@@ -4,7 +4,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -43,6 +45,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
+  BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
   BankPage,
   BankSort,
@@ -96,6 +99,9 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** Wait after the results area changes size before asking for a page of the new size. */
+export const CAPACITY_DELAY_MS = 200;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -216,13 +222,16 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
         <div class="bank-header-actions">
           <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
-          <generic-button
+          <button
+            genericButton
             variant="secondary"
-            [ariaExpanded]="managerOpen()"
+            type="button"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="managerOpen()"
             (click)="managerOpen.set(true)"
           >
             {{ 'theoryBankUi.categories.manage' | t }}
-          </generic-button>
+          </button>
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
             @if (generatorEnabled) {
@@ -295,6 +304,12 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           [listTitle]="'theoryBankUi.view.listTitle' | t"
         />
       </div>
+      @if (searchTooShort()) {
+        <!-- One letter does not search: the list still shows the last search applied. -->
+        <p class="search-short" role="status">
+          {{ 'theoryBankUi.searchTooShort' | t: { n: searchMinLength } }}
+        </p>
+      }
 
       <!-- What is left of the window holds as many questions as fit: the page never scrolls. -->
       <div
@@ -308,7 +323,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         (capacityChange)="onCapacity($event)"
       >
         <p class="tpi-sr-only" role="status">{{ statusText() }}</p>
-        @if (items.isLoading() && !lastPage()) {
+        <!-- Loading, or still measuring how many questions fit before asking for them. -->
+        @if ((items.isLoading() || !service.pageSizeMeasured()) && !lastPage()) {
           <div class="bank-skeleton" aria-hidden="true">
             @for (row of skeletonRows(); track row) {
               <generic-skeleton variant="text" [lines]="1" />
@@ -556,12 +572,19 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         gap: var(--page-gap);
         min-width: 0;
         min-height: 20rem;
-        overflow: hidden;
+        /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
+        overflow-y: auto;
+      }
+
+      .search-short {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
       }
 
       .bank-results {
         min-height: 0;
-        overflow: hidden;
+        overflow-y: auto;
       }
 
       /* The list on top and the pager pinned to the bottom of the area, whatever the page holds. */
@@ -709,6 +732,7 @@ export class TheoryBankPageComponent implements OnInit {
   private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
   protected readonly generatorEnabled = GENERATOR_ENABLED;
 
@@ -770,7 +794,25 @@ export class TheoryBankPageComponent implements OnInit {
     this.searchInput.set(this.service.search());
     this.highlightedId.set(created || Number(this.highlight()) || null);
     this.service.items.reload();
+    afterNextRender(
+      () => {
+        // Without a way to measure (an old browser), the default page size is asked for.
+        if (typeof ResizeObserver === 'undefined') {
+          this.service.setPageSize(BANK_LIST_PAGE_SIZE);
+        }
+      },
+      { injector: this.injector },
+    );
   }
+
+  /** Fewer letters than a search needs, typed in the box: the list keeps the last search. */
+  readonly searchTooShort = computed(() => {
+    const length = this.searchInput().trim().length;
+    return length > 0 && length < SEARCH_MIN_LENGTH;
+  });
+
+  /** Letters a search needs, for its hint. */
+  protected readonly searchMinLength = SEARCH_MIN_LENGTH;
 
   /** Text typed in the search box, ahead of the search actually applied. */
   readonly searchInput = signal(this.service.search());
@@ -801,11 +843,13 @@ export class TheoryBankPageComponent implements OnInit {
    * the spinner on sub-second queries.
    */
   readonly lastPage = linkedSignal<
-    BankPage<TheoryItemSummary> | undefined,
+    { page: BankPage<TheoryItemSummary> | undefined; course: string | undefined },
     BankPage<TheoryItemSummary> | undefined
   >({
-    source: () => this.items.value(),
-    computation: (current, prev) => current ?? prev?.value,
+    source: () => ({ page: this.items.value(), course: this.service.cohortId() }),
+    // The page kept while loading belongs to the same course: another course starts empty.
+    computation: (current, prev) =>
+      current.page ?? (prev && prev.source.course === current.course ? prev.value : undefined),
   });
 
   /** Options of the type filter: every type first, then one per type. */
@@ -826,7 +870,6 @@ export class TheoryBankPageComponent implements OnInit {
   /** Zero-based page currently listed. */
   readonly currentPage = this.service.currentPage;
 
-  /** Questions per page, fixed by the bank. */
   /** Questions per page: as many as fit what the window leaves, measured by the results area. */
   readonly pageSize = this.service.pageSize;
 
@@ -845,8 +888,19 @@ export class TheoryBankPageComponent implements OnInit {
    */
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
-    this.service.setPageSize(capacity.pageSize);
+    clearTimeout(this.capacityTimer);
+    if (this.service.pageSizeMeasured()) {
+      // While the window is being resized, ask for the new size once it settles.
+      this.capacityTimer = setTimeout(
+        () => this.service.setPageSize(capacity.pageSize),
+        CAPACITY_DELAY_MS,
+      );
+    } else {
+      this.service.setPageSize(capacity.pageSize);
+    }
   }
+
+  private capacityTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
@@ -1284,11 +1338,14 @@ export class TheoryBankPageComponent implements OnInit {
    */
   duplicate(item: TheoryItemSummary): void {
     const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(newQuestionUrl(cohortId), {
-        queryParams: { from: item.itemId },
-      });
+    if (!cohortId) {
+      // The bank lives in a course (HU111): without one there is nowhere to create the copy.
+      this.toast.error(this.i18n.t('theoryBankUi.duplicateNoCourse'));
+      return;
     }
+    void this.router.navigate(newQuestionUrl(cohortId), {
+      queryParams: { from: item.itemId },
+    });
   }
 
   /**

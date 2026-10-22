@@ -16006,6 +16006,8 @@
     "serverValidation": "Validation error on the server"
   },
   "theoryBankUi": {
+    "searchTooShort": "Type at least {{ n }} letters to search.",
+    "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
     "help": {
       "types": {
         "MULTIPLE_CHOICE": {
@@ -16095,6 +16097,7 @@
       "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, but the categories were not saved ({{ reason }}). Save again to retry.",
       "editTitle": "Edit question",
       "newTitle": "New question",
       "version": "v{{ number }} of {{ total }}",
