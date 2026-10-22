@@ -1,7 +1,7 @@
 {
-  "attempt_id": "0f6f9a52-3a64-4b53-a0d5-3d9e1f8c7a01",
+  "attempt_id": "sql-graded-demo",
   "status": "GRADED",
-  "quality": 33.33,
+  "quality": 25,
   "submitted_at": "2026-10-22T14:03:10Z",
   "items": [
     {
@@ -9,6 +9,11 @@
       "correct": false,
       "feedback": {
         "verdict": "DIFFERS",
+        "reason": "ROW_COUNT_DIFFERS",
+        "params": {
+          "expected_rows": 3,
+          "actual_rows": 4
+        },
         "message": "Your result differs from the expected one: the number of rows differs",
         "expected": {
           "columns": ["employee", "department"],
@@ -36,12 +41,29 @@
     {
       "item_id": "hidden-1",
       "correct": false,
-      "feedback": { "verdict": "DIFFERS", "message": "Your result differs on a hidden dataset" }
+      "feedback": {
+        "verdict": "DIFFERS",
+        "reason": "HIDDEN_DIFFERS",
+        "params": {}
+      }
     },
     {
       "item_id": "hidden-2",
       "correct": true,
-      "feedback": { "verdict": "MATCH" }
+      "feedback": {
+        "verdict": "MATCH",
+        "reason": "MATCH",
+        "params": {}
+      }
+    },
+    {
+      "item_id": "hidden-3",
+      "correct": false,
+      "feedback": {
+        "verdict": "ERROR",
+        "reason": "HIDDEN_ERROR",
+        "params": {}
+      }
     }
   ]
 }

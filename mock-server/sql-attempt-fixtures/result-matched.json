@@ -9,6 +9,8 @@
       "correct": true,
       "feedback": {
         "verdict": "MATCH",
+        "reason": "MATCH",
+        "params": {},
         "expected": {
           "columns": ["employee", "department"],
           "rows": [
@@ -31,7 +33,23 @@
         }
       }
     },
-    { "item_id": "hidden-1", "correct": true, "feedback": { "verdict": "MATCH" } },
-    { "item_id": "hidden-2", "correct": true, "feedback": { "verdict": "MATCH" } }
+    {
+      "item_id": "hidden-1",
+      "correct": true,
+      "feedback": {
+        "verdict": "MATCH",
+        "reason": "MATCH",
+        "params": {}
+      }
+    },
+    {
+      "item_id": "hidden-2",
+      "correct": true,
+      "feedback": {
+        "verdict": "MATCH",
+        "reason": "MATCH",
+        "params": {}
+      }
+    }
   ]
 }

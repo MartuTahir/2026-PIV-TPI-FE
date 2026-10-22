@@ -3,6 +3,8 @@
   "duration_ms": 640,
   "error": {
     "kind": "MEMORY",
-    "message": "The script used too much memory and was stopped"
+    "code": "MEMORY",
+    "message": "The script used too much memory and was stopped",
+    "params": {}
   }
 }

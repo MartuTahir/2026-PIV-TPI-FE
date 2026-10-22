@@ -6,17 +6,20 @@
  * Enabled with `--sql-attempts` (`npm run mock:sql`). See DEV_MODE.md for the whole recipe.
  *
  * The mock runs no SQL: a trial run answers a canned result of the attempt, unless the script holds a
- * trigger word (any case):
- *   ratelimit -> 429 sql-rate-limited (RETRY_AFTER_SECONDS)      busy    -> 503 sql-busy
- *   boom      -> status ERROR, SCRIPT_ERROR                       reject  -> status ERROR, REJECTED
- *   timeout   -> status ERROR, TIMEOUT                            memory  -> status ERROR, MEMORY
- *   slow      -> the answer takes 3 s                             big     -> more than 200 rows, truncated
+ * trigger word (any case, checked in this order):
+ *   ratelimit   -> 429 sql-rate-limited (RETRY_AFTER_SECONDS)   busy        -> 503 sql-busy
+ *   syntax      -> SYNTAX_ERROR with a position                 boom        -> COLUMN_NOT_FOUND with suggestion
+ *   forbidden   -> STATEMENT_NOT_ALLOWED                        unsupported -> UNSUPPORTED_SYNTAX (FULL_JOIN)
+ *   constraint  -> CONSTRAINT_VIOLATION                         timeout     -> TIMEOUT
+ *   memory      -> MEMORY                                       reject      -> REJECTED with no code (an older back)
+ *   legacy      -> SCRIPT_ERROR with no code (an older back)    big         -> more than 200 rows, truncated
+ *   slow        -> the answer takes 3 s (combines with the others)
  * Two more are only for the autosave and the submit: `stale` in the script -> 409 stale-answer when
  * it is saved, `busy` -> 503 sql-busy when it is submitted (nothing changes), `correct` -> the
- * submit grades every dataset as MATCH (quality 100) instead of the contract example (33.33).
+ * submit grades every dataset as MATCH (quality 100) instead of the example with reasons (quality 25).
  *
  * Attempts (ids are fixed):
- *   sql-query-demo    QUERY, open, with a deadline in a week
+ *   sql-query-demo    QUERY, open, with a deadline in 5 hours and a half
  *   sql-dml-demo      DML, open, no starter
  *   sql-ddl-demo      DDL, open, with a starter
  *   sql-graded-demo   QUERY, already submitted and graded
@@ -37,13 +40,13 @@ const BASE = '/api/practical-challenge';
 const RETRY_AFTER_SECONDS = 10;
 const SLOW_MS = 3000;
 const BIG_ROWS = 350;
-const WEEK_MS = 7 * 24 * 3600 * 1000;
+const HOURS_5_MS = 5.5 * 3600 * 1000;
 
 const read = name => JSON.parse(readFileSync(path.join(FIXTURES, name), 'utf8'));
 
 /** Attempts of the mock: which view and which canned run result each one has. */
 const ATTEMPTS = {
-  'sql-query-demo': { view: 'attempt-view.json', run: 'run-ok.json', deadlineInMs: WEEK_MS },
+  'sql-query-demo': { view: 'attempt-view.json', run: 'run-ok.json', deadlineInMs: HOURS_5_MS },
   'sql-dml-demo': { view: 'attempt-view-dml.json', run: 'run-ok-dml.json' },
   'sql-ddl-demo': { view: 'attempt-view-ddl.json', run: 'run-ok-ddl.json' },
   'sql-graded-demo': {
@@ -158,10 +161,19 @@ const runOutcome = (id, script) => {
     return { delayMs, status: 503, body: read('error-busy.json'), headers: { 'Retry-After': '5' } };
   }
   const answer = file => ({ delayMs, status: 200, body: read(file) });
-  if (hasWord(script, 'boom')) return answer('run-error-script.json');
-  if (hasWord(script, 'reject')) return answer('run-error-rejected.json');
-  if (hasWord(script, 'timeout')) return answer('run-error-timeout.json');
-  if (hasWord(script, 'memory')) return answer('run-error-memory.json');
+  const byWord = [
+    ['syntax', 'run-error-syntax.json'],
+    ['boom', 'run-error-column.json'],
+    ['forbidden', 'run-error-forbidden.json'],
+    ['unsupported', 'run-error-unsupported.json'],
+    ['constraint', 'run-error-constraint.json'],
+    ['timeout', 'run-error-timeout.json'],
+    ['memory', 'run-error-memory.json'],
+    ['reject', 'run-error-rejected.json'],
+    ['legacy', 'run-error-script.json'],
+  ];
+  const hit = byWord.find(([word]) => hasWord(script, word));
+  if (hit) return answer(hit[1]);
   if (hasWord(script, 'big')) return { delayMs, status: 200, body: bigResult() };
   return answer(ATTEMPTS[id].run);
 };
