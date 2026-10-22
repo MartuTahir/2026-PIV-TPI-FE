@@ -537,7 +537,7 @@
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
           "failed": "No se pudo completar la acción. Probá de nuevo.",
           "regrade": {
-            "conflict": "No se pudo iniciar la re-corrección con esta revisión. Puede haber cambiado la entrega, faltar la rúbrica fijada o no poder aplicarse las sugerencias (por ejemplo, si se superponen).",
+            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
             "notFound": "La re-corrección no está disponible por ahora.",
             "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
             "validation": "Elegí una revisión publicada para re-corregir."
