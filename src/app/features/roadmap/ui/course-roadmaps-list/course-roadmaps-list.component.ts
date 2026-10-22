@@ -52,6 +52,8 @@ export class CourseRoadmapsListComponent {
   readonly viewMode = input<RoadmapsViewMode>('list');
   /** Course archived in Courses: nothing can change, the map can still be opened. */
   readonly readOnly = input(false);
+  /** Names of the groups of the course by id, to say who sees each roadmap (HU-61). */
+  readonly groupNames = input<ReadonlyMap<string, string>>(new Map());
 
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
@@ -63,6 +65,7 @@ export class CourseRoadmapsListComponent {
     { key: 'name', header: this.i18n.t('courseRoadmaps.columns.name') },
     { key: 'primary', header: this.i18n.t('courseRoadmaps.columns.primary') },
     { key: 'progressScope', header: this.i18n.t('courseRoadmaps.columns.xp') },
+    { key: 'audience', header: this.i18n.t('courseRoadmaps.columns.audience') },
     { key: 'actions', header: this.i18n.t('courseRoadmaps.columns.actions'), align: 'right' },
   ]);
 
@@ -72,9 +75,23 @@ export class CourseRoadmapsListComponent {
       name: roadmap.name,
       primary: roadmap.isPrimary,
       progressScope: roadmap.progressScope,
+      audience: this.audienceOf(roadmap),
       actions: '',
     })),
   );
+
+  /**
+   * Who sees the roadmap, in words: everyone, or the names of its groups. While the names are not
+   * known (Courses did not answer), the number of groups.
+   */
+  audienceOf(roadmap: CourseRoadmap): string {
+    if (roadmap.visibleToAll) return this.i18n.t('courseRoadmaps.audience.all');
+    const names = roadmap.groupIds.map(id => this.groupNames().get(id));
+    if (names.some(name => name === undefined)) {
+      return this.i18n.t('courseRoadmaps.audience.someGroups', { count: roadmap.groupIds.length });
+    }
+    return names.join(', ');
+  }
 
   private readonly byId = computed(
     () => new Map(this.roadmaps().map(roadmap => [roadmap.roadmapId, roadmap])),

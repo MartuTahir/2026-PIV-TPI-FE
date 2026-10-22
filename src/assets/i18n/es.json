@@ -14970,7 +14970,8 @@
       "name": "Nombre",
       "primary": "Principal",
       "xp": "Modo de XP",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "audience": "Lo ven"
     },
     "scope": {
       "COURSE": "Suma al curso",
@@ -15026,7 +15027,22 @@
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
-      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento.",
+      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+    },
+    "audience": {
+      "all": "Todos los alumnos",
+      "someGroups": "Comisiones: {{ count }}",
+      "field": "Quién lo ve",
+      "allLabel": "Todos los alumnos del curso",
+      "allHint": "También los que se sumen al curso después.",
+      "groupsLabel": "Solo algunas comisiones",
+      "groupsHint": "Los alumnos de otras comisiones no lo ven ni pueden abrirlo.",
+      "groups": "Comisiones",
+      "loading": "Cargando las comisiones del curso…",
+      "loadError": "No pudimos cargar las comisiones del curso.",
+      "noGroups": "El curso todavía no tiene comisiones. Crealas en Materias para asignarle el roadmap a una."
     }
   },
   "courseBuilder": {

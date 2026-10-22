@@ -15,12 +15,13 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { map } from 'rxjs';
+import { concat, last, map, type Observable } from 'rxjs';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
@@ -37,6 +38,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -61,6 +63,13 @@ import {
 } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import { CourseRoadmapsListComponent } from '../../ui/course-roadmaps-list/course-roadmaps-list.component';
 
+/** Values of the "who sees it" radio group of the edit drawer (HU-61, T-61.3). */
+const AUDIENCE_ALL = 'all';
+const AUDIENCE_GROUPS = 'groups';
+
+/** Backend errors about the chosen groups: shown at the groups field, not as a toast. */
+const GROUP_ERRORS = new Set(['roadmap.groups-required', 'roadmap.group-unknown']);
+
 /**
  * Roadmaps of a course for the teacher (`teacher/course/:id/roadmaps`, HU-57, T-57.3): allow
  * several roadmaps, create, rename, pick the primary one, choose the XP mode and archive, all
@@ -80,6 +89,7 @@ import { CourseRoadmapsListComponent } from '../../ui/course-roadmaps-list/cours
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
@@ -101,6 +111,7 @@ export class CourseRoadmapsPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
+  private readonly cohortGroups = inject(CohortGroupsService);
   private readonly injector = inject(Injector);
 
   readonly nameMaxLength = ROADMAP_NAME_MAX_LENGTH;
@@ -119,6 +130,13 @@ export class CourseRoadmapsPageComponent {
 
   readonly roadmaps = computed<readonly CourseRoadmap[]>(() =>
     this.list.hasValue() ? this.list.value() : [],
+  );
+
+  /** Groups of the course in Courses, to choose who sees each roadmap (HU-61, T-61.3). */
+  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined);
+  readonly courseGroups = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
+  readonly groupNames = computed(
+    () => new Map(this.courseGroups().map(group => [group.id, group.name])),
   );
 
   /** Message of a failed list read, by backend error code (e.g. not the owner of the course). */
@@ -162,6 +180,10 @@ export class CourseRoadmapsPageComponent {
   readonly editName = signal('');
   readonly editScope = signal<string | undefined>(undefined);
   readonly editError = signal('');
+  /** `all` (every student of the course) or `groups` (only `editGroupIds`). */
+  readonly editAudience = signal<string | undefined>(AUDIENCE_ALL);
+  readonly editGroupIds = signal<readonly string[]>([]);
+  readonly editGroupsError = signal('');
 
   readonly archiveOpen = signal(false);
   readonly archiving = signal<CourseRoadmap | null>(null);
@@ -197,6 +219,19 @@ export class CourseRoadmapsPageComponent {
       description: this.i18n.t(`courseRoadmaps.scopeHint.${scope}`),
     })),
   );
+
+  readonly audienceOptions = computed<GenericRadioOption[]>(() => [
+    {
+      value: AUDIENCE_ALL,
+      label: this.i18n.t('courseRoadmaps.audience.allLabel'),
+      description: this.i18n.t('courseRoadmaps.audience.allHint'),
+    },
+    {
+      value: AUDIENCE_GROUPS,
+      label: this.i18n.t('courseRoadmaps.audience.groupsLabel'),
+      description: this.i18n.t('courseRoadmaps.audience.groupsHint'),
+    },
+  ]);
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly createInput = viewChild('createInput', { read: ElementRef });
@@ -274,7 +309,7 @@ export class CourseRoadmapsPageComponent {
     });
   }
 
-  // ── Edit (name and XP mode) ────────────────────────────────────────────────
+  // ── Edit (name, XP mode and who sees it) ───────────────────────────────────
 
   openEdit(roadmap: CourseRoadmap): void {
     if (this.saving()) return;
@@ -282,7 +317,18 @@ export class CourseRoadmapsPageComponent {
     this.editName.set(roadmap.name);
     this.editScope.set(roadmap.progressScope);
     this.editError.set('');
+    this.editAudience.set(roadmap.visibleToAll ? AUDIENCE_ALL : AUDIENCE_GROUPS);
+    this.editGroupIds.set(roadmap.groupIds);
+    this.editGroupsError.set('');
     this.editOpen.set(true);
+  }
+
+  /** Adds or removes one group of the roadmap being edited. */
+  toggleGroup(groupId: string, checked: boolean): void {
+    this.editGroupsError.set('');
+    this.editGroupIds.update(ids =>
+      checked ? [...ids.filter(id => id !== groupId), groupId] : ids.filter(id => id !== groupId),
+    );
   }
 
   closeEdit(): void {
@@ -299,28 +345,53 @@ export class CourseRoadmapsPageComponent {
       this.editError.set(invalid);
       return;
     }
+    const all = this.editAudience() !== AUDIENCE_GROUPS;
+    const groupIds = all ? [] : this.editGroupIds();
+    if (!all && groupIds.length === 0) {
+      this.editGroupsError.set(this.i18n.t('courseRoadmaps.errors.groupsRequired'));
+      return;
+    }
     const scope = this.editScope() as ProgressScope | undefined;
     const patch = {
       ...(name !== roadmap.name ? { name } : {}),
       ...(scope && scope !== roadmap.progressScope ? { progressScope: scope } : {}),
     };
-    if (Object.keys(patch).length === 0) {
+    // One call per thing that changed: the name and XP mode, and who sees it.
+    const steps: Observable<CourseRoadmap>[] = [];
+    if (Object.keys(patch).length > 0) steps.push(this.service.update(roadmap.roadmapId, patch));
+    if (audienceChanged(roadmap, all, groupIds)) {
+      steps.push(this.service.assignGroups(roadmap.roadmapId, all, groupIds));
+    }
+    if (steps.length === 0) {
       this.editOpen.set(false);
       return;
     }
     this.saving.set(true);
-    this.service.update(roadmap.roadmapId, patch).subscribe({
-      next: saved => {
-        this.saving.set(false);
-        this.editOpen.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.saved', { name: saved.name }));
-        this.list.reload();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.fail(error, this.editError);
-      },
-    });
+    concat(...steps)
+      .pipe(last())
+      .subscribe({
+        next: saved => {
+          this.saving.set(false);
+          this.editOpen.set(false);
+          this.toast.success(this.i18n.t('courseRoadmaps.feedback.saved', { name: saved.name }));
+          this.list.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.failEdit(error);
+        },
+      });
+  }
+
+  /** A group error shows at the groups field (and reads the groups again); the rest as usual. */
+  private failEdit(error: unknown): void {
+    const code = error instanceof RoadmapApiError ? error.code : 'unknown';
+    if (GROUP_ERRORS.has(code)) {
+      this.editGroupsError.set(this.i18n.t(roadmapErrorKey(code)));
+      this.groups.reload();
+      return;
+    }
+    this.fail(error, this.editError);
   }
 
   // ── Primary ────────────────────────────────────────────────────────────────
@@ -491,4 +562,16 @@ export class CourseRoadmapsPageComponent {
   private focusHeading(): void {
     afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
   }
+}
+
+/** Whether the chosen audience differs from the saved one (the order of the groups does not count). */
+function audienceChanged(
+  roadmap: CourseRoadmap,
+  all: boolean,
+  groupIds: readonly string[],
+): boolean {
+  if (all !== roadmap.visibleToAll) return true;
+  if (all) return false;
+  const saved = new Set(roadmap.groupIds);
+  return saved.size !== groupIds.length || groupIds.some(id => !saved.has(id));
 }
