@@ -2457,6 +2457,23 @@
     }
   },
   "auth": {
+    "passwordStrength": {
+      "label": "Fuerza de la contraseña",
+      "veryWeak": "Muy débil",
+      "weak": "Débil",
+      "fair": "Media",
+      "strong": "Fuerte",
+      "veryStrong": "Muy fuerte",
+      "predictable": {
+        "sequence": "Esta contraseña es fácil de adivinar: contiene una secuencia (como 123456 o abcdef).",
+        "repeat": "Esta contraseña es fácil de adivinar: repite el mismo carácter.",
+        "keyboard": "Esta contraseña es fácil de adivinar: sigue el orden del teclado (como qwerty).",
+        "common": "Esta contraseña es fácil de adivinar: se arma con palabras muy comunes.",
+        "personal": "Esta contraseña es fácil de adivinar: usa datos tuyos, como tu nombre o tu correo.",
+        "block": "Esta contraseña es fácil de adivinar: repite un mismo tramo.",
+        "keepAnyway": "Podés usarla igual, pero te recomendamos elegir otra."
+      }
+    },
     "help": {
       "rememberDevice": {
         "title": "Recordar este dispositivo",
