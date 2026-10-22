@@ -263,6 +263,14 @@ describe('BackofficeShellComponent', () => {
       );
     });
 
+    it('keeps the active organization slug on every section link', async () => {
+      const { host } = await renderAt('/o/tup/admin/users', [allowing('all')]);
+
+      const links = tabButtons(host).map(tab => tab.getAttribute('href'));
+      expect(links.length).toBeGreaterThan(1);
+      expect(links.every(link => link?.startsWith('/o/tup/admin/'))).toBe(true);
+    });
+
     it('goes to a section when its tab is clicked', async () => {
       const { shell, host } = await renderAt('/admin/audit', [allowing('all')]);
       const router = TestBed.inject(Router);

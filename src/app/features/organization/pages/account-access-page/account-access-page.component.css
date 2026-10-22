@@ -6,7 +6,6 @@
   display: grid;
   gap: var(--space-6);
   width: min(90vw, 108rem);
-  max-width: 108rem;
   margin: 0 auto;
   padding: var(--space-6);
 }
@@ -81,23 +80,12 @@ h3 {
 .exception-controls {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .exception-title-row {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-width: 0;
-  flex-shrink: 0;
-}
-
-.exception-title-row h3 {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .exception-title-row app-help-hint {
@@ -120,6 +108,24 @@ h3 {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.permission-groups {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.permission-group-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+}
+
+.permission-status-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .pack-assignment {
@@ -149,11 +155,6 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-.permission-detail p:first-child {
-  display: grid;
-  gap: var(--space-1);
-}
-
 .pack-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
@@ -176,10 +177,10 @@ h3 {
   align-items: start;
 }
 
-.pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--space-4);
+.pagination > generic-pagination {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 .loading {
@@ -200,6 +201,10 @@ h3 {
   .section-heading {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+  }
+
+  .permission-group-heading {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .exception-form {

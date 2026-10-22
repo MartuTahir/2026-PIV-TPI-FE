@@ -42,6 +42,7 @@ describe('UsersListPageComponent', () => {
   let fixture: ComponentFixture<UsersListPageComponent>;
   let http: HttpTestingController;
   let routerNavigateSpy: MockInstance<Router['navigate']>;
+  let routerNavigateByUrlSpy: MockInstance<Router['navigateByUrl']>;
   let canEdit: boolean;
   let deniedCapability: string | null;
 
@@ -77,6 +78,8 @@ describe('UsersListPageComponent', () => {
           useValue: {
             can: (capability: string): boolean => capability !== deniedCapability,
             canEditUser: (): boolean => canEdit,
+            canChangeUserRole: (): boolean => canEdit,
+            canDeactivateUser: (): boolean => canEdit,
             assignableRoles: (): string[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
           },
         },
@@ -84,7 +87,9 @@ describe('UsersListPageComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UsersListPageComponent);
-    routerNavigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const router = TestBed.inject(Router);
+    routerNavigateSpy = vi.spyOn(router, 'navigate');
+    routerNavigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -197,6 +202,18 @@ describe('UsersListPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/profile/public/u-24');
   });
 
+  it('opens account access inside the active organization from the user list', async () => {
+    await load(buildUsers(5));
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/o/tup/admin/users');
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find(item => item.textContent?.trim() === 'Permisos de la cuenta')
+      ?.click();
+
+    expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
+  });
+
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
@@ -231,13 +248,13 @@ describe('UsersListPageComponent', () => {
     expect(titles[0].closest('.visually-hidden')).not.toBeNull();
   });
 
-  it('offers only the profile in the menu of a user the session cannot edit', async () => {
+  it('offers profile and readable access without mutation actions for a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
@@ -245,7 +262,7 @@ describe('UsersListPageComponent', () => {
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta', 'Cambiar rol', 'Eliminar']);
   });
 
   it('opens the delete confirmation as a modal over the list', async () => {

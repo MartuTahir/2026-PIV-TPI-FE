@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
@@ -99,6 +99,7 @@ describe('AccountAccessPageComponent', () => {
     hasValue: signal(true),
     reload: vi.fn(),
   };
+  const baseCatalogue = catalogueResource.value();
   const packsResource = {
     value: signal([
       assignedPack,
@@ -126,20 +127,10 @@ describe('AccountAccessPageComponent', () => {
     reload: vi.fn(),
   };
 
-  beforeEach(() => {
-    localStorage.removeItem('tpi.view.platform.account-access.assigned-packs');
-    accessResource.reload.mockClear();
-    effectiveResource.reload.mockClear();
-    catalogueResource.reload.mockClear();
-    packsResource.reload.mockClear();
-    rolePackResource.reload.mockClear();
-    accessResource.error.set(null);
-    effectiveResource.error.set(null);
-    catalogueResource.error.set(null);
-    packsResource.error.set(null);
-    assignPack = vi.fn(() => of(undefined));
-    setPermission = vi.fn(() => of(undefined));
-    clearPermission = vi.fn(() => of(undefined));
+  function createFixture(
+    scope: 'platform' | 'organization' = 'platform',
+    routerUrl?: string,
+  ): void {
     const paramMap = convertToParamMap({ accountId: 'account-1' });
     TestBed.configureTestingModule({
       imports: [AccountAccessPageComponent],
@@ -149,7 +140,7 @@ describe('AccountAccessPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { data: { scope: 'platform' }, paramMap },
+            snapshot: { data: { scope }, paramMap },
             paramMap: of(paramMap),
           },
         },
@@ -170,8 +161,29 @@ describe('AccountAccessPageComponent', () => {
         },
       ],
     });
+    if (routerUrl) {
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(routerUrl);
+    }
     fixture = TestBed.createComponent(AccountAccessPageComponent);
     fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    localStorage.removeItem('tpi.view.platform.account-access.assigned-packs');
+    accessResource.reload.mockClear();
+    effectiveResource.reload.mockClear();
+    catalogueResource.reload.mockClear();
+    packsResource.reload.mockClear();
+    rolePackResource.reload.mockClear();
+    accessResource.error.set(null);
+    effectiveResource.error.set(null);
+    catalogueResource.error.set(null);
+    catalogueResource.value.set(baseCatalogue);
+    packsResource.error.set(null);
+    assignPack = vi.fn(() => of(undefined));
+    setPermission = vi.fn(() => of(undefined));
+    clearPermission = vi.fn(() => of(undefined));
+    createFixture();
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -198,7 +210,72 @@ describe('AccountAccessPageComponent', () => {
     expect(root().textContent).not.toContain('Leer usuarios de organización');
     expect(root().querySelector('generic-tabs')).not.toBeNull();
     expect(root().querySelector('generic-table')).not.toBeNull();
+    expect(root().querySelector('generic-pagination')).toBeNull();
     expect(root().querySelector('generic-disclosure.account-identifier')).not.toBeNull();
+  });
+
+  it('filters effective permissions from the exception card across service groups', () => {
+    const invoicePermissions = Array.from({ length: 21 }, (_value, index) => ({
+      code: `accounting.invoice.read-${index}`,
+      label: `Consultar factura ${index}`,
+      labelEn: `Read invoice ${index}`,
+      description: 'Ver datos de facturación',
+      descriptionEn: 'View invoice details',
+      scope: 'platform',
+      service: 'accounting',
+    }));
+    catalogueResource.value.set([
+      ...catalogueResource.value(),
+      ...invoicePermissions,
+      {
+        code: 'notifications.alert.send',
+        label: 'Enviar avisos',
+        labelEn: 'Send alerts',
+        description: 'Notificar a las personas usuarias',
+        descriptionEn: 'Notify users',
+        scope: 'platform',
+        service: 'notifications',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const defaultGroups = root().querySelectorAll<HTMLDetailsElement>(
+      '.permission-group-heading generic-disclosure details',
+    );
+    expect(defaultGroups.length).toBeGreaterThan(1);
+    expect(defaultGroups[0].open).toBe(true);
+    expect(defaultGroups[1].open).toBe(false);
+
+    const search = root().querySelector<HTMLInputElement>(
+      '.permission-controls generic-search-field input',
+    );
+    expect(search).not.toBeNull();
+    if (!search) return;
+    search.value = 'read';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const groups = root().querySelectorAll('.permission-group-heading');
+    expect(groups).toHaveLength(2);
+    expect(groups[0].textContent).toContain('Contabilidad');
+    expect(groups[1].textContent).toContain('Plataforma');
+    expect(Array.from(groups).every(group => group.querySelector('details')?.open)).toBe(true);
+    expect(root().textContent).toContain('Consultar factura 0');
+    expect(root().textContent).toContain('Leer cuentas');
+    expect(root().textContent).not.toContain('Notificaciones');
+    expect(root().querySelectorAll('.permission-controls generic-search-field')).toHaveLength(1);
+    expect(root().querySelector('generic-table generic-search-field')).toBeNull();
+    expect(groups[0].querySelectorAll('tbody tr')).toHaveLength(20);
+    expect(groups[0].querySelectorAll('nav[aria-label="Paginación de permisos"]')).toHaveLength(1);
+  });
+
+  it('returns from organization access to the slug-scoped user directory', () => {
+    TestBed.resetTestingModule();
+    createFixture('organization', '/o/tup/admin/users/account-1/access');
+
+    const backLink = root().querySelector<HTMLAnchorElement>('generic-back-link a');
+    expect(backLink?.getAttribute('href')).toBe('/o/tup/admin/users');
+    expect(backLink?.textContent).toContain('Volver a usuarios');
   });
 
   it('places approved help beside the exceptions heading and describes the effect control', () => {

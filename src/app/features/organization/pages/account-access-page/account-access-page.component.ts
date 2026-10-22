@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { Observable } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -15,6 +16,7 @@ import {
   GenericPagination,
   GenericSelect,
   GenericSelectOption,
+  GenericSearchField,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -27,6 +29,10 @@ import type { GenericTableColumn, GenericTableRow, GenericTabItem, ViewMode } fr
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type {
@@ -69,12 +75,21 @@ function readPackViewMode(key: string): ViewMode {
   }
 }
 
+interface PermissionServiceGroup {
+  key: string;
+  label: string;
+  rows: GenericTableRow[];
+  allowedCount: number;
+  deniedCount: number;
+}
+
 /** Shows localized effective access and its source for one account. */
 @Component({
   selector: 'app-account-access-page',
   standalone: true,
   imports: [
     GenericBadge,
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -83,6 +98,7 @@ function readPackViewMode(key: string): ViewMode {
     GenericEmptyState,
     GenericPagination,
     GenericSelect,
+    GenericSearchField,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -100,6 +116,7 @@ function readPackViewMode(key: string): ViewMode {
 export class AccountAccessPageComponent {
   protected readonly help = ORGANIZATION_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly service = inject(AccessAdminService);
@@ -117,8 +134,10 @@ export class AccountAccessPageComponent {
   readonly selectedPermissionCode = signal('');
   readonly selectedEffect = signal<PermissionEffect>('ALLOW');
   readonly activeTab = signal('accesses');
-  readonly permissionPage = signal(0);
-  readonly permissionPageSize = signal(8);
+  readonly permissionSearch = signal('');
+  readonly permissionGroupPages = signal<Record<string, number>>({});
+  readonly permissionGroupOpenOverrides = signal<Record<string, boolean>>({});
+  readonly permissionGroupPageSize = 20;
   readonly packViewMode = signal<ViewMode>(readPackViewMode(this.packViewKey));
   readonly packPage = signal(0);
   readonly packPageSize = signal(this.packViewMode() === 'cards' ? 6 : 8);
@@ -217,6 +236,18 @@ export class AccountAccessPageComponent {
   protected readonly accountRole = computed(() =>
     this.roleLabel(this.access.value()?.account?.role),
   );
+  protected accountListLink(): string {
+    return this.scope === 'platform'
+      ? '/platform/accounts'
+      : scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin/users');
+  }
+  protected accountListLabel(): string {
+    return this.i18n.t(
+      this.scope === 'platform'
+        ? 'organization.permissions.backToAccounts'
+        : 'organization.permissions.backToUsers',
+    );
+  }
   protected readonly packOptions = computed<GenericSelectOption[]>(() => {
     const assigned = new Set(this.assignedPacks().map(pack => pack.id));
     return this.visiblePacks()
@@ -271,9 +302,36 @@ export class AccountAccessPageComponent {
       access: '',
     })),
   );
-  protected readonly visiblePermissionRows = computed(() => {
-    const start = this.permissionPage() * this.permissionPageSize();
-    return this.permissionRows().slice(start, start + this.permissionPageSize());
+  protected readonly permissionGroups = computed<PermissionServiceGroup[]>(() => {
+    const query = this.permissionSearch().trim().toLowerCase();
+    const groups = new Map<string, PermissionServiceGroup>();
+    for (const row of this.permissionRows()) {
+      const code = this.permissionCode(row);
+      const service = code.split('.', 1)[0] ?? code;
+      const label = this.permissionServiceLabel(service);
+      const searchable = [
+        code,
+        this.permissionLabel(code),
+        this.permissionDescription(code),
+        String(row['status'] ?? ''),
+        String(row['sources'] ?? ''),
+        label,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (query && !searchable.includes(query)) continue;
+      let group = groups.get(service);
+      if (!group) {
+        group = { key: service, label, rows: [], allowedCount: 0, deniedCount: 0 };
+        groups.set(service, group);
+      }
+      group.rows.push(row);
+      if (this.effectiveCodes().has(code)) group.allowedCount += 1;
+      else group.deniedCount += 1;
+    }
+    return [...groups.values()].sort((left, right) =>
+      left.label.localeCompare(right.label, this.i18n.lang()),
+    );
   });
   protected readonly selectedPermissionTechnicalCode = computed(() =>
     this.selectedPermissionCode(),
@@ -354,6 +412,51 @@ export class AccountAccessPageComponent {
         : 'organization.permissions.permissionCountMany',
       { count },
     );
+  }
+
+  protected permissionStatusCountLabel(count: number, allowed: boolean): string {
+    return this.i18n.t(
+      allowed
+        ? count === 1
+          ? 'organization.permissions.allowedCountOne'
+          : 'organization.permissions.allowedCount'
+        : count === 1
+          ? 'organization.permissions.deniedCountOne'
+          : 'organization.permissions.deniedCount',
+      { count },
+    );
+  }
+
+  protected permissionGroupIsOpen(group: PermissionServiceGroup, index: number): boolean {
+    if (this.permissionSearch().trim()) return true;
+    return this.permissionGroupOpenOverrides()[group.key] ?? index === 0;
+  }
+
+  protected setPermissionGroupOpen(key: string, open: boolean): void {
+    this.permissionGroupOpenOverrides.update(state => ({ ...state, [key]: open }));
+  }
+
+  protected visibleRowsForGroup(group: PermissionServiceGroup): GenericTableRow[] {
+    const start = (this.permissionGroupPages()[group.key] ?? 0) * this.permissionGroupPageSize;
+    return group.rows.slice(start, start + this.permissionGroupPageSize);
+  }
+
+  protected changePermissionSearch(query: string): void {
+    this.permissionSearch.set(query);
+    this.permissionGroupPages.set({});
+  }
+
+  protected changePermissionGroupPage(key: string, page: number): void {
+    this.permissionGroupPages.update(state => ({ ...state, [key]: page }));
+  }
+
+  protected permissionServiceLabel(service: string): string {
+    const keyPart = service.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+    const key = `organization.permissions.services.${keyPart}`;
+    const translated = this.i18n.t(key);
+    return translated === key
+      ? service.replaceAll('-', ' ').replace(/\b\w/g, letter => letter.toUpperCase())
+      : translated;
   }
 
   protected permissionCode(row: GenericTableRow): string {
