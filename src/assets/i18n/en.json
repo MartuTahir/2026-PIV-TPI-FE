@@ -7670,6 +7670,7 @@
         "emptyDescription": "No calibration run has been recorded yet.",
         "emptyTable": "No runs.",
         "showDetail": "See detail",
+        "showDetailOf": "View detail of the run of {{ date }}",
         "detailTitle": "Run detail",
         "dimensionsTitle": "Errors by dimension",
         "noDimensions": "The run has no errors by dimension.",
@@ -7682,7 +7683,8 @@
           "dimension": "Dimension",
           "error": "Error",
           "field": "Field",
-          "value": "Value"
+          "value": "Value",
+          "actions": "Actions"
         },
         "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
         "help": {
@@ -7706,7 +7708,15 @@
         "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "emptyDimensions": "No errors by dimension.",
         "otherFieldsTitle": "Other fields",
-        "emptyOtherFields": "No other fields."
+        "emptyOtherFields": "No other fields.",
+        "verdicts": {
+          "approved": "Approved",
+          "disapproved": "Disapproved",
+          "error": "Failed",
+          "inProgress": "In progress",
+          "queued": "Queued",
+          "cancelled": "Cancelled"
+        }
       }
     },
     "courseParameters": {

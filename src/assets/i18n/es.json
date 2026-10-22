@@ -7670,6 +7670,7 @@
         "emptyDescription": "Todavía no se registró ninguna corrida de calibración.",
         "emptyTable": "Sin corridas.",
         "showDetail": "Ver detalle",
+        "showDetailOf": "Ver detalle de la corrida del {{ date }}",
         "detailTitle": "Detalle de la corrida",
         "dimensionsTitle": "Errores por dimensión",
         "noDimensions": "La corrida no tiene errores por dimensión.",
@@ -7682,7 +7683,8 @@
           "dimension": "Dimensión",
           "error": "Error",
           "field": "Campo",
-          "value": "Valor"
+          "value": "Valor",
+          "actions": "Acciones"
         },
         "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
         "help": {
@@ -7706,7 +7708,15 @@
         "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "emptyDimensions": "Sin errores por dimensión.",
         "otherFieldsTitle": "Otros campos",
-        "emptyOtherFields": "Sin otros campos."
+        "emptyOtherFields": "Sin otros campos.",
+        "verdicts": {
+          "approved": "Aprobado",
+          "disapproved": "Desaprobado",
+          "error": "Con error",
+          "inProgress": "En proceso",
+          "queued": "En cola",
+          "cancelled": "Cancelada"
+        }
       }
     },
     "courseParameters": {
