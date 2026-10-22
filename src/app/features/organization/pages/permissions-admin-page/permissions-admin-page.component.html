@@ -57,12 +57,14 @@
                 <h2 id="role-permissions-title">{{ 'organization.permissions.roleTitle' | t }}</h2>
                 <p>{{ 'organization.permissions.roleDescription' | t }}</p>
               </div>
-              <generic-select
-                [label]="'organization.permissions.roleLabel' | t"
-                [options]="roleOptions()"
-                [value]="selectedRole()"
-                (valueChange)="chooseRole($event)"
-              />
+              @if (scope === 'organization') {
+                <generic-select
+                  [label]="'organization.permissions.roleLabel' | t"
+                  [options]="roleOptions()"
+                  [value]="selectedRole()"
+                  (valueChange)="chooseRole($event)"
+                />
+              }
             </div>
 
             @if (defaultRoleInfoAvailable()) {

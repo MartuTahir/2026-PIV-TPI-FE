@@ -122,6 +122,32 @@ describe('AccessAdminService', () => {
     expect(accessResource.value()?.sources?.['platform.access.read']?.[0]?.type).toBe('ROLE_PACK');
   });
 
+  it('uses the platform role supported by the platform role-pack endpoint', async () => {
+    const role = signal<'ADMIN' | 'PLATFORM_SUPER_ADMIN'>('ADMIN');
+    const resource = TestBed.runInInjectionContext(() => service.rolePack(() => 'platform', role));
+    TestBed.tick();
+
+    const request = http.expectOne(API.platformPermissionRole('PLATFORM_SUPER_ADMIN'));
+    http.expectNone(API.platformPermissionRole('ADMIN'));
+    request.flush({
+      role: 'PLATFORM_SUPER_ADMIN',
+      pack: {
+        id: 'platform-super-admin-pack',
+        key: 'PLATFORM_SUPER_ADMIN',
+        name: 'Platform super admin',
+        description: '',
+        kind: 'FACTORY',
+        holder_kind: 'PLATFORM',
+        organization_id: null,
+        copied_from_pack_id: null,
+        permissions: ['platform.access.read'],
+      },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.role).toBe('PLATFORM_SUPER_ADMIN');
+  });
+
   it('creates organization packs with the API contract field names', () => {
     service
       .createOrganizationPack({

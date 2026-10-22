@@ -48,11 +48,13 @@ export class AccessAdminService {
     role: () => PermissionRole | undefined,
   ): HttpResourceRef<RolePermissionPack | undefined> {
     return this.http.resource(() => {
+      const scopeValue = scope();
+      if (scopeValue === 'platform') {
+        return API.platformPermissionRole('PLATFORM_SUPER_ADMIN');
+      }
       const roleValue = role();
       if (!roleValue) return undefined;
-      return scope() === 'platform'
-        ? API.platformPermissionRole(roleValue)
-        : API.organizationPermissionRole(roleValue);
+      return API.organizationPermissionRole(roleValue);
     });
   }
 
