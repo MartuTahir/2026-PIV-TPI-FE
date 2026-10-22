@@ -85,6 +85,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
         <div class="head-tools">
           @if (pickerMode() === 'manage') {
             <generic-segmented
+              size="sm"
               [label]="'marketplace.misc.list.scopeLabel' | t"
               [options]="scopeOptions()"
               [(value)]="scope"
@@ -141,7 +142,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [title]="'marketplace.misc.list.noCoursesTitle' | t"
                 [description]="'marketplace.misc.list.noCoursesDescription' | t"
               >
-                <a genericButton action variant="gold" size="sm" routerLink="/roadmap/student">
+                <a genericButton action variant="primary" size="sm" routerLink="/roadmap/student">
                   {{ 'marketplace.misc.list.toMyClasses' | t }}
                 </a>
               </generic-empty-state>
@@ -160,7 +161,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [title]="'marketplace.misc.list.noCohortsTitle' | t"
                 [description]="'marketplace.misc.list.noCohortsDescription' | t"
               >
-                <a genericButton action variant="gold" size="sm" routerLink="/courses">
+                <a genericButton action variant="primary" size="sm" routerLink="/courses">
                   {{ 'marketplace.misc.list.toMyCourses' | t }}
                 </a>
               </generic-empty-state>

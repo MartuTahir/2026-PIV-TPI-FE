@@ -3,8 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
+  readCohortSettings,
 } from '../../data-access/cohort-settings.models';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -437,7 +438,7 @@ describe('CohortSettingsFormComponent', () => {
   it('renders the eight sections in order', () => {
     render();
     const sections = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
     ).map(section => section.getAttribute('data-section'));
 
     expect(sections).toEqual([
@@ -456,18 +457,22 @@ describe('CohortSettingsFormComponent', () => {
     fixture.componentRef.setInput('connectedGroups', 1);
     render();
 
-    expect(component.summaries().general).toBe('Comisión 1 · Profesores y alumnos · 2 etiquetas');
-    expect(component.summaries().appearance).toBe('Personalizado · #3A86FF');
-    expect(component.summaries().schedule).toBe('Presencial · 01/04/26–31/07/26 · 18:30–22:30');
-    expect(component.summaries().enrollment).toContain('Cupo 40');
+    expect(component.summaries().general).toBe(
+      'Comisión 1 · Visible para: profesores y alumnos · 2 etiquetas',
+    );
+    expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
+    expect(component.summaries().schedule).toBe(
+      'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
+    );
+    expect(component.summaries().enrollment).toContain('Cupo: 40');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
-    expect(component.summaries().ai).toBe('IA habilitada');
+    expect(component.summaries().ai).toBe('IA: habilitada');
 
     component.modality.set('HYBRID');
     component.color.set('#f59e0b');
 
-    expect(component.summaries().schedule).toContain('Híbrida');
-    expect(component.summaries().appearance).toContain('Oro Épico · #F59E0B');
+    expect(component.summaries().schedule).toContain('Modalidad: Híbrida');
+    expect(component.summaries().appearance).toContain('Color: Oro Épico (#F59E0B)');
   });
 
   it('marks the sections that hold unsaved changes in their summary', () => {
@@ -475,8 +480,8 @@ describe('CohortSettingsFormComponent', () => {
     component.endDate.set('2026-08-15');
 
     expect([...component.changedSections()]).toEqual(['schedule']);
-    expect(component.summaries().schedule).toMatch(/^Tenés cambios sin guardar · /);
-    expect(component.summaries().general).not.toContain('Tenés cambios sin guardar');
+    expect(component.summaries().schedule).toMatch(/^Modificado · /);
+    expect(component.summaries().general).not.toContain('Modificado');
   });
 
   it('opens the section holding an invalid field when saving', () => {
@@ -494,13 +499,13 @@ describe('CohortSettingsFormComponent', () => {
         '.save-bar .actions button',
       )[1];
     render();
-    expect(saveStatus()).toBe('');
+    expect(saveStatus()).toBe('Sin cambios');
     expect(saveButton().disabled).toBe(true);
 
     component.displayName.set('Otra');
     fixture.detectChanges();
 
-    expect(saveStatus()).toBe('Tenés cambios sin guardar');
+    expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
     expect(saveButton().disabled).toBe(false);
   });
 
@@ -524,7 +529,7 @@ describe('CohortSettingsFormComponent', () => {
 
     component.aiSwitch.set(false);
     expect([...component.changedSections()]).toEqual(['ai']);
-    expect(component.summaries().ai).toBe('Tenés cambios sin guardar · IA deshabilitada');
+    expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
 
     submit();
 
@@ -588,5 +593,373 @@ describe('CohortSettingsFormComponent', () => {
         settings: { gitOrganization: 'utn-frc-piv-nuevo' },
       },
     ]);
+  });
+
+  describe('change count', () => {
+    it('starts at zero and says there are no changes', () => {
+      render();
+
+      expect(component.changeCount()).toBe(0);
+      expect(saveStatus()).toBe('Sin cambios');
+    });
+
+    it('counts one change in singular and several in plural', () => {
+      render();
+      component.displayName.set('Otra');
+      fixture.detectChanges();
+      expect(component.changeCount()).toBe(1);
+      expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
+
+      component.endDate.set('2026-08-15');
+      component.classroom.set('Aula 305');
+      fixture.detectChanges();
+      expect(component.changeCount()).toBe(3);
+      expect(saveStatus()).toBe('Tenés 3 cambios sin guardar');
+    });
+
+    it('goes back to zero when a field is typed back to its saved value', () => {
+      render();
+      component.classroom.set('Aula 305');
+      component.classroom.set('Aula 304');
+
+      expect(component.changeCount()).toBe(0);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('counts the Git organization once although it is sent twice', () => {
+      render();
+      component.gitOrganization.set('utn-frc-piv-nuevo');
+
+      expect(component.changeCount()).toBe(1);
+    });
+
+    it('counts the short description once although its legacy copy is sent too', () => {
+      render();
+      component.shortDescription.set('Lunes y miércoles');
+
+      expect(component.changes().settings?.shortDescription).toBe('Lunes y miércoles');
+      expect(component.changeCount()).toBe(1);
+    });
+
+    it('counts the AI switch as a change', () => {
+      render();
+      component.aiSwitch.set(false);
+
+      expect(component.changeCount()).toBe(1);
+    });
+
+    it('does not count the default invitation values the professor never touched', () => {
+      render({
+        settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
+      });
+
+      expect(component.changeCount()).toBe(0);
+    });
+
+    it('ignores spaces around a value that did not change', () => {
+      render();
+      component.displayName.set('  Comisión 1  ');
+
+      expect(component.changeCount()).toBe(0);
+    });
+
+    it('goes back to zero after discarding', () => {
+      render();
+      component.displayName.set('Otra');
+      component.maxStudents.set('20');
+
+      component.discard();
+      fixture.detectChanges();
+
+      expect(component.changeCount()).toBe(0);
+      expect(saveStatus()).toBe('Sin cambios');
+    });
+
+    it('builds the plural label from the count', () => {
+      render();
+      component.displayName.set('Otra');
+      component.classroom.set('Aula 305');
+
+      expect(component.changeCountLabel()).toBe('Tenés 2 cambios sin guardar');
+    });
+  });
+
+  describe('section indicators', () => {
+    function section(id: string): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `app-cohort-settings-section[data-section="${id}"]`,
+      )!;
+    }
+
+    it('marks only the section that holds the change', () => {
+      render();
+      component.classroom.set('Aula 305');
+      fixture.detectChanges();
+
+      expect(component.sectionState('schedule')).toBe('modified');
+      expect(section('schedule').classList).toContain('is-modified');
+      expect(section('general').classList).not.toContain('is-modified');
+      expect(section('enrollment').classList).not.toContain('is-modified');
+    });
+
+    it('marks no section while nothing changed', () => {
+      render();
+      const marked = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+          'app-cohort-settings-section.is-modified, app-cohort-settings-section.is-invalid',
+        ),
+      ];
+
+      expect(marked).toEqual([]);
+    });
+
+    it('shows an invalid field over a pending change in the same section', () => {
+      render();
+      component.maxStudents.set('999');
+      fixture.detectChanges();
+
+      expect(component.sectionState('enrollment')).toBe('invalid');
+      expect(section('enrollment').classList).toContain('is-invalid');
+      expect(section('enrollment').classList).not.toContain('is-modified');
+      expect(component.summaries().enrollment).toMatch(/^Con errores · /);
+    });
+
+    it('clears the error mark once the field is fixed and keeps the change mark', () => {
+      render();
+      component.maxStudents.set('999');
+      component.maxStudents.set('30');
+      fixture.detectChanges();
+
+      expect(component.sectionState('enrollment')).toBe('modified');
+      expect(section('enrollment').classList).not.toContain('is-invalid');
+    });
+
+    it('marks an invalid field even when it holds no change', () => {
+      render({ settings: { ...savedSettings, startTime: '22:30', endTime: '18:30' } });
+
+      expect(component.changeCount()).toBe(0);
+      expect(component.sectionState('schedule')).toBe('invalid');
+    });
+
+    it('marks every section that holds an error', () => {
+      render();
+      component.displayName.set('x'.repeat(101));
+      component.registrationAlertDays.set('0');
+
+      expect([...component.invalidSections()]).toEqual(['general', 'advanced']);
+    });
+
+    it('draws the danger zone in its own tone and never marks it', () => {
+      render();
+      component.displayName.set('x'.repeat(101));
+      fixture.detectChanges();
+
+      expect(section('danger').classList).toContain('is-danger');
+      expect(section('danger').classList).not.toContain('is-invalid');
+      expect(section('danger').classList).not.toContain('is-modified');
+    });
+  });
+
+  describe('saving with invalid fields', () => {
+    it('opens the first invalid section in display order and does not emit', () => {
+      render();
+      component.registrationAlertDays.set('90');
+      component.maxStudents.set('0');
+
+      submit();
+
+      expect(component.openSection()).toBe('enrollment');
+      expect(emitted).toEqual([]);
+      expect(component.submitHint()).not.toBe('');
+    });
+
+    it('moves from the open section to the one with the error', () => {
+      render();
+      component.toggleSection('appearance', true);
+      component.displayName.set('x'.repeat(101));
+
+      submit();
+
+      expect(component.openSection()).toBe('general');
+    });
+
+    it('never opens the danger zone when saving fails', () => {
+      render();
+      component.toggleSection('danger', true);
+      component.endTime.set('17:00');
+
+      submit();
+
+      expect(component.openSection()).toBe('schedule');
+    });
+
+    it('focuses the invalid field inside the opened section', async () => {
+      render();
+      document.body.appendChild(fixture.nativeElement as HTMLElement);
+      component.maxStudents.set('abc');
+      fixture.detectChanges();
+
+      submit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const active = document.activeElement as HTMLElement | null;
+      expect(active?.closest('[data-section="enrollment"]')).toBeTruthy();
+      (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    it('saves normally once the errors are fixed', () => {
+      render();
+      component.maxStudents.set('0');
+      submit();
+      component.maxStudents.set('25');
+
+      submit();
+
+      expect(emitted).toEqual([{ settings: { maxStudents: 25 } }]);
+      expect(component.submitHint()).toBe('');
+    });
+  });
+
+  describe('save bar buttons', () => {
+    function buttons(): HTMLButtonElement[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.save-bar .actions button',
+        ),
+      ];
+    }
+
+    it('disables discard and save without changes', () => {
+      render();
+
+      expect(buttons().map(button => button.disabled)).toEqual([true, true]);
+    });
+
+    it('shows save filled with the accent and discard as secondary', () => {
+      render();
+      component.displayName.set('Otra');
+      fixture.detectChanges();
+      const [discard, save] = buttons();
+
+      expect(discard.disabled).toBe(false);
+      expect(save.disabled).toBe(false);
+      expect(save.className).toContain('primary');
+      expect(discard.className).toContain('ghost');
+    });
+
+    it('disables both buttons while saving even with changes', () => {
+      render();
+      component.displayName.set('Otra');
+      render({ submitting: true });
+
+      expect(buttons().map(button => button.disabled)).toEqual([true, true]);
+      expect(buttons()[1].textContent).toContain('Guardando');
+    });
+
+    it('prefers the save error over the change count', () => {
+      fixture.componentRef.setInput('saveError', 'No se pudo guardar.');
+      render();
+      component.displayName.set('Otra');
+      fixture.detectChanges();
+
+      expect(saveStatus()).toBe('No se pudo guardar.');
+    });
+  });
+
+  describe('labeled summaries', () => {
+    it('tells who can see a private course', () => {
+      render({ settings: { ...savedSettings, visibility: 'PRIVATE', tags: [] } });
+
+      expect(component.summaries().general).toBe('Comisión 1 · Visible para: profesores');
+    });
+
+    it('falls back to the course name when the display name is empty', () => {
+      render({ settings: { ...savedSettings, displayName: '', tags: [] } });
+
+      expect(component.summaries().general).toBe(
+        'Programación IV · Visible para: profesores y alumnos',
+      );
+    });
+
+    it('says the color is not customized when there is none', () => {
+      render({ settings: { ...savedSettings, color: '' } });
+
+      expect(component.summaries().appearance).toBe('Color: sin personalizar');
+    });
+
+    it('leaves out the schedule parts that are not loaded', () => {
+      render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
+
+      expect(component.summaries().schedule).toBe('Fechas: 01/04/26–31/07/26');
+    });
+
+    it('labels the enrollment status and the capacity', () => {
+      render({
+        settings: { ...savedSettings, enrollmentStartDate: '', enrollmentDeadline: '' },
+      });
+
+      expect(component.summaries().enrollment).toBe('Inscripción: abierta · Cupo: 40');
+    });
+
+    it('leaves the capacity out while it is not a valid number', () => {
+      render({
+        settings: { ...savedSettings, enrollmentStartDate: '', enrollmentDeadline: '' },
+      });
+      component.maxStudents.set('abc');
+
+      expect(component.summaries().enrollment).toBe('Con errores · Inscripción: abierta');
+    });
+
+    it('labels the closed enrollment', () => {
+      render({
+        settings: {
+          ...savedSettings,
+          enrollmentStartDate: '2020-01-01',
+          enrollmentDeadline: '2020-02-01',
+        },
+      });
+
+      expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
+    });
+
+    it('labels the AI usage and the advanced alert', () => {
+      render();
+      component.aiSwitch.set(false);
+
+      expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
+      expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
+    });
+  });
+});
+
+describe('CohortSettingsFormComponent in English', () => {
+  it('labels the summaries and the save bar in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortSettingsFormComponent],
+      providers: [provideEnglishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CohortSettingsFormComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('settings', {
+      ...readCohortSettings({
+        displayName: 'Section 1',
+        visibility: 'PRIVATE',
+        modality: 'VIRTUAL',
+      }),
+    });
+    fixture.componentRef.setInput('initialStartDate', '2026-04-01');
+    fixture.componentRef.setInput('initialEndDate', '2026-07-31');
+    fixture.detectChanges();
+
+    expect(component.summaries().general).toBe('Section 1 · Visible to: professors');
+    expect(component.summaries().schedule).toContain('Modality: ');
+    expect(component.changeCountLabel()).toBe('You have 0 unsaved changes');
+
+    component.displayName.set('Section 2');
+    fixture.detectChanges();
+
+    expect(component.summaries().general).toMatch(/^Modified · /);
+    expect(component.changeCountLabel()).toBe('You have 1 unsaved change');
   });
 });

@@ -21,6 +21,13 @@ describe('CohortProfessorNavComponent', () => {
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/roster', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/settings/ai', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
+          {
+            path: 'courses/:cohortId/general/sections/:sectionId/settings',
+            component: DummyRouteComponent,
+          },
         ]),
       ],
     }).compileComponents();
@@ -44,7 +51,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(8);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -60,6 +67,7 @@ describe('CohortProfessorNavComponent', () => {
     // HU111: the professor's question bank of the course.
     expect(textContent).toContain('Banco de preguntas');
     expect(textContent).toContain('Configuración');
+    expect(textContent).toContain('Parámetros');
 
     const participantsLink = Array.from(links).find(l =>
       l.textContent?.includes('Participantes'),
@@ -143,5 +151,140 @@ describe('CohortProfessorNavComponent', () => {
     const nameEl = compiled.querySelector('.nav-course-name');
     expect(nameEl?.textContent?.trim()).toBe('Arquitectura de Sistemas Operativos');
     expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
+  });
+
+  describe('settings tab', () => {
+    function link(label: string): HTMLAnchorElement {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
+      ).find(l => l.textContent?.includes(label))!;
+    }
+
+    function activeLinks(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          'a.nav-link.active',
+        ),
+      ).map(l => l.textContent?.trim() ?? '');
+    }
+
+    it('shows a gear instead of a lock', () => {
+      const settings = link('Configuración');
+
+      expect(settings.querySelector('svg.gear-icon')).toBeTruthy();
+      expect(settings.querySelector('svg.gear-icon')?.getAttribute('aria-hidden')).toBe('true');
+      expect(settings.querySelector('generic-icon')).toBeNull();
+    });
+
+    it('keeps the label as the accessible name of the gear tab', () => {
+      expect(link('Configuración').getAttribute('aria-label')).toBe('Configuración');
+    });
+
+    it('draws the gear only on the settings tab', () => {
+      const gears = (fixture.nativeElement as HTMLElement).querySelectorAll('svg.gear-icon');
+
+      expect(gears.length).toBe(1);
+    });
+
+    it('marks settings as the only active tab on the settings page', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/settings');
+      fixture.detectChanges();
+
+      expect(activeLinks()).toEqual(['Configuración']);
+      expect(link('Configuración').getAttribute('aria-current')).toBe('page');
+      expect(link('General').classList.contains('active')).toBe(false);
+      expect(link('General').hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('keeps settings active on its inner screens', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/settings/ai');
+      fixture.detectChanges();
+
+      expect(activeLinks()).toEqual(['Configuración']);
+    });
+
+    it('keeps General inactive on the settings of a content section', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/general/sections/s-1/settings');
+      fixture.detectChanges();
+
+      expect(link('General').classList.contains('active')).toBe(false);
+      expect(link('Configuración').classList.contains('active')).toBe(false);
+    });
+
+    it('marks only General on the general page', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/general');
+      fixture.detectChanges();
+
+      expect(activeLinks()).toEqual(['General']);
+      expect(link('Configuración').hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('hides the settings tab and its gear from a student', () => {
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+      const compiled = fixture.nativeElement as HTMLElement;
+
+      expect(compiled.querySelector('svg.gear-icon')).toBeNull();
+      expect(compiled.textContent).not.toContain('Configuración');
+    });
+  });
+
+  describe('parameters tab', () => {
+    function links(): HTMLAnchorElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
+      );
+    }
+
+    function link(label: string): HTMLAnchorElement {
+      return links().find(l => l.textContent?.includes(label))!;
+    }
+
+    function activeLinks(): string[] {
+      return links()
+        .filter(l => l.classList.contains('active'))
+        .map(l => l.textContent?.trim() ?? '');
+    }
+
+    it('sits right after the settings tab, as the last one', () => {
+      const labels = links().map(l => l.textContent?.trim());
+
+      expect(labels.slice(-2)).toEqual(['Configuración', 'Parámetros']);
+    });
+
+    it('links to the parameters page of the cohort with its own icon', () => {
+      const parameters = link('Parámetros');
+
+      expect(parameters.getAttribute('href')).toBe('/courses/test-cohort-123/parameters');
+      expect(parameters.getAttribute('aria-label')).toBe('Parámetros');
+      expect(parameters.querySelector('generic-icon')).toBeTruthy();
+      expect(parameters.querySelector('svg.gear-icon')).toBeNull();
+    });
+
+    it('marks parameters as the only active tab on the parameters page', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/parameters');
+      fixture.detectChanges();
+
+      expect(activeLinks()).toEqual(['Parámetros']);
+      expect(link('Parámetros').getAttribute('aria-current')).toBe('page');
+      expect(link('Configuración').hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('leaves parameters inactive on the settings page and its inner screens', async () => {
+      await router.navigateByUrl('/courses/test-cohort-123/settings');
+      fixture.detectChanges();
+      expect(link('Parámetros').classList.contains('active')).toBe(false);
+
+      await router.navigateByUrl('/courses/test-cohort-123/settings/ai');
+      fixture.detectChanges();
+      expect(activeLinks()).toEqual(['Configuración']);
+    });
+
+    it('hides the parameters tab from a student', () => {
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(link('Parámetros')).toBeUndefined();
+    });
   });
 });

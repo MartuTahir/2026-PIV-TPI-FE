@@ -74,6 +74,80 @@ describe('MyTermsHistoryComponent', () => {
     expect(textOf(fixture)).toContain('v2');
   });
 
+  it('shows an early acceptance that a cancelled launch voided, so one version is not read as accepted twice', async () => {
+    const fixture = await createFixture(
+      fakeResource({
+        value: eventsPage([
+          { versionCode: 'v1.0.4', eventType: 'ACCEPTED', occurredAt: '2026-10-21T10:00:00Z' },
+          { versionCode: 'v1.0.4', eventType: 'CANCELLED', occurredAt: '2026-10-22T10:00:00Z' },
+          { versionCode: 'v1.0.4', eventType: 'ACCEPTED', occurredAt: '2026-10-24T10:00:00Z' },
+        ]),
+      }),
+    );
+    fixture.detectChanges();
+
+    const kinds = Array.from(elementOf(fixture).querySelectorAll('.kind')).map(node =>
+      node.textContent?.trim(),
+    );
+    expect(kinds).toEqual([
+      'myTermsHistory.events.ACCEPTED',
+      'myTermsHistory.events.CANCELLED',
+      'myTermsHistory.events.ACCEPTED',
+    ]);
+    // Neither a good nor a bad thing: it is not coloured like the other two.
+    const tone = (fixture.componentInstance as unknown as { tone: (type: string) => string }).tone;
+    expect(['ACCEPTED', 'CANCELLED', 'REVOKED'].map(type => tone(type))).toEqual([
+      'success',
+      'neutral',
+      'danger',
+    ]);
+  });
+
+  it('hides the pager until there is more than a page, and counts the events meanwhile', async () => {
+    const events = Array.from({ length: 10 }, (_, i) => ({
+      versionCode: 'v1.0.' + i,
+      eventType: 'ACCEPTED' as const,
+      occurredAt: '2026-10-21T10:00:00Z',
+    }));
+    const fixture = await createFixture(fakeResource({ value: eventsPage(events) }));
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
+    expect(elementOf(fixture).querySelector('.count')?.textContent).toContain(
+      'myTermsHistory.showingAll',
+    );
+  });
+
+  it('says "one event" when there is a single one', async () => {
+    const fixture = await createFixture(
+      fakeResource({
+        value: eventsPage([
+          { versionCode: 'v1', eventType: 'ACCEPTED', occurredAt: '2026-10-21T10:00:00Z' },
+        ]),
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('.count')?.textContent).toContain(
+      'myTermsHistory.showingOne',
+    );
+  });
+
+  it('shows the pager once the events do not fit on a page', async () => {
+    const events = Array.from({ length: 10 }, (_, i) => ({
+      versionCode: 'v1.0.' + i,
+      eventType: 'ACCEPTED' as const,
+      occurredAt: '2026-10-21T10:00:00Z',
+    }));
+    const fixture = await createFixture(
+      fakeResource({ value: { ...eventsPage(events), totalElements: 11, totalPages: 2 } }),
+    );
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('generic-pagination')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('.count')).toBeNull();
+  });
+
   it('lives inside its own collapsible section, like the other term histories', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();

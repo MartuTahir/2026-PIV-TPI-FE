@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
-export type CommunityAction = 'hide' | 'dismiss' | 'restore' | 'load' | 'publish';
+export type CommunityAction =
+  'hide' | 'dismiss' | 'restore' | 'load' | 'publish' | 'assign' | 'revoke';
 
 /**
  * Why a community call failed, from the reader's side. Every action has its own message for
@@ -86,6 +87,12 @@ const FIELD_BY_NAME: Readonly<Record<string, string>> = {
   postType: 'postType',
   forum_id: 'forumId',
   forumId: 'forumId',
+  student_user_id: 'student',
+  studentUserId: 'student',
+  expires_at: 'expiresAt',
+  expiresAt: 'expiresAt',
+  revocation_reason: 'revocationReason',
+  revocationReason: 'revocationReason',
 };
 
 /** One entry of the `errors` member a 422 carries. */

@@ -1,27 +1,52 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { map } from 'rxjs';
+
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericSkeleton,
   GenericTitle,
+  ToastService,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
+import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
+import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+
+/** Query param that carries the selected forum, so a forum has a shareable URL. */
+const FORUM_QUERY_PARAM = 'foro';
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector, and the base content layout.
+ * forum selector and management actions, and the base content layout.
  */
 @Component({
   selector: 'app-community-page',
@@ -32,9 +57,15 @@ import { CommunityForumSelectorComponent } from '../../ui/community-forum-select
     GenericSkeleton,
     GenericEmptyState,
     GenericCallout,
+    GenericBadge,
     GenericButtonStyle,
+    GenericConfirmModal,
+    GenericDrawer,
     GenericIcon,
     HelpHintComponent,
+    OverlayFocusDirective,
+    CommunityForumActionsComponent,
+    CommunityForumFormComponent,
     CommunityForumSelectorComponent,
     RouterLink,
     TPipe,
@@ -48,8 +79,12 @@ export class CommunityPageComponent {
   private readonly communityService = inject(CommunityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
+
+  readonly forumSelector = viewChild(CommunityForumSelectorComponent);
 
   readonly cohortId = computed(
     () =>
@@ -59,6 +94,7 @@ export class CommunityPageComponent {
       '',
   );
   readonly community = this.store.community;
+  readonly forums = this.store.forums;
   readonly activeForums = this.store.activeForums;
   readonly selectedForumId = this.store.selectedForumId;
   readonly selectedForum = this.store.selectedForum;
@@ -66,14 +102,128 @@ export class CommunityPageComponent {
   readonly canCreatePosts = this.store.canCreatePosts;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
+  readonly canManageForums = this.store.canManageForums;
+
+  /** Create/edit drawer state. `editingForum` is null while creating. */
+  readonly isFormOpen = signal(false);
+  readonly editingForum = signal<Forum | null>(null);
+  readonly isSubmitting = signal(false);
+  readonly fieldErrors = signal<ForumFieldErrors>({});
+  readonly formError = signal<string | null>(null);
+
+  /** Forum waiting for the archive confirmation. */
+  readonly isArchiveConfirmOpen = signal(false);
+  readonly forumToArchive = signal<Forum | null>(null);
+
+  /** Tab and tabpanel ids shared with the selector, so `aria-controls` resolves. */
+  readonly selectedPanelId = computed(() => {
+    const forum = this.selectedForum();
+    return forum ? (this.forumSelector()?.panelId(forum.id) ?? null) : null;
+  });
+  readonly selectedTabId = computed(() => {
+    const forum = this.selectedForum();
+    return forum ? (this.forumSelector()?.tabId(forum.id) ?? null) : null;
+  });
+
+  /** The URL is the source of truth for the selected forum (also on back/forward). */
+  private readonly forumParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get(FORUM_QUERY_PARAM))),
+    { initialValue: this.route.snapshot.queryParamMap.get(FORUM_QUERY_PARAM) },
+  );
+
+  /** A computed so reloading the list (still non-empty) does not re-run the URL sync. */
+  private readonly hasForums = computed(() => this.store.forums().length > 0);
+
+  private readonly syncSelectionWithUrl = effect(() => {
+    const requested = this.forumParam();
+    if (this.store.isLoading() || !this.hasForums()) return;
+
+    untracked(() => {
+      this.store.setSelectedForumId(requested);
+      const resolvedId = this.store.selectedForum()?.id ?? null;
+      this.store.setSelectedForumId(resolvedId);
+      // An unknown or missing ?foro= falls back to the first forum and fixes the URL in place.
+      if (resolvedId !== requested) this.navigateToForum(resolvedId);
+    });
+  });
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { foro: forumId },
-      queryParamsHandling: 'merge',
+    this.navigateToForum(forumId);
+  }
+
+  openCreateForm(): void {
+    this.resetFormFeedback();
+    this.editingForum.set(null);
+    this.isFormOpen.set(true);
+  }
+
+  openEditForm(): void {
+    const forum = this.selectedForum();
+    if (!forum) return;
+    this.resetFormFeedback();
+    this.editingForum.set(forum);
+    this.isFormOpen.set(true);
+  }
+
+  closeForm(): void {
+    if (this.isSubmitting()) return;
+    this.isFormOpen.set(false);
+  }
+
+  submitForm(value: ForumFormValue): void {
+    const editing = this.editingForum();
+    const cohortId = this.cohortId();
+    if (!cohortId || this.isSubmitting()) return;
+
+    this.resetFormFeedback();
+    this.isSubmitting.set(true);
+
+    const request$ = editing
+      ? this.communityService.updateForum(editing.id, value)
+      : this.communityService.createForum(cohortId, value);
+
+    request$.subscribe({
+      next: saved => {
+        this.isSubmitting.set(false);
+        this.isFormOpen.set(false);
+        this.refreshForums(saved, editing ? null : saved.id);
+        this.notify(editing ? 'community.forums.toast.updated' : 'community.forums.toast.created', {
+          title: saved.title,
+        });
+      },
+      error: (err: unknown) => {
+        this.isSubmitting.set(false);
+        const failure = toForumMutationError(err);
+        this.fieldErrors.set(failure.fieldErrors);
+        this.formError.set(failure.messageKey);
+      },
     });
+  }
+
+  requestArchive(): void {
+    const forum = this.selectedForum();
+    if (!forum || forum.isArchived) return;
+    this.forumToArchive.set(forum);
+    this.isArchiveConfirmOpen.set(true);
+  }
+
+  confirmArchive(): void {
+    const forum = this.forumToArchive();
+    this.isArchiveConfirmOpen.set(false);
+    this.forumToArchive.set(null);
+    if (forum) this.changeArchivedState(forum, true);
+  }
+
+  cancelArchive(): void {
+    this.isArchiveConfirmOpen.set(false);
+    this.forumToArchive.set(null);
+  }
+
+  /** Restoring is reversible and not destructive, so it needs no confirmation. */
+  restoreForum(): void {
+    const forum = this.selectedForum();
+    if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
   retry(): void {
@@ -85,7 +235,7 @@ export class CommunityPageComponent {
 
     this.communityService.loadCohortData(cohortId).subscribe({
       next: data => {
-        this.store.applyCohortData(data);
+        this.store.applyCohortData(data, this.forumParam());
         this.store.setLoading(false);
       },
       error: (err: unknown) => {
@@ -97,5 +247,66 @@ export class CommunityPageComponent {
         }
       },
     });
+  }
+
+  private changeArchivedState(forum: Forum, isArchived: boolean): void {
+    const request: UpdateForumRequest = { isArchived };
+    this.communityService.updateForum(forum.id, request).subscribe({
+      next: saved => {
+        this.refreshForums(saved, null);
+        this.notify(
+          isArchived ? 'community.forums.toast.archived' : 'community.forums.toast.restored',
+          { title: saved.title },
+        );
+      },
+      error: (err: unknown) => {
+        const failure = toForumMutationError(err);
+        this.notify(failure.messageKey ?? 'community.forums.errors.unknown', {}, 'danger');
+      },
+    });
+  }
+
+  /**
+   * Reloads the forums so the server decides the order (display order, then title). If the reload
+   * fails the saved forum is merged locally, so the person never sees a stale list.
+   */
+  private refreshForums(saved: Forum, selectId: string | null): void {
+    const cohortId = this.cohortId();
+    const select = (): void => {
+      if (selectId) this.onForumSelected(selectId);
+    };
+    this.communityService.getForums(cohortId).subscribe({
+      next: forums => {
+        this.store.replaceForums(forums);
+        select();
+      },
+      error: () => {
+        const others = this.store.forums().filter(forum => forum.id !== saved.id);
+        this.store.replaceForums([...others, saved]);
+        select();
+      },
+    });
+  }
+
+  private navigateToForum(forumId: string | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [FORUM_QUERY_PARAM]: forumId },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private resetFormFeedback(): void {
+    this.fieldErrors.set({});
+    this.formError.set(null);
+  }
+
+  private notify(
+    key: string,
+    params: Record<string, string>,
+    tone: 'success' | 'danger' = 'success',
+  ): void {
+    this.toast.show(this.i18n.t(key, params), { tone });
   }
 }

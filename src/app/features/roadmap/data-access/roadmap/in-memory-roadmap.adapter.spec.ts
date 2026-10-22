@@ -1,6 +1,7 @@
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
+import { missingRuleOf } from '../../domain/missing-rule';
 import { Activity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
@@ -711,6 +712,37 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(progress.nodes.find(n => n.nodeId === target.id)?.blockReason).toBe(
         'node_unavailable',
       );
+    });
+  });
+
+  describe('getProgress missing rule (HU-59 CA4, mirror of T-59.5)', () => {
+    const combined = (a: string, b: string, c: string): RuleGroup => ({
+      op: 'AND',
+      operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: b }, { elementId: c }] }],
+    });
+
+    it('tells what is left of a combined rule on a node waiting for its prerequisites', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, b, c)));
+
+      const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+
+      const row = progress.nodes.find(n => n.nodeId === target)!;
+      expect(row.blockReason).toBe('prerequisite_pending');
+      expect(row.missing).toEqual(
+        missingRuleOf(
+          combined(a, b, c),
+          id => progress.nodes.some(n => n.nodeId === id && n.status === 'completed'),
+          progress.xpTotal,
+        ),
+      );
+      expect(row.missing?.missingGroups).toHaveLength(1);
+    });
+
+    it('sends nothing for a node without a tree rule or with another reason', async () => {
+      const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+
+      expect(progress.nodes.some(n => n.missing !== undefined)).toBe(false);
     });
   });
 

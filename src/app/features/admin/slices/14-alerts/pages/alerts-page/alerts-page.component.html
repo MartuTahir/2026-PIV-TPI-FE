@@ -8,6 +8,10 @@
     </div>
 
     <div class="header-actions">
+      <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
+      <generic-button variant="secondary" size="md" (click)="openManualAlert()">
+        {{ 'admin.alerts.manual.create' | t }}
+      </generic-button>
       <generic-button variant="primary" size="md" (click)="openCreateModal()">
         Nuevo umbral
       </generic-button>
@@ -65,11 +69,25 @@
           (save)="saveThreshold($event)"
           (modalClosed)="closeModal()"
         />
-      } @else {
+      } @else if (activeTab() === 'alerts') {
         <app-active-alerts-list
           [alerts]="alerts()"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"
+        />
+      } @else if (manualAlertsResource.error()) {
+        <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
+          <p>{{ 'admin.alerts.manual.list.loadErrorBody' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="manualAlertsResource.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <app-manual-alerts-list
+          [alerts]="manualAlerts()"
+          [courseNames]="courses.names()"
+          [authorNames]="manualAlertAuthors()"
+          (create)="openManualAlert()"
         />
       }
     }
@@ -84,6 +102,20 @@
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
+  />
+
+  <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->
+  <app-manual-alert-drawer
+    [open]="isManualAlertOpen()"
+    [sending]="isSendingManualAlert()"
+    [error]="manualAlertError()"
+    [students]="manualAlertStudents()"
+    [loadingStudents]="courseStudentsResource.isLoading()"
+    [studentsLoadFailed]="courseStudentsResource.error() !== undefined"
+    (courseChange)="manualAlertCourse.set($event)"
+    (retryStudents)="courseStudentsResource.reload()"
+    (submitted)="sendManualAlert($event)"
+    (closed)="closeManualAlert()"
   />
 
   <app-alert-notify-modal

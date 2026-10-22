@@ -1,35 +1,41 @@
-.versions {
-  display: grid;
-  gap: var(--space-2);
-
-  /* Top margin keeps the hover highlight of the outer header off the first version. */
-  margin: var(--space-3) 0 var(--space-3) 0;
-  padding: 0;
-  list-style: none;
+/* The help button is laid over the collapsible's header, right after its title. */
+.with-hint {
+  position: relative;
 }
 
-/*
- * The kit rotates `details[open] .chevron` for every descendant, so while this section is open the
- * arrows of the closed versions inside it stay turned too. Each row turns only with its own state.
- */
+/* Placed by `appHelpHintBesideTitle`; hidden until it knows where the title ends. */
+.hint {
+  position: absolute;
+  visibility: hidden;
+  margin-left: var(--space-1);
+}
 
-/* ui-review: the kit rotates every nested .chevron under an open details; no variant fixes it. */
-.versions ::ng-deep details.tpi-disclosure:not([open]) .chevron {
-  border-color: var(--border-subtle);
-  color: var(--text-muted);
-  transform: none;
+.versions {
+  /* The kit already pads the body below the header; the rows bring their own padding too. */
+  margin: calc(var(--space-3) * -1) 0 var(--space-2) 0;
+}
+
+.count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .change-summary {
-  margin: 0 0 var(--space-2) 0;
+  margin: 0 0 var(--space-3) 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-ui);
 }
 
 .terms-text {
-  max-height: 12rem;
-  overflow-y: auto;
   white-space: pre-line;
-  font-size: var(--fs-micro);
+  font-size: var(--fs-ui);
+  line-height: 1.55;
   color: var(--tpi-text-secondary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
