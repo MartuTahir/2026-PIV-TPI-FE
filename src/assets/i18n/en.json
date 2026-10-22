@@ -6337,7 +6337,6 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
-      "subtitle": "CSAT metrics, consolidated and aggregated by course.",
       "anonymity": {
         "title": "Anonymity protected",
         "body": "Results are shown aggregated by course; who answered is never published."
@@ -6417,6 +6416,18 @@
         "saveFailed": {
           "title": "Could not save",
           "body": "The file could not be saved in the browser."
+        }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "Satisfaction KPIs",
+          "step1": "They are the results of the satisfaction survey (CSAT) of each course, rated from 1 to 5 stars.",
+          "step2": "“Satisfaction” is the share of answers with 4 or 5 stars and “Detractors”, with 1 or 2; abstentions are counted apart.",
+          "step3": "The percentages show only once the course reaches the minimum number of answers (PAR-18) and the survey has closed."
+        },
+        "starDistribution": {
+          "title": "Distribution by stars",
+          "step1": "It is how many answers each rating got, from 1 to 5 stars; abstentions are not included."
         }
       }
     },

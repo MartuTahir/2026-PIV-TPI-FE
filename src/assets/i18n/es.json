@@ -6337,7 +6337,6 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
-      "subtitle": "Métricas CSAT consolidadas y agregadas por curso.",
       "anonymity": {
         "title": "Anonimato protegido",
         "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
@@ -6417,6 +6416,18 @@
         "saveFailed": {
           "title": "Error al guardar",
           "body": "No se pudo guardar el archivo en el navegador."
+        }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "KPIs de satisfacción",
+          "step1": "Son los resultados de la encuesta de satisfacción (CSAT) de cada curso, puntuada de 1 a 5 estrellas.",
+          "step2": "«Satisfacción» es el porcentaje de respuestas con 4 o 5 estrellas y «Detractores», con 1 o 2; las abstenciones van aparte.",
+          "step3": "Los porcentajes se muestran recién cuando el curso llega al mínimo de respuestas (PAR-18) y la encuesta cerró."
+        },
+        "starDistribution": {
+          "title": "Distribución por estrellas",
+          "step1": "Es cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas; las abstenciones no entran."
         }
       }
     },
