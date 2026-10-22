@@ -45,6 +45,7 @@ import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
+import { registerCommunityMock } from './community-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -755,6 +756,7 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+registerCommunityMock(app);
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
