@@ -276,6 +276,28 @@ describe('CoursePickerComponent', () => {
     expect(input().disabled).toBe(false);
   });
 
+  it('disabled_withCustomDisabledHint_forwardsItInsteadOfTheEmptyCatalogHint', () => {
+    create();
+    setInputs({
+      allowAll: true,
+      disabled: true,
+      disabledHint: 'Este reporte abarca toda la plataforma.',
+    });
+
+    expect(input().disabled).toBe(true);
+    expect(host().querySelector('.control')?.getAttribute('title')).toBe(
+      'Este reporte abarca toda la plataforma.',
+    );
+  });
+
+  it('focus_movesFocusToTheInput', () => {
+    create();
+
+    fixture.componentInstance.focus();
+
+    expect(document.activeElement).toBe(input());
+  });
+
   it('required_error_andHint_reachTheField', () => {
     create();
     setInputs({ required: true, error: 'El curso es obligatorio.', hint: 'Elegí uno.' });

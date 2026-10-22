@@ -1,6 +1,7 @@
 :host {
-  display: block;
+  display: flex;
   min-width: 0;
+  height: 100%;
 }
 
 .dashboard-summary {
@@ -25,5 +26,5 @@
 }
 
 .summary-actions a {
-  flex: 1 1 10rem;
+  flex: 1 1 9rem;
 }

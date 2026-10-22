@@ -1,4 +1,10 @@
 <!-- The top bar breadcrumb names the page; the heading stays for screen readers. -->
 <h1 class="tpi-sr-only">{{ 'avatarEditor.title' | t }}</h1>
 
-<app-avatar-panel (closed)="back()" />
+@if (ready()) {
+  <app-avatar-panel (closed)="back()" />
+} @else {
+  <div class="avatar-loading" aria-live="polite">
+    <generic-spinner size="lg" [label]="'common.states.loading' | t" />
+  </div>
+}

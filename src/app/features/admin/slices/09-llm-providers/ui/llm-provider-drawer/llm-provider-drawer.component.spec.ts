@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { GROQ_CARD, PROTOCOLS } from '../../data-access/llm-provider.fixture';
 import { NewProvider } from '../../data-access/llm-provider.models';
@@ -16,7 +17,7 @@ describe('LlmProviderDrawerComponent', () => {
   function render(mode: ProviderDrawerMode, extra: Record<string, unknown> = {}): HTMLElement {
     TestBed.configureTestingModule({
       imports: [LlmProviderDrawerComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     });
     fixture = TestBed.createComponent(LlmProviderDrawerComponent);
     drawer = fixture.componentInstance;

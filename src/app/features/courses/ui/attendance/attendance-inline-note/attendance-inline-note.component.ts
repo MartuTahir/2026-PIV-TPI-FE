@@ -17,8 +17,8 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { MAX_ATTENDANCE_OBSERVATION_LENGTH } from '../../../data-access/attendance/attendance-marks';
 
 /**
- * A note of an attendance table: it reads as plain text, cut with dots when it is long, and
- * becomes a field only when it is clicked. Enter or leaving the field saves it, Escape drops what
+ * A note of an attendance table: it reads as plain text, wrapped onto more lines when it is long,
+ * and becomes a field only when it is clicked. Enter or leaving the field saves it, Escape drops what
  * was typed, and a note over the limit shows the form error under the field and stays open.
  */
 @Component({
@@ -89,9 +89,9 @@ import { MAX_ATTENDANCE_OBSERVATION_LENGTH } from '../../../data-access/attendan
       color: inherit;
       font: inherit;
       text-align: start;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      height: auto;
+      white-space: normal;
+      overflow-wrap: anywhere;
       cursor: pointer;
     }
 
