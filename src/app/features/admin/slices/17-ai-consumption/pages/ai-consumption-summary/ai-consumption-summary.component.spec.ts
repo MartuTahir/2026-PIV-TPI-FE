@@ -119,6 +119,19 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(select().label()).toBe('Mes');
   });
 
+  it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
+    // GIVEN
+    // WHEN
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN the legend is hidden on screen with the kit class, not a local copy, and still named
+    const legend = element().querySelector('fieldset.filters legend');
+    expect(legend?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(legend?.classList.contains('visually-hidden')).toBe(false);
+  });
+
   it('has a single first-level heading and skips no level, since the shell brings none', async () => {
     // GIVEN the month on screen
     open();
@@ -134,20 +147,20 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(levels).toEqual([1, 2, 2, 2]);
   });
 
-  it('marks the screen as busy while the summary loads and says so with a spinner', async () => {
+  it('marks the screen as busy while the summary loads and shows a skeleton of it', async () => {
     // GIVEN a request still in flight
     open();
 
     // WHEN it is not answered yet
     // THEN
     expect(busy()).toBe('true');
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
 
     // AND once it is answered
     expectSummary().flush(wireSummary());
     await settle();
     expect(busy()).toBe('false');
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('shows the cost of the month, the usage of the ceiling and the balance of the providers', async () => {

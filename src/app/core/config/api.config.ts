@@ -63,6 +63,7 @@ export const API = {
   dismissTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-notice`,
   dismissCancelledTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-cancelled-notice`,
   revokeTerms: `${API_BASE}/api/users/me/terms/revoke`,
+  rejectTerms: `${API_BASE}/api/users/me/terms/reject`,
   withdrawPreAcceptance: `${API_BASE}/api/users/me/terms/withdraw-pre-acceptance`,
   adminTermsVersions: `${API_BASE}/api/users/admin/legal/terms-versions`,
   adminTermsVersion: (id: string) =>
@@ -71,6 +72,7 @@ export const API = {
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/schedule`,
   adminTermsVersionCancel: (id: string) =>
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
+  adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
   adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL

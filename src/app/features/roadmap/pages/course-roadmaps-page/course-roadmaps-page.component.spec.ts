@@ -171,6 +171,8 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await open('error');
 
     expect(page().textContent).toContain('No se pudieron cargar los roadmaps');
+    // The failed read replaces the list: it is said politely, not just drawn.
+    expect(page().querySelector('generic-empty-state')?.getAttribute('role')).toBe('status');
     click('Reintentar');
     await expectReload([PRIMARY]);
 
@@ -384,5 +386,169 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().querySelectorAll('.cards > li').length).toBe(2);
     expect(control('Archivar Práctico')).toBeDefined();
     expect(localStorage.getItem('tpi.view.roadmap.course-roadmaps')).toBe('cards');
+  });
+
+  describe('clone dialog (T-71.3)', () => {
+    const COURSES_URL = '/api/course/course-cohorts/me?page=0&size=100';
+    const CLONE_URL = '/api/roadmap/roadmaps/r-2/clone';
+    const COHORTS = [
+      { id: 'c-1', courseBaseName: 'Programación I', status: 'ACTIVE', startDate: '', endDate: '' },
+      { id: 'c-2', courseBaseName: 'Programación II', status: 'DRAFT', startDate: '', endDate: '' },
+      { id: 'c-3', courseBaseName: 'Física', status: 'ARCHIVED', startDate: '', endDate: '' },
+    ];
+    const SECTION = { type: 'SECTION', id: 's-1', name: 'Unidad 1' };
+    const NODE = { type: 'NODE', id: 'n-1', name: 'Lectura de bucles' };
+
+    /** The clone dialog is the last modal of the page (the archive one comes first and is empty). */
+    const cloneModalText = (): string =>
+      Array.from(page().querySelectorAll('generic-modal')).at(-1)?.textContent ?? '';
+
+    function cloned(courseId: string, unlinked: unknown[]): object {
+      return envelope({
+        ...PRACTICE,
+        roadmapId: 'r-9',
+        courseId,
+        name: 'Práctico B',
+        unlinked,
+      });
+    }
+
+    async function openClone(): Promise<void> {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      http.expectOne(COURSES_URL).flush({ content: COHORTS });
+      await settle();
+    }
+
+    function fillAndSubmit(target: string, name = 'Práctico B'): void {
+      component().cloneTarget.set(target);
+      component().cloneName.set(name);
+      submit('form.clone-form');
+    }
+
+    it('offers to clone every roadmap, also when the course is archived', async () => {
+      await open([{ ...PRIMARY, archived: true }]);
+
+      expect(control('Clonar Roadmap principal')).toBeDefined();
+    });
+
+    it('lists the courses that can receive the copy and proposes a name', async () => {
+      await openClone();
+
+      expect(
+        component()
+          .cloneTargetOptions()
+          .map(option => option.label),
+      ).toEqual(['Programación I (este curso)', 'Programación II']);
+      expect(component().cloneName()).toBe('Práctico (copia)');
+      expect(component().cloneTarget()).toBe('');
+      expect(cloneModalText()).toContain('Clonar «Práctico»');
+    });
+
+    it('asks for the destination before calling the backend', async () => {
+      await openClone();
+
+      submit('form.clone-form');
+
+      expect(component().cloneTargetError()).toBe('Elegí el curso destino.');
+    });
+
+    it('checks the name before calling the backend', async () => {
+      await openClone();
+
+      fillAndSubmit('c-2', '  ');
+
+      expect(component().cloneNameError()).not.toBe('');
+    });
+
+    it('clones into another course and says what lost its anchor to Courses', async () => {
+      await openClone();
+
+      fillAndSubmit('c-2');
+      const request = http.expectOne(CLONE_URL);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ targetCourseId: 'c-2', name: 'Práctico B' });
+      request.flush(cloned('c-2', [SECTION, NODE]));
+      await settle();
+
+      const text = cloneModalText();
+      expect(text).toContain('Unidad: Unidad 1');
+      expect(text).toContain('Nodo: Lectura de bucles');
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('clones into this course, reads the list again and closes the dialog', async () => {
+      await openClone();
+
+      fillAndSubmit('c-1');
+      http.expectOne(CLONE_URL).flush(cloned('c-1', []));
+      await expectReload([
+        PRIMARY,
+        PRACTICE,
+        { ...PRACTICE, roadmapId: 'r-9', name: 'Práctico B' },
+      ]);
+
+      expect(component().cloneOpen()).toBe(false);
+      expect(page().textContent).toContain('Práctico B');
+    });
+
+    it('shows a taken name at the name field and keeps the dialog open', async () => {
+      await openClone();
+
+      fillAndSubmit('c-2');
+      http
+        .expectOne(CLONE_URL)
+        .flush(problem('roadmap.name-taken'), { status: 409, statusText: 'Conflict' });
+      await settle();
+
+      expect(component().cloneNameError()).toBe(
+        'Ya hay un roadmap con ese nombre en el curso. Elegí otro.',
+      );
+      expect(component().cloneOpen()).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('explains, about the target course, that the teacher is not the owner of both', async () => {
+      await openClone();
+
+      fillAndSubmit('c-2');
+      http
+        .expectOne(CLONE_URL)
+        .flush(problem('course.not-owner'), { status: 403, statusText: 'Forbidden' });
+      await settle();
+
+      expect(component().cloneError()).toBe(
+        'Para clonar tenés que ser el profesor a cargo de los dos cursos.',
+      );
+      expect(cloneModalText()).toContain(
+        'Para clonar tenés que ser el profesor a cargo de los dos cursos.',
+      );
+    });
+
+    it('offers to retry when the courses cannot be read', async () => {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      http
+        .expectOne(COURSES_URL)
+        .flush(problem('internal'), { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(cloneModalText()).toContain('No pudimos cargar tus cursos');
+
+      click('Reintentar');
+      http.expectOne(COURSES_URL).flush({ content: COHORTS });
+      await settle();
+
+      expect(component().cloneCoursesState()).toBe('ready');
+    });
+
+    it('cancels without calling the backend and works as a real form for the keyboard', async () => {
+      await openClone();
+      expect(page().querySelector('button[type="submit"][form="clone-form"]')).not.toBeNull();
+
+      component().closeClone();
+      harness.detectChanges();
+
+      expect(component().cloneOpen()).toBe(false);
+    });
   });
 });

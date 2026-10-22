@@ -1,3 +1,5 @@
+import type { SpringPage } from '../pagination';
+
 export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 export type AccountStatus =
   'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
@@ -179,15 +181,10 @@ export interface TermsVersionHistoryEntry {
  * describe - those don't apply here, and using them silently broke this screen (`.data` was
  * `undefined`, so the list rendered as if the history were always empty).
  */
-export interface TermsHistoryPageResponse {
-  content: TermsVersionHistoryEntry[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-}
+export type TermsHistoryPageResponse = SpringPage<TermsVersionHistoryEntry>;
 
-export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED';
+/** `CANCELLED`: the launch the person had accepted early was cancelled, so that acceptance no longer counts. */
+export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED' | 'CANCELLED';
 
 /** One row of `GET /me/terms/history` — the caller's own acceptance log (DEC-T13/T14). */
 export interface TermsHistoryEvent {
@@ -197,13 +194,7 @@ export interface TermsHistoryEvent {
 }
 
 /** `GET /me/terms/history` response page - same `content`/`totalElements` shape as above. */
-export interface MyTermsHistoryPageResponse {
-  content: TermsHistoryEvent[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-}
+export type MyTermsHistoryPageResponse = SpringPage<TermsHistoryEvent>;
 
 export interface AcceptTermsRequest {
   termsVersion: string;

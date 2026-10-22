@@ -3,22 +3,22 @@
   [title]="row()?.name ?? ''"
   [subtitle]="row()?.email ?? ''"
   size="lg"
-  closeLabel="Cerrar el detalle del alumno"
+  [closeLabel]="'admin.teacherPanel.detail.closeLabel' | t"
   (closed)="closed.emit()"
 >
   @if (row(); as student) {
     <div class="detail">
       <section class="block" aria-labelledby="detail-identity">
-        <h3 id="detail-identity">Alumno</h3>
+        <h3 id="detail-identity">{{ 'admin.teacherPanel.detail.studentSection' | t }}</h3>
         <div class="who">
           <generic-avatar [name]="student.name" size="md" />
           <dl>
             <div>
-              <dt>Legajo</dt>
+              <dt>{{ 'admin.teacherPanel.detail.legajo' | t }}</dt>
               <dd>{{ student.legajo }}</dd>
             </div>
             <div>
-              <dt>Última actividad</dt>
+              <dt>{{ 'admin.teacherPanel.detail.lastActivity' | t }}</dt>
               <dd>{{ student.lastActivity }}</dd>
             </div>
           </dl>
@@ -27,38 +27,46 @@
           <!-- The id is an internal code that tells a teacher nothing, so it only shows when it
                is all there is to find the student by. -->
           <p class="muted">
-            No se encontró la cuenta de este alumno en el directorio. Identificador:
+            {{ 'admin.teacherPanel.detail.noAccount' | t }}
             <span class="mono">{{ student.studentId }}</span>
           </p>
         }
       </section>
 
       <section class="block" aria-labelledby="detail-challenges">
-        <h3 id="detail-challenges">Desafíos</h3>
+        <h3 id="detail-challenges">{{ 'admin.teacherPanel.detail.challengesSection' | t }}</h3>
         <generic-progress
           size="md"
           [value]="student.passed"
           [max]="student.progressMax"
           [tone]="student.progressTone"
-          [label]="student.passed + ' de ' + student.attempts + ' aprobados'"
+          [label]="
+            'admin.teacherPanel.attemptsPassedRatio'
+              | t: { passed: student.passed, total: student.attempts }
+          "
           [showPercent]="true"
         />
         <p class="chips">
           <generic-badge tone="success">
-            <span aria-hidden="true">✓</span>
+            <generic-icon name="check" [size]="12" />
             {{ student.passedText }}
           </generic-badge>
           <generic-badge tone="danger">
-            <span aria-hidden="true">✗</span>
+            <generic-icon name="close" [size]="12" />
             {{ student.failedText }}
           </generic-badge>
-          <span class="muted">{{ student.attempts }} intentos en total</span>
+          <span class="muted">
+            {{ student.attempts }} {{ 'admin.teacherPanel.detail.totalAttempts' | t }}
+          </span>
         </p>
-        <p class="muted">Se quedó sin vidas {{ student.livesExhaustedText }}.</p>
+        <p class="muted">
+          {{ 'admin.teacherPanel.detail.livesExhaustedPrefix' | t
+          }}{{ student.livesExhaustedText }}.
+        </p>
       </section>
 
       <section class="block wide" aria-labelledby="detail-risk">
-        <h3 id="detail-risk">Riesgo y evolución</h3>
+        <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
         <p>
           <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
         </p>
@@ -68,14 +76,14 @@
           @if (student.evolution.from) {
             <span class="muted">
               ({{ student.evolution.from }}
-              <span aria-hidden="true">→</span>
-              <span class="visually-hidden">pasó a</span>
+              <generic-icon name="arrow-right" [size]="12" />
+              <span class="tpi-sr-only">{{ 'admin.teacherPanel.detail.movedTo' | t }}</span>
               {{ student.evolution.to }})
             </span>
           }
         </p>
         <p class="muted">
-          Comparado con la medición anterior. Calculado el {{ student.computedAt }}.
+          {{ 'admin.teacherPanel.detail.comparedPrefix' | t }}{{ student.computedAt }}.
         </p>
         @if (student.factorList.length > 0) {
           <ul class="factors">
@@ -84,15 +92,152 @@
             }
           </ul>
         } @else {
-          <p class="muted">Sin motivos registrados.</p>
+          <p class="muted">{{ 'admin.teacherPanel.detail.noRiskFactors' | t }}</p>
         }
       </section>
 
-      <div class="detail-actions wide">
-        <generic-button variant="primary" size="sm" type="button" (click)="remind.emit(student)">
-          {{ 'admin.teacherPanel.notice.open' | t }}
-        </generic-button>
-      </div>
+      @if (
+        student.level !== null ||
+        (student.lives !== null && student.maxLives !== null) ||
+        student.coins !== null ||
+        (student.currentXp !== null && student.levelXp !== null && student.level !== null)
+      ) {
+        <section class="block wide" aria-labelledby="detail-gamification">
+          <h3 id="detail-gamification">
+            {{ 'admin.teacherPanel.detail.gamificationSection' | t }}
+          </h3>
+          <div class="gamification-row">
+            @if (student.level !== null) {
+              <generic-level-badge [level]="student.level!" size="md" />
+            }
+            @if (student.coins !== null) {
+              <generic-coin-counter [count]="student.coins!" size="md" />
+            }
+            @if (student.lives !== null && student.maxLives !== null) {
+              <div
+                class="lives-badge-container"
+                [attr.aria-label]="
+                  student.lives +
+                  ' de ' +
+                  student.maxLives +
+                  ' ' +
+                  ('admin.teacherPanel.detail.livesSuffix' | t)
+                "
+              >
+                <div class="detail-hearts">
+                  @for (heart of student.livesHearts; track $index) {
+                    <generic-icon
+                      [name]="heart.filled ? 'heart' : 'heart-empty'"
+                      [size]="18"
+                      class="detail-heart"
+                      [class.empty]="!heart.filled"
+                    />
+                  }
+                </div>
+                <span class="muted">
+                  {{ student.lives }}/{{ student.maxLives }}
+                  {{ 'admin.teacherPanel.detail.livesSuffix' | t }}
+                </span>
+              </div>
+            }
+          </div>
+          @if (student.currentXp !== null && student.levelXp !== null && student.level !== null) {
+            <div class="detail-xp">
+              <generic-xp-bar
+                [currentXp]="student.currentXp!"
+                [levelXp]="student.levelXp!"
+                [level]="student.level!"
+                tone="primary"
+              />
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Activity Summary -->
+      <section class="block wide" aria-labelledby="detail-actions-history">
+        <h3 id="detail-actions-history">
+          {{ 'admin.teacherPanel.detail.actionsHistorySection' | t }}
+        </h3>
+        @if (student.actions.length > 0) {
+          <ul class="action-timeline">
+            @for (action of student.actions; track action.id) {
+              <li class="action-item">
+                <div class="action-meta">
+                  <generic-badge [tone]="action.badgeTone">{{ action.action }}</generic-badge>
+                  @if (action.timestamp) {
+                    <span class="action-time">{{ action.timestamp }}</span>
+                  }
+                </div>
+                @if (action.detail) {
+                  <p class="action-detail">{{ action.detail }}</p>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">{{ 'admin.teacherPanel.detail.noActions' | t }}</p>
+        }
+      </section>
+
+      <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
+      <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
+        <div class="notice-header">
+          <h3 id="detail-notice-heading">{{ 'admin.teacherPanel.detail.noticeSection' | t }}</h3>
+          @if (!showNoticeForm()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="toggleNoticeForm()"
+            >
+              <generic-icon name="edit" tone="primary" />
+              {{ 'admin.teacherPanel.detail.composeNotice' | t }}
+            </generic-button>
+          }
+        </div>
+
+        @if (showNoticeForm()) {
+          <div class="notice-inline-form">
+            <p class="muted">
+              {{ 'admin.teacherPanel.detail.noticeHelp' | t }}
+            </p>
+            <generic-textarea
+              [label]="'admin.teacherPanel.detail.noticeReasonLabel' | t"
+              [maxLength]="500"
+              [showCount]="true"
+              [rows]="3"
+              [disabled]="sendingNotice()"
+              [value]="noticeReason()"
+              (valueChange)="onReasonInput($event)"
+            />
+            <div class="notice-form-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                [disabled]="sendingNotice()"
+                (click)="cancelNotice()"
+              >
+                {{ 'admin.teacherPanel.detail.cancel' | t }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                size="sm"
+                type="button"
+                [disabled]="!canSendNotice()"
+                (click)="submitNotice()"
+              >
+                @if (sendingNotice()) {
+                  {{ 'admin.teacherPanel.detail.sending' | t }}
+                } @else {
+                  {{ 'admin.teacherPanel.detail.confirmSend' | t }}
+                }
+              </generic-button>
+            </div>
+          </div>
+        }
+      </section>
     </div>
   }
 </generic-drawer>

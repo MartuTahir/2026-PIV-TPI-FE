@@ -49,6 +49,7 @@ import type { MarketplaceItemType } from '../../data-access/marketplace.models';
 import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 type OrderBucket = 'CONFIRMED' | 'PROCESSING' | 'FAILED';
 type StatusFilter = 'ALL' | OrderBucket;
@@ -93,6 +94,7 @@ interface OrderRow {
   host: { 'data-market-viewport': '' },
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     TPipe,
     DatePipe,
     DecimalPipe,
@@ -261,6 +263,7 @@ interface OrderRow {
                 }
                 @if (shown().length > pageSize()) {
                   <generic-pagination
+                    appAnnouncePagination
                     [page]="currentPage()"
                     [pageSize]="pageSize()"
                     [pageSizeOptions]="noPageSizeChoices"

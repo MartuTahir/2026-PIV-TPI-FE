@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericModal, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 
 type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 
@@ -15,7 +15,7 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericModal, GenericTitle],
+  imports: [GenericButton, GenericConfirmModal, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
   styleUrl: './account-pending-page.component.css',
@@ -62,12 +62,7 @@ export class AccountPendingPageComponent {
     this.logoutConfirmOpen.set(true);
   }
 
-  protected cancelLogout(): void {
-    this.logoutConfirmOpen.set(false);
-  }
-
   protected confirmLogout(): void {
-    this.logoutConfirmOpen.set(false);
     this.reLogin();
   }
 }

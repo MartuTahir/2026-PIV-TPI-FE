@@ -23,6 +23,12 @@
   flex-wrap: wrap;
 }
 
+/* The student panel below insets its links by its own padding and border (1.15rem + 1px): the
+   button sits a little less inset, so it reads centered over the panel. */
+.top-nav-bar-student {
+  padding-right: var(--space-3);
+}
+
 .header-main {
   display: flex;
   align-items: flex-start;

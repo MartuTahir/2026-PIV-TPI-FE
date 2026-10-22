@@ -81,6 +81,14 @@
   margin: 0;
 }
 
+.auto-grading-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+}
+
 .auto-grading-summary-term {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);

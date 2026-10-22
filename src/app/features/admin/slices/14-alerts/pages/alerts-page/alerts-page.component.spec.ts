@@ -5,9 +5,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
-import { Alert, AlertThreshold } from '../../data-access/alerts.models';
+import { TeacherPanelResponse } from '../../../../data-access/reports.models';
+import {
+  Alert,
+  AlertThreshold,
+  ManualAlert,
+  ManualAlertRequest,
+} from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
 
@@ -83,8 +90,46 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
-  resolveAlert = (): Observable<Alert> => of({} as Alert);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
+
+  /** Students of the course picked in the manual alert drawer. */
+  readonly studentsValue = signal<TeacherPanelResponse | undefined>(undefined);
+  readonly courseStudentsResource = (): HttpResourceRef<TeacherPanelResponse | undefined> =>
+    ({
+      value: this.studentsValue,
+      isLoading: signal(false),
+      hasValue: () => this.studentsValue() !== undefined,
+      error: signal(null),
+      status: signal('resolved'),
+      reload: () => true,
+    }) as unknown as HttpResourceRef<TeacherPanelResponse | undefined>;
+
+  /** Manual alerts already sent; reads counted like the other resources. */
+  manualReloads = 0;
+  readonly manualValue = signal<ManualAlert[] | undefined>([]);
+  readonly manualError = signal<unknown>(null);
+  readonly manualAlertsResource = (): HttpResourceRef<ManualAlert[] | undefined> =>
+    ({
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.manualError()) {
+          throw new Error('ResourceValueError: the manual alerts failed to load');
+        }
+        return this.manualValue();
+      },
+      isLoading: signal(false),
+      hasValue: () => !this.manualError() && this.manualValue() !== undefined,
+      error: this.manualError,
+      status: signal('resolved'),
+      reload: () => {
+        this.manualReloads++;
+        return true;
+      },
+    }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
+
+  createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
+    of({ noticesCount: 2 } as ManualAlert),
+  );
 }
 
 describe('AlertsPageComponent', () => {
@@ -99,6 +144,7 @@ describe('AlertsPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -158,7 +204,11 @@ describe('AlertsPageComponent', () => {
   });
 
   it('names the second tab after what it lists, every alert, not only the active ones', () => {
-    expect(component.tabs().map(tab => tab.label)).toEqual(['Umbrales configurados', 'Alertas']);
+    expect(component.tabs().map(tab => tab.label)).toEqual([
+      'Umbrales configurados',
+      'Alertas',
+      'Alertas manuales',
+    ]);
     expect(component.tabs()[1].count).toBe(1);
   });
 
@@ -210,7 +260,7 @@ describe('AlertsPageComponent', () => {
         button => button.textContent?.trim(),
       );
 
-      expect(labels).toEqual(['Nuevo umbral']);
+      expect(labels).toEqual(['Nueva alerta', 'Nuevo umbral']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
@@ -298,21 +348,18 @@ describe('AlertsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
-  it('resolves active alert and displays success feedback', () => {
-    const alert: Alert = {
-      id: 'al-1',
-      thresholdId: 'th-1',
-      indicator: 'FAILURE_RATE',
-      courseId: null,
-      currentValue: 45,
-      status: 'ACTIVE',
-      triggeredAt: '2026-10-07T12:00:00Z',
-      resolvedAt: null,
-      details: null,
-    };
+  it('alertsTab_activeAlert_offersNoManualResolution', () => {
+    // GIVEN
+    component.activeTab.set('alerts');
 
-    component.resolveAlert(alert);
-    expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: resolving by hand was dropped (project audit); the backend closes alerts on its own
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-active-alerts-list');
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).not.toContain('Marcar como resuelta');
+    expect('resolveAlert' in component).toBe(false);
   });
 
   it('saveThreshold_duplicateConflict409_displaysConflictErrorMessageAndKeepsPanelOpen', () => {
@@ -497,5 +544,183 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).toBe(
       'Error al enviar la notificación a los alumnos afectados.',
     );
+  });
+
+  describe('manual alert (#11865)', () => {
+    const request: ManualAlertRequest = {
+      courseId: 'c-1',
+      title: 'Recuperatorio',
+      message: 'Es el lunes.',
+      recipients: 'ALL_COURSE',
+    };
+    const stub = (): AlertsServiceStub =>
+      TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    function openDrawer(): void {
+      const button = Array.from(root().querySelectorAll('generic-button')).find(
+        candidate => candidate.textContent?.trim() === 'Nueva alerta',
+      );
+      button?.querySelector('button')?.click();
+      fixture.detectChanges();
+    }
+
+    it('newAlertButton_opensTheDrawer', () => {
+      // GIVEN / WHEN
+      openDrawer();
+
+      // THEN
+      expect(component.isManualAlertOpen()).toBe(true);
+      expect(root().querySelector('app-manual-alert-drawer generic-drawer')).not.toBeNull();
+    });
+
+    it('sendManualAlert_success_closesTheDrawerAndSaysHowManyNoticesLeft', () => {
+      // GIVEN
+      openDrawer();
+
+      // WHEN
+      component.sendManualAlert(request);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.isManualAlertOpen()).toBe(false);
+      expect(root().textContent).toContain('Alerta enviada: 2 avisos en camino a los alumnos.');
+    });
+
+    it('sendManualAlert_retryAfterAFailure_reusesTheKeyOfTheDrawerSession', () => {
+      // GIVEN a first send that failed
+      openDrawer();
+      stub().createManualAlert.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.sendManualAlert(request);
+      fixture.detectChanges();
+      expect(component.manualAlertError()).toBe(
+        'No se pudo enviar la alerta. Revisá los datos y probá de nuevo.',
+      );
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN the backend sees the same key, so it cannot send the notices twice
+      const keys = stub().createManualAlert.mock.calls.map(call => call[1]);
+      expect(keys.length).toBe(2);
+      expect(keys[0]).toBe(keys[1]);
+    });
+
+    it('openManualAlert_again_startsANewKey', () => {
+      // GIVEN
+      openDrawer();
+      component.sendManualAlert(request);
+
+      // WHEN
+      component.openManualAlert();
+      component.sendManualAlert(request);
+
+      // THEN
+      const keys = stub().createManualAlert.mock.calls.map(call => call[1]);
+      expect(keys[0]).not.toBe(keys[1]);
+    });
+
+    it('sendManualAlert_forbidden_saysTheCourseIsNotTheirs', () => {
+      // GIVEN
+      openDrawer();
+      stub().createManualAlert.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.manualAlertError()).toBe('No podés enviar alertas a ese curso.');
+      expect(component.isManualAlertOpen()).toBe(true);
+    });
+
+    it('manualAlertStudents_withoutAProfile_areNamedButNeverShownById', () => {
+      // GIVEN
+      stub().studentsValue.set({
+        courseId: 'c-1',
+        students: [{ studentId: 'stu-1' }, { studentId: 'stu-2' }],
+      } as unknown as TeacherPanelResponse);
+
+      // WHEN
+      const students = component.manualAlertStudents();
+
+      // THEN
+      expect(students.map(student => student.id)).toEqual(['stu-1', 'stu-2']);
+      expect(students.every(student => student.name === 'Alumno sin nombre')).toBe(true);
+    });
+
+    it('manualTab_countsTheSentAlertsAndListsThem', () => {
+      // GIVEN
+      stub().manualValue.set([
+        {
+          id: 'ma-1',
+          courseId: 'c-1',
+          title: 'Recuperatorio',
+          message: 'Es el lunes.',
+          recipients: 'ALL_COURSE',
+          noticesCount: 3,
+          createdBy: 'usr-1',
+          createdAt: '2026-10-21T18:00:00Z',
+          replayed: false,
+        },
+      ]);
+
+      // WHEN
+      component.selectTab('manual');
+      fixture.detectChanges();
+
+      // THEN
+      const manualTab = component.tabs().find(tab => tab.id === 'manual');
+      expect(manualTab?.label).toBe('Alertas manuales');
+      expect(manualTab?.count).toBe(1);
+      expect(root().querySelector('app-manual-alerts-list')).not.toBeNull();
+      expect(root().textContent).toContain('Recuperatorio');
+    });
+
+    it('sendManualAlert_success_showsTheManualTabAndReadsItAgain', () => {
+      // GIVEN
+      const before = stub().manualReloads;
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.activeTab()).toBe('manual');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualTab_loadError_offersARetry', () => {
+      // GIVEN
+      stub().manualError.set(new Error('down'));
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const before = stub().manualReloads;
+
+      // WHEN
+      const retry = Array.from(root().querySelectorAll('generic-button')).find(
+        candidate => candidate.textContent?.trim() === 'Reintentar',
+      );
+      retry?.querySelector('button')?.click();
+
+      // THEN
+      expect(root().textContent).toContain('No se pudieron cargar las alertas manuales');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualAlerts_whileTheResourceIsInError_keepsTheWholePageAlive', () => {
+      // GIVEN the manual alerts fail while the thresholds tab is on screen
+      stub().manualError.set(new Error('down'));
+
+      // WHEN the tabs and the counters are read again
+      fixture.detectChanges();
+
+      // THEN nothing throws: the manual tab counts zero and the other tabs still render
+      expect(component.manualAlerts()).toEqual([]);
+      expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
+      expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
+    });
   });
 });

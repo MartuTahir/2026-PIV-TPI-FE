@@ -170,6 +170,7 @@
       </div>
     } @else if (itemsResource.error()) {
       <generic-empty-state
+        role="status"
         [title]="'teacherCatalog.errorTitle' | t"
         [description]="'teacherCatalog.errorDescription' | t"
       >
@@ -290,6 +291,7 @@
       @if (paginationInfo().totalPages > 1) {
         <div class="pager-row">
           <generic-pagination
+            appAnnouncePagination
             class="pager"
             [page]="paginationInfo().page"
             (pageChange)="setPage($event)"

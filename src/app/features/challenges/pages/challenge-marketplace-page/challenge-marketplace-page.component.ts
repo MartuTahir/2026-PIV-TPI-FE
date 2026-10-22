@@ -66,6 +66,7 @@ import {
 } from '../../utils/marketplace-author.util';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -107,6 +108,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
 @Component({
   selector: 'app-challenge-marketplace-page',
   imports: [
+    AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
     ChallengeMarketplaceCardComponent,

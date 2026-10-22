@@ -113,10 +113,12 @@
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
           (archive)="askArchive($event)"
+          (clone)="openClone($event)"
         />
       }
     } @else if (list.error()) {
       <generic-empty-state
+        role="status"
         [title]="'courseRoadmaps.loadError.title' | t"
         [description]="listErrorKey() | t"
       >
@@ -191,5 +193,93 @@
     <generic-button variant="danger" [disabled]="saving()" (click)="confirmArchive()">
       {{ (saving() ? 'courseRoadmaps.archive.saving' : 'courseRoadmaps.archive.confirm') | t }}
     </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  size="md"
+  [(open)]="cloneOpen"
+  [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
+  [closeLabel]="'courseRoadmaps.close' | t"
+>
+  @if (cloneResult(); as result) {
+    <p class="clone-body" role="status">
+      {{ 'courseRoadmaps.clone.done' | t: { name: result.name } }}
+    </p>
+    <p class="clone-body">{{ 'courseRoadmaps.clone.unlinkedIntro' | t }}</p>
+    <ul class="clone-unlinked">
+      @for (item of result.unlinked; track item.id) {
+        <li>{{ 'courseRoadmaps.clone.unlinked.' + item.type | t }}: {{ item.name }}</li>
+      }
+    </ul>
+  } @else {
+    <form id="clone-form" class="clone-form" (submit)="submitClone($event)">
+      <p class="clone-body">{{ 'courseRoadmaps.clone.lead' | t }}</p>
+      @switch (cloneCoursesState()) {
+        @case ('loading') {
+          <p class="visually-hidden" role="status">
+            {{ 'courseRoadmaps.clone.loadingCourses' | t }}
+          </p>
+          <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+        }
+        @case ('error') {
+          <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">
+            <generic-button variant="ghost" size="sm" (click)="loadCloneCourses()">
+              {{ 'courseRoadmaps.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @default {
+          @if (cloneTargetOptions().length === 0) {
+            <generic-callout tone="info">
+              {{ 'courseRoadmaps.clone.noCourses' | t }}
+            </generic-callout>
+          } @else {
+            <generic-select
+              [required]="true"
+              [label]="'courseRoadmaps.clone.target' | t"
+              [placeholder]="'courseRoadmaps.clone.targetPlaceholder' | t"
+              [options]="cloneTargetOptions()"
+              [error]="cloneTargetError()"
+              [(value)]="cloneTarget"
+            />
+          }
+          <generic-input
+            autocomplete="off"
+            [required]="true"
+            [label]="'courseRoadmaps.clone.name' | t"
+            [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
+            [maxlength]="nameMaxLength"
+            [error]="cloneNameError()"
+            [(value)]="cloneName"
+          />
+        }
+      }
+      @if (cloneError()) {
+        <generic-callout tone="danger">{{ cloneError() }}</generic-callout>
+      }
+    </form>
+  }
+  <div footer class="form-actions">
+    @if (cloneResult()) {
+      <button genericButton type="button" variant="primary" cdkFocusInitial (click)="closeClone()">
+        {{ 'courseRoadmaps.close' | t }}
+      </button>
+    } @else {
+      <button genericButton type="button" variant="secondary" (click)="closeClone()">
+        {{ 'courseRoadmaps.cancel' | t }}
+      </button>
+      <button
+        genericButton
+        type="submit"
+        form="clone-form"
+        variant="primary"
+        [disabled]="
+          saving() || cloneCoursesState() !== 'ready' || cloneTargetOptions().length === 0
+        "
+      >
+        {{ (saving() ? 'courseRoadmaps.clone.submitting' : 'courseRoadmaps.clone.submit') | t }}
+      </button>
+    }
   </div>
 </generic-modal>

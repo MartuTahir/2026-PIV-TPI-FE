@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  MAX_ORGANIZATION_LOGO_BYTES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSettings,
   toSystemSettings,
@@ -11,22 +12,32 @@ import {
 
 import {
   DATE_TIME_FORMATS,
+  MAX_TRUSTED_DEVICES,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
+  applyTimeCycle,
   changedSettings,
   dirtyFields,
+  extractTimeCycle,
   formatDatePreview,
   formatNumberPreview,
   isDirty,
+  isSelectableTimeCycle,
+  organizationLogoType,
   parseDomainInputs,
+  parseTrustedDevices,
+  readOrganizationLogo,
   rebaseDraft,
   sameDomains,
+  sameTrustedDevices,
   toDraft,
   validateInstitutionalDomain,
   validateInstitutionalDomains,
   validateNewDomainInput,
+  validateOrganizationLogoFile,
   validateReportLimits,
+  validateTrustedDevices,
   withCurrent,
   zoneOffset,
 } from './system-settings-form';
@@ -52,8 +63,75 @@ describe('system settings form', () => {
     }
   });
 
+  describe('time cycle', () => {
+    it('defaults to the 24-hour clock', () => {
+      expect(extractTimeCycle(DEFAULT_SYSTEM_SETTINGS.dateTimeFormat)).toBe('24h');
+      expect(extractTimeCycle(DATE_TIME_FORMATS[0])).toBe('24h');
+    });
+
+    it.each([
+      ['dd/MM/yyyy HH:mm', '24h'],
+      ['d/M/yy H:mm', '24h'],
+      ['dd/MM/yyyy hh:mm a', '12h'],
+      ['d/M/yy h:mm a', '12h'],
+      ['dd/MM/yyyy', 'none'],
+      ['yyyy-MM-dd', 'none'],
+    ])('reads the cycle of %s as %s', (pattern, cycle) => {
+      expect(extractTimeCycle(pattern)).toBe(cycle);
+    });
+
+    it.each([
+      ['dd/MM/yyyy HH:mm', 'dd/MM/yyyy hh:mm a'],
+      ['dd/MM/yyyy HH:mm:ss', 'dd/MM/yyyy hh:mm:ss a'],
+      ['d/M/yy H:mm', 'd/M/yy h:mm a'],
+      ['dd/MM/yyyy HH', 'dd/MM/yyyy hh a'],
+    ])('switches %s to the 12-hour %s', (pattern, twelveHour) => {
+      expect(applyTimeCycle(pattern, '12h')).toBe(twelveHour);
+    });
+
+    it.each([
+      ['dd/MM/yyyy hh:mm a', 'dd/MM/yyyy HH:mm'],
+      ['dd/MM/yyyy hh:mm:ss a', 'dd/MM/yyyy HH:mm:ss'],
+      ['dd/MM/yyyy h:mm a', 'dd/MM/yyyy H:mm'],
+      ['a hh:mm dd/MM/yyyy', 'HH:mm dd/MM/yyyy'],
+      ['dd/MM/yyyy a hh:mm', 'dd/MM/yyyy HH:mm'],
+    ])('switches %s to the 24-hour %s, without a stray day period', (pattern, twentyFourHour) => {
+      expect(applyTimeCycle(pattern, '24h')).toBe(twentyFourHour);
+    });
+
+    it('leaves a date-only pattern untouched, whatever the cycle', () => {
+      expect(applyTimeCycle('dd/MM/yyyy', '12h')).toBe('dd/MM/yyyy');
+      expect(applyTimeCycle('dd/MM/yyyy', '24h')).toBe('dd/MM/yyyy');
+    });
+
+    it('is idempotent: a pattern already in the cycle comes back as it was', () => {
+      expect(applyTimeCycle('dd/MM/yyyy HH:mm', '24h')).toBe('dd/MM/yyyy HH:mm');
+      expect(applyTimeCycle('dd/MM/yyyy hh:mm a', '12h')).toBe('dd/MM/yyyy hh:mm a');
+    });
+
+    it('keeps every offered format inside the offered list, and gets it back on the way back', () => {
+      for (const pattern of DATE_TIME_FORMATS) {
+        expect(DATE_TIME_FORMATS).toContain(applyTimeCycle(pattern, '12h'));
+        expect(DATE_TIME_FORMATS).toContain(applyTimeCycle(pattern, '24h'));
+
+        const cycle = extractTimeCycle(pattern);
+        if (!isSelectableTimeCycle(cycle)) continue;
+        const other = cycle === '24h' ? '12h' : '24h';
+        expect(applyTimeCycle(applyTimeCycle(pattern, other), cycle)).toBe(pattern);
+      }
+    });
+
+    it('accepts only the 12h and 24h cycles from the selector', () => {
+      expect(isSelectableTimeCycle('12h')).toBe(true);
+      expect(isSelectableTimeCycle('24h')).toBe(true);
+      expect(isSelectableTimeCycle('none')).toBe(false);
+      expect(isSelectableTimeCycle('')).toBe(false);
+    });
+  });
+
   it('starts the draft from the saved settings, with the limits as text', () => {
     expect(toDraft(DEFAULT_SYSTEM_SETTINGS)).toEqual({
+      organizationLogo: '',
       language: 'es',
       timeZone: 'America/Argentina/Cordoba',
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
@@ -274,5 +352,102 @@ describe('system settings form', () => {
         value: ['nueva-institucion.edu', 'gmail.com'],
       },
     ]);
+  });
+
+  it('saves the organization logo as SYS-07 and clears it with null', () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const draft = { ...toDraft(DEFAULT_SYSTEM_SETTINGS), organizationLogo: logo };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['organizationLogo']);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      { key: 'SYS-07', field: 'organizationLogo', value: logo },
+    ]);
+
+    const saved: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS, organizationLogo: logo };
+    expect(dirtyFields(toDraft(saved), saved)).toEqual([]);
+    expect(changedSettings(toDraft(DEFAULT_SYSTEM_SETTINGS), saved)).toEqual([
+      { key: 'SYS-07', field: 'organizationLogo', value: null },
+    ]);
+  });
+
+  it('accepts only SVG, PNG and WebP logos up to 512 KB', () => {
+    const file = (name: string, type: string, size?: number): File => {
+      const picked = new File(['x'], name, { type });
+      if (size !== undefined) Object.defineProperty(picked, 'size', { value: size });
+      return picked;
+    };
+
+    expect(validateOrganizationLogoFile(file('logo.svg', 'image/svg+xml'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.png', 'image/png'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.webp', 'image/webp'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.gif', 'image/gif'))).toBe(
+      'admin.settings.errors.logoFormat',
+    );
+    expect(
+      validateOrganizationLogoFile(file('logo.png', 'image/png', MAX_ORGANIZATION_LOGO_BYTES)),
+    ).toBeNull();
+    expect(
+      validateOrganizationLogoFile(file('logo.png', 'image/png', MAX_ORGANIZATION_LOGO_BYTES + 1)),
+    ).toBe('admin.settings.errors.logoTooLarge');
+    expect(validateOrganizationLogoFile(file('logo.png', 'image/png', 0))).toBe(
+      'admin.settings.errors.logoEmpty',
+    );
+  });
+
+  it('falls back to the extension when the browser reports no type', () => {
+    const untyped = (name: string): File => new File(['x'], name, { type: '' });
+
+    expect(organizationLogoType(untyped('logo.svg'))).toBe('image/svg+xml');
+    expect(organizationLogoType(untyped('LOGO.PNG'))).toBe('image/png');
+    expect(organizationLogoType(untyped('logo.webp'))).toBe('image/webp');
+    expect(organizationLogoType(untyped('logo.gif'))).toBeNull();
+    expect(organizationLogoType(untyped('logo'))).toBeNull();
+    expect(validateOrganizationLogoFile(untyped('logo.png'))).toBeNull();
+    // A reported type wins over the extension.
+    expect(organizationLogoType(new File(['x'], 'logo.png', { type: 'image/gif' }))).toBeNull();
+  });
+
+  it('reads a picked logo as a base64 data URL of the validated type', async () => {
+    await expect(
+      readOrganizationLogo(new File(['png'], 'logo.png', { type: 'image/png' }), 'image/png'),
+    ).resolves.toMatch(/^data:image\/png;base64,/);
+    await expect(
+      readOrganizationLogo(new File(['<svg/>'], 'logo.svg', { type: '' }), 'image/svg+xml'),
+    ).resolves.toMatch(/^data:image\/svg\+xml;base64,/);
+  });
+});
+
+describe('trusted devices (PAR-27)', () => {
+  it('allows up to 10 devices, the maximum the backend accepts', () => {
+    expect(MAX_TRUSTED_DEVICES).toBe(10);
+  });
+
+  it.each([
+    ['0', 0],
+    ['1', 1],
+    ['5', 5],
+    ['10', 10],
+    [' 7 ', 7],
+    ['07', 7],
+  ])('reads %j as %d devices', (text, expected) => {
+    expect(parseTrustedDevices(text)).toBe(expected);
+    expect(validateTrustedDevices(text)).toBeNull();
+  });
+
+  it.each(['', '   ', '-1', '11', '100', '5.5', '5,5', '1e1', 'abc', '+3', '0x5'])(
+    'rejects %j as a number of devices',
+    text => {
+      expect(parseTrustedDevices(text)).toBeNull();
+      expect(validateTrustedDevices(text)).toBe('admin.settings.errors.trustedDevices');
+    },
+  );
+
+  it('compares a typed value with the saved one as numbers, like the report limits', () => {
+    expect(sameTrustedDevices('5', 5)).toBe(true);
+    expect(sameTrustedDevices(' 05 ', 5)).toBe(true);
+    expect(sameTrustedDevices('0', 0)).toBe(true);
+    expect(sameTrustedDevices('6', 5)).toBe(false);
+    expect(sameTrustedDevices('', 0)).toBe(false);
+    expect(sameTrustedDevices('abc', 5)).toBe(false);
   });
 });

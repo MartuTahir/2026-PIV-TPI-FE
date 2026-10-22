@@ -49,6 +49,9 @@
           </span>
         }
         <app-level-hud class="hud-level" [level]="level()" />
+        @if (isStudentSession()) {
+          <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
+        }
       </div>
 
       <div class="hud-actions">
@@ -239,8 +242,10 @@
               [nodes]="unitEntries()"
               [courseCohortId]="aid()"
               [sectionId]="activeUnitId()"
+              [nodeNames]="visibleNodeNames()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              [unitLockReason]="unitLockText()"
               (picked)="pickNode($event)"
             />
           }

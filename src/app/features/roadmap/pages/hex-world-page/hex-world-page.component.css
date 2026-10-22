@@ -62,6 +62,11 @@
   min-width: 9rem;
 }
 
+/* Streak HUD (HU-73, T-73.3): a compact flame next to the level bar, on the world's dark surface. */
+.hud-streak {
+  flex: none;
+}
+
 .hud-help {
   display: flex;
   flex-direction: column;
@@ -107,7 +112,8 @@
 }
 
 @media (width <= 40rem) {
-  .hud-level {
+  .hud-level,
+  .hud-streak {
     display: none;
   }
 }

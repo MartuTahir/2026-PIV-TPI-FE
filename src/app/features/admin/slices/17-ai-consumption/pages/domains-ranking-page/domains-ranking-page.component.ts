@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericCheckbox, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+import {
+  GenericCheckbox,
+  GenericInput,
+  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
@@ -29,6 +35,8 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   standalone: true,
   imports: [
     GenericCheckbox,
+    GenericInput,
+    GenericTitle,
     GenericViewToggle,
     TPipe,
     ConsumptionStateComponent,
@@ -41,9 +49,9 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
     <section class="domains-ranking-page" aria-labelledby="domains-page-title">
       <header class="page-header">
         <div>
-          <h2 id="domains-page-title" class="page-title">
+          <generic-title id="domains-page-title" [level]="1">
             {{ 'admin.aiConsumption.domainsRanking.title' | t }}
-          </h2>
+          </generic-title>
           <p class="page-subtitle">
             {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
           </p>
@@ -65,33 +73,23 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
         role="search"
         [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
       >
-        <div class="filter-field">
-          <label for="filter-from" class="filter-label">
-            {{ 'admin.aiConsumption.domainsRanking.filterFrom' | t }}
-          </label>
-          <input
-            id="filter-from"
-            type="date"
-            class="filter-input"
-            [value]="from() ?? ''"
-            [max]="to() ?? ''"
-            (change)="onFromChange($event)"
-          />
-        </div>
+        <generic-input
+          class="filter-from"
+          type="date"
+          [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
+          [value]="from() ?? ''"
+          [max]="to() ?? ''"
+          (valueChange)="onFromChange($event)"
+        />
 
-        <div class="filter-field">
-          <label for="filter-to" class="filter-label">
-            {{ 'admin.aiConsumption.domainsRanking.filterTo' | t }}
-          </label>
-          <input
-            id="filter-to"
-            type="date"
-            class="filter-input"
-            [value]="to() ?? ''"
-            [min]="from() ?? ''"
-            (change)="onToChange($event)"
-          />
-        </div>
+        <generic-input
+          class="filter-to"
+          type="date"
+          [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
+          [value]="to() ?? ''"
+          [min]="from() ?? ''"
+          (valueChange)="onToChange($event)"
+        />
 
         <div class="filter-checkbox-field">
           <generic-checkbox
@@ -130,79 +128,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       </app-consumption-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .domains-ranking-page {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin: 0 0 0.25rem 0;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .page-subtitle {
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      margin: 0;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .filters-bar {
-      display: flex;
-      align-items: flex-end;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding: 1rem;
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-    }
-    .filter-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-    .filter-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #94a3b8);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .filter-input {
-      background: var(--tpi-surface-alt, #18191b);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 4px;
-      color: var(--tpi-text, #f8fafc);
-      padding: 0.45rem 0.65rem;
-      font-size: 0.875rem;
-      font-family: inherit;
-    }
-    .filter-input:focus-visible {
-      outline: 2px solid var(--tpi-primary, #60a5fa);
-      outline-offset: 1px;
-    }
-    .filter-checkbox-field {
-      display: flex;
-      align-items: center;
-      padding-bottom: 0.45rem;
-    }
-  `,
+  styleUrl: './domains-ranking-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainsRankingPageComponent {
@@ -252,8 +178,7 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onFromChange(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
+  onFromChange(val: string): void {
     const currentTo = this.to();
     const newTo = val && currentTo && val > currentTo ? val : currentTo;
     void this.router.navigate([], {
@@ -267,8 +192,7 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onToChange(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
+  onToChange(val: string): void {
     const currentFrom = this.from();
     const newTo = val && currentFrom && currentFrom > val ? currentFrom : val;
     void this.router.navigate([], {

@@ -44,12 +44,54 @@ export const FIXED_DESTINATIONS: Readonly<Record<string, string | null>> = {
 
 /**
  * @param url an absolute URL
- * @returns its host, or the text as is when it is not a URL
+ * @returns its host, or, when it is not a URL, the text up to its first path, query or fragment,
+ *   without any `user:password@` in front
  */
 export function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
+  const parsed = parsedUrl(url);
+  return parsed ? parsed.host : rawParts(url).authority;
+}
+
+/**
+ * The base URL as the detail shows it: scheme, host and path, never the user, password, query
+ * or fragment, which may carry a key.
+ *
+ * @param url the configured base URL
+ * @returns the URL without those parts
+ */
+export function displayUrl(url: string): string {
+  const parsed = parsedUrl(url);
+  if (parsed) {
+    return `${parsed.origin}${parsed.pathname === '/' ? '' : parsed.pathname}`;
   }
+  const { scheme, authority, path } = rawParts(url);
+  return `${scheme}${authority}${path}`;
+}
+
+/** @param url text to parse, kept only when it names a host ("host:8080/v1" does not) */
+function parsedUrl(url: string): URL | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.host ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Splits a URL that does not parse into its scheme, its host without any `user:password@`, and
+ * its path without query or fragment.
+ *
+ * @param text the raw URL
+ */
+function rawParts(text: string): { scheme: string; authority: string; path: string } {
+  const scheme = /^[a-z][a-z\d+.-]*:\/\//i.exec(text)?.[0] ?? '';
+  const rest = text.slice(scheme.length).split(/[?#]/)[0];
+  const slash = rest.indexOf('/');
+  const authority = slash < 0 ? rest : rest.slice(0, slash);
+  return {
+    scheme,
+    authority: authority.slice(authority.lastIndexOf('@') + 1),
+    path: slash < 0 ? '' : rest.slice(slash),
+  };
 }

@@ -15,9 +15,21 @@ export const SYSTEM_SETTING_KEYS = {
   numberLocale: 'SYS-04',
   reportLimits: 'SYS-05',
   institutionalDomain: 'SYS-06',
+  organizationLogo: 'SYS-07',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
+
+/** Image types accepted for the organization logo (SYS-07). */
+export const ORGANIZATION_LOGO_TYPES = ['image/svg+xml', 'image/png', 'image/webp'] as const;
+
+export type OrganizationLogoType = (typeof ORGANIZATION_LOGO_TYPES)[number];
+
+/** Largest organization logo the platform accepts, in bytes (512 KB). */
+export const MAX_ORGANIZATION_LOGO_BYTES = 512 * 1024;
+
+/** `accept` of the logo picker: the MIME types plus their extensions for the file dialog. */
+export const ORGANIZATION_LOGO_ACCEPT = `${ORGANIZATION_LOGO_TYPES.join(',')},.svg,.png,.webp`;
 
 /** Languages the platform ships dictionaries for (SYS-01). */
 export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
@@ -75,6 +87,11 @@ export interface SystemSettings {
   institutionalDomains: string[];
   /** Primary institutional domain (first in list or default, backward compatibility). */
   institutionalDomain: string;
+  /**
+   * Logo of the active organization, shown in the shell (SYS-07): null when none is
+   * configured, or a base64 data URL of an accepted image type.
+   */
+  organizationLogo: string | null;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -85,6 +102,7 @@ export interface SystemSettingValueMap {
   'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
   'SYS-06': string[];
+  'SYS-07': string | null;
 }
 
 /**
@@ -99,6 +117,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   reportLimits: { minDays: 7, defaultDays: 30, maxDays: 180 },
   institutionalDomains: ['institucion.edu'],
   institutionalDomain: 'institucion.edu',
+  organizationLogo: null,
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -137,6 +156,28 @@ const isDateTimeFormat = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.length <= MAX_DATE_TIME_PATTERN_LENGTH &&
   DATE_TIME_PATTERN.test(value);
+
+/** Base64 data URL of an accepted image type, the only logo form the form saves. */
+const ORGANIZATION_LOGO_PATTERN = /^data:image\/(?:svg\+xml|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Decoded byte size of a base64 data URL, without allocating the bytes. */
+function base64Bytes(value: string): number {
+  const base64 = value.slice(value.indexOf(',') + 1);
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.floor((base64.length * 3) / 4) - padding;
+}
+
+/**
+ * An organization logo (SYS-07): null when none is configured, or a base64 data URL of an
+ * accepted image type no larger than `MAX_ORGANIZATION_LOGO_BYTES`. Anything else falls
+ * back to no logo, so the shell never renders an untrusted source.
+ */
+export const isOrganizationLogo = (value: unknown): value is string | null => {
+  if (value === null) return true;
+  if (typeof value !== 'string') return false;
+  // No trimming: the guard vouches for the exact value it lets through.
+  return ORGANIZATION_LOGO_PATTERN.test(value) && base64Bytes(value) <= MAX_ORGANIZATION_LOGO_BYTES;
+};
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
@@ -261,5 +302,10 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     ),
     institutionalDomains: parsedDomains,
     institutionalDomain: parsedDomains[0] ?? DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
+    organizationLogo: pick(
+      SYSTEM_SETTING_KEYS.organizationLogo,
+      isOrganizationLogo,
+      DEFAULT_SYSTEM_SETTINGS.organizationLogo,
+    ),
   };
 }

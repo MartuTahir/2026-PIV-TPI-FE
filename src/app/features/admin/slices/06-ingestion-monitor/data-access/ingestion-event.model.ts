@@ -36,8 +36,18 @@ export interface SourceIngestionStats {
 }
 
 /**
+ * Processing status of an ingested event (HU08, Taiga #11108):
+ * - `PROCESSED`: successfully consumed, validated and applied to the read models.
+ * - `DUPLICATE`: redundant event discarded by idempotency key.
+ * - `DEAD_LETTER`: ingestion failure or schema violation routed to Dead Letter Topic.
+ */
+export type IngestedEventStatus = 'PROCESSED' | 'DUPLICATE' | 'DEAD_LETTER';
+
+/**
  * A single event persisted in the append-only `reporting.ingested_event`
  * table, as returned by `GET /backoffice/reports/ingestion/events`.
+ *
+ * Extended with tracing, status and diagnostic fields (Taiga #11108).
  */
 export interface IngestedEvent {
   eventId: string;
@@ -49,4 +59,14 @@ export interface IngestedEvent {
   occurredAt: string;
   /** ISO-8601 timestamp set by the Backoffice consumer. */
   receivedAt: string;
+  /** Processing outcome of the event, when provided by an authoritative backend source. */
+  status?: IngestedEventStatus;
+  /** Diagnostic error details when status is DEAD_LETTER; `null` for successful events. */
+  errorMessage?: string | null;
+  /** Domain entity reference (e.g. challengeId, studentId, courseId). */
+  entityId?: string | null;
+  /** Distributed correlation identifier for end-to-end event tracing. */
+  correlationId?: string | null;
+  /** Truncated JSON payload snippet for operator inspection. */
+  payloadSnippet?: string | null;
 }

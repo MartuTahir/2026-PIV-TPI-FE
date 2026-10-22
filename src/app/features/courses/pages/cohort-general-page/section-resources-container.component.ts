@@ -16,7 +16,13 @@ import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericIcon, type GenericIconName } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericIcon,
+  type GenericIconName,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -44,6 +50,7 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
@@ -81,7 +88,7 @@ export class SectionResourcesContainerComponent {
   private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -170,6 +177,11 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.addChallenge();
   }
 
+  /** «Añadir contenido → Crear desafío»: opens the challenge authoring form of the section's unit. */
+  createChallenge(): void {
+    this.nodes()?.createChallenge();
+  }
+
   /**
    * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
    * the section is not a roadmap unit yet, so the card falls back to the resources page.
@@ -202,6 +214,22 @@ export class SectionResourcesContainerComponent {
   }
 
   /** Opens a file the roadmap nodes list points at by its content id. */
+  /** Material the professor asked to remove, waiting for the confirmation. */
+  readonly resourceToRemove = signal<string | null>(null);
+  readonly resourceToRemoveTitle = computed(
+    () => this.contents().find(item => item.id === this.resourceToRemove())?.title ?? '',
+  );
+
+  askRemoveResource(contentId: string): void {
+    this.resourceToRemove.set(contentId);
+  }
+
+  confirmRemoveResource(): void {
+    const contentId = this.resourceToRemove();
+    this.resourceToRemove.set(null);
+    if (contentId) this.removeResource(contentId);
+  }
+
   /** Deletes a material of the section listed as a pending node (a Courses content). */
   removeResource(contentId: string): void {
     this.contentService.deleteContent(contentId).subscribe({

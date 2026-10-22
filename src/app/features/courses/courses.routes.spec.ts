@@ -6,6 +6,7 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -229,6 +230,16 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
+  });
+
+  it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const index = settings?.children?.find(child => child.path === '');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+
+    expect(index?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(settings?.canDeactivate).toBeUndefined();
+    expect(calibration?.canDeactivate).toBeUndefined();
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {

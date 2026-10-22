@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import type {
   Activity,
+  MissingRule,
   NodeDetail,
   NodeStatus,
   Progress,
   Roadmap,
+  RuleGroup,
   Section,
 } from './roadmap.models';
 import {
@@ -17,6 +19,7 @@ import {
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
   type UnitNodeEntry,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID, roadmapSeed } from '../mocks/seed';
@@ -141,6 +144,74 @@ describe('isUnitLocked (every node of the unit, not only content)', () => {
   });
 });
 
+describe('visibleNodeNamesOf (T-59.3)', () => {
+  const act = (id: string, name: string): Activity => ({
+    id,
+    name,
+    type: 'theory',
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  });
+  const sections: Section[] = [
+    {
+      id: 's-1',
+      name: 'U1',
+      xpThreshold: 0,
+      order: 1,
+      activities: [act('a', 'Intro'), act('b', 'Tipos')],
+    },
+    {
+      id: 's-2',
+      name: 'U2',
+      xpThreshold: 0,
+      order: 2,
+      activities: [act('c', 'Bucles'), act('d', 'Listas'), act('e', '')],
+    },
+  ];
+  const progressOf = (nodes: Progress['nodes']): Progress => ({
+    studentId: 's',
+    courseCohortId: 'c',
+    xpTotal: 0,
+    currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
+    nodes,
+  });
+
+  it('names the visible nodes of every unit, so a rule can point to another unit', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'b', status: 'enabled' },
+        { nodeId: 'c', status: 'enabled' },
+      ]),
+    );
+
+    expect([...names]).toEqual([
+      ['a', 'Intro'],
+      ['b', 'Tipos'],
+      ['c', 'Bucles'],
+    ]);
+  });
+
+  it('leaves out the locked, hidden, unnamed and unknown nodes (HU-05 CA2)', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'locked', blockReason: 'prerequisite_pending' },
+        { nodeId: 'b', status: 'enabled', hidden: true },
+        { nodeId: 'e', status: 'enabled' },
+      ]),
+    );
+
+    expect(names.size).toBe(0);
+    expect(visibleNodeNamesOf(sections, undefined).size).toBe(0);
+  });
+});
+
 describe('unitNodeEntriesOf (HU-14)', () => {
   const act = (id: string, type: Activity['type']): Activity => ({
     id,
@@ -163,6 +234,8 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     courseCohortId: 'c',
     xpTotal: 0,
     currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes,
   });
 
@@ -170,6 +243,42 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     const entries = unitNodeEntriesOf(section, progress([]), []);
 
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+  });
+
+  describe('what is left of the rule of a locked node (T-59.3)', () => {
+    const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 'c-1' }, { elementId: 'q-1' }] };
+    const withRule: Section = {
+      ...section,
+      activities: section.activities.map(a => (a.id === 'p-1' ? { ...a, rule } : a)),
+    };
+    const missing: MissingRule = {
+      op: 'AND',
+      missingXp: 0,
+      missingElements: ['q-1'],
+      missingGroups: [],
+    };
+    const locked = (extra: Partial<Progress['nodes'][number]>): Progress =>
+      progress([
+        { nodeId: 'p-1', status: 'locked', blockReason: 'prerequisite_pending', ...extra },
+      ]);
+
+    it('carries the whole rule and what is missing, never a title', () => {
+      const entry = unitNodeEntriesOf(withRule, locked({ missing }), [])[2];
+
+      expect(entry).toMatchObject({ status: 'locked', rule, missing });
+      expect(entry.title).toBeUndefined();
+    });
+
+    it('stays as before when the backend sends no missing part or the node has no rule', () => {
+      expect('missing' in unitNodeEntriesOf(withRule, locked({}), [])[2]).toBe(false);
+      expect('rule' in unitNodeEntriesOf(section, locked({ missing }), [])[2]).toBe(false);
+    });
+
+    it('does not bring them to a node that is not locked', () => {
+      const open = progress([{ nodeId: 'p-1', status: 'enabled', missing }]);
+
+      expect('missing' in unitNodeEntriesOf(withRule, open, [])[2]).toBe(false);
+    });
   });
 
   it('keeps the reason of a locked node and never its title', () => {

@@ -6,15 +6,16 @@
         [placeholder]="'autoGrading.testTree.classPlaceholder' | t"
         [options]="classOptions()"
         [value]="className()"
-        [error]="classError()"
+        [error]="shownClassError()"
         [hint]="classHint()"
         [required]="true"
         (valueChange)="onClassChange($event)"
+        (focusout)="markTouched('className')"
       />
       @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
         <fieldset
           class="class-methods-selector-methods"
-          [attr.aria-describedby]="methodsError() ? methodsErrorId : null"
+          [attr.aria-describedby]="shownMethodsError() ? methodsErrorId : null"
         >
           <legend class="class-methods-selector-legend">
             {{ 'autoGrading.testTree.methodsLabel' | t }}
@@ -41,8 +42,10 @@
           }
         </fieldset>
       }
-      @if (selectsMethods() && methodsError()) {
-        <p class="class-methods-selector-error" [id]="methodsErrorId">{{ methodsError() }}</p>
+      @if (selectsMethods() && shownMethodsError()) {
+        <p role="status" class="class-methods-selector-error" [id]="methodsErrorId">
+          {{ shownMethodsError() }}
+        </p>
       }
     }
     @default {
@@ -53,20 +56,22 @@
         [label]="'autoGrading.testTree.classLabel' | t"
         [hint]="'autoGrading.testTree.classManualHint' | t"
         [value]="className()"
-        [error]="classError()"
+        [error]="shownClassError()"
         [required]="true"
         autocomplete="off"
         (valueChange)="onClassChange($event)"
+        (focusout)="markTouched('className')"
       />
       @if (selectsMethods()) {
         <generic-input
           [label]="'autoGrading.testTree.methodsLabel' | t"
           [hint]="'autoGrading.testTree.methodsManualHint' | t"
           [value]="methodsText()"
-          [error]="methodsError()"
+          [error]="shownMethodsError()"
           [required]="true"
           autocomplete="off"
           (valueChange)="onMethodsTyped($event)"
+          (focusout)="markTouched('methods')"
         />
       }
     }

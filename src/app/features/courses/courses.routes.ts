@@ -338,6 +338,8 @@ export const COURSES_ROUTES: Routes = [
           {
             path: '',
             pathMatch: 'full',
+            // Leaving with unsaved settings asks first, from any link or the Back button.
+            canDeactivate: [unsavedChangesGuard],
             loadComponent: () =>
               import('./pages/cohort-settings-page/cohort-settings-page.component').then(
                 m => m.CohortSettingsPageComponent,

@@ -69,6 +69,7 @@ import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -106,12 +107,14 @@ import { MaterialAccessComponent } from '../../ui/material-access/material-acces
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import {
@@ -167,6 +170,7 @@ const CAMERA_KEYS: Record<string, View> = {
     LevelHudComponent,
     Icon3dComponent,
     InventoryHudComponent,
+    StreakComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -174,9 +178,18 @@ const CAMERA_KEYS: Record<string, View> = {
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
+   * payload the world already loads. 0 while the progress is not available, so the flame stays
+   * inactive instead of breaking the HUD.
+   */
+  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   private port = inject(RoadmapDataPort);
   private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
@@ -574,6 +587,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Names of the nodes of every unit the student can see, so a rule can name one of another unit. */
+  protected readonly visibleNodeNames = computed(() =>
+    visibleNodeNamesOf(this.store.sections(), this.store.progress()),
+  );
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
@@ -582,6 +599,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitLocked() &&
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
+  /**
+   * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
+   * for the node list. Null when the student can enter it, or for a teacher preview.
+   */
+  protected readonly unitLockText = computed((): string | null => {
+    this.i18n.lang();
+    if (!this.isStudentSession()) return null;
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
+  });
+
   /**
    * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
    * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
@@ -935,8 +965,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
         this.worldReady.set(true);
       })
-      .catch(e => {
-        this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
+      .catch((e: unknown) => {
+        this.logger.error('Failed to load the 3D world', e);
+        this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
       });
   }

@@ -13,6 +13,7 @@ import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapte
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
+import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
 
 interface BadgesCatalogInternals {
@@ -25,6 +26,8 @@ interface BadgesCatalogInternals {
   iconSel: WritableSignal<string | null>;
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
+  valueCriterion: WritableSignal<number | null>;
+  valueHint: Signal<string>;
   submit: (e: Event) => void;
   editing: Signal<BadgeCatalog | null>;
   description: WritableSignal<string>;
@@ -32,12 +35,20 @@ interface BadgesCatalogInternals {
   cancelForm: () => void;
   formValid: Signal<boolean>;
   icon: (i: BadgeCatalog) => unknown;
+  removing: Signal<BadgeCatalog | null>;
+  confirmOpen: WritableSignal<boolean>;
+  deleting: Signal<boolean>;
+  removeErrorKey: Signal<string | null>;
+  askRemove: (badge: BadgeCatalog) => void;
+  confirmRemove: () => void;
+  cancelRemove: () => void;
 }
 
 interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  remove: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
 }
 
@@ -68,6 +79,7 @@ describe('BadgesCatalogPageComponent', () => {
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
       update: vi.fn(() => of(SAMPLE_BADGE)),
+      remove: vi.fn(() => of(undefined)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
     };
 
@@ -207,6 +219,28 @@ describe('BadgesCatalogPageComponent', () => {
     expect(icon).toEqual(BADGE_ICONS['badge_level_up']);
   });
 
+  it('draws the streak badge with its own flame icon, not the generic star (HU-73, T-73.6)', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    const comp = component as unknown as BadgesCatalogInternals;
+
+    const icon = comp.icon({
+      badgeId: 'b-streak',
+      code: 'badge_streak_flame',
+      name: 'Constancia',
+      description: 'Racha máxima alcanzada',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      criterion: 'MAX_STREAK',
+      pendingIcon: false,
+    });
+
+    // Registered in BADGE_ICONS, so the catalog no longer falls back to generic_star (the evidence
+    // the test plan looks for).
+    expect(icon).toEqual(BADGE_ICONS['badge_streak_flame']);
+    expect(icon).not.toEqual(GENERIC_ICONS['generic_star']);
+  });
+
   it('re-fetches catalog when route :id parameter changes', async () => {
     await setup();
     await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -242,6 +276,35 @@ describe('BadgesCatalogPageComponent', () => {
     });
     expect(comp.saving()).toBe(false);
     expect(comp.showForm()).toBe(false);
+  });
+
+  it('creates a badge from the MAX_STREAK criterion, sending the streak days the teacher typed (T-73.6)', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Constancia');
+    comp.iconSel.set('GENERIC_LIGHTNING');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('MAX_STREAK');
+    comp.valueCriterion.set(7);
+    harness.detectChanges();
+
+    // The "value" field states its unit (days): a bare 7 would be ambiguous.
+    expect(comp.valueHint()).toContain('Días');
+
+    comp.submit(new Event('submit'));
+
+    expect(badgesDataMock.create).toHaveBeenCalledWith(COURSE_ID, {
+      name: 'Constancia',
+      icon: 'GENERIC_LIGHTNING',
+      type: 'CROSS_CUTTING',
+      criterion: 'MAX_STREAK',
+      valueCriterion: 7,
+      nodeId: undefined,
+    });
   });
 
   it('displays role=alert error and keeps form open when create fails with conflict 409', async () => {
@@ -601,6 +664,178 @@ describe('BadgesCatalogPageComponent', () => {
       // The student gets «Mis insignias» instead of the catalog (#750), never the edit action.
       expect(harness.routeNativeElement!.textContent).toContain('Mis insignias');
       expect(editButtons()).toHaveLength(0);
+    });
+  });
+
+  describe('removing a badge of the course (HU-20, T-30.2)', () => {
+    const SYSTEM_BADGE: BadgeCatalog = {
+      badgeId: 'sys-1',
+      code: 'badge_first_try',
+      name: 'Primer intento',
+      description: 'Insignia del sistema',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      pendingIcon: false,
+    };
+    const TEACHER_BADGE: BadgeCatalog = {
+      badgeId: 'b-20',
+      code: 'GENERIC_GEM',
+      name: 'Coleccionista',
+      description: 'Juntá 500 de XP.',
+      type: 'CROSS_CUTTING',
+      origin: 'TEACHER',
+      pendingIcon: false,
+      criterion: 'MIN_XP',
+      valueCriterion: 500,
+    };
+
+    async function open(badges: BadgeCatalog[]): Promise<BadgesCatalogInternals> {
+      await setup(badges);
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      return component as unknown as BadgesCatalogInternals;
+    }
+
+    function deleteButtons(): HTMLElement[] {
+      return [...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.catalog-card-delete')];
+    }
+
+    it('offers Remove only on the badges of the course, never on the system ones (DEC-006)', async () => {
+      await open([SYSTEM_BADGE, TEACHER_BADGE]);
+
+      const buttons = deleteButtons();
+
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Dar de baja la insignia Coleccionista',
+      );
+    });
+
+    it('offers Remove on a badge that cannot be edited, because the removal does not need the rule', async () => {
+      const withoutCriterion: BadgeCatalog = {
+        ...TEACHER_BADGE,
+        badgeId: 'b-21',
+        name: 'Sin criterio',
+        criterion: undefined,
+        valueCriterion: undefined,
+      };
+      await open([withoutCriterion]);
+
+      // The badge cannot be edited (its rule is missing) but it can still be given back.
+      expect(harness.routeNativeElement!.querySelectorAll('.catalog-card-edit')).toHaveLength(0);
+      expect(harness.routeNativeElement!.textContent).toContain('No se puede editar');
+      const buttons = deleteButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Dar de baja la insignia Sin criterio',
+      );
+    });
+
+    it('asks for confirmation before removing, and cancelling sends nothing', async () => {
+      const comp = await open([TEACHER_BADGE]);
+
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+
+      expect(comp.removing()).toEqual(TEACHER_BADGE);
+      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('Coleccionista');
+
+      comp.cancelRemove();
+      harness.detectChanges();
+
+      expect(comp.removing()).toBeNull();
+      expect(badgesDataMock.remove).not.toHaveBeenCalled();
+    });
+
+    it('reopens the confirmation for the same badge after the modal was closed without a cancel', async () => {
+      const comp = await open([TEACHER_BADGE]);
+
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+      expect(comp.confirmOpen()).toBe(true);
+
+      // The modal closed with Escape or the X: no `cancelled` came out, so the badge is still set.
+      comp.confirmOpen.set(false);
+      harness.detectChanges();
+      expect(comp.removing()).toEqual(TEACHER_BADGE);
+
+      // Asking again for the same badge has to open the modal again.
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+
+      expect(comp.confirmOpen()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+    });
+
+    it('removes the badge after confirming and reloads the catalog without it', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.getCatalog.mockReturnValue(of([]));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(badgesDataMock.remove).toHaveBeenCalledWith(COURSE_ID, 'b-20');
+      expect(comp.removing()).toBeNull();
+      expect(comp.deleting()).toBe(false);
+      expect(comp.badges()).toEqual([]);
+    });
+
+    it('shows the forbidden message when a stranger tries to remove (403)', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', 403, 'course.not-owner', 'forbidden')),
+      );
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.forbidden');
+      expect(harness.routeNativeElement!.textContent).toContain(
+        'No tenés permisos de edición en este curso.',
+      );
+    });
+
+    it('shows the generic remove message on an unexpected failure', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(throwError(() => new Error('boom')));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.deleteGeneric');
+      expect(comp.deleting()).toBe(false);
+      expect(comp.removing()).toBeNull();
+    });
+
+    it('reloads the catalog on a 404, so a badge removed elsewhere stops showing (T-30.2)', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', 404, 'badge.not-found', 'not-found')),
+      );
+      badgesDataMock.getCatalog.mockReturnValue(of([]));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.notFound');
+      // The badge is gone for good: the catalog is reloaded without it instead of failing again.
+      expect(badgesDataMock.getCatalog).toHaveBeenCalled();
+      expect(comp.badges()).toEqual([]);
+      expect(comp.deleting()).toBe(false);
+      expect(comp.removing()).toBeNull();
+    });
+
+    it('never offers Remove to a student', async () => {
+      await setup([TEACHER_BADGE], 'STUDENT');
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+
+      expect(deleteButtons()).toHaveLength(0);
     });
   });
 });

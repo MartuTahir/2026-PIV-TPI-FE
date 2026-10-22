@@ -1,20 +1,21 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 
 /**
  * Presentational cancel order control and confirmation dialog (US-9734).
  *
  * Appears next to the order status when an order is cancellable. Clicking the trigger
- * button opens a GenericModal asking for confirmation before dispatching the mutation.
+ * button opens the UI kit destructive confirmation modal before dispatching the mutation.
+ * The dialog closes on confirm; the in-flight state is shown on the trigger, which cannot
+ * reopen the dialog while `cancelling` is true.
  */
 @Component({
   selector: 'app-cancel-order',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericModal, TPipe],
+  imports: [GenericButton, GenericConfirmModal, TPipe],
   template: `
     @if (cancellable()) {
       <div class="cancel-trigger">
@@ -39,40 +40,15 @@ import { TPipe } from '../../../../core/i18n';
       </div>
     }
 
-    <generic-modal
+    <generic-confirm-modal
+      destructive
       [(open)]="isConfirmOpen"
       [title]="'marketplace.cancelOrder.confirmTitle' | t"
-      size="sm"
-    >
-      <p class="confirm-body">
-        {{ 'marketplace.cancelOrder.confirmBody' | t }}
-      </p>
-
-      <div footer class="confirm-actions">
-        <generic-button
-          cdkFocusInitial
-          variant="ghost"
-          size="sm"
-          [disabled]="cancelling()"
-          (click)="closeConfirm()"
-        >
-          {{ 'marketplace.cancelOrder.keepOrder' | t }}
-        </generic-button>
-        <!-- ui-review: danger variant confirms the destructive cancellation action -->
-        <generic-button
-          variant="danger"
-          size="sm"
-          [disabled]="cancelling()"
-          (click)="confirmCancel()"
-        >
-          {{
-            cancelling()
-              ? ('marketplace.cancelOrder.cancelling' | t)
-              : ('marketplace.cancelOrder.confirmButton' | t)
-          }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'marketplace.cancelOrder.confirmBody' | t"
+      [confirmLabel]="'marketplace.cancelOrder.confirmButton' | t"
+      [cancelLabel]="'marketplace.cancelOrder.keepOrder' | t"
+      (confirmed)="confirmCancel()"
+    />
   `,
   styleUrl: './cancel-order.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,15 +78,11 @@ export class CancelOrderComponent {
     }
   }
 
-  closeConfirm(): void {
-    this.isConfirmOpen.set(false);
-  }
-
+  /** The dialog already closed itself; only emit when no cancellation is in flight. */
   confirmCancel(): void {
     if (this.cancelling()) {
       return;
     }
     this.cancelConfirmed.emit(this.orderId());
-    this.closeConfirm();
   }
 }

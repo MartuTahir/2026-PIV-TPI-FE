@@ -19,7 +19,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -64,7 +64,7 @@ interface MembershipChangeResult {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
@@ -100,10 +100,17 @@ interface MembershipChangeResult {
         </generic-callout>
       }
 
+      <p class="tpi-sr-only" role="status">
+        {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
+      </p>
       @if (groupsResource.isLoading()) {
-        <div class="loading-state"><generic-spinner [label]="'courses.groups.loading' | t" /></div>
+        <div class="loading-skeleton">
+          <generic-skeleton variant="title" aria-hidden="true" />
+          <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+        </div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
+          role="status"
           [title]="'courses.groups.loadErrorTitle' | t"
           [description]="'courses.groups.loadErrorBody' | t"
         >
@@ -209,12 +216,16 @@ interface MembershipChangeResult {
         </section>
 
         @if (selectedGroup(); as group) {
+          <p class="tpi-sr-only" role="status">
+            {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
+          </p>
           @if (studentsResource.isLoading()) {
-            <div class="loading-state">
-              <generic-spinner [label]="'courses.groups.loadingStudents' | t" />
+            <div class="loading-skeleton">
+              <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
             </div>
           } @else if (studentsResource.error()) {
             <generic-empty-state
+              role="status"
               [title]="'courses.groups.studentsErrorTitle' | t"
               [description]="'courses.groups.studentsErrorBody' | t"
             >
@@ -390,10 +401,10 @@ interface MembershipChangeResult {
       font-size: 1rem;
     }
 
-    .loading-state {
+    .loading-skeleton {
       display: grid;
-      place-items: center;
-      min-height: 12rem;
+      gap: 0.75rem;
+      padding: 1rem 0;
     }
 
     .group-actions {

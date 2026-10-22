@@ -5,11 +5,24 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
+import {
+  GenericBadge,
+  GenericCoinCounter,
+  GenericIcon,
+  GenericLevelBadge,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import {
+  FakeI18nPort,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -134,8 +147,15 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        // The course picker words its own texts; the rest of the page echoes its keys.
-        provideFakeI18n(spanishSubset('admin.courseCatalog')),
+        provideFakeI18n(
+          spanishSubset(
+            'admin.courseCatalog',
+            'admin.teacherPanel.page',
+            'admin.teacherPanel.summary',
+            'admin.teacherPanel.courseForm',
+            'common',
+          ),
+        ),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -639,7 +659,7 @@ describe('TeacherPanelPageComponent', () => {
     pickFilter('Riesgo alto');
     await settle();
 
-    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
+    expect(element().querySelector('p.tpi-sr-only[aria-live="polite"]')?.textContent).toContain(
       'Mostrando 1 de 3 alumnos.',
     );
   });
@@ -685,7 +705,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Identificador');
     expect(text).toContain('4 aprobados');
     expect(text).toContain('6 fallidos');
-    expect(text).toContain('Se quedó sin vidas 3 veces.');
+    expect(text).toContain('admin.teacherPanel.actions.livesExhaustedDetailPlural');
     expect(text).toContain('Más de 10 días sin actividad');
   });
 
@@ -1114,7 +1134,7 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(element().querySelector('generic-table')).not.toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
   });
@@ -1499,7 +1519,7 @@ describe('TeacherPanelPageComponent', () => {
   const PANEL_2_URL = '/api/backoffice/reports/courses/CURS-2/teacher';
 
   const liveStatus = (): string =>
-    element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent?.trim() ?? '';
+    element().querySelector('p.tpi-sr-only[aria-live="polite"]')?.textContent?.trim() ?? '';
 
   /** Every card of the summary as one line of text: its label and its value. */
   const summaryCards = (): string[] =>
@@ -1521,7 +1541,7 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(liveStatus()).toBe('Cargando el panel del curso.');
     expect(element().textContent).not.toContain('Elegí un curso');
     expect(element().querySelector('.header-actions')).toBeNull();
@@ -1529,7 +1549,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().querySelector('generic-table')).toBeNull();
 
     await answer(panel());
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('should offer neither the freshness nor a refresh while there is no course', async () => {
@@ -1713,7 +1733,7 @@ describe('TeacherPanelPageComponent', () => {
     // THEN: no student of CURS-1 is shown under the name of CURS-2
     expect(listedNames()).toEqual([]);
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
     await settle();
   });
@@ -1926,8 +1946,7 @@ describe('TeacherPanelPageComponent', () => {
     const badge = (): string =>
       element().querySelector('app-freshness-header-badge')?.textContent?.trim() ?? '';
     const badgeDetail = (): string =>
-      element().querySelector('app-freshness-header-badge .visually-hidden')?.textContent?.trim() ??
-      '';
+      element().querySelector('app-freshness-header-badge .tpi-sr-only')?.textContent?.trim() ?? '';
 
     /** Lets the time pass and answers what the page asks for meanwhile. */
     async function pass(ms: number): Promise<void> {
@@ -2670,6 +2689,20 @@ describe('TeacherPanelPageComponent', () => {
       failedText: '0 fallidos',
       livesExhausted: 0,
       livesExhaustedText: '0 veces',
+      level: 1,
+      currentXp: 500,
+      levelXp: 500,
+      lives: 5,
+      maxLives: 5,
+      livesHearts: [
+        { filled: true },
+        { filled: true },
+        { filled: true },
+        { filled: true },
+        { filled: true },
+      ],
+      coins: 125,
+      actions: [],
       ...overrides,
     });
 
@@ -2799,6 +2832,267 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(comp.selectedStudentId()).toBe('stu-1');
+    });
+
+    it('table_rendersGenericProgressAndGenericBadge_forChallengesAndStatusColumns', async () => {
+      // GIVEN: course opened with students
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const progressDebugElements = fixture.debugElement.queryAll(By.directive(GenericProgress));
+      expect(progressDebugElements.length).toBe(3);
+      expect(fixture.debugElement.query(By.css('.challenges-ratio-text'))).toBeNull();
+
+      const badgeDebugElements = fixture.debugElement.queryAll(
+        By.css('generic-table tbody tr td:nth-child(4) generic-badge'),
+      );
+      expect(badgeDebugElements.length).toBe(3);
+      expect((badgeDebugElements[0].componentInstance as GenericBadge).tone()).toBe('danger');
+      expect((badgeDebugElements[1].componentInstance as GenericBadge).tone()).toBe('gold');
+      expect((badgeDebugElements[2].componentInstance as GenericBadge).tone()).toBe('success');
+    });
+
+    it('courseSelectionBar_groupsPickerAndHeadingToEliminateDeadAreas', async () => {
+      // GIVEN: course opened
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const bar = element().querySelector('.course-selection-bar');
+      expect(bar).not.toBeNull();
+      expect(bar?.querySelector('app-teacher-panel-course-form')).not.toBeNull();
+      expect(bar?.querySelector('.course-heading')).not.toBeNull();
+    });
+
+    it('table_rendersGamificationCell_withLevelBadgeCoinCounterAndLives', async () => {
+      // GIVEN: course opened with students providing gamification stats
+      openCourse();
+      await answer(
+        panel({
+          students: [
+            student({
+              studentId: 'green-01',
+              riskLevel: 'GREEN',
+              level: 2,
+              coins: 50,
+              lives: 4,
+              maxLives: 5,
+            }),
+            student({
+              studentId: 'red-0001',
+              riskLevel: 'RED',
+              previousRiskLevel: 'YELLOW',
+              riskFactors: 'INACTIVITY_GT_10_DAYS',
+              level: 1,
+              coins: 20,
+              lives: 3,
+              maxLives: 5,
+            }),
+            student({
+              studentId: 'yellow01',
+              riskLevel: 'YELLOW',
+              level: 3,
+              coins: 80,
+              lives: 5,
+              maxLives: 5,
+            }),
+          ],
+        }),
+      );
+
+      // THEN: gamification cell renders GenericLevelBadge, GenericCoinCounter and hearts GenericIcon
+      const levelBadges = fixture.debugElement.queryAll(By.directive(GenericLevelBadge));
+      expect(levelBadges.length).toBe(3);
+
+      const coinCounters = fixture.debugElement.queryAll(By.directive(GenericCoinCounter));
+      expect(coinCounters.length).toBe(3);
+
+      const heartIcons = fixture.debugElement
+        .queryAll(By.directive(GenericIcon))
+        .filter(
+          icon =>
+            (icon.componentInstance as GenericIcon).name() === 'heart' ||
+            (icon.componentInstance as GenericIcon).name() === 'heart-empty',
+        );
+      // 3 students * 5 hearts = 15 hearts
+      expect(heartIcons.length).toBe(15);
+    });
+
+    it('onInlineSendNotice_whenRequestFails_preservesSameIdempotencyKeyOnRetry', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const toastService = TestBed.inject(ToastService);
+      const toastErrorSpy = vi.spyOn(toastService, 'error');
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN - First attempt fails
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
+      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const key1 = req1.request.headers.get('Idempotency-Key');
+      expect(key1).toBeTruthy();
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // THEN
+      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
+
+      // WHEN - Retry with the same call
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
+      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const key2 = req2.request.headers.get('Idempotency-Key');
+
+      // THEN - Reuses exact same idempotency key
+      expect(key2).toBe(key1);
+      req2.flush({
+        noticeId: 'notice-retry-123',
+        eventId: 'evt-retry-123',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeIdempotencyKey()).toBe('');
+    });
+
+    it('onInlineSendNotice_regeneratesIdempotencyKeyWhenPayloadChangesAfterFailure', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN - First attempt fails with reason A
+      comp.onInlineSendNotice({ student: testStudent, reason: 'First reason' });
+      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const key1 = req1.request.headers.get('Idempotency-Key');
+      expect(key1).toBeTruthy();
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
+
+      // WHEN - Retry with changed reason B (different payload)
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Modified reason' });
+      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const key2 = req2.request.headers.get('Idempotency-Key');
+
+      // THEN - Generates a new idempotency key
+      expect(key2).toBeTruthy();
+      expect(key2).not.toBe(key1);
+      req2.flush({
+        noticeId: 'notice-diff-123',
+        eventId: 'evt-diff-123',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+      expect(comp.inlineNoticeIdempotencyKey()).toBe('');
+    });
+
+    it('onInlineSendNotice_sendsNoticeAndShowsSuccessToast', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const toastService = TestBed.inject(ToastService);
+      const toastSpy = vi.spyOn(toastService, 'success');
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice reason' });
+      const req = http.expectOne('/api/backoffice/reports/notices');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        courseId: 'CURS-1',
+        studentId: testStudent.studentId,
+        reason: 'Inline notice reason',
+      });
+      req.flush({
+        noticeId: 'notice-123',
+        eventId: 'evt-123',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+
+      // THEN
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
+      expect(comp.remindSending()).toBe(false);
+      // Luciano review: confirm modal remains closed and single POST occurs
+      expect(comp.remindModalOpen()).toBe(false);
+    });
+
+    it('openComparator_opensComparatorDrawer', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      expect(comp.comparatorOpen()).toBe(false);
+
+      // WHEN
+      comp.openComparator();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.comparatorOpen()).toBe(true);
+
+      // WHEN - close
+      comp.closeComparator();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.comparatorOpen()).toBe(false);
+    });
+
+    it('table_inEnglishLocale_rendersLocalizedHeadersAndAttemptsRatioWhenChallengePassedInMultipleAttempts', async () => {
+      // GIVEN: English i18n dictionary and a student who passed 1 challenge in 3 attempts (2 passed attempts, 1 failed)
+      const i18n = TestBed.inject(I18nPort) as FakeI18nPort;
+      const dict = (i18n as unknown as { dictionary: Record<string, string> }).dictionary;
+      dict['admin.teacherPanel.columns.legajo'] = 'File ID';
+      dict['admin.teacherPanel.columns.student'] = 'Student';
+      dict['admin.teacherPanel.columns.challenges'] = 'Attempts';
+      dict['admin.teacherPanel.columns.status'] = 'Academic status';
+      dict['admin.teacherPanel.columns.gamification'] = 'Gamification';
+      dict['admin.teacherPanel.attemptsPassedRatio'] =
+        '{{ passed }} of {{ total }} attempts passed';
+      dict['admin.teacherPanel.passedSingle'] = '1 passed';
+      dict['admin.teacherPanel.passedPlural'] = '{{ count }} passed';
+      dict['admin.teacherPanel.failedSingle'] = '1 failed';
+      dict['admin.teacherPanel.failedPlural'] = '{{ count }} failed';
+      await i18n.setLang('en');
+
+      openCourse();
+      await answer(
+        panel({
+          students: [
+            student({
+              studentId: 'green-01',
+              riskLevel: 'GREEN',
+              attempts: 3,
+              passed: 2,
+              failed: 1,
+              challenges_passed: 1,
+            }),
+          ],
+        }),
+      );
+
+      // THEN: table headers and progress bar label are in English and describe attempts
+      const headers = Array.from(element().querySelectorAll('generic-table thead th')).map(th =>
+        (th.textContent ?? '').trim(),
+      );
+      expect(headers).toContain('File ID');
+      expect(headers).toContain('Student');
+      expect(headers).toContain('Attempts');
+      expect(headers).toContain('Academic status');
+      expect(headers).toContain('Gamification');
+
+      const progress = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(progress.label()).toBe('2 of 3 attempts passed');
+      expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
+        '2/3 · 2 passed · 1 failed',
+      );
     });
   });
 });

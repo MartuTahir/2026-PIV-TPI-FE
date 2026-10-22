@@ -4,10 +4,17 @@ import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericInput,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
@@ -38,7 +45,9 @@ function passwordsMatch(group: {
     GenericButtonStyle,
     GenericCallout,
     GenericInput,
+    GenericPageLoading,
     TPipe,
+    PasswordStrength,
     TermsAcceptanceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

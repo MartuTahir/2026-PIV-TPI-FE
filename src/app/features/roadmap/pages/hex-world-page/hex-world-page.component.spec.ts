@@ -1,4 +1,4 @@
-import { Type, computed, signal } from '@angular/core';
+import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -89,9 +89,12 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('resolves section by ID and configures the biome and title without missing values', async () => {
+  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+    fixture: ComponentFixture<HexWorldPageComponent>;
+    init: MockInstance;
+  }> {
     const mockWorld3d = {
-      init: vi.fn().mockResolvedValue(undefined),
+      init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -137,11 +140,28 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    fixture.detectChanges();
+    return { fixture, init: mockWorld3d.init };
+  }
+
+  it('resolves section by ID and configures the biome and title without missing values', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(init).toHaveBeenCalled();
+  });
+
+  it('never shows the loader error to the user and offers to retry', async () => {
+    const { fixture } = await mountStudentWorld(() =>
+      Promise.reject(new Error('WebGL: shader compilation failed at 0x1f')),
+    );
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).not.toContain('WebGL');
+    expect(text).toContain('Reintentar');
   });
 
   it('says that the challenge is opening while the attempt service is busy', async () => {
@@ -2724,6 +2744,121 @@ describe('PlayComponent', () => {
       TestBed.inject(RoadmapStore).markContentRead('u1-a1');
       fixture.detectChanges();
       expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
+    });
+  });
+
+  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+    /**
+     * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
+     * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
+     * other calls), but `RoadmapStore.progress()` resolves to `undefined`.
+     */
+    @Injectable()
+    class ProgressFailingRoadmap extends InMemoryRoadmapAdapter {
+      override getProgress(): Observable<never> {
+        return throwError(() => new Error('progress unavailable'));
+      }
+    }
+
+    /**
+     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
+     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
+     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     */
+    async function openWorldAs(
+      role: string,
+      studentId: string,
+      roadmapClass: Type<RoadmapDataPort> = InMemoryRoadmapAdapter,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          { provide: RoadmapDataPort, useClass: roadmapClass },
+          { provide: InventoryDataPort, useClass: NoopInventoryPort },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: studentId, role }),
+              roles: computed(() => role),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: worldStub() }],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'app-streak generic-streak-flame',
+      );
+    }
+
+    it('shows the real streak of the logged-in student on the world HUD', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+
+      const flame = flameOf(fixture);
+      expect(flame).toBeTruthy();
+      expect(flame?.classList.contains('inactive')).toBe(false);
+      expect(flame?.textContent).toContain('3');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
+      ).toBe('5');
+    });
+
+    it('keeps the flame inactive when the student has no streak yet', async () => {
+      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
+      const fixture = await openWorldAs('student', 'stu-02');
+
+      const flame = flameOf(fixture);
+      expect(flame).toBeTruthy();
+      expect(flame?.classList.contains('inactive')).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+      ).toBeNull();
+    });
+
+    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+      const fixture = await openWorldAs('teacher', 'stu-01');
+
+      expect(flameOf(fixture)).toBeNull();
+    });
+
+    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+      const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
+
+      // The world still rendered (no empty/error state took over) and the streak HUD is there,
+      // dimmed and without a best, exactly like when the student simply has no streak yet.
+      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
+      const flame = flameOf(fixture);
+      expect(flame).toBeTruthy();
+      expect(flame?.classList.contains('inactive')).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+      ).toBeNull();
     });
   });
 });
