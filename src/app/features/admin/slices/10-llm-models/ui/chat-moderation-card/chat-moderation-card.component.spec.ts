@@ -56,6 +56,24 @@ describe('ChatModerationCardComponent', () => {
     expect(host.querySelectorAll('generic-select').length).toBe(2);
   });
 
+  it('isActive_andSaysUnsavedWhileTheSelectorsHaveChanges', () => {
+    const host = render({ choices: CHOICES });
+    const badge = (): string => host.querySelector('generic-badge')?.textContent?.trim() ?? '';
+
+    expect(badge()).toBe('Activo');
+    expect(card.status().tone).toBe('success');
+
+    card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
+    fixture.detectChanges();
+
+    expect(badge()).toBe('Sin guardar');
+    expect(card.status().tone).toBe('primary');
+
+    card.discard();
+    fixture.detectChanges();
+    expect(badge()).toBe('Activo');
+  });
+
   it('explainsTheConfigurationRules_onlyWhileNothingIsAssigned', () => {
     const host = render({ choices: CHOICES });
     expect(text(host)).toContain('Sin una asignación, rige la configuración de llm-service.');
@@ -155,6 +173,48 @@ describe('ChatModerationCardComponent', () => {
       expect(saved).toEqual([]);
       expect(card.sameModel()).toBe(true);
       expect(text(host)).toContain('tienen que ser modelos distintos');
+    });
+
+    it('testsEachPickedModel_andShowsTheResult', () => {
+      const host = render({
+        choices: CHOICES,
+        saved: {
+          principal: 'p1|openai/gpt-oss-safeguard-20b',
+          backups: ['p2|omni-moderation-latest'],
+        },
+      });
+      const tested: string[] = [];
+      card.testRequested.subscribe(ref => tested.push(ref));
+      const probar = (): HTMLButtonElement[] =>
+        [...host.querySelectorAll('generic-button')]
+          .map(button => button.querySelector('button'))
+          .filter(
+            (button): button is HTMLButtonElement => button?.textContent?.trim() === 'Probar',
+          );
+
+      expect(probar().length).toBe(2);
+      probar()[0].click();
+      probar()[1].click();
+      expect(tested).toEqual(['p1|openai/gpt-oss-safeguard-20b', 'p2|omni-moderation-latest']);
+
+      fixture.componentRef.setInput('tests', {
+        'p1|openai/gpt-oss-safeguard-20b': { status: 'ok', latencyMs: 320 },
+        'p2|omni-moderation-latest': {
+          status: 'error',
+          message: 'El proveedor ya no ofrece este modelo',
+        },
+      });
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('320');
+      expect(text(host)).toContain('El proveedor ya no ofrece este modelo');
+    });
+
+    it('hasNothingToTest_untilAModelIsPicked', () => {
+      const host = render({ choices: CHOICES });
+
+      expect(text(host)).not.toContain('Probar');
+      expect(host.querySelectorAll('.slot-meta').length).toBe(0);
     });
 
     it('discardsTheDraft', () => {

@@ -61,7 +61,9 @@
           [fullProviders]="fullProviders()"
           [saved]="chatModerationSaved()"
           [busy]="chatModerationBusy()"
+          [tests]="tests()"
           (saveRequested)="saveChatModeration($event)"
+          (testRequested)="test($event)"
         />
       }
     </div>

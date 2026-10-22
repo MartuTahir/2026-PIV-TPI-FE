@@ -3,6 +3,7 @@
     <div class="head">
       <div class="title">
         <h3 id="function-chat-moderation">{{ 'admin.llm.chatModeration.name' | t }}</h3>
+        <generic-badge [tone]="status().tone">{{ status().text }}</generic-badge>
       </div>
       <p>{{ 'admin.llm.chatModeration.description' | t }}</p>
     </div>
@@ -26,6 +27,36 @@
             [value]="principal() ?? ''"
             (valueChange)="pickPrincipal($event)"
           />
+          @if (principal(); as ref) {
+            <div class="slot-meta" aria-live="polite">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="testOf(ref)?.status === 'running'"
+                [ariaLabel]="
+                  'admin.llm.functions.testSlot'
+                    | t: { slot: ('admin.llm.chatModeration.principal' | t) }
+                "
+                (click)="testRequested.emit(ref)"
+              >
+                {{ 'admin.llm.functions.test' | t }}
+              </generic-button>
+              @if (testOf(ref); as result) {
+                @if (result.status === 'running') {
+                  <generic-spinner
+                    size="sm"
+                    aria-hidden="true"
+                    [label]="'admin.llm.common.testing' | t"
+                  />
+                  <span class="hint">{{ 'admin.llm.common.testing' | t }}</span>
+                } @else {
+                  <generic-badge [tone]="result.status === 'ok' ? 'success' : 'danger'">
+                    {{ testText(result) }}
+                  </generic-badge>
+                }
+              }
+            </div>
+          }
         </div>
         <div class="slot">
           <generic-select
@@ -36,6 +67,36 @@
             [value]="backup() ?? ''"
             (valueChange)="pickBackup($event)"
           />
+          @if (backup(); as ref) {
+            <div class="slot-meta" aria-live="polite">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="testOf(ref)?.status === 'running'"
+                [ariaLabel]="
+                  'admin.llm.functions.testSlot'
+                    | t: { slot: ('admin.llm.chatModeration.backup' | t) }
+                "
+                (click)="testRequested.emit(ref)"
+              >
+                {{ 'admin.llm.functions.test' | t }}
+              </generic-button>
+              @if (testOf(ref); as result) {
+                @if (result.status === 'running') {
+                  <generic-spinner
+                    size="sm"
+                    aria-hidden="true"
+                    [label]="'admin.llm.common.testing' | t"
+                  />
+                  <span class="hint">{{ 'admin.llm.common.testing' | t }}</span>
+                } @else {
+                  <generic-badge [tone]="result.status === 'ok' ? 'success' : 'danger'">
+                    {{ testText(result) }}
+                  </generic-badge>
+                }
+              }
+            </div>
+          }
         </div>
         @if (sameModel()) {
           <generic-callout tone="danger" [title]="'admin.llm.functions.cannotSave' | t">

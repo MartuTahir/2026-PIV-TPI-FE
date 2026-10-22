@@ -9,12 +9,14 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -24,6 +26,7 @@ import {
   ModelChoice,
   sameDraft,
 } from '../../data-access/function-models.models';
+import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 
 /**
  * "Moderador del chat": the classifier that reviews the chat between people. The admin picks the
@@ -33,7 +36,16 @@ import {
  */
 @Component({
   selector: 'app-chat-moderation-card',
-  imports: [GenericButton, GenericCallout, GenericCard, GenericSelect, GenericSkeleton, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericSelect,
+    GenericSkeleton,
+    GenericSpinner,
+    TPipe,
+  ],
   templateUrl: './chat-moderation-card.component.html',
   styleUrl: './chat-moderation-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +62,10 @@ export class ChatModerationCardComponent {
   /** What is assigned today: the principal and, at most, one backup. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
+  /** "Probar" results by selector value, from the panel. */
+  readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   readonly saveRequested = output<FunctionDraft>();
+  readonly testRequested = output<string>();
 
   /** `saved` by value: a new object with the same models must not reset the draft. */
   private readonly savedValue = computed(() => this.saved(), { equal: sameDraft });
@@ -61,6 +76,12 @@ export class ChatModerationCardComponent {
   readonly assigned = computed(() => !!this.savedValue().principal);
   readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
   readonly sameModel = computed(() => !!this.principal() && this.principal() === this.backup());
+  /** Like the function cards: "Activo", or "Sin guardar" while the selectors have changes. */
+  readonly status = computed<{ tone: 'success' | 'primary'; text: string }>(() =>
+    this.dirty()
+      ? { tone: 'primary', text: this.i18n.t('admin.llm.functions.unsaved') }
+      : { tone: 'success', text: this.i18n.t('admin.llm.functions.active') },
+  );
   readonly canSave = computed(() => !this.busy() && !!this.principal() && !this.sameModel());
 
   private readonly classifiers = computed(() =>
@@ -69,6 +90,25 @@ export class ChatModerationCardComponent {
   readonly hasClassifiers = computed(() => this.classifiers().length > 0);
   readonly principalOptions = computed(() => this.optionsFor(this.principal()));
   readonly backupOptions = computed(() => this.optionsFor(this.backup()));
+
+  /**
+   * @param ref selector value
+   * @returns the connection test of its model, if one was run
+   */
+  testOf(ref: string | null): ProviderTestState | null {
+    return ref ? (this.tests()[ref] ?? null) : null;
+  }
+
+  /**
+   * @param result a finished test
+   * @returns its badge text
+   */
+  testText(result: ProviderTestState): string {
+    if (result.status === 'ok') {
+      return this.i18n.t('admin.llm.common.testOk', { ms: result.latencyMs });
+    }
+    return result.status === 'error' ? result.message : '';
+  }
 
   /** @param ref picked model, or empty */
   pickPrincipal(ref: string): void {
