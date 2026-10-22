@@ -5,6 +5,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { AttendanceMark } from '../../../data-access/attendance/attendance-marks';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
@@ -354,7 +355,6 @@ describe('AttendanceQrPageComponent', () => {
   interface PageWithMarks {
     onMarkChange(change: { studentId: string; mark: AttendanceMark }): void;
     marks(): Record<string, AttendanceMark>;
-    feedback(): string;
   }
 
   it('sends the saves one at a time, the next one starting from the edit that is pending', async () => {
@@ -421,6 +421,7 @@ describe('AttendanceQrPageComponent', () => {
       .mockReturnValueOnce(throwError(() => new Error('rejected')))
       .mockReturnValueOnce(of(detail('OPEN')));
     const page = fixture.componentInstance as unknown as PageWithMarks;
+    const failed = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     page.onMarkChange({
       studentId: 's2',
@@ -429,7 +430,7 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(page.marks()['s2'].tagIds).toEqual([]);
-    expect(page.feedback()).not.toBe('');
+    expect(failed).toHaveBeenCalledTimes(1);
 
     page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });
     await advance(0);

@@ -1,7 +1,10 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { meWithRole } from '../../testing/me-with-role.testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -18,6 +21,7 @@ import { AttendanceStartPageComponent } from './pages/attendance/attendance-star
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
+import { CohortParametersPageComponent } from './pages/cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
@@ -45,6 +49,7 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
+      'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
       expect(child?.canActivate).toEqual([cohortProfessorGuard]);
@@ -63,6 +68,7 @@ describe('COURSES_ROUTES', () => {
       'groups',
       'invitations',
       'settings',
+      'parameters',
     ]) {
       expect(childPaths).toContain(section);
     }
@@ -195,6 +201,22 @@ describe('COURSES_ROUTES', () => {
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
+  it('keeps the correction queue off a GESTOR token', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    const guard = corrections?.canMatch?.[0] as CanMatchFn | undefined;
+    if (!guard) throw new Error('grades/corrections has no capability guard');
+
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    const result = TestBed.runInInjectionContext(() => guard({}, [], snapshot));
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/dashboard');
+  });
+
   it('redirects roster, import, and pending-requests to participants', () => {
     const children = routeAt(':cohortId').children ?? [];
     const roster = children.find(child => child.path === 'roster');
@@ -232,6 +254,18 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
+  it('lazy loads the parameters page as a sibling of the settings, with nothing to confirm on leave', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const parameters = children.find(child => child.path === 'parameters');
+    if (!parameters?.loadComponent) {
+      throw new Error('the parameters page is not lazy loaded');
+    }
+
+    expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
+    expect(parameters.canDeactivate).toBeUndefined();
+    expect(parameters.children).toBeUndefined();
+  });
+
   it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const index = settings?.children?.find(child => child.path === '');
@@ -255,6 +289,7 @@ describe('COURSES_ROUTES', () => {
       'skills',
       'presets',
       'rubric-packs',
+      'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
       'runs/:runId',

@@ -136,12 +136,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     secondary: [],
   },
   PROFESSOR: {
-    primary: [
-      dashboard,
-      courses,
-      { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
-      marketplace,
-    ],
+    primary: [dashboard, courses, ranking, marketplace],
     secondary: [],
   },
   GESTOR: ADMIN_NAVIGATION,

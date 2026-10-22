@@ -2488,8 +2488,7 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Economía",
-      "community": "Comunidad",
-      "gamification": "Gamificación"
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -2516,7 +2515,8 @@
       "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión",
       "signOutConfirmTitle": "¿Cerrar sesión?",
-      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?",
+      "aiKeys": "Mis keys de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -3418,6 +3418,10 @@
         "title": "Dispositivos de confianza",
         "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
+    },
+    "aiKeys": {
+      "title": "Mis keys de IA",
+      "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     }
   },
   "levelHud": {
@@ -7777,8 +7781,8 @@
           "removedBody": "Se borró su clave del vault."
         },
         "mineTitle": "Mis claves",
-        "mineLede": "Tus claves de API. Las usás en cualquier curso donde seas docente, y solo vos las ves y las administrás.",
-        "mineNote": "Si rotás una clave, cambia en todos los cursos que la usan. El consumo con tus claves descuenta del presupuesto de IA de cada curso.",
+        "mineLede": "Tus claves de API personales. Solo vos las ves y las administrás, y se usan únicamente en los cursos donde las actives.",
+        "mineNote": "Si rotás una clave, cambia en todos los cursos donde está activada. Lo que gastes con tus claves no cuenta contra el presupuesto de IA del curso.",
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
@@ -7891,44 +7895,6 @@
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
         "assignedByOther": "Asignado por otro docente el {{ date }}"
-      },
-      "setup": {
-        "open": "Usar una clave en este curso",
-        "openHint": "Elegí una de tus claves, el modelo y las funciones en un solo paso.",
-        "title": "Usar en este curso",
-        "subtitle": "Una de tus claves, el modelo y las funciones que lo usan",
-        "noKeysTitle": "Todavía no cargaste claves",
-        "noKeysBody": "Cargá una clave en Mis claves y volvé a este paso.",
-        "key": "Clave",
-        "keyPlaceholder": "Elegí una de tus claves",
-        "keyHint": "Solo aparecen tus claves. La clave de otro docente no se puede usar acá.",
-        "addKey": "Cargar una clave nueva",
-        "newKey": "{{ name }} (nueva, se guarda al aplicar)",
-        "model": "Modelo",
-        "modelPlaceholder": "Elegí un modelo",
-        "modelHint": "Los que ya registraste y los que ofrece el proveedor con esa clave.",
-        "noModels": "Esta clave todavía no tiene modelos. Probá la conexión en Mis claves.",
-        "functions": "Funciones que lo usan",
-        "uses": {
-          "TUTOR": "Responde las consultas de los alumnos.",
-          "MODERATOR": "Revisa los mensajes antes de que lleguen al tutor.",
-          "EVALUATOR": "Evalúa los intentos; queda pendiente hasta calibrarlo.",
-          "EMBEDDING": "Indexa el material del curso para buscar en él."
-        },
-        "evaluatorTitle": "El evaluador necesita calibración",
-        "evaluatorBody": "Queda pendiente hasta que pase la calibración del curso. Mientras tanto sigue el evaluador que tenía el curso.",
-        "failedTitle": "No se aplicó nada",
-        "allOrNothing": "Se aplica todo junto: si algo falla, no cambia nada.",
-        "apply": "Usar en este curso",
-        "applying": "Aplicando…",
-        "done": "Listo: el curso usa {{ model }}",
-        "doneBody": "Para {{ functions }}.",
-        "doneEvaluator": "Para {{ functions }}. El evaluador queda pendiente de calibración.",
-        "errors": {
-          "key": "Elegí una de tus claves.",
-          "model": "Elegí un modelo de esa clave.",
-          "functions": "Elegí al menos una función."
-        }
       }
     },
     "calibration": {
@@ -8754,7 +8720,7 @@
   },
   "ranking": {
     "order": {
-      "label": "Criterio de orden",
+      "label": "Orden",
       "xp": "XP",
       "score": "Notas",
       "saving": "Guardando...",
@@ -8785,20 +8751,42 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
-      "studentsCount": "{{ count }} estudiantes",
-      "searchLabel": "Buscar cursos",
-      "searchPlaceholder": "Filtrar por nombre o comisión...",
-      "sortLabel": "Ordenar por",
-      "showArchived": "Mostrar cursos archivados",
-      "emptySearchTitle": "Sin coincidencias",
-      "emptySearchBody": "No encontramos cursos con ese criterio.",
-      "clearSearch": "Limpiar búsqueda",
-      "sortYearDesc": "Año más reciente",
-      "sortName": "Nombre (A-Z)",
+      "courseCount": "1 curso",
+      "coursesCount": "{{ count }} cursos",
+      "noun": "cursos",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Nombre, comisión o año",
+      "searchClear": "Limpiar búsqueda",
+      "yearLabel": "Año",
+      "yearAll": "Todos",
+      "sortLabel": "Ordenar",
+      "sortRecent": "Más recientes primero",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
+      "showArchived": "Mostrar archivados",
+      "emptySearchTitle": "Sin resultados",
+      "emptySearchBody": "Ningún curso coincide con los filtros elegidos.",
+      "clearFilters": "Limpiar filtros",
+      "commission": "Com. {{ commission }}",
       "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
+      },
+      "shortcuts": {
+        "label": "Ver por zona",
+        "promo": "Candidatos a promoción: {{ count }}",
+        "risk": "En zona de riesgo: {{ count }}"
+      },
+      "export": {
+        "csv": "Exportar CSV",
+        "position": "Puesto",
+        "lastName": "Apellido",
+        "firstName": "Nombre"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -8843,9 +8831,12 @@
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "zoneGap": {
+        "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
+        "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
+      },
       "noScore": "Sin nota",
       "order": {
-        "label": "Orden",
         "activeXp": "Orden: XP",
         "activeScore": "Orden: Notas"
       },
@@ -8890,9 +8881,6 @@
         "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
       },
-      "course": {
-        "label": "Curso"
-      },
       "group": {
         "label": "Comisión",
         "all": "Todo el curso"
@@ -8900,11 +8888,11 @@
       "view": {
         "label": "Modo de vista",
         "cards": "Tarjetas",
-        "list": "Tabla"
+        "list": "Filas"
       },
       "filter": {
         "searchPlaceholder": "Buscar estudiante o legajo...",
-        "searchLabel": "Buscar estudiante",
+        "searchLabel": "Buscar",
         "standingLabel": "Estado",
         "standingAll": "Todos los estados",
         "standingPromo": "Promocionados",
@@ -8920,7 +8908,8 @@
         "title": "Podio de honor",
         "first": "1.º puesto · Oro",
         "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce"
+        "third": "3.º puesto · Bronce",
+        "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
         "xp": "{{ xp }} XP",
@@ -10336,7 +10325,8 @@
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
-      "settings": "Configuración"
+      "settings": "Configuración",
+      "parameters": "Parámetros"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -10388,7 +10378,7 @@
       },
       "aiSettings": {
         "title": "IA del curso",
-        "description": "Claves y modelos de IA del curso"
+        "description": "Tu key personal y la IA que usan tus alumnos"
       },
       "calibrationCase": {
         "description": "Conversación, contexto y notas humanas de un caso de referencia.",
@@ -10437,6 +10427,14 @@
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
+      },
+      "calibrationOverlays": {
+        "title": "Rúbrica propia del desafío",
+        "description": "Versiones de la rúbrica propia de un desafío"
+      },
+      "calibrationOverlay": {
+        "title": "Editor de rúbrica del desafío",
+        "description": "Dimensiones, pesos y publicación de la rúbrica propia de un desafío"
       }
     },
     "archiveErrors": {
@@ -10456,11 +10454,6 @@
     },
     "settings": {
       "title": "Configuración del curso",
-      "tabsAria": "Secciones de configuración de la cohorte",
-      "tabs": {
-        "settings": "Ajustes",
-        "parameters": "Parámetros del curso"
-      },
       "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
         "ACTIVE": "Activo",
@@ -10714,8 +10707,7 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
-      "createChallenge": "Crear desafío",
-      "addChallenge": "Agregar desafío",
+      "challenge": "Desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {
@@ -11722,6 +11714,7 @@
         "columns": {
           "index": "N.º",
           "student": "Alumno",
+          "studentNumber": "Legajo",
           "status": "Estado",
           "observation": "Observaciones",
           "alerts": "Alertas"
@@ -11748,6 +11741,12 @@
         "saving": "Guardando…",
         "saved": "Asistencia guardada.",
         "discard": "Volver",
+        "leave": {
+          "title": "Salir sin guardar",
+          "body": "Tenés cambios sin guardar en la asistencia. Si salís, se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        },
         "nextKey": {
           "label": "Tecla para pasar al siguiente alumno",
           "change": "Siguiente alumno: {{ key }} (cambiar)",
@@ -11771,6 +11770,7 @@
           "flagged": "Alumnos en alerta"
         },
         "columns": {
+          "studentNumber": "Legajo",
           "student": "Alumno",
           "absences": "Faltas",
           "attendance": "Asistencia",
@@ -11817,12 +11817,14 @@
         "cellAria": "Tu estado en la clase del {{ date }}: {{ status }}",
         "stats": {
           "attendance": "Mi asistencia",
-          "absences": "Mis faltas"
+          "absences": "Mis faltas",
+          "ofClasses": "de {{ count }} clases"
         },
         "columns": {
           "date": "Fecha",
           "method": "Tipo",
-          "status": "Estado"
+          "status": "Estado",
+          "observation": "Observación"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11922,6 +11924,12 @@
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
+        "leave": {
+          "title": "Salir de la toma con QR",
+          "body": "Si salís, la clase se va a cerrar y los alumnos ya no van a poder registrar su asistencia con el código.",
+          "stay": "Seguir en la clase",
+          "confirm": "Cerrar clase y salir"
+        },
         "tabPanel": "Panel del docente",
         "tabProjector": "Vista del proyector",
         "live": "En vivo",
@@ -12266,8 +12274,57 @@
     },
     "aiSettings": {
       "title": "IA del curso",
-      "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "loading": "Cargando el curso…"
+      "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
+      "loading": "Cargando el curso…",
+      "personal": {
+        "title": "Tu key en este curso",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "manage": "Administrar mis keys",
+        "add": "Cargar una key",
+        "noKeysTitle": "Todavía no cargaste una key personal",
+        "noKeysBody": "Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
+        "noModels": "Tus keys todavía no ofrecen modelos de chat.",
+        "model": "Modelo de tu key",
+        "modelPlaceholder": "Elegí un modelo",
+        "use": "Usar mi key",
+        "using": "Activando…",
+        "stop": "Dejar de usar mi key",
+        "stopOther": "Volver a la IA de la plataforma",
+        "stopping": "Guardando…",
+        "platform": "Usa la IA de la plataforma.",
+        "mineActive": "Usa tu key: {{ key }} · {{ model }}",
+        "otherActive": "Usa la key personal de otro docente del curso.",
+        "unavailable": "Tu key o su modelo ya no están disponibles: se usa la IA de la plataforma.",
+        "statusPlatform": "Plataforma",
+        "statusMine": "Tu key",
+        "statusOther": "Otro docente",
+        "uses": {
+          "generator": {
+            "title": "Lo que generás vos",
+            "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
+          },
+          "tutor": {
+            "title": "El tutor de tus alumnos",
+            "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
+          }
+        },
+        "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
+        "failedTutor": "Tu key falló el {{ date }}: tus alumnos siguieron con el tutor de la plataforma.",
+        "activated": "Tu key quedó activada",
+        "stopped": "Volvió a la IA de la plataforma",
+        "keyAdded": "Tu key quedó guardada en tu cuenta",
+        "loadError": "No se pudo cargar tu key en este curso."
+      },
+      "functions": {
+        "title": "Lo que usan tus alumnos",
+        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "platform": "Plataforma",
+        "course": "Elegido para este curso",
+        "pending": "Espera la calibración del curso",
+        "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
+        "unknownModel": "Modelo de la plataforma",
+        "loadError": "No se pudieron cargar las funciones del curso."
+      }
     },
     "grades": {
       "heading": "Calificaciones",
@@ -12601,6 +12658,11 @@
           "rebased": "Borrador actualizado con la calibración actual del curso.",
           "passed": "La calibración del desafío aprobó.",
           "failed": "La calibración del desafío no aprobó."
+        },
+        "rubric": {
+          "title": "Rúbrica del desafío",
+          "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
+          "link": "Ver o editar la rúbrica del desafío"
         }
       },
       "caseEditor": {
@@ -13383,6 +13445,56 @@
           "noActive": "El curso no tiene una calibración activa con la que comparar.",
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
           "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
+        }
+      },
+      "overlays": {
+        "title": "Rúbrica propia del desafío",
+        "intro": "Un desafío puede tener su propia rúbrica con las dimensiones que vos definas, en lugar de las del curso. Parte de una rúbrica publicada del curso y se publica por versiones.",
+        "back": "Volver a las versiones",
+        "createTitle": "Nueva rúbrica del desafío",
+        "name": "Nombre",
+        "baseline": "Rúbrica del curso de origen",
+        "baselineHint": "Solo se ofrecen las rúbricas publicadas del curso.",
+        "noBaseline": "El curso necesita al menos una rúbrica publicada para crear la rúbrica de un desafío.",
+        "create": "Crear borrador",
+        "listTitle": "Versiones",
+        "empty": "Este desafío todavía no tiene rúbrica propia",
+        "emptyBody": "Creá un borrador para definir sus dimensiones.",
+        "loadError": "No se pudieron cargar las versiones de este desafío.",
+        "loadOneError": "No se pudo cargar esta versión.",
+        "baselineLoadError": "No se pudieron cargar las rúbricas del curso.",
+        "leave": {
+          "title": "¿Salir sin guardar la rúbrica?",
+          "body": "Los cambios que no guardaste se pierden.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        },
+        "editor": {
+          "title": "Rúbrica del desafío",
+          "intro": "Definí una o más dimensiones, cada una con criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje). Para publicar, los pesos tienen que sumar 100.",
+          "general": "Datos generales",
+          "userPrompt": "Mensaje para la corrección",
+          "userPromptHint": "Opcional. Orienta al evaluador sobre qué mirar en este desafío.",
+          "noDimensions": "La rúbrica todavía no tiene dimensiones.",
+          "keyHint": "Única en esta rúbrica. Sirve para identificar el puntaje de la dimensión.",
+          "save": "Guardar borrador",
+          "saving": "Guardando…",
+          "saved": "Borrador guardado",
+          "publish": "Publicar",
+          "publishing": "Publicando…",
+          "published": "Rúbrica publicada"
+        },
+        "effective": {
+          "title": "Perfil efectivo",
+          "summary": "Lo que se aplica a este desafío con esta versión",
+          "error": "No se pudo cargar el perfil efectivo."
+        },
+        "errors": {
+          "noDimensions": "Agregá al menos una dimensión para publicar.",
+          "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
+          "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
+          "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
         }
       }
     },
@@ -14351,6 +14463,8 @@
     "create": "Crear desafío y volcar {{ count }} preguntas al cuestionario"
   },
   "avatarPanel": {
+    "saveFailedTitle": "No pudimos guardar tu avatar",
+    "saveFailedDetail": "Sigue guardado solo en este navegador. Revisá tu conexión y volvé a hacer un cambio para reintentar.",
     "class": {
       "Knight": "Caballero",
       "Barbarian": "Bárbaro",
@@ -15061,6 +15175,8 @@
         "PRACTICAL": "Práctico"
       }
     },
+    "createChallenge": "Crear un desafío nuevo",
+    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
@@ -17995,6 +18111,7 @@
     "thread": {
       "back": "Volver a la comunidad",
       "answersCount": "Respuestas ({{ count }})",
+      "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
@@ -18044,7 +18161,56 @@
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
-      "tagsAria": "Etiquetas de la publicación"
+      "tagsAria": "Etiquetas de la publicación",
+      "actions": {
+        "postLabel": "Acciones de la publicación",
+        "answerLabel": "Acciones de la respuesta",
+        "edit": "Editar",
+        "delete": "Eliminar"
+      },
+      "edit": {
+        "title": "Editar publicación",
+        "answerTitle": "Editar respuesta",
+        "titleLabel": "Título",
+        "titleHint": "Entre 10 y 255 caracteres.",
+        "tagsLabel": "Etiquetas",
+        "tagsHint": "Entre 1 y 5, separadas por coma.",
+        "contentLabel": "Contenido",
+        "reasonLabel": "Motivo de la edición",
+        "reasonHint": "Obligatorio al editar contenido ajeno.",
+        "save": "Guardar cambios",
+        "saving": "Guardando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "titleRequired": "El título no puede estar vacío.",
+          "titleLength": "El título debe tener entre 10 y 255 caracteres.",
+          "tagsCount": "Debe incluir entre 1 y 5 etiquetas.",
+          "contentRequired": "El contenido no puede estar vacío.",
+          "contentLength": "El contenido no puede superar los 30.000 caracteres.",
+          "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
+          "reasonLength": "El motivo no puede superar los 500 caracteres.",
+          "validationFailed": "Revisá los datos ingresados en la edición."
+        },
+        "summary": {
+          "title": "Revisa los siguientes campos:"
+        },
+        "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
+        "successPost": "Publicación actualizada correctamente.",
+        "successAnswer": "Respuesta actualizada correctamente.",
+        "error": "No se pudieron guardar los cambios. Intenta de nuevo más tarde."
+      },
+      "deleteConfirm": {
+        "postTitle": "¿Eliminar publicación?",
+        "postMessage": "¿Estás seguro de que deseas eliminar esta publicación? Se conservarán las respuestas existentes, pero el contenido dejará de ser visible.",
+        "answerTitle": "¿Eliminar respuesta?",
+        "answerMessage": "¿Estás seguro de que deseas eliminar esta respuesta? Esta acción no se puede deshacer.",
+        "confirm": "Eliminar",
+        "cancel": "Cancelar",
+        "successPost": "Publicación eliminada correctamente.",
+        "successAnswer": "Respuesta eliminada correctamente.",
+        "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "deletedContent": "Contenido eliminado"
     },
     "votes": {
       "upvote": "Votar a favor",

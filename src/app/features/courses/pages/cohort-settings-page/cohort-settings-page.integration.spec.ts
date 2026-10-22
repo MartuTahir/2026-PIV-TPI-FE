@@ -15,6 +15,7 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
 /**
@@ -46,6 +47,7 @@ class CoursesServiceStub {
     () =>
       ({
         value: signal(undefined),
+        hasValue: () => false,
         isLoading: signal(false),
         error: signal<unknown>(null),
         reload: vi.fn(),
@@ -141,6 +143,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
             component: CohortSettingsPageComponent,
           },
           { path: 'courses/:cohortId/general', component: GeneralPageStub },
+          { path: 'courses/:cohortId/parameters', component: CohortParametersPageComponent },
           { path: 'courses', component: GeneralPageStub },
         ]),
         CohortContextFacade,
@@ -293,6 +296,30 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
     expect(await router.navigateByUrl('/courses/cohort-1/general')).toBe(true);
     expect(router.url).toBe('/courses/cohort-1/general');
+  });
+
+  it('moves to the parameters tab without asking when nothing changed', async () => {
+    await open();
+
+    expect(await router.navigateByUrl('/courses/cohort-1/parameters')).toBe(true);
+    await settle();
+
+    expect(root().querySelector('app-cohort-parameters-editor')).toBeTruthy();
+    expect(root().querySelector('app-cohort-settings-form')).toBeNull();
+  });
+
+  it('asks before moving to the parameters tab with pending settings', async () => {
+    await open();
+    type(displayNameInput(), 'Comisión 2');
+
+    expect(await router.navigateByUrl('/courses/cohort-1/parameters')).toBe(false);
+    await settle();
+    dialogButton('generic-confirm-modal.leave-confirmation', 'Salir sin guardar')!.click();
+    await settle();
+    await settle();
+
+    expect(router.url).toBe('/courses/cohort-1/parameters');
+    expect(root().querySelector('app-cohort-parameters-editor')).toBeTruthy();
   });
 
   it('runs the danger zone actions on their own, apart from the global save', async () => {
