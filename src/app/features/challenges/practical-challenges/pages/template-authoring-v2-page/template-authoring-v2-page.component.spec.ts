@@ -31,6 +31,7 @@ import {
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import {
   ChallengeCalibrationService,
@@ -209,6 +210,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     runResource: vi.fn(() => resource()),
     draftResource: vi.fn(() => resource()),
   };
+  /** The LLM rubric tab reads the evaluator; the spec only checks the internal rubric flow. */
+  const llmRubricApi = {
+    template: resource(),
+    rubric: vi.fn(() => resource()),
+    evaluator: vi.fn(() => resource()),
+    attemptCriteria: vi.fn(() => resource()),
+    save: vi.fn((): Observable<unknown> => of(undefined)),
+    selectEvaluator: vi.fn((): Observable<unknown> => of(undefined)),
+  };
   /** The teacher's membership and the course, read by the calibration tab for its permission. */
   const memberships = {
     getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
@@ -302,6 +312,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
         { provide: CohortMembershipService, useValue: memberships },
         { provide: CoursesService, useValue: coursesApi },

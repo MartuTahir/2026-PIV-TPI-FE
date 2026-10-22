@@ -18796,5 +18796,87 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
+  },
+  "llmGradingRubric": {
+    "title": "LLM evaluator rubric",
+    "intro": "Define the public criteria with their weight and the private instructions that guide the evaluator. Weights add up to exactly 100, and the criteria are pinned to each attempt when it starts.",
+    "version": "Version {{ version }}",
+    "templateVersion": "Prompt template: {{ version }}",
+    "saved": "LLM evaluator rubric saved. It applies to new attempts.",
+    "pendingChanges": "{{ count }} unsaved changes.",
+    "noChanges": "No changes.",
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "notConfiguredTitle": "This challenge has no LLM rubric yet",
+    "notConfiguredBody": "The editable system template is loaded below. Save it to create the first version; saving does not turn the evaluator on.",
+    "evaluator": {
+      "label": "Challenge evaluator",
+      "internal": "Internal engine",
+      "llm": "LLM",
+      "hint": "The internal engine uses the rubric as before. The LLM evaluator uses the criteria and instructions of this tab.",
+      "loading": "Reading the challenge evaluator…",
+      "readError": "We could not read the evaluator",
+      "saveError": "The evaluator could not be changed. Try again.",
+      "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
+      "activated": "LLM evaluator enabled for new attempts.",
+      "deactivated": "The challenge is back on the internal engine.",
+      "costTitle": "Enable the LLM evaluator",
+      "costBody": "The LLM evaluator analyses every delivery with an external model. New attempts are graded by the LLM; existing ones keep the evaluator they started with.",
+      "costPointOne": "Every new delivery consumes one inference from the AI provider.",
+      "costPointTwo": "The course pays for it according to the configured provider quota.",
+      "costPointThree": "You can switch back to the internal engine at any time; attempts already graded are not recalculated.",
+      "activate": "Enable LLM",
+      "cancel": "Cancel"
+    },
+    "criteria": {
+      "title": "Public criteria",
+      "hint": "Students see the name, description and weight of each criterion. The identifier is not shown.",
+      "label": "Criterion name",
+      "labelPlaceholder": "For example: Functional correctness",
+      "description": "What is expected",
+      "descriptionHint": "One concrete sentence a student can understand without the private instructions.",
+      "descriptionPlaceholder": "For example: The solution passes the tests without changing the cases.",
+      "weight": "Weight (%)",
+      "weightHint": "Between 0.01 and 100. All criteria must add up to exactly 100.",
+      "id": "Identifier: {{ id }}",
+      "add": "Add criterion",
+      "remove": "Remove criterion",
+      "empty": "There are no criteria yet. Add at least one."
+    },
+    "weights": {
+      "total": "Total weight: {{ total }}% of {{ expected }}%"
+    },
+    "sections": {
+      "title": "Private instructions",
+      "hint": "They guide the evaluator and are never shown to students, not even in the published feedback.",
+      "private": "Course staff only",
+      "titleLabel": "Section title",
+      "titlePlaceholder": "For example: How to detail the score",
+      "content": "Instructions",
+      "contentPlaceholder": "Write the guidance the evaluator must follow.",
+      "id": "Identifier: {{ id }}",
+      "add": "Add section",
+      "remove": "Remove section",
+      "empty": "No private instructions. You can save without any."
+    },
+    "validation": {
+      "noCriteria": "Add at least one criterion.",
+      "labelRequired": "Every criterion needs a name.",
+      "descriptionRequired": "Every criterion needs a description.",
+      "duplicateCriterion": "The identifier {{ criterion }} is repeated.",
+      "weightRange": "The weight must be between {{ min }} and {{ max }}.",
+      "weightTotal": "Weights add up to {{ total }}%. Adjust them to 100% to save.",
+      "sectionTitleRequired": "Every private section needs a title.",
+      "sectionContentRequired": "Every private section needs instructions.",
+      "duplicateSection": "The identifier {{ section }} is repeated."
+    },
+    "errors": {
+      "load": "We could not load the LLM rubric",
+      "loadBody": "A temporary problem occurred. The internal engine rubric is not affected.",
+      "retry": "Retry",
+      "save": "The LLM rubric could not be saved. Check the data and try again.",
+      "forbidden": "Only the professor who created the challenge can edit this rubric."
+    }
   }
 }

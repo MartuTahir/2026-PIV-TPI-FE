@@ -480,7 +480,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             [id]="authoringTabs.panelId('rubric')"
             [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
           >
-            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+            <app-rubric-authoring-tab
+              [challengeId]="challengeId()"
+              [aiEnabled]="rubricAiEnabled()"
+            />
           </section>
         }
         @if (contextPoint(); as point) {
@@ -698,6 +701,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return false;
     }
     return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
+  });
+
+  /**
+   * The course of the challenge whose AI permission gates the LLM evaluator. It is read only while
+   * the rubric tab is open: any other tab never pays for it, and a course without AI never sends an
+   * LLM-related request.
+   */
+  private readonly rubricCourse = rxResource({
+    params: () =>
+      this.activeTab() === 'rubric' ? (this.calibrationCourseId() ?? undefined) : undefined,
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+
+  /**
+   * Whether the rubric tab may offer the LLM evaluator. A missing read, or a stored `false`, keeps
+   * the institutional editor and its behaviour exactly as before.
+   */
+  readonly rubricAiEnabled = computed(() => {
+    const courseId = this.calibrationCourseId();
+    const cohort = this.rubricCourse.hasValue() ? this.rubricCourse.value() : undefined;
+    return !!courseId && cohort?.id === courseId && cohort.aiEnabled !== false;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);

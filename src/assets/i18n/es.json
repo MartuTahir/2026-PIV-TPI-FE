@@ -18796,5 +18796,87 @@
   },
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
+  },
+  "llmGradingRubric": {
+    "title": "Rúbrica del evaluador LLM",
+    "intro": "Definí los criterios públicos con su peso y las instrucciones privadas que guían al evaluador. Los pesos suman exactamente 100 y los criterios quedan fijados a cada intento cuando empieza.",
+    "version": "Versión {{ version }}",
+    "templateVersion": "Plantilla de prompt: {{ version }}",
+    "saved": "Rúbrica del evaluador LLM guardada. Aplica a los intentos nuevos.",
+    "pendingChanges": "{{ count }} cambios sin guardar.",
+    "noChanges": "Sin cambios.",
+    "save": "Guardar rúbrica",
+    "saving": "Guardando…",
+    "discard": "Descartar cambios",
+    "notConfiguredTitle": "Este desafío todavía no tiene rúbrica LLM",
+    "notConfiguredBody": "Partimos de la plantilla editable del sistema. Guardala para crear la primera versión; guardar no activa el evaluador.",
+    "evaluator": {
+      "label": "Evaluador del desafío",
+      "internal": "Motor interno",
+      "llm": "LLM",
+      "hint": "El motor interno usa la rúbrica de siempre. El evaluador LLM usa los criterios y las instrucciones de esta pestaña.",
+      "loading": "Consultando el evaluador del desafío…",
+      "readError": "No pudimos consultar el evaluador",
+      "saveError": "No se pudo cambiar el evaluador. Probá de nuevo.",
+      "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
+      "activated": "Evaluador LLM activado para los intentos nuevos.",
+      "deactivated": "El desafío vuelve al motor interno.",
+      "costTitle": "Activar el evaluador LLM",
+      "costBody": "El evaluador LLM analiza cada entrega con un modelo externo. Los intentos nuevos se corrigen con el LLM; los que ya existen conservan el evaluador con el que empezaron.",
+      "costPointOne": "Cada entrega nueva consume una inferencia del proveedor de IA.",
+      "costPointTwo": "El costo lo asume la cátedra según la cuota del proveedor configurado.",
+      "costPointThree": "Podés volver al motor interno cuando quieras; los intentos ya corregidos no se recalculan.",
+      "activate": "Activar LLM",
+      "cancel": "Cancelar"
+    },
+    "criteria": {
+      "title": "Criterios públicos",
+      "hint": "El alumno ve el nombre, la descripción y el peso de cada criterio. El identificador no se muestra.",
+      "label": "Nombre del criterio",
+      "labelPlaceholder": "Por ejemplo: Corrección funcional",
+      "description": "Qué se espera",
+      "descriptionHint": "Una frase concreta que el alumno pueda entender sin ver las instrucciones privadas.",
+      "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
+      "weight": "Peso (%)",
+      "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar criterio",
+      "remove": "Quitar criterio",
+      "empty": "Todavía no hay criterios. Agregá al menos uno."
+    },
+    "weights": {
+      "total": "Peso total: {{ total }} % de {{ expected }} %"
+    },
+    "sections": {
+      "title": "Instrucciones privadas",
+      "hint": "Guían al evaluador y nunca se muestran al alumno, ni siquiera al revisar la devolución.",
+      "private": "Solo las ve la cátedra",
+      "titleLabel": "Título de la sección",
+      "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
+      "content": "Instrucciones",
+      "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar sección",
+      "remove": "Quitar sección",
+      "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
+    },
+    "validation": {
+      "noCriteria": "Agregá al menos un criterio.",
+      "labelRequired": "Cada criterio necesita un nombre.",
+      "descriptionRequired": "Cada criterio necesita una descripción.",
+      "duplicateCriterion": "El identificador {{ criterion }} está repetido.",
+      "weightRange": "El peso debe estar entre {{ min }} y {{ max }}.",
+      "weightTotal": "Los pesos suman {{ total }} %. Ajustalos hasta llegar a 100 % para poder guardar.",
+      "sectionTitleRequired": "Cada sección privada necesita un título.",
+      "sectionContentRequired": "Cada sección privada necesita instrucciones.",
+      "duplicateSection": "El identificador {{ section }} está repetido."
+    },
+    "errors": {
+      "load": "No pudimos cargar la rúbrica LLM",
+      "loadBody": "Ocurrió un problema temporal. La rúbrica del motor interno no se ve afectada.",
+      "retry": "Reintentar",
+      "save": "No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.",
+      "forbidden": "Solo el profesor creador del desafío puede editar esta rúbrica."
+    }
   }
 }
