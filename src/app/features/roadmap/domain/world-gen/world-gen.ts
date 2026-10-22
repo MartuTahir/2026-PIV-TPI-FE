@@ -224,6 +224,10 @@ export interface ModulePlaced extends Placed {
   iconKey?: IconKey;
   /** Kind of challenge (absent for the synthetic content tower and market/flag modules). */
   challenge?: ChallengeKind;
+  /** Nodes the tower waits for (`Roadmap.connections`); absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
+  /** Whether those prerequisites are met (presentation only; the backend stays authoritative). */
+  open?: boolean;
 }
 export interface AttachmentMarker extends Placed {
   sectionId: string;
@@ -232,6 +236,10 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
+  /** Nodes the chest waits for; absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
+  /** Whether those prerequisites are met (presentation only; the backend stays authoritative). */
+  open?: boolean;
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -522,6 +530,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: m.title,
         iconKey: m.iconKey,
         ...(m.challenge ? { challenge: m.challenge } : {}),
+        ...(m.prerequisites?.length ? { prerequisites: m.prerequisites, open: m.open } : {}),
         ...(cyber ? { s: 1.7 } : {}),
       });
     }
@@ -570,6 +579,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
+        ...(x.prerequisites?.length ? { prerequisites: x.prerequisites, open: x.open } : {}),
       });
     });
 

@@ -29,6 +29,16 @@ export interface Attachment {
   title: string;
   type: AttachmentType;
   description?: string;
+  /**
+   * Nodes this chest waits for (`Roadmap.connections` origins). Absent when it has no rule of its
+   * own, so the world keeps revealing it with its tower.
+   */
+  prerequisites?: readonly string[];
+  /**
+   * Whether those prerequisites are met, from the graph and the student's progress. Presentation
+   * only: the backend status remains the authority over what can be attempted or read.
+   */
+  open?: boolean;
 }
 
 export interface Module {
@@ -46,6 +56,16 @@ export interface Module {
    * without challenges. In the space biome a character guards every challenge.
    */
   challenge?: ChallengeKind;
+  /**
+   * Nodes this tower waits for (`Roadmap.connections` origins). Absent when it has no rule of its
+   * own and keeps the linear reveal.
+   */
+  prerequisites?: readonly string[];
+  /**
+   * Whether those prerequisites are met, from the graph and the student's progress. Presentation
+   * only: the backend status remains the authority over what can be attempted or read.
+   */
+  open?: boolean;
 }
 
 export interface Section {

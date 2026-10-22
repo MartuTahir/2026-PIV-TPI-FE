@@ -9,8 +9,10 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   defaultIconKeyOf,
   type Activity,
+  type Connection,
   type IconKey,
   type NodeType,
+  type PrerequisiteMode,
   type Section,
 } from '../../data-access/roadmap/roadmap.models';
 
@@ -51,46 +53,111 @@ export function isContentStretch(moduleId: string): boolean {
   return moduleId.startsWith(CONTENT_STRETCH_PREFIX);
 }
 
+/** Graph and progress the world uses to order the unit and to carry each node's own rule. */
+export interface WorldSectionInput {
+  /** Prerequisite edges of the roadmap (`Roadmap.connections`). */
+  readonly connections?: readonly Connection[];
+  /** Nodes the student already completed (backend progress merged with the local visits). */
+  readonly completed?: ReadonlySet<string>;
+  /** Unlock mode the teacher set for a node; absent means 'AND' (`prerequisiteModeOf`). */
+  readonly modeOf?: (nodeId: string) => PrerequisiteMode;
+}
+
 /**
- * A section of nodes as the world draws it: every challenge is a tower, and the contents before
- * it (in the section's order) are its chests. Contents after the last challenge go with the last
- * tower; a section without challenges gets a single stretch with its chests and no tower. Towers and
- * chests keep the node ids, so the student's progress is saved per node. `milestone` nodes (the
- * section's non-evaluated opening marker, e.g. "Fundamentos") get no chest at all: they have no
- * material to read and the backend's `/read` only accepts CONTENT nodes — a chest for one would
- * 409 as soon as the student tried to "read" it.
+ * A section of nodes as the world draws it: every challenge is a tower, and the chests are grouped
+ * with the tower their own rule leads to (see `topologicalOrderOf`), not just with the contents
+ * that happen to sit before them in the section's order. A section without challenges gets a single
+ * stretch with its chests and no tower. Towers and chests keep the node ids, so the student's
+ * progress is saved per node. `milestone` nodes (the section's non-evaluated opening marker, e.g.
+ * "Fundamentos") get no chest at all: they have no material to read and the backend's `/read` only
+ * accepts CONTENT nodes — a chest for one would 409 as soon as the student tried to "read" it.
+ *
+ * When the roadmap's connections are known, towers are topologically ordered inside the unit: a
+ * tower comes after the nodes it needs, so a later available node is never left behind a blocked
+ * one. External-unit prerequisites do not impose internal order; a graph with no internal edges or
+ * with a cycle falls back to the section's order, which is what the world has always drawn.
  */
-export function worldSectionOf(section: Section): WorldSection {
-  const modules: Module[] = [];
-  let pending: Attachment[] = [];
-  for (const node of section.activities) {
-    if (node.type === 'milestone') {
-      continue;
-    }
-    if (TOWER_TYPES.has(node.type)) {
-      const iconKey = node.iconKey ?? defaultIconKeyOf(node.type);
-      const t = tower(node.id, node.name, node.description, modules.length, pending, iconKey);
-      t.challenge = node.type === 'theoretical-challenge' ? 'theoretical' : 'practical';
-      modules.push(t);
-      pending = [];
-    } else {
-      pending.push(chest(node));
-    }
+export function worldSectionOf(section: Section, input: WorldSectionInput = {}): WorldSection {
+  const nodes = section.activities.filter(node => node.type !== 'milestone');
+  const nodeIds = new Set(nodes.map(node => node.id));
+  const connections = input.connections ?? [];
+  const internalEdges = connections.filter(
+    edge => nodeIds.has(edge.nodeOriginId) && nodeIds.has(edge.nodeDestinationId),
+  );
+  const ordered = topologicalOrderOf(nodes, internalEdges);
+
+  /** All prerequisites of a node, including those from another unit (they still gate its fog). */
+  const prerequisitesOf = (nodeId: string): readonly string[] => {
+    const ids = connections
+      .filter(edge => edge.nodeDestinationId === nodeId)
+      .map(edge => edge.nodeOriginId);
+    return [...new Set(ids)];
+  };
+  /** Graph-only open state: `undefined` when the node has no rule to evaluate here. */
+  const openOf = (nodeId: string): boolean | undefined => {
+    const prerequisites = prerequisitesOf(nodeId);
+    if (prerequisites.length === 0 || !input.completed) return undefined;
+    const mode = input.modeOf?.(nodeId) ?? 'AND';
+    return mode === 'OR'
+      ? prerequisites.some(id => input.completed!.has(id))
+      : prerequisites.every(id => input.completed!.has(id));
+  };
+  const metadataOf = (nodeId: string): { prerequisites?: readonly string[]; open?: boolean } => {
+    const prerequisites = prerequisitesOf(nodeId);
+    return prerequisites.length > 0 ? { prerequisites, open: openOf(nodeId) } : {};
+  };
+
+  const towerNodes = ordered.filter(node => TOWER_TYPES.has(node.type));
+  const towerIds = new Set(towerNodes.map(node => node.id));
+  const nextOf = edgesByOrigin(internalEdges);
+  const contentStretchId = `${CONTENT_STRETCH_PREFIX}${section.id}`;
+  /** Tower each chest belongs to: the one its rule leads to, else the next one in the order. */
+  const towerOfChest = new Map<string, string>();
+  const positionOf = new Map(ordered.map((node, index) => [node.id, index]));
+  ordered
+    .filter(node => !TOWER_TYPES.has(node.type))
+    .forEach(node => {
+      const byGraph = nearestTower(node.id, nextOf, towerIds);
+      const byOrder =
+        towerNodes.find(
+          tower => (positionOf.get(tower.id) ?? 0) > (positionOf.get(node.id) ?? 0),
+        ) ?? towerNodes.at(-1);
+      towerOfChest.set(node.id, byGraph ?? byOrder?.id ?? contentStretchId);
+    });
+
+  const chestsByTower = new Map<string, Attachment[]>();
+  for (const node of ordered) {
+    if (TOWER_TYPES.has(node.type)) continue;
+    const towerId = towerOfChest.get(node.id) ?? contentStretchId;
+    const list = chestsByTower.get(towerId) ?? [];
+    list.push({ ...chest(node), ...metadataOf(node.id) });
+    chestsByTower.set(towerId, list);
   }
-  if (pending.length > 0) {
-    const last = modules.at(-1);
-    if (last) last.attachments.push(...pending);
-    else
-      modules.push(
-        tower(
-          `${CONTENT_STRETCH_PREFIX}${section.id}`,
-          'Contenido de la unidad',
-          '',
-          0,
-          pending,
-          'generic_book',
-        ),
-      );
+
+  const modules: Module[] = towerNodes.map((node, index) => {
+    const iconKey = node.iconKey ?? defaultIconKeyOf(node.type);
+    const built = tower(
+      node.id,
+      node.name,
+      node.description,
+      index,
+      chestsByTower.get(node.id) ?? [],
+      iconKey,
+    );
+    built.challenge = node.type === 'theoretical-challenge' ? 'theoretical' : 'practical';
+    return { ...built, ...metadataOf(node.id) };
+  });
+  if (modules.length === 0 && (chestsByTower.get(contentStretchId)?.length ?? 0) > 0) {
+    modules.push(
+      tower(
+        contentStretchId,
+        'Contenido de la unidad',
+        '',
+        0,
+        chestsByTower.get(contentStretchId) ?? [],
+        'generic_book',
+      ),
+    );
   }
   return {
     id: section.id,
@@ -100,6 +167,88 @@ export function worldSectionOf(section: Section): WorldSection {
     modules,
     biome: worldBiomeOf(section.biome),
   };
+}
+
+/**
+ * Nodes of a unit in an order that respects their internal prerequisites (Kahn's algorithm, stable
+ * by section order). Edges to another unit are not internal order: a unit does not wait for the
+ * layout of another one. A cycle (never valid in the roadmap, which keeps a DAG) leaves the
+ * section's own order as is, so the world still draws something instead of dropping nodes.
+ */
+function topologicalOrderOf(nodes: readonly Activity[], edges: readonly Connection[]): Activity[] {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const position = new Map(nodes.map((node, index) => [node.id, index]));
+  const indegree = new Map(nodes.map(node => [node.id, 0]));
+  const nextOf = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const edge of edges) {
+    const key = `${edge.nodeOriginId}>${edge.nodeDestinationId}`;
+    if (edge.nodeOriginId === edge.nodeDestinationId || seen.has(key)) continue;
+    seen.add(key);
+    nextOf.set(edge.nodeOriginId, [
+      ...(nextOf.get(edge.nodeOriginId) ?? []),
+      edge.nodeDestinationId,
+    ]);
+    indegree.set(edge.nodeDestinationId, (indegree.get(edge.nodeDestinationId) ?? 0) + 1);
+  }
+  const queue = nodes.filter(node => indegree.get(node.id) === 0).map(node => node.id);
+  const out: string[] = [];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    out.push(id);
+    const ready = (nextOf.get(id) ?? []).flatMap(destination => {
+      const left = (indegree.get(destination) ?? 0) - 1;
+      indegree.set(destination, left);
+      return left === 0 ? [destination] : [];
+    });
+    // Keep the ready nodes in section order, so the result is stable for the same input.
+    for (const idToAdd of ready.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))) {
+      const at = queue.findIndex(
+        queued => (position.get(queued) ?? 0) > (position.get(idToAdd) ?? 0),
+      );
+      if (at === -1) queue.push(idToAdd);
+      else queue.splice(at, 0, idToAdd);
+    }
+  }
+  return out.length === nodes.length ? out.map(id => byId.get(id)!) : [...nodes];
+}
+
+/** Destinations of each node inside the unit. */
+function edgesByOrigin(edges: readonly Connection[]): Map<string, string[]> {
+  const nextOf = new Map<string, string[]>();
+  for (const edge of edges) {
+    nextOf.set(edge.nodeOriginId, [
+      ...(nextOf.get(edge.nodeOriginId) ?? []),
+      edge.nodeDestinationId,
+    ]);
+  }
+  return nextOf;
+}
+
+/**
+ * First tower reachable from a node through internal edges (breadth first). It is the tower the
+ * node's content feeds, so its chest travels with that tower even when it is drawn after another
+ * one in the section's order.
+ */
+function nearestTower(
+  nodeId: string,
+  nextOf: ReadonlyMap<string, string[]>,
+  towerIds: ReadonlySet<string>,
+): string | undefined {
+  const visited = new Set<string>([nodeId]);
+  let layer = [...(nextOf.get(nodeId) ?? [])];
+  while (layer.length > 0) {
+    const towers = layer.filter(id => towerIds.has(id));
+    if (towers.length > 0) return towers[0];
+    const following: string[] = [];
+    for (const id of layer) {
+      if (visited.has(id)) continue;
+      visited.add(id);
+      following.push(...(nextOf.get(id) ?? []));
+    }
+    layer = following.filter(id => !visited.has(id));
+  }
+  return undefined;
 }
 
 function tower(
