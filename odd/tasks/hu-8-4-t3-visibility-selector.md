@@ -126,4 +126,4 @@ docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report 
   the longest labels ("Modo de puntaje" / "Scoring mode", "Clase de prueba" / "Test class",
   "Visibilidad para el alumno" / "Visibility for the student", the last one over the whole card
   width) end well before the button. Not checked in a browser.
-- L8 (22/10/2026, user, manual check): "Si, pasa todo. Probé los 4 temas, zoom al 200% y recorrer los pasos de cada (i) con el teclado." The user did not explicitly report the 320 px width check, so it remains unconfirmed by the user. T3 checkbox marked done on this basis.
+- L8 (22/10/2026, user, manual check): "Si, pasa todo. Probé los 4 temas, zoom al 200% y recorrer los pasos de cada (i) con el teclado." The user also confirmed the 320 px width check, verbatim: "ya probé lo de 320px, sin problemas." T3 checkbox marked done on this basis.
