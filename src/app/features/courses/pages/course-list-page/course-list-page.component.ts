@@ -1,6 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  resource,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, firstValueFrom, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import {
   AppearanceService,
@@ -22,6 +29,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import {
+  CourseRoadmapProgressService,
+  CourseStudentXpMetrics,
+} from '../../data-access/course-roadmap-progress.service';
 import {
   getCourseAccessTimestamps,
   recordCourseAccess,
@@ -515,6 +526,7 @@ export class CourseListPageComponent {
   readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
+  private readonly roadmapProgress = inject(CourseRoadmapProgressService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly surveysService = inject(SurveysService);
@@ -549,6 +561,46 @@ export class CourseListPageComponent {
   );
 
   /**
+   * Student XP progress loaded directly from Roadmap microservice per cohort.
+   */
+  private readonly studentRoadmapXp = resource<
+    Map<string, CourseStudentXpMetrics>,
+    { userId: string; cohortIds: readonly string[] } | undefined
+  >({
+    params: () => {
+      const user = this.auth.currentUser();
+      if (!user || (user.role ?? '').toUpperCase() !== 'STUDENT') {
+        return undefined;
+      }
+      return {
+        userId: user.id,
+        cohortIds: this.studentCohorts().map(c => c.id),
+      };
+    },
+    loader: async ({ params }) => {
+      if (!params || params.cohortIds.length === 0) {
+        return new Map<string, CourseStudentXpMetrics>();
+      }
+      const entries = await firstValueFrom(
+        forkJoin(
+          params.cohortIds.map(cohortId =>
+            this.roadmapProgress
+              .getCourseXp(cohortId, params.userId)
+              .pipe(map(metrics => [cohortId, metrics] as const)),
+          ),
+        ),
+      );
+      const result = new Map<string, CourseStudentXpMetrics>();
+      entries.forEach(([id, metrics]) => {
+        if (metrics) {
+          result.set(id, metrics);
+        }
+      });
+      return result;
+    },
+  });
+
+  /**
    * Courses of the student variant: active and archived cohorts of the authenticated user,
    * enriched with accounting / gamification stats and the current teaching team.
    */
@@ -559,18 +611,36 @@ export class CourseListPageComponent {
       courseAccountingMap.set(c.courseId, c);
     });
 
+    const roadmapXpMap = this.studentRoadmapXp.value();
     const currentUser = this.auth.currentUser();
     const staffByCohort = this.teachingStaff.value();
 
     return this.studentCohorts().map(cohort => {
       const acc = courseAccountingMap.get(cohort.id);
+      const xpMetrics = roadmapXpMap?.get(cohort.id);
+      const combinedStats = acc
+        ? {
+            lives: acc.lives,
+            maxLives: acc.maxLives,
+            coins: acc.coins,
+            xp: xpMetrics?.totalXp ?? null,
+            ...(xpMetrics
+              ? {
+                  level: xpMetrics.level,
+                  currentXp: xpMetrics.currentXp,
+                  levelXp: xpMetrics.levelXp,
+                }
+              : {}),
+          }
+        : undefined;
+
       const staff = staffByCohort?.get(cohort.id);
       const professors = staff
         ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, acc, professors, undefined, currentUser);
+      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
     });
   });
 
