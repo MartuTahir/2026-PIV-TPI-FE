@@ -303,6 +303,29 @@ describe('ParameterEditModalComponent', () => {
       expect(addButton()).toBeNull();
     });
 
+    it('explains difficulties and levels beside the new value only where options grow', () => {
+      // GIVEN
+      const helpLabels = (): (string | null)[] =>
+        Array.from(
+          host.querySelectorAll<HTMLButtonElement>(
+            '.visual-editor-section .title-row app-help-hint button[aria-haspopup]',
+          ),
+          button => button.getAttribute('aria-label'),
+        );
+
+      // WHEN / THEN
+      for (const key of ['PAR-01', 'PAR-02', 'PAR-09']) {
+        openParameter({ key, value: { a: 1 }, version: 1 });
+        expect(helpLabels()).toEqual(['Ayuda: Dificultades y niveles']);
+      }
+
+      openParameter({ key: 'PAR-03', value: { mandatory: 100, optional: 50 }, version: 1 });
+      expect(helpLabels()).toEqual([]);
+
+      openParameter({ key: 'PAR-04', value: 15, version: 1 });
+      expect(helpLabels()).toEqual([]);
+    });
+
     it('adds a row with a name and a value, and saves it next to the existing options', () => {
       openParameter(difficulties);
       addOption();

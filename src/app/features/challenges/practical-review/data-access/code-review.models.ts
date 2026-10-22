@@ -64,6 +64,36 @@ export interface CodeReviewView {
   readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;
 }
 
+/** Where a re-correction is. A new status never breaks the screen, so the wire stays a string. */
+export const REGRADE_STATUSES = ['PENDING', 'COMPLETED', 'NO_COMPILE', 'ERROR'] as const;
+
+/**
+ * The teacher's "what if" run of a published review: its suggestions applied to a copy of the
+ * submission and graded again. It never changes the attempt, its grade or what the student sees.
+ */
+export interface Regrade {
+  readonly regradeId: string;
+  readonly attemptId: string;
+  readonly codeReviewId: string;
+  readonly baseCorrectionId: string;
+  readonly submittedSha: string;
+  readonly appliedCommentIds: readonly string[];
+  /** Platform commit the copy ran from; null when it ran locally. */
+  readonly regradeSnapshotSha: string | null;
+  readonly status: string;
+  /** 0-100; the back may send it as a number or as a decimal string. Null until graded. */
+  readonly quality: number | string | null;
+  readonly verdict: string | null;
+  readonly errorReason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/** Re-corrections of an attempt, newest first. */
+export interface RegradeList {
+  readonly regrades: readonly Regrade[];
+}
+
 /** Body of a new draft comment. */
 export interface CodeCommentInput {
   readonly path: string;
@@ -82,7 +112,7 @@ export interface CodeCommentDraft extends CodeCommentInput {
 }
 
 /** The action a failed review request belonged to. */
-export type ReviewAction = 'save' | 'publish' | 'delete';
+export type ReviewAction = 'save' | 'publish' | 'delete' | 'regrade';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =
