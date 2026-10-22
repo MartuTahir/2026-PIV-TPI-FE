@@ -212,11 +212,13 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
       for (let offset = 0; offset < 366; offset++) {
         const today = new Date(2028, 0, 1 + offset);
 
-        // WHEN the default period that ends on it is built
-        const days = periodDays(defaultPeriodStartIsoDate(today), todayIsoDate(today));
+        // WHEN the page takes the default period that ends on it
+        component.fromDate.set(defaultPeriodStartIsoDate(today));
+        component.toDate.set(todayIsoDate(today));
 
-        // THEN it is the default length, within the limits of the backend
-        expect(days).toBe(30);
+        // THEN the page counts the default length and does not block the user
+        expect(component.periodDays()).toBe(DEFAULT_PERIOD_DAYS);
+        expect(component.isPeriodInvalid()).toBe(false);
       }
     });
 
