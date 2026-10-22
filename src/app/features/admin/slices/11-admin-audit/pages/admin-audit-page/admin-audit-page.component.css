@@ -31,12 +31,20 @@
   min-height: calc(11 * var(--audit-row-height) + 2px);
 }
 
-.table-card tr {
-  height: var(--audit-row-height);
+/* The same four columns as the loaded table, so the layout does not move when the rows arrive. */
+.skeleton-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: center;
+  min-height: var(--audit-row-height);
+  padding-inline: var(--space-3);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.skeleton-head {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
 .detail {

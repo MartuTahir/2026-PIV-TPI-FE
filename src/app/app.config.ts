@@ -45,7 +45,7 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideI18n(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSession())),
+    provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),
     // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and
     // apply their default theme/appearance to <html>) on every route. Without this
     // they're only created as a side effect of <generic-navbar>, which never renders

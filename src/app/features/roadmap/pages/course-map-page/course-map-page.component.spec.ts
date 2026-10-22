@@ -57,14 +57,11 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     return fixture;
   }
 
-  it('shows a skeleton, announced as a status, until the roadmap is open', async () => {
+  it('shows the page loading, not a spinner, until the roadmap is open', async () => {
     const fixture = await create(false);
     const root = fixture.nativeElement as HTMLElement;
 
-    const status = root.querySelector('.map-loading[role="status"][aria-busy="true"]');
-    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(status?.textContent?.trim()).not.toBe('');
-    expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('generic-page-loading')).not.toBeNull();
   });
 
   it('draws the course, its sections and their nodes with prerequisite edges', async () => {

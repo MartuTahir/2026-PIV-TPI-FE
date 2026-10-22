@@ -668,11 +668,8 @@
     </generic-modal>
   }
 } @else if (store.roadmapStatus() === 'idle' || store.roadmapStatus() === 'loading') {
-  <div class="map-loading" role="status" aria-busy="true">
-    <span class="visually-hidden">{{ 'courseMap.loading' | t }}</span>
-    <generic-skeleton variant="card" />
-    <generic-skeleton variant="text" [lines]="3" />
-  </div>
+  <!-- Not found only once the backend said so: while it loads, the same loading as the worlds. -->
+  <generic-page-loading [title]="'courseMap.loading' | t" [level]="2" />
 } @else if (store.roadmapStatus() === 'error') {
   <generic-empty-state [title]="'courseMap.loadError' | t">
     <generic-button action variant="secondary" size="sm" (click)="store.reload()">

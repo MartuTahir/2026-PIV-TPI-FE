@@ -133,7 +133,7 @@ export class StudentHomeComponent {
   private readonly router = inject(Router);
   private readonly stats = inject(CourseStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
-  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
+  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 4));
   protected readonly recentCourses = computed(() =>
     this.cohorts().map(cohort => toRecentCourseCard(cohort, this.stats().get(cohort.id) ?? null)),
   );

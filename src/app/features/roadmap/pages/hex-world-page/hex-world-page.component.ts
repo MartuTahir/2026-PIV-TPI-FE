@@ -114,6 +114,7 @@ import {
   loadUnitContent,
   readingSummaryOf,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import {
@@ -586,6 +587,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Names of the nodes of every unit the student can see, so a rule can name one of another unit. */
+  protected readonly visibleNodeNames = computed(() =>
+    visibleNodeNamesOf(this.store.sections(), this.store.progress()),
+  );
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
@@ -594,6 +599,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitLocked() &&
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
+  /**
+   * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
+   * for the node list. Null when the student can enter it, or for a teacher preview.
+   */
+  protected readonly unitLockText = computed((): string | null => {
+    this.i18n.lang();
+    if (!this.isStudentSession()) return null;
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
+  });
+
   /**
    * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
    * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only

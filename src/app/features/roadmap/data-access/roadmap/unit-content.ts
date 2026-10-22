@@ -5,8 +5,10 @@ import type {
   NodeBlockReason,
   NodeDetail,
   NodeStatus,
+  MissingRule,
   NodeType,
   Progress,
+  RuleGroup,
   Section,
   UnlockedNodeDetail,
 } from './roadmap.models';
@@ -106,6 +108,32 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
+  /**
+   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
+   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
+   */
+  rule?: RuleGroup;
+  missing?: MissingRule;
+}
+
+/**
+ * Names of the nodes the student can see in the whole roadmap, by id, so a rule can name a
+ * prerequisite of another unit. A node that is locked or hidden for the student is left out
+ * (HU-05 CA2), and so is one the roadmap gives no name.
+ */
+export function visibleNodeNamesOf(
+  sections: readonly Section[],
+  progress: Progress | undefined,
+): Map<string, string> {
+  const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
+  const names = new Map<string, string>();
+  for (const activity of sections.flatMap(section => section.activities)) {
+    const row = progressById.get(activity.id);
+    if (row && row.status !== 'locked' && !row.hidden && activity.name) {
+      names.set(activity.id, activity.name);
+    }
+  }
+  return names;
 }
 
 /**
@@ -145,6 +173,9 @@ export function unitNodeEntriesOf(
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,
+          ...(activity.rule && nodeProgress?.missing
+            ? { rule: activity.rule, missing: nodeProgress.missing }
+            : {}),
         };
       }
       return {

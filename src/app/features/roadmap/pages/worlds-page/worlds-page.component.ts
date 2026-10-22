@@ -40,11 +40,11 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 import {
   GenericButton,
   GenericEmptyState,
+  GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
@@ -73,9 +73,9 @@ function supportsWebgl(): boolean {
     IslandDockCardComponent,
     GenericButton,
     GenericEmptyState,
+    GenericPageLoading,
     GenericSegmented,
     GenericSelect,
-    GenericSkeleton,
     TPipe,
   ],
   template: `
@@ -199,11 +199,7 @@ function supportsWebgl(): boolean {
         </generic-button>
       </generic-empty-state>
     } @else {
-      <div class="worlds-loading" role="status" aria-busy="true">
-        <span class="visually-hidden">{{ 'worldsPage.loading' | t }}</span>
-        <generic-skeleton variant="card" />
-        <generic-skeleton variant="text" [lines]="3" />
-      </div>
+      <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
   styles: `
@@ -282,30 +278,6 @@ function supportsWebgl(): boolean {
       font-size: var(--fs-h4);
       font-weight: 700;
       color: var(--accent-gold-fill);
-    }
-
-    .worlds-loading {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      justify-content: center;
-      gap: var(--space-3);
-      width: min(100%, 40rem);
-      margin-inline: auto;
-      height: 100%;
-      min-height: 0;
-      flex: 1;
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
 
     .worlds-stage {

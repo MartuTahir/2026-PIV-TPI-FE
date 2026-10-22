@@ -3,7 +3,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
+
+import { GenericSegmented } from '@2026-p4-fe/ui';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -420,6 +423,20 @@ describe('CatalogManageListPageComponent', () => {
     expect(names).toEqual(['Activa', 'Borrador', 'Archivada']);
   });
 
+  it('sets the heading in the UI font, not the pixel font', () => {
+    const h1 = element().querySelector('h1')!;
+
+    expect(getComputedStyle(h1).fontFamily).not.toContain('--font-retro');
+  });
+
+  it('gives the scope switch the small size of the kit, lighter next to the view toggle', () => {
+    const scope = fixture.debugElement
+      .query(By.directive(GenericSegmented))
+      .injector.get(GenericSegmented);
+
+    expect(scope.size()).toBe('sm');
+  });
+
   it('shows the management heading by default and the one given by the route data', () => {
     expect(element().querySelector('h1')?.textContent).toContain('Vitrinas');
 
@@ -454,11 +471,11 @@ describe('CatalogManageListPageComponent', () => {
       expect(idsArg()).toEqual(['c-1', 'c-2']);
     });
 
-    it('hides the summary while it loads', () => {
+    it('keeps the summary block empty while it loads', () => {
       summaryLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('.vit-stock')).toBeNull();
+      expect(summaryText(0).trim()).toBe('');
     });
 
     it('shows each card its own figures, and a dash for a cohort left out', () => {
@@ -478,7 +495,9 @@ describe('CatalogManageListPageComponent', () => {
 
       expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(element().querySelectorAll('app-vitrina-card .vit-cta a').length).toBe(2);
+      expect(
+        element().querySelectorAll('app-vitrina-card .vit-name a[aria-describedby]').length,
+      ).toBe(2);
     });
   });
 

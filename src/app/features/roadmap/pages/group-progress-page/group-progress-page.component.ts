@@ -14,10 +14,10 @@ import {
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
+  GenericPageLoading,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
-  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -63,9 +63,9 @@ interface ProgressLine {
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
+    GenericPageLoading,
     GenericProgress,
     GenericSelect,
-    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GroupComparisonTableComponent,
@@ -80,10 +80,7 @@ interface ProgressLine {
       </header>
 
       @if (groups.isLoading()) {
-        <div role="status" aria-busy="true">
-          <span class="visually-hidden">{{ 'groupProgress.loadingGroups' | t }}</span>
-          <generic-skeleton variant="text" [lines]="3" />
-        </div>
+        <generic-page-loading [title]="'groupProgress.loadingGroups' | t" [level]="2" />
       } @else if (groups.error()) {
         <generic-empty-state
           role="status"
@@ -121,11 +118,7 @@ interface ProgressLine {
           @if (!groupId()) {
             <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
           } @else if (progress.isLoading()) {
-            <div role="status" aria-busy="true">
-              <span class="visually-hidden">{{ 'groupProgress.loadingProgress' | t }}</span>
-              <generic-skeleton variant="card" />
-              <generic-skeleton variant="text" [lines]="3" />
-            </div>
+            <generic-page-loading [title]="'groupProgress.loadingProgress' | t" [level]="2" />
           } @else if (progress.error()) {
             <generic-empty-state
               role="status"

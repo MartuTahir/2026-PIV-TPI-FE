@@ -248,8 +248,10 @@
               [nodes]="unitEntries()"
               [courseCohortId]="aid()"
               [sectionId]="activeUnitId()"
+              [nodeNames]="visibleNodeNames()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              [unitLockReason]="unitLockText()"
               (picked)="pickNode($event)"
             />
           }

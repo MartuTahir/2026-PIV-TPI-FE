@@ -1,10 +1,8 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { loadOpensAdventure } from '../../data-access/card-mode-preference';
 import { StudentCourse } from '../../data-access/student-courses.models';
@@ -48,16 +46,11 @@ describe('StudentCoursesComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);
-    fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
     fixture.detectChanges();
   });
 
@@ -122,7 +115,7 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+    element().querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
 
     expect(opened).toEqual(['c-1']);
   });
@@ -137,10 +130,10 @@ describe('StudentCoursesComponent', () => {
     expect(fixture.componentInstance.opensAdventure()).toBe(true);
     expect(loadOpensAdventure()).toBe(true);
 
-    // With switch on, the card footer now displays the primary enter button
+    // With the switch on, the card links to Adventure Mode
     expect(
-      element().querySelector('app-student-course-card generic-button[variant="primary"]'),
-    ).not.toBeNull();
+      element().querySelector('app-student-course-card a.course-link')?.getAttribute('href'),
+    ).toBe('/roadmap/play/c-1');
   });
 
   it('navigates to /harbor when 3D view is selected', () => {
@@ -155,10 +148,10 @@ describe('StudentCoursesComponent', () => {
   it('re-emits the Adventure Mode cohort id', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+    fixture.componentInstance.onOpensAdventureChange(true);
+    fixture.detectChanges();
 
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-      .click();
+    element().querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
 
     expect(roadmap).toEqual(['c-1']);
   });
@@ -180,16 +173,3 @@ describe('StudentCoursesComponent', () => {
     expect(visibleCount()).toBe(2);
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}

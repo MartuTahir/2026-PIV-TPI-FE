@@ -145,6 +145,13 @@ export const ZOMBIE_JUNK: readonly string[] = [
   ZOMBIE_MODELS.bloodSplat,
 ];
 
-/** Zombies that pace the street of the biome (at most), and the length of their patrol in world units. */
-export const ZOMBIE_WALKERS_MAX = 4;
-export const ZOMBIE_PATROL = 3;
+/** The biome carries 15% fewer props than it used to, so the path and the street read clearer. */
+export const ZOMBIE_DENSITY = 0.85;
+
+/** `count` thinned to the biome's density (never below one prop). */
+export function zombieThin(count: number): number {
+  return Math.max(1, Math.round(count * ZOMBIE_DENSITY));
+}
+
+/** Static zombies standing in the wasteland, away from the path and off the street. */
+export const ZOMBIE_BACKDROP_MAX = 3;

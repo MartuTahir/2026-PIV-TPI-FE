@@ -331,16 +331,13 @@ describe('GroupProgressPageComponent', () => {
     expect(text(fixture)).not.toContain('2W1 ');
   });
 
-  it('shows a skeleton, announced as a status, while the progress of the group is loading', async () => {
+  it('shows the page loading, not a spinner, while the progress of the group is loading', async () => {
     const { fixture } = create({ answer: () => 'loading' });
 
     await pick(fixture, G_2W1.id);
     const el = fixture.nativeElement as HTMLElement;
 
-    const status = el.querySelector('.detail-container [role="status"][aria-busy="true"]');
-    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(status?.textContent?.trim()).not.toBe('');
-    expect(el.querySelector('generic-spinner')).toBeNull();
+    expect(el.querySelector('.detail-container generic-page-loading')).not.toBeNull();
     expect(el.querySelector('table')).toBeNull();
   });
 

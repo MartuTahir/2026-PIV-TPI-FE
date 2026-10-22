@@ -14,6 +14,8 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -48,6 +50,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
     GenericButton,
     GenericCallout,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
     HelpHintComponent,
     TPipe,
@@ -72,18 +75,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         }
 
         <div class="configuration-grid">
-          <generic-select
+          <generic-radio-group
+            name="restriction-operator"
             [label]="'courses.restrictionEditor.operator' | t"
             [options]="operatorOptions()"
-            [value]="selectsReady() ? operator() : 'ALL'"
-            [disabled]="readOnly() || saving()"
+            [value]="operator()"
             (valueChange)="setOperator($event)"
           />
-          <generic-select
+          <generic-radio-group
+            name="restriction-on-unmet"
             [label]="'courses.restrictionEditor.onUnmet' | t"
             [options]="onUnmetOptions()"
-            [value]="selectsReady() ? onUnmet() : 'LOCKED'"
-            [disabled]="readOnly() || saving()"
+            [value]="onUnmet()"
             (valueChange)="setOnUnmet($event)"
           />
         </div>
@@ -418,18 +421,20 @@ export class SectionRestrictionEditorComponent {
     if (!this.selectsReady()) this.selectsReady.set(true);
   }
 
-  readonly operatorOptions = computed<GenericSelectOption[]>(() => {
+  readonly operatorOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return (['ALL', 'ANY'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.restrictionEditor.operators.${value}`),
+      disabled: this.readOnly() || this.saving(),
     }));
   });
-  readonly onUnmetOptions = computed<GenericSelectOption[]>(() => {
+  readonly onUnmetOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return (['LOCKED', 'HIDDEN'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.restrictionEditor.onUnmetOptions.${value}`),
+      disabled: this.readOnly() || this.saving(),
     }));
   });
 
@@ -450,11 +455,11 @@ export class SectionRestrictionEditorComponent {
     return this.i18n.t('courses.restrictionEditor.summaryText', { combination, count, result });
   });
 
-  setOperator(value: string): void {
+  setOperator(value: string | undefined): void {
     if (value === 'ALL' || value === 'ANY') this.operator.set(value);
   }
 
-  setOnUnmet(value: string): void {
+  setOnUnmet(value: string | undefined): void {
     if (value === 'LOCKED' || value === 'HIDDEN') this.onUnmet.set(value);
   }
 

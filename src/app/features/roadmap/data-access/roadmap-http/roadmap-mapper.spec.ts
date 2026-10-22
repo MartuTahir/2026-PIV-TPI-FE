@@ -27,6 +27,7 @@ import {
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
 import {
   BackendBiome,
+  BackendMissingRule,
   BackendNodeProgressView,
   BackendRoadmapResponse,
 } from './backend-roadmap.dto';
@@ -488,6 +489,63 @@ describe('roadmap-mapper', () => {
         nodeId: 'n-1',
         status: 'locked',
       });
+    });
+
+    it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: {
+          op: 'AND',
+          missingXp: 200,
+          missingElements: ['a'],
+          missingGroups: [
+            { op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] },
+          ],
+        },
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'AND',
+        missingXp: 200,
+        missingElements: ['a'],
+        missingGroups: [{ op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] }],
+      });
+      expect(mapped.unitMissing).toBeUndefined();
+
+      const unit = progressWith({
+        nodeId: 'n-2',
+        status: 'locked',
+        blockReason: 'unit_prerequisite_pending',
+        unitMissing: { op: 'AND', missingXp: 0, missingElements: ['u1'], missingGroups: [] },
+      }).nodes[0];
+      expect(unit.unitMissing?.missingElements).toEqual(['u1']);
+      expect('missing' in unit).toBe(false);
+    });
+
+    it('reads a missing rule with omitted lists as empty, and keeps a node without it as before', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: { op: 'OR', missingXp: 50 } as BackendMissingRule,
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'OR',
+        missingXp: 50,
+        missingElements: [],
+        missingGroups: [],
+      });
+      expect(
+        progressWith({
+          nodeId: 'n-1',
+          status: 'locked',
+          blockReason: 'prerequisite_pending',
+          missing: null,
+        }).nodes[0],
+      ).toEqual({ nodeId: 'n-1', status: 'locked', blockReason: 'prerequisite_pending' });
     });
 
     it('drops the reason on enabled and completed nodes', () => {
