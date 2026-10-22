@@ -265,6 +265,14 @@
       </div>
     }
 
+    @if (p.status === 'CLOSED') {
+      <div class="thread-notice">
+        <generic-callout tone="info" role="status">
+          {{ 'community.thread.closedNotice' | t }}
+        </generic-callout>
+      </div>
+    }
+
     @if (store.isReadOnly() && p.status !== 'LOCKED') {
       <div class="thread-notice">
         <generic-callout tone="info" role="status">
@@ -553,6 +561,18 @@
         </div>
       </section>
     }
+  }
+
+  <!-- Rendered only while an action waits for its reason, so each one starts with an empty box. -->
+  @if (moderationAction(); as action) {
+    <app-community-post-moderation-modal
+      [open]="true"
+      (openChange)="onModerationOpenChange($event)"
+      [action]="action"
+      [submitting]="isModerating()"
+      [errorKey]="moderationErrorKey()"
+      (confirmed)="confirmModeration($event)"
+    />
   }
 
   <generic-confirm-modal

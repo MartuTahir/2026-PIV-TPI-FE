@@ -35,6 +35,7 @@ describe('ThreadPageComponent', () => {
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
     deleteAnswer: ReturnType<typeof vi.fn>;
+    moderate: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -249,6 +250,7 @@ describe('ThreadPageComponent', () => {
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
       deleteAnswer: vi.fn().mockReturnValue(of(void 0)),
+      moderate: vi.fn().mockReturnValue(of({ action: 'CLOSE', hidden: false })),
     };
 
     toastService = {
@@ -1096,6 +1098,170 @@ describe('ThreadPageComponent', () => {
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
+  });
+
+  describe('status moderation (close, reopen, lock, unlock)', () => {
+    const asModerator = (permissions: {
+      canCloseQuestions: boolean;
+      canLockPosts: boolean;
+    }): void => {
+      const me = store.me();
+      if (!me) throw new Error('store.me() not seeded');
+      store.setMe({
+        ...me,
+        userId: 'user-moderator',
+        cohortRole: 'PROFESSOR',
+        permissions: { ...me.permissions, ...permissions },
+      });
+    };
+
+    const load = async (post: PostDetail): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const menuIds = (): string[] =>
+      component
+        .getPostMenuItems(component.post()!)
+        .map(i => i.id)
+        .filter(id => id.startsWith('moderate:'));
+
+    it('offers close and lock to a moderator with both permissions on an open question', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+
+      expect(menuIds()).toEqual(['moderate:CLOSE', 'moderate:LOCK']);
+    });
+
+    it('offers reopen on a closed question and unlock on a locked one', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+
+      await load({ ...mockPost, status: 'CLOSED' });
+      expect(menuIds()).toEqual(['moderate:REOPEN', 'moderate:LOCK']);
+
+      await load({ ...mockPost, status: 'LOCKED' });
+      expect(menuIds()).toEqual(['moderate:UNLOCK']);
+    });
+
+    it('offers no status action without the permission', async () => {
+      asModerator({ canCloseQuestions: false, canLockPosts: false });
+      await load(mockPost);
+
+      expect(menuIds()).toEqual([]);
+    });
+
+    it('offers no status action in a read-only community', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const me = store.me()!;
+      store.setMe({ ...me, isReadOnly: true });
+      await load(mockPost);
+
+      expect(menuIds()).toEqual([]);
+    });
+
+    it('opens the reason dialog when a status action is picked', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      const compiled = await load(mockPost);
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      fixture.detectChanges();
+
+      expect(component.moderationAction()).toBe('CLOSE');
+      expect(compiled.querySelector('app-community-post-moderation-modal')).not.toBeNull();
+    });
+
+    it('sends the action with its reason, refreshes the status and confirms with a toast', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration('Ya está resuelta en clase');
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
+        action: 'CLOSE',
+        reason: 'Ya está resuelta en clase',
+        reportId: null,
+      });
+      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('CLOSED');
+      expect(component.moderationAction()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
+    });
+
+    it('keeps the answers it already loaded when it refreshes the status', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      communityService.getPostThread.mockReturnValue(
+        of({ ...mockPost, status: 'LOCKED', answers: [] }),
+      );
+
+      component.onPostMenuSelect({ id: 'moderate:LOCK', label: 'Bloquear' });
+      component.confirmModeration('Discusión fuera de tema');
+
+      expect(component.post()?.status).toBe('LOCKED');
+      expect(component.answers()).toHaveLength(1);
+    });
+
+    it('explains a conflict inside the dialog and refreshes the status', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      communityService.moderate.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/conflict',
+                title: 'Conflict',
+                status: 409,
+                detail: 'Only an open post can be closed',
+                instance: '/posts/post-1/moderation',
+                requestId: 'req-moderation',
+              },
+              'conflict',
+            ),
+        ),
+      );
+      communityService.getPostThread.mockClear();
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration('motivo');
+
+      expect(component.moderationErrorKey()).toBe('community.postModeration.errors.conflict');
+      expect(component.moderationAction()).toBe('CLOSE');
+      expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(toastService.success).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the generic message for an unknown failure', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      communityService.moderate.mockReturnValue(throwError(() => new Error('boom')));
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration('motivo');
+
+      expect(component.moderationErrorKey()).toBe('community.postModeration.errors.generic');
+      expect(component.isModerating()).toBe(false);
+    });
+
+    it('hides the answer form and says the question is closed', async () => {
+      const compiled = await load({ ...mockPost, status: 'CLOSED' });
+
+      expect(compiled.querySelector('.your-answer-section')).toBeNull();
+      expect(compiled.textContent).toContain('community.thread.closedNotice');
+    });
+
+    it('tones the status badge: closed neutral, locked danger', async () => {
+      await load(mockPost);
+
+      expect(component.statusBadgeTone('CLOSED')).toBe('neutral');
+      expect(component.statusBadgeTone('LOCKED')).toBe('danger');
     });
   });
 });

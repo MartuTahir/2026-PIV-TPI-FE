@@ -18201,6 +18201,44 @@
         "gone": "Ya no existe"
       }
     },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta"
+      },
+      "body": {
+        "CLOSE": "La pregunta deja de admitir nuevas respuestas. Podés reabrirla cuando quieras.",
+        "REOPEN": "La pregunta vuelve a estar abierta y admite nuevas respuestas.",
+        "LOCK": "La pregunta queda congelada: no admite respuestas ni votos de quienes no moderan.",
+        "UNLOCK": "La pregunta vuelve al estado que tenía antes de bloquearla."
+      },
+      "confirm": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta"
+      },
+      "reasonLabel": "Motivo",
+      "reasonHint": "Queda registrado en el historial de moderación.",
+      "reasonRequired": "El motivo es obligatorio",
+      "cancel": "Cancelar",
+      "toast": {
+        "CLOSE": "Pregunta cerrada.",
+        "REOPEN": "Pregunta reabierta.",
+        "LOCK": "Pregunta bloqueada.",
+        "UNLOCK": "Pregunta desbloqueada."
+      },
+      "errors": {
+        "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
+        "forbidden": "No tenés permiso para moderar esta pregunta.",
+        "readOnly": "La comunidad está archivada: no se puede moderar.",
+        "notFound": "Esa pregunta ya no existe.",
+        "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
+        "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Ocultar contenido",
@@ -18484,7 +18522,8 @@
       "teacherValidatedBadge": "Validada por el docente",
       "acceptAsSolution": "Aceptar respuesta",
       "unacceptSolution": "Quitar aceptación",
-      "lockedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "lockedNotice": "Esta publicación está bloqueada. No se admiten respuestas ni votos.",
+      "closedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
       "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
       "deletedPost": "Esta publicación fue eliminada.",
       "deletedAnswer": "Esta respuesta fue eliminada.",
@@ -18492,7 +18531,8 @@
         "OPEN": "Abierta",
         "ANSWERED": "Respondida",
         "SOLVED": "Resuelta",
-        "LOCKED": "Cerrada",
+        "CLOSED": "Cerrada",
+        "LOCKED": "Bloqueada",
         "DUPLICATE": "Duplicada"
       },
       "badgeFeatured": "Destacada",
@@ -18513,7 +18553,7 @@
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
         "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
-        "locked": "Esta publicación está cerrada.",
+        "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
         "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
@@ -18527,7 +18567,11 @@
         "postLabel": "Acciones de la publicación",
         "answerLabel": "Acciones de la respuesta",
         "edit": "Editar",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "close": "Cerrar",
+        "reopen": "Reabrir",
+        "lock": "Bloquear",
+        "unlock": "Desbloquear"
       },
       "edit": {
         "title": "Editar publicación",

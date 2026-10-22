@@ -37,6 +37,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   PostAttachment,
   PostDetail,
+  PostModerationAction,
   PostStatus,
   ThreadAnswer,
   UpdateAnswerRequest,
@@ -47,9 +48,11 @@ import {
   isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
+import { acceptsAnswers, availableStatusActions } from '../../data-access/post-moderation';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
+import { PostModerationModalComponent } from '../../ui/post-moderation-modal/post-moderation-modal.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
@@ -57,6 +60,9 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
  */
+/** Prefix of the menu item ids that run a status action on the post. */
+const MODERATION_ITEM_PREFIX = 'moderate:';
+
 @Component({
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +85,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericTooltip,
     HelpHintComponent,
     PostAttachmentsComponent,
+    PostModerationModalComponent,
     RelativeTimePipe,
     VoteButtonsComponent,
   ],
@@ -216,7 +223,20 @@ export class ThreadPageComponent implements OnInit {
         danger: true,
       });
     }
+    for (const action of this.getStatusActions(post)) {
+      items.push({
+        id: `${MODERATION_ITEM_PREFIX}${action}`,
+        label: this.i18n.t(`community.thread.actions.${action.toLowerCase()}`),
+      });
+    }
     return items;
+  }
+
+  /** State changes the viewer can apply to the post, by permission and current status. */
+  private getStatusActions(post: PostDetail): PostModerationAction[] {
+    const permissions = this.store.me()?.permissions;
+    if (!permissions || post.isDeleted || this.store.isReadOnly()) return [];
+    return availableStatusActions(post.status, permissions);
   }
 
   /** Gets menu items for answer ⋮ dropdown. */
@@ -681,6 +701,88 @@ export class ThreadPageComponent implements OnInit {
     }
   }
 
+  /** Status action waiting for its reason, or `null` while the dialog is closed. */
+  readonly moderationAction = signal<PostModerationAction | null>(null);
+
+  /** Whether the status action is being sent. */
+  readonly isModerating = signal(false);
+
+  /** i18n key of the failure the last status action answered, or `null`. */
+  readonly moderationErrorKey = signal<string | null>(null);
+
+  onModerationOpenChange(open: boolean): void {
+    if (open || this.isModerating()) return;
+    this.moderationAction.set(null);
+    this.moderationErrorKey.set(null);
+    this.restorePostFocus();
+  }
+
+  /** Runs the pending status action with the reason the moderator wrote. */
+  confirmModeration(reason: string): void {
+    const action = this.moderationAction();
+    const post = this.post();
+    if (!action || !post || this.isModerating()) return;
+
+    this.isModerating.set(true);
+    this.moderationErrorKey.set(null);
+    this.communityService
+      .moderate('POST', post.id, { action, reason, reportId: null })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isModerating.set(false);
+          this.moderationAction.set(null);
+          this.toastService.success(this.i18n.t(`community.postModeration.toast.${action}`));
+          this.refreshPostState(post.id);
+          this.restorePostFocus();
+        },
+        error: err => {
+          this.isModerating.set(false);
+          this.moderationErrorKey.set(this.resolveModerationErrorKey(err));
+          if (err instanceof ApiError && err.problem.status === 409) {
+            this.refreshPostState(post.id);
+          }
+        },
+      });
+  }
+
+  /** Re-reads the post and keeps only the fields a moderation action can change. */
+  private refreshPostState(id: string): void {
+    this.communityService
+      .getPostThread(id, 0, 1)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: fresh =>
+          this.post.update(current =>
+            current
+              ? {
+                  ...current,
+                  status: fresh.status,
+                  isFeatured: fresh.isFeatured,
+                  canonicalPostId: fresh.canonicalPostId,
+                  updatedAt: fresh.updatedAt,
+                }
+              : current,
+          ),
+        error: () => this.toastService.error(this.i18n.t('community.errorState.description')),
+      });
+  }
+
+  private resolveModerationErrorKey(error: unknown): string {
+    const base = 'community.postModeration.errors.';
+    if (!(error instanceof ApiError)) return `${base}generic`;
+    const slug = (error.problem.type ?? '').split('/').pop() ?? '';
+    const status = error.problem.status;
+    if (slug === 'community-read-only') return `${base}readOnly`;
+    if (slug === 'conflict' || status === 409) return `${base}conflict`;
+    if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
+    if (status === 404) return `${base}notFound`;
+    if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
+      return `${base}invalid`;
+    }
+    return `${base}generic`;
+  }
+
   onPostMenuSelect(item: GenericMenuItem): void {
     const p = this.post();
     if (!p) return;
@@ -688,6 +790,11 @@ export class ThreadPageComponent implements OnInit {
       this.startEditPost();
     } else if (item.id === 'delete') {
       this.requestDeletePost(p);
+    } else if (item.id.startsWith(MODERATION_ITEM_PREFIX)) {
+      this.moderationErrorKey.set(null);
+      this.moderationAction.set(
+        item.id.slice(MODERATION_ITEM_PREFIX.length) as PostModerationAction,
+      );
     }
   }
 
@@ -708,7 +815,7 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
     const p = this.post();
-    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || !acceptsAnswers(p.status) || this.store.isReadOnly()) return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
@@ -1075,7 +1182,6 @@ export class ThreadPageComponent implements OnInit {
       case 'ANSWERED':
         return 'primary';
       case 'LOCKED':
-        return 'gold';
       case 'DUPLICATE':
         return 'danger';
       default:

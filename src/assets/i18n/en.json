@@ -18201,6 +18201,44 @@
         "gone": "No longer exists"
       }
     },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question"
+      },
+      "body": {
+        "CLOSE": "The question stops accepting new answers. You can reopen it at any time.",
+        "REOPEN": "The question is open again and accepts new answers.",
+        "LOCK": "The question is frozen: it accepts no answers or votes from non-moderators.",
+        "UNLOCK": "The question goes back to the state it had before it was locked."
+      },
+      "confirm": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question"
+      },
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the moderation history.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "toast": {
+        "CLOSE": "Question closed.",
+        "REOPEN": "Question reopened.",
+        "LOCK": "Question locked.",
+        "UNLOCK": "Question unlocked."
+      },
+      "errors": {
+        "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
+        "forbidden": "You do not have permission to moderate this question.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question no longer exists.",
+        "invalid": "We could not apply the action with that data. Check the reason and try again.",
+        "generic": "We could not apply the action. Try again in a moment."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Hide content",
@@ -18484,7 +18522,8 @@
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",
       "unacceptSolution": "Unaccept answer",
-      "lockedNotice": "This post is locked. New answers are not allowed.",
+      "lockedNotice": "This post is locked. Answers and votes are not allowed.",
+      "closedNotice": "This post is closed. New answers are not allowed.",
       "readOnlyNotice": "The community is currently in read-only mode.",
       "deletedPost": "This post has been deleted.",
       "deletedAnswer": "This answer has been deleted.",
@@ -18492,6 +18531,7 @@
         "OPEN": "Open",
         "ANSWERED": "Answered",
         "SOLVED": "Solved",
+        "CLOSED": "Closed",
         "LOCKED": "Locked",
         "DUPLICATE": "Duplicate"
       },
@@ -18527,7 +18567,11 @@
         "postLabel": "Post actions",
         "answerLabel": "Answer actions",
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "close": "Close",
+        "reopen": "Reopen",
+        "lock": "Lock",
+        "unlock": "Unlock"
       },
       "edit": {
         "title": "Edit post",

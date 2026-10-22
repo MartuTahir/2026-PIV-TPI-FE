@@ -92,7 +92,7 @@ export interface VoteResponse {
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
 /** Lifecycle status of a question or resolution post. */
-export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'CLOSED' | 'LOCKED' | 'DUPLICATE';
 
 export interface PostAuthor {
   userId: string;
@@ -257,7 +257,10 @@ export type ReportReason = 'SPAM' | 'OFFENSIVE' | 'DUPLICATE' | 'INAPPROPRIATE' 
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 
 /** Moderation action applied to a piece of content. */
-export type ModerationAction = 'HIDE' | 'RESTORE';
+export type ModerationAction = 'HIDE' | 'RESTORE' | PostModerationAction;
+
+/** Moderation actions that change the state of a question rather than its visibility. */
+export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';
 
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
