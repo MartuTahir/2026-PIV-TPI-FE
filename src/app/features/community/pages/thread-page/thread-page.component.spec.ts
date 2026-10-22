@@ -45,6 +45,7 @@ describe('ThreadPageComponent', () => {
   const fakeDictionary = {
     'community.thread.back': 'Volver a la comunidad',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
+    'community.thread.viewsCount': '{{ count }} vistas',
     'community.thread.answersTitle': 'Respuestas',
     'community.thread.yourAnswerTitle': 'Tu respuesta',
     'community.thread.answerPlaceholder': 'Escribe tu respuesta...',
@@ -145,6 +146,7 @@ describe('ThreadPageComponent', () => {
     'community.thread.deleteConfirm.error':
       'No se pudo eliminar el contenido. Intenta de nuevo más tarde.',
     'community.thread.deletedByAuthor': 'Eliminado por su autor',
+    'community.thread.deletedContent': 'Contenido eliminado',
   };
 
   const mockPost: PostDetail = {

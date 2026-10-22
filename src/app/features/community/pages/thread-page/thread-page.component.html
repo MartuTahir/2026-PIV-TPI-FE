@@ -91,7 +91,7 @@
       <div class="thread-body">
         @if (p.isDeleted) {
           <div class="deleted-notice">
-            <em>{{ 'community.thread.deletedByAuthor' | t }}</em>
+            <em>{{ 'community.thread.deletedContent' | t }}</em>
           </div>
         } @else if (isEditingPost()) {
           <div class="inline-edit-form">
@@ -246,7 +246,10 @@
             <span>{{ p.totalAnswers }}</span>
           </div>
 
-          <div class="stat-item" [attr.aria-label]="p.viewsCount + ' vistas'">
+          <div
+            class="stat-item"
+            [attr.aria-label]="'community.thread.viewsCount' | t: { count: p.viewsCount }"
+          >
             <generic-icon name="eye" [size]="16" aria-hidden="true" />
             <span>{{ p.viewsCount }}</span>
           </div>
@@ -360,7 +363,7 @@
                   <div class="answer-body">
                     @if (answer.isDeleted) {
                       <div class="deleted-notice">
-                        <em>{{ 'community.thread.deletedByAuthor' | t }}</em>
+                        <em>{{ 'community.thread.deletedContent' | t }}</em>
                       </div>
                     } @else if (editingAnswerId() === answer.id) {
                       <div class="inline-edit-form">

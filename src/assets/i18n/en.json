@@ -17994,6 +17994,7 @@
     "thread": {
       "back": "Back to community",
       "answersCount": "Answers ({{ count }})",
+      "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
       "answerPlaceholder": "Write your answer here...",
@@ -18092,7 +18093,8 @@
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
       },
-      "deletedByAuthor": "Deleted by author"
+      "deletedByAuthor": "Deleted by author",
+      "deletedContent": "Deleted content"
     },
     "votes": {
       "upvote": "Upvote",

@@ -17994,6 +17994,7 @@
     "thread": {
       "back": "Volver a la comunidad",
       "answersCount": "Respuestas ({{ count }})",
+      "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
@@ -18092,7 +18093,8 @@
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
       },
-      "deletedByAuthor": "Eliminado por su autor"
+      "deletedByAuthor": "Eliminado por su autor",
+      "deletedContent": "Contenido eliminado"
     },
     "votes": {
       "upvote": "Votar a favor",
