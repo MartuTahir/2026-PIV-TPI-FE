@@ -7854,6 +7854,14 @@
         "generic": "La solicitud falló.",
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
+      "help": {
+        "institutionalProfile": {
+          "title": "Perfil de calibración institucional",
+          "step1": "Es el golden set y la rúbrica con los que se calibran los modelos de la plataforma antes de usarlos como evaluador.",
+          "step2": "El golden set son casos con puntajes humanos de referencia; la rúbrica define qué se puntúa y cuánto pesa cada dimensión.",
+          "step3": "Cada línea muestra la versión en uso y cuándo se configuró; una versión publicada no cambia, editarla crea otra."
+        }
+      },
       "profile": {
         "loading": "Cargando el perfil de calibración…",
         "title": "Perfil de calibración institucional",

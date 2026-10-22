@@ -7854,6 +7854,14 @@
         "generic": "The request failed.",
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
+      "help": {
+        "institutionalProfile": {
+          "title": "Institutional calibration profile",
+          "step1": "It is the golden set and the rubric that the platform models are calibrated with before they are used as evaluator.",
+          "step2": "The golden set is a collection of cases with human reference scores; the rubric defines what is scored and how much each dimension weighs.",
+          "step3": "Each line shows the version in use and when it was configured; a published version does not change, editing it creates another."
+        }
+      },
       "profile": {
         "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
