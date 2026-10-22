@@ -1,0 +1,274 @@
+import { TestBed } from '@angular/core/testing';
+import { Mock, vi } from 'vitest';
+
+import { LoggerService } from '../../../logger/logger.service';
+import type { PetVariant } from './help-mascot.catalog';
+import {
+  HELP_MASCOT_CLOCK,
+  HELP_MASCOT_RENDERER_FACTORY,
+  HelpMascotStage,
+  RendererFactory,
+  StageRequest,
+} from './help-mascot-stage.service';
+import type { ClipRole } from './help-mascot.pose';
+import type { MascotRenderer } from './help-mascot.renderer';
+
+interface FakeRenderer {
+  readonly renderer: MascotRenderer;
+  readonly setPet: Mock<MascotRenderer['setPet']>;
+  readonly draw: Mock<MascotRenderer['draw']>;
+  readonly clear: Mock<MascotRenderer['clear']>;
+}
+
+/** A renderer that records what it is asked to do, so the stage logic runs without WebGL. */
+function fakeRenderer(
+  roles: ReadonlySet<ClipRole> | null = new Set<ClipRole>(['idle']),
+): FakeRenderer {
+  const setPet = vi.fn<MascotRenderer['setPet']>(() => Promise.resolve(roles));
+  const draw = vi.fn<MascotRenderer['draw']>();
+  const clear = vi.fn<MascotRenderer['clear']>();
+  const renderer: MascotRenderer = {
+    setPet,
+    unitsPerPixel: (height: number): number => 1.6 / height,
+    draw,
+    clear,
+    dispose: vi.fn<MascotRenderer['dispose']>(),
+  };
+  return { renderer, setPet, draw, clear };
+}
+
+const AREA = { left: 100, top: 100, width: 112, height: 160 };
+const ORIGIN = { left: 40, top: 160, width: 24, height: 24 } as DOMRect;
+
+function request(kind: string, variant?: PetVariant): StageRequest {
+  return { kind, variant, area: () => AREA, origin: () => ORIGIN };
+}
+
+function stageCanvas(): HTMLCanvasElement | null {
+  return document.querySelector<HTMLCanvasElement>('canvas[aria-hidden="true"]');
+}
+
+describe('HelpMascotStage', () => {
+  let clock = 10;
+  let factory: Mock<RendererFactory>;
+  let fake: FakeRenderer;
+
+  function configure(renderer: FakeRenderer | 'fails'): void {
+    clock = 10;
+    if (renderer === 'fails') {
+      factory = vi.fn<RendererFactory>(() => Promise.reject(new Error('no WebGL')));
+    } else {
+      fake = renderer;
+      factory = vi.fn<RendererFactory>(() => Promise.resolve(renderer.renderer));
+    }
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HELP_MASCOT_CLOCK, useValue: (): number => clock },
+        { provide: HELP_MASCOT_RENDERER_FACTORY, useValue: factory },
+      ],
+    });
+  }
+
+  function lastDraw(): Parameters<MascotRenderer['draw']> {
+    const calls = fake.draw.mock.calls;
+    return calls[calls.length - 1];
+  }
+
+  beforeEach(() => {
+    // The frame loop is driven by hand with `advance`, never by real animation frames.
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    stageCanvas()?.remove();
+  });
+
+  it('is dormant: nothing is created until a mascot is shown', () => {
+    configure(fakeRenderer());
+
+    const stage = TestBed.inject(HelpMascotStage);
+
+    expect(stage.active).toBe(false);
+    expect(factory).not.toHaveBeenCalled();
+    expect(stageCanvas()).toBeNull();
+  });
+
+  it('shows nothing for a pet outside the 20-pet catalog, and does not fail', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('dog'));
+
+    expect(stage.active).toBe(false);
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('shows the procedural owl and passes variant B for chicken and robot', async () => {
+    configure(fakeRenderer(new Set<ClipRole>()));
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('owl'));
+    expect(fake.setPet.mock.calls[0][0]).toBe('owl');
+    expect(fake.setPet.mock.calls[0][1].url).toBeNull();
+
+    await stage.show(request('chicken', 'B'));
+    expect(fake.setPet.mock.calls[1][1].url).toBe(
+      'assets/harbor/cosmetics/mixed/chicken_plushie_B.gltf',
+    );
+    expect(fake.setPet.mock.calls[1][1].variant).toBe('B');
+  });
+
+  it('shows the mascot: starts the renderer once, loads the model and draws', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('fox'));
+    clock = 10.2;
+    stage.advance(clock);
+
+    expect(stage.active).toBe(true);
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(fake.setPet.mock.calls[0][0]).toBe('fox');
+    expect(fake.setPet.mock.calls[0][1].type).toBe('ground');
+    expect(lastDraw()[0].visible).toBe(true);
+    expect(stageCanvas()!.hidden).toBe(false);
+  });
+
+  it('reuses the renderer for the next mascot', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('fox'));
+    await stage.show(request('zombie'));
+
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(fake.setPet).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes the greeting and the reactions to the renderer as clip requests', async () => {
+    configure(fakeRenderer(new Set<ClipRole>(['idle', 'greet', 'hop', 'cheer'])));
+    const stage = TestBed.inject(HelpMascotStage);
+    await stage.show(request('fox'));
+    clock = 10.1;
+    stage.advance(clock);
+    const greeting = lastDraw()[1];
+
+    stage.hop();
+    clock = 10.2;
+    stage.advance(clock);
+    const hop = lastDraw()[1];
+
+    stage.cheer();
+    clock = 10.3;
+    stage.advance(clock);
+    const cheer = lastDraw()[1];
+
+    expect(greeting).toEqual([{ role: 'greet', cap: 1.8 }]);
+    expect(hop).toEqual([{ role: 'hop', cap: 0.9 }]);
+    expect(cheer).toEqual([{ role: 'cheer', cap: 1.5 }]);
+  });
+
+  it('flies back to the button and leaves the stage empty', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    await stage.show(request('fox'));
+    clock = 11;
+    stage.advance(clock);
+
+    await stage.hide();
+    clock = 11.1;
+    stage.advance(clock);
+    expect(stage.active).toBe(true);
+    clock = 11.5;
+    stage.advance(clock);
+
+    expect(stage.active).toBe(false);
+    expect(fake.clear).toHaveBeenCalled();
+    expect(stageCanvas()!.hidden).toBe(true);
+  });
+
+  it('clears the canvas, without failing, while the spot it stands on is not on screen', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    let onScreen = true;
+    await stage.show({
+      kind: 'fox',
+      area: () => (onScreen ? AREA : null),
+      origin: () => ORIGIN,
+    });
+    onScreen = false;
+    clock = 10.5;
+
+    stage.advance(clock);
+
+    expect(fake.clear).toHaveBeenCalled();
+  });
+
+  it('keeps flying back to the button after the pop it stood beside is gone', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    let onScreen = true;
+    await stage.show({ kind: 'fox', area: () => (onScreen ? AREA : null), origin: () => ORIGIN });
+    clock = 11;
+    stage.advance(clock);
+    await stage.hide();
+    onScreen = false; // the pop finished fading out
+    fake.draw.mockClear();
+    clock = 11.1;
+    stage.advance(clock);
+
+    expect(fake.draw).toHaveBeenCalledTimes(1);
+    expect(lastDraw()[2]).toEqual(AREA);
+  });
+
+  it('shows no mascot when the renderer cannot start (no WebGL) and says so in the log', async () => {
+    configure('fails');
+    const warn = vi
+      .spyOn(TestBed.inject(LoggerService), 'warn')
+      .mockImplementation(() => undefined);
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('fox'));
+
+    expect(stage.active).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no mascot when the model cannot be loaded (the assets are not there yet)', async () => {
+    configure(fakeRenderer(null));
+    const stage = TestBed.inject(HelpMascotStage);
+
+    await stage.show(request('fox'));
+
+    expect(stage.active).toBe(false);
+  });
+
+  it('a newer request wins over an older one whose model was still loading', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const roles = new Set<ClipRole>(['idle']);
+    fake.setPet.mockImplementation(async (kind: string) => {
+      if (kind === 'fox') await gate;
+      return roles;
+    });
+
+    const slow = stage.show(request('fox'));
+    await new Promise<void>(resolve => setTimeout(resolve, 0)); // the fox model is now loading
+    await stage.show(request('zombie'));
+    release();
+    await slow;
+
+    expect(fake.setPet.mock.calls.map(call => call[0])).toEqual(['fox', 'zombie']);
+    expect(stage.active).toBe(true);
+    // The fox arrived late: it must not have replaced the zombie or entered again.
+    clock = 10.1;
+    stage.advance(clock);
+    expect(fake.draw).toHaveBeenCalledTimes(1);
+  });
+});
