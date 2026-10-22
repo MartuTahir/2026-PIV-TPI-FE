@@ -163,6 +163,30 @@ describe('KpiDashboardPageComponent', () => {
     );
   });
 
+  it('explains the KPIs beside the page heading and the distribution beside its own', () => {
+    const triggers = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: KPIs de satisfacción',
+      'Ayuda: Distribución por estrellas',
+    ]);
+    expect(triggers.filter(button => button.closest('h1, h2, h3, [role="heading"]'))).toEqual([]);
+    expect(host().textContent).not.toContain('Métricas CSAT consolidadas y agregadas por curso.');
+  });
+
+  it('keeps only the help of the page while the distribution is hidden', () => {
+    kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
+    fixture.detectChanges();
+
+    expect(
+      Array.from(host().querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Ayuda: KPIs de satisfacción']);
+  });
+
   it('writes the star in the singular only for the first row of the distribution', () => {
     const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
       (term.textContent ?? '').trim(),
@@ -505,7 +529,12 @@ describe('KpiDashboardPageComponent', () => {
         );
 
         expect(text).toContain('Satisfaction KPIs');
-        expect(text).toContain('CSAT metrics, consolidated and aggregated by course.');
+        expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
+        expect(
+          Array.from(host().querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
+            button.getAttribute('aria-label'),
+          ),
+        ).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
         expect(text).toContain('Anonymity protected');
         expect(text).toContain('Results are shown aggregated by course');
         expect(labels.join('|')).toContain('From');

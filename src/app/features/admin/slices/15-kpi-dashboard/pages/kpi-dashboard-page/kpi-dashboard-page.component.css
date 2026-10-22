@@ -7,23 +7,11 @@
   gap: var(--page-gap);
 }
 
-.page-head {
+.title-row {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.head-titles {
-  display: grid;
+  align-items: center;
   gap: var(--space-1);
-}
-
-.page-subtitle {
-  margin: 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
+  min-width: 0;
 }
 
 /* The picker and the CSV of the course on screen: the "General" tab only. */

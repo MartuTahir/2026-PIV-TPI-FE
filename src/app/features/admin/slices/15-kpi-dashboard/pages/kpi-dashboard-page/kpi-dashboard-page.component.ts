@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -41,6 +42,7 @@ import {
 } from '../../ui/course-csv-button/course-csv-button.component';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
+import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
@@ -72,6 +74,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     KpiStatCardComponent,
     TPipe,
   ],
@@ -87,6 +90,9 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help beside the page heading and the distribution (HC-07). */
+  protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
