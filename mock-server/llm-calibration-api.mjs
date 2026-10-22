@@ -227,9 +227,126 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // ---- Rubrics ---------------------------------------------------------------------------
   const rubricBody = rubric => structuredClone(rubric);
 
+  // ---- Institutional rubric templates (ADMIN, `/admin/rubric-templates`) -------------------
+  // Shared by every course. Like the real service: create and save need the name and the five
+  // dimensions (422), saving needs If-Match with the current revision (409), only a draft is
+  // saved or published (409) and only a published one starts the next version (409). No DELETE.
+  const templates = [TEMPLATE];
+  const findTemplate = id => templates.find(item => item.id === id);
+  const templateAdminRoute = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN') {
+      problem(res, 403, 'forbidden', 'Solo un administrador gestiona las plantillas.');
+      return;
+    }
+    handler(req, res);
+  };
+  const templateInputError = body => {
+    const keys = new Set((body?.dimensions ?? []).map(dimension => dimension.key));
+    return !body?.name?.trim() || keys.size !== DIMENSIONS.length
+      ? 'La plantilla debe incluir nombre y las cinco dimensiones'
+      : null;
+  };
+
+  app.get(
+    '/api/llm/admin/rubric-templates',
+    templateAdminRoute((req, res) => send(res, 200, { items: templates.map(rubricBody) })),
+  );
+  app.get(
+    '/api/llm/admin/rubric-templates/:id',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      return template
+        ? send(res, 200, rubricBody(template))
+        : problem(res, 404, 'not_found', 'La plantilla no existe.');
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates',
+    templateAdminRoute((req, res) => {
+      const invalid = templateInputError(req.body);
+      if (invalid) return problem(res, 422, 'validation_error', invalid);
+      const template = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        version: 1,
+        name: req.body.name.trim(),
+        state: 'DRAFT',
+        revision: 1,
+        dimensions: structuredClone(req.body.dimensions),
+      };
+      templates.push(template);
+      res.location(`/api/llm/admin/rubric-templates/${template.id}`);
+      return send(res, 201, rubricBody(template));
+    }),
+  );
+  app.patch(
+    '/api/llm/admin/rubric-templates/:id',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (!template) return problem(res, 404, 'not_found', 'La plantilla no existe.');
+      const ifMatch = req.get('If-Match');
+      if (!ifMatch) return problem(res, 400, 'validation_error', 'Falta If-Match.');
+      const invalid = templateInputError(req.body);
+      if (invalid) return problem(res, 422, 'validation_error', invalid);
+      if (template.state !== 'DRAFT' || Number(ifMatch) !== template.revision)
+        return problem(res, 409, 'conflict', 'El borrador cambió; recargá antes de guardar');
+      Object.assign(template, {
+        name: req.body.name.trim(),
+        dimensions: structuredClone(req.body.dimensions),
+        revision: template.revision + 1,
+      });
+      return send(res, 200, rubricBody(template));
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates/:id/publish',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (!template) return problem(res, 404, 'not_found', 'La plantilla no existe.');
+      if (template.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'Sólo se publica un borrador');
+      const weights = template.dimensions.map(dimension => Number(dimension.weight ?? 0));
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      if (weights.some(weight => weight <= 0 || weight > 100) || Math.abs(total - 100) > 1e-9)
+        return problem(res, 422, 'validation_error', 'Rubric weights must total 100');
+      templates
+        .filter(item => item.family_id === template.family_id && item.state === 'PUBLISHED')
+        .forEach(item => (item.state = 'SUPERSEDED'));
+      template.state = 'PUBLISHED';
+      return send(res, 200);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates/:id/next-version',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (template?.state !== 'PUBLISHED')
+        return problem(res, 409, 'conflict', 'Sólo una plantilla publicada puede versionarse');
+      const next = {
+        ...rubricBody(template),
+        id: randomUUID(),
+        version:
+          Math.max(
+            ...templates.filter(item => item.family_id === template.family_id).map(i => i.version),
+          ) + 1,
+        state: 'DRAFT',
+        revision: 1,
+      };
+      templates.push(next);
+      res.location(`/api/llm/admin/rubric-templates/${next.id}`);
+      return send(res, 201, rubricBody(next));
+    }),
+  );
+
   app.get(
     '/api/llm/rubric-templates',
-    route((req, res) => send(res, 200, { items: [rubricBody(TEMPLATE)] })),
+    route((req, res) =>
+      send(res, 200, {
+        items: templates.filter(item => item.state === 'PUBLISHED').map(rubricBody),
+      }),
+    ),
   );
   app.get(
     '/api/llm/courses/:courseId/rubrics',
@@ -248,7 +365,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/courses/:courseId/rubrics',
     route((req, res, state) => {
       const { template_version_id: templateId, name } = req.body ?? {};
-      if (templateId !== TEMPLATE.id || !name?.trim())
+      const template = published(templates, templateId);
+      if (!template || !name?.trim())
         return problem(res, 400, 'validation_error', 'Elegí una plantilla y un nombre.');
       const rubric = {
         id: randomUUID(),
@@ -257,8 +375,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         name: name.trim(),
         state: 'DRAFT',
         revision: 1,
-        template_origin_version_id: TEMPLATE.id,
-        dimensions: templateDimensions(),
+        template_origin_version_id: template.id,
+        dimensions: structuredClone(template.dimensions),
       };
       state.rubrics.push(rubric);
       res.location(`/api/llm/courses/${req.params.courseId}/rubrics/${rubric.id}`);
@@ -1139,6 +1257,17 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // ---- Administrative governance (ADMIN only) -----------------------------------------------
 
   const policies = new Map();
+  // The calibration audit trail, with the codes llm-service records (resource_type CALIBRATION).
+  const auditLog = [];
+  const recordAudit = event =>
+    auditLog.push({
+      event_id: randomUUID(),
+      calibration_run_id: null,
+      reason_code: null,
+      request_id: randomUUID(),
+      occurred_at: now(),
+      ...event,
+    });
   const adminRoute = handler => (req, res) => {
     const user = requireSession(req, res);
     if (!user) return;
@@ -1164,42 +1293,9 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/audit-events',
     adminRoute((req, res) => {
       if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
-      const events = [...courses.values()].flatMap(state =>
-        state.runs.map(run => ({
-          event_id: `${run.id}-started`,
-          course_id: state.id,
-          calibration_run_id: run.id,
-          actor_role: 'PROFESSOR',
-          action: 'calibration.run_started',
-          reason_code: 'MANUAL',
-          request_id: randomUUID(),
-          occurred_at: run.createdAt,
-        })),
-      );
       const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
-      const filtered = action ? events.filter(item => item.action === action) : events;
-      return send(res, 200, pageOf(filtered.reverse(), paging(req)));
-    }),
-  );
-  app.get(
-    '/api/llm/admin/calibration-drafts',
-    adminRoute((req, res) => {
-      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
-      const drafts = [...courses.values()].flatMap(state =>
-        [...state.challenges.entries()]
-          .filter(([, entry]) => entry.overlay)
-          .map(([challengeId, entry]) => ({
-            draft_id: entry.overlay.id,
-            course_id: state.id,
-            challenge_id: challengeId,
-            target_type: 'CHALLENGE',
-            revision: entry.overlay.revision ?? 1,
-            state: entry.overlay.state ?? 'DRAFT',
-            created_at: now(),
-            updated_at: now(),
-          })),
-      );
-      return send(res, 200, pageOf(drafts, paging(req)));
+      const filtered = action ? auditLog.filter(item => item.action === action) : auditLog;
+      return send(res, 200, pageOf([...filtered].reverse(), paging(req)));
     }),
   );
   app.get(
@@ -1240,6 +1336,301 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       policies.set(courseId, policy);
       remember(req, 200, policy);
       return send(res, 200, policy);
+    }),
+  );
+
+  // ---- Calibration drafts, limits, verification and reactivation ---------------------------
+  // Like llm-service: draft writes need Idempotency-Key and X-Request-Id; `baseline` is text that
+  // holds a JSON object; a stale revision answers 409; a draft starts one run and is consumed. A
+  // manual verification needs an active calibration and only one can be open per course; it moves
+  // QUEUED -> RUNNING -> PASSED with the clock. Reactivation takes a PASSED run that is not active.
+  const LIMITS = {
+    policy_id: '20000000-0000-4000-8000-0000000000aa',
+    effective_from: '2026-01-01T00:00:00Z',
+    effective_to: null,
+    max_skill_count: 5,
+    max_skill_bytes: 64 * 1024,
+    max_context_tokens: 32_000,
+    max_requests_per_window: 10,
+    window_seconds: 3600,
+  };
+  let limits = { ...LIMITS };
+  const draftsOf = state => (state.drafts ??= new Map());
+  const verificationsOf = state => (state.verifications ??= new Map());
+  const mutationHeaders = req =>
+    req.get('Idempotency-Key') && req.get('X-Request-Id')
+      ? null
+      : 'Faltan Idempotency-Key o X-Request-Id.';
+  const baselineOk = baseline => {
+    try {
+      const value = JSON.parse(baseline);
+      return (
+        typeof baseline === 'string' && value && typeof value === 'object' && !Array.isArray(value)
+      );
+    } catch {
+      return false;
+    }
+  };
+  const draftView = draft => ({
+    draft_id: draft.id,
+    course_id: draft.courseId,
+    challenge_id: null,
+    target_type: 'COURSE',
+    revision: draft.revision,
+    state: draft.state,
+    baseline: draft.baseline,
+    created_at: draft.createdAt,
+    updated_at: draft.updatedAt,
+  });
+  const verificationView = verification => {
+    const elapsed = Date.now() - verification.startedAt;
+    const state = elapsed < QUEUED_MS ? 'QUEUED' : elapsed < RUN_MS ? 'RUNNING' : 'PASSED';
+    return {
+      verification_id: verification.id,
+      course_cohort_id: verification.courseId,
+      activation_id: verification.activationId,
+      origin: 'MANUAL',
+      reason: verification.reason,
+      state,
+      requested_at: verification.requestedAt,
+      started_at: state === 'QUEUED' ? null : verification.requestedAt,
+      finished_at: state === 'PASSED' ? now() : null,
+      last_error_code: null,
+      calibration_validity: state === 'PASSED' ? 'VALID' : 'VERIFICATION_PENDING',
+      evaluator_availability: 'AVAILABLE',
+      safe_reason_code: null,
+    };
+  };
+  const reasonError = reason =>
+    typeof reason === 'string' && reason.trim() && reason.trim().length <= 500
+      ? null
+      : 'El motivo es obligatorio y no puede exceder 500 caracteres';
+
+  app.post(
+    '/api/llm/courses/:courseId/calibration-drafts',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const missing = mutationHeaders(req);
+      if (missing) return problem(res, 400, 'validation_error', missing);
+      if (!baselineOk(req.body?.baseline))
+        return problem(
+          res,
+          400,
+          'validation_error',
+          'Calibration draft baseline must be a JSON object',
+        );
+      const draft = {
+        id: randomUUID(),
+        courseId: state.id,
+        revision: 0,
+        state: 'DRAFT',
+        baseline: req.body.baseline,
+        selection: req.body.selection ?? {},
+        skills: [],
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      draftsOf(state).set(draft.id, draft);
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_CREATED' });
+      remember(req, 201, draftView(draft));
+      return send(res, 201, draftView(draft));
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibration-drafts/:draftId',
+    route((req, res, state) => {
+      const draft = draftsOf(state).get(req.params.draftId);
+      return draft
+        ? send(res, 200, draftView(draft))
+        : problem(res, 404, 'not_found', 'El borrador no existe.');
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibration-drafts/:draftId/resources',
+    route((req, res, state) => {
+      const draft = draftsOf(state).get(req.params.draftId);
+      return draft
+        ? send(res, 200, { ...draft.selection, skill_version_ids: draft.skills })
+        : problem(res, 404, 'not_found', 'El borrador no existe.');
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/calibration-drafts/:draftId/resources',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const missing = mutationHeaders(req);
+      if (missing) return problem(res, 400, 'validation_error', missing);
+      const draft = draftsOf(state).get(req.params.draftId);
+      if (!draft) return problem(res, 404, 'not_found', 'El borrador no existe.');
+      if (draft.state !== 'DRAFT' || req.body?.revision !== draft.revision)
+        return problem(res, 409, 'conflict', 'El borrador cambió; recargalo.');
+      Object.assign(draft, {
+        selection: req.body.selection ?? {},
+        revision: draft.revision + 1,
+        updatedAt: now(),
+      });
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_UPDATED' });
+      remember(req, 200, draftView(draft));
+      return send(res, 200, draftView(draft));
+    }),
+  );
+  // The mock does not parse multipart: it trusts the revision and only counts the skills.
+  app.post(
+    '/api/llm/courses/:courseId/calibration-drafts/:draftId/skills',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const missing = mutationHeaders(req);
+      if (missing) return problem(res, 400, 'validation_error', missing);
+      const draft = draftsOf(state).get(req.params.draftId);
+      if (!draft) return problem(res, 404, 'not_found', 'El borrador no existe.');
+      if (draft.skills.length >= limits.max_skill_count)
+        return problem(res, 413, 'SKILL_LIMIT_EXCEEDED', 'Se alcanzó el máximo de skills.');
+      const skill = randomUUID();
+      draft.skills.push(skill);
+      draft.revision += 1;
+      const body = { skill_version_id: skill, revision: draft.revision };
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_SKILL_UPLOADED' });
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibration-drafts/:draftId/runs',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const missing = mutationHeaders(req);
+      if (missing) return problem(res, 400, 'validation_error', missing);
+      const draft = draftsOf(state).get(req.params.draftId);
+      if (!draft) return problem(res, 404, 'not_found', 'El borrador no existe.');
+      if (draft.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'El borrador ya inició una corrida.');
+      const { rubric_version_id: rubricId, golden_set_version_id: goldenSetId } = draft.selection;
+      if (!published(state.rubrics, rubricId) || !published(state.goldenSets, goldenSetId))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_VERSIONS_NOT_PUBLISHED',
+          'Las versiones publicadas no pertenecen al curso',
+        );
+      if (scenario === 'no-model')
+        return problem(
+          res,
+          409,
+          'CALIBRATION_MODEL_NOT_SELECTED',
+          'El administrador debe seleccionar un modelo candidato para calibrar',
+        );
+      draft.state = 'CONSUMED';
+      const run = newRun(state, {
+        rubricId,
+        goldenSetId,
+        seed: 0,
+        outOfTolerance: scenario === 'fail',
+      });
+      const view = runView(run);
+      recordAudit({
+        course_id: state.id,
+        calibration_run_id: run.id,
+        actor_role: 'TEACHER',
+        action: 'DRAFT_CONSUMED',
+        reason_code: 'RUN_QUEUED',
+      });
+      remember(req, 202, view);
+      return send(res, 202, view);
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibration-limits',
+    route((req, res) => send(res, 200, limits)),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibration-verifications',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const invalid = reasonError(req.body?.reason);
+      if (invalid) return problem(res, 400, 'MANUAL_VERIFICATION_REASON_REQUIRED', invalid);
+      if (!state.active)
+        return problem(res, 409, 'CALIBRATION_ACTIVATION_NOT_ACTIVE', 'No hay calibración activa.');
+      const open = [...verificationsOf(state).values()].some(
+        item => verificationView(item).state !== 'PASSED',
+      );
+      if (open)
+        return problem(res, 409, 'VERIFICATION_ALREADY_OPEN', 'Ya hay una verificación abierta.');
+      const verification = {
+        id: randomUUID(),
+        courseId: state.id,
+        activationId: state.active.calibration_run_id,
+        reason: req.body.reason.trim(),
+        requestedAt: now(),
+        startedAt: Date.now(),
+      };
+      verificationsOf(state).set(verification.id, verification);
+      const view = verificationView(verification);
+      remember(req, 202, view);
+      return send(res, 202, view);
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibration-verifications/:verificationId',
+    route((req, res, state) => {
+      const verification = verificationsOf(state).get(req.params.verificationId);
+      return verification
+        ? send(res, 200, verificationView(verification))
+        : problem(res, 404, 'VERIFICATION_NOT_FOUND', 'La verificación no existe.');
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibrations/:runId/reactivate',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const invalid = reasonError(req.body?.reason);
+      if (invalid) return problem(res, 400, 'MANUAL_VERIFICATION_REASON_REQUIRED', invalid);
+      const run = findRun(state, req.params.runId);
+      if (!run || runView(run).state !== 'PASSED')
+        return problem(
+          res,
+          409,
+          'HISTORICAL_CALIBRATION_NOT_REACTIVATABLE',
+          'La calibración no se puede reactivar.',
+        );
+      state.active = { course_id: state.id, calibration_run_id: run.id, activated_at: now() };
+      remember(req, 200, state.active);
+      return send(res, 200, state.active);
+    }),
+  );
+  app.put(
+    '/api/llm/admin/calibration-limits',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const next = req.body?.limits ?? {};
+      const fields = [
+        'max_skill_count',
+        'max_skill_bytes',
+        'max_context_tokens',
+        'max_requests_per_window',
+        'window_seconds',
+      ];
+      if (
+        fields.some(key => !Number.isInteger(next[key]) || next[key] < 0) ||
+        next.window_seconds < 1
+      )
+        return problem(res, 400, 'validation_error', 'Límites inválidos.');
+      limits = {
+        policy_id: randomUUID(),
+        effective_from: req.body.effective_from ?? now(),
+        effective_to: null,
+        ...Object.fromEntries(fields.map(key => [key, next[key]])),
+      };
+      recordAudit({
+        course_id: null,
+        actor_role: 'ADMIN',
+        action: 'LIMIT_POLICY_VERSION_CREATED',
+        reason_code: req.query.reason.trim(),
+      });
+      return send(res, 200, limits);
     }),
   );
 

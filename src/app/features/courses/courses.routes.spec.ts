@@ -5,6 +5,8 @@ import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -34,7 +36,7 @@ function routeAt(path: string): Route {
 
 describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard]);
+    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',
@@ -219,14 +221,69 @@ describe('COURSES_ROUTES', () => {
     );
   });
 
-  it('lazy loads the settings page for the settings section', async () => {
+  it('lazy loads the settings page at the root of the settings subtree', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const settings = children.find(child => child.path === 'settings');
-    if (!settings?.loadComponent) {
-      throw new Error('settings is not lazy loaded');
+    const index = settings?.children?.find(child => child.path === '');
+    if (!index?.loadComponent) {
+      throw new Error('the settings index is not lazy loaded');
     }
 
-    expect((await settings.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
+    expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
+  });
+
+  it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const index = settings?.children?.find(child => child.path === '');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+
+    expect(index?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(settings?.canDeactivate).toBeUndefined();
+    expect(calibration?.canDeactivate).toBeUndefined();
+  });
+
+  it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+
+    expect(settings?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(
+      (calibration?.children ?? []).map(child => child.path).filter(path => path !== ''),
+    ).toEqual([
+      'history',
+      'assignments',
+      'skills',
+      'presets',
+      'rubric-packs',
+      'shadow-runs',
+      'new',
+      'runs/:runId',
+      'rubrics/:versionId',
+      'golden-sets/:versionId',
+    ]);
+  });
+
+  // Screens whose last crumb is a name only the page has loaded (a section of the course): the page
+  // adds it with `bindPageCrumbs`.
+  const CRUMB_ADDED_BY_THE_PAGE = ['general/sections/:sectionId/settings', 'sections/:sectionId'];
+
+  /** Screens of the course, with whether the route or one above it gives them a breadcrumb title. */
+  function screens(routes: readonly Route[], inherited = false, prefix = ''): [string, boolean][] {
+    return routes.flatMap(route => {
+      const path = [prefix, route.path].filter(Boolean).join('/');
+      const titled = inherited || route.title !== undefined;
+      const own: [string, boolean][] =
+        route.loadComponent || route.component ? [[path, titled]] : [];
+      return [...own, ...screens(route.children ?? [], titled, path)];
+    });
+  }
+
+  it('gives every screen of the course a breadcrumb title, its own or inherited', () => {
+    const untitled = screens(routeAt(':cohortId').children ?? [])
+      .filter(([path, titled]) => !titled && !CRUMB_ADDED_BY_THE_PAGE.includes(path))
+      .map(([path]) => path);
+
+    expect(untitled).toEqual([]);
   });
 
   it('lazy loads the access denied page', async () => {

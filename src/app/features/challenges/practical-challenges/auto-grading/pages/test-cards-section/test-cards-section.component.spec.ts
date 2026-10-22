@@ -15,7 +15,6 @@ const PROFILES: GradingProfilesWire = {
     {
       id: 'java21-junit',
       display_name: 'Java 21 + JUnit 5',
-      image: 'ghcr.io/example/java21-runner@sha256:1234',
       desktop_toolchain_image: null,
       card_types: [
         { id: 'methods', label: 'Métodos específicos', selectors: [] },
@@ -45,7 +44,7 @@ describe('TestCardsSectionComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(spanishSubset('autoGrading')),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading')),
       ],
     });
     store = TestBed.inject(AutoGradingStore);
@@ -74,13 +73,69 @@ describe('TestCardsSectionComponent', () => {
       title => title.textContent?.trim() ?? '',
     );
 
-  it('disables "Agregar prueba" with its reason while no profile is selected', () => {
+  it('disables "Agregar prueba" as a primary button with its reason while no profile is selected', () => {
     fixture.detectChanges();
 
-    expect(host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button')?.disabled).toBe(
-      true,
-    );
+    const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
+    expect(addBtn?.disabled).toBe(true);
+    const genericBtn = host.querySelector('[data-testid="add-card"]');
+    expect(
+      genericBtn?.getAttribute('variant') ?? genericBtn?.getAttribute('ng-reflect-variant'),
+    ).toBe('primary');
     expect(host.textContent).toContain('Elegí un perfil de ejecución para agregar pruebas.');
+  });
+
+  it('renders a direct primary button with a single card type and adds the card without a dropdown', async () => {
+    store.loadProfiles();
+    store.profilesStatus();
+    TestBed.tick();
+    http
+      .expectOne(request => request.url.endsWith('/grading/profiles'))
+      .flush({
+        profiles: [
+          {
+            id: 'single-type-profile',
+            display_name: 'Single Profile',
+            desktop_toolchain_image: null,
+            card_types: [{ id: 'methods', label: 'Métodos específicos', selectors: [] }],
+            limits: {
+              default_timeout_sec: 60,
+              max_timeout_sec: 60,
+              timeout_options_sec: [60],
+              default_memory_mb: 512,
+              max_memory_mb: 512,
+              memory_options_mb: [512],
+            },
+          },
+        ],
+      });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+    const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
+    expect(addBtn).not.toBeNull();
+    expect(addBtn?.disabled).toBe(false);
+
+    addBtn?.click();
+    fixture.detectChanges();
+
+    expect(store.cards().length).toBe(1);
+    expect(store.cards()[0].typeId).toBe('methods');
+  });
+
+  it('marks all touched when validating from totals', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Prueba 1');
+    store.updateCard(store.cards()[0].uid, { points: 100 });
+    fixture.detectChanges();
+
+    expect(store.allTouched()).toBe(false);
+    host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+    fixture.detectChanges();
+
+    expect(store.allTouched()).toBe(true);
   });
 
   it('labels each section instance with its own title id', () => {
@@ -188,6 +243,123 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).toContain(
       'La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.',
     );
+  });
+
+  it('shows the unsupported warning and locks editing when the suites cannot be cards', async () => {
+    await loadProfiles();
+
+    store.applyGradingYaml(
+      [
+        'schemaVersion: 1',
+        'profile: java21-junit',
+        'suites:',
+        '  - scoring: proportional',
+        '    select:',
+        '      classes:',
+        '        - a.B',
+        '        - a.C',
+        '',
+      ].join('\n'),
+    );
+    fixture.detectChanges();
+
+    const callout = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout?.textContent).toContain(
+      'Este grading.yml tiene pruebas que el formulario no puede editar',
+    );
+    expect(callout?.textContent).toContain(
+      'Editalo desde el archivo tests/grading.yml; el formulario no lo va a sobrescribir.',
+    );
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button')?.disabled).toBe(
+      true,
+    );
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(host.querySelector('app-test-totals')).toBeNull();
+    expect(host.textContent).not.toContain('Todavía no hay pruebas');
+  });
+
+  describe('Sandbox validation (HU-8.3-T9)', () => {
+    const SANDBOX_422 = {
+      code: 'SANDBOX_INVALID_GRADING_CONFIG',
+      detail: 'server detail that must never be shown',
+      params: { errorCount: 5 },
+      errors: [
+        { field: 'schemaVersion', code: 'VALIDATION_INVALID_VALUE', params: { rule: 'REQUIRED' } },
+        {
+          field: 'suites[1].select.classes',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'OVERLAP', otherSuiteIndex: 0 },
+        },
+        {
+          field: 'suites',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'POINTS_SUM', expected: 100, actual: 90 },
+        },
+      ],
+    };
+
+    async function validateWith422(): Promise<void> {
+      await loadProfiles();
+      store.addCard('class', 'Uno');
+      store.addCard('class', 'Dos');
+      // Both select the same class, so the overlap has no local error hiding it.
+      for (const card of store.cards()) {
+        store.updateCard(card.uid, { className: 'ar.edu.utn.SharedTest', points: 50 });
+      }
+      store.resetValidation('yaml-1');
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+      http
+        .expectOne(request => request.url.endsWith('/grading/config/validate'))
+        .flush(SANDBOX_422, { status: 422, statusText: 'Unprocessable Entity' });
+      fixture.detectChanges();
+    }
+
+    const cards = (): HTMLElement[] => Array.from(host.querySelectorAll('app-test-card'));
+
+    it('shows the overlap on the right card and filters redundant POINTS_SUM under totals-server-errors', async () => {
+      await validateWith422();
+
+      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent?.trim()).toBe(
+        '',
+      );
+      expect(cards()[0].textContent).not.toContain('Se solapa');
+      expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
+      expect(host.querySelector('[data-testid="totals-overlaps"]')?.textContent).toContain(
+        'Solapamientos: 1',
+      );
+    });
+
+    it('lists the general errors above the tests and says how many more there are', async () => {
+      await validateWith422();
+
+      const general = host.querySelector('[data-testid="general-server-errors"]');
+      expect(general?.textContent).toContain('schemaVersion');
+      expect(general?.textContent).toContain('Este campo es obligatorio.');
+      expect(general?.textContent).toContain('Hay 2 errores más que el Sandbox no detalló.');
+      expect(host.textContent).not.toContain('server detail');
+    });
+
+    it('clears the overlap of a card when its class is edited', async () => {
+      await validateWith422();
+      const classInput = cards()[1].querySelector<HTMLInputElement>(
+        'app-class-methods-selector generic-input input',
+      );
+      if (!classInput) {
+        throw new Error('class input not rendered');
+      }
+
+      classInput.value = 'ar.edu.utn.OtherTest';
+      classInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(cards()[1].textContent).not.toContain('Se solapa');
+      expect(store.cards()[1].className).toBe('ar.edu.utn.OtherTest');
+      expect(host.querySelector('[data-testid="general-server-errors"]')?.textContent).toContain(
+        'schemaVersion',
+      );
+    });
   });
 });
 

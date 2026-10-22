@@ -13,6 +13,7 @@ import {
 } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { CourseWallet } from '../../data-access/market-header-data.service';
 import { GoalDetailStudentPageComponent } from './goal-detail-student-page.component';
 
 const baseGoal: GoalStudentView = {
@@ -55,6 +56,7 @@ describe('GoalDetailStudentPageComponent', () => {
   const hasValue = signal(true);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const wallet = signal<CourseWallet | null | undefined>(undefined);
   let contributions: Subject<GoalContributionResponse>[] = [];
   const contribute = vi.fn(() => {
     const response = new Subject<GoalContributionResponse>();
@@ -74,6 +76,7 @@ describe('GoalDetailStudentPageComponent', () => {
     loading.set(false);
     hasValue.set(true);
     error.set(undefined);
+    wallet.set(undefined);
     reload.mockClear();
     contribute.mockClear();
     contributions = [];
@@ -83,7 +86,7 @@ describe('GoalDetailStudentPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        provideMarketHeaderTesting(signal(undefined), vi.fn()),
+        provideMarketHeaderTesting(wallet, vi.fn()),
         {
           provide: CourseGoalsStudentService,
           useValue: {
@@ -112,7 +115,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(native().querySelector('.page-title')?.textContent).toContain('Escudo para el parcial');
     expect(text()).toContain('Escudo dorado');
     expect(text()).toContain('3 cargas');
-    expect(text()).toContain('400 de 1000 monedas');
+    expect(text()).toContain('400 de 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
     expect(text()).toContain('quedan 2 horas');
@@ -143,12 +146,20 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('cada alumno aporta 50 monedas, una sola vez');
   });
 
-  it('shows the own contribution, in flight amount and allowance', () => {
+  it('shows the coins in flight in place of the confirmed ones, and the allowance', () => {
     const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
-    expect(stats).toHaveLength(3);
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toContain('En proceso');
+    expect(stats[0]).toContain('20 monedas');
+    expect(stats[1]).toContain('130 monedas');
+  });
+
+  it('shows the confirmed coins when nothing is in flight', () => {
+    show({ myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } });
+    const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toContain('Confirmado');
     expect(stats[0]).toContain('50 monedas');
-    expect(stats[1]).toContain('20 monedas');
-    expect(stats[2]).toContain('130 monedas');
   });
 
   it('shows the allowance even without a per-student cap', () => {
@@ -264,7 +275,7 @@ describe('GoalDetailStudentPageComponent', () => {
   it('explains a goal that is being charged', () => {
     show({ status: 'SETTLING', remainingSeconds: 0 });
     expect(text()).toContain('Estamos confirmando el cobro');
-    expect(native().querySelectorAll('generic-stat')).toHaveLength(2);
+    expect(native().querySelectorAll('generic-stat')).toHaveLength(1);
   });
 
   it('shows skeletons while loading', () => {
@@ -319,6 +330,38 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(native().querySelector('app-goal-contribution-form')).toBeNull();
     });
 
+    describe('available balance (Task-11814)', () => {
+      const wide = {
+        maxPerStudent: 150,
+        myContribution: { ...openGoal.myContribution, remainingAllowance: 150 },
+      };
+
+      it('passes the balance of the header to the form', () => {
+        wallet.set({ available: 94, reserved: 0 });
+        show(wide);
+        expect(text()).toContain('Podés aportar hasta 94 monedas.');
+        type('200');
+        expect(
+          native().querySelector<HTMLInputElement>('app-goal-contribution-form input')?.value,
+        ).toBe('94');
+      });
+
+      it('blocks the contribution when the header shows no coins', () => {
+        wallet.set({ available: 0, reserved: 20 });
+        show(wide);
+        expect(native().querySelector('app-goal-contribution-form input')).toBeNull();
+        expect(text()).toContain('No tenés monedas suficientes para aportar a esta meta.');
+      });
+
+      it('does not limit by balance while the header has not loaded it', () => {
+        show(wide);
+        expect(text()).toContain('Podés aportar hasta 150 monedas.');
+        wallet.set(null);
+        fixture.detectChanges();
+        expect(text()).toContain('Podés aportar hasta 150 monedas.');
+      });
+    });
+
     it('never accepts a contribution without the confirmation (CA1)', () => {
       show(openGoal);
       type('60');
@@ -355,15 +398,15 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(text()).toContain('Enviando tu aporte');
     });
 
-    it('disables the form while the contribution is in flight and shows the real amount', () => {
+    it('puts the status where the form was while the contribution is in flight', () => {
       show(openGoal);
       type('500');
       submit();
       confirm();
-      const button = native().querySelector<HTMLButtonElement>(
-        'app-goal-contribution-form generic-button button',
+      expect(native().querySelector('app-goal-contribution-form')?.hasAttribute('hidden')).toBe(
+        true,
       );
-      expect(button?.disabled).toBe(true);
+      expect(native().querySelector('app-goal-contribution-status')).not.toBeNull();
 
       contributions[0].next({
         contributionId: 1,
@@ -387,6 +430,29 @@ describe('GoalDetailStudentPageComponent', () => {
         },
       });
       expect(text()).toContain('Aportaste 90 monedas a la meta.');
+    });
+
+    it('moves the focus to the status, and back to the amount field once it is closed', async () => {
+      show(openGoal);
+      type('60');
+      submit();
+      confirm();
+      await fixture.whenStable();
+      expect(document.activeElement?.tagName.toLowerCase()).toBe('app-goal-contribution-status');
+
+      contributions[0].error(new HttpErrorResponse({ status: 400, error: {} }));
+      fixture.detectChanges();
+      const close = Array.from(
+        native().querySelectorAll<HTMLButtonElement>('app-goal-contribution-status button'),
+      ).at(-1);
+      close?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(native().querySelector('app-goal-contribution-form')).not.toBeNull();
+      expect(
+        native().querySelector<HTMLInputElement>('app-goal-contribution-form input')?.value,
+      ).toBe('60');
+      expect(document.activeElement?.closest('app-goal-contribution-form')).not.toBeNull();
     });
 
     it('explains a backend rejection', () => {
@@ -445,7 +511,6 @@ describe('GoalDetailStudentPageComponent', () => {
         confirm();
         expect(formButton()?.disabled).toBe(true);
 
-        formButton()?.click();
         fixture.componentInstance.askConfirmation(60);
         fixture.detectChanges();
         expect(dialog()).toBeNull();
@@ -479,7 +544,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('40');
     expect(bar?.getAttribute('aria-valuemin')).toBe('0');
     expect(bar?.getAttribute('aria-valuemax')).toBe('100');
-    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1.000 monedas (40%)');
     expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
   });
 
@@ -491,5 +556,53 @@ describe('GoalDetailStudentPageComponent', () => {
       const heading = section.querySelector('h3');
       expect(section.getAttribute('aria-labelledby')).toBe(heading?.id);
     }
+  });
+
+  describe('goal texts (Task-11815)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // Before `baseGoal` closes (2026-11-20).
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 15, 12, 0, 0)));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      [1, '1 carga'],
+      [3, '3 cargas'],
+    ])('words %i charge(s) in singular or plural', (charges, expected) => {
+      show({ rewardItem: { ...baseGoal.rewardItem!, configuration: { charges } } });
+      expect(native().querySelector('.reward-meta')?.textContent?.trim()).toBe(expected);
+    });
+
+    it.each([
+      [1, '1 aportante'],
+      [4, '4 aportantes'],
+    ])('words %i contributor(s) in singular or plural', (count, expected) => {
+      show({ contributorsCount: count });
+      const metas = Array.from(native().querySelectorAll('.progress-meta .meta')).map(m =>
+        m.textContent?.trim(),
+      );
+      expect(metas).toContain(expected);
+    });
+
+    it.each([
+      ['CANCELLED', 'Se canceló antes del cierre'],
+      ['FUNDED', 'Terminó antes del cierre'],
+    ] as const)(
+      'does not invent a closing date for a %s goal that ends early',
+      (status, expected) => {
+        show({ status, remainingSeconds: 0 });
+        expect(text()).toContain(expected);
+        expect(text()).not.toContain('Cerró el');
+      },
+    );
+
+    it('says the goal closed on its date once that date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 25, 12, 0, 0)));
+      show({ status: 'CANCELLED', remainingSeconds: 0 });
+      expect(text()).toContain('Cerró el');
+      expect(text()).not.toContain('antes del cierre');
+    });
   });
 });

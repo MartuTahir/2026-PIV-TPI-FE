@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { ArcadeTone, GenericStat } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import {
   RISK_LEVELS_BY_SEVERITY,
@@ -31,7 +32,7 @@ interface LevelCard {
  */
 @Component({
   selector: 'app-teacher-panel-risk-summary',
-  imports: [GenericStat],
+  imports: [GenericStat, TPipe],
   templateUrl: './risk-summary.component.html',
   styleUrl: './risk-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

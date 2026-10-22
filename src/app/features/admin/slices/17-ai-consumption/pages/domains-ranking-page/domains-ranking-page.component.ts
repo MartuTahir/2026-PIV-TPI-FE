@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericSearchField, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+import { GenericSearchField, GenericTitle, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -14,6 +14,7 @@ import {
   DomainConsumption,
   isAiDomain,
   normalizeConsumptionFilters,
+  withAllDomains,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
@@ -38,6 +39,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   standalone: true,
   imports: [
     GenericSearchField,
+    GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     TPipe,
@@ -52,10 +54,10 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       <header class="page-header">
         <div>
           <div class="title-row">
-            <h2 id="domains-page-title" class="page-title">
+            <generic-title id="domains-page-title" [level]="1">
               {{ 'admin.aiConsumption.domainsRanking.title' | t }}
-            </h2>
-            <app-help-hint [topic]="help.estimated" />
+            </generic-title>
+            <app-help-hint [topic]="help.estimatedAmounts" />
           </div>
           <p class="page-subtitle">
             {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
@@ -122,7 +124,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       <app-consumption-state
         [loading]="query.isLoading()"
         [problem]="problem()"
-        [empty]="items().length === 0"
+        [empty]="usedItems().length === 0"
         [emptyTitleKey]="'admin.aiConsumption.domainsRanking.emptyTitle'"
         [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
         (retry)="query.reload()"
@@ -159,97 +161,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       </app-consumption-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .domains-ranking-page {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .title-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1, 0.5rem);
-    }
-    .page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin: 0;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .page-subtitle {
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      margin: 0.25rem 0 0 0;
-    }
-    .toolbar-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding: 1rem;
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: var(--radius-control, 6px);
-    }
-    .date-filters {
-      display: flex;
-      align-items: flex-end;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .filter-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-    .filter-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #94a3b8);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .filter-input {
-      background: var(--tpi-surface-alt, #18191b);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: var(--radius-control, 4px);
-      color: var(--tpi-text, #f8fafc);
-      padding: 0.45rem 0.65rem;
-      font-size: 0.875rem;
-      font-family: inherit;
-      height: 2.375rem;
-      box-sizing: border-box;
-    }
-    .filter-input:focus-visible {
-      outline: 2px solid var(--tpi-primary, #60a5fa);
-      outline-offset: 1px;
-    }
-    .search-field {
-      flex: 1 1 14rem;
-      min-width: 12rem;
-      max-width: 24rem;
-    }
-    .view-toggle {
-      display: flex;
-      align-items: flex-end;
-      margin-inline-start: auto;
-    }
-    .chart-section {
-      margin-top: 2rem;
-      padding-top: 1.5rem;
-      border-top: 1px solid var(--tpi-border, #282f3d);
-    }
-  `,
+  styleUrl: './domains-ranking-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainsRankingPageComponent {
@@ -283,7 +195,13 @@ export class DomainsRankingPageComponent {
 
   readonly query = this.service.domainsResource(this.filters);
 
-  readonly items = computed(() => (this.query.hasValue() ? (this.query.value()?.items ?? []) : []));
+  /** Domains with calls, as the service sent them; drives the empty state. */
+  readonly usedItems = computed(() =>
+    this.query.hasValue() ? (this.query.value()?.items ?? []) : [],
+  );
+
+  /** Every domain of the closed list: the ones without usage come in zero, after the rest. */
+  readonly items = computed(() => withAllDomains(this.usedItems()));
 
   readonly filteredItems = computed<readonly DomainConsumption[]>(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -343,8 +261,9 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onFromChange(event: Event): void {
-    let val = (event.target as HTMLInputElement).value;
+  onFromChange(eventOrVal: Event | string): void {
+    let val =
+      typeof eventOrVal === 'string' ? eventOrVal : (eventOrVal.target as HTMLInputElement).value;
     if (!val) {
       return;
     }
@@ -367,8 +286,9 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onToChange(event: Event): void {
-    let val = (event.target as HTMLInputElement).value;
+  onToChange(eventOrVal: Event | string): void {
+    let val =
+      typeof eventOrVal === 'string' ? eventOrVal : (eventOrVal.target as HTMLInputElement).value;
     if (!val) {
       return;
     }

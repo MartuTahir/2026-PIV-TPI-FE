@@ -3,14 +3,14 @@ import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
-  AppearanceService,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
-  GenericSpinner,
+  GenericSkeleton,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -26,6 +26,7 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
+import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
@@ -52,6 +53,10 @@ import {
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
+import { PendingSurvey } from '../../data-access/survey.models';
+import { SurveysService } from '../../data-access/surveys.service';
+import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -75,17 +80,20 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     CohortCardComponent,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     StudentCoursesComponent,
+    SurveyModalComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
+    GenericSwitch,
     GenericTabs,
     GenericViewToggle,
     TPipe,
@@ -93,13 +101,42 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   template: `
     @if (isStudentView()) {
       <section class="course-page">
+        @if (surveyLoadError()) {
+          <div class="pending-survey-banner">
+            <generic-callout tone="danger" [title]="'surveys.error.loadTitle' | t">
+              <div class="survey-banner-content">
+                <p>{{ 'surveys.error.loadDescription' | t }}</p>
+                <generic-button variant="primary" size="sm" (click)="checkPendingSurveys()">
+                  {{ 'surveys.error.retry' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          </div>
+        } @else if (pendingSurvey(); as survey) {
+          <div class="pending-survey-banner">
+            <generic-callout tone="warning" [title]="'surveys.banner.title' | t">
+              <div class="survey-banner-content">
+                <p>
+                  {{
+                    'surveys.banner.description' | t: { course: survey.subjectName || survey.title }
+                  }}
+                </p>
+                <generic-button variant="primary" size="sm" (click)="isSurveyModalOpen.set(true)">
+                  {{ 'surveys.banner.action' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          </div>
+        }
+
+        <p class="tpi-sr-only" role="status">
+          {{ isLoading() ? ('courses.list.student.loading' | t) : '' }}
+        </p>
         @if (isLoading()) {
-          <div
-            class="state-container"
-            [attr.aria-label]="'courses.list.loadingAria' | t"
-            aria-busy="true"
-          >
-            <generic-spinner [label]="'courses.list.student.loading' | t" />
+          <div class="loading-skeleton">
+            <generic-skeleton variant="card" aria-hidden="true" />
+            <generic-skeleton variant="card" aria-hidden="true" />
+            <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (error()) {
           <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
@@ -113,13 +150,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         } @else {
           <app-student-courses
             [courses]="studentCourses()"
-            [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
           />
         }
       </section>
+
+      <app-survey-modal
+        [(open)]="isSurveyModalOpen"
+        [survey]="pendingSurvey()"
+        (submitted)="onSurveyCompleted()"
+      />
     } @else {
       <section class="course-page">
         <header class="page-header">
@@ -200,33 +242,42 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
+            <div class="toolbar-sort">
               <generic-select
+                [ariaLabel]="'courses.list.sortAria' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
               />
             </div>
           </div>
-          <generic-view-toggle
-            [groupLabel]="'courses.list.view.group' | t"
-            [cardsLabel]="'courses.list.view.cards' | t"
-            [cardsTitle]="'courses.list.view.cardsTitle' | t"
-            [listLabel]="'courses.list.view.list' | t"
-            [listTitle]="'courses.list.view.listTitle' | t"
-            [(mode)]="view"
-          />
+          <div class="toolbar-actions">
+            <generic-switch
+              [label]="'courses.student.cardMode.label' | t"
+              [checked]="opensAdventure()"
+              (checkedChange)="onOpensAdventureChange($event)"
+            />
+            <generic-view-toggle
+              [groupLabel]="'courses.list.view.group' | t"
+              [cardsLabel]="'courses.list.view.cards' | t"
+              [cardsTitle]="'courses.list.view.cardsTitle' | t"
+              [listLabel]="'courses.list.view.list' | t"
+              [listTitle]="'courses.list.view.listTitle' | t"
+              [(mode)]="view"
+            />
+          </div>
         </div>
 
         <!-- Cohorts Grid & UI States -->
-        <main class="cohorts-section" aria-live="polite">
+        <p class="tpi-sr-only" role="status">
+          {{ isLoading() ? ('courses.list.loadingBoard' | t) : '' }}
+        </p>
+        <main class="cohorts-section">
           @if (isLoading()) {
-            <div
-              class="state-container"
-              [attr.aria-label]="'courses.list.loadingAria' | t"
-              aria-busy="true"
-            >
-              <generic-spinner [label]="'courses.list.loadingBoard' | t" />
+            <div class="loading-skeleton">
+              <generic-skeleton variant="card" aria-hidden="true" />
+              <generic-skeleton variant="card" aria-hidden="true" />
+              <generic-skeleton variant="card" aria-hidden="true" />
             </div>
           } @else if (error()) {
             <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
@@ -252,6 +303,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -264,6 +316,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -273,6 +326,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
           @if (totalPages() > 1 && visibleCohorts().length > 0) {
             <generic-pagination
+              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
@@ -320,6 +374,22 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     .course-page {
       display: grid;
       gap: var(--page-gap);
+    }
+
+    .pending-survey-banner {
+      margin-bottom: 0.5rem;
+    }
+
+    .survey-banner-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .survey-banner-content p {
+      margin: 0;
     }
 
     .page-header {
@@ -405,6 +475,13 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       flex: 0 1 15rem;
     }
 
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
     .cohorts-rows {
       display: grid;
       gap: 0.75rem;
@@ -417,11 +494,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       min-height: 16rem;
     }
 
-    .state-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 1rem;
+    .loading-skeleton {
+      display: grid;
+      gap: 0.75rem;
+      padding: 1rem 0;
     }
 
     .retry-action {
@@ -456,10 +532,14 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
-  private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly surveysService = inject(SurveysService);
+
+  readonly pendingSurvey = signal<PendingSurvey | null>(null);
+  readonly isSurveyModalOpen = signal(false);
+  readonly surveyLoadError = signal(false);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -512,16 +592,6 @@ export class CourseListPageComponent {
     });
   });
 
-  /** Appearance wording of the card action (mock formal/gamer labels). */
-  readonly enterLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.appearance.appearance() === 'arcade'
-        ? 'courses.list.student.enterArcade'
-        : 'courses.list.student.enterFormal',
-    );
-  });
-
   statusLabel(status: string): string {
     const key = `courses.status.${status}`;
     return this.i18n.has(key) ? this.i18n.t(key) : status;
@@ -541,7 +611,31 @@ export class CourseListPageComponent {
       // load every cohort in one page instead of the board's paginated view.
       this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
       this.facade.setTab('ALL');
+      this.checkPendingSurveys();
     }
+  }
+
+  checkPendingSurveys(): void {
+    this.surveyLoadError.set(false);
+    this.surveysService.refreshPendingSurveys().subscribe({
+      next: surveys => {
+        this.surveyLoadError.set(false);
+        if (surveys && surveys.length > 0) {
+          this.pendingSurvey.set(surveys[0]);
+          this.isSurveyModalOpen.set(true);
+        } else {
+          this.pendingSurvey.set(null);
+        }
+      },
+      error: () => {
+        this.surveyLoadError.set(true);
+      },
+    });
+  }
+
+  onSurveyCompleted(): void {
+    this.isSurveyModalOpen.set(false);
+    this.checkPendingSurveys();
   }
 
   readonly selectedTab = this.facade.selectedTab;
@@ -559,6 +653,13 @@ export class CourseListPageComponent {
   readonly search = signal('');
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
+  /** Same browser preference the student list uses. */
+  readonly opensAdventure = signal(loadOpensAdventure());
+
+  onOpensAdventureChange(value: boolean): void {
+    this.opensAdventure.set(value);
+    saveOpensAdventure(value);
+  }
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();

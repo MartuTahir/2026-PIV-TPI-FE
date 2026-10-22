@@ -29,6 +29,25 @@ describe('mapBlobProblem', () => {
     expect((error as ApiError).problem.requestId).toBe('req-1');
   });
 
+  it('preserves the business code and params of a problem+json Blob', async () => {
+    const body = JSON.stringify({
+      type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'The student has no Git account configured for the course provider.',
+      code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+      params: { provider: 'github' },
+    });
+
+    const error = await firstValueFrom(
+      throwError(() => blobError(body, 422)).pipe(mapBlobProblem),
+    ).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).problem.code).toBe('PRACTICAL_STUDENT_GIT_NOT_CONFIGURED');
+    expect((error as ApiError).problem.params).toEqual({ provider: 'github' });
+  });
+
   it('keeps the original error when the Blob is not a problem document', async () => {
     const original = blobError('<html>bad gateway</html>', 502);
 

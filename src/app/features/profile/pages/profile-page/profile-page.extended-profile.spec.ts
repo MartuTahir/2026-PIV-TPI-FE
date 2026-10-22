@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -15,6 +16,7 @@ import {
   UpdateProfileDetailsRequest,
 } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfilePageComponent } from './profile-page.component';
@@ -106,6 +108,22 @@ describe('ProfilePageComponent (extended profile)', () => {
         },
         { provide: AuthService, useValue: { logout: (): Observable<void> => of(undefined) } },
         { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: PersonalPreferencesService,
+          useValue: {
+            createPreferencesResource: () => ({
+              value: () => ({
+                telegram_linked: false,
+                discord_linked: false,
+                telegram_categories: [],
+                discord_categories: [],
+              }),
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            getPreferences: () => of({}),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(ProfilePageComponent);
@@ -329,8 +347,9 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      // Country and time zone, city, workplace, four links, and the switch.
-      const fields = Array.from(root.querySelectorAll('form select, form input'));
+      // Country and time zone (the kit's selects, which lock through their own trigger), city,
+      // workplace, four links, and the switch.
+      const fields = Array.from(root.querySelectorAll('form input, form generic-select button'));
       expect(fields.length).toBe(9);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);

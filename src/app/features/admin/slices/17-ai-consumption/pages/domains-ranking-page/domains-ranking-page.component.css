@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+.domains-ranking-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap, 1.5rem);
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4, 1rem);
+  flex-wrap: wrap;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.page-subtitle {
+  font-size: var(--fs-ui, 0.875rem);
+  color: var(--tpi-text-secondary);
+  margin: 0.25rem 0 0;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card, 6px);
+}
+
+.date-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.filter-label {
+  font-size: var(--fs-micro, 0.75rem);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.filter-input {
+  background: var(--tpi-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control, 4px);
+  color: var(--tpi-text);
+  padding: 0.45rem 0.65rem;
+  font-size: var(--fs-ui, 0.875rem);
+  font-family: inherit;
+  height: 2.375rem;
+  box-sizing: border-box;
+}
+
+.filter-input:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
+}
+
+.search-field {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+  max-width: 24rem;
+}
+
+.view-toggle {
+  display: flex;
+  align-items: flex-end;
+  margin-inline-start: auto;
+}
+
+.chart-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--tpi-border);
+}

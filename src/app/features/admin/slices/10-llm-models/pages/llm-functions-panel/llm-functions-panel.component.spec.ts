@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -28,6 +29,13 @@ import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 
+/** What the interceptor throws for a ProblemDetail with that status. */
+const problem = (status: number): ApiError =>
+  new ApiError(
+    { type: 'about:blank', title: 'x', status, detail: 'x', instance: '/x', requestId: 'r1' },
+    null,
+  );
+
 describe('LlmFunctionsPanelComponent', () => {
   let fixture: ComponentFixture<LlmFunctionsPanelComponent>;
   let panel: LlmFunctionsPanelComponent;
@@ -49,7 +57,31 @@ describe('LlmFunctionsPanelComponent', () => {
         backups: [{ modelDeploymentId: 'd3', priority: 1 }],
       }),
       moderator: fakeResource({ modelDeploymentId: 'd2' }),
+      generator: fakeResource({ modelDeploymentId: 'd1' }),
       embedding: fakeResource(undefined),
+      chatModeration: fakeResource({
+        routingMode: 'PRIORITY',
+        providers: [
+          {
+            provider: 'llama-guard',
+            model: 'openai/gpt-oss-safeguard-20b',
+            position: 1,
+            deciding: true,
+            registered: true,
+            breaker: 'CLOSED',
+            timeoutMs: 1800,
+          },
+          {
+            provider: 'omni-moderation',
+            model: 'omni-moderation-latest',
+            position: 2,
+            deciding: false,
+            registered: true,
+            breaker: 'CLOSED',
+            timeoutMs: null,
+          },
+        ],
+      }),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
       candidate: fakeResource(null),
       overrides: fakeResource([
@@ -77,9 +109,8 @@ describe('LlmFunctionsPanelComponent', () => {
     };
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
-      singleResource: vi.fn((fn: string) =>
-        fn === 'MODERATOR' ? resources['moderator'] : resources['embedding'],
-      ),
+      singleResource: vi.fn((fn: string) => resources[fn.toLowerCase()]),
+      chatModerationResource: vi.fn(() => resources['chatModeration']),
       activeEvaluatorResource: vi.fn(() => resources['active']),
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       overridesResource: vi.fn(() => resources['overrides']),
@@ -130,7 +161,88 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
+  });
+
+  it('theGeneratorIsAPlatformFunction_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().GENERATOR.principal).toBe('p1|llama-3.3-70b-versatile');
+    expect(host.textContent).toContain('Generador');
+    expect(host.textContent).toContain('Clasificador del tutor');
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
+    expect(resources['generator'].reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Generador actualizado', expect.any(String));
+  });
+
+  it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
+    const host = render();
+    resources['generator'].error.set(problem(409));
+    resources['generator'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  it('aSingleModelReadThatFailsForAnotherReason_failsTheScreenAndRetriesIt', () => {
+    const host = render();
+    resources['moderator'].error.set(problem(503));
+    resources['moderator'].value.set(undefined);
+    resources['generator'].error.set(problem(409));
+    resources['generator'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(true);
+    expect(host.textContent).toContain('No se pudieron cargar los modelos');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(0);
+
+    panel.retry();
+
+    expect(resources['moderator'].reload).toHaveBeenCalled();
+    expect(resources['generator'].reload).toHaveBeenCalled();
+    expect(resources['embedding'].reload).not.toHaveBeenCalled();
+  });
+
+  it('aNetworkFailureOfASingleModelRead_isNotTakenForAMissingModel', () => {
+    render();
+    resources['embedding'].error.set(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(true);
+
+    resources['embedding'].error.set(new HttpErrorResponse({ status: 409 }));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+  });
+
+  it('theChatModeratorIsReadOnly_andItsFailureIsLocalToItsCard', () => {
+    const host = render();
+
+    expect(host.textContent).toContain('Moderador del chat');
+    expect(host.textContent).toContain('openai/gpt-oss-safeguard-20b');
+    expect(panel.chatModerationStatus()?.providers.length).toBe(2);
+
+    resources['chatModeration'].error.set(new Error('down'));
+    fixture.detectChanges();
+
+    expect(panel.chatModerationStatus()).toBeNull();
+    expect(host.textContent).toContain('No se pudieron cargar los proveedores de moderación');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+  });
+
+  it('aCourseHidesThePlatformOnlyCards', () => {
+    const host = render(COURSE);
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {

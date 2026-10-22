@@ -1,15 +1,6 @@
 <section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="resource.isLoading()">
   <div class="breadcrumb">
-    <generic-back-link
-      [href]="backUrl()"
-      [label]="'submissionTracking.back' | t"
-      (click)="navigateBack($event)"
-    />
-    <generic-breadcrumb
-      [items]="breadcrumbs()"
-      [navLabel]="'submissionTracking.navigation' | t"
-      (itemClick)="navigateBreadcrumb($event)"
-    />
+    <app-back-link [to]="backTree()" [label]="'submissionTracking.back' | t" />
   </div>
   <header>
     <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">
@@ -157,11 +148,16 @@
               <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               @if (showsEvidence()) {
-                @if (row.attempt; as attempt) {
-                  <app-evidence-entry-link
-                    [intentoId]="attempt.attemptId"
-                    [label]="studentLabel(row)"
-                  />
+                <!-- Without a challenge the review cannot read the attempt, so there is no button. -->
+                @if (context(); as tracked) {
+                  @if (row.attempt; as attempt) {
+                    <app-evidence-entry-link
+                      [intentoId]="attempt.attemptId"
+                      [challengeId]="tracked.challengeId"
+                      [cohortId]="tracked.cohortId"
+                      [label]="studentLabel(row)"
+                    />
+                  }
                 }
               }
               @if (annullable(row)) {
@@ -189,10 +185,11 @@
   }
 </section>
 @if (selected(); as row) {
+  <!-- Kept as GenericModal (not GenericConfirmModal): the annulment needs a mandatory reason. -->
   <generic-modal
     [open]="true"
-    [title]="'submissionTracking.annul' | t"
-    [subtitle]="studentLabel(row)"
+    size="md"
+    [title]="'submissionTracking.annulConfirmTitle' | t: { name: studentLabel(row) }"
     [dismissable]="!submitting()"
     [closeLabel]="'submissionTracking.close' | t"
     (closed)="closeAnnulment()"
@@ -213,7 +210,12 @@
         [disabled]="submitting()"
       />
       <div class="actions">
-        <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
+        <generic-button
+          variant="ghost"
+          cdkFocusInitial
+          [disabled]="submitting()"
+          (click)="closeAnnulment()"
+        >
           {{ 'submissionTracking.cancel' | t }}
         </generic-button>
         <!-- ui-review: annulling an attempt is a destructive moderation action -->

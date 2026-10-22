@@ -1,0 +1,162 @@
+<div class="community-page-container">
+  <!-- Back navigation without full page reload -->
+  <div class="navigation-bar">
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', cohortId(), 'general']"
+      [attr.aria-label]="'community.backToCohort' | t"
+    >
+      <generic-icon name="arrow-left" [size]="16" />
+      <span>{{ 'community.backToCohort' | t }}</span>
+    </a>
+  </div>
+
+  <!-- Header with title and contextual help button -->
+  <header class="header-row">
+    <div class="title-with-help">
+      <generic-title [level]="1" id="community-page-title">
+        {{ community()?.name || ('community.title' | t) }}
+      </generic-title>
+      <app-help-hint [topic]="helpTopic" />
+    </div>
+  </header>
+
+  <!-- Archived / Read-Only Callout -->
+  @if (isReadOnly()) {
+    <div class="callout-section">
+      <generic-callout tone="warning">
+        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+        {{ 'community.readOnlyBody' | t }}
+      </generic-callout>
+    </div>
+  }
+
+  <!-- Forums selector and management actions -->
+  @if (!error()) {
+    <section class="forums-section" [attr.aria-label]="'community.forums.sectionLabel' | t">
+      <app-community-forum-selector
+        class="forums-selector"
+        [forums]="forums()"
+        [selectedForumId]="selectedForumId()"
+        (forumSelected)="onForumSelected($event)"
+      />
+      <app-community-forum-actions
+        class="forums-actions"
+        [canManage]="canManageForums()"
+        [readOnly]="isReadOnly()"
+        [forum]="selectedForum()"
+        (createRequested)="openCreateForm()"
+        (editRequested)="openEditForm()"
+        (archiveRequested)="requestArchive()"
+        (restoreRequested)="restoreForum()"
+      />
+    </section>
+  }
+
+  <!-- Content / Feed Area -->
+  <section
+    class="content-area"
+    [attr.role]="selectedForum() && !isLoading() && !error() ? 'tabpanel' : null"
+    [attr.id]="selectedPanelId()"
+    [attr.aria-labelledby]="selectedTabId() ?? 'community-page-title'"
+  >
+    @if (isLoading()) {
+      <generic-card>
+        <generic-skeleton [lines]="4" />
+      </generic-card>
+    } @else if (error()) {
+      <generic-card>
+        <generic-empty-state
+          [title]="'community.errorState.title' | t"
+          [description]="'community.errorState.description' | t"
+          iconType="error"
+        >
+          <button genericButton action variant="primary" size="md" type="button" (click)="retry()">
+            {{ 'community.errorState.retry' | t }}
+          </button>
+        </generic-empty-state>
+      </generic-card>
+    } @else if (forums().length === 0) {
+      <generic-card>
+        <generic-empty-state
+          [title]="'community.emptyForums.title' | t"
+          [description]="
+            (canManageForums() && !isReadOnly()
+              ? 'community.forums.emptyManageDescription'
+              : 'community.emptyForums.description'
+            ) | t
+          "
+        />
+      </generic-card>
+    } @else {
+      @if (selectedForum(); as forum) {
+        @if (forum.isArchived) {
+          <generic-callout tone="info">
+            {{ 'community.forums.archivedNotice' | t }}
+          </generic-callout>
+        }
+        <generic-card class="forum-welcome-card">
+          <div class="forum-heading">
+            <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
+            @if (forum.isArchived) {
+              <generic-badge tone="neutral">
+                {{ 'community.forums.archivedBadge' | t }}
+              </generic-badge>
+            }
+          </div>
+          @if (forum.description) {
+            <p class="forum-description">{{ forum.description }}</p>
+          }
+          <p class="forum-feed-placeholder">{{ 'community.feedPlaceholder' | t }}</p>
+        </generic-card>
+      }
+    }
+  </section>
+</div>
+
+<!-- Create / edit drawer. The form is rendered only while open, so it always starts fresh. -->
+<generic-drawer
+  [open]="isFormOpen()"
+  side="right"
+  size="md"
+  [title]="
+    (editingForum() ? 'community.forums.drawer.editTitle' : 'community.forums.drawer.createTitle')
+      | t
+  "
+  [subtitle]="
+    (editingForum()
+      ? 'community.forums.drawer.editSubtitle'
+      : 'community.forums.drawer.createSubtitle'
+    ) | t
+  "
+  [closeLabel]="'community.forums.drawer.close' | t"
+  [dismissable]="!isSubmitting()"
+  (closed)="closeForm()"
+>
+  @if (isFormOpen()) {
+    <app-community-forum-form
+      [forum]="editingForum()"
+      [forums]="forums()"
+      [isSubmitting]="isSubmitting()"
+      [fieldErrors]="fieldErrors()"
+      [formError]="formError()"
+      (submitted)="submitForm($event)"
+      (cancelled)="closeForm()"
+    />
+  }
+</generic-drawer>
+
+<!-- Archiving blocks new questions for everybody in the forum, so it is always confirmed. -->
+<generic-confirm-modal
+  [open]="isArchiveConfirmOpen()"
+  [title]="'community.forums.archiveConfirm.title' | t"
+  [message]="
+    'community.forums.archiveConfirm.message' | t: { title: forumToArchive()?.title ?? '' }
+  "
+  [confirmLabel]="'community.forums.archiveConfirm.confirm' | t"
+  [cancelLabel]="'community.forums.archiveConfirm.cancel' | t"
+  (confirmed)="confirmArchive()"
+  (cancelled)="cancelArchive()"
+/>

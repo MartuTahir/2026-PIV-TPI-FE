@@ -1,0 +1,25 @@
+.decision {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.decision-body {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.decision-quote {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.decision-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

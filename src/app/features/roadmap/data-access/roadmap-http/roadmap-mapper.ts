@@ -16,6 +16,7 @@ import {
   NewActivity,
   NodeBlockReason,
   NodeDetail,
+  MissingRule,
   NodeProgress,
   NodeRules,
   RuleGroup,
@@ -40,6 +41,7 @@ import {
   BackendNodeMaterial,
   BackendUnitMaterial,
   BackendIconKey,
+  BackendMissingRule,
   BackendNodeDetail,
   BackendNodePatch,
   BackendNodeRequest,
@@ -420,6 +422,16 @@ export function effectiveModeOf(activity: Pick<Activity, 'prerequisiteMode'>): P
   return prerequisiteModeOf(activity);
 }
 
+/** Backend remaining part of a rule -> front one; lists the backend omits read as empty. */
+export function backendMissingToMissingRule(dto: BackendMissingRule): MissingRule {
+  return {
+    op: dto.op,
+    missingXp: dto.missingXp ?? 0,
+    missingElements: [...(dto.missingElements ?? [])],
+    missingGroups: (dto.missingGroups ?? []).map(backendMissingToMissingRule),
+  };
+}
+
 /**
  * Backend progress -> front progress. `readingsContent` has no backend counterpart
  * (it was the mock's own bookkeeping of `markContentRead` calls) and stays undefined.
@@ -430,12 +442,31 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
+    currentStreak: dto.currentStreak ?? 0,
+    maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {
       const blockReason =
         node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
-      return blockReason
-        ? { nodeId: node.nodeId, status: node.status, blockReason }
-        : { nodeId: node.nodeId, status: node.status };
+      const res: NodeProgress = {
+        nodeId: node.nodeId,
+        status: node.status,
+      };
+      if (blockReason !== undefined) {
+        res.blockReason = blockReason;
+      }
+      if (node.availableAt !== null && node.availableAt !== undefined) {
+        res.availableAt = node.availableAt;
+      }
+      if (node.hidden !== null && node.hidden !== undefined) {
+        res.hidden = node.hidden;
+      }
+      if (node.missing) {
+        res.missing = backendMissingToMissingRule(node.missing);
+      }
+      if (node.unitMissing) {
+        res.unitMissing = backendMissingToMissingRule(node.unitMissing);
+      }
+      return res;
     }),
   };
 }
@@ -462,6 +493,8 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'date_restricted',
+  'exam_date_restricted',
   'group_restricted',
 ]);
 

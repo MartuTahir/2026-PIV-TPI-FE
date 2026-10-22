@@ -62,10 +62,12 @@
               <p class="auto-grading-summary-value">
                 {{ selectedProfileName() ?? ('autoGrading.notConfigured' | t) }}
               </p>
+              <app-validation-errors [errors]="executionErrors().profile" />
             </div>
             <div class="auto-grading-summary-item">
               <div class="title-row">
                 <span class="auto-grading-summary-term">{{ 'autoGrading.timeout' | t }}</span>
+                <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
                 @let seconds = store.timeoutSec();
@@ -75,10 +77,12 @@
                     : ('autoGrading.summary.notSet' | t)
                 }}
               </p>
+              <app-validation-errors [errors]="executionErrors().timeoutSec" />
             </div>
             <div class="auto-grading-summary-item">
               <div class="title-row">
                 <span class="auto-grading-summary-term">{{ 'autoGrading.memory' | t }}</span>
+                <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
                 @let megabytes = store.memoryMb();
@@ -88,40 +92,100 @@
                     : ('autoGrading.summary.notSet' | t)
                 }}
               </p>
+              <app-validation-errors [errors]="executionErrors().memoryMb" />
             </div>
+            @if (targetSummary(); as summary) {
+              <div class="auto-grading-summary-item">
+                <div class="title-row">
+                  <span class="auto-grading-summary-term">
+                    {{ 'autoGrading.target.label' | t }}
+                  </span>
+                  <app-help-hint [topic]="help.target" />
+                </div>
+                <p class="auto-grading-summary-value">{{ summary }}</p>
+              </div>
+            }
           </div>
-          <generic-button variant="secondary" (click)="drawerOpen.set(true)">
-            {{ 'autoGrading.configure' | t }}
-          </generic-button>
+          <div class="auto-grading-summary-actions">
+            <generic-button variant="secondary" (click)="yamlDrawerOpen.set(true)">
+              {{ 'autoGrading.yamlPanel.open' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              [disabled]="editingLimits()"
+              (click)="openLimitsEditor()"
+            >
+              {{ 'autoGrading.configure' | t }}
+            </generic-button>
+          </div>
         </section>
 
+        @if (editingLimits()) {
+          <generic-edit-view
+            [title]="'autoGrading.limitsEdit.title' | t"
+            [summary]="'autoGrading.drawerSubtitle' | t"
+            [dirty]="limitsDirty()"
+            [cancelLabel]="'autoGrading.limitsEdit.cancel' | t"
+            [saveLabel]="'autoGrading.limitsEdit.save' | t"
+            [dirtyLabel]="'autoGrading.limitsEdit.dirty' | t"
+            [discardTitle]="'autoGrading.limitsEdit.discardTitle' | t"
+            [discardMessage]="'autoGrading.limitsEdit.discardMessage' | t"
+            [discardLabel]="'autoGrading.limitsEdit.discard' | t"
+            [keepEditingLabel]="'autoGrading.limitsEdit.keepEditing' | t"
+            (cancelled)="cancelLimitsEditing()"
+            (save)="saveLimitsEditing()"
+          >
+            <app-execution-limits-form
+              [profiles]="store.profiles()"
+              [selectedProfileId]="store.selectedProfileId()"
+              [timeoutSec]="store.timeoutSec()"
+              [memoryMb]="store.memoryMb()"
+              [timeoutOptions]="store.timeoutOptions()"
+              [memoryOptions]="store.memoryOptions()"
+              [profileServerError]="executionErrorTexts().profile"
+              [timeoutServerError]="executionErrorTexts().timeoutSec"
+              [memoryServerError]="executionErrorTexts().memoryMb"
+              [targetOptions]="targetOptions()"
+              [selectedTarget]="draftTarget()"
+              [targetLockedReason]="targetLockedReason()"
+              [targetError]="targetError()"
+              (targetChange)="onTargetChange($event)"
+              (profileChange)="onProfileChange($event)"
+              (timeoutChange)="onTimeoutChange($event)"
+              (memoryChange)="onMemoryChange($event)"
+            />
+          </generic-edit-view>
+        }
+
         <generic-drawer
-          [open]="drawerOpen()"
+          [open]="yamlDrawerOpen()"
           side="right"
-          size="md"
-          [title]="'autoGrading.title' | t"
-          [subtitle]="'autoGrading.drawerSubtitle' | t"
-          (closed)="drawerOpen.set(false)"
+          size="xl"
+          [title]="'autoGrading.yamlPanel.title' | t"
+          [subtitle]="'autoGrading.yamlPanel.subtitle' | t"
+          (closed)="yamlDrawerOpen.set(false)"
         >
-          <app-execution-limits-form
-            [profiles]="store.profiles()"
-            [selectedProfileId]="store.selectedProfileId()"
-            [image]="store.imageOfSelectedProfile()"
-            [timeoutSec]="store.timeoutSec()"
-            [memoryMb]="store.memoryMb()"
-            [timeoutOptions]="store.timeoutOptions()"
-            [memoryOptions]="store.memoryOptions()"
-            (profileChange)="onProfileChange($event)"
-            (timeoutChange)="onTimeoutChange($event)"
-            (memoryChange)="onMemoryChange($event)"
+          <app-grading-yaml-panel
+            [compiledYaml]="store.compiledYaml()"
+            [publishedYaml]="publishedGradingYaml()"
           />
           <div footer>
-            <generic-button variant="primary" (click)="drawerOpen.set(false)">
+            <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">
               {{ 'autoGrading.done' | t }}
             </generic-button>
           </div>
         </generic-drawer>
-        <app-test-cards-section [testFiles]="testFiles()" />
+
+        @if (javaTestSelectors()) {
+          <app-test-cards-section [testFiles]="testFiles()" />
+          <app-dry-run-section
+            [testFiles]="testFiles()"
+            [publishState]="publishState()"
+            (publish)="publish.emit()"
+          />
+        } @else {
+          <p>{{ 'autoGrading.languageFileTests' | t }}</p>
+        }
       }
     }
   }

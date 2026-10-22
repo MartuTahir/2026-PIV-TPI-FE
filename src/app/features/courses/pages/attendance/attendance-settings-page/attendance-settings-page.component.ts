@@ -13,16 +13,18 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericInput,
-  GenericModal,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   attendanceErrorCode,
   attendanceErrorMessage,
@@ -46,6 +48,7 @@ import {
   UpdateAttendanceSettingsRequest,
 } from '../../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import {
   AttendanceStatusEdit,
   AttendanceStatusesEditorComponent,
@@ -82,13 +85,14 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericInput,
-    GenericModal,
+    GenericRadioGroup,
     GenericSelect,
     GenericSwitch,
-    OverlayFocusDirective,
     AttendanceStatusesEditorComponent,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,14 +112,17 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       >
         <div class="group">
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.statuses.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.statuses.title' | t }}</h3>
+              <app-help-hint [topic]="help.attendanceStatuses" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.statuses.help' | t }}</p>
             <app-attendance-statuses-editor
               [statuses]="store.statuses()"
               [readOnly]="!canWrite()"
               [serverErrors]="statusErrors()"
               (edit)="editStatus($event)"
-              (remove)="removeStatus($event)"
+              (remove)="askRemoveStatus($event)"
             />
             @if (canWrite()) {
               <div class="row">
@@ -144,7 +151,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       >
         <div class="group">
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.qr.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.qr.title' | t }}</h3>
+              <app-help-hint [topic]="help.qrAttendance" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.qr.help' | t }}</p>
             <div class="threshold qr-seconds">
               <generic-input
@@ -160,7 +170,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
           </section>
 
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.alerts.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.alerts.title' | t }}</h3>
+              <app-help-hint [topic]="help.suspicionAlerts" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.alerts.help' | t }}</p>
             <ul class="rules">
               @for (type of alertTypes; track type) {
@@ -201,10 +214,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
           <section class="part">
             <p class="help">{{ 'courses.attendance.settings.threshold.help' | t }}</p>
             <div class="threshold">
-              <generic-select
+              <generic-radio-group
+                name="absence-threshold-type"
                 [label]="'courses.attendance.settings.threshold.type' | t"
                 [options]="thresholdTypeOptions()"
-                [disabled]="!canWrite()"
                 [value]="draft().absenceThresholdType"
                 (valueChange)="onThresholdType($event)"
               />
@@ -243,62 +256,51 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       }
     </div>
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
+      [open]="statusToDelete() !== null"
+      [title]="'courses.attendance.settings.confirmDelete.title' | t"
+      [message]="
+        'courses.attendance.settings.confirmDelete.body' | t: { name: statusToDeleteName() }
+      "
+      [confirmLabel]="'courses.attendance.settings.confirmDelete.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmDeleteStatus()"
+      (cancelled)="cancelDeleteStatus()"
+    />
+
+    <generic-confirm-modal
       [open]="statusToRemove() !== null"
       [title]="'courses.attendance.settings.confirmRemove.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelRemoveStatus()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmRemove.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelRemoveStatus()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmRemoveStatus()">
-          {{ 'courses.attendance.settings.confirmRemove.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmRemove.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmRemove.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmRemoveStatus()"
+      (cancelled)="cancelRemoveStatus()"
+    />
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="confirmation() === 'HIGH'"
       [title]="'courses.attendance.settings.confirmHigh.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelHide()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmHigh.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelHide()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmHide()">
-          {{ 'courses.attendance.settings.confirmHigh.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmHigh.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmHigh.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmHide()"
+      (cancelled)="cancelHide()"
+    />
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="confirmation() === 'ALL'"
       [title]="'courses.attendance.settings.confirmAll.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelHide()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmAll.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelHide()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmHide()">
-          {{ 'courses.attendance.settings.confirmAll.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmAll.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmAll.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmHide()"
+      (cancelled)="cancelHide()"
+    />
   `,
   styles: `
     .settings {
@@ -311,6 +313,19 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       margin: 0 0 0.5rem;
       font-size: 1.05rem;
       color: var(--tpi-text);
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+      margin-bottom: 0.5rem;
+    }
+
+    .title-row h3 {
+      margin: 0;
     }
 
     /* What a folded group holds: its parts one under the other. */
@@ -402,14 +417,6 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       font-size: var(--fs-small, 0.875rem);
       color: var(--text-secondary);
     }
-
-    .modal-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      margin-top: 1rem;
-    }
   `,
 })
 export class AttendanceSettingsPageComponent {
@@ -425,6 +432,8 @@ export class AttendanceSettingsPageComponent {
   protected readonly maxStatuses = MAX_ATTENDANCE_STATUSES;
   protected readonly alertTypes = ATTENDANCE_ALERT_TYPES;
   protected readonly canWrite = this.facade.canWrite;
+  /** Help of the statuses, the QR and the suspicion alerts, beside their headings. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   /** Settings as the professor is editing them; it follows the store whenever the store changes. */
   protected readonly draft = linkedSignal<UpdateAttendanceSettingsRequest>(() => {
@@ -453,6 +462,11 @@ export class AttendanceSettingsPageComponent {
   protected readonly confirmation = signal<HideConfirmation>(null);
   /** Status whose removal waits for the professor to confirm it, because records carry it. */
   protected readonly statusToRemove = signal<string | null>(null);
+  /** Status the professor asked to remove, waiting for the first confirmation. */
+  protected readonly statusToDelete = signal<string | null>(null);
+  protected readonly statusToDeleteName = computed(
+    () => this.store.statuses().find(status => status.id === this.statusToDelete())?.name ?? '',
+  );
   protected readonly thresholdError = signal('');
   protected readonly qrError = signal('');
 
@@ -468,9 +482,17 @@ export class AttendanceSettingsPageComponent {
     () => this.store.statuses().length < MAX_ATTENDANCE_STATUSES,
   );
 
-  protected readonly thresholdTypeOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'COUNT', label: this.i18n.t('courses.attendance.settings.threshold.typeCount') },
-    { value: 'PERCENT', label: this.i18n.t('courses.attendance.settings.threshold.typePercent') },
+  protected readonly thresholdTypeOptions = computed<GenericRadioOption[]>(() => [
+    {
+      value: 'COUNT',
+      label: this.i18n.t('courses.attendance.settings.threshold.typeCount'),
+      disabled: !this.canWrite(),
+    },
+    {
+      value: 'PERCENT',
+      label: this.i18n.t('courses.attendance.settings.threshold.typePercent'),
+      disabled: !this.canWrite(),
+    },
   ]);
 
   protected readonly levelOptions = computed<GenericSelectOption[]>(() =>
@@ -542,6 +564,20 @@ export class AttendanceSettingsPageComponent {
         }
       },
     });
+  }
+
+  protected askRemoveStatus(statusId: string): void {
+    this.statusToDelete.set(statusId);
+  }
+
+  protected confirmDeleteStatus(): void {
+    const statusId = this.statusToDelete();
+    this.statusToDelete.set(null);
+    if (statusId) this.removeStatus(statusId);
+  }
+
+  protected cancelDeleteStatus(): void {
+    this.statusToDelete.set(null);
   }
 
   protected removeStatus(statusId: string, force = false): void {
@@ -633,7 +669,7 @@ export class AttendanceSettingsPageComponent {
 
   // ------------------------------------------------------------------ threshold
 
-  protected onThresholdType(type: string): void {
+  protected onThresholdType(type: string | undefined): void {
     if (type === 'COUNT' || type === 'PERCENT') {
       this.thresholdError.set('');
       this.persist({ absenceThresholdType: type });

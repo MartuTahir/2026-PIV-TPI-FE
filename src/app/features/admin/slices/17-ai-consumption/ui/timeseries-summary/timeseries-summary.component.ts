@@ -15,7 +15,8 @@ export interface TimeseriesSummaryItem {
 /**
  * Totals of the range above the chart: the answer to "how much did we spend" without adding up the
  * periods by hand. A labelled list, so a screen reader announces how many figures there are and
- * reads each one as label, value and hint.
+ * reads each one as label, value and hint. Each figure is a `GenericStat` as the kit draws it; the
+ * cards line up in even rows and share the height of their row.
  */
 @Component({
   selector: 'app-timeseries-summary',
@@ -31,20 +32,7 @@ export interface TimeseriesSummaryItem {
       }
     </ul>
   `,
-  styles: `
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .item {
-      min-width: 0;
-    }
-  `,
+  styleUrl: './timeseries-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesSummaryComponent {

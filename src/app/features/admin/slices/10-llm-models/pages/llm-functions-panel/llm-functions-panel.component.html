@@ -34,6 +34,7 @@
     </div>
   } @else if (failed()) {
     <generic-empty-state
+      role="status"
       [title]="'admin.llm.functions.loadError' | t"
       [description]="'admin.llm.common.retryHint' | t"
     >
@@ -43,7 +44,7 @@
     </generic-empty-state>
   } @else {
     <div class="grid">
-      @for (fn of functions; track fn.key) {
+      @for (fn of functions(); track fn.key) {
         <app-llm-function-card
           [spec]="fn"
           [scopeKind]="scope().kind"
@@ -60,6 +61,14 @@
           (resetRequested)="reset(fn.key)"
           (dropCandidate)="dropCandidate($event)"
           (goToCalibration)="goToCalibration.emit()"
+        />
+      }
+      @if (!isCourse()) {
+        <app-chat-moderation-card
+          [status]="chatModerationStatus()"
+          [loading]="chatModeration.isLoading()"
+          [failed]="!!chatModeration.error()"
+          (retry)="chatModeration.reload()"
         />
       }
     </div>

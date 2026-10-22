@@ -12,6 +12,12 @@
     [value]="typeValue()"
     (valueChange)="typeChange.emit($event)"
   />
+  <generic-select
+    [label]="'myQuiz.bank.categoryLabel' | t"
+    [options]="categoryOptions()"
+    [value]="categoryValue()"
+    (valueChange)="categoryChange.emit($event)"
+  />
 </div>
 
 <div
@@ -80,6 +86,7 @@
           </div>
           <div class="row-meta">
             <span class="row-type">{{ row.typeLabel }}</span>
+            <span class="row-categories">{{ row.categoriesLabel }}</span>
             <generic-button
               class="preview-toggle"
               variant="link"
@@ -117,6 +124,19 @@
 </div>
 
 <footer class="panel-foot">
+  @if (canAddAll()) {
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="addingAll() || loading()"
+      (click)="addAll.emit()"
+    >
+      {{ (addingAll() ? 'myQuiz.bank.addingAll' : 'myQuiz.bank.addAll') | t }}
+    </generic-button>
+  }
+  @if (addAllFailed()) {
+    <p class="add-all-error" role="alert">{{ 'myQuiz.bank.addAllFailed' | t }}</p>
+  }
   <generic-button
     variant="primary"
     size="sm"
@@ -131,6 +151,7 @@
   </generic-button>
   @if (total() > pageSize()) {
     <generic-pagination
+      appAnnouncePagination
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       [pageSize]="pageSize()"

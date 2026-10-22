@@ -42,7 +42,11 @@ import {
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
-import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
+import {
+  EXTERNAL_PARAMETERS,
+  GlobalParameter,
+  PARAMETERS_EDITED_IN_SETTINGS,
+} from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
   parameterExportFilename,
@@ -137,8 +141,18 @@ export class ParameterCatalogPageComponent {
       : this.rowActions,
   );
 
+  /**
+   * The registry the backend returned, without the parameters the system settings screen edits
+   * (PAR-27): they are shown there, not listed twice.
+   */
+  private readonly registryParameters = computed(() =>
+    (this.parametersResource.value() ?? []).filter(
+      param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
+    ),
+  );
+
   /** What a download contains: the registry the backend returned, without the static references. */
-  readonly exportableRows = computed(() => toExportRows(this.parametersResource.value() ?? []));
+  readonly exportableRows = computed(() => toExportRows(this.registryParameters()));
 
   readonly columns = COLUMNS;
   readonly pageSize = PAGE_SIZE;
@@ -228,7 +242,7 @@ export class ParameterCatalogPageComponent {
   );
 
   readonly allParameters = computed<GlobalParameter[]>(() => {
-    const combined = [...(this.parametersResource.value() ?? [])];
+    const combined = [...this.registryParameters()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
     for (const external of EXTERNAL_PARAMETERS) {
       if (!combined.some(param => param.key === external.key)) {

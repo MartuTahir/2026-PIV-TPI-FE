@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -12,12 +12,12 @@ import {
 
 /**
  * The student's panel of the course header: lives, coins and level/XP when the economy answered,
- * and always the link to the course backpack.
+ * and always the links to the course backpack and to the student's badges of the course.
  */
 @Component({
   selector: 'app-cohort-student-panel',
   standalone: true,
-  imports: [RouterLink, GenericIcon, GenericProgress, TPipe],
+  imports: [RouterLink, GenericButtonStyle, GenericIcon, GenericProgress, TPipe],
   templateUrl: './cohort-student-panel.component.html',
   styleUrl: './cohort-student-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,7 +25,7 @@ import {
 export class CohortStudentPanelComponent {
   /** `null` while the course economy has not answered. */
   readonly stats = input<StudentCourseStats | null>(null);
-  /** Course the backpack link opens the inventory of. */
+  /** Course the backpack and badges links open. */
   readonly courseId = input.required<string>();
 
   private readonly i18n = inject(I18nPort);

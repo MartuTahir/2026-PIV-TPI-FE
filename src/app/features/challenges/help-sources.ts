@@ -27,11 +27,6 @@ export const CHALLENGES_HELP_SOURCES: Readonly<
     `${REPO}/pages/challenge-create-page/challenge-create-page.component.ts (L159-165, L238-244, L695-740)`,
     OWNER,
   ],
-  basicInformation: [
-    `${REPO}/pages/challenge-create-page/challenge-create-page.component.html (L58-221)`,
-    `${REPO}/pages/challenge-create-page/challenge-create-page.component.ts (L171-180)`,
-    OWNER,
-  ],
   advancedSettings: [
     `${REPO}/pages/challenge-create-page/challenge-create-page.component.html (L198-265, L293-310)`,
     `${REPO}/types/challenge-settings.ts (L45-120)`,

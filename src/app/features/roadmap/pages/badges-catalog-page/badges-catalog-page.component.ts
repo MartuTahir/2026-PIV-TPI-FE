@@ -1,8 +1,18 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
 
 import {
   GenericBadge,
@@ -10,12 +20,15 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
+  GenericSkeleton,
   GenericSubtitle,
   GenericText,
+  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -24,8 +37,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import {
+  BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
+  isBadgeEditable,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -43,16 +58,41 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
+/** True when the badge is already gone: another tab or another teacher removed it (404). */
+function isNotFound(err: unknown): boolean {
+  return err instanceof BadgesApiError && (err.status === 404 || err.code === 'badge.not-found');
+}
+
+/** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
+function removeErrorMessageKey(err: unknown): string {
+  if (err instanceof BadgesApiError) {
+    if (
+      err.status === 403 ||
+      err.code === 'course.not-owner' ||
+      err.code === 'badge.system-readonly'
+    ) {
+      return 'badges.catalog.errors.forbidden';
+    }
+    if (isNotFound(err)) {
+      return 'badges.catalog.errors.notFound';
+    }
+  }
+  return 'badges.catalog.errors.deleteGeneric';
+}
+
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
-function createErrorKey(err: unknown): string {
+function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
     if (err.status === 409 || err.code === 'badge.duplicate-name') return DUPLICATE_NAME_KEY;
     if (err.status === 403 || err.code === 'course.not-owner') {
       return 'badges.catalog.errors.forbidden';
     }
-    if (err.status === 400) return 'badges.catalog.errors.invalid';
+    // An edit only changes name, description and icon: the criterion is not the teacher's to fix.
+    if (err.status === 400) {
+      return editing ? 'badges.catalog.errors.invalidEdit' : 'badges.catalog.errors.invalid';
+    }
   }
-  return 'badges.catalog.errors.generic';
+  return editing ? 'badges.catalog.errors.genericEdit' : 'badges.catalog.errors.generic';
 }
 
 /**
@@ -71,11 +111,14 @@ function createErrorKey(err: unknown): string {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
+    GenericSkeleton,
     GenericSubtitle,
     GenericText,
+    GenericTextarea,
     GenericTitle,
     TPipe,
   ],
@@ -84,6 +127,7 @@ function createErrorKey(err: unknown): string {
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
   protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
@@ -151,7 +195,15 @@ export class BadgesCatalogPageComponent {
 
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
+  /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
+  protected readonly editing = signal<BadgeCatalog | null>(null);
+  /** Description the teacher writes when editing; on create it is built from the rule. */
+  protected readonly description = signal('');
+  protected readonly descriptionMax = BADGE_DESCRIPTION_MAX_LENGTH;
+  protected readonly isBadgeEditable = isBadgeEditable;
   protected readonly saving = signal(false);
+  /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
+  private formAttempt = 0;
   /** i18n key of the last create error, shown in the form's danger callout. */
   protected readonly errorKey = signal<string | null>(null);
   /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
@@ -195,6 +247,14 @@ export class BadgesCatalogPageComponent {
     const c = this.criterion();
     return c !== null && CRITERIA_WITH_VALUE.has(c);
   });
+  /**
+   * Hint of the "value" field: it says the unit where a bare number is ambiguous (T-73.6). The
+   * streak is measured in days; the other numeric criteria (XP, level) are counts and need none.
+   */
+  protected readonly valueHint = computed(() => {
+    this.i18n.lang();
+    return this.criterion() === 'MAX_STREAK' ? this.i18n.t('badges.catalog.valueStreakDays') : '';
+  });
   private readonly needsNodeByCriterion = computed(
     () => this.criterion() === CRITERION_SPECIFIC_NODE,
   );
@@ -205,6 +265,8 @@ export class BadgesCatalogPageComponent {
 
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
+    // Editing only changes the name, the description and the icon: the rule stays as it was.
+    if (this.editing()) return true;
     if (this.type() === 'CROSS_CUTTING') {
       if (!this.criterion()) return false;
       if (this.needsValue() && !(this.valueCriterion() && this.valueCriterion()! > 0)) return false;
@@ -214,9 +276,15 @@ export class BadgesCatalogPageComponent {
     return !!this.nodeId();
   });
 
-  protected create(e: Event): void {
+  protected submit(e: Event): void {
     e.preventDefault();
-    if (!this.formValid()) return;
+    // Enter in a field while a save is pending must not send a second request.
+    if (!this.formValid() || this.saving()) return;
+    const editing = this.editing();
+    if (editing) {
+      this.saveEdit(editing);
+      return;
+    }
 
     const dto: NewBadge = {
       name: this.name().trim(),
@@ -226,22 +294,141 @@ export class BadgesCatalogPageComponent {
       valueCriterion: this.needsValue() ? this.valueCriterion()! : undefined,
       nodeId: this.showNode() ? this.nodeId()! : undefined,
     };
+    this.persist(() => this.data.create(this.courseCohortId(), dto), false);
+  }
 
+  /** Opens the form with the badge of the course to edit its name, description and icon. */
+  protected startEdit(badge: BadgeCatalog): void {
+    // A badge whose rule could not be sent back (see isBadgeEditable) is never opened.
+    if (!isBadgeEditable(badge)) return;
+    this.cancelForm();
+    this.editing.set(badge);
+    this.name.set(badge.name);
+    this.description.set(badge.description ?? '');
+    // The backend stores the icon code in upper case; the picker's keys are lower case. A code
+    // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
+    const icon = badge.code?.toLowerCase();
+    this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
+    this.type.set(badge.type);
+    this.criterion.set(badge.criterion ?? null);
+    this.valueCriterion.set(badge.valueCriterion ?? null);
+    this.nodeId.set(badge.nodeId ?? null);
+    this.showForm.set(true);
+    // The form opens at the top of the page, maybe far from the card: take the focus to it.
+    afterNextRender(() => this.nameInput()?.nativeElement.querySelector('input')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** PUT is a full replacement: the rule goes as the badge had it, with the edited texts and icon. */
+  private saveEdit(badge: BadgeCatalog): void {
+    const dto: NewBadge = {
+      name: this.name().trim(),
+      description: this.description().trim(),
+      icon: this.iconSel()!,
+      type: badge.type,
+      criterion: badge.criterion,
+      valueCriterion: badge.valueCriterion,
+      nodeId: badge.nodeId,
+    };
+    this.persist(() => this.data.update(this.courseCohortId(), badge.badgeId, dto), true);
+  }
+
+  /**
+   * Sends a create or an edit. The request is built inside `defer`, so a mapper that throws
+   * synchronously (a badge from the backend without the criterion its type needs) still ends in
+   * the error branch instead of leaving the form stuck in "saving". The answer only touches the
+   * form it was sent from: if another one was opened meanwhile, it only reloads the catalog.
+   */
+  private persist(request: () => Observable<unknown>, editing: boolean): void {
+    const attempt = ++this.formAttempt;
     this.saving.set(true);
     this.errorKey.set(null);
-    this.data.create(this.courseCohortId(), dto).subscribe({
+    defer(request).subscribe({
       next: () => {
         this.saving.set(false);
-        this.cancelForm();
+        if (attempt === this.formAttempt) this.cancelForm();
         this.load();
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.errorKey.set(createErrorKey(err));
+        if (attempt !== this.formAttempt) return;
+        this.errorKey.set(createErrorKey(err, editing));
         // Move focus to the field the error is about, so keyboard users can fix it right away.
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
+  }
+
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
+  /** Badge the teacher asked to remove; null when the confirmation is closed. */
+  protected readonly removing = signal<BadgeCatalog | null>(null);
+  /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */
+  protected readonly confirmOpen = linkedSignal(() => this.removing() !== null);
+  /** True while the DELETE is in flight. */
+  protected readonly deleting = signal(false);
+  /** i18n key of the last removal error, shown in a danger callout above the catalog. */
+  protected readonly removeErrorKey = signal<string | null>(null);
+  /**
+   * Title of that callout: a badge that is already gone was not left in place, so it does not
+   * say that the removal failed.
+   */
+  protected readonly removeErrorTitle = computed(() =>
+    this.removeErrorKey() === 'badges.catalog.errors.notFound'
+      ? 'badges.catalog.errors.notFoundTitle'
+      : 'badges.catalog.errors.deleteTitle',
+  );
+
+  /** Opens the confirmation for a badge of the course (only TEACHER badges show the action). */
+  protected askRemove(badge: BadgeCatalog): void {
+    this.removeErrorKey.set(null);
+    // The modal can be closed with Escape or the X without emitting `cancelled`, which would
+    // leave the badge set and the next request for the same badge would not reopen the modal.
+    this.removing.set(null);
+    this.removing.set(badge);
+  }
+
+  /** Confirms and sends the soft-delete; on success the catalog reloads without the badge. */
+  protected confirmRemove(): void {
+    const badge = this.removing();
+    if (!badge || this.deleting()) return;
+    this.deleting.set(true);
+    this.data.remove(this.courseCohortId(), badge.badgeId).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.removeErrorKey.set(removeErrorMessageKey(err));
+        // A 404 means the badge is already gone (another tab, another teacher): the catalog
+        // reloads so the card disappears instead of staying there failing on every retry.
+        if (isNotFound(err)) this.load();
+        this.showRemoveError();
+      },
+    });
+  }
+
+  /**
+   * Brings the error callout into view: it sits above the catalog, which can be long enough
+   * for the notice to land off screen.
+   */
+  private showRemoveError(): void {
+    afterNextRender(
+      () => {
+        document
+          .getElementById('badge-remove-error')
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected cancelRemove(): void {
+    if (this.deleting()) return;
+    this.removing.set(null);
   }
 
   protected changeType(t: BadgeType): void {
@@ -274,7 +461,11 @@ export class BadgesCatalogPageComponent {
   }
 
   protected cancelForm(): void {
+    // A save still pending belongs to the form being closed: its answer must not reach the next one.
+    this.formAttempt++;
     this.showForm.set(false);
+    this.editing.set(null);
+    this.description.set('');
     this.errorKey.set(null);
     this.name.set('');
     this.iconSel.set(null);

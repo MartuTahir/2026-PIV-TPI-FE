@@ -1,10 +1,11 @@
 <section class="page">
-  <app-economy-breadcrumb
-    [section]="section()"
-    [course]="selected()?.courseName ?? null"
-    [courseId]="selected()?.courseId ?? null"
-  />
-
+  @if (isMovements()) {
+    <app-back-link
+      to="/accounting"
+      [queryParams]="movementsParams('all')"
+      [label]="'accounting.page.backToWallet' | t"
+    />
+  }
   <header class="page-header">
     <!-- The course picker sits on the row of the title; the subtitle goes below both. -->
     <div class="title-row">
@@ -57,19 +58,6 @@
           (selectionChange)="saveEquipment($event)"
         />
       } @else if (isMovements()) {
-        <!-- ui-kit: generic-back-link takes no queryParams, and the course of the wallet lives
-             in ?course=, so the way back is a kit-styled router link that keeps it. -->
-        <a
-          genericButton
-          variant="quiet"
-          size="sm"
-          class="back"
-          routerLink="/accounting"
-          [queryParams]="movementsParams('all')"
-        >
-          <generic-icon name="arrow-left" [size]="16" />
-          {{ 'accounting.page.backToWallet' | t }}
-        </a>
         <app-wallet-movements
           [movements]="listedMovements()"
           [loading]="movementsLoading()"
@@ -99,6 +87,7 @@
               </div>
             } @else if (movementsError()) {
               <generic-empty-state
+                role="status"
                 [title]="'accounting.movements.loadErrorTitle' | t"
                 [description]="'accounting.movements.loadErrorDescription' | t"
               >

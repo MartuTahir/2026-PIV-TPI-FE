@@ -3,7 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -12,13 +14,19 @@ import {
 
 import {
   GenericButton,
+  GenericIconName,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   CLASSROOM_MAX_LENGTH,
@@ -38,13 +46,77 @@ import {
   SHORT_DESCRIPTION_MAX_LENGTH,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
+import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
+import {
+  CohortSettingsSectionComponent,
+  CohortSettingsSectionState,
+} from '../cohort-settings-section/cohort-settings-section.component';
+
+/** Collapsible sections of the settings screen, in display order. */
+export type CohortSettingsSection =
+  | 'general'
+  | 'appearance'
+  | 'schedule'
+  | 'enrollment'
+  | 'integrations'
+  | 'ai'
+  | 'advanced'
+  | 'danger';
+
+/** Icon shown next to the title of each section. */
+const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
+  general: 'book',
+  appearance: 'palette',
+  schedule: 'calendar',
+  enrollment: 'users',
+  integrations: 'link',
+  ai: 'bot',
+  advanced: 'sliders',
+  danger: 'alert',
+};
+
+/** Sections in display order. */
+const SECTION_ORDER = Object.keys(SECTION_ICONS) as CohortSettingsSection[];
+
+/** Section that holds each field the form can send, so a pending change marks it. */
+const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
+  displayName: 'general',
+  visibility: 'general',
+  description: 'general',
+  shortDescription: 'general',
+  longDescription: 'general',
+  tags: 'general',
+  generalLinks: 'general',
+  color: 'appearance',
+  modality: 'schedule',
+  classroom: 'schedule',
+  startDate: 'schedule',
+  endDate: 'schedule',
+  startTime: 'schedule',
+  endTime: 'schedule',
+  enrollmentStartDate: 'enrollment',
+  enrollmentDeadline: 'enrollment',
+  maxStudents: 'enrollment',
+  invitationLinkTtlHours: 'enrollment',
+  gitOrganization: 'integrations',
+  organization: 'integrations',
+  registrationAlertDays: 'advanced',
+  aiEnabled: 'ai',
+};
 
 /**
- * Presentational form to edit the configurable data of a Course Cohort. It only
- * emits the fields that changed, so untouched settings are never overwritten.
+ * Presentational form to edit the configurable data of a Course Cohort, split in
+ * collapsible sections of which only one stays open. It only emits the fields
+ * that changed, so untouched settings are never overwritten. The page projects
+ * the integrations panel (`[settingsIntegrations]`), the AI links
+ * (`[settingsAi]`) and the destructive actions (`[settingsDanger]`).
+ *
+ * The container is not a `<form>`: the projected integrations panel has its own
+ * form, and nesting them would submit this one too.
  */
 @Component({
   selector: 'app-cohort-settings-form',
@@ -52,343 +124,431 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
   imports: [
     GenericButton,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
+    GenericSwitch,
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
+    CohortSettingsSectionComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
-    <form class="settings-form" (submit)="submit($event)" novalidate>
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.identification' | t }}</legend>
+    <div class="settings-form">
+      <div class="sections">
+        <app-cohort-settings-section
+          data-section="general"
+          [state]="sectionState('general')"
+          [icon]="icons.general"
+          [title]="'courses.settings.sections.general.title' | t"
+          [summary]="summaries().general"
+          [open]="openSection() === 'general'"
+          (openChange)="toggleSection('general', $event)"
+        >
+          <div class="group">
+            <div class="two-columns">
+              <div>
+                <generic-input
+                  [label]="'courses.settingsForm.displayName' | t"
+                  [placeholder]="'courses.settingsForm.displayNamePlaceholder' | t"
+                  [maxlength]="displayNameMaxLength"
+                  [error]="displayNameError()"
+                  [disabled]="locked()"
+                  [(value)]="displayName"
+                />
+                <div class="tpi-field name-foot">
+                  <span class="foot">
+                    <span class="tpi-messages">
+                      <span class="tpi-hint">
+                        {{
+                          'courses.settingsForm.displayNameHint'
+                            | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+                        }}
+                      </span>
+                    </span>
+                    <span class="tpi-hint tpi-num count">
+                      <span aria-hidden="true">
+                        {{ displayName().length }}/{{ displayNameMaxLength }}
+                      </span>
+                      <span class="tpi-sr-only">
+                        {{
+                          'courses.settingsForm.displayNameCount'
+                            | t: { used: displayName().length, max: displayNameMaxLength }
+                        }}
+                      </span>
+                    </span>
+                  </span>
+                </div>
+              </div>
 
-        <div class="two-columns">
-          <div>
-            <generic-input
-              [label]="'courses.settingsForm.displayName' | t"
-              [placeholder]="courseBaseName() || ('courses.settingsForm.displayName' | t)"
-              [error]="displayNameError()"
-              [disabled]="locked()"
-              [(value)]="displayName"
+              <generic-radio-group
+                name="cohort-visibility"
+                [label]="'courses.settingsForm.visibility' | t"
+                [options]="visibilityOptions()"
+                [value]="visibility()"
+                (valueChange)="onVisibilityChange($event)"
+              />
+            </div>
+
+            <div class="two-columns">
+              <generic-textarea
+                [label]="'courses.settingsForm.shortDescription' | t"
+                [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
+                [maxLength]="shortDescriptionMaxLength"
+                [showCount]="true"
+                [rows]="2"
+                [disabled]="locked()"
+                [(value)]="shortDescription"
+              />
+
+              <generic-textarea
+                [label]="'courses.settingsForm.longDescription' | t"
+                [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
+                [maxLength]="longDescriptionMaxLength"
+                [showCount]="true"
+                [rows]="3"
+                [disabled]="locked()"
+                [(value)]="longDescription"
+              />
+            </div>
+
+            <div>
+              <generic-input
+                [label]="'courses.settingsForm.tags' | t"
+                [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [disabled]="locked()"
+                [(value)]="tags"
+              />
+              <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
+            </div>
+
+            <fieldset class="subgroup">
+              <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
+              <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
+              <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
+            </fieldset>
+          </div>
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="appearance"
+          [state]="sectionState('appearance')"
+          [icon]="icons.appearance"
+          [title]="'courses.settings.sections.appearance.title' | t"
+          [summary]="summaries().appearance"
+          [open]="openSection() === 'appearance'"
+          (openChange)="toggleSection('appearance', $event)"
+        >
+          <app-cohort-color-picker
+            [disabled]="locked()"
+            [courseName]="displayName() || courseBaseName()"
+            [(color)]="color"
+          />
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="schedule"
+          [state]="sectionState('schedule')"
+          [icon]="icons.schedule"
+          [title]="'courses.settings.sections.schedule.title' | t"
+          [summary]="summaries().schedule"
+          [open]="openSection() === 'schedule'"
+          (openChange)="toggleSection('schedule', $event)"
+        >
+          <div class="group">
+            <div class="two-columns">
+              <generic-select
+                [label]="'courses.settingsForm.modality' | t"
+                [options]="modalityOptions()"
+                [disabled]="locked()"
+                [value]="selectsReady() ? modality() : ''"
+                (valueChange)="modality.set($event)"
+              />
+              <generic-input
+                [label]="'courses.settingsForm.classroom' | t"
+                [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [error]="classroomError()"
+                [disabled]="locked()"
+                [(value)]="classroom"
+              />
+            </div>
+
+            <div class="four-columns">
+              <generic-input
+                [label]="'courses.settingsForm.startDate' | t"
+                type="date"
+                [disabled]="locked()"
+                [(value)]="startDate"
+              />
+              <generic-input
+                [label]="'courses.settingsForm.endDate' | t"
+                type="date"
+                [error]="datesError()"
+                [disabled]="locked()"
+                [(value)]="endDate"
+              />
+              <generic-input
+                [label]="'courses.settingsForm.startTime' | t"
+                type="time"
+                [disabled]="locked()"
+                [(value)]="startTime"
+              />
+              <generic-input
+                [label]="'courses.settingsForm.endTime' | t"
+                type="time"
+                [error]="timesError()"
+                [disabled]="locked()"
+                [(value)]="endTime"
+              />
+            </div>
+          </div>
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="enrollment"
+          [state]="sectionState('enrollment')"
+          [icon]="icons.enrollment"
+          [title]="'courses.settings.sections.enrollment.title' | t"
+          [summary]="summaries().enrollment"
+          [open]="openSection() === 'enrollment'"
+          (openChange)="toggleSection('enrollment', $event)"
+        >
+          <div class="group">
+            <!-- The section title is plain text, so the help sits here. -->
+            <div class="help-row">
+              <span class="legend-row">
+                {{ 'courses.settingsForm.enrollment' | t }}
+                <app-help-hint [topic]="help.enrollment" />
+              </span>
+              <span class="legend-row">
+                {{ 'cohort.settings.invitations.legend' | t }}
+                <app-help-hint [topic]="help.invitations" />
+              </span>
+            </div>
+
+            <div class="two-columns">
+              <generic-input
+                [label]="'courses.settingsForm.enrollmentStart' | t"
+                type="date"
+                [disabled]="locked()"
+                [(value)]="enrollmentStartDate"
+              />
+              <generic-input
+                [label]="'courses.settingsForm.enrollmentDeadline' | t"
+                type="date"
+                [error]="enrollmentDatesError()"
+                [disabled]="locked()"
+                [(value)]="enrollmentDeadline"
+              />
+            </div>
+            <p class="hint">
+              {{ 'courses.settingsForm.enrollmentHint' | t }}
+            </p>
+
+            <div class="two-columns">
+              <generic-input
+                [label]="'courses.settingsForm.maxStudents' | t"
+                type="number"
+                [placeholder]="'courses.settingsForm.maxStudentsPlaceholder' | t"
+                [hint]="'courses.settingsForm.maxStudentsHint' | t: { max: maxStudentsLimit }"
+                [error]="maxStudentsError()"
+                [disabled]="locked()"
+                [(value)]="maxStudents"
+              />
+              <generic-input
+                [label]="'cohort.settings.invitations.linkTtl' | t"
+                type="number"
+                [hint]="
+                  'courses.settings.sections.enrollment.linkTtlHint'
+                    | t
+                      : {
+                          min: minInvitationLinkTtlHours,
+                          max: maxInvitationLinkTtlHours,
+                          default: defaultInvitationLinkTtlHours,
+                        }
+                "
+                [error]="invitationLinkTtlError()"
+                [disabled]="locked()"
+                [(value)]="invitationLinkTtlHours"
+              />
+            </div>
+          </div>
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="integrations"
+          [state]="sectionState('integrations')"
+          [icon]="icons.integrations"
+          [title]="'courses.settings.sections.integrations.title' | t"
+          [summary]="summaries().integrations"
+          [open]="openSection() === 'integrations'"
+          (openChange)="toggleSection('integrations', $event)"
+        >
+          <div class="group">
+            <fieldset class="subgroup">
+              <legend>{{ 'courses.settingsForm.git' | t }}</legend>
+              <generic-input
+                [label]="'courses.settingsForm.gitOrg' | t"
+                [placeholder]="'courses.settingsForm.gitOrgPlaceholder' | t"
+                [disabled]="locked()"
+                [(value)]="gitOrganization"
+              />
+              <p class="hint">{{ 'courses.settingsForm.gitHint' | t }}</p>
+            </fieldset>
+
+            <ng-content select="[settingsIntegrations]" />
+          </div>
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="ai"
+          [state]="sectionState('ai')"
+          [icon]="icons.ai"
+          [title]="'courses.settings.sections.ai.title' | t"
+          [summary]="summaries().ai"
+          [open]="openSection() === 'ai'"
+          (openChange)="toggleSection('ai', $event)"
+        >
+          <div class="group ai-group">
+            <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
+            <generic-switch
+              [label]="'courses.settings.aiSwitch' | t"
+              [disabled]="locked() || (aiTurnOnBlocked() && !aiSwitch())"
+              [(checked)]="aiSwitch"
             />
+            @if ((aiSwitch() || aiTurnOnBlocked()) && aiCalibrationHint()) {
+              <p class="hint">{{ aiCalibrationHint() }}</p>
+            }
+            <ng-content select="[settingsAi]" />
+          </div>
+        </app-cohort-settings-section>
+
+        <app-cohort-settings-section
+          data-section="advanced"
+          [state]="sectionState('advanced')"
+          [icon]="icons.advanced"
+          [title]="'courses.settings.sections.advanced.title' | t"
+          [summary]="summaries().advanced"
+          [open]="openSection() === 'advanced'"
+          (openChange)="toggleSection('advanced', $event)"
+        >
+          <div class="group">
+            <div class="two-columns">
+              <generic-input
+                [label]="'cohort.settings.invitations.alertDays' | t"
+                type="number"
+                [error]="registrationAlertDaysError()"
+                [disabled]="locked()"
+                [(value)]="registrationAlertDays"
+              />
+            </div>
             <p class="hint">
               {{
-                'courses.settingsForm.displayNameHint'
-                  | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+                'courses.settings.sections.advanced.alertDaysHint'
+                  | t
+                    : {
+                        min: minRegistrationAlertDays,
+                        max: maxRegistrationAlertDays,
+                        default: defaultRegistrationAlertDays,
+                      }
               }}
             </p>
           </div>
+        </app-cohort-settings-section>
 
-          <generic-select
-            [label]="'courses.settingsForm.visibility' | t"
-            [options]="visibilityOptions()"
-            [disabled]="locked()"
-            [value]="selectsReady() ? visibility() : ''"
-            (valueChange)="onVisibilityChange($event)"
-          />
-        </div>
-
-        <div class="two-columns">
-          <generic-textarea
-            [label]="'courses.settingsForm.shortDescription' | t"
-            [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
-            [maxLength]="shortDescriptionMaxLength"
-            [showCount]="true"
-            [rows]="2"
-            [disabled]="locked()"
-            [(value)]="shortDescription"
-          />
-
-          <generic-textarea
-            [label]="'courses.settingsForm.longDescription' | t"
-            [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
-            [maxLength]="longDescriptionMaxLength"
-            [showCount]="true"
-            [rows]="3"
-            [disabled]="locked()"
-            [(value)]="longDescription"
-          />
-        </div>
-
-        <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
-
-        <generic-input
-          [label]="'courses.settingsForm.tags' | t"
-          [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
-          [disabled]="locked()"
-          [(value)]="tags"
-        />
-        <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
-        <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
-        <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.git' | t }}</legend>
-
-        <generic-input
-          [label]="'courses.settingsForm.gitOrg' | t"
-          [placeholder]="'courses.settingsForm.gitOrgPlaceholder' | t"
-          [disabled]="locked()"
-          [(value)]="gitOrganization"
-        />
-        <p class="hint">{{ 'courses.settingsForm.gitHint' | t }}</p>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.course' | t }}</legend>
-
-        <div class="two-columns">
-          <generic-select
-            [label]="'courses.settingsForm.modality' | t"
-            [options]="modalityOptions()"
-            [disabled]="locked()"
-            [value]="selectsReady() ? modality() : ''"
-            (valueChange)="modality.set($event)"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.classroom' | t"
-            [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
-            [error]="classroomError()"
-            [disabled]="locked()"
-            [(value)]="classroom"
-          />
-        </div>
-
-        <div class="four-columns">
-          <generic-input
-            [label]="'courses.settingsForm.startDate' | t"
-            type="date"
-            [disabled]="locked()"
-            [(value)]="startDate"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.endDate' | t"
-            type="date"
-            [error]="datesError()"
-            [disabled]="locked()"
-            [(value)]="endDate"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.startTime' | t"
-            type="time"
-            [disabled]="locked()"
-            [(value)]="startTime"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.endTime' | t"
-            type="time"
-            [error]="timesError()"
-            [disabled]="locked()"
-            [(value)]="endTime"
-          />
-        </div>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.enrollment' | t }}</legend>
-
-        <div class="three-columns">
-          <generic-input
-            [label]="'courses.settingsForm.enrollmentStart' | t"
-            type="date"
-            [disabled]="locked()"
-            [(value)]="enrollmentStartDate"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.enrollmentDeadline' | t"
-            type="date"
-            [error]="enrollmentDatesError()"
-            [disabled]="locked()"
-            [(value)]="enrollmentDeadline"
-          />
-          <generic-input
-            [label]="'courses.settingsForm.maxStudents' | t"
-            type="number"
-            [placeholder]="'courses.settingsForm.maxStudentsPlaceholder' | t"
-            [error]="maxStudentsError()"
-            [disabled]="locked()"
-            [(value)]="maxStudents"
-          />
-        </div>
-        <p class="hint">
-          {{ 'courses.settingsForm.enrollmentHint' | t: { max: maxStudentsLimit } }}
-        </p>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend>{{ 'cohort.settings.invitations.legend' | t }}</legend>
-
-        <div class="two-columns">
-          <generic-input
-            [label]="'cohort.settings.invitations.linkTtl' | t"
-            type="number"
-            [error]="invitationLinkTtlError()"
-            [disabled]="locked()"
-            [(value)]="invitationLinkTtlHours"
-          />
-          <generic-input
-            [label]="'cohort.settings.invitations.alertDays' | t"
-            type="number"
-            [error]="registrationAlertDaysError()"
-            [disabled]="locked()"
-            [(value)]="registrationAlertDays"
-          />
-        </div>
-        <p class="hint">
-          {{
-            'cohort.settings.invitations.hint'
-              | t
-                : {
-                    linkTtl: invitationLinkTtlHours() || defaultInvitationLinkTtlHours,
-                    minLinkTtl: minInvitationLinkTtlHours,
-                    maxLinkTtl: maxInvitationLinkTtlHours,
-                    defaultLinkTtl: defaultInvitationLinkTtlHours,
-                    alertDays: registrationAlertDays() || defaultRegistrationAlertDays,
-                    minAlertDays: minRegistrationAlertDays,
-                    maxAlertDays: maxRegistrationAlertDays,
-                    defaultAlertDays: defaultRegistrationAlertDays,
-                  }
-          }}
-        </p>
-      </fieldset>
-
-      <div class="actions">
-        <generic-button
-          type="button"
-          variant="ghost"
-          [disabled]="locked() || !hasChanges()"
-          (click)="discard()"
+        <app-cohort-settings-section
+          data-section="danger"
+          tone="danger"
+          [icon]="icons.danger"
+          [title]="'courses.settings.sections.danger.title' | t"
+          [summary]="'courses.settings.sections.danger.summary' | t"
+          [open]="openSection() === 'danger'"
+          (openChange)="toggleSection('danger', $event)"
         >
-          {{ 'courses.settingsForm.discard' | t }}
-        </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="locked()">
-          {{ (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t }}
-        </generic-button>
+          <ng-content select="[settingsDanger]" />
+        </app-cohort-settings-section>
       </div>
 
-      <p class="status" aria-live="polite">{{ submitHint() }}</p>
-    </form>
+      @if (!readOnly()) {
+        <div class="save-bar" role="region" [attr.aria-label]="'courses.settings.saveBar.aria' | t">
+          <p class="save-status" [class.is-error]="!!saveError()" aria-live="polite">
+            @if (saveError()) {
+              {{ saveError() }}
+            } @else if (submitHint()) {
+              {{ submitHint() }}
+            } @else if (hasChanges()) {
+              <span class="dot" aria-hidden="true"></span>
+              {{ changeCountLabel() }}
+            } @else if (saveSuccess()) {
+              {{ 'courses.settings.saveBar.saved' | t }}
+            } @else {
+              {{ 'courses.settings.saveBar.none' | t }}
+            }
+          </p>
+          <div class="actions">
+            <generic-button
+              variant="ghost"
+              [disabled]="locked() || !hasChanges()"
+              (click)="discard()"
+            >
+              {{ 'courses.settingsForm.discard' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              [disabled]="locked() || !hasChanges()"
+              (click)="submit()"
+            >
+              {{
+                (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t
+              }}
+            </generic-button>
+          </div>
+        </div>
+      }
+    </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    .settings-form {
-      display: grid;
-      gap: 1.15rem;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    .group {
-      display: grid;
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    legend {
-      margin-bottom: 0.25rem;
-      padding: 0 0 0.35rem;
-      width: 100%;
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .hint,
-    .status {
-      margin: -0.35rem 0 0;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .status:empty {
-      display: none;
-    }
-
-    .two-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.85rem;
-      align-items: start;
-    }
-
-    .three-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 0.85rem;
-      align-items: start;
-    }
-
-    .four-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr 1fr;
-      gap: 0.85rem;
-      align-items: start;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    @media (max-width: 48rem) {
-      .four-columns {
-        grid-template-columns: 1fr 1fr;
-      }
-
-      .three-columns {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 36rem) {
-      .two-columns,
-      .four-columns {
-        grid-template-columns: 1fr;
-      }
-
-      .actions {
-        flex-direction: column-reverse;
-      }
-    }
-  `,
+  styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   readonly settings = input.required<CohortSettings>();
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
   readonly courseBaseName = input('');
   readonly readOnly = input(false);
   readonly submitting = input(false);
+  /** External groups (Telegram, Discord) that are already linked. */
+  readonly connectedGroups = input(0);
+  /** Whether the cohort uses AI, as saved. */
+  readonly aiEnabled = input(true);
+  /** Reminder shown while AI is turned on and the calibration is not approved yet. */
+  readonly aiCalibrationHint = input('');
+  /**
+   * Whether AI cannot be turned on: an active cohort needs an approved calibration first.
+   * Turning it off is always allowed.
+   */
+  readonly aiTurnOnBlocked = input(false);
+  /** Message of the last failed save, shown in the save bar. */
+  readonly saveError = input('');
+  /** Whether the last save succeeded, shown in the save bar until something changes. */
+  readonly saveSuccess = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
 
+  readonly icons = SECTION_ICONS;
+  readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+
+  /** Help of the enrollment and invitation fields, beside their legends. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
   readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
@@ -398,13 +558,17 @@ export class CohortSettingsFormComponent {
     this.i18n.lang();
     return COHORT_MODALITY_OPTIONS.map(option => ({ ...option, label: this.i18n.t(option.label) }));
   });
-  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+  readonly visibilityOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return COHORT_VISIBILITY_OPTIONS.map(option => ({
       ...option,
       label: this.i18n.t(option.label),
+      disabled: this.locked(),
     }));
   });
+
+  /** The only open section; all of them start closed so the screen opens on the summaries. */
+  readonly openSection = signal<CohortSettingsSection | null>(null);
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
@@ -430,6 +594,7 @@ export class CohortSettingsFormComponent {
   readonly invitationLinkTtlHours = linkedSignal(() =>
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
+  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
   readonly registrationAlertDays = linkedSignal(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
@@ -449,7 +614,16 @@ export class CohortSettingsFormComponent {
 
   readonly locked = computed(() => this.readOnly() || this.submitting());
 
-  onVisibilityChange(value: string): void {
+  /** Opens `section` and closes the rest, or closes it when the user collapses it. */
+  toggleSection(section: CohortSettingsSection, open: boolean): void {
+    if (open) {
+      this.openSection.set(section);
+    } else if (this.openSection() === section) {
+      this.openSection.set(null);
+    }
+  }
+
+  onVisibilityChange(value: string | undefined): void {
     if (value === 'PUBLIC' || value === 'PRIVATE') {
       this.visibility.set(value);
     }
@@ -553,6 +727,23 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  /** Sections that hold at least one field with an error. */
+  readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
+    const invalid = new Set<CohortSettingsSection>();
+    if (this.displayNameError()) invalid.add('general');
+    if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
+    if (this.enrollmentDatesError() || this.maxStudentsError() || this.invitationLinkTtlError()) {
+      invalid.add('enrollment');
+    }
+    if (this.registrationAlertDaysError()) invalid.add('advanced');
+    return invalid;
+  });
+
+  /** First section, in display order, that holds a field with an error. */
+  private readonly firstInvalidSection = computed<CohortSettingsSection | null>(
+    () => SECTION_ORDER.find(section => this.invalidSections().has(section)) ?? null,
+  );
+
   private readonly parsedTags = computed<string[]>(() =>
     this.tags()
       .split(',')
@@ -631,26 +822,173 @@ export class CohortSettingsFormComponent {
       changes.organization = this.gitOrganization().trim() || undefined;
       changes.gitOrganization = this.gitOrganization().trim() || undefined;
     }
+    if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
 
   readonly hasChanges = computed(() => Object.keys(this.changes()).length > 0);
 
-  submit(event: SubmitEvent): void {
-    event.preventDefault();
+  /** Sections holding at least one unsaved change. */
+  readonly changedSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
+    const { settings, ...topLevel } = this.changes();
+    const keys = [...Object.keys(topLevel), ...Object.keys(settings ?? {})];
+    return new Set(keys.map(key => FIELD_SECTIONS[key]).filter(Boolean));
+  });
+
+  /**
+   * Number of fields with unsaved changes. The legacy `description` copy, the
+   * `organization` alias and the Git organization sent twice travel with the field
+   * they mirror, so each field counts once.
+   */
+  readonly changeCount = computed(() => {
+    const { settings, ...topLevel } = this.changes();
+    const fields = new Set([...Object.keys(topLevel), ...Object.keys(settings ?? {})]);
+    fields.delete('description');
+    fields.delete('organization');
+    return fields.size;
+  });
+
+  /** Save bar text for the pending changes, in singular or plural. */
+  readonly changeCountLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.changeCount();
+    return count === 1
+      ? this.i18n.t('courses.settings.saveBar.countOne')
+      : this.i18n.t('courses.settings.saveBar.countMany', { count });
+  });
+
+  /** An invalid field outweighs a pending change; the danger zone holds no fields. */
+  sectionState(section: CohortSettingsSection): CohortSettingsSectionState {
+    if (this.invalidSections().has(section)) return 'invalid';
+    return this.changedSections().has(section) ? 'modified' : 'idle';
+  }
+
+  /** One-line description of each section, shown while it is closed. */
+  readonly summaries = computed<Record<Exclude<CohortSettingsSection, 'danger'>, string>>(() => {
+    this.i18n.lang();
+    const withPending = (section: CohortSettingsSection, parts: string[]): string => {
+      const state = this.sectionState(section);
+      return joinParts(
+        state === 'idle'
+          ? parts
+          : [this.i18n.t(`courses.settings.sections.state.${state}`), ...parts],
+      );
+    };
+
+    return {
+      general: withPending('general', this.generalSummary()),
+      appearance: withPending('appearance', this.appearanceSummary()),
+      schedule: withPending('schedule', this.scheduleSummary()),
+      enrollment: withPending('enrollment', this.enrollmentSummary()),
+      integrations: withPending('integrations', this.integrationsSummary()),
+      ai: withPending('ai', [
+        this.i18n.t(
+          this.aiSwitch() ? 'courses.settings.sections.ai.on' : 'courses.settings.sections.ai.off',
+        ),
+      ]),
+      advanced: withPending('advanced', [
+        this.i18n.t('courses.settings.sections.advanced.summary', {
+          days: this.parsedRegistrationAlertDays() ?? DEFAULT_REGISTRATION_ALERT_DAYS,
+        }),
+      ]),
+    };
+  });
+
+  private generalSummary(): string[] {
+    const tags = this.parsedTags().length;
+    return [
+      this.displayName().trim() || this.courseBaseName(),
+      this.i18n.t('courses.settings.sections.general.visibleFor', {
+        audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
+      }),
+      tags > 0 ? this.i18n.t('courses.settings.sections.general.tags', { count: tags }) : '',
+    ];
+  }
+
+  private appearanceSummary(): string[] {
+    const color = this.color().trim();
+    if (!color) return [this.i18n.t('courses.settings.sections.appearance.colorNone')];
+    const preset = ACCENT_PRESETS.find(item => item.hex.toLowerCase() === color.toLowerCase());
+    const name = preset?.label ?? this.i18n.t('courses.settings.sections.appearance.custom');
+    return [
+      this.i18n.t('courses.settings.sections.appearance.color', {
+        value: `${name} (${color.toUpperCase()})`,
+      }),
+    ];
+  }
+
+  private scheduleSummary(): string[] {
+    const modality = this.modality();
+    const start = this.startTime();
+    const end = this.endTime();
+    const label = (key: string, value: string): string =>
+      value ? this.i18n.t(`courses.settings.sections.schedule.${key}`, { value }) : '';
+    return [
+      label('modality', modality ? this.i18n.t(`courses.modality.${modality}`) : ''),
+      label(
+        'dates',
+        this.startDate() && this.endDate()
+          ? `${this.formatDate(this.startDate())}–${this.formatDate(this.endDate())}`
+          : '',
+      ),
+      label('time', start && end ? `${start}–${end}` : ''),
+    ];
+  }
+
+  private enrollmentSummary(): string[] {
+    const today = toLocalIsoDate(new Date());
+    const opens = this.enrollmentStartDate();
+    const closes = this.enrollmentDeadline();
+    let status: string;
+    if (opens && opens > today) {
+      status = this.i18n.t('courses.settings.sections.enrollment.opensOn', {
+        date: this.formatDate(opens),
+      });
+    } else if (closes && closes < today) {
+      status = this.i18n.t('courses.settings.sections.enrollment.closed');
+    } else {
+      status = this.i18n.t('courses.settings.sections.enrollment.open');
+    }
+    const max = this.parsedMaxStudents();
+    return [
+      status,
+      max !== null && !Number.isNaN(max)
+        ? this.i18n.t('courses.settings.sections.enrollment.maxSummary', { max })
+        : '',
+    ];
+  }
+
+  private integrationsSummary(): string[] {
+    const count = this.connectedGroups() + (this.gitOrganization().trim() ? 1 : 0);
+    if (count === 0) return [this.i18n.t('courses.settings.sections.integrations.none')];
+    return [
+      this.i18n.t(
+        count === 1
+          ? 'courses.settings.sections.integrations.one'
+          : 'courses.settings.sections.integrations.many',
+        { count },
+      ),
+    ];
+  }
+
+  /** Formats an ISO date (`yyyy-MM-dd`) as a short date in the active language. */
+  private formatDate(isoDate: string): string {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    if (!year || !month || !day) return isoDate;
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    }).format(new Date(year, month - 1, day));
+  }
+
+  submit(): void {
     if (this.locked()) return;
-    if (
-      this.displayNameError() ||
-      this.datesError() ||
-      this.timesError() ||
-      this.classroomError() ||
-      this.enrollmentDatesError() ||
-      this.maxStudentsError() ||
-      this.invitationLinkTtlError() ||
-      this.registrationAlertDaysError()
-    ) {
+    const invalidSection = this.firstInvalidSection();
+    if (invalidSection) {
       this.submitHint.set(this.i18n.t('courses.settingsForm.reviewFields'));
+      this.revealSection(invalidSection);
       return;
     }
     if (!this.hasChanges()) {
@@ -686,8 +1024,29 @@ export class CohortSettingsFormComponent {
     this.registrationAlertDays.set(
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
+    this.aiSwitch.set(this.aiEnabled());
     this.submitHint.set('');
   }
+
+  /** Opens the section with an invalid field and moves the focus to that field. */
+  private revealSection(section: CohortSettingsSection): void {
+    this.openSection.set(section);
+    afterNextRender(
+      () => {
+        const body = this.host.nativeElement.querySelector(`[data-section="${section}"]`);
+        const field =
+          body?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+          body?.querySelector<HTMLElement>('input, textarea, select');
+        field?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+}
+
+/** Joins the non-empty parts of a summary with a middle dot. */
+function joinParts(parts: string[]): string {
+  return parts.filter(Boolean).join(' · ');
 }
 
 /** Parses an optional integer typed in a text field: null when blank, NaN when malformed. */

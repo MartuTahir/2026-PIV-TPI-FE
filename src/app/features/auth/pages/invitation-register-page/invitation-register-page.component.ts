@@ -12,13 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import {
-  GenericAvatar,
-  GenericButton,
-  GenericImportButton,
-  GenericInput,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericButton, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
@@ -63,7 +57,6 @@ function passwordsMatch(group: {
     GenericButton,
     GenericImportButton,
     GenericInput,
-    GenericSpinner,
     TPipe,
     PasswordStrength,
     TermsAcceptanceComponent,
@@ -218,7 +211,11 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.loading.set(false);
           this.errorMessage.set(
-            invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
+            invitationErrorMessage(
+              error,
+              this.i18n.t('invitation.register.submitFailed'),
+              this.i18n,
+            ),
           );
         },
       });

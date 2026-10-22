@@ -6,14 +6,23 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -38,9 +47,9 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-edit-goal-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
     CourseClosedNoticeComponent,
@@ -54,13 +63,6 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     } @else {
       <section class="editor-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
           <header>
             <h1>{{ 'marketplace.goals.manage.editTitle' | t }}</h1>
             <p class="subtitle">{{ subtitle() }}</p>
@@ -141,16 +143,29 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
             (saveChanges)="onSubmit({ request: $event })"
+            (saveAndPublish)="onSaveAndPublish({ request: $event })"
             (cancelled)="goBack()"
           />
         }
       </section>
     }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
   `,
   styleUrl: './edit-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditGoalPageComponent {
+export class EditGoalPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -160,6 +175,15 @@ export class EditGoalPageComponent {
   private readonly context = inject(CourseMarketContextService);
 
   readonly courseId = input.required<string>();
+
+  private readonly form = viewChild(GoalFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
   readonly goalId = input.required<string>();
 
   private readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -264,6 +288,9 @@ export class EditGoalPageComponent {
       this.goalId();
       this.submitForbidden.set(false);
       this.closedByServer.set(false);
+      this.lastPayload = null;
+      this.errorDetail.set(undefined);
+      this.fieldErrors.set({});
     });
   }
 
@@ -277,6 +304,11 @@ export class EditGoalPageComponent {
     this.sendUpdate(event.request);
   }
 
+  /** Saves and publishes in one transaction, so a publication failure saves no partial changes. */
+  onSaveAndPublish(event: { request: GoalUpdateRequest }): void {
+    this.onSubmit({ request: { ...event.request, publish: true } });
+  }
+
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendUpdate(this.lastPayload);
@@ -284,33 +316,43 @@ export class EditGoalPageComponent {
   }
 
   private sendUpdate(req: GoalUpdateRequest): void {
+    const courseId = this.courseId();
+    const goalId = this.goalId();
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
 
-    this.goalsService.update(this.courseId(), Number(this.goalId()), req).subscribe({
+    this.goalsService.update(courseId, Number(goalId), req).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.saved'));
-        this.goBack();
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.toast.success(
+          this.i18n.t(
+            req.publish
+              ? 'marketplace.goals.manage.toasts.published'
+              : 'marketplace.goals.manage.toasts.saved',
+          ),
+        );
+        this.leave.leaveAfterSave(['/marketplace/manage', courseId, 'goals']);
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
-        if (isCourseClosedError(err)) {
-          this.closedByServer.set(true);
-        } else if (isMarketForbidden(err)) {
-          this.submitForbidden.set(true);
-        } else {
-          this.errorDetail.set(
-            marketErrorMessage(
-              this.i18n,
-              err,
-              this.i18n.t('marketplace.goals.manage.toasts.error'),
-            ),
-          );
-          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
-        }
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.onRequestError(err);
       },
     });
+  }
+
+  private onRequestError(err: unknown): void {
+    if (isCourseClosedError(err)) {
+      this.closedByServer.set(true);
+    } else if (isMarketForbidden(err)) {
+      this.submitForbidden.set(true);
+    } else {
+      this.errorDetail.set(
+        marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
+      );
+      this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+    }
   }
 }

@@ -1,29 +1,10 @@
-<generic-modal
-  [open]="open()"
-  (openChange)="open.set($event)"
-  (closed)="onCancel()"
-  [title]="'challengeForm.delete.title' | t"
-  [subtitle]="'challengeForm.delete.subtitle' | t"
-  [closeLabel]="'challengeForm.close' | t"
-  size="sm"
-  [dismissable]="!isDeleting()"
->
-  @if (errorMessage()) {
-    <generic-callout tone="danger" [title]="'challengeForm.delete.error' | t" role="alert">
-      <p>{{ errorMessage() }}</p>
-    </generic-callout>
-  }
-  <div class="modal-message">
-    <p>{{ 'challengeForm.delete.question' | t }}</p>
-    <strong>{{ challengeTitle() }}</strong>
-    <p>{{ 'challengeForm.delete.warning' | t }}</p>
-  </div>
-  <div footer class="modal-footer-actions">
-    <generic-button variant="ghost" [disabled]="isDeleting()" (click)="onCancel()">
-      {{ 'challengeForm.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" [disabled]="isDeleting()" (click)="onConfirm()">
-      {{ (isDeleting() ? 'challengeForm.delete.deleting' : 'challengeForm.delete.confirm') | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+<generic-confirm-modal
+  destructive
+  [(open)]="open"
+  [title]="'challengeForm.delete.title' | t: { title: challengeTitle() }"
+  [message]="'challengeForm.delete.message' | t"
+  [confirmLabel]="'challengeForm.delete.confirm' | t"
+  [cancelLabel]="'challengeForm.cancel' | t"
+  (confirmed)="onConfirm()"
+  (cancelled)="onCancel()"
+/>

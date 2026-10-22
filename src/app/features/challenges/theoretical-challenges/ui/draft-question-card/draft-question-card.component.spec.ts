@@ -138,7 +138,7 @@ describe('DraftQuestionCardComponent (HU86)', () => {
   });
 
   it('does not save an invalid edition and says what to fix', () => {
-    render(question({ type: 'SINGLE_WORD', options: undefined, expectedAnswer: 'pila' }));
+    render(question({ type: 'SHORT_ANSWER', options: undefined, expectedAnswer: 'pila' }));
     click('Editar');
 
     const answer = fixture.debugElement
@@ -156,7 +156,7 @@ describe('DraftQuestionCardComponent (HU86)', () => {
   it('emits a valid edition', () => {
     render(
       question({
-        type: 'ESSAY',
+        type: 'OPEN_ANSWER',
         options: undefined,
         expectedAnswer: 'Una estructura LIFO de datos.',
       }),

@@ -1,16 +1,18 @@
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
- * Help topics for the AI consumption slice: contextual popovers next to screen headings.
- * Definitions are approved by the screen owner; evidence is kept in `help-sources.ts`.
+ * Help of the AI consumption screens, beside each heading. The texts live in the
+ * `admin.aiConsumption.help.*` dictionaries. Only what the platform does today is said. The
+ * evidence behind each text is in `help-sources.ts`, which only the spec reads, so it does not
+ * travel in the bundle.
  */
-export const AI_CONSUMPTION_HELP_TOPICS: Readonly<Record<'estimated', HelpTopic>> = {
-  estimated: {
-    id: 'estimated',
-    titleKey: 'admin.aiConsumption.help.estimated.title',
+export const AI_CONSUMPTION_HELP_TOPICS: Readonly<Record<'estimatedAmounts', HelpTopic>> = {
+  estimatedAmounts: {
+    id: 'estimatedAmounts',
+    titleKey: 'admin.aiConsumption.help.estimatedAmounts.title',
     stepKeys: [
-      'admin.aiConsumption.help.estimated.step1',
-      'admin.aiConsumption.help.estimated.step2',
+      'admin.aiConsumption.help.estimatedAmounts.step1',
+      'admin.aiConsumption.help.estimatedAmounts.step2',
     ],
   },
 };

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
 /** Under the field: a course picked opens its panel by itself, so it says so (WCAG 3.2.2). */
@@ -16,21 +17,16 @@ export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
  */
 @Component({
   selector: 'app-teacher-panel-course-form',
-  imports: [CoursePickerComponent],
+  imports: [CoursePickerComponent, TPipe],
   template: `
     <app-course-picker
-      label="Curso"
+      [label]="'admin.teacherPanel.courseForm.course' | t"
       [hint]="pickedHint"
       [value]="courseId() ?? ''"
       (valueChange)="pick($event)"
     />
   `,
-  styles: `
-    :host {
-      display: block;
-      max-width: 28rem;
-    }
-  `,
+  styleUrl: './course-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeacherPanelCourseFormComponent {

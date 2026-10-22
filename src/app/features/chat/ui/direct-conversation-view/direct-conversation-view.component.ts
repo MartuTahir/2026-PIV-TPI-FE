@@ -100,6 +100,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [institutional]="institutional()"
                 (appeal)="appeal.emit(message)"
                 (reply)="reply.emit(message)"
+                (report)="report.emit(message)"
               />
             }
           }
@@ -124,6 +125,9 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             (dismiss)="replyCancel.emit()"
           />
         }
+
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
@@ -271,6 +275,7 @@ export class DirectConversationViewComponent {
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
   readonly replyCancel = output<void>();
+  readonly report = output<CourseChannelMessage>();
   readonly retry = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();

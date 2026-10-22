@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -55,8 +56,12 @@ import {
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
 import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
+import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
+
+/** How often the offers' expiry is re-evaluated while the form stays open. */
+const OFFER_CLOCK_TICK_MS = 30000;
 
 /** A typed amount to clamp, or undefined while empty or invalid: validation flags that text. */
 function parseAmount(raw: string): number | undefined {
@@ -195,7 +200,7 @@ function parseAmount(raw: string): number | undefined {
               </div>
 
               @if (rewardItemSource() === 'offer') {
-                @if (eligibleOffers().length === 0) {
+                @if (offerSelectOptions().length === 0) {
                   <generic-callout
                     tone="warning"
                     [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
@@ -204,14 +209,18 @@ function parseAmount(raw: string): number | undefined {
                   <generic-select
                     [label]="'marketplace.goals.manage.form.selectOffer' | t"
                     [options]="offerSelectOptions()"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
+                    [hint]="offerSelectHint()"
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="selectedOfferIdStr"
                   />
+                  @if (offerStatusNotice()) {
+                    <generic-callout
+                      tone="danger"
+                      density="compact"
+                      [live]="true"
+                      [title]="offerStatusNotice()"
+                    />
+                  }
                 }
               } @else {
                 <generic-select
@@ -240,6 +249,7 @@ function parseAmount(raw: string): number | undefined {
 
                 <generic-textarea
                   [label]="'marketplace.goals.manage.form.customDescription' | t"
+                  [placeholder]="templateDescription()"
                   [error]="fieldError('rewardCustomDescription')"
                   [hint]="
                     hasContributions()
@@ -509,6 +519,16 @@ function parseAmount(raw: string): number | undefined {
             {{ 'marketplace.goals.manage.form.publishGoal' | t }}
           </generic-button>
         } @else {
+          @if (isDraft()) {
+            <generic-button
+              variant="secondary"
+              [disabled]="submitting()"
+              (click)="submitSaveAndPublish()"
+            >
+              {{ 'marketplace.goals.manage.form.saveAndPublish' | t }}
+            </generic-button>
+          }
+
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
             {{ 'marketplace.goals.manage.form.saveChanges' | t }}
           </generic-button>
@@ -532,9 +552,12 @@ export class GoalFormComponent {
   readonly saveDraft = output<GoalCreateRequest>();
   readonly publishGoal = output<GoalCreateRequest>();
   readonly saveChanges = output<GoalUpdateRequest>();
+  readonly saveAndPublish = output<GoalUpdateRequest>();
   readonly cancelled = output<void>();
 
   readonly isEdit = computed(() => !!this.initialGoal());
+  /** Only a draft can still be published, so the edit form offers it just then. */
+  readonly isDraft = computed(() => this.initialGoal()?.status === 'DRAFT');
   readonly hasContributions = computed(() => {
     const goal = this.initialGoal();
     if (!goal) return false;
@@ -688,6 +711,36 @@ export class GoalFormComponent {
 
   readonly touched = signal(false);
 
+  /** Every editable field, to tell whether the form differs from how it started. */
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.title(),
+      this.description(),
+      this.targetAmountStr(),
+      this.benefitType(),
+      this.rewardItemSource(),
+      this.selectedOfferIdStr(),
+      this.selectedTemplateId(),
+      this.rewardCustomName(),
+      this.rewardCustomDescription(),
+      this.rewardChargesStr(),
+      this.rewardMultiplierStr(),
+      this.rewardAttemptsStr(),
+      this.externalBenefitTitle(),
+      this.externalBenefitDescription(),
+      this.contributionMode(),
+      this.minContributionStr(),
+      this.maxPerStudentStr(),
+      this.fixedAmountStr(),
+      this.onFailure(),
+      this.closesAt(),
+    ]),
+  );
+  /** The snapshot the form started with: the defaults, or the loaded goal. */
+  private readonly pristine = signal(this.snapshot());
+  /** True while the form differs from its initial value (the loaded goal when editing). */
+  readonly isDirty = computed(() => this.snapshot() !== this.pristine());
+
   /**
    * Moves focus to the first control with an error, in document order. It waits for the
    * next render: the errors of the submit that just failed are not in the DOM yet.
@@ -708,6 +761,8 @@ export class GoalFormComponent {
   }
 
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), OFFER_CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     effect(() => {
       const serverErrors = this.serverFieldErrors();
       if (Object.keys(serverErrors).length > 0) {
@@ -768,6 +823,7 @@ export class GoalFormComponent {
           this.externalBenefitTitle.set(goal.externalBenefit.title);
           this.externalBenefitDescription.set(goal.externalBenefit.description ?? '');
         }
+        this.pristine.set(this.snapshot());
       });
     });
   }
@@ -775,6 +831,12 @@ export class GoalFormComponent {
   readonly selectedTemplateItemType = computed((): ItemType | undefined => {
     const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
     return tpl?.itemType;
+  });
+
+  /** An empty custom description is saved as the template's, so the field shows it as a hint. */
+  readonly templateDescription = computed(() => {
+    const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
+    return tpl?.description ?? '';
   });
 
   readonly benefitTypeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -811,12 +873,86 @@ export class GoalFormComponent {
     ];
   });
 
+  /**
+   * Publication state of every eligible offer. A paused or expired offer stays
+   * selectable (the goal stores a copy, D27) but is labelled and listed last.
+   * Expired wins over paused, as in `publicationState`.
+   */
+  /** Ticking clock so an offer that expires while the form is open is relabelled. */
+  readonly now = signal(new Date());
+
+  private readonly offerStates = computed(() => {
+    const now = this.now();
+    return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
+  });
+
+  /**
+   * Offer the stored reward points at when it is no longer in the course catalog.
+   * Derived from the goal, not from the selection, so it stays pickable.
+   */
+  private readonly missingStoredOfferId = computed(() => {
+    const id = this.initialGoal()?.rewardItem?.sourceOfferId;
+    if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
+    return id;
+  });
+
   readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.eligibleOffers().map(offer => ({
+    const states = this.offerStates();
+    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
+    const label = (offer: CourseCatalogManageOffer): string => {
+      const state = states.get(offer.id);
+      const suffix =
+        state && state !== 'ACTIVE'
+          ? ` (${this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`)})`
+          : '';
+      return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
+    };
+    const eligible = this.eligibleOffers();
+    // Stable partition: active offers first, the rest keep the catalog order.
+    const ordered = [
+      ...eligible.filter(offer => states.get(offer.id) === 'ACTIVE'),
+      ...eligible.filter(offer => states.get(offer.id) !== 'ACTIVE'),
+    ];
+    const options: GenericSelectOption[] = ordered.map(offer => ({
       value: String(offer.id),
-      label: `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${this.i18n.t('marketplace.goals.manage.units.coins')})`,
+      label: label(offer),
     }));
+    const missingId = this.missingStoredOfferId();
+    if (missingId !== undefined) {
+      const name = this.initialGoal()?.rewardItem?.customName ?? `#${missingId}`;
+      options.push({
+        value: String(missingId),
+        label: `${name} (${this.i18n.t('marketplace.goals.manage.form.offerStatus.missing')})`,
+      });
+    }
+    return options;
+  });
+
+  /** Locked-policy help plus the explanation for a paused, expired or missing selected offer. */
+  readonly offerSelectHint = computed(() => {
+    this.i18n.lang();
+    return this.hasContributions()
+      ? this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp')
+      : '';
+  });
+
+  /** Status of the selected reward offer (paused, expired or gone), shown as a danger notice under the select. */
+  readonly offerStatusNotice = computed(() => {
+    this.i18n.lang();
+    const parts: string[] = [];
+    const selectedId = Number(this.selectedOfferIdStr());
+    const state = this.offerStates().get(selectedId);
+    if (state && state !== 'ACTIVE') {
+      parts.push(
+        this.i18n.t('marketplace.goals.manage.form.offerStatusHint', {
+          status: this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`),
+        }),
+      );
+    } else if (selectedId === this.missingStoredOfferId()) {
+      parts.push(this.i18n.t('marketplace.goals.manage.form.offerMissingHint'));
+    }
+    return parts.join(' ');
   });
 
   readonly templateSelectOptions = computed<GenericSelectOption[]>(() => {
@@ -1178,9 +1314,21 @@ export class GoalFormComponent {
   }
 
   submitUpdate(): void {
+    const patch = this.validUpdatePatch();
+    if (patch) this.saveChanges.emit(patch);
+  }
+
+  submitSaveAndPublish(): void {
+    if (!this.isDraft()) return;
+    const patch = this.validUpdatePatch();
+    if (patch) this.saveAndPublish.emit(patch);
+  }
+
+  /** The PATCH for the edit form, or undefined (focusing the first invalid field) when it fails validation. */
+  private validUpdatePatch(): GoalUpdateRequest | undefined {
     this.touched.set(true);
     const initial = this.initialGoal();
-    if (!initial) return;
+    if (!initial) return undefined;
 
     const payload = this.currentCreatePayload();
     const hasContribs = this.hasContributions();
@@ -1208,9 +1356,9 @@ export class GoalFormComponent {
     const errors = validateGoalUpdate(initial, patch);
     if (Object.keys(errors).length > 0) {
       this.focusFirstInvalid();
-      return;
+      return undefined;
     }
 
-    this.saveChanges.emit(patch);
+    return patch;
   }
 }

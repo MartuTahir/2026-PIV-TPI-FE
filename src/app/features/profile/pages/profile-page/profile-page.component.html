@@ -2,14 +2,6 @@
 
 @if (me(); as me) {
   <div class="profile">
-    <generic-breadcrumb
-      [showHome]="true"
-      [homeLabel]="'navbar.items.dashboard' | t"
-      [navLabel]="'profile.breadcrumb' | t"
-      [items]="breadcrumb()"
-      (homeClick)="goHome()"
-    />
-
     <app-profile-identity
       [me]="me"
       [photoAccept]="photoAccept"
@@ -19,9 +11,9 @@
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
       (photoSelected)="changePhoto($event)"
-      (photoRemove)="removePhoto()"
+      (photoRemove)="photoRemoveConfirmOpen.set(true)"
       (bannerSelected)="changeBanner($event)"
-      (bannerRemove)="removeBanner()"
+      (bannerRemove)="bannerRemoveConfirmOpen.set(true)"
     >
       @if (profileDetails(); as details) {
         <app-profile-bio
@@ -148,7 +140,7 @@
             />
           }
 
-          <div class="security-row">
+          <div class="security-row activity-row">
             @if (profileDetails(); as extended) {
               <app-profile-activity-card
                 [details]="extended"
@@ -310,6 +302,8 @@
               }
             </section>
           </generic-card>
+
+          <app-personal-notification-preferences />
 
           <div class="security-row">
             <generic-card>
@@ -576,9 +570,10 @@
                       variant="ghost"
                       size="md"
                       [destructive]="true"
+                      [disabled]="revoking()"
                       (click)="requestRevoke()"
                     >
-                      {{ 'profile.terms.revoke' | t }}
+                      {{ (revoking() ? 'profile.busy.withdrawing' : 'profile.terms.revoke') | t }}
                     </generic-button>
                   </div>
                 </app-terms-acceptance>
@@ -616,24 +611,35 @@
     (confirmed)="withdrawUpcomingAcceptance()"
   />
 
-  <generic-modal
+  <generic-confirm-modal
     [(open)]="revokeConfirmOpen"
     [title]="'profile.terms.revokeConfirmTitle' | t"
-    size="sm"
-  >
-    <p>{{ 'profile.terms.revokeConfirmText' | t }}</p>
-    @if (revokeError()) {
-      <generic-callout tone="danger">{{ revokeError() }}</generic-callout>
-    }
-    <div footer class="confirm-actions">
-      <generic-button variant="ghost" size="sm" [disabled]="revoking()" (click)="cancelRevoke()">
-        {{ 'profile.terms.revokeCancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" size="sm" [disabled]="revoking()" (click)="confirmRevoke()">
-        {{ (revoking() ? 'profile.busy.withdrawing' : 'profile.terms.revoke') | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'profile.terms.revokeConfirmText' | t"
+    [confirmLabel]="'profile.terms.revoke' | t"
+    [cancelLabel]="'profile.terms.revokeCancel' | t"
+    destructive
+    (confirmed)="confirmRevoke()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="photoRemoveConfirmOpen"
+    [title]="'profile.photo.removeConfirmTitle' | t"
+    [message]="'profile.photo.removeConfirmText' | t"
+    [confirmLabel]="'profile.photo.remove' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="removePhoto()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="bannerRemoveConfirmOpen"
+    [title]="'profile.banner.removeConfirmTitle' | t"
+    [message]="'profile.banner.removeConfirmText' | t"
+    [confirmLabel]="'profile.banner.remove' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="removeBanner()"
+  />
 
   <!-- Same form as /change-password (the forced change); rendered only while open so it starts empty. -->
   <generic-drawer

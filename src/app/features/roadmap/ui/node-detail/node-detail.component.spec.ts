@@ -25,11 +25,10 @@ describe('NodeDetailComponent', () => {
     readByMe: false,
   };
 
-  it('writes title, type and a pending status in text (CA1, CA3)', () => {
+  it('writes the title and a pending status in text (CA1, CA3)', () => {
     const text = render(unlocked);
 
     expect(text).toContain('Variables y tipos');
-    expect(text).toContain('Contenido');
     expect(text).toContain('Pendiente');
     expect(text).toContain('Obligatorio');
     expect(text).not.toContain('Leído');
@@ -40,6 +39,16 @@ describe('NodeDetailComponent', () => {
 
     expect(text).toContain('Leído');
     expect(text).not.toContain('Pendiente');
+  });
+
+  it('shows the material name without its extension or copy suffix', () => {
+    const text = render({
+      ...unlocked,
+      title: 'TUP_4C_MSII_GUIA_U1_Agile_HistoriaUsuarios (4).pdf',
+    });
+
+    expect(text).toContain('TUP_4C_MSII_GUIA_U1_Agile_HistoriaUsuarios');
+    expect(text).not.toContain('(4).pdf');
   });
 
   it('only says the node exists when it is locked (CA2)', () => {

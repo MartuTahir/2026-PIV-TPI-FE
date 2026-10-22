@@ -18,6 +18,7 @@
     </div>
   } @else if (goldenSets.error()) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.errors.load' | t"
     >

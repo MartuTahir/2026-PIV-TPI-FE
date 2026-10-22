@@ -25,7 +25,7 @@
             size="md"
             class="submit"
             [disabled]="loggingOut()"
-            (click)="logoutAndContinue()"
+            (click)="logoutConfirmOpen.set(true)"
           >
             {{
               (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue')
@@ -47,7 +47,7 @@
     @case ('error') {
       <div class="notice">
         <div class="notice-icon">⚠️</div>
-        <p class="notice-error">{{ errorMessage() }}</p>
+        <p role="alert" class="notice-error">{{ errorMessage() }}</p>
       </div>
       <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
         {{ 'invitation.page.goToLogin' | t }}
@@ -72,3 +72,13 @@
     }
   }
 </app-auth-shell>
+
+<generic-confirm-modal
+  [(open)]="logoutConfirmOpen"
+  [title]="'invitation.page.logoutConfirm.title' | t"
+  [message]="'invitation.page.logoutConfirm.text' | t"
+  [confirmLabel]="'invitation.page.logoutAndContinue' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="logoutAndContinue()"
+/>

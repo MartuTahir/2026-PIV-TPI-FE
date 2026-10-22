@@ -20,6 +20,7 @@ import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
 /** Page size of the professor's theoretical challenges. */
 const PAGE_SIZE = 20;
@@ -31,6 +32,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-my-quizzes-page',
   imports: [
+    AnnouncePaginationDirective,
     TheoryNavComponent,
     GenericButton,
     GenericCallout,
@@ -112,6 +114,7 @@ const PAGE_SIZE = 20;
           </generic-card>
           @if (totalElements() > pageSize) {
             <generic-pagination
+              appAnnouncePagination
               class="pager"
               [page]="page()"
               (pageChange)="page.set($event)"

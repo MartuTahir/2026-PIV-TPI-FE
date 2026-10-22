@@ -270,6 +270,7 @@
     [open]="true"
     [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
     size="sm"
+    [dismissable]="!scheduling()"
     (closed)="cancelScheduleConfirm()"
   >
     <p>{{ 'admin.legalTerms.scheduleConfirmText' | t }}</p>
@@ -313,7 +314,13 @@
       <generic-callout tone="danger">{{ deleteError() }}</generic-callout>
     }
     <div footer class="actions">
-      <generic-button variant="ghost" size="sm" [disabled]="deleting()" (click)="cancelDelete()">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        cdkFocusInitial
+        [disabled]="deleting()"
+        (click)="cancelDelete()"
+      >
         {{ 'admin.legalTerms.cancel' | t }}
       </generic-button>
       <generic-button variant="danger" size="sm" [disabled]="deleting()" (click)="confirmDelete()">
@@ -339,6 +346,7 @@
       <generic-button
         variant="ghost"
         size="sm"
+        cdkFocusInitial
         [disabled]="cancellingSchedule()"
         (click)="cancelCancelSchedule()"
       >

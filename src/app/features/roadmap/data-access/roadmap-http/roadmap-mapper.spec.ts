@@ -27,6 +27,7 @@ import {
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
 import {
   BackendBiome,
+  BackendMissingRule,
   BackendNodeProgressView,
   BackendRoadmapResponse,
 } from './backend-roadmap.dto';
@@ -408,6 +409,36 @@ describe('roadmap-mapper', () => {
     });
   });
 
+  it('keeps the streak fields of the progress for the screen model (HU-73, T-73.3)', () => {
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      currentStreak: 4,
+      maxStreak: 9,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(4);
+    expect(progress.maxStreak).toBe(9);
+  });
+
+  it('falls back to 0 when the backend omits the streak fields, instead of leaking undefined (T-73.3)', () => {
+    // An older backend (or the streak flag off) may not send them: the screen must never print
+    // "undefined".
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(0);
+    expect(progress.maxStreak).toBe(0);
+  });
+
   describe('progress block reason (HU-14)', () => {
     const progressWith = (
       node: BackendNodeProgressView,
@@ -417,6 +448,8 @@ describe('roadmap-mapper', () => {
         courseId: 'c-1',
         xpTotal: 0,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [node],
       });
 
@@ -425,10 +458,13 @@ describe('roadmap-mapper', () => {
       'course_archived',
       'content_not_read',
       'prerequisite_pending',
+      'unit_prerequisite_pending',
       'no_lives',
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'date_restricted',
+      'exam_date_restricted',
       'group_restricted',
     ];
     for (const reason of known) {
@@ -455,6 +491,63 @@ describe('roadmap-mapper', () => {
       });
     });
 
+    it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: {
+          op: 'AND',
+          missingXp: 200,
+          missingElements: ['a'],
+          missingGroups: [
+            { op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] },
+          ],
+        },
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'AND',
+        missingXp: 200,
+        missingElements: ['a'],
+        missingGroups: [{ op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] }],
+      });
+      expect(mapped.unitMissing).toBeUndefined();
+
+      const unit = progressWith({
+        nodeId: 'n-2',
+        status: 'locked',
+        blockReason: 'unit_prerequisite_pending',
+        unitMissing: { op: 'AND', missingXp: 0, missingElements: ['u1'], missingGroups: [] },
+      }).nodes[0];
+      expect(unit.unitMissing?.missingElements).toEqual(['u1']);
+      expect('missing' in unit).toBe(false);
+    });
+
+    it('reads a missing rule with omitted lists as empty, and keeps a node without it as before', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: { op: 'OR', missingXp: 50 } as BackendMissingRule,
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'OR',
+        missingXp: 50,
+        missingElements: [],
+        missingGroups: [],
+      });
+      expect(
+        progressWith({
+          nodeId: 'n-1',
+          status: 'locked',
+          blockReason: 'prerequisite_pending',
+          missing: null,
+        }).nodes[0],
+      ).toEqual({ nodeId: 'n-1', status: 'locked', blockReason: 'prerequisite_pending' });
+    });
+
     it('drops the reason on enabled and completed nodes', () => {
       expect(
         progressWith({ nodeId: 'n-1', status: 'enabled', blockReason: 'no_lives' }).nodes[0],
@@ -462,6 +555,23 @@ describe('roadmap-mapper', () => {
       expect(progressWith({ nodeId: 'n-2', status: 'completed' }).nodes[0]).toEqual({
         nodeId: 'n-2',
         status: 'completed',
+      });
+    });
+
+    it('maps availableAt and hidden from backend payload (T-49.10, T-49.12)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
+      });
+      expect(mapped.nodes[0]).toEqual({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
       });
     });
 

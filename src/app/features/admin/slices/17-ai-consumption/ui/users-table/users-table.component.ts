@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericTable,
@@ -12,17 +12,20 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { isNotApplicableAmount } from '../../data-access/ai-consumption-users-format';
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { ConsumptionRole, UserConsumption } from '../../data-access/ai-consumption.models';
+import { UsersSort, toUsersSort } from '../../data-access/users-sort';
 
 /** Prefix of the translation keys of every visible column. */
 const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
 
 /**
- * Presentational table of the users consumption screen: one row per user of a page, ordered by the
- * service (highest consumption first). Amounts print from exact strings, so no decimal is lost; a
- * professor's allocated and remaining fields come in the "not applicable" sentinel and show "No
- * aplica" instead of a zero balance. Users and courses show the names the caller resolved in
- * `userNames` and `courseNames`, or an "unnamed" text while they are on their way or when they
- * cannot be read: a UUID is never shown, not even abbreviated.
+ * Presentational table of the users consumption screen: one row per user of a page. Every column
+ * has a sort arrow; the table reports the column and direction and the page sorts every row of the
+ * role (not only the page) before handing it the page to draw, so the arrow on the header and the
+ * rows always agree. Each row carries its raw value for that sort (numbers for amounts and counts,
+ * the name on screen for text) and prints the formatted one in its cell. Amounts print from exact
+ * strings, so no decimal is lost; a professor's allocated and remaining fields come in the "not
+ * applicable" sentinel and show "No aplica" instead of a zero balance. Users and courses show the
+ * names the caller resolved, or an "unnamed" text: a UUID is never shown, not even abbreviated.
  */
 @Component({
   selector: 'app-users-table',
@@ -36,45 +39,48 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
       [searchable]="false"
       [pageSize]="pageSize()"
       [caption]="'admin.aiConsumption.users.tableCaption' | t"
+      (sortChange)="onSortChange($event.key, $event.direction)"
     >
       <ng-template genericTableCell="user" let-row>
         <span class="user-name" [class.unnamed]="row.unnamed">{{ row.user }}</span>
       </ng-template>
 
       <ng-template genericTableCell="allocated" let-row>
-        <span [class.no-applicable]="row.allocatedNoApplicable">{{ row.allocated }}</span>
+        <span class="amount" [class.no-applicable]="row.allocatedNoApplicable">
+          {{ row.allocatedLabel }}
+        </span>
+      </ng-template>
+
+      <ng-template genericTableCell="consumed" let-row>
+        <span class="amount">{{ row.consumedLabel }}</span>
       </ng-template>
 
       <ng-template genericTableCell="remaining" let-row>
-        <span [class.no-applicable]="row.remainingNoApplicable">{{ row.remaining }}</span>
+        <span class="amount" [class.no-applicable]="row.remainingNoApplicable">
+          {{ row.remainingLabel }}
+        </span>
+      </ng-template>
+
+      <ng-template genericTableCell="calls" let-row>
+        <span class="amount">{{ row.callsLabel }}</span>
+      </ng-template>
+
+      <ng-template genericTableCell="tokens" let-row>
+        <span class="amount">{{ row.tokensLabel }}</span>
       </ng-template>
     </generic-table>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .user-name {
-      font-weight: 600;
-    }
-    .user-name.unnamed {
-      color: var(--tpi-text-secondary);
-      font-weight: 400;
-    }
-    .no-applicable {
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './users-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsersTableComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Rows of the page, as the service returned them (already ordered). */
+  /** Rows of the page, already in the order the page sorted them. */
   readonly users = input.required<UserConsumption[]>();
 
-  /** Rows per page the table paginates; mirrors the query size. */
-  readonly pageSize = input(50);
+  /** Rows per page; the page passes exactly one page, so the table never pages on its own. */
+  readonly pageSize = input(10);
 
   /** Role of the tab that asked for them; eases the "not applicable" wording. */
   readonly role = input<ConsumptionRole>('PROFESSOR');
@@ -85,42 +91,62 @@ export class UsersTableComponent {
   /** Resolved user names by id, when the caller has them. */
   readonly userNames = input<ReadonlyMap<string, string>>(new Map());
 
-  /** Rows the generic table renders, with the phrases already translated. */
+  /** The admin clicked a column header: the page sorts every row of the role by it. */
+  readonly sortChange = output<UsersSort>();
+
+  /** Rows the generic table renders: sort values plus the labels already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
+    const numbers = new Intl.NumberFormat(locale);
     const isProfessor = this.role() === 'PROFESSOR';
     const courseNames = this.courseNames();
     const userNames = this.userNames();
     const unnamedUser = this.i18n.t('admin.aiConsumption.users.userNameless');
     const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return this.users().map(user => ({
+      key: `${user.userId}:${user.courseCohortId}`,
       user: userNames.get(user.userId) ?? unnamedUser,
       unnamed: !userNames.has(user.userId),
       course: courseLabelOf(user.courseCohortId, courseNames, unnamedCourse),
-      allocated: this.moneyCell(user.allocatedUsd, isProfessor, locale),
+      // The exact order is decided by the page with the decimal strings; the number only lets the
+      // table keep that order when it re-sorts the page it was given.
+      allocated: Number(user.allocatedUsd) || 0,
+      allocatedLabel: this.moneyCell(user.allocatedUsd, isProfessor, locale),
       allocatedNoApplicable: isProfessor && isNotApplicableAmount(user.allocatedUsd),
-      consumed: this.moneyCell(user.consumedUsd, false, locale),
-      remaining: this.moneyCell(user.remainingUsd, isProfessor, locale),
+      consumed: Number(user.consumedUsd) || 0,
+      consumedLabel: this.moneyCell(user.consumedUsd, false, locale),
+      remaining: Number(user.remainingUsd) || 0,
+      remainingLabel: this.moneyCell(user.remainingUsd, isProfessor, locale),
       remainingNoApplicable: isProfessor && isNotApplicableAmount(user.remainingUsd),
-      calls: String(user.calls),
-      tokens: String(user.tokens),
+      calls: user.calls,
+      callsLabel: numbers.format(user.calls),
+      tokens: user.tokens,
+      tokensLabel: numbers.format(user.tokens),
     }));
   });
 
-  /** Each column with its translated header; amount columns align right. */
+  /** Each column with its translated header and a sort arrow; amount columns align right. */
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'user', header: this.t('user') },
-      { key: 'allocated', header: this.t('allocated'), align: 'right' },
-      { key: 'consumed', header: this.t('consumed'), align: 'right' },
-      { key: 'remaining', header: this.t('remaining'), align: 'right' },
-      { key: 'calls', header: this.t('calls'), align: 'right' },
-      { key: 'tokens', header: this.t('tokens'), align: 'right' },
-      { key: 'course', header: this.t('course') },
+      { key: 'user', header: this.t('user'), sortable: true },
+      { key: 'allocated', header: this.t('allocated'), align: 'right', sortable: true },
+      { key: 'consumed', header: this.t('consumed'), align: 'right', sortable: true },
+      { key: 'remaining', header: this.t('remaining'), align: 'right', sortable: true },
+      { key: 'calls', header: this.t('calls'), align: 'right', sortable: true },
+      { key: 'tokens', header: this.t('tokens'), align: 'right', sortable: true },
+      { key: 'course', header: this.t('course'), sortable: true },
     ];
   });
+
+  /** Reports the column and direction the admin picked on a header. */
+  protected onSortChange(key: string, direction: string): void {
+    const sort = toUsersSort(key, direction);
+    if (sort) {
+      this.sortChange.emit(sort);
+    }
+  }
 
   /** Amount to print, honoring the "not applicable" sentinel of a professor. */
   private moneyCell(amount: string, isProfessor: boolean, locale: string): string {

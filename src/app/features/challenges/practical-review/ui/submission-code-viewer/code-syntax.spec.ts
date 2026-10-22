@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  CodeTokenizer,
+  codeLanguageId,
+  highlightRows,
+  plainSpans,
+  spansOf,
+  syntaxKindOf,
+} from './code-syntax';
+
+const noTokens = (): Promise<CodeTokenizer> => Promise.resolve((): never[][] => []);
+
+describe('code-syntax', () => {
+  it.each([
+    ['JAVA', 'src/Main.java', 'java'],
+    ['JAVA', 'notes.txt', 'plaintext'],
+    ['JAVASCRIPT', 'src/index.mjs', 'javascript'],
+    ['UNKNOWN', 'src/index.js', 'plaintext'],
+    [undefined, 'config.json', 'json'],
+  ])('resolves the language of %s %s', (code, path, expected) => {
+    expect(codeLanguageId(path, code)).toBe(expected);
+  });
+
+  it.each([
+    ['keyword.java', 'keyword'],
+    ['string.escape.java', 'string'],
+    ['comment.block.java', 'comment'],
+    ['number.hex', 'number'],
+    ['type.identifier', 'type'],
+    ['annotation.java', 'meta'],
+    ['delimiter.bracket', 'plain'],
+    ['identifier', 'plain'],
+  ])('maps the Monaco token %s to %s', (tokenType, kind) => {
+    expect(syntaxKindOf(tokenType)).toBe(kind);
+  });
+
+  it('cuts a line into spans at the token offsets and keeps the text whole', () => {
+    const spans = spansOf('int total = 0;', [
+      { offset: 0, type: 'keyword.java' },
+      { offset: 3, type: 'identifier.java' },
+      { offset: 9, type: 'delimiter.java' },
+      { offset: 12, type: 'number.java' },
+      { offset: 13, type: 'delimiter.java' },
+    ]);
+
+    expect(spans.map(span => span.text).join('')).toBe('int total = 0;');
+    expect(spans[0]).toEqual({ text: 'int', kind: 'keyword' });
+    expect(spans[3]).toEqual({ text: '0', kind: 'number' });
+  });
+
+  it('keeps text before the first token and text without tokens as plain', () => {
+    expect(spansOf('  x', [{ offset: 2, type: 'identifier' }])).toEqual([
+      { text: '  ', kind: 'plain' },
+      { text: 'x', kind: 'plain' },
+    ]);
+    expect(spansOf('abc', [])).toEqual([{ text: 'abc', kind: 'plain' }]);
+    expect(spansOf('', [])).toEqual([]);
+    expect(plainSpans('')).toEqual([]);
+  });
+
+  it('keeps the text of every row, hunk bands included, whatever the highlighter returns', async () => {
+    const spans = await highlightRows(
+      {
+        path: 'Main.java',
+        languageId: 'java',
+        rows: [
+          { kind: 'hunk', oldLine: null, newLine: null, text: '@@ -1 +1 @@' },
+          { kind: 'add', oldLine: null, newLine: 1, text: 'class A {}' },
+          { kind: 'context', oldLine: 2, newLine: 2, text: '' },
+        ],
+      },
+      noTokens,
+    );
+
+    expect(spans).toHaveLength(3);
+    expect(spans[0]).toEqual([{ text: '@@ -1 +1 @@', kind: 'plain' }]);
+    expect(spans[1].map(span => span.text).join('')).toBe('class A {}');
+    expect(spans[2]).toEqual([]);
+  });
+
+  it('highlights plain text without loading Monaco', async () => {
+    const spans = await highlightRows({
+      path: 'notes.txt',
+      languageId: 'plaintext',
+      rows: [{ kind: 'context', oldLine: null, newLine: 1, text: 'hola' }],
+    });
+
+    expect(spans).toEqual([[{ text: 'hola', kind: 'plain' }]]);
+  });
+});

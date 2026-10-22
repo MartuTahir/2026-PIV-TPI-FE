@@ -10,17 +10,19 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericConfirmModal,
   GenericModal,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -52,6 +54,7 @@ import {
 } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
@@ -65,29 +68,28 @@ function safeResourceContent<T>(
   resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
+    const val = resource.value();
+    if (val) {
+      if (Array.isArray(val)) {
+        return val;
+      }
+      if ('content' in val && Array.isArray(val.content)) {
+        return val.content;
+      }
+      const raw = val as unknown as Record<string, unknown>;
+      if (Array.isArray(raw['data'])) {
+        return raw['data'] as T[];
+      }
+      if (
+        raw['data'] &&
+        typeof raw['data'] === 'object' &&
+        Array.isArray((raw['data'] as Record<string, unknown>)['content'])
+      ) {
+        return (raw['data'] as Record<string, unknown>)['content'] as T[];
+      }
+    }
     if (resource.status?.() === 'error') {
       return [];
-    }
-    const val = resource.value();
-    if (!val) {
-      return [];
-    }
-    if (Array.isArray(val)) {
-      return val;
-    }
-    if ('content' in val && Array.isArray(val.content)) {
-      return val.content;
-    }
-    const raw = val as unknown as Record<string, unknown>;
-    if (Array.isArray(raw['data'])) {
-      return raw['data'] as T[];
-    }
-    if (
-      raw['data'] &&
-      typeof raw['data'] === 'object' &&
-      Array.isArray((raw['data'] as Record<string, unknown>)['content'])
-    ) {
-      return (raw['data'] as Record<string, unknown>)['content'] as T[];
     }
     return [];
   } catch {
@@ -109,10 +111,11 @@ function safeResourceContent<T>(
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericConfirmModal,
     GenericModal,
     GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
@@ -122,6 +125,7 @@ function safeResourceContent<T>(
     InvitationCodeChipComponent,
     InvitationCodeModalComponent,
     RosterUploadModalComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-participants-page.component.html',
@@ -276,6 +280,12 @@ export class CohortParticipantsPageComponent {
   /** In-flight indicator for status change mutation. */
   readonly isSubmittingStatus = signal<boolean>(false);
 
+  /** Active participant being confirmed for reactivation. */
+  readonly reactivateModalParticipant = signal<CohortParticipant | null>(null);
+
+  /** In-flight indicator for reactivation mutation. */
+  readonly isSubmittingReactivation = signal<boolean>(false);
+
   /** Action error banner text. */
   readonly actionError = signal<string>('');
 
@@ -284,6 +294,9 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the current user is a student (hides the invitation code panel). */
   readonly isStudent = this.contextFacade.isStudent;
+
+  /** Help of the participants (roles and statuses) and of the invitation code. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   /** Current invitation code of the cohort. */
   readonly invitationCode = computed<string>(
@@ -646,6 +659,18 @@ export class CohortParticipantsPageComponent {
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
+  /** Error state flag when reloading failed while previously cached participants exist. */
+  readonly hasReloadError = computed<boolean>(() => {
+    const status = this.participantsResource.status?.();
+    const error = this.participantsResource.error?.();
+    return (status === 'error' || !!error) && this.combinedParticipants().length > 0;
+  });
+
+  /** Retries reloading the participants resource. */
+  reloadParticipants(): void {
+    this.participantsResource.reload();
+  }
+
   readonly hasError = computed<boolean>(() => {
     const status = this.participantsResource.status?.();
     const error = this.participantsResource.error?.();
@@ -830,6 +855,76 @@ export class CohortParticipantsPageComponent {
             ? err.message
             : this.i18n.t('courses.participants.errors.withdraw');
         this.statusModalError.set(message);
+        this.actionError.set(message);
+        this.toast.show(message, { tone: 'red' });
+      },
+    });
+  }
+
+  openReactivateModal(participant: CohortParticipant): void {
+    this.reactivateModalParticipant.set(participant);
+    this.actionError.set('');
+  }
+
+  closeReactivateModal(): void {
+    if (this.isSubmittingReactivation()) {
+      return;
+    }
+    this.reactivateModalParticipant.set(null);
+  }
+
+  confirmReactivation(): void {
+    const participant = this.reactivateModalParticipant();
+    const cohortId = this.effectiveCohortId();
+    if (!participant || !cohortId) {
+      return;
+    }
+
+    const targetKey = participant.id;
+    const userKey = participant.userId;
+
+    this.isSubmittingReactivation.set(true);
+    this.actionError.set('');
+
+    // Apply optimistic override to ACTIVE
+    this.localStatusOverrides.update(map => {
+      const next = new Map(map);
+      next.set(targetKey, 'ACTIVE');
+      if (userKey) {
+        next.set(userKey, 'ACTIVE');
+      }
+      return next;
+    });
+
+    this.coursesService.reactivateEnrollment(participant.id).subscribe({
+      next: () => {
+        this.isSubmittingReactivation.set(false);
+        this.closeReactivateModal();
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
+        this.participantsResource.reload();
+        this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
+      },
+      error: (err: unknown) => {
+        this.isSubmittingReactivation.set(false);
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : this.i18n.t('courses.participants.errors.reactivate');
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
       },

@@ -45,6 +45,7 @@ describe('CohortAiSettingsPageComponent', () => {
           useValue: {
             tutorResource: single,
             singleResource: single,
+            chatModerationResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
             overridesResource: list,
@@ -103,17 +104,15 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(keys.reload).not.toHaveBeenCalled();
   });
 
-  it('showsSkeletonsWhileLoading_andLinksBackToTheCourseSettings', () => {
+  it('showsSkeletonsWhileLoading_andHasNoBackLink', () => {
     const host = render();
     expect(host.querySelectorAll('generic-skeleton').length).toBe(2);
-    expect(host.querySelector('generic-back-link a')?.getAttribute('href')).toBe('/courses');
 
     cohort.set({ id: 'c1' });
     TestBed.tick();
 
     expect(host.querySelector('generic-skeleton')).toBeNull();
-    const back = host.querySelector('generic-back-link a');
-    expect(back?.getAttribute('href')).toBe('/courses/c1/settings');
-    expect(back?.textContent).toContain('Volver a la configuración');
+    // The breadcrumb (Configuración) is the way up.
+    expect(host.querySelector('generic-back-link')).toBeNull();
   });
 });

@@ -17,6 +17,7 @@ import type {
   BackendEquipSelection,
   BackendHistoryPage,
   BackendLivesMovement,
+  BackendRejectedItem,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
@@ -26,6 +27,7 @@ import {
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
@@ -187,8 +189,11 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 describe('AccountingPageComponent', () => {
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    const crumb = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumb = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
       Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
         a.textContent?.includes(label),
@@ -297,18 +302,11 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav and breadcrumb', async () => {
+    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
       expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
-
-      const crumbLinks = host.querySelectorAll<HTMLAnchorElement>(
-        'app-economy-breadcrumb generic-breadcrumb a',
-      );
-      for (const a of crumbLinks) {
-        expect(a.getAttribute('href')).toContain(`course=${second.courseId}`);
-      }
     });
   });
 
@@ -336,8 +334,11 @@ describe('AccountingPageComponent', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const daysAgo = (iso: string | undefined): number =>
       (Date.now() - new Date(iso ?? '').getTime()) / DAY;
-    const crumbText = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumbText = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const button = (root: HTMLElement, label: string): HTMLElement | undefined =>
       Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(b =>
         b.textContent?.includes(label),
@@ -381,7 +382,7 @@ describe('AccountingPageComponent', () => {
 
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
-      const back = host.querySelector<HTMLAnchorElement>('a.back');
+      const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
       expect(back?.textContent).toContain('Volver a la billetera');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
@@ -471,27 +472,83 @@ describe('AccountingPageComponent', () => {
       expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
     });
 
-    it('says which items could not be equipped and when the save fails', async () => {
+    const testEquipmentRejection = async (
+      rejectedItems: BackendRejectedItem[],
+      selectedIds: string[],
+      expectedSnippet: string,
+    ): Promise<void> => {
       const rejected = await open('/accounting/inventory', {
         equipAnswer: of({
           equipped: [],
           unequipped: [],
-          rejected: [
-            {
-              itemInstanceId: 'i-1',
-              reason: 'ITEM_NOT_AVAILABLE',
-              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
-            },
-          ],
+          rejected: rejectedItems,
         }),
       });
       rejected.harness.fixture.debugElement
         .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', ['i-1']);
+        .triggerEventHandler('selectionChange', selectedIds);
       rejected.harness.detectChanges();
 
-      expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
+      const alert = rejected.host.querySelector('[role="alert"]');
+      expect(alert).not.toBeNull();
+      expect(alert?.textContent).toContain(expectedSnippet);
+      expect(rejected.accounting.applyEquipped).toHaveBeenCalledWith([]);
+      expect(rejected.accounting.reload).not.toHaveBeenCalled();
+      expect(rejected.accounting.reloadItems).not.toHaveBeenCalled();
+    };
+
+    it('says which items could not be equipped when reserved for a challenge', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'ITEM_NOT_AVAILABLE',
+            code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+          },
+        ],
+        ['i-1'],
         'reservados para un desafío',
+      );
+    });
+
+    it('says the purchase is not confirmed yet when Accounting rejects the item for that', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'PURCHASE_NOT_CONFIRMED',
+            code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+          },
+        ],
+        ['i-1'],
+        'su compra no terminó de confirmarse',
+      );
+    });
+
+    it('says the item is not owned when Accounting rejects it for ownership', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'ITEM_NOT_OWNED_BY_STUDENT',
+            code: 'ACCOUNTING_ITEM_NOT_OWNED',
+          },
+        ],
+        ['i-1'],
+        'no son de tu cuenta',
+      );
+    });
+
+    it('falls back to the legacy reason when Accounting answers without a code', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'PURCHASE_NOT_CONFIRMED',
+          },
+        ],
+        ['i-1'],
+        'su compra no terminó de confirmarse',
       );
     });
 

@@ -97,30 +97,7 @@ const ROW_ACTIONS: GenericTableAction[] = [{ id: 'detail', label: 'Ver detalle' 
       </generic-table>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .table-wrapper {
-      min-width: 0;
-    }
-    .domain-btn {
-      font-weight: 600;
-    }
-    .num-cell {
-      display: block;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .cost-val {
-      font-family: var(--font-arcade, monospace);
-      font-weight: 600;
-    }
-    .has-errors {
-      color: var(--tpi-danger, #f87171);
-    }
-  `,
+  styleUrl: './domains-ranking-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainsRankingTableComponent {

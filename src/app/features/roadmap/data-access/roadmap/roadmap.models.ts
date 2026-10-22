@@ -335,15 +335,41 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // Courses date restriction window is not met (T-49.12).
+  | 'date_restricted'
+  | 'exam_date_restricted'
   // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
   | 'group_restricted'
   | 'unknown';
+
+/**
+ * What the student still lacks of a combined rule (HU-59 CA4), as the backend evaluates it: only the
+ * parts that are not met. A met leaf or group is simply absent, so it is read against the full rule.
+ */
+export interface MissingRule {
+  /** How the missing elements combine: all of them (AND) or any one (OR). */
+  op: PrerequisiteMode;
+  /** XP still needed to reach the group's minimum; 0 when it has none or it is reached. */
+  missingXp: number;
+  /** Nodes (or units) of the group not passed yet. */
+  missingElements: string[];
+  /** Child groups that are not met. */
+  missingGroups: MissingRule[];
+}
 
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean;
+  /** What is left of the node's own rule; only with `prerequisite_pending`, absent on an older backend (T-59.5). */
+  missing?: MissingRule;
+  /** What is left of the rule of the node's unit; only with `unit_prerequisite_pending` (T-59.5). */
+  unitMissing?: MissingRule;
 }
 
 export interface Progress {
@@ -351,6 +377,10 @@ export interface Progress {
   courseCohortId: string;
   xpTotal: number;
   currentLives: number; // PAR-12: max 3
+  /** Current streak of consecutive days with activity (HU-73, T-73.2). */
+  currentStreak: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
+  maxStreak: number;
   nodes: NodeProgress[];
   /** Append-only movements of the mock to mark theory content as read. */
   readingsContent?: ReadingContent[];
