@@ -104,6 +104,11 @@
 }
 
 .course-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
   margin: 0;
   font-size: var(--fs-ui);
   line-height: 1.45;
@@ -257,35 +262,6 @@
   font-size: var(--fs-title-3);
   font-weight: 700;
   line-height: 1.25;
-}
-
-.cohort-card-row .period-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  white-space: nowrap;
-}
-
-.row-meta {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.row-team-group,
-.row-tags-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-.row-tags-group {
-  padding-left: 0.85rem;
-  border-left: 1px solid var(--border-subtle);
 }
 
 .row-action {

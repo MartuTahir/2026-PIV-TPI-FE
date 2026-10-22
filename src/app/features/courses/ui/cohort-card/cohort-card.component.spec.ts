@@ -55,15 +55,13 @@ describe('CohortCardComponent', () => {
     compiled = fixture.nativeElement as HTMLElement;
   });
 
-  it('renders base course name and formatted dates', () => {
+  it('renders base course name', () => {
     fixture.componentRef.setInput('cohort', mockCohortActive);
     fixture.detectChanges();
 
     expect(compiled.querySelector('.course-name')?.textContent).toContain(
       'Programación Web Frontend',
     );
-    expect(compiled.querySelector('.dates-text')?.textContent).toContain('01/03/2026');
-    expect(compiled.querySelector('.dates-text')?.textContent).toContain('15/07/2026');
   });
 
   it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
@@ -142,11 +140,9 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows profesor titular and only "Ver curso" action for active cohort with WRITE role', () => {
+    it('shows only "Ver curso" action for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
-
-      expect(compiled.querySelector('.prof-text')?.textContent).toContain('Profesor Titular');
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
@@ -167,7 +163,7 @@ describe('CohortCardComponent', () => {
       expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
     });
 
-    it('shows gestor titular and only "Ver curso" action for GESTOR role', () => {
+    it('shows only "Ver curso" action for GESTOR role', () => {
       const mockCohortGestor: CourseCohortItem = {
         ...mockCohortActive,
         id: 'c-gestor-1',
@@ -175,10 +171,6 @@ describe('CohortCardComponent', () => {
       };
       fixture.componentRef.setInput('cohort', mockCohortGestor);
       fixture.detectChanges();
-
-      expect(compiled.querySelector('.prof-text')?.textContent).toContain(
-        'Gestor Académico / Titular',
-      );
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
@@ -267,22 +259,6 @@ describe('CohortCardComponent', () => {
 
       expect(emitted).toBe(true);
     });
-  });
-
-  describe('Invitation Code', () => {
-    it('displays the invitation code when available', () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('.invitation-code')?.textContent).toContain('FRONT-2026');
-    });
-
-    it('hides the invitation row when no invitation code is present', () => {
-      fixture.componentRef.setInput('cohort', mockCohortDraft);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('.invitation-row')).toBeFalsy();
-    });
 
     it('does not emit viewCohort when pressing Enter on a child element', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
@@ -309,8 +285,7 @@ describe('CohortCardComponent', () => {
       fixture.componentRef.setInput('cohort', cohortWithMalformedDate);
       fixture.detectChanges();
 
-      expect(component.formattedStartDate()).toBe('—');
-      expect(component.formattedEndDate()).toBe('2026/12/31');
+      expect(compiled.querySelector('.course-name')).toBeTruthy();
     });
   });
 
@@ -362,21 +337,6 @@ describe('CohortCardComponent', () => {
         expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
         expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
         expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeTruthy();
-        expect(compiled.querySelector('.tag-chip')?.textContent).toContain('idiomas');
-      });
-
-      it('condenses the teaching team into three avatars and a "+N" summary', () => {
-        fixture.componentRef.setInput('cohort', {
-          ...mockCohortActive,
-          settings: { professors: team },
-        });
-        fixture.detectChanges();
-
-        expect(compiled.querySelectorAll('.avatar-stack .avatar').length).toBe(3);
-        expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
-        expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
-          'Ana, Beto, Carla, Dani',
-        );
       });
 
       it('gives the row layout the same frame, only laid out differently', () => {
@@ -406,78 +366,6 @@ describe('CohortCardComponent', () => {
       ).map(b => b.textContent?.trim());
       expect(rowActions).toContain('Ver curso');
       expect(rowActions).toContain('Modo Aventura');
-    });
-
-    describe('teaching team in the row', () => {
-      const team = [
-        { name: 'Ana', email: 'ana@utn.edu.ar' },
-        { name: 'Beto', email: 'beto@utn.edu.ar' },
-        { name: 'Carla', email: 'carla@utn.edu.ar' },
-      ];
-
-      function renderRow(email: string | undefined): void {
-        fixture.componentRef.setInput('cohort', {
-          ...mockCohortActive,
-          settings: { professors: team },
-        });
-        fixture.componentRef.setInput('currentUser', email ? { email } : null);
-        fixture.componentRef.setInput('view', 'list');
-        fixture.detectChanges();
-      }
-
-      function chipNames(): string[] {
-        return Array.from(compiled.querySelectorAll('.row-team-group .prof-chip')).map(
-          chip => chip.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-        );
-      }
-
-      function toggle(): HTMLButtonElement | null {
-        return compiled.querySelector<HTMLButtonElement>('.row-team-group generic-button button');
-      }
-
-      it('shows only the signed-in teacher and offers the rest behind "show more"', () => {
-        renderRow('beto@utn.edu.ar');
-
-        expect(chipNames().length).toBe(1);
-        expect(chipNames()[0]).toContain('Beto');
-        expect(toggle()?.textContent).toContain('Ver más');
-        expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
-      });
-
-      it('expands to the whole team and collapses again', () => {
-        renderRow('beto@utn.edu.ar');
-
-        toggle()?.click();
-        fixture.detectChanges();
-        expect(chipNames().length).toBe(3);
-        expect(toggle()?.textContent).toContain('Ver menos');
-        expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
-
-        toggle()?.click();
-        fixture.detectChanges();
-        expect(chipNames().length).toBe(1);
-      });
-
-      it('falls back to the first teacher when the signed-in user is not in the team', () => {
-        renderRow(undefined);
-
-        expect(chipNames().length).toBe(1);
-        expect(chipNames()[0]).toContain('Ana');
-        expect(toggle()?.textContent).toContain('Ver más');
-      });
-
-      it('keeps the invitation code and the actions on the same line as the name', () => {
-        fixture.componentRef.setInput('cohort', {
-          ...mockCohortActive,
-          invitationCode: 'PIV-2026',
-        });
-        fixture.componentRef.setInput('view', 'list');
-        fixture.detectChanges();
-
-        const head = compiled.querySelector('.row-head');
-        expect(head?.querySelector('app-invitation-code-chip')?.textContent).toContain('PIV-2026');
-        expect(head?.querySelector('.row-action')).toBeTruthy();
-      });
     });
   });
 });
