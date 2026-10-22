@@ -2487,7 +2487,8 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Economy",
+      "economy": "Wallet",
+      "wallet": "Wallet",
       "community": "Community"
     },
     "mainNav": "Main navigation",
