@@ -19,15 +19,7 @@ export class CourseStatsService {
     return new Map<string, CourseStats>(
       courses.map(course => [
         course.courseId,
-        {
-          xp: course.xp ?? null,
-          coins: course.coins,
-          lives: course.lives,
-          maxLives: course.maxLives,
-          ...(course.level !== undefined
-            ? { level: course.level, currentXp: course.currentXp, levelXp: course.levelXp }
-            : {}),
-        },
+        { xp: null, coins: course.coins, lives: course.lives, maxLives: course.maxLives },
       ]),
     );
   });

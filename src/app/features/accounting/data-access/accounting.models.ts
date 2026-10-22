@@ -171,11 +171,6 @@ export interface CourseBalance {
   coins: number;
   lives: number;
   maxLives: number;
-  /** XP accumulated in the course from Roadmap, or null/unavailable. */
-  xp?: number | null;
-  level?: number;
-  currentXp?: number;
-  levelXp?: number;
 }
 
 /**
