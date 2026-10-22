@@ -1,6 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 
+/** First characters that make Excel or Sheets read a cell as a formula. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 export interface CsvColumn<T> {
   key: keyof T;
   header: string;
@@ -59,11 +62,17 @@ export class ExportService {
   /**
    * Converts a list of objects to a CSV string, escaping commas, line breaks
    * and quotes.
+   *
+   * @param delimiter field separator; `;` for a spreadsheet whose locale writes decimals with a comma
    */
-  convertToCsv<T extends Record<string, unknown>>(data: T[], columns?: CsvColumn<T>[]): string {
+  convertToCsv<T extends Record<string, unknown>>(
+    data: T[],
+    columns?: CsvColumn<T>[],
+    delimiter = ',',
+  ): string {
     if (!data || data.length === 0) {
       if (columns && columns.length > 0) {
-        return columns.map(c => this.escapeCsvValue(c.header)).join(',');
+        return columns.map(c => this.escapeCsvValue(c.header)).join(delimiter);
       }
       return '';
     }
@@ -76,7 +85,7 @@ export class ExportService {
             header: String(key),
           }));
 
-    const headerRow = resolvedColumns.map(col => this.escapeCsvValue(col.header)).join(',');
+    const headerRow = resolvedColumns.map(col => this.escapeCsvValue(col.header)).join(delimiter);
 
     const rows = data.map(item =>
       resolvedColumns
@@ -84,7 +93,7 @@ export class ExportService {
           const val = item[col.key];
           return this.escapeCsvValue(val);
         })
-        .join(','),
+        .join(delimiter),
     );
 
     return [headerRow, ...rows].join('\r\n');
@@ -111,6 +120,12 @@ export class ExportService {
       stringVal = JSON.stringify(value);
     } else {
       stringVal = JSON.stringify(value) ?? '';
+    }
+
+    // A text a spreadsheet would run as a formula (=, +, -, @, tab or CR first) gets a leading
+    // apostrophe, so it opens as plain text (CSV injection). Numbers keep their sign.
+    if (typeof value === 'string' && FORMULA_START.test(stringVal)) {
+      stringVal = `'${stringVal}`;
     }
 
     // Double the quotes to escape them.

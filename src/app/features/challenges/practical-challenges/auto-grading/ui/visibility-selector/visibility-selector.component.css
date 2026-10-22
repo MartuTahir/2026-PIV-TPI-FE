@@ -1,0 +1,15 @@
+/*
+ * The help button sits on the label line, at the end of its field, over the field box, so the
+ * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
+ * the label line; the kit has no smaller spacing token.
+ */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: calc(var(--space-1) / -2);
+  right: 0;
+}

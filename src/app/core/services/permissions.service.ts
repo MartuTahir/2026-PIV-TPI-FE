@@ -24,7 +24,13 @@ const RULES = {
    * answers a teacher role or GESTOR, never an ADMIN).
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
+  /**
+   * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
+   * the theoretical and practical payload services reject them, so the flow could not finish.
+   */
   authorChallenges: ['PROFESSOR'],
+  /** Correcting attempts stays with the professor even when staff may author challenges. */
+  correctAttempts: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Read-only staff directory access can also be granted by the Users permission catalogue. */

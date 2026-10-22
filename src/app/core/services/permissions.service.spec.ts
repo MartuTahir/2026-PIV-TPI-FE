@@ -56,6 +56,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'correctAttempts',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',

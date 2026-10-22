@@ -15,6 +15,7 @@ export type NavIconName =
   | 'swords'
   | 'trophy'
   | 'coin'
+  | 'wallet'
   | 'chat'
   | 'bag'
   | 'map'
@@ -180,18 +181,13 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       dashboard,
       courses,
       ranking,
-      { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
+      { path: '/accounting', labelKey: 'navbar.items.wallet', icon: 'wallet' },
       marketplace,
     ],
     secondary: [],
   },
   PROFESSOR: {
-    primary: [
-      dashboard,
-      courses,
-      { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
-      marketplace,
-    ],
+    primary: [dashboard, courses, ranking, marketplace],
     secondary: [],
   },
   GESTOR: ADMIN_NAVIGATION,

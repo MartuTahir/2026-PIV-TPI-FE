@@ -7,7 +7,11 @@ import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
-import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
 import {
   ENGINE_CLOSE_POLL_LIMIT,
@@ -619,6 +623,44 @@ describe('AttemptPageComponent', () => {
     it("explains a 403 as someone else's attempt", () => {
       service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
       expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
+    });
+
+    /** The backend's deadline 409 as the interceptor throws it (HU102). */
+    const deadlinePassed = (): ApiError => {
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: 'el plazo del intento ya paso',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+        code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    it('submits when the time is up even if the last save arrives after the deadline (HU102 CA2)', () => {
+      service.saveDraft.mockReturnValue(throwError(() => deadlinePassed()));
+      service.submit.mockReturnValue(
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      page.timeUp();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.submitted()).toBe(true);
+      expect(page.submitError()).toBeNull();
+    });
+
+    it("says the deadline passed in the student's words, not the backend's (HU102)", () => {
+      service.submit.mockReturnValue(throwError(() => deadlinePassed()));
+      const page = render();
+
+      page.submit();
+
+      expect(page.submitError()).toBe('theoretical.attempt.errors.deadlinePassed');
     });
   });
 
