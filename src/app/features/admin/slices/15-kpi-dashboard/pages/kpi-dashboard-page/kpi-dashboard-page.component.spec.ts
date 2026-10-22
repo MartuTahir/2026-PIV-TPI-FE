@@ -411,6 +411,31 @@ describe('KpiDashboardPageComponent', () => {
 
       expect(downloadKpisExportMock).toHaveBeenCalledTimes(1);
     });
+
+    it('blocks the General menu without saying "Descargando…" while a course card downloads', () => {
+      // GIVEN the whole platform on General and a course download running
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      // WHEN a course card asks for its file
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
+      fixture.detectChanges();
+
+      // THEN the General menu is blocked but keeps its label
+      expect(generalMenu().downloading()).toBe(false);
+      expect(generalMenu().disabled()).toBe(true);
+      expect(generalMenu().triggerLabel()).toBe('Descargar');
+    });
+
+    it('says "Descargando…" in the General menu while its own file downloads', () => {
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      component.downloadExport({ courseId: null, format: 'PDF' });
+      fixture.detectChanges();
+
+      expect(generalMenu().downloading()).toBe(true);
+    });
   });
 
   describe('course filter', () => {
