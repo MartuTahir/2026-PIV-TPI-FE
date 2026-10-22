@@ -1,0 +1,270 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { GradingFeedbackView, ReviewError } from '../../data-access/code-review.models';
+import { GradingFeedbackComponent } from './grading-feedback.component';
+
+const published: GradingFeedbackView['published'] = {
+  feedbackId: 'f1',
+  grade: 85.5,
+  origin: 'AUTOMATIC',
+  teacherModified: false,
+  revision: 1,
+  publishedAt: '2026-10-20T12:00:00Z',
+  content: {
+    summary: 'Buen trabajo en general.',
+    criteria: [{ criterionId: 'code_quality', feedback: 'Mejorar los nombres.' }],
+    comments: [
+      {
+        commentId: 'g1',
+        criterionId: 'code_quality',
+        path: 'src/Calculator.java',
+        startLine: 10,
+        endLine: 12,
+        body: 'Extraé la constante repetida.',
+      },
+    ],
+  },
+};
+
+const draft: GradingFeedbackView['draft'] = {
+  feedbackId: 'f1',
+  baseRevision: 1,
+  content: {
+    summary: 'Borrador: buen trabajo.',
+    criteria: [{ criterionId: 'code_quality', feedback: 'Borrador: mejorar nombres.' }],
+    comments: [
+      {
+        commentId: 'g1',
+        criterionId: 'code_quality',
+        path: 'src/Calculator.java',
+        startLine: 10,
+        endLine: 12,
+        body: 'Borrador: extraé la constante.',
+      },
+    ],
+  },
+};
+
+describe('GradingFeedbackComponent', () => {
+  let fixture: ComponentFixture<GradingFeedbackComponent>;
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const render = (
+    view: GradingFeedbackView,
+    options: { editable?: boolean; busy?: boolean; error?: ReviewError | null } = {},
+  ): void => {
+    fixture = TestBed.createComponent(GradingFeedbackComponent);
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('criteria', [
+      { criterionId: 'code_quality', label: 'Calidad de código' },
+    ]);
+    fixture.componentRef.setInput('editable', options.editable ?? false);
+    if (options.busy !== undefined) fixture.componentRef.setInput('busy', options.busy);
+    if (options.error !== undefined) fixture.componentRef.setInput('error', options.error);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
+  it('shows the published grade, summary, criteria and comments to the student', () => {
+    render({ published, draft: null });
+
+    expect(host().textContent).toContain('Devolución automática');
+    expect(host().textContent).toContain('Nota del evaluador: 85,5');
+    expect(host().textContent).toContain('Buen trabajo en general.');
+    expect(host().textContent).toContain('Calidad de código');
+    expect(host().textContent).toContain('Mejorar los nombres.');
+    expect(host().textContent).toContain('src/Calculator.java:10-12');
+    expect(host().textContent).toContain('Extraé la constante repetida.');
+    // Read only: no draft controls, no composer, no editor.
+    expect(host().textContent).not.toContain('Abrir borrador');
+    expect(host().textContent).not.toContain('Editar la devolución');
+    expect(host().querySelector('textarea')).toBeNull();
+  });
+
+  it('marks feedback amended by the teacher', () => {
+    render({ published: { ...published, teacherModified: true }, draft: null });
+
+    expect(host().textContent).toContain('Revisada por la cátedra');
+  });
+
+  it('falls back to the criterion id when the rubric is unknown', () => {
+    fixture = TestBed.createComponent(GradingFeedbackComponent);
+    fixture.componentRef.setInput('view', { published, draft: null });
+    fixture.componentRef.setInput('criteria', []);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('code_quality');
+  });
+
+  it('shows an honest empty state when nothing was published', () => {
+    render({ published: null, draft: null });
+
+    expect(host().textContent).toContain('Todavía no hay una devolución automática publicada');
+  });
+
+  it('offers to open the draft to the teacher, without reaching the student', () => {
+    const opened = vi.fn();
+    render({ published, draft: null }, { editable: true });
+    fixture.componentInstance.openDraft.subscribe(opened);
+
+    host().querySelector<HTMLButtonElement>('generic-callout button')?.click();
+
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(host().textContent).toContain('Abrir borrador');
+  });
+
+  it('keeps the student publication visible while a draft exists', () => {
+    render({ published, draft }, { editable: true });
+
+    expect(host().textContent).toContain('El alumno sigue viendo la última publicación');
+    expect(host().textContent).toContain('Borrador sin publicar');
+    // The read view follows the draft, so the teacher sees what will be published.
+    expect(host().textContent).toContain('Borrador: buen trabajo.');
+  });
+
+  it('sends only the changed texts when the teacher saves the draft', () => {
+    const saved = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.saveDraft.subscribe(saved);
+
+    fixture.componentInstance.changeSummary('Nuevo resumen');
+    fixture.componentInstance.changeCriterion('code_quality', 'Nueva explicación');
+    fixture.componentInstance.changeCommentBody('g1', 'Nuevo comentario');
+    fixture.detectChanges();
+
+    fixture.componentInstance.requestSave(false);
+
+    expect(saved).toHaveBeenCalledWith({
+      edit: {
+        summary: 'Nuevo resumen',
+        criterionFeedback: { code_quality: 'Nueva explicación' },
+        commentBodies: { g1: 'Nuevo comentario' },
+      },
+      publish: false,
+    });
+  });
+
+  it('publishes after saving, and only with an observation left', () => {
+    const saved = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.saveDraft.subscribe(saved);
+
+    fixture.componentInstance.requestSave(true);
+
+    expect(saved).toHaveBeenCalledWith({ edit: {}, publish: true });
+  });
+
+  it('does not publish a draft whose observations were all removed', () => {
+    const saved = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.saveDraft.subscribe(saved);
+
+    fixture.componentInstance.markRemoved('g1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canPublish()).toBe(false);
+    expect(host().textContent).toContain('Se quita al publicar.');
+
+    fixture.componentInstance.undoRemove('g1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canPublish()).toBe(true);
+  });
+
+  it('adds an observation with its criterion, file and range', () => {
+    const added = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.addComment.subscribe(added);
+
+    fixture.componentInstance.changeComposer({
+      criterionId: 'code_quality',
+      path: ' src/App.java ',
+      startLine: '3',
+      endLine: '4',
+      body: ' Revisá este método. ',
+    });
+    fixture.componentInstance.submitComment();
+
+    expect(added).toHaveBeenCalledWith({
+      criterionId: 'code_quality',
+      path: 'src/App.java',
+      startLine: 3,
+      endLine: 4,
+      body: 'Revisá este método.',
+    });
+    expect(fixture.componentInstance.composer()).toEqual({
+      criterionId: '',
+      path: '',
+      startLine: '',
+      endLine: '',
+      body: '',
+    });
+  });
+
+  it('rejects an observation without a file, a range or a body', () => {
+    const added = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.addComment.subscribe(added);
+
+    expect(fixture.componentInstance.canAddComment()).toBe(false);
+    fixture.componentInstance.submitComment();
+    fixture.detectChanges();
+
+    expect(added).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.composerError('path')).toContain('Indicá el archivo');
+    expect(fixture.componentInstance.composerError('body')).toContain('Escribí el comentario');
+  });
+
+  it('rejects an end line before the start line', () => {
+    render({ published, draft }, { editable: true });
+
+    fixture.componentInstance.changeComposer({ startLine: '10', endLine: '4' });
+    fixture.componentInstance.submitComment();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.composerError('range')).toContain(
+      'mayor o igual a la inicial',
+    );
+  });
+
+  it('asks for confirmation before discarding the private draft', () => {
+    const discarded = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.discardDraft.subscribe(discarded);
+
+    fixture.componentInstance.discardOpen.set(true);
+    fixture.detectChanges();
+    expect(host().textContent).toContain('Descartar el borrador');
+
+    fixture.componentInstance.confirmDiscard();
+
+    expect(discarded).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.discardOpen()).toBe(false);
+  });
+
+  it('shows the failure of a feedback write in plain language', () => {
+    render(
+      { published, draft },
+      {
+        editable: true,
+        error: { action: 'feedbackPublish', kind: 'conflict', fields: [] },
+      },
+    );
+
+    expect(host().textContent).toContain('No se pudo publicar');
+  });
+
+  it('does not let the teacher save while a write is in flight', () => {
+    render({ published, draft }, { editable: true, busy: true });
+    fixture.componentInstance.changeSummary('Otro');
+
+    expect(fixture.componentInstance.canSave()).toBe(false);
+    expect(fixture.componentInstance.canPublish()).toBe(false);
+  });
+});
