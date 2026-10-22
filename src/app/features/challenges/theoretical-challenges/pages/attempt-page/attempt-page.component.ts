@@ -78,6 +78,7 @@ import {
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
@@ -218,6 +219,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     '[class.side-folded]': '!sideOpen()',
   },
   template: `
+    <ng-template #monitoringNotice>
+      <div role="status" aria-live="polite">
+        <generic-callout tone="info" title="{{ 'theoretical.attempt.monitoring.title' | t }}">
+          <p>{{ 'theoretical.attempt.monitoring.body' | t }}</p>
+        </generic-callout>
+      </div>
+    </ng-template>
     <section class="attempt-page" [class.wide]="arcade()">
       @if (arcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
@@ -371,6 +379,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
+        <ng-container [ngTemplateOutlet]="monitoringNotice" />
         <!-- HU97: the student picks the view in the page itself; the questions come after it. -->
         <section class="mode-choice" aria-labelledby="mode-choice-title">
           <generic-card padding="md">
@@ -389,6 +398,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </generic-card>
         </section>
       } @else {
+        @if (!submitted() && !waitingForEngine() && !closedByEngine()) {
+          <ng-container [ngTemplateOutlet]="monitoringNotice" />
+        }
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {
@@ -1074,6 +1086,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 })
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
+  private readonly integrity = inject(IntegrityTelemetryService);
 
   /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
   private readonly syncChannel = inject(SyncChannelService);
@@ -1435,6 +1448,7 @@ export class AttemptPageComponent {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
+      this.integrity.stop();
     });
     effect(() => {
       const attemptId = this.attemptId();
@@ -1599,6 +1613,7 @@ export class AttemptPageComponent {
    */
   private awaitEngineClosure(): void {
     const attemptId = this.attemptId();
+    this.integrity.flushOnExit();
     const epoch = this.attemptEpoch;
     this.engineClosing.set(true);
     this.engineWaitTimedOut.set(false);
@@ -1634,6 +1649,7 @@ export class AttemptPageComponent {
       this.syncChannel.broadcast({ type: 'roadmap_updated' });
     }
     if (!result.submitted) return;
+    this.integrity.stop();
     if (this.forward()) {
       this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
     }
@@ -1857,6 +1873,8 @@ export class AttemptPageComponent {
     // delivery, and the callbacks only write signals of a component that is gone.
     saved$
       .pipe(
+        // The last events are confirmed before the delivery closes the attempt to telemetry.
+        switchMap(() => this.integrity.drain()),
         switchMap(() => submit$),
         takeUntil(this.attemptChanged),
       )
@@ -1864,6 +1882,7 @@ export class AttemptPageComponent {
         next: result => {
           this.submitting.set(false);
           this.result.set(result);
+          if (result.submitted) this.integrity.stop();
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
           }
@@ -1981,6 +2000,15 @@ export class AttemptPageComponent {
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.viewReceivedAt.set(Date.now());
           this.view.set(view);
+          // A delivered attempt only opens on its detail: the back rejects its events, so none are sent.
+          if (result.submitted) {
+            this.integrity.stop();
+          } else {
+            this.integrity.start(attemptId, () => {
+              const index = this.arcade() ? this.arcadeIndex() : this.currentIndex();
+              return this.view()?.questions[index]?.itemVersionId ?? null;
+            });
+          }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.

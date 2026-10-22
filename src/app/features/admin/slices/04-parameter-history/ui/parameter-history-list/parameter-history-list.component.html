@@ -6,7 +6,7 @@
           v{{ item.entry.version }}
         </generic-badge>
         @if (first) {
-          <span class="in-force">Vigente</span>
+          <span class="in-force">{{ 'admin.backoffice.parameters.history.inForce' | t }}</span>
         }
         <time class="when" [attr.datetime]="item.entry.changedAt">
           {{ item.entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}
@@ -17,7 +17,7 @@
         {{ item.displayReason }}
       </p>
       <p class="version-actor">
-        Cargó
+        {{ 'admin.backoffice.parameters.history.loadedBy' | t }}
         <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
         <generic-tooltip #authorTip [text]="item.entry.author.tooltip" position="top">
           <strong
@@ -33,10 +33,13 @@
       </p>
 
       <div class="changes">
+        <!-- The first version is the initial value, whether the list can compare it or shows it whole. -->
+        @if (item.initial) {
+          <span class="changes-title">
+            {{ 'admin.backoffice.parameters.history.initialValue' | t }}
+          </span>
+        }
         @if (item.diff; as diff) {
-          @if (item.initial) {
-            <span class="changes-title">Valor inicial</span>
-          }
           @for (change of diff.changes; track change.label) {
             <div class="change" [class.is-initial]="item.initial">
               <span class="change-label">{{ change.label }}</span>
@@ -48,9 +51,15 @@
             </div>
           }
           @if (diff.unchanged.length > 0) {
-            <span class="unchanged">Sin cambios: {{ diff.unchanged.join(', ') }}</span>
+            <span class="unchanged">
+              {{
+                'admin.backoffice.parameters.history.unchanged'
+                  | t: { fields: diff.unchanged.join(', ') }
+              }}
+            </span>
           }
         } @else {
+          <!-- A value that cannot be compared (a list) is shown whole. -->
           <app-parameter-value [value]="item.entry.value" [parameterKey]="parameterKey()" />
         }
       </div>

@@ -66,6 +66,23 @@ export function worldUnlockOf(input: WorldUnlockInput): WorldUnlock {
 }
 
 /**
+ * Whether the node's own prerequisites are met (no fallback): all of them with 'AND' (the
+ * backend's default), any one with 'OR'. A node without rules is open. Used for each node the
+ * world fogs on its own (a chest with its own prerequisite), where the linear reveal of a tower
+ * would hide the wrong node.
+ */
+export function prerequisiteRuleMetOf(
+  nodeId: string,
+  input: Pick<WorldUnlockInput, 'connections' | 'completed' | 'modeOf'>,
+): boolean {
+  const prerequisites = prerequisitesOf(input.connections, nodeId);
+  if (prerequisites.length === 0) return true;
+  return input.modeOf(nodeId) === 'OR'
+    ? prerequisites.some(id => input.completed.has(id))
+    : prerequisites.every(id => input.completed.has(id));
+}
+
+/**
  * The fog once the backend reported the unit's nodes. It follows each tower's status, with two
  * exceptions that would otherwise trap the student in front of the wall: a tower locked only for
  * lives or reading is still reachable (only the attempt is blocked), and one waiting for a node of
