@@ -1,6 +1,10 @@
 <section class="golden-set-profile-page" [attr.aria-busy]="profile.isLoading()">
   <header class="page-head">
-    <generic-title [level]="1">{{ 'admin.calibration.profile.title' | t }}</generic-title>
+    <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+    <div class="title-row">
+      <generic-title [level]="1">{{ 'admin.calibration.profile.title' | t }}</generic-title>
+      <app-help-hint [topic]="help.institutionalProfile" />
+    </div>
     <p class="page-subtitle">{{ 'admin.calibration.profile.subtitle' | t }}</p>
   </header>
 
