@@ -541,6 +541,12 @@
             "notFound": "Re-grading is not available right now.",
             "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
             "validation": "Choose a published review to re-grade."
+          },
+          "adjust": {
+            "validation": "Check the grade and the reason.",
+            "conflict": "The attempt has no final correction to adjust yet.",
+            "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
+            "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
           }
         },
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
@@ -557,6 +563,31 @@
           },
           "noCompile": "The delivery does not compile with the suggestions applied.",
           "error": "The re-grade could not finish. Try again."
+        },
+        "grade": {
+          "title": "Adjust the grade (optional)",
+          "current": "Grade in force",
+          "none": "Not graded",
+          "regraded": "Grade with the suggestions",
+          "useRegrade": "Use this grade",
+          "finalLabel": "Final grade (0 to 100)",
+          "finalHint": "Up to two decimals. Leave it empty to publish without changing the grade.",
+          "reasonLabel": "Reason for the grade",
+          "held": "The grade is saved for this attempt, but it is not sent to Motor yet and the student does not see it.",
+          "line": "Grade in force: {{ quality }} (revision {{ revision }}) · not sent to Motor yet",
+          "adjustAction": "Adjust grade",
+          "adjustTitle": "Adjust the grade",
+          "confirm": "Confirm grade",
+          "errors": {
+            "quality": {
+              "required": "Enter the final grade.",
+              "invalid": "Enter a grade from 0 to 100 with up to two decimals."
+            },
+            "reason": {
+              "required": "The reason is required to confirm a grade.",
+              "tooLong": "The reason is too long (2000 characters at most)."
+            }
+          }
         }
       }
     },

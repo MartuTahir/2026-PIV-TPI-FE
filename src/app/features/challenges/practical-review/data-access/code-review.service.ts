@@ -14,6 +14,9 @@ import {
   CodeCommentInput,
   CodeReview,
   CodeReviewList,
+  GradeAdjustment,
+  GradeAdjustments,
+  GradeChange,
   Regrade,
   RegradeList,
   ReviewAction,
@@ -115,6 +118,37 @@ export class CodeReviewService {
       .pipe(catchError(error => throwError(() => toReviewError('regrade', error))));
   }
 
+  /**
+   * Confirmed grade revisions of the attempt (teacher only). Not toasted: the screen explains a
+   * failed read itself.
+   */
+  gradeAdjustments(attemptId: () => string | undefined): ResourceRef<GradeAdjustments | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<GradeAdjustments>(this.adjustmentsBase(params), {
+          context: inlineErrors(),
+        }),
+    });
+  }
+
+  /**
+   * Confirms a grade for the attempt. It is NOT idempotent: every call appends a revision, so the
+   * caller must never retry it on its own; after a failure it reads the revisions first.
+   */
+  adjustGrade(
+    attemptId: string,
+    change: GradeChange & { readonly codeReviewId: string | null },
+  ): Observable<GradeAdjustment> {
+    return this.http
+      .post<GradeAdjustment, GradeChange & { codeReviewId: string | null }>(
+        this.adjustmentsBase(attemptId),
+        change,
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('adjust', error))));
+  }
+
   /** Adds a comment to the caller's draft; the first comment creates the draft. */
   addComment(attemptId: string, input: CodeCommentInput): Observable<CodeComment> {
     return this.http
@@ -157,6 +191,10 @@ export class CodeReviewService {
         { context: inlineErrors() },
       )
       .pipe(catchError(error => throwError(() => toReviewError('publish', error))));
+  }
+
+  private adjustmentsBase(attemptId: string): string {
+    return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/grade-adjustments`;
   }
 
   private regradesBase(attemptId: string): string {

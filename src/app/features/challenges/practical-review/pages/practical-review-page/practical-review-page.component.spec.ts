@@ -826,6 +826,14 @@ describe('PracticalReviewPageComponent', () => {
     });
 
     const REGRADES = '/api/practical-challenge/assessment/attempts/a1/regrades';
+    const GRADES = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
+    const PUBLISH = `${REVIEWS}/draft/publish`;
+    const gradesBody = (revision = 1, quality: number | null = null): Record<string, unknown> => ({
+      attempt_id: 'a1',
+      current_revision: revision,
+      current_quality: quality,
+      adjustments: [],
+    });
     const STAMP = '2026-10-20T10:00:00Z';
 
     /** A published round; `suggestion` is what the teacher proposes for line 1, or null for none. */
@@ -885,6 +893,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       http.expectOne(REVIEWS).flush({ published, draft: null });
       http.expectOne(REGRADES).flush({ regrades });
+      http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
     };
@@ -900,6 +909,7 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(REVIEWS).flush({ published: [], draft: null });
       await tick();
       expect(fixture.componentInstance.reviewList()).toEqual({ published: [], draft: null });
@@ -993,6 +1003,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
       http.expectOne(REGRADES).flush(null, { status: 404, statusText: 'Not Found' });
+      http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
 
@@ -1016,6 +1027,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.regradeHidden()).toBe(false);
 
       http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
       await tick();
       expect(fixture.componentInstance.regradeOffered()).toBe(true);
@@ -1049,6 +1061,128 @@ describe('PracticalReviewPageComponent', () => {
         fields: [],
       });
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('publishes and then confirms the grade for the round that was just published', async () => {
+      await openTeacherCode([]);
+
+      fixture.componentInstance.publishReview({
+        summary: 'Listo',
+        adjustment: { quality: 80, reason: 'Compila con el punto y coma.' },
+      });
+      const publish = http.expectOne(PUBLISH);
+      expect(publish.request.body).toEqual({ summary: 'Listo' });
+      expect(http.match(GRADES)).toHaveLength(0);
+      publish.flush({ ...round('return total;'), review_id: 'r2' });
+      await tick();
+
+      const adjust = http.expectOne(GRADES);
+      expect(adjust.request.method).toBe('POST');
+      expect(adjust.request.body).toEqual({
+        quality: 80,
+        reason: 'Compila con el punto y coma.',
+        code_review_id: 'r2',
+      });
+      adjust.flush(
+        { adjustment_id: 'j1', grade_revision: 2 },
+        { status: 201, statusText: 'Created' },
+      );
+      await tick();
+
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http.expectOne(GRADES).flush(gradesBody(2, 80));
+      await tick();
+      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
+      expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('publishes without asking for a grade when the teacher left it empty', async () => {
+      await openTeacherCode([]);
+
+      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      http.expectOne(PUBLISH).flush(round('return total;'));
+      await tick();
+
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      const reread = http.expectOne(GRADES);
+      expect(reread.request.method).toBe('GET');
+      reread.flush(gradesBody());
+      await tick();
+    });
+
+    it('confirms a grade for the newest published round without publishing', async () => {
+      await openTeacherCode([round('return total;')]);
+
+      fixture.componentInstance.adjustGrade({ quality: 72.5, reason: 'Con las sugerencias.' });
+      const adjust = http.expectOne(GRADES);
+      expect(adjust.request.body).toEqual({
+        quality: 72.5,
+        reason: 'Con las sugerencias.',
+        code_review_id: 'r1',
+      });
+      adjust.flush(
+        { adjustment_id: 'j1', grade_revision: 2 },
+        { status: 201, statusText: 'Created' },
+      );
+      await tick();
+
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http.expectOne(GRADES).flush(gradesBody(2, 72.5));
+      await tick();
+      http.expectNone(PUBLISH);
+    });
+
+    it('reads the revisions again, and never retries the grade, when the request fails', async () => {
+      await openTeacherCode([round('return total;')]);
+
+      fixture.componentInstance.adjustGrade({ quality: 72.5, reason: 'Con las sugerencias.' });
+      http.expectOne(GRADES).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await tick();
+
+      expect(fixture.componentInstance.reviewError()).toEqual({
+        action: 'adjust',
+        kind: 'serviceDown',
+        fields: [],
+      });
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      const reread = http.expectOne(GRADES);
+      expect(reread.request.method).toBe('GET');
+      reread.flush(gradesBody(2, 72.5));
+      await tick();
+      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
+    });
+
+    it('keeps the review published and reports the grade when only the grade fails', async () => {
+      await openTeacherCode([]);
+
+      fixture.componentInstance.publishReview({
+        summary: null,
+        adjustment: { quality: 80, reason: 'Motivo.' },
+      });
+      http.expectOne(PUBLISH).flush({ ...round('return total;'), review_id: 'r2' });
+      await tick();
+      http.expectOne(GRADES).flush(null, { status: 409, statusText: 'Conflict' });
+      await tick();
+
+      expect(fixture.componentInstance.reviewError()?.action).toBe('adjust');
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http.expectOne(GRADES).flush(gradesBody());
+      await tick();
+      expect(fixture.componentInstance.lastPublished()?.reviewId).toBe('r1');
+    });
+
+    it('does not read the grade revisions in student mode', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
+      http.expectNone(GRADES);
     });
 
     it('does not read the re-corrections in student mode', async () => {

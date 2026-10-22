@@ -94,6 +94,43 @@ export interface RegradeList {
   readonly regrades: readonly Regrade[];
 }
 
+/** A grade the teacher confirms for the attempt, with the reason that is audited. */
+export interface GradeChange {
+  /** 0-100 with at most two decimals. */
+  readonly quality: number;
+  readonly reason: string;
+}
+
+/** What the teacher asks when publishing: the summary and, optionally, a new grade. */
+export interface PublishRequest {
+  readonly summary: string | null;
+  readonly adjustment: GradeChange | null;
+}
+
+/** One confirmed grade revision. The automatic correction is revision 1 and is not listed. */
+export interface GradeAdjustment {
+  readonly adjustmentId: string;
+  readonly attemptId: string;
+  readonly gradeRevision: number;
+  readonly previousQuality: number | string | null;
+  readonly quality: number | string;
+  readonly reason: string;
+  readonly performedByUserId: string;
+  readonly confirmedAt: string;
+  readonly correctionId: string | null;
+  readonly codeReviewId: string | null;
+  /** `HELD` until the delivery to Motor exists; a new status never breaks the screen. */
+  readonly deliveryStatus: string;
+}
+
+/** The current grade of the attempt and its confirmed revisions, newest first. */
+export interface GradeAdjustments {
+  readonly attemptId: string;
+  readonly currentRevision: number;
+  readonly currentQuality: number | string | null;
+  readonly adjustments: readonly GradeAdjustment[];
+}
+
 /** Body of a new draft comment. */
 export interface CodeCommentInput {
   readonly path: string;
@@ -112,7 +149,7 @@ export interface CodeCommentDraft extends CodeCommentInput {
 }
 
 /** The action a failed review request belonged to. */
-export type ReviewAction = 'save' | 'publish' | 'delete' | 'regrade';
+export type ReviewAction = 'save' | 'publish' | 'delete' | 'regrade' | 'adjust';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =

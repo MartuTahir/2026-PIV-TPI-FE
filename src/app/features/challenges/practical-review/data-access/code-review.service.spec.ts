@@ -13,6 +13,7 @@ import { CodeReviewService } from './code-review.service';
 
 const BASE = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
 const REGRADES = '/api/practical-challenge/assessment/attempts/a1/regrades';
+const GRADES = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
 
 /** Wire shape: snake_case, as the backend answers it. */
 const WIRE_REVIEW = {
@@ -176,6 +177,80 @@ describe('CodeReviewService', () => {
     http.expectOne(REGRADES).flush(null, { status: 409, statusText: 'Conflict' });
 
     expect(error).toEqual({ action: 'regrade', kind: 'conflict', fields: [] });
+  });
+
+  it('reads the grade revisions in camelCase, without the toast', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.gradeAdjustments(() => 'a1'));
+    TestBed.tick();
+
+    const request = http.expectOne(GRADES);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      attempt_id: 'a1',
+      current_revision: 2,
+      current_quality: 80,
+      adjustments: [
+        {
+          adjustment_id: 'j1',
+          grade_revision: 2,
+          previous_quality: null,
+          quality: 80,
+          delivery_status: 'HELD',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.currentRevision).toBe(2);
+    expect(resource.value()?.adjustments[0]?.deliveryStatus).toBe('HELD');
+  });
+
+  it('confirms a grade once, with snake_case, the round and no toast', () => {
+    let adjustment: unknown;
+    service
+      .adjustGrade('a1', { quality: 80, reason: 'Compila.', codeReviewId: 'r1' })
+      .subscribe(value => (adjustment = value));
+
+    const request = http.expectOne(GRADES);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ quality: 80, reason: 'Compila.', code_review_id: 'r1' });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(
+      { adjustment_id: 'j1', grade_revision: 2 },
+      { status: 201, statusText: 'Created' },
+    );
+
+    expect(adjustment).toMatchObject({ adjustmentId: 'j1', gradeRevision: 2 });
+    http.expectNone(GRADES);
+  });
+
+  it('does not repeat a grade that failed: it reports the failure of that action once', () => {
+    let error: unknown;
+    service
+      .adjustGrade('a1', { quality: 80, reason: 'Compila.', codeReviewId: null })
+      .subscribe({ error: (value: unknown) => (error = value) });
+
+    http.expectOne(GRADES).flush(null, { status: 0, statusText: 'Unknown Error' });
+
+    expect(error).toEqual({ action: 'adjust', kind: 'failed', fields: [] });
+    http.expectNone(GRADES);
+  });
+
+  it('lists the invalid fields of a refused grade', () => {
+    let error: unknown;
+    service
+      .adjustGrade('a1', { quality: 80, reason: '', codeReviewId: null })
+      .subscribe({ error: (value: unknown) => (error = value) });
+
+    http
+      .expectOne(GRADES)
+      .flush(
+        { errors: [{ field: 'reason', code: 'VALIDATION_REQUIRED' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+    expect(error).toEqual({ action: 'adjust', kind: 'validation', fields: ['reason'] });
   });
 
   it('does not read anything without an attempt', () => {

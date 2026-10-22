@@ -325,6 +325,9 @@
           [regradeNeedsSuggestion]="regradeRound() === null"
           [regradeBusy]="regrades.isLoading()"
           (regradeRequest)="requestRegrade()"
+          [gradeAdjustments]="gradeInfo()"
+          [adjustAvailable]="lastPublished() !== null"
+          (gradeAdjust)="adjustGrade($event)"
         />
       }
     </section>
