@@ -198,7 +198,7 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
     // repository asks for a logical heading order with no skipped level.
     it.skip(
       'Cursos has no skipped heading level ' +
-        '(finding: the course cards are level 3 titles with no level 2 above them)',
+        '(finding: the course cards are level 3 titles with no level 2 above them, see #1063)',
       async () => {
         // GIVEN the page on Cursos with two courses
         const page = await mount(provideSpanishI18n(), kpiOf({}), [

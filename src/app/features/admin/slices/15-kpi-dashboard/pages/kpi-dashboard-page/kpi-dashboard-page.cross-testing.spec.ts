@@ -165,7 +165,7 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
     // consistency finding, not a download that fails.
     it.skip(
       'a period of 181 days is blocked by the KPI page, as the report builder and the backend do ' +
-        '(finding: the KPI page has no maximum)',
+        '(finding: the KPI page has no maximum, see #1061)',
       async () => {
         // GIVEN the KPI page mounted in Spanish
         await setup(provideSpanishI18n());
@@ -260,7 +260,7 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
     // page would explain the problem in Spanish.
     it.skip(
       'in English, the period messages are not the Spanish ones ' +
-        '(finding: periodError and the report builder messages are fixed Spanish texts)',
+        '(finding: periodError and the report builder messages are fixed Spanish texts, see #1062)',
       async () => {
         // GIVEN the page in English with a period of 4 days
         await setup(provideEnglishI18n());
