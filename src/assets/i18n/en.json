@@ -10335,7 +10335,8 @@
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
-      "settings": "Settings"
+      "settings": "Settings",
+      "parameters": "Parameters"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -10455,11 +10456,6 @@
     },
     "settings": {
       "title": "Course settings",
-      "tabsAria": "Cohort settings sections",
-      "tabs": {
-        "settings": "Settings",
-        "parameters": "Course parameters"
-      },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
         "ACTIVE": "Active",

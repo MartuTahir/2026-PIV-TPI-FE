@@ -10335,7 +10335,8 @@
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
-      "settings": "Configuración"
+      "settings": "Configuración",
+      "parameters": "Parámetros"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -10455,11 +10456,6 @@
     },
     "settings": {
       "title": "Configuración del curso",
-      "tabsAria": "Secciones de configuración de la cohorte",
-      "tabs": {
-        "settings": "Ajustes",
-        "parameters": "Parámetros del curso"
-      },
       "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
         "ACTIVE": "Activo",
