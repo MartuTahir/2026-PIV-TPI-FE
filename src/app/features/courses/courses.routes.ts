@@ -328,6 +328,16 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.groups.description',
         },
       },
+      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      {
+        path: 'parameters',
+        title: () => inject(I18nPort).t('courses.nav.parameters'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
+            m => m.CohortParametersPageComponent,
+          ),
+      },
       // Configuración › Calibración › screen: every level adds its crumb to the top bar, so the screens
       // below need no back link of their own. The guard is shared by the whole subtree.
       {
