@@ -432,7 +432,7 @@ export class AdminDashboardHomeComponent {
         value: counts[key],
         linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
           count: counts[key],
-          level: label.toLowerCase(),
+          level: label,
         }),
       };
     });
