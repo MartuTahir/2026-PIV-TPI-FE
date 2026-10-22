@@ -110,6 +110,8 @@
           [courseId]="courseId()"
           [viewMode]="viewMode()"
           [readOnly]="readOnly()"
+          [groupNames]="groupNames()"
+          [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
           (archive)="askArchive($event)"
@@ -160,6 +162,52 @@
         [(value)]="editScope"
       />
       <p class="scope-note">{{ 'courseRoadmaps.fields.scopeNote' | t }}</p>
+      <generic-radio-group
+        name="audience"
+        [label]="'courseRoadmaps.audience.field' | t"
+        [options]="audienceOptions()"
+        [(value)]="editAudience"
+      />
+      @if (editAudience() === 'groups') {
+        <fieldset
+          class="groups-field"
+          [attr.aria-describedby]="editGroupsError() ? 'groups-error' : null"
+        >
+          <legend class="groups-legend">{{ 'courseRoadmaps.audience.groups' | t }}</legend>
+          @if (groups.hasValue()) {
+            @if (courseGroups().length === 0) {
+              <generic-callout tone="info">
+                {{ 'courseRoadmaps.audience.noGroups' | t }}
+              </generic-callout>
+            } @else {
+              @for (group of courseGroups(); track group.id) {
+                <generic-checkbox
+                  [label]="group.name"
+                  [checked]="editGroupIds().includes(group.id)"
+                  (checkedChange)="toggleGroup(group.id, $event)"
+                />
+              }
+            }
+            @if (editDeletedGroups() > 0) {
+              <p class="groups-note">
+                {{ 'courseRoadmaps.audience.deletedNote' | t: { count: editDeletedGroups() } }}
+              </p>
+            }
+          } @else if (groups.error()) {
+            <generic-callout tone="danger" [title]="'courseRoadmaps.audience.loadError' | t">
+              <generic-button variant="ghost" size="sm" (click)="groups.reload()">
+                {{ 'courseRoadmaps.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else {
+            <p class="visually-hidden" role="status">{{ 'courseRoadmaps.audience.loading' | t }}</p>
+            <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+          }
+          @if (editGroupsError()) {
+            <p id="groups-error" class="groups-error" role="alert">{{ editGroupsError() }}</p>
+          }
+        </fieldset>
+      }
       <div class="form-actions">
         <generic-button type="submit" variant="primary" [disabled]="saving()">
           {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}

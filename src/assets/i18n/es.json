@@ -6137,6 +6137,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
@@ -6366,7 +6367,6 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
-      "subtitle": "Métricas CSAT consolidadas y agregadas por curso.",
       "anonymity": {
         "title": "Anonimato protegido",
         "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
@@ -6939,6 +6939,7 @@
         "filterTo": "Hasta",
         "includeNonAi": "Incluir cursos sin IA",
         "filtersAria": "Filtros de consumo",
+        "searchPlaceholder": "Buscar dominio...",
         "actions": "Acciones",
         "viewDetail": "Ver detalle",
         "viewDetailAria": "Ver detalle del dominio {{ domain }}",
@@ -6949,6 +6950,7 @@
       "domainDetail": {
         "title": "Detalle del dominio",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
+        "close": "Cerrar",
         "backToRanking": "Volver a dominios",
         "backNavAria": "Navegación de retorno",
         "notFoundTitle": "Dominio no encontrado",
@@ -7320,7 +7322,21 @@
           "retry": "Reintentar",
           "emptyTitle": "Sin historial",
           "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
-          "loadError": "No se pudo cargar el historial del parámetro."
+          "loadError": "No se pudo cargar el historial del parámetro.",
+          "pageTitle": "Historial",
+          "inForce": "Vigente",
+          "loadedBy": "Cargó",
+          "initialValue": "Valor inicial",
+          "noReason": "Sin motivo",
+          "unchanged": "Sin cambios: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Historial de versiones",
+              "step1": "Cada versión es un valor que se guardó para el parámetro; la de arriba, «Vigente», es la que se usa hoy.",
+              "step2": "Cada versión indica cuándo y quién la cargó y el motivo. Cuando el valor se puede comparar, también muestra qué cambió respecto de la anterior.",
+              "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran."
+            }
+          }
         },
         "catalog": {
           "loading": "Cargando catálogo de parámetros...",
@@ -15453,7 +15469,8 @@
       "name": "Nombre",
       "primary": "Principal",
       "xp": "Modo de XP",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "audience": "Lo ven"
     },
     "scope": {
       "COURSE": "Suma al curso",
@@ -15509,7 +15526,25 @@
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
-      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento.",
+      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+    },
+    "audience": {
+      "all": "Todos los alumnos",
+      "someGroups": "Comisiones: {{ count }}",
+      "field": "Quién lo ve",
+      "allLabel": "Todos los alumnos del curso",
+      "allHint": "También los que se sumen al curso después.",
+      "groupsLabel": "Solo algunas comisiones",
+      "groupsHint": "Los alumnos de otras comisiones no lo ven ni pueden abrirlo.",
+      "groups": "Comisiones",
+      "loading": "Cargando las comisiones del curso…",
+      "loadError": "No pudimos cargar las comisiones del curso.",
+      "noGroups": "El curso todavía no tiene comisiones. Crealas en Materias para asignarle el roadmap a una.",
+      "withDeleted": "{{ names }} (borradas: {{ count }})",
+      "onlyDeleted": "Comisiones borradas: {{ count }}",
+      "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
     }
   },
   "courseBuilder": {
@@ -18435,9 +18470,32 @@
         "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
         "page": "La página pedida no existe. Volvé a la primera página.",
         "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "challengeId": "Ingresá un ID de desafío válido.",
+        "postTitle": "El título debe tener entre 10 y 255 caracteres.",
+        "content": "El contenido no puede estar vacío (hasta 30.000 caracteres).",
+        "tags": "Ingresá entre 1 y 5 etiquetas válidas separadas por coma.",
+        "postType": "El tipo de publicación elegido no es válido.",
+        "forumId": "Seleccioná un foro destino.",
         "student": "Solo se puede asignar a estudiantes de esta cohorte. Elegí a otra persona de la lista.",
         "expiresAt": "El vencimiento tiene que ser una fecha futura. Elegí otra fecha u hora.",
         "revocationReason": "Escribí el motivo de la revocación para poder continuar."
+      },
+      "publish": {
+        "offline": "No pudimos publicar: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de publicar. Iniciá sesión otra vez para continuar.",
+        "forbidden": "No tenés permiso para publicar en esta cohorte.",
+        "notFound": "El foro destino no existe o ya no está disponible.",
+        "conflict": "El foro seleccionado está archivado o la comunidad está en modo solo lectura.",
+        "readOnly": "La comunidad está archivada: no se pueden crear nuevas publicaciones.",
+        "invalid": "No pudimos publicar con esos datos. Revisá los campos y probá de nuevo.",
+        "tooMany": "Hiciste muchas publicaciones seguidas. Esperá unos segundos y probá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al publicar el contenido. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede publicar en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No podés publicar una resolución hasta que hayas cerrado tu intento o haya vencido el plazo del desafío.",
+        "challengeNotFound": "El desafío especificado no existe en el catálogo.",
+        "challengeNotPublished": "El desafío aún no se encuentra publicado.",
+        "unexpected": "Algo inesperado impidió publicar. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       },
       "assign": {
         "offline": "No pudimos asignar al moderador: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
@@ -18687,6 +18745,43 @@
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "forbidden": "No tenés permiso para votar en esta cohorte."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Hacer una pregunta",
+      "titleResolution": "Publicar resolución de desafío",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "typeLabel": "Tipo de publicación",
+      "typeQuestion": "Pregunta",
+      "typeResolution": "Resolución de desafío",
+      "challengeLabel": "Desafío",
+      "challengePlaceholder": "Ingresá el ID del desafío (ej. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Identificador único del desafío a resolver.",
+      "forumLabel": "Foro destino",
+      "forumPlaceholder": "Seleccioná un foro",
+      "titleInputLabel": "Título",
+      "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
+      "titleHint": "Entre 10 y 255 caracteres.",
+      "contentLabel": "Contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución en Markdown...",
+      "tabWrite": "Escribir",
+      "tabPreview": "Vista previa",
+      "tabsAriaLabel": "Editor de contenido",
+      "previewEmpty": "No hay contenido para previsualizar.",
+      "challengeSelectLabel": "Seleccionar desafío",
+      "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
+      "challengeManualToggle": "Ingresar ID manualmente",
+      "challengeListToggle": "Elegir de mis desafíos",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "java, spring, algoritmos",
+      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "submitQuestion": "Publicar pregunta",
+      "submitResolution": "Publicar resolución",
+      "submitting": "Publicando...",
+      "cancel": "Cancelar",
+      "validationSummary": "Revisá los errores antes de continuar:",
+      "successToastTitle": "Publicación creada",
+      "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito."
     }
   },
   "homeSummary": {
