@@ -2569,7 +2569,7 @@
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
-      "accountCreated": "Your account was created. Sign in to continue.",
+      "accountCreated": "Your account was created. Sign in.",
       "errors": {
         "title": "We couldn't validate the invitation",
         "invalid": "The invitation link is invalid or expired.",

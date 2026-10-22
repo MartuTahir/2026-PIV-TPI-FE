@@ -157,13 +157,6 @@
   <a genericButton variant="primary" block [routerLink]="loginUrl()">
     {{ 'auth.staffInvitation.existing.action' | t }}
   </a>
-} @else if (state() === 'login') {
-  <app-auth-card-head titleId="login-title" [title]="'auth.staffInvitation.login.title' | t">
-    {{ 'auth.staffInvitation.login.description' | t }}
-  </app-auth-card-head>
-  <generic-button variant="primary" [block]="true" (click)="goToPortal()">
-    {{ 'auth.staffInvitation.login.action' | t }}
-  </generic-button>
 } @else {
   <app-auth-card-head titleId="invalid-title" [title]="'auth.staffInvitation.errors.title' | t">
     {{ message() }}

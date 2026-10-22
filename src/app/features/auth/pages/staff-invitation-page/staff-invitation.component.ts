@@ -19,11 +19,7 @@ import {
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
-import {
-  authScopedPath,
-  defaultAuthenticatedPath,
-} from '../../../../core/auth/auth-navigation.util';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
@@ -39,7 +35,7 @@ import {
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
-type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
+type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'signIn' | 'error';
 
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
@@ -74,7 +70,6 @@ export class StaffInvitationComponent {
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
-  private readonly authService = inject(AuthService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
@@ -227,22 +222,13 @@ export class StaffInvitationComponent {
     this.message.set('');
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
-        if (step.nextStep === 'portal' && step.expiresIn != null) {
-          this.authService.adoptSession({ expiresIn: step.expiresIn }).subscribe({
-            next: () => {
-              this.busy.set(false);
-              this.state.set('login');
-            },
-            error: () => {
-              this.busy.set(false);
-              this.message.set(this.i18n.t('auth.staffInvitation.accountCreated'));
-              this.state.set('signIn');
-            },
-          });
-          return;
-        }
-        if (step.nextStep === 'sign_in' || step.nextStep === 'login') {
+        if (
+          step.nextStep === 'portal' ||
+          step.nextStep === 'sign_in' ||
+          step.nextStep === 'login'
+        ) {
           this.busy.set(false);
+          this.message.set(this.i18n.t('auth.staffInvitation.accountCreated'));
           this.state.set('signIn');
           return;
         }
@@ -259,10 +245,6 @@ export class StaffInvitationComponent {
         this.showRequestError(error);
       },
     });
-  }
-
-  protected goToPortal(): void {
-    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 
   protected resendOtp(): void {

@@ -5,7 +5,6 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -46,7 +45,6 @@ function stubTermsService(
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
-  let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -62,7 +60,6 @@ describe('StaffInvitationComponent', () => {
   ): void {
     location = { path: vi.fn(() => currentUrl), replaceState: vi.fn() };
     const organizationSlug = /^\/o\/([^/]+)/.exec(currentUrl)?.[1] ?? null;
-    adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
         of({
@@ -89,10 +86,6 @@ describe('StaffInvitationComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment, queryParamMap: convertToParamMap({}) } },
-        },
-        {
-          provide: AuthService,
-          useValue: { adoptSession },
         },
         { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
@@ -151,18 +144,6 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
-  it('keeps the organization route when it removes the fragment and finishes registration', () => {
-    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
-    expect(location.replaceState).toHaveBeenCalledWith('/o/tup/staff-invitation');
-
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as { goToPortal(): void };
-    component.goToPortal();
-
-    expect(navigate).toHaveBeenCalledWith('/o/tup/dashboard');
-  });
-
   it('shows the current terms text next to the acceptance checkbox', () => {
     create();
     continueFromLink();
@@ -204,10 +185,9 @@ describe('StaffInvitationComponent', () => {
     });
   });
 
-  it('submits registration, verifies OTP, and offers a button to the portal', () => {
-    create();
+  it('creates the account after OTP and offers organization sign-in without adopting the session', () => {
+    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
     continueFromLink();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
@@ -237,32 +217,13 @@ describe('StaffInvitationComponent', () => {
     component.verifyOtp();
     fixture.detectChanges();
     expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
-    expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
-    expect(navigate).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
-
-    const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
-    button?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
-  });
-
-  it('offers organization sign-in after OTP succeeds but session adoption fails', () => {
-    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
-    const component = startRegistration();
-    adoptSession.mockReturnValue(throwError(() => new Error('session unavailable')));
-    component.otpForm.controls.code.setValue('123456');
-
-    component.verifyOtp();
-    fixture.detectChanges();
-
     const host = fixture.nativeElement as HTMLElement;
-    expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
-    expect(host.textContent).toContain('Tu cuenta se creó. Iniciá sesión para continuar.');
+    expect(host.textContent).toContain('Tu cuenta se creó, iniciá sesión');
     expect(host.textContent).not.toContain('El enlace de invitación no es válido o venció.');
     expect(host.querySelector<HTMLAnchorElement>('a[genericButton]')?.getAttribute('href')).toBe(
       '/o/tup/login',
     );
+    expect(host.querySelector('generic-button')).toBeNull();
   });
 
   it('shows an invalid-link message when OTP verification reports an invalid invitation token', () => {
@@ -291,7 +252,7 @@ describe('StaffInvitationComponent', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('El enlace de invitación no es válido o venció.');
-    expect(text).not.toContain('Tu cuenta se creó. Iniciá sesión para continuar.');
+    expect(text).not.toContain('Tu cuenta se creó, iniciá sesión');
   });
 
   it('keeps non-token OTP failures in the verification step', () => {
@@ -385,7 +346,6 @@ describe('StaffInvitationComponent', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment: 'token=bad', queryParamMap: convertToParamMap({}) } },
         },
-        { provide: AuthService, useValue: {} },
         { provide: TermsService, useValue: stubTermsService() },
         { provide: StaffInvitationService, useValue: api },
       ],
@@ -418,7 +378,6 @@ describe('StaffInvitationComponent', () => {
             snapshot: { fragment: 'token=private-token', queryParamMap: convertToParamMap({}) },
           },
         },
-        { provide: AuthService, useValue: {} },
         { provide: TermsService, useValue: stubTermsService() },
         { provide: StaffInvitationService, useValue: api },
       ],

@@ -2569,7 +2569,7 @@
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
-      "accountCreated": "Tu cuenta se creó. Iniciá sesión para continuar.",
+      "accountCreated": "Tu cuenta se creó, iniciá sesión",
       "errors": {
         "title": "No se pudo validar la invitación",
         "invalid": "El enlace de invitación no es válido o venció.",
