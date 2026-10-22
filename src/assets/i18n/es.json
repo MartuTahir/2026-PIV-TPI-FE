@@ -7329,7 +7329,21 @@
           "retry": "Reintentar",
           "emptyTitle": "Sin historial",
           "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
-          "loadError": "No se pudo cargar el historial del parámetro."
+          "loadError": "No se pudo cargar el historial del parámetro.",
+          "pageTitle": "Historial",
+          "inForce": "Vigente",
+          "loadedBy": "Cargó",
+          "initialValue": "Valor inicial",
+          "noReason": "Sin motivo",
+          "unchanged": "Sin cambios: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Historial de versiones",
+              "step1": "Cada versión es un valor que se guardó para el parámetro; la de arriba, «Vigente», es la que se usa hoy.",
+              "step2": "Cada versión indica cuándo y quién la cargó y el motivo. Cuando el valor se puede comparar, también muestra qué cambió respecto de la anterior.",
+              "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran."
+            }
+          }
         },
         "catalog": {
           "loading": "Cargando catálogo de parámetros...",
