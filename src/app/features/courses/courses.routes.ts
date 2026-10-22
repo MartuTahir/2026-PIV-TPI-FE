@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -179,6 +180,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
+            canDeactivate: [leaveConfirmationGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-manual-page/attendance-manual-page.component').then(
                 m => m.AttendanceManualPageComponent,
@@ -187,6 +189,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'qr/:classId',
             title: () => inject(I18nPort).t('breadcrumb.attendanceQr'),
+            canDeactivate: [leaveConfirmationGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-qr-page/attendance-qr-page.component').then(
                 m => m.AttendanceQrPageComponent,

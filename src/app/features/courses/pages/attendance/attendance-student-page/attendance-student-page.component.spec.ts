@@ -107,17 +107,17 @@ describe('AttendanceStudentPageComponent', () => {
   });
 
   it('shows the totals of the student', () => {
-    expect(host().textContent).toContain('Clases');
+    expect(host().textContent).toContain('de 2 clases');
     expect(host().textContent).toContain('50%');
     expect(host().textContent).toContain('Mis faltas');
   });
 
-  it('shows only the date, the type and the status of each class', () => {
+  it('shows the date, the type, the status and the note of each class', () => {
     const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
       th.textContent?.trim(),
     );
 
-    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado']);
+    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado', 'Observación']);
   });
 
   it('draws one row per class, the newest first, with present or absent and the tags', () => {
@@ -183,19 +183,20 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().textContent).not.toContain('Sin marcar');
   });
 
-  it('opens the note of a class in a read only window, from the icon of that class', () => {
-    const windows = host().querySelectorAll('tbody app-attendance-observation');
+  it('shows the note of a class in its own column', () => {
+    const notes = Array.from(host().querySelectorAll('tbody tr')).filter(row =>
+      row.textContent?.includes('Avisó que llegaba tarde'),
+    );
 
-    expect(windows.length).toBe(1);
-    expect(windows[0].closest('td')?.textContent).toContain('P');
-    expect(host().querySelector('.observations')).toBeNull();
+    expect(notes.length).toBe(1);
+    expect(host().querySelector('tbody app-attendance-observation')).toBeNull();
   });
 
-  it('shows no note window in the classes without a note', () => {
+  it('shows no note in the classes without a note', () => {
     value.set({ ...history, observationByClass: {} });
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('app-attendance-observation').length).toBe(0);
+    expect(host().textContent).not.toContain('Avisó que llegaba tarde');
   });
 
   it('shows an empty state when there are no classes', () => {

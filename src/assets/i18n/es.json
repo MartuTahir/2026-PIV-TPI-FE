@@ -11461,6 +11461,7 @@
         "columns": {
           "index": "N.º",
           "student": "Alumno",
+          "studentNumber": "Legajo",
           "status": "Estado",
           "observation": "Observaciones",
           "alerts": "Alertas"
@@ -11487,6 +11488,12 @@
         "saving": "Guardando…",
         "saved": "Asistencia guardada.",
         "discard": "Volver",
+        "leave": {
+          "title": "Salir sin guardar",
+          "body": "Tenés cambios sin guardar en la asistencia. Si salís, se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        },
         "nextKey": {
           "label": "Tecla para pasar al siguiente alumno",
           "change": "Siguiente alumno: {{ key }} (cambiar)",
@@ -11510,6 +11517,7 @@
           "flagged": "Alumnos en alerta"
         },
         "columns": {
+          "studentNumber": "Legajo",
           "student": "Alumno",
           "absences": "Faltas",
           "attendance": "Asistencia",
@@ -11556,12 +11564,14 @@
         "cellAria": "Tu estado en la clase del {{ date }}: {{ status }}",
         "stats": {
           "attendance": "Mi asistencia",
-          "absences": "Mis faltas"
+          "absences": "Mis faltas",
+          "ofClasses": "de {{ count }} clases"
         },
         "columns": {
           "date": "Fecha",
           "method": "Tipo",
-          "status": "Estado"
+          "status": "Estado",
+          "observation": "Observación"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11661,6 +11671,12 @@
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
+        "leave": {
+          "title": "Salir de la toma con QR",
+          "body": "Si salís, la clase se va a cerrar y los alumnos ya no van a poder registrar su asistencia con el código.",
+          "stay": "Seguir en la clase",
+          "confirm": "Cerrar clase y salir"
+        },
         "tabPanel": "Panel del docente",
         "tabProjector": "Vista del proyector",
         "live": "En vivo",
