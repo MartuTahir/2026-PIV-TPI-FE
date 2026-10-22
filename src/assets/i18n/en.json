@@ -17415,8 +17415,9 @@
       "subtitleAuthorOnly": "By {{ author }}",
       "subtitleReporterOnly": "Reported by {{ reporter }}",
       "body": {
-        "restore": "The content becomes visible to the whole cohort again.",
-        "dismiss": "The content stays visible and the report is closed as dismissed."
+        "hide": "The content is hidden from the cohort and every pending report about it is resolved with this reason.",
+        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are dismissed with this reason.",
+        "dismiss": "The content stays visible and every pending report about it is dismissed."
       },
       "reasonLabel": "Reason for the decision",
       "reasonHint": "It is logged in the history and the author sees it.",
