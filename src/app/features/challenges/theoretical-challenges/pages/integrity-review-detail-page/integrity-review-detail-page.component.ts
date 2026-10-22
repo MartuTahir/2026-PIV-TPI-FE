@@ -54,7 +54,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
             {{ 'integrity.detailTitle' | t: { attempt: attempt.attemptLabel } }}
           </generic-title>
           <p>
-            {{ attempt.contentTitle }} ·
+            {{ challengeTitle(attempt.challengeId) }} ·
             <time [attr.datetime]="attempt.submittedAt">{{ formatDate(attempt.submittedAt) }}</time>
           </p>
           <p class="student-name">
@@ -72,7 +72,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                     @if (question.flags.length) {
                       <generic-badge tone="gold" appearance="soft">
                         {{ 'integrity.suspicious' | t }} ·
-                        {{ 'integrity.flagCount' | t: { count: question.flags.length } }}
+                        {{ flagCountLabel(question.flags.length) }}
                       </generic-badge>
                     }
                   </header>
@@ -190,6 +190,15 @@ export class IntegrityReviewDetailPageComponent {
       minute: '2-digit',
       second: '2-digit',
     });
+  }
+  protected challengeTitle(challengeId: string | null): string {
+    return (
+      (challengeId ? this.review.challengeTitles().get(challengeId) : undefined) ??
+      this.i18n.t('integrity.untitledChallenge')
+    );
+  }
+  protected flagCountLabel(count: number): string {
+    return this.i18n.t(`integrity.flagCount.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected flagLabel(code: string): string {
     return this.i18n.t(`integrity.codes.${code}`);

@@ -5,7 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { IntegrityReviewService, INTEGRITY_REVIEW_PATH } from './integrity-review.service';
+import {
+  IntegrityReviewService,
+  INTEGRITY_REVIEW_PATH,
+  OWN_THEORETICAL_CHALLENGES_PATH,
+} from './integrity-review.service';
 
 const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable();
 
@@ -26,22 +30,29 @@ describe('IntegrityReviewService', () => {
 
   afterEach(() => http.verify());
 
-  it('requests the OPEN queue with server pagination and applies the content filter', async () => {
+  const flushChallenges = (content: unknown[] = []): void =>
+    http
+      .expectOne(`/api${OWN_THEORETICAL_CHALLENGES_PATH}`)
+      .flush({ content, page: 0, size: 100, total_elements: content.length, total_pages: 1 });
+
+  it('requests the OPEN queue with server pagination and applies the challenge filter', async () => {
     TestBed.tick();
     http
       .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
       .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges();
     await settled();
 
-    service.contentId.set('content-1');
+    service.challengeId.set('challenge-1');
     TestBed.tick();
     http
-      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN&content_id=content-1`)
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN&challenge_id=challenge-1`)
       .flush({
         items: [
           {
             evaluation_id: 'eval-1',
             content_id: 'content-1',
+            challenge_id: 'challenge-1',
             content_title: 'Parcial 1',
             attempt_label: 'Intento 1',
             student_name: 'Ana Pérez',
@@ -57,6 +68,18 @@ describe('IntegrityReviewService', () => {
     await settled();
 
     expect(service.list.value()?.items[0]?.studentName).toBe('Ana Pérez');
+    expect(service.list.value()?.items[0]?.challengeId).toBe('challenge-1');
+  });
+
+  it('names each challenge with the title of the professor own theoretical challenges', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges([{ id: 'challenge-1', title: 'Parcial de Java' }]);
+    await settled();
+
+    expect(service.challengeTitles().get('challenge-1')).toBe('Parcial de Java');
   });
 
   it('requests the selected evaluation detail and converts its snake_case fields', async () => {
@@ -64,6 +87,7 @@ describe('IntegrityReviewService', () => {
     http
       .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
       .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges();
     await settled();
 
     const evaluationId = signal('eval-2');

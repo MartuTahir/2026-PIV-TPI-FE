@@ -114,10 +114,10 @@ export class IntegritySnapshotPlayerComponent implements OnDestroy {
     this.lastIndex() ? (this.index() / this.lastIndex()) * 100 : 0,
   );
   readonly currentText = computed(() => {
-    const snapshots = this.snapshots();
+    const snapshots = this.snapshots().map(item => ({ ...item, text: readableAnswer(item.text) }));
     const current = snapshots[this.index()];
     const text = current?.text ?? '';
-    const snapshot = this.snapshots()[this.index()];
+    const snapshot = snapshots[this.index()];
     const paste = this.events()
       .filter(
         event =>
@@ -218,3 +218,26 @@ const commonSuffix = (left: string, right: string, prefix: number): number => {
     count++;
   return count;
 };
+
+/**
+ * The answer as the student wrote it. The capture keeps the draft answer as it is stored, so an
+ * open or numeric answer arrives as JSON (`{"answer":"…"}`, `{"value":3}`); the professor reads
+ * its values. A snapshot cut by the size limit is no longer valid JSON and is shown as it came.
+ */
+export function readableAnswer(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const values: string[] = [];
+  const collect = (value: unknown): void => {
+    if (value === null || value === undefined) return;
+    if (typeof value === 'object') Object.values(value).forEach(collect);
+    else if (typeof value === 'string') values.push(value);
+    else if (typeof value === 'number' || typeof value === 'boolean') values.push(String(value));
+  };
+  collect(parsed);
+  return values.join(' · ');
+}

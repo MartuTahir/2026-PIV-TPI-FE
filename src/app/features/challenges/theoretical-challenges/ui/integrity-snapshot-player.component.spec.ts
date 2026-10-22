@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { IntegritySnapshotPlayerComponent } from './integrity-snapshot-player.component';
+import {
+  IntegritySnapshotPlayerComponent,
+  readableAnswer,
+} from './integrity-snapshot-player.component';
 
 describe('IntegritySnapshotPlayerComponent', () => {
   let fixture: ComponentFixture<IntegritySnapshotPlayerComponent>;
@@ -34,5 +37,11 @@ describe('IntegritySnapshotPlayerComponent', () => {
     slider.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     expect(fixture.componentInstance.playing()).toBe(true);
     fixture.componentInstance.playing.set(false);
+  });
+  it('shows the stored answer as text instead of its JSON', () => {
+    expect(readableAnswer('{"answer":"Paris"}')).toBe('Paris');
+    expect(readableAnswer('{"value":3}')).toBe('3');
+    expect(readableAnswer('{"answer":"Pa')).toBe('{"answer":"Pa');
+    expect(readableAnswer('texto libre')).toBe('texto libre');
   });
 });

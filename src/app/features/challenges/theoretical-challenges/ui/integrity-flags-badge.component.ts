@@ -11,7 +11,10 @@ import { TPipe } from '../../../../core/i18n';
   template: `
     @if (count() > 0) {
       <generic-badge tone="gold" appearance="soft" size="sm">
-        {{ 'integrity.flagCount' | t: { count: count() } }}
+        {{
+          (count() === 1 ? 'integrity.flagCount.one' : 'integrity.flagCount.many')
+            | t: { count: count() }
+        }}
       </generic-badge>
     }
   `,

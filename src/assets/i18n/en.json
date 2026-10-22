@@ -18041,10 +18041,12 @@
   },
   "integrity": {
     "title": "Integrity review",
-    "subtitle": "Review attempt alerts without seeing information that identifies the student.",
+    "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
-    "contentFilter": "Filter by content identifier",
+    "challengeFilter": "Challenge",
+    "challengeFilterAll": "All challenges",
+    "untitledChallenge": "Untitled challenge",
     "studentNameLabel": "Student:",
     "studentUnavailable": "Student unavailable",
     "loading": "Loading integrity alerts…",
@@ -18055,14 +18057,23 @@
     "emptyTitle": "There are no open alerts",
     "emptyDescription": "Attempts with alerts to review will appear here.",
     "listLabel": "Attempts with integrity alerts",
-    "openAlerts": "{{ count }} open alerts",
-    "flaggedQuestions": "{{ count }} flagged questions",
+    "openAlerts": {
+      "one": "1 open alert",
+      "many": "{{ count }} open alerts"
+    },
+    "flaggedQuestions": {
+      "one": "1 flagged question",
+      "many": "{{ count }} flagged questions"
+    },
     "viewDetail": "Review attempt",
     "pagination": "Attempt pages",
     "attemptsNoun": "attempts",
     "question": "Question {{ order }}",
     "suspicious": "Suspicious",
-    "flagCount": "{{ count }} alerts",
+    "flagCount": {
+      "one": "1 alert",
+      "many": "{{ count }} alerts"
+    },
     "timeline": "Recorded activity",
     "codes": {
       "EXTERNAL_PASTE": "Pasted from outside",

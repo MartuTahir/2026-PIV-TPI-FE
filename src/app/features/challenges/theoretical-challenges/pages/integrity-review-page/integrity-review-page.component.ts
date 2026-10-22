@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
   GenericCard,
   GenericEmptyState,
-  GenericInput,
   GenericPagination,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -23,8 +24,8 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericButton,
     GenericCard,
     GenericEmptyState,
-    GenericInput,
     GenericPagination,
+    GenericSelect,
     GenericSpinner,
     GenericTitle,
     TheoryNavComponent,
@@ -39,10 +40,11 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         <p>{{ 'integrity.subtitle' | t }}</p>
       </header>
       <div class="filter">
-        <generic-input
-          [label]="'integrity.contentFilter' | t"
-          [value]="service.contentId()"
-          (valueChange)="setContent($event)"
+        <generic-select
+          [label]="'integrity.challengeFilter' | t"
+          [options]="challengeOptions()"
+          [value]="service.challengeId()"
+          (valueChange)="setChallenge($event)"
         />
       </div>
       @if (service.list.isLoading() && !service.list.value()) {
@@ -72,7 +74,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
               <generic-card padding="md">
                 <article>
                   <div class="review-head">
-                    <h3>{{ item.contentTitle }}</h3>
+                    <h3>{{ challengeTitle(item.challengeId) }}</h3>
                     <generic-badge tone="neutral" appearance="outline">
                       {{ item.attemptLabel }}
                     </generic-badge>
@@ -82,13 +84,17 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                     {{ studentDisplayName(item.studentName) }}
                   </p>
                   <p>
-                    {{ 'integrity.openAlerts' | t: { count: item.openFlags } }} ·
-                    {{ 'integrity.flaggedQuestions' | t: { count: item.flaggedQuestions } }}
+                    {{ countLabel('integrity.openAlerts', item.openFlags) }} ·
+                    {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
                   </p>
-                  <time [attr.datetime]="item.submittedAt">{{ formatDate(item.submittedAt) }}</time>
-                  <a class="detail-link" [routerLink]="[item.evaluationId]">
-                    {{ 'integrity.viewDetail' | t }}
-                  </a>
+                  <footer class="review-foot">
+                    <time [attr.datetime]="item.submittedAt">
+                      {{ formatDate(item.submittedAt) }}
+                    </time>
+                    <a class="detail-link" [routerLink]="[item.evaluationId]">
+                      {{ 'integrity.viewDetail' | t }}
+                    </a>
+                  </footer>
                 </article>
               </generic-card>
             </li>
@@ -141,15 +147,27 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       h3 {
         margin: 0;
       }
-      .detail-link {
-        display: inline-block;
-        margin-top: var(--space-2);
-        color: var(--tpi-primary);
-        text-decoration: underline;
+      article {
+        display: grid;
+        gap: var(--space-2);
       }
-      .pagination {
+      p {
+        margin: 0;
+      }
+      .review-foot {
         display: flex;
-        justify-content: center;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+        flex-wrap: wrap;
+      }
+      .review-foot time {
+        color: var(--tpi-text-secondary);
+      }
+      .detail-link {
+        color: var(--tpi-primary);
+        font-weight: 600;
+        text-decoration: underline;
       }
     `,
   ],
@@ -157,9 +175,24 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   private readonly i18n = inject(I18nPort);
-  protected setContent(value: string): void {
-    this.service.contentId.set(value);
+  protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
+    ...[...this.service.challengeTitles()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, this.i18n.locale())),
+  ]);
+  protected setChallenge(value: string): void {
+    this.service.challengeId.set(value);
     this.service.page.set(0);
+  }
+  protected challengeTitle(challengeId: string | null): string {
+    return (
+      (challengeId ? this.service.challengeTitles().get(challengeId) : undefined) ??
+      this.i18n.t('integrity.untitledChallenge')
+    );
+  }
+  protected countLabel(key: string, count: number): string {
+    return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected formatDate(value: string): string {
     return new Date(value).toLocaleString(this.i18n.locale());

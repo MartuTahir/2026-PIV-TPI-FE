@@ -11,6 +11,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
   const detail = signal<IntegrityReviewDetail | undefined>({
     evaluationId: 'eval-1',
+    challengeId: 'challenge-1',
     contentTitle: 'Parcial',
     attemptLabel: 'Intento 1',
     studentName: 'Ana Pérez',
@@ -53,6 +54,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
     ],
   });
   const service = {
+    challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
     detail: vi.fn(() => ({
       value: detail,
       isLoading: signal(false),
@@ -76,6 +78,9 @@ describe('IntegrityReviewDetailPageComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text.indexOf('Primera')).toBeLessThan(text.indexOf('Segunda'));
     expect(text).toContain('Sospechosa');
+    expect(text).toContain('1 alerta');
+    expect(text).not.toContain('1 alertas');
+    expect(text).toContain('Parcial de Java');
     expect(text).toContain('Pegó 60 caracteres de afuera');
     expect(text).toContain('Ana Pérez');
   });

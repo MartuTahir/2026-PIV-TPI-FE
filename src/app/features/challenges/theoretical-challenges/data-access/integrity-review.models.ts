@@ -2,6 +2,8 @@
 export interface IntegrityReviewSummary {
   readonly evaluationId: string;
   readonly contentId: string;
+  /** The engine's challenge; its title is read from the engine, not from this service. */
+  readonly challengeId: string | null;
   readonly contentTitle: string;
   readonly attemptLabel: string;
   readonly studentName: string | null;
@@ -59,6 +61,7 @@ export interface IntegrityReviewQuestion {
 
 export interface IntegrityReviewDetail {
   readonly evaluationId: string;
+  readonly challengeId: string | null;
   readonly contentTitle: string;
   readonly attemptLabel: string;
   readonly studentName: string | null;
