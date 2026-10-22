@@ -94,6 +94,7 @@ describe('organizationContextGuard', () => {
 
     expect(parsed.queryParams['token']).toBe('x');
     expect(parsed.queryParams['returnUrl']).toBeUndefined();
+    expect(parsed.queryParams['notice']).toBe('organization-session-mismatch');
     expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
       'o',
       'other',

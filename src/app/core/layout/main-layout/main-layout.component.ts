@@ -13,6 +13,8 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
 import { filter, fromEvent, skip } from 'rxjs';
 
+import { GenericCallout } from '@2026-p4-fe/ui';
+
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
@@ -55,6 +57,7 @@ const TERMS_SYNC_MS = 60_000;
   standalone: true,
   imports: [
     RouterOutlet,
+    GenericCallout,
     TPipe,
     NavIconSpriteComponent,
     SidebarComponent,
@@ -87,6 +90,15 @@ const TERMS_SYNC_MS = 60_000;
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
         />
+        @if (showOrganizationSessionNotice()) {
+          <generic-callout
+            class="organization-session-notice"
+            tone="warning"
+            [title]="'organization.sessionMismatch.title' | t"
+          >
+            {{ 'organization.sessionMismatch.description' | t }}
+          </generic-callout>
+        }
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
         </main>
@@ -308,6 +320,11 @@ export class MainLayoutComponent {
   protected readonly isPlatform = computed(() => isPlatformRoute(this.currentUrl()));
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),
+  );
+  protected readonly showOrganizationSessionNotice = computed(
+    () =>
+      this.router.parseUrl(this.currentUrl()).queryParams['notice'] ===
+      'organization-session-mismatch',
   );
   protected readonly brandName = computed(() =>
     this.isPlatform() || !this.organizationRoutePrefix()

@@ -60,7 +60,10 @@ export const organizationContextGuard: CanActivateFn = (route, state) => {
         const scopedPath = stripOrganizationRoutePrefix(state.url);
         const targetSegments = scopedPath.split('/').filter(Boolean);
         return router.createUrlTree(['/o', sessionSlug, ...targetSegments], {
-          queryParams: queryAndFragment.queryParams,
+          queryParams: {
+            ...queryAndFragment.queryParams,
+            notice: 'organization-session-mismatch',
+          },
           fragment: queryAndFragment.fragment ?? undefined,
         });
       }

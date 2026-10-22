@@ -17672,6 +17672,10 @@
       "description": "Hubo un problema temporal. Reintentá en unos instantes.",
       "retry": "Reintentar"
     },
+    "sessionMismatch": {
+      "title": "No podés abrir otra organización con esta sesión",
+      "description": "Te llevamos a la organización de tu sesión. Para entrar a otra, cerrá sesión e iniciá una nueva desde su acceso."
+    },
     "platform": {
       "pendingTitle": "Acceso a plataforma",
       "pendingDescription": "La consola de administración estará disponible en una próxima etapa.",
