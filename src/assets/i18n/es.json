@@ -7260,7 +7260,7 @@
             "versionHistory": {
               "title": "Historial de versiones",
               "step1": "Cada versión es un valor que se guardó para el parámetro; la de arriba, «Vigente», es la que se usa hoy.",
-              "step2": "Cada versión dice cuándo y quién la cargó, el motivo y qué cambió respecto de la anterior.",
+              "step2": "Cada versión indica cuándo y quién la cargó y el motivo. Cuando el valor se puede comparar, también muestra qué cambió respecto de la anterior.",
               "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran."
             }
           }

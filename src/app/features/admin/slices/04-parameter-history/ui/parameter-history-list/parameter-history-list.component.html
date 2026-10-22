@@ -33,12 +33,13 @@
       </p>
 
       <div class="changes">
+        <!-- The first version is the initial value, whether the list can compare it or shows it whole. -->
+        @if (item.initial) {
+          <span class="changes-title">
+            {{ 'admin.backoffice.parameters.history.initialValue' | t }}
+          </span>
+        }
         @if (item.diff; as diff) {
-          @if (item.initial) {
-            <span class="changes-title">
-              {{ 'admin.backoffice.parameters.history.initialValue' | t }}
-            </span>
-          }
           @for (change of diff.changes; track change.label) {
             <div class="change" [class.is-initial]="item.initial">
               <span class="change-label">{{ change.label }}</span>
@@ -58,12 +59,7 @@
             </span>
           }
         } @else {
-          <!-- A value that cannot be compared (a list) is shown whole; the first one is still the initial value. -->
-          @if (item.initial) {
-            <span class="changes-title">
-              {{ 'admin.backoffice.parameters.history.initialValue' | t }}
-            </span>
-          }
+          <!-- A value that cannot be compared (a list) is shown whole. -->
           <app-parameter-value [value]="item.entry.value" [parameterKey]="parameterKey()" />
         }
       </div>
