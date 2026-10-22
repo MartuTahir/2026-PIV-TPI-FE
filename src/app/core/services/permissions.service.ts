@@ -56,6 +56,13 @@ const RULES = {
    * not included because the Sandbox endpoint answers 403 to an ADMIN (O1).
    */
   configureAutoGrading: ['PROFESSOR'],
+  /**
+   * The teacher view of the Sandbox executions (tpi-sandbox#576): the listing (#575) and the
+   * regrade (`POST /admin/executions/{id}/regrade`) answer a teacher or an admin. The statistics
+   * summary on the same screen uses the grading endpoints of the teacher gate; its 403 is shown
+   * inside the summary, not as a page error.
+   */
+  reviewSandboxExecutions: ['PROFESSOR', 'ADMIN'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
