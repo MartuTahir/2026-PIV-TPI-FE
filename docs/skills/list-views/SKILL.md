@@ -85,7 +85,7 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
 | Loading      | `GenericSkeleton` shaped like the active view (cards vs rows)         | `aria-busy="true"` on the list container; avoid layout jump; no spinner-only screens.             |
 | Empty        | `GenericEmptyState`                                                   | Explains why and offers the next step (“Create your first challenge”, “Clear filters”).           |
 | Filtered-out | `GenericEmptyState` with a “Clear filters” `GenericButton`            | Distinct copy from the truly-empty state.                                                         |
-| Error        | `GenericEmptyState` (+ `GenericCallout` if details help) with “Retry” | Plain-language message and how to continue; retry calls `resource.reload()`. No raw status codes. |
+| Error        | `app-error-state` with “Retry” (T-11; until then `GenericEmptyState`) | Plain-language message and how to continue; retry calls `resource.reload()`. No raw status codes. |
 | Loaded       | Cards grid or table + pagination                                      | Result count announced in a live region when filters change.                                      |
 
 ## 4. Toolbar & items

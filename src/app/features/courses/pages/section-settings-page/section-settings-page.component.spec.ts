@@ -183,6 +183,8 @@ class CourseContentServiceStub {
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<undefined>;
 
+  readonly deleteContent = vi.fn<(_contentId: string) => Observable<void>>(() => of(undefined));
+
   listSectionContents(): HttpResourceRef<undefined> {
     return this.resource;
   }
@@ -229,6 +231,38 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.querySelector('.restrictions-footer')?.textContent).toContain(
       'Añadir restricción',
     );
+  });
+
+  describe('deleting a section resource', () => {
+    function confirmButton(label: string): HTMLElement | undefined {
+      return Array.from(
+        document.querySelectorAll<HTMLElement>('generic-confirm-modal button'),
+      ).find(button => button.textContent?.includes(label));
+    }
+
+    it('asks first and deletes only after the professor confirms', () => {
+      fixture.componentInstance.askDeleteContent('content-1');
+      fixture.detectChanges();
+
+      expect(document.body.textContent).toContain('Eliminar recurso');
+      expect(contentService.deleteContent).not.toHaveBeenCalled();
+
+      confirmButton('Eliminar')?.click();
+      fixture.detectChanges();
+
+      expect(contentService.deleteContent).toHaveBeenCalledWith('content-1');
+      expect(document.body.textContent).not.toContain('Eliminar recurso');
+    });
+
+    it('keeps the resource when the professor cancels', () => {
+      fixture.componentInstance.askDeleteContent('content-1');
+      fixture.detectChanges();
+      confirmButton('Cancelar')?.click();
+      fixture.detectChanges();
+
+      expect(contentService.deleteContent).not.toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain('Eliminar recurso');
+    });
   });
 
   it('explains the access restrictions next to their heading, not inside it', () => {
@@ -366,7 +400,7 @@ describe('SectionSettingsPageComponent', () => {
     const editor = editorDebugElement.componentInstance as SectionRestrictionEditorComponent;
     expect(editor.conditions()[0].requiredSectionId).toBe('7aa28d82-c436-48e1-8181-c530ec214f89');
     const selects = editorDebugElement.queryAll(By.directive(GenericSelect));
-    expect((selects[2].componentInstance as GenericSelect).value()).toBe(
+    expect((selects[0].componentInstance as GenericSelect).value()).toBe(
       '7aa28d82-c436-48e1-8181-c530ec214f89',
     );
     const compiled = fixture.nativeElement as HTMLElement;

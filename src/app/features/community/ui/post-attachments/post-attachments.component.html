@@ -1,0 +1,95 @@
+@if (attachments().length > 0) {
+  <section class="attachments-section" [attr.aria-label]="'community.thread.attachments.title' | t">
+    <h3 class="attachments-heading">
+      {{ 'community.thread.attachments.title' | t }}
+    </h3>
+
+    <ul class="attachments-list" role="list">
+      @for (attachment of attachments(); track attachment.id) {
+        <li class="attachment-item">
+          <div class="item-main">
+            <div class="item-preview" aria-hidden="true">
+              @if (
+                isImage(attachment) && previewUrl(attachment.id) && !hasImageError(attachment.id)
+              ) {
+                <img
+                  class="item-thumbnail"
+                  [src]="previewUrl(attachment.id)!"
+                  [alt]="displayName(attachment)"
+                  (error)="onImageError(attachment.id)"
+                />
+              } @else {
+                <generic-icon [name]="iconNameFor(attachment)" [size]="20" />
+              }
+            </div>
+
+            <div class="item-info">
+              <generic-tooltip class="name-tip" [text]="displayName(attachment)">
+                <span class="item-name">
+                  {{ displayName(attachment) }}
+                </span>
+              </generic-tooltip>
+              <span class="item-meta">
+                {{ formatFileSize(attachment.fileSize) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="item-actions">
+            <button
+              genericButton
+              variant="link"
+              size="sm"
+              type="button"
+              (click)="onDownload(attachment)"
+              [attr.aria-label]="
+                'community.thread.attachments.downloadAria'
+                  | t: { filename: displayName(attachment) }
+              "
+            >
+              <generic-icon name="arrow-down" [size]="14" />
+              <span>{{ 'community.thread.attachments.download' | t }}</span>
+            </button>
+
+            @if (canDelete(attachment)) {
+              <generic-tooltip [text]="'community.thread.attachments.delete' | t">
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="onAskDelete(attachment)"
+                  [attr.aria-label]="
+                    'community.thread.attachments.deleteAria'
+                      | t: { filename: displayName(attachment) }
+                  "
+                >
+                  <generic-icon name="trash" [size]="14" />
+                </button>
+              </generic-tooltip>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <generic-confirm-modal
+    [(open)]="confirmingDelete"
+    [title]="'community.thread.attachments.deleteConfirmTitle' | t"
+    [message]="
+      'community.thread.attachments.deleteConfirmMessage'
+        | t
+          : {
+              filename: selectedAttachmentForDelete()
+                ? displayName(selectedAttachmentForDelete()!)
+                : '',
+            }
+    "
+    [confirmLabel]="'community.thread.attachments.deleteConfirm' | t"
+    [cancelLabel]="'community.thread.attachments.deleteCancel' | t"
+    destructive
+    (confirmed)="onConfirmDelete()"
+    (cancelled)="onCancelDelete()"
+  />
+}

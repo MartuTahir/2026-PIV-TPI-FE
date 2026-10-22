@@ -13,7 +13,7 @@ import { GenericButton, GenericCallout, GenericInput, GenericTextarea } from '@2
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CalibrationLimits } from '../../../../../course-calibration/data-access/calibration-verification.models';
-import { requiredText } from '../../../../utils/signal-form-rules';
+import { requiredText } from '../../../../../../core/forms';
 import {
   MAX_REASON_LENGTH,
   MIN_REASON_LENGTH,

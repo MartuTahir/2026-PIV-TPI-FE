@@ -109,7 +109,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
         </generic-table>
 
         @if (assignedNotice()) {
-          <p class="selected error">{{ assignedNotice() }}</p>
+          <p role="status" class="selected error">{{ assignedNotice() }}</p>
         } @else if (selectedCount() === 1) {
           <p class="selected">
             {{ 'courses.professorAssignment.selectedUser' | t: { name: selectedUserName() } }}
@@ -120,7 +120,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
             ({{ selectedNamesSummary() }})
           </p>
         } @else if (selectionError()) {
-          <p class="selected error">{{ selectionError() }}</p>
+          <p role="alert" class="selected error">{{ selectionError() }}</p>
         }
 
         <generic-radio-group

@@ -17,6 +17,12 @@ export const COMMUNITY_ROUTES: Routes = [
     component: CommunityPageComponent,
   },
   {
+    path: 'posts/:postId',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
+  },
+  {
     // Moderation tray of the cohort. The access guard fills the community store with the
     // caller's permissions; the page itself explains when the caller may not moderate,
     // so there is no second guard hiding it behind a redirect that never says why.
@@ -25,6 +31,17 @@ export const COMMUNITY_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/moderation-page/moderation-page.component').then(
         m => m.ModerationPageComponent,
+      ),
+  },
+  {
+    // Moderators panel: assign, revoke and history. Like the tray, the page explains a
+    // missing `canAssignModerators` itself instead of redirecting.
+    path: 'moderators',
+    title: () => inject(I18nPort).t('community.moderators.page.title'),
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/moderators-page/moderators-page.component').then(
+        m => m.ModeratorsPageComponent,
       ),
   },
   {

@@ -202,6 +202,7 @@ export const gradeError = (
         <generic-spinner [label]="'manualCorrection.searching' | t" />
       } @else if (pending.error()) {
         <generic-empty-state
+          role="status"
           [title]="'manualCorrection.loadErrorTitle' | t"
           [description]="'manualCorrection.loadErrorDescription' | t"
         >
