@@ -91,7 +91,7 @@ export class KpiDashboardPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Help of the heading of the page, of the distribution and of the CSV period. */
+  /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
   /** Star keys of the distribution. */

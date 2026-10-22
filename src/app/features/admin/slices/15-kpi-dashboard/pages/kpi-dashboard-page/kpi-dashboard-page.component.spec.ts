@@ -200,6 +200,23 @@ describe('KpiDashboardPageComponent', () => {
       expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
     });
 
+    it('leaves only the help of the page while the survey has not closed', () => {
+      // GIVEN the consolidated KPIs wait for the survey to close
+      kpi.set({
+        ...PLATFORM_KPI,
+        distribution: {},
+        satisfiedPct: null,
+        detractorPct: null,
+        availableAfterCourseClose: true,
+      });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
     it('keeps the help of the page above the tabs when Cursos is open', () => {
       // GIVEN
       const cursos = Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]')).find(
@@ -588,6 +605,30 @@ describe('KpiDashboardPageComponent', () => {
 
         // THEN
         expect(names).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
+      });
+
+      it('reads in English that the values wait for the survey to close', async () => {
+        // GIVEN the help of the page is open
+        host().querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]')?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        // WHEN it goes forward to the third step
+        for (let step = 0; step < 2; step++) {
+          const buttons = document.querySelectorAll<HTMLButtonElement>(
+            '[role="dialog"] .nav button',
+          );
+          buttons[buttons.length - 1].click();
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+        }
+
+        // THEN it says the survey has not closed yet, never that it is closed
+        const text = document.querySelector('[role="dialog"] .step')?.textContent ?? '';
+        expect(text).toContain('before its survey closes');
+        expect(text).not.toContain('still closed');
       });
 
       it('translates the title, the notice and the period of the page', () => {

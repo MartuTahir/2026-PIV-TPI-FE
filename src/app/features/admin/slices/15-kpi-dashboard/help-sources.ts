@@ -36,7 +36,7 @@ export const KPI_DASHBOARD_HELP_SOURCES: Readonly<
   satisfactionKpis: [
     `${CSAT_DOC} (L58-71, L94-104, L124, L135-137)`,
     `${PAR18_SEED} (L37)`,
-    `${PLATFORM_AGGREGATOR} (L30-39)`,
+    `${PLATFORM_AGGREGATOR} (L19-23, L41-44)`,
     `${PAGE_HTML} (L134-152)`,
     `${KPI_FORMAT} (L1-12)`,
     OWNER,
