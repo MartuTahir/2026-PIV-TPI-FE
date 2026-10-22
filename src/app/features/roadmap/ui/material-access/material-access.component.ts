@@ -18,7 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -63,11 +63,23 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     TPipe,
   ],
   styles: `
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
     .material {
       display: grid;
       gap: var(--space-3);
@@ -197,7 +209,10 @@ type MaterialMode = 'view' | 'download' | 'external';
                         {{ 'materialAccess.pdfFailed' | t }}
                       </p>
                     } @else {
-                      <generic-spinner [label]="'materialAccess.pdfLoading' | t" />
+                      <div role="status" aria-busy="true">
+                        <span class="visually-hidden">{{ 'materialAccess.pdfLoading' | t }}</span>
+                        <generic-skeleton variant="card" />
+                      </div>
                     }
                   }
                   @case ('video') {

@@ -396,7 +396,7 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(worldSectionOf),
+          sections: roadmap.sections.map(section => worldSectionOf(section)),
         }
       : null;
   });

@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -61,6 +62,7 @@ import {
   CodeCommentDraft,
   CodeReviewView,
   GradingFeedbackCommentInput,
+  RegradeList,
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
@@ -85,6 +87,9 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+
+/** How often a pending re-correction is asked again. */
+const REGRADE_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -546,6 +551,55 @@ export class PracticalReviewPageComponent {
   /** A feedback write is in flight; the panel waits for it. */
   readonly feedbackBusy = signal(false);
   readonly feedbackError = signal<ReviewError | null>(null);
+  // ---- teacher only: "what if" re-grades of the last published round ----
+  /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
+  readonly regrades = this.reviews.regrades(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
+  readonly regradeRound = computed(() => {
+    const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
+    return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
+  });
+  /**
+   * The last list read. A failed poll leaves the resource in error, where `hasValue()` is false,
+   * so the last known list is kept: a pending re-correction must survive a transient failure.
+   */
+  private readonly knownRegrades = linkedSignal<RegradeList | undefined, RegradeList | null>({
+    source: () => (this.regrades.hasValue() ? this.regrades.value() : undefined),
+    computation: (list, previous) => list ?? previous?.value ?? null,
+  });
+  /** The newest re-correction of that round; an older round's result is not shown. */
+  readonly latestRegrade = computed(() => {
+    const round = this.regradeRound();
+    if (!round) return null;
+    return (
+      this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
+    );
+  });
+  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
+  readonly regradeHidden = computed(() => {
+    const error = this.regrades.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  /** Offered only after one successful read says the feature answers; never while it is unknown. */
+  readonly regradeOffered = computed(
+    () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),
+  );
+  /**
+   * Asks again only while the last known state is pending (the back gives it up after 30 minutes);
+   * the timer exists only then, and a failed read does not stop it.
+   */
+  private readonly regradePoll = effect(onCleanup => {
+    if (this.latestRegrade()?.status !== 'PENDING') return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.regrades.isLoading()) {
+        this.regrades.reload();
+      }
+    }, REGRADE_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
+
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
@@ -568,6 +622,32 @@ export class PracticalReviewPageComponent {
   publishReview(summary: string | null): void {
     const attemptId = this.attemptId();
     if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+  }
+
+  requestRegrade(): void {
+    const attemptId = this.attemptId();
+    const round = this.regradeRound();
+    if (!attemptId || !round) return;
+    this.reviewError.set(null);
+    this.reviewBusy.set(true);
+    this.reviews.requestRegrade(attemptId, round.reviewId).subscribe({
+      next: regrade => {
+        // The answer is kept at once: if the read after it fails, the result is not lost.
+        this.knownRegrades.update(list => ({
+          ...list,
+          regrades: [
+            regrade,
+            ...(list?.regrades ?? []).filter(item => item.regradeId !== regrade.regradeId),
+          ],
+        }));
+        this.reviewBusy.set(false);
+        this.regrades.reload();
+      },
+      error: (error: unknown) => {
+        this.reviewBusy.set(false);
+        this.reviewError.set(error as ReviewError);
+      },
+    });
   }
 
   /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */

@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,6 +39,7 @@ import {
   CodeCommentDraft,
   CodeReviewView,
   PublishedCodeComment,
+  Regrade,
   ReviewError,
 } from '../../data-access/code-review.models';
 import {
@@ -46,7 +47,7 @@ import {
   SubmissionDiff,
   SubmissionFile,
 } from '../../data-access/attempt-feedback.models';
-import { ReadFailure } from '../../data-access/attempt-feedback.rules';
+import { ReadFailure, toNumber } from '../../data-access/attempt-feedback.rules';
 import {
   HunkRange,
   PatchRow,
@@ -227,6 +228,16 @@ export class SubmissionCodeViewerComponent {
   readonly reviewable = input(false);
   /** The review of the attempt: the published rounds and, for a teacher, their own draft. */
   readonly review = input<CodeReviewView | null>(null);
+  /** Latest re-correction of the last published round, if any (teacher only). */
+  readonly regrade = input<Regrade | null>(null);
+  /** The last published round has a suggestion to apply, so there is something to re-grade. */
+  readonly regradeAvailable = input(false);
+  /** The feature is off (the back answers 404): neither the action nor its hint is shown. */
+  readonly regradeHidden = input(false);
+  /** There is no suggestion to apply yet, which is what the hint asks the teacher for. */
+  readonly regradeNeedsSuggestion = input(true);
+  /** The re-corrections are being read; a second request waits for that read. */
+  readonly regradeBusy = input(false);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
@@ -242,6 +253,8 @@ export class SubmissionCodeViewerComponent {
   readonly commentDelete = output<string>();
   /** Publication of the draft with its optional summary. */
   readonly reviewPublish = output<string | null>();
+  /** The teacher asks to re-grade the delivery with the suggestions of the last published round. */
+  readonly regradeRequest = output<void>();
 
   private readonly injector = inject(Injector);
   /** The comment being written, or `null` when no composer is open. */
@@ -257,6 +270,29 @@ export class SubmissionCodeViewerComponent {
 
   readonly draftCount = computed(() => this.review()?.draft?.comments.length ?? 0);
   readonly canPublish = computed(() => this.draftCount() > 0 && !this.reviewBusy());
+  readonly regradePending = computed(() => this.regrade()?.status === 'PENDING');
+  readonly canRegrade = computed(
+    () =>
+      this.regradeAvailable() &&
+      !this.reviewBusy() &&
+      !this.regradeBusy() &&
+      !this.regradePending(),
+  );
+  /** What the last re-correction says, in one line for the review bar. */
+  readonly regradeResult = computed<string | null>(() => {
+    const regrade = this.regrade();
+    if (!regrade) return null;
+    switch (regrade.status) {
+      case 'PENDING':
+        return this.i18n.t('practicalReview.code.review.regrade.pending');
+      case 'COMPLETED':
+        return this.regradeCompleted(regrade);
+      case 'NO_COMPILE':
+        return this.i18n.t('practicalReview.code.review.regrade.noCompile');
+      default:
+        return this.i18n.t('practicalReview.code.review.regrade.error');
+    }
+  });
   readonly saveError = computed(() => {
     const error = this.reviewError();
     return error?.action === 'save' ? error : null;
@@ -280,7 +316,9 @@ export class SubmissionCodeViewerComponent {
     const surfaceClosed =
       (error.action === 'save' && this.composer() === null) ||
       (error.action === 'publish' && !this.publishOpen());
-    return error.action === 'delete' || surfaceClosed ? this.errorKey(error) : null;
+    return error.action === 'delete' || error.action === 'regrade' || surfaceClosed
+      ? this.errorKey(error)
+      : null;
   });
 
   /** Comments of the attempt: the draft first, then the published rounds, newest first. */
@@ -834,6 +872,23 @@ export class SubmissionCodeViewerComponent {
     return this.i18n.t('practicalReview.code.review.commentLine', { line });
   }
 
+  /** "Grade with the suggestions: 72.5 / 100 · Not passed"; the verdict only when it is known. */
+  private regradeCompleted(regrade: Regrade): string {
+    const quality = toNumber(regrade.quality);
+    const verdict =
+      regrade.verdict === 'PASSED'
+        ? 'passed'
+        : regrade.verdict === 'NOT_PASSED' || regrade.verdict === 'FAILED'
+          ? 'notPassed'
+          : null;
+    const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
+      quality: quality === null ? '—' : formatNumber(quality, this.i18n.locale(), '1.0-2'),
+    });
+    return verdict === null
+      ? base
+      : `${base} · ${this.i18n.t(`practicalReview.code.review.regrade.verdict.${verdict}`)}`;
+  }
+
   pendingLabel(count: number): string {
     return this.i18n.t(
       count === 1
@@ -853,6 +908,12 @@ export class SubmissionCodeViewerComponent {
 
   /** Translation of a failed review request, by its kind and, for a conflict, its action. */
   private errorKey(error: ReviewError): string {
+    if (
+      error.action === 'regrade' &&
+      ['conflict', 'notFound', 'validation', 'serviceDown'].includes(error.kind)
+    ) {
+      return `practicalReview.code.review.errors.regrade.${error.kind}`;
+    }
     if (error.kind === 'conflict') {
       return error.action === 'publish'
         ? 'practicalReview.code.review.errors.conflictPublish'

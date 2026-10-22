@@ -535,11 +535,29 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo."
+          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "regrade": {
+            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
+            "notFound": "La re-corrección no está disponible por ahora.",
+            "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
+            "validation": "Elegí una revisión publicada para re-corregir."
+          }
         },
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
-        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer."
+        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "regrade": {
+          "action": "Re-corregir con sugerencias",
+          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
+          "pending": "Re-corrigiendo la entrega con las sugerencias…",
+          "completed": "Nota con las sugerencias: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Aprobado",
+            "notPassed": "No aprobado"
+          },
+          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
+          "error": "La re-corrección no pudo terminar. Probá de nuevo."
+        }
       }
     },
     "teacher": {
@@ -2538,7 +2556,8 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Economía",
+      "economy": "Billetera",
+      "wallet": "Billetera",
       "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
@@ -5126,11 +5145,10 @@
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
       "genericSendError": "No se pudo enviar el mensaje.",
-      "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
+      "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas.",
       "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",
-      "actionAppeal": "Solicitar apelación",
       "actionReport": "Reportar",
       "actionReply": "Responder",
       "actionCopy": "Copiar",
@@ -5138,49 +5156,6 @@
       "copied": "Mensaje copiado",
       "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación"
-    },
-    "appeal": {
-      "title": "Pedir revisión",
-      "subtitle": "Un docente va a revisar este mensaje.",
-      "reviewNoticeTitle": "Antes de enviar",
-      "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
-      "reasonLabel": "Motivo de la revisión",
-      "reasonPlaceholder": "Ej.: El mensaje era parte de una explicación académica y no buscaba incumplir las normas.",
-      "help": "Usá entre 10 y 500 caracteres. Podés enviar con Ctrl + Enter.",
-      "cancel": "Cancelar",
-      "submit": "Enviar revisión",
-      "submitting": "Enviando...",
-      "pendingLabel": "Mensaje en revisión",
-      "removedLabel": "Mensaje eliminado por incumplir las normas de convivencia.",
-      "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
-      "errorTitle": "No se pudo pedir la revisión",
-      "errorTooShort": "Escribí al menos 10 caracteres.",
-      "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
-      "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
-      "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
-    },
-    "appealResolution": {
-      "acceptTitle": "Aprobar el mensaje y publicarlo en la sala",
-      "acceptConsequence": "El mensaje se habilita en la sala de chat y se cierra el incidente.",
-      "acceptConfirm": "Confirmar y habilitar en la sala",
-      "rejectTitle": "Mantener el bloqueo del mensaje",
-      "rejectConsequence": "El mensaje sigue bloqueado y se confirma la sanción.",
-      "rejectConfirm": "Confirmar y mantener el bloqueo",
-      "commentLabel": "Fundamentación pedagógica del dictamen",
-      "commentHint": "Explicá tu decisión con entre 5 y 500 caracteres. El alumno que apeló recibe esta devolución.",
-      "commentPlaceholder": "Escribí la justificación pedagógica…",
-      "errorTooShort": "El comentario debe tener al menos 5 caracteres.",
-      "errorTooLong": "El comentario no puede superar los 500 caracteres.",
-      "cancel": "Cancelar",
-      "submitting": "Enviando dictamen…",
-      "errorTitle": "No se pudo enviar el dictamen",
-      "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
-      "errorTimeout": "El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.",
-      "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
-      "discardTitle": "¿Descartar la fundamentación?",
-      "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
-      "discardConfirm": "Descartar y abrir",
-      "discardCancel": "Seguir escribiendo"
     },
     "report": {
       "title": "Reportar mensaje",
@@ -5210,98 +5185,6 @@
       "errorConflict": "Este mensaje ya fue reportado previamente y se encuentra en revisión.",
       "errorGeneric": "Ocurrió un error al enviar el reporte. Por favor, intentá nuevamente.",
       "errorCommentTooLong": "El comentario no puede superar los 500 caracteres."
-    },
-    "moderationQueue": {
-      "title": "Bandeja de Moderación Docente",
-      "subtitle": "Gestión de apelaciones y mensajes reportados por los estudiantes en los canales del curso.",
-      "tabAppeals": "Apelaciones de Bloqueo",
-      "tabReports": "Reportes de la Sala",
-      "tabHistory": "Historial",
-      "emptyHistoryTitle": "Sin apelaciones cerradas",
-      "emptyHistoryDescription": "Cuando aceptes o bloquees un mensaje, el resultado queda acá.",
-      "historyPassed": "Pasó",
-      "historyBlocked": "No pasó",
-      "emptyReportsTitle": "No hay reportes pendientes",
-      "emptyReportsDescription": "No hay mensajes denunciados pendientes de revisión docente en esta comisión.",
-      "reportedMessage": "Mensaje denunciado",
-      "reportedBy": "Denunciado por",
-      "author": "Autor del mensaje",
-      "reason": "Motivo",
-      "aiDiagnostic": "Diagnóstico de IA",
-      "aiDecision": "Decisión IA",
-      "aiSeverity": "Severidad",
-      "aiCategory": "Categoría",
-      "legend": "Leyenda de Severidad",
-      "adjacentContext": "Contexto de conversación (-2 mensajes)",
-      "resolveAction": "Dictaminar",
-      "resolveConfirmTitle": "Dictamen sobre mensaje denunciado",
-      "resolveConfirmDescription": "¿Desea confirmar la sanción (bloqueo definitivo) o desestimar la denuncia manteniendo el mensaje?",
-      "actionBlock": "Confirmar sanción",
-      "actionDismiss": "Desestimar denuncia",
-      "resolveSuccess": "El dictamen fue registrado exitosamente.",
-      "resolveError": "No se pudo registrar la resolución del reporte.",
-      "courseLabel": "ID del Curso / Comisión:",
-      "coursePlaceholder": "UUID de la comisión (ej. 3fa85f64...)",
-      "refresh": "Actualizar",
-      "retry": "Reintentar",
-      "accessDeniedTitle": "Acceso Denegado (BR-01)",
-      "accessDeniedMessage": "Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al curso o Administradores de la plataforma.",
-      "selectCourseTitle": "Seleccione una comisión",
-      "selectCourseDescription": "Ingrese el identificador del curso arriba para consultar su cola de apelaciones pendientes.",
-      "loadingAppeals": "Cargando apelaciones de moderación...",
-      "errorAppealsTitle": "Error al cargar la cola de apelaciones",
-      "errorAppealsDescription": "No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de docente sobre la comisión.",
-      "emptyAppealsTitle": "Sin apelaciones pendientes",
-      "emptyAppealsDescription": "¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión.",
-      "pendingAppealSingular": "apelación pendiente",
-      "pendingAppealPlural": "apelaciones pendientes",
-      "loadingReports": "Cargando reportes de la sala...",
-      "errorReportsTitle": "Error al cargar los reportes",
-      "errorReportsDescription": "No se pudo obtener la lista de reportes para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de docente sobre la comisión.",
-      "pendingReportSingular": "reporte pendiente",
-      "pendingReportPlural": "reportes pendientes",
-      "severityHigh": "Severidad Alta",
-      "severityMedium": "Severidad Media",
-      "severityLow": "Severidad Baja",
-      "showContext": "▼ Ver contexto previo (-2 mensajes)",
-      "hideContext": "▲ Ocultar contexto previo",
-      "emptyContext": "No hay mensajes previos registrados en el contexto inmediato.",
-      "cardAriaLabel": "Reporte sobre mensaje de {{ author }}, denunciado por {{ reporter }}, motivo {{ reason }}",
-      "closeModal": "Cerrar diálogo de resolución de denuncia",
-      "modalSanctionTitle": "Confirmar sanción sobre el mensaje",
-      "modalDismissTitle": "Desestimar denuncia",
-      "modalSanctionSubtitle": "El mensaje denunciado permanecerá bloqueado y se confirmará la infracción.",
-      "modalDismissSubtitle": "La denuncia será desestimada y el mensaje permanecerá visible en la sala grupal.",
-      "resolveErrorTitle": "Error al registrar el dictamen",
-      "resolutionCommentLabel": "Comentario docente / Justificación (opcional)",
-      "resolutionCommentHint": "Ingrese una observación o fundamentación pedagógica para el historial de moderación (máximo 500 caracteres).",
-      "resolutionCommentPlaceholder": "Escriba aquí la justificación o devolución...",
-      "resolutionCommentError": "El comentario no puede superar los 500 caracteres.",
-      "submittingVerdict": "Enviando dictamen...",
-      "studentLegajo": "Legajo: {{ legajo }}",
-      "studentDescargo": "Descargo del Estudiante",
-      "showAppealContext": "▼ Ver contexto adyacente",
-      "hideAppealContext": "▲ Ocultar contexto adyacente",
-      "prevMessage": "Mensaje anterior:",
-      "blockedMessageLabel": "Mensaje bloqueado:",
-      "nextMessage": "Mensaje posterior:",
-      "startOfConversation": "(Inicio de la conversación / Sin mensaje anterior)",
-      "endOfConversation": "(Fin de la conversación / Sin mensaje posterior)",
-      "actionAllow": "Dejar pasar",
-      "actionKeepBlocked": "Bloquear",
-      "appealCardAriaLabel": "Apelación de {{ student }}, legajo {{ legajo }}, categoría {{ category }}",
-      "actionResolve": "Resolver reporte",
-      "modalResolveTitle": "Resolver reporte de mensaje",
-      "modalResolveSubtitle": "El incidente quedará cerrado y se guardarán las notas pedagógicas registradas por el docente.",
-      "resolutionNotesLabel": "Notas docentes de resolución (opcional)",
-      "resolutionNotesHint": "Podés registrar observaciones pedagógicas sobre la resolución del incidente (máximo 500 caracteres).",
-      "resolutionNotesPlaceholder": "Escribí aquí las notas o indicaciones docentes...",
-      "submittingResolution": "Resolviendo reporte...",
-      "statusResolved": "Resuelto",
-      "defaultAuthor": "Autor del mensaje",
-      "defaultReporter": "Denunciante",
-      "roleProfessor": "Docente",
-      "roleStudent": "Alumno"
     },
     "courseChannel": {
       "title": "Sala grupal",
@@ -5408,9 +5291,6 @@
         "ADMIN": "Admins",
         "GESTOR": "Gestores"
       },
-      "appeals": {
-        "open": "Apelaciones"
-      },
       "unknownPerson": "Persona",
       "loading": "Cargando conversaciones…",
       "error": {
@@ -5488,6 +5368,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoreo activo",
+        "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
+      },
       "nav": {
         "label": "Preguntas del cuestionario",
         "title": "Preguntas",
@@ -5909,7 +5793,8 @@
         "material": "Material del curso",
         "quantity": "Cantidad de preguntas",
         "quantityLabel": "Preguntas a generar",
-        "typeSplit": "Reparto por tipo (%)",
+        "typeSplit": "Reparto entre los tipos que genera la IA (%)",
+        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.",
         "difficultySplit": "Reparto por dificultad (%)",
         "optional": "Indicaciones opcionales",
         "focus": "Tema de foco",
@@ -6158,6 +6043,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
@@ -6387,7 +6273,6 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
-      "subtitle": "Métricas CSAT consolidadas y agregadas por curso.",
       "anonymity": {
         "title": "Anonimato protegido",
         "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
@@ -6449,24 +6334,38 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
-      "csv": {
-        "download": "Descargar CSV",
-        "downloading": "Descargando..."
+      "export": {
+        "button": "Descargar",
+        "buttonDownloading": "Descargando…",
+        "platformName": "toda la plataforma"
       },
       "toast": {
         "downloaded": {
           "title": "Reporte descargado",
-          "body": "Se descargó el CSV del curso {{ course }}"
+          "body": "Se descargó el archivo de KPIs de {{ course }}"
         },
         "downloadFailed": {
           "title": "Error al descargar",
-          "emptyFile": "El reporte CSV está vacío.",
-          "notCsv": "No se pudo generar el reporte CSV.",
-          "requestFailed": "No se pudo descargar el reporte CSV"
+          "emptyFile": "El archivo está vacío.",
+          "notFile": "No se pudo generar el archivo.",
+          "requestFailed": "No se pudo descargar el archivo"
         },
         "saveFailed": {
           "title": "Error al guardar",
           "body": "No se pudo guardar el archivo en el navegador."
+        }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "KPIs de satisfacción",
+          "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
+          "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
+          "step3": "Un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+        },
+        "starDistribution": {
+          "title": "Distribución por estrellas",
+          "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
         }
       }
     },
@@ -6702,6 +6601,30 @@
           "title": "Importes estimados",
           "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
           "step2": "Por eso pueden diferir de lo que cobra el proveedor."
+        },
+        "monthSummary": {
+          "title": "Resumen del mes",
+          "step1": "Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
+          "step2": "El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.",
+          "step3": "No se cuentan los cursos con la IA desactivada."
+        },
+        "monthMetrics": {
+          "title": "Datos del mes",
+          "step1": "Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.",
+          "step2": "Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.",
+          "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso."
+        },
+        "ceilingUsage": {
+          "title": "Uso del techo mensual",
+          "step1": "El techo mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
+          "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.",
+          "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
+        },
+        "providersBalance": {
+          "title": "Saldo total de proveedores",
+          "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
+          "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
+          "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         }
       },
       "state": {
@@ -6923,6 +6846,7 @@
         "filterTo": "Hasta",
         "includeNonAi": "Incluir cursos sin IA",
         "filtersAria": "Filtros de consumo",
+        "searchPlaceholder": "Buscar dominio...",
         "actions": "Acciones",
         "viewDetail": "Ver detalle",
         "viewDetailAria": "Ver detalle del dominio {{ domain }}",
@@ -6933,6 +6857,7 @@
       "domainDetail": {
         "title": "Detalle del dominio",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
+        "close": "Cerrar",
         "backToRanking": "Volver a dominios",
         "backNavAria": "Navegación de retorno",
         "notFoundTitle": "Dominio no encontrado",
@@ -7304,14 +7229,29 @@
           "retry": "Reintentar",
           "emptyTitle": "Sin historial",
           "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
-          "loadError": "No se pudo cargar el historial del parámetro."
+          "loadError": "No se pudo cargar el historial del parámetro.",
+          "pageTitle": "Historial",
+          "inForce": "Vigente",
+          "loadedBy": "Cargó",
+          "initialValue": "Valor inicial",
+          "noReason": "Sin motivo",
+          "unchanged": "Sin cambios: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Historial de versiones",
+              "step1": "Cada versión es un valor que se guardó para el parámetro; la de arriba, «Vigente», es la que se usa hoy.",
+              "step2": "Cada versión indica cuándo y quién la cargó y el motivo. Cuando el valor se puede comparar, también muestra qué cambió respecto de la anterior.",
+              "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran."
+            }
+          }
         },
         "catalog": {
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
-          "rowActionsAria": "Acciones de {{ key }}"
+          "rowActionsAria": "Acciones de {{ key }}",
+          "title": "Parámetros globales"
         },
         "create": {
           "button": "Crear parámetro",
@@ -7393,6 +7333,25 @@
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
             "numericMaxInvalid": "El valor máximo no es un número válido."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Parámetros globales",
+            "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
+            "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
+            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado."
+          },
+          "validationRules": {
+            "title": "Restricciones de validación",
+            "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
+            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+          },
+          "difficultiesAndLevels": {
+            "title": "Dificultades y niveles",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
+            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
           }
         }
       },
@@ -7562,9 +7521,22 @@
         "actor": {
           "system": "Sistema"
         },
+        "help": {
+          "overview": {
+            "title": "Auditoría",
+            "step1": "Por ahora solo registra los parámetros globales: cada valor guardado y cada parámetro creado desde el catálogo.",
+            "step2": "«Alta de parámetro» es uno creado desde el catálogo; «Cambio de parámetro», cada valor que se guardó después, y también los valores iniciales de la plataforma.",
+            "step3": "Lo que escribe la propia plataforma, como los valores iniciales y los ajustes automáticos, figura como «Sistema»."
+          },
+          "beforeAfter": {
+            "title": "Antes y después",
+            "step1": "«Antes» es el valor anterior y «Después», el que quedó; en un alta, «Después» lista los campos de la definición.",
+            "step2": "Si el valor es un objeto, cada campo va en su fila y los que cambiaron dicen «Cambió».",
+            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, «Antes» dice «— (nuevo registro)»."
+          }
+        },
         "page": {
           "title": "Auditoría",
-          "description": "Historial de acciones administrativas.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
@@ -7599,6 +7571,7 @@
           "removedValue": "Quitado: {{ value }}"
         },
         "diff": {
+          "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
           "field": "Campo",
@@ -7954,6 +7927,14 @@
         "failed": "La solicitud falló ({{ status }}).",
         "generic": "La solicitud falló.",
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
+      },
+      "help": {
+        "institutionalProfile": {
+          "title": "Perfil de calibración institucional",
+          "step1": "Es el golden set y la rúbrica con los que se calibran los modelos de la plataforma antes de usarlos como evaluador.",
+          "step2": "El golden set son casos con puntajes humanos de referencia; la rúbrica define qué se puntúa y cuánto pesa cada dimensión.",
+          "step3": "Cada línea muestra la versión en uso y cuándo se configuró; una versión publicada no cambia, editarla crea otra."
+        }
       },
       "profile": {
         "loading": "Cargando el perfil de calibración…",
@@ -14866,7 +14847,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
       "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
-      "hitFog": "🌫️ Completa este tramo para avanzar",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
@@ -15403,7 +15383,8 @@
       "name": "Nombre",
       "primary": "Principal",
       "xp": "Modo de XP",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "audience": "Lo ven"
     },
     "scope": {
       "COURSE": "Suma al curso",
@@ -15459,7 +15440,25 @@
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
-      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento.",
+      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+    },
+    "audience": {
+      "all": "Todos los alumnos",
+      "someGroups": "Comisiones: {{ count }}",
+      "field": "Quién lo ve",
+      "allLabel": "Todos los alumnos del curso",
+      "allHint": "También los que se sumen al curso después.",
+      "groupsLabel": "Solo algunas comisiones",
+      "groupsHint": "Los alumnos de otras comisiones no lo ven ni pueden abrirlo.",
+      "groups": "Comisiones",
+      "loading": "Cargando las comisiones del curso…",
+      "loadError": "No pudimos cargar las comisiones del curso.",
+      "noGroups": "El curso todavía no tiene comisiones. Crealas en Materias para asignarle el roadmap a una.",
+      "withDeleted": "{{ names }} (borradas: {{ count }})",
+      "onlyDeleted": "Comisiones borradas: {{ count }}",
+      "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
     }
   },
   "courseBuilder": {
@@ -16593,6 +16592,13 @@
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",
+    "loadSample": {
+      "label": "Cargar desafío de ejemplo (dev)",
+      "tooltip": "Solo desarrollo: reemplaza los archivos por un desafío de ejemplo preparado",
+      "confirmTitle": "¿Reemplazar los archivos por el desafío de ejemplo?",
+      "confirmMessage": "Se reemplazará el borrador actual. No se guarda nada hasta que presiones Guardar.",
+      "confirm": "Reemplazar archivos"
+    },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
     "closeFile": "Cerrar {{ path }}",
@@ -18267,6 +18273,24 @@
         "gone": "Ya no existe"
       }
     },
+    "report": {
+      "action": "Reportar",
+      "title": "Reportar contenido",
+      "subtitle": "{{ kind }} de {{ author }}",
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Elegí un motivo",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Obligatoria si elegís «Otro».",
+      "descriptionPlaceholder": "Contanos qué pasó…",
+      "descriptionRequired": "Contanos qué pasó: es obligatorio si elegís «Otro».",
+      "submit": "Enviar",
+      "cancel": "Cancelar",
+      "success": "Gracias, lo revisaremos",
+      "duplicate": {
+        "title": "Ya reportaste este contenido",
+        "description": "Está en revisión. No hace falta reportarlo de nuevo."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Ocultar contenido",
@@ -18312,6 +18336,20 @@
     },
     "errors": {
       "readOnly": "La comunidad está archivada",
+      "report": {
+        "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
+        "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
+        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "conflict": "Ya reportaste este contenido",
+        "readOnly": "La comunidad está archivada y ya no recibe reportes.",
+        "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
+        "tooMany": "Enviaste muchos reportes seguidos. Esperá unos segundos y volvé a intentar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y tu reporte no se envió. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al guardar tu reporte y no se envió. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede enviar reportes al servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió enviar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
       "hide": {
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
@@ -18369,6 +18407,8 @@
         "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
       },
       "field": {
+        "reportReason": "Elegí uno de los motivos de la lista.",
+        "description": "Contá qué pasa en la descripción: es obligatoria cuando el motivo es «Otro».",
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
@@ -18378,9 +18418,32 @@
         "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
         "page": "La página pedida no existe. Volvé a la primera página.",
         "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "challengeId": "Ingresá un ID de desafío válido.",
+        "postTitle": "El título debe tener entre 10 y 255 caracteres.",
+        "content": "El contenido no puede estar vacío (hasta 30.000 caracteres).",
+        "tags": "Ingresá entre 1 y 5 etiquetas válidas separadas por coma.",
+        "postType": "El tipo de publicación elegido no es válido.",
+        "forumId": "Seleccioná un foro destino.",
         "student": "Solo se puede asignar a estudiantes de esta cohorte. Elegí a otra persona de la lista.",
         "expiresAt": "El vencimiento tiene que ser una fecha futura. Elegí otra fecha u hora.",
         "revocationReason": "Escribí el motivo de la revocación para poder continuar."
+      },
+      "publish": {
+        "offline": "No pudimos publicar: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de publicar. Iniciá sesión otra vez para continuar.",
+        "forbidden": "No tenés permiso para publicar en esta cohorte.",
+        "notFound": "El foro destino no existe o ya no está disponible.",
+        "conflict": "El foro seleccionado está archivado o la comunidad está en modo solo lectura.",
+        "readOnly": "La comunidad está archivada: no se pueden crear nuevas publicaciones.",
+        "invalid": "No pudimos publicar con esos datos. Revisá los campos y probá de nuevo.",
+        "tooMany": "Hiciste muchas publicaciones seguidas. Esperá unos segundos y probá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al publicar el contenido. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede publicar en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No podés publicar una resolución hasta que hayas cerrado tu intento o haya vencido el plazo del desafío.",
+        "challengeNotFound": "El desafío especificado no existe en el catálogo.",
+        "challengeNotPublished": "El desafío aún no se encuentra publicado.",
+        "unexpected": "Algo inesperado impidió publicar. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       },
       "assign": {
         "offline": "No pudimos asignar al moderador: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
@@ -18630,6 +18693,43 @@
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "forbidden": "No tenés permiso para votar en esta cohorte."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Hacer una pregunta",
+      "titleResolution": "Publicar resolución de desafío",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "typeLabel": "Tipo de publicación",
+      "typeQuestion": "Pregunta",
+      "typeResolution": "Resolución de desafío",
+      "challengeLabel": "Desafío",
+      "challengePlaceholder": "Ingresá el ID del desafío (ej. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Identificador único del desafío a resolver.",
+      "forumLabel": "Foro destino",
+      "forumPlaceholder": "Seleccioná un foro",
+      "titleInputLabel": "Título",
+      "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
+      "titleHint": "Entre 10 y 255 caracteres.",
+      "contentLabel": "Contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución en Markdown...",
+      "tabWrite": "Escribir",
+      "tabPreview": "Vista previa",
+      "tabsAriaLabel": "Editor de contenido",
+      "previewEmpty": "No hay contenido para previsualizar.",
+      "challengeSelectLabel": "Seleccionar desafío",
+      "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
+      "challengeManualToggle": "Ingresar ID manualmente",
+      "challengeListToggle": "Elegir de mis desafíos",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "java, spring, algoritmos",
+      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "submitQuestion": "Publicar pregunta",
+      "submitResolution": "Publicar resolución",
+      "submitting": "Publicando...",
+      "cancel": "Cancelar",
+      "validationSummary": "Revisá los errores antes de continuar:",
+      "successToastTitle": "Publicación creada",
+      "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito."
     }
   },
   "homeSummary": {

@@ -10,13 +10,17 @@ import {
   CohortMe,
   CreateAnswerRequest,
   CreateForumRequest,
+  CreatePostRequest,
+  CreateReportRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
   PostDetail,
+  PostResponse,
   ReportItem,
   ReportPage,
   ReportPageQuery,
+  ReportResponse,
   ReportTargetType,
   ResolveReportRequest,
   ThreadAnswer,
@@ -142,6 +146,21 @@ export class CommunityService {
   }
 
   /**
+   * Files a report against a piece of content of a cohort.
+   *
+   * @param cohortId Cohort the reported content belongs to.
+   * @param body Reported content, reason and optional description.
+   * @returns The created report in `PENDING` state.
+   */
+  createReport(cohortId: string, body: CreateReportRequest): Observable<ReportResponse> {
+    return this.http.post<ReportResponse>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/reports`,
+      body,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
    * Hides or restores reported content, closing the linked report with the action.
    *
    * @param targetType Kind of the moderated content.
@@ -172,6 +191,21 @@ export class CommunityService {
   resolveReport(reportId: string, body: ResolveReportRequest): Observable<ReportItem> {
     return this.http.patch<ReportItem>(
       `${COMMUNITY_BASE}/reports/${reportId}`,
+      body,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Publishes a new question or challenge resolution in the specified forum.
+   *
+   * @param forumId UUID of the destination forum.
+   * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
+   * @returns Newly created post.
+   */
+  createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
+    return this.http.post<PostResponse, CreatePostRequest>(
+      `${COMMUNITY_BASE}/forums/${forumId}/posts`,
       body,
       INLINE_FAILURE,
     );
