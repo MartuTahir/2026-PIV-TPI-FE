@@ -25,7 +25,14 @@ import {
 } from '../../data-access/community.models';
 
 /**
- * Confirmation dialog of a state change on a question (close, reopen, lock, unlock): the
+ * Action the dialog can ask a reason for. Featuring is one backend action (`FEATURE` toggles
+ * it), but the dialog words turning it on and off differently.
+ */
+export type PostModerationDialogAction = PostModerationAction | 'FEATURE' | 'UNFEATURE';
+
+/**
+ * Confirmation dialog of a moderation action on a question (close, reopen, lock, unlock,
+ * feature, unfeature): the
  * backend requires a reason for every moderation action and records it in the audit log,
  * so the moderator has to write one before the action runs.
  */
@@ -93,7 +100,7 @@ export class PostModerationModalComponent {
   readonly open = model(false);
 
   /** Action the moderator is confirming. */
-  readonly action = input.required<PostModerationAction>();
+  readonly action = input.required<PostModerationDialogAction>();
 
   /** Whether the action is being sent. */
   readonly submitting = input(false);

@@ -58,7 +58,10 @@ import {
   PostDuplicateDrawerComponent,
   type DuplicateSelection,
 } from '../../ui/post-duplicate-drawer/post-duplicate-drawer.component';
-import { PostModerationModalComponent } from '../../ui/post-moderation-modal/post-moderation-modal.component';
+import {
+  PostModerationModalComponent,
+  type PostModerationDialogAction,
+} from '../../ui/post-moderation-modal/post-moderation-modal.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
@@ -239,6 +242,12 @@ export class ThreadPageComponent implements OnInit {
         label: this.i18n.t(`community.thread.actions.${action.toLowerCase()}`),
       });
     }
+    if (this.canFeature(post)) {
+      items.push({
+        id: `${MODERATION_ITEM_PREFIX}${post.isFeatured ? 'UNFEATURE' : 'FEATURE'}`,
+        label: this.i18n.t(`community.thread.actions.${post.isFeatured ? 'unfeature' : 'feature'}`),
+      });
+    }
     if (this.canMarkDuplicate(post)) {
       items.push({
         id: DUPLICATE_ITEM_ID,
@@ -246,6 +255,16 @@ export class ThreadPageComponent implements OnInit {
       });
     }
     return items;
+  }
+
+  /** Whether the viewer can feature the question, or take the feature off. */
+  private canFeature(post: PostDetail): boolean {
+    return (
+      (this.store.me()?.permissions.canFeaturePosts ?? false) &&
+      post.postType === 'QUESTION' &&
+      !post.isDeleted &&
+      !this.store.isReadOnly()
+    );
   }
 
   /** Whether the viewer can mark the post as a duplicate of another question. */
@@ -729,7 +748,7 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /** Status action waiting for its reason, or `null` while the dialog is closed. */
-  readonly moderationAction = signal<PostModerationAction | null>(null);
+  readonly moderationAction = signal<PostModerationDialogAction | null>(null);
 
   /** Whether the status action is being sent. */
   readonly isModerating = signal(false);
@@ -753,7 +772,11 @@ export class ThreadPageComponent implements OnInit {
     this.isModerating.set(true);
     this.moderationErrorKey.set(null);
     this.communityService
-      .moderate('POST', post.id, { action, reason, reportId: null })
+      .moderate('POST', post.id, {
+        action: action === 'UNFEATURE' ? 'FEATURE' : action,
+        reason,
+        reportId: null,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -941,7 +964,7 @@ export class ThreadPageComponent implements OnInit {
     } else if (item.id.startsWith(MODERATION_ITEM_PREFIX)) {
       this.moderationErrorKey.set(null);
       this.moderationAction.set(
-        item.id.slice(MODERATION_ITEM_PREFIX.length) as PostModerationAction,
+        item.id.slice(MODERATION_ITEM_PREFIX.length) as PostModerationDialogAction,
       );
     }
   }

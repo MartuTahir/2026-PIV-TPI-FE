@@ -289,7 +289,7 @@ export type ReportReason = 'SPAM' | 'OFFENSIVE' | 'DUPLICATE' | 'INAPPROPRIATE' 
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 
 /** Moderation action applied to a piece of content. */
-export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | PostModerationAction;
+export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | 'FEATURE' | PostModerationAction;
 
 /** Moderation actions that change the state of a question rather than its visibility. */
 export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';

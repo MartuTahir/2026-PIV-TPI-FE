@@ -1,15 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { PostModerationAction } from '../../data-access/community.models';
-import { PostModerationModalComponent } from './post-moderation-modal.component';
+import {
+  PostModerationModalComponent,
+  type PostModerationDialogAction,
+} from './post-moderation-modal.component';
 
 describe('PostModerationModalComponent', () => {
   let fixture: ComponentFixture<PostModerationModalComponent>;
   let host: HTMLElement;
   let confirmed: string[];
 
-  const open = (action: PostModerationAction): void => {
+  const open = (action: PostModerationDialogAction): void => {
     fixture.componentRef.setInput('action', action);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -68,11 +70,13 @@ describe('PostModerationModalComponent', () => {
     expect(confirmed).toEqual(['ya se resolvió por otra vía']);
   });
 
-  const explanations: [PostModerationAction, string][] = [
+  const explanations: [PostModerationDialogAction, string][] = [
     ['CLOSE', 'deja de admitir nuevas respuestas'],
     ['REOPEN', 'vuelve a estar abierta'],
     ['LOCK', 'queda congelada'],
     ['UNLOCK', 'estado que tenía antes de bloquearla'],
+    ['FEATURE', 'aparece primera en su foro'],
+    ['UNFEATURE', 'pierde la marca'],
   ];
 
   for (const [action, text] of explanations) {

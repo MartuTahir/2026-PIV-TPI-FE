@@ -18206,19 +18206,25 @@
         "CLOSE": "Cerrar pregunta",
         "REOPEN": "Reabrir pregunta",
         "LOCK": "Bloquear pregunta",
-        "UNLOCK": "Desbloquear pregunta"
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
       },
       "body": {
         "CLOSE": "La pregunta deja de admitir nuevas respuestas. Podés reabrirla cuando quieras.",
         "REOPEN": "La pregunta vuelve a estar abierta y admite nuevas respuestas.",
         "LOCK": "La pregunta queda congelada: no admite respuestas ni votos de quienes no moderan.",
-        "UNLOCK": "La pregunta vuelve al estado que tenía antes de bloquearla."
+        "UNLOCK": "La pregunta vuelve al estado que tenía antes de bloquearla.",
+        "FEATURE": "La pregunta aparece primera en su foro y lleva la marca «Destacada».",
+        "UNFEATURE": "La pregunta vuelve a ordenarse como las demás y pierde la marca «Destacada»."
       },
       "confirm": {
         "CLOSE": "Cerrar pregunta",
         "REOPEN": "Reabrir pregunta",
         "LOCK": "Bloquear pregunta",
-        "UNLOCK": "Desbloquear pregunta"
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
       },
       "reasonLabel": "Motivo",
       "reasonHint": "Queda registrado en el historial de moderación.",
@@ -18228,7 +18234,9 @@
         "CLOSE": "Pregunta cerrada.",
         "REOPEN": "Pregunta reabierta.",
         "LOCK": "Pregunta bloqueada.",
-        "UNLOCK": "Pregunta desbloqueada."
+        "UNLOCK": "Pregunta desbloqueada.",
+        "FEATURE": "Pregunta destacada.",
+        "UNFEATURE": "Se quitó el destacado."
       },
       "errors": {
         "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
@@ -18605,6 +18613,8 @@
         "edit": "Editar",
         "delete": "Eliminar",
         "duplicate": "Marcar como duplicada",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
         "close": "Cerrar",
         "reopen": "Reabrir",
         "lock": "Bloquear",

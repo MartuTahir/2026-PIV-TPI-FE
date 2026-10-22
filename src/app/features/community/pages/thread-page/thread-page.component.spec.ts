@@ -1450,4 +1450,100 @@ describe('ThreadPageComponent', () => {
       expect(link?.getAttribute('href')).toBe('/courses/c-100/community/posts/post-2');
     });
   });
+
+  describe('feature and unfeature', () => {
+    const asModerator = (canFeaturePosts: boolean): void => {
+      const me = store.me();
+      if (!me) throw new Error('store.me() not seeded');
+      store.setMe({
+        ...me,
+        userId: 'user-moderator',
+        cohortRole: 'PROFESSOR',
+        permissions: { ...me.permissions, canFeaturePosts },
+      });
+    };
+
+    const load = async (post: PostDetail): Promise<void> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    const featureIds = (): string[] =>
+      component
+        .getPostMenuItems(component.post()!)
+        .map(item => item.id)
+        .filter(id => id.endsWith('FEATURE'));
+
+    it('offers to feature a question that is not featured', async () => {
+      asModerator(true);
+      await load({ ...mockPost, isFeatured: false });
+
+      expect(featureIds()).toEqual(['moderate:FEATURE']);
+    });
+
+    it('offers to remove the feature from a featured question', async () => {
+      asModerator(true);
+      await load({ ...mockPost, isFeatured: true });
+
+      expect(featureIds()).toEqual(['moderate:UNFEATURE']);
+    });
+
+    it('offers nothing without the permission', async () => {
+      asModerator(false);
+      await load(mockPost);
+
+      expect(featureIds()).toEqual([]);
+    });
+
+    it('offers nothing on a challenge resolution', async () => {
+      asModerator(true);
+      await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
+
+      expect(featureIds()).toEqual([]);
+    });
+
+    it('sends FEATURE with the reason and shows the new state', async () => {
+      asModerator(true);
+      await load({ ...mockPost, isFeatured: false });
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, isFeatured: true }));
+
+      component.onPostMenuSelect({ id: 'moderate:FEATURE', label: 'Destacar' });
+      component.confirmModeration('Resume bien la duda de la clase');
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
+        action: 'FEATURE',
+        reason: 'Resume bien la duda de la clase',
+        reportId: null,
+      });
+      expect(component.post()?.isFeatured).toBe(true);
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.FEATURE');
+    });
+
+    it('sends FEATURE again to remove the feature, as the backend toggles it', async () => {
+      asModerator(true);
+      await load({ ...mockPost, isFeatured: true });
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, isFeatured: false }));
+
+      component.onPostMenuSelect({ id: 'moderate:UNFEATURE', label: 'Quitar destacado' });
+      component.confirmModeration('Ya no aporta');
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
+        action: 'FEATURE',
+        reason: 'Ya no aporta',
+        reportId: null,
+      });
+      expect(component.post()?.isFeatured).toBe(false);
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.UNFEATURE');
+    });
+
+    it('shows the Destacada badge with its text on a featured question', async () => {
+      await load({ ...mockPost, isFeatured: true });
+
+      const badge = (fixture.nativeElement as HTMLElement).querySelector('.badges-row');
+      expect(badge?.textContent).toContain('Destacada');
+    });
+  });
 });

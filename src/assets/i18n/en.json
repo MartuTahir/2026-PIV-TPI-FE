@@ -18206,19 +18206,25 @@
         "CLOSE": "Close question",
         "REOPEN": "Reopen question",
         "LOCK": "Lock question",
-        "UNLOCK": "Unlock question"
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
       },
       "body": {
         "CLOSE": "The question stops accepting new answers. You can reopen it at any time.",
         "REOPEN": "The question is open again and accepts new answers.",
         "LOCK": "The question is frozen: it accepts no answers or votes from non-moderators.",
-        "UNLOCK": "The question goes back to the state it had before it was locked."
+        "UNLOCK": "The question goes back to the state it had before it was locked.",
+        "FEATURE": "The question shows first in its forum and carries the \"Featured\" mark.",
+        "UNFEATURE": "The question is sorted like the others again and loses the \"Featured\" mark."
       },
       "confirm": {
         "CLOSE": "Close question",
         "REOPEN": "Reopen question",
         "LOCK": "Lock question",
-        "UNLOCK": "Unlock question"
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
       },
       "reasonLabel": "Reason",
       "reasonHint": "It is recorded in the moderation history.",
@@ -18228,7 +18234,9 @@
         "CLOSE": "Question closed.",
         "REOPEN": "Question reopened.",
         "LOCK": "Question locked.",
-        "UNLOCK": "Question unlocked."
+        "UNLOCK": "Question unlocked.",
+        "FEATURE": "Question featured.",
+        "UNFEATURE": "Feature removed."
       },
       "errors": {
         "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
@@ -18605,6 +18613,8 @@
         "edit": "Edit",
         "delete": "Delete",
         "duplicate": "Mark as duplicate",
+        "feature": "Feature",
+        "unfeature": "Remove feature",
         "close": "Close",
         "reopen": "Reopen",
         "lock": "Lock",
