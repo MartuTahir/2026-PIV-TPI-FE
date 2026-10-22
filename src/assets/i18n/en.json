@@ -6478,15 +6478,15 @@
         },
         "ceilingUsage": {
           "title": "Monthly ceiling usage",
-          "step1": "The monthly ceiling is the AI spending limit for the month. The percentage is the cost of the month over that limit and can exceed 100%.",
-          "step2": "Normal usage, below 70%; Warning: getting close to the ceiling, from 70%; Critical: the ceiling is about to run out, from 90%; Ceiling reached or exceeded, from 100%.",
+          "step1": "The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.",
+          "step2": "Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
           "step3": "The bar fills up to 100% at most, even if usage is higher."
         },
         "providersBalance": {
           "title": "Total balance of the providers",
-          "step1": "It adds up the providers that had usage. Funded is the declared total; Consumed, what was spent; Remaining, the difference.",
-          "step2": "It does not depend on the month you choose.",
-          "step3": "If they spent more than was funded, the remaining amount goes negative; with no funds it reads \"No funds provided\"."
+          "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
+          "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         }
       },
       "state": {
