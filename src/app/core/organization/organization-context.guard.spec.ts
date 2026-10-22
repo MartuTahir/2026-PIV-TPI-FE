@@ -16,7 +16,7 @@ import { provideSpanishI18n } from '../i18n/i18n-testing';
 import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { OrganizationContextService } from './organization-context.service';
-import { organizationContextGuard } from './organization-context.guard';
+import { organizationContextGuard, organizationSessionGuard } from './organization-context.guard';
 import { routes } from '../../app.routes';
 
 @Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
@@ -64,9 +64,9 @@ describe('organizationContextGuard', () => {
 
   it('sends a platform session to /platform and preserves query and fragment', async () => {
     session = {
-      isAuthenticated: () => true,
-      organizationId: () => null,
-      organizationSlug: () => null,
+      isAuthenticated: (): boolean => true,
+      organizationId: (): string | null => null,
+      organizationSlug: (): string | null => null,
     };
     TestBed.overrideProvider(TokenStoreService, { useValue: session });
     const tree = (await activate('/o/tup/dashboard?tab=users#focus')) as UrlTree;
@@ -78,6 +78,26 @@ describe('organizationContextGuard', () => {
     ]);
     expect(parsed.queryParams['tab']).toBe('users');
     expect(parsed.fragment).toBe('focus');
+  });
+
+  it('sends platform sessions away from the legacy root organization shell', () => {
+    session = {
+      isAuthenticated: (): boolean => true,
+      organizationId: (): string | null => null,
+      organizationSlug: (): string | null => null,
+    };
+    TestBed.overrideProvider(TokenStoreService, { useValue: session });
+    const tree = TestBed.runInInjectionContext(() =>
+      organizationSessionGuard({} as never, { url: '/courses?tab=active#list' } as never),
+    ) as UrlTree;
+    const router = TestBed.inject(Router);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'platform',
+    ]);
+    expect(parsed.queryParams['tab']).toBe('active');
+    expect(parsed.fragment).toBe('list');
   });
 
   it('keeps the active session and redirects to its organization while preserving the link', async () => {

@@ -24,7 +24,6 @@ import { TPipe } from '../../i18n';
 import { OrganizationContextService } from '../../organization/organization-context.service';
 import { organizationBrandName } from '../../organization/organization.models';
 import {
-  isPlatformRoute,
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../organization/organization-route.util';
@@ -316,7 +315,7 @@ export class MainLayoutComponent {
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
   private readonly currentUrl = injectCurrentUrl();
-  protected readonly isPlatform = computed(() => isPlatformRoute(this.currentUrl()));
+  protected readonly isPlatform = computed(() => this.tokenStore.organizationId() === null);
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),
   );

@@ -4,8 +4,10 @@ import { Router } from '@angular/router';
 
 import {
   catchError,
+  defaultIfEmpty,
   defer,
   finalize,
+  filter,
   firstValueFrom,
   from,
   map,
@@ -64,6 +66,7 @@ interface CurrentUser {
 
 /** localStorage key used by the UI kit's AppearanceService. */
 const APPEARANCE_STORAGE_KEY = 'generic-ui-appearance';
+const NO_REFRESH_RESPONSE = Symbol('no-refresh-response');
 
 /** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
@@ -185,7 +188,11 @@ export class AuthService {
     }
 
     return defer(() =>
-      from(navigator.locks.request(AuthService.REFRESH_LOCK, () => firstValueFrom(request()))),
+      from(
+        navigator.locks.request(AuthService.REFRESH_LOCK, () =>
+          firstValueFrom(request().pipe(defaultIfEmpty(NO_REFRESH_RESPONSE))),
+        ),
+      ).pipe(filter((session): session is SessionResponse => session !== NO_REFRESH_RESPONSE)),
     );
   }
 
@@ -273,6 +280,7 @@ export class AuthService {
           }),
         );
       }),
+      defaultIfEmpty(undefined),
     );
   }
 

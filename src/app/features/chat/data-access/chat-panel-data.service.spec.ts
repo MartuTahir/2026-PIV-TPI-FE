@@ -74,10 +74,12 @@ class ChatServiceStub {
   private readonly conversationRows = signal<readonly Conversation[]>([]);
   private readonly conversationError = signal<Error | undefined>(undefined);
   private readonly conversationLoading = signal(false);
+  private readonly conversationHasValue = signal(true);
   readonly conversations = {
     value: this.conversationRows.asReadonly(),
     error: this.conversationError.asReadonly(),
     isLoading: this.conversationLoading.asReadonly(),
+    hasValue: this.conversationHasValue.asReadonly(),
     reload: (): void => {
       this.reloadCalls += 1;
     },
@@ -93,6 +95,10 @@ class ChatServiceStub {
 
   setConversationsLoading(loading: boolean): void {
     this.conversationLoading.set(loading);
+  }
+
+  setConversationsHasValue(hasValue: boolean): void {
+    this.conversationHasValue.set(hasValue);
   }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
@@ -463,6 +469,14 @@ describe('ChatPanelDataService', () => {
 
     chatStub.setConversationsError(new Error('conversations down'));
 
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('does not read the value of a failed conversations resource', () => {
+    chatStub.setConversationsHasValue(false);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
     expect(service.conversationsFailed()).toBe(true);
   });
 

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -42,6 +43,7 @@ import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { PermissionsService } from '../../services/permissions.service';
+import { TokenStoreService } from '../../services/token-store.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -106,10 +108,18 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
-  private readonly chatPolling = inject(ChatUnreadPollingService);
+  private readonly injector = inject(Injector);
+  private readonly tokenStore = inject(TokenStoreService);
+  private chatPolling: ChatUnreadPollingService | null = null;
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
-  protected readonly unreadTotal = this.chatPolling.total;
+  protected readonly hasOrganizationContext = computed(() => {
+    const organizationId = this.tokenStore.organizationId();
+    return organizationId !== null && organizationId !== undefined;
+  });
+  protected readonly unreadTotal = computed(() =>
+    this.hasChat() ? this.getChatPolling().total() : 0,
+  );
   protected readonly unreadLabel = computed(() => {
     const total = this.unreadTotal();
     return total > 99 ? '99+' : String(total);
@@ -124,7 +134,7 @@ export class TopbarComponent {
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
-    return !this.isPlatform() && role !== undefined && ROLES_WITH_CHAT.includes(role);
+    return this.hasOrganizationContext() && role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
 
   constructor() {
@@ -134,9 +144,9 @@ export class TopbarComponent {
       const hasChat = this.hasChat();
       this.chatPanel.setAvailable(hasChat);
       if (hasChat) {
-        this.chatPolling.start();
+        this.getChatPolling().start();
       } else {
-        this.chatPolling.stop();
+        this.chatPolling?.stop();
       }
     });
 
@@ -193,10 +203,14 @@ export class TopbarComponent {
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 
   protected readonly roleKey = computed(() =>
-    this.isPlatform()
+    this.isPlatform() || this.tokenStore.organizationId() === null
       ? 'organization.platform.navigation.label'
       : `navbar.roles.${this.user()?.role ?? 'STUDENT'}`,
   );
+
+  private getChatPolling(): ChatUnreadPollingService {
+    return (this.chatPolling ??= this.injector.get(ChatUnreadPollingService));
+  }
 
   protected scopePath(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);

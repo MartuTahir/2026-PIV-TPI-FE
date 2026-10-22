@@ -128,8 +128,8 @@ export class ChatPanelDataService {
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
   /** Every conversation the caller belongs to. */
-  readonly conversations = computed<readonly Conversation[]>(
-    () => this.chat.conversations.value() ?? [],
+  readonly conversations = computed<readonly Conversation[]>(() =>
+    this.chat.conversations.hasValue() ? (this.chat.conversations.value() ?? []) : [],
   );
   /**
    * Whether the conversations resource failed.

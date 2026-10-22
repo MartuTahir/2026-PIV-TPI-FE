@@ -4,13 +4,14 @@ import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
 import { permissionGuard } from '../guards/permission.guard';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
+import { organizationSessionGuard } from '../organization/organization-context.guard';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
   path: '',
   component: MainLayoutComponent,
-  canActivate: [authGuard],
+  canActivate: [authGuard, organizationSessionGuard],
   children: [
     {
       path: 'onboarding',

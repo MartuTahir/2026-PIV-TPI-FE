@@ -115,6 +115,13 @@ describe('shell navigation', () => {
     expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
   });
 
+  it('keeps platform navigation inside the platform consoles with no course destination', () => {
+    const paths = platformNavigation(() => true).primary.map(item => item.path);
+
+    expect(paths.every(path => path.startsWith('/platform'))).toBe(true);
+    expect(paths).not.toContain('/courses');
+  });
+
   it('keeps every route of a role reachable only once', () => {
     for (const navigation of Object.values(NAVIGATION_BY_ROLE)) {
       const paths = [...navigation.primary, ...navigation.secondary].map(item => item.path);

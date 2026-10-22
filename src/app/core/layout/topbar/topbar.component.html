@@ -21,7 +21,7 @@
   />
 
   <div end class="actions">
-    @if (!isPlatform()) {
+    @if (hasOrganizationContext()) {
       @if (hasChat()) {
         <generic-popover
           [triggerLabel]="

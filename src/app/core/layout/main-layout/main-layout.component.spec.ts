@@ -11,6 +11,7 @@ import { AuthService } from '../../auth/auth.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
@@ -34,6 +35,7 @@ describe('MainLayoutComponent', () => {
     role: Role = 'STUDENT',
     avatarUrl: string | null = null,
     terms: { termsNoticePending?: boolean } = {},
+    organizationId: string | null = 'org-tup',
   ): void {
     refreshAvatarUrl = vi.fn();
     termsCheck = vi.fn();
@@ -44,6 +46,7 @@ describe('MainLayoutComponent', () => {
         provideRouter([
           { path: 'one', component: PageStub },
           { path: 'two', component: PageStub },
+          { path: 'platform', component: PageStub },
           { path: 'login', component: PageStub },
         ]),
         provideHttpClient(),
@@ -72,13 +75,16 @@ describe('MainLayoutComponent', () => {
           useValue: {
             roles: signal<Role[]>([role]),
             userId: signal('user-1'),
-            organizationId: signal<string | null>(null),
+            organizationId: signal<string | null>(organizationId),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
             // The shell reads this for the account dots; no pending notice by default.
             termsNoticePending: (): boolean => terms.termsNoticePending ?? false,
           },
         },
+        ...(organizationId === null
+          ? [{ provide: PermissionsService, useValue: { can: (): boolean => true } }]
+          : []),
         {
           provide: TermsNoticeSyncService,
           useValue: { serverChanges: signal(0), check: termsCheck },
@@ -159,6 +165,20 @@ describe('MainLayoutComponent', () => {
       link.getAttribute('href'),
     );
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+  });
+
+  it('uses the platform home and omits organization courses for a platform session', async () => {
+    create('ADMIN', null, {}, null);
+    await router.navigateByUrl('/platform');
+    fixture.detectChanges();
+
+    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
+      link.getAttribute('href'),
+    );
+
+    expect(links).not.toContain('/courses');
+    expect(host.querySelector('app-sidebar a.brand')?.getAttribute('href')).toBe('/platform');
+    expect(host.querySelector('app-topbar app-notification-bell')).toBeNull();
   });
 
   it('shows the photo of the user and asks for a fresh url when it stops loading', () => {

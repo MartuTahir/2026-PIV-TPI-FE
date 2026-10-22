@@ -188,10 +188,16 @@ export class PermissionsService {
   can(capability: Capability): boolean {
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
-    if (isPlatformCapability && this.tokenStore.organizationId() !== null) return false;
-    if (capability === 'followSourcesFreshness' && this.tokenStore.organizationId() !== null) {
+    const organizationId = this.tokenStore.organizationId();
+    if (
+      organizationId === null &&
+      !isPlatformCapability &&
+      capability !== 'followSourcesFreshness'
+    ) {
       return false;
     }
+    if (isPlatformCapability && organizationId !== null) return false;
+    if (capability === 'followSourcesFreshness' && organizationId !== null) return false;
     if (capability === 'openBackoffice') {
       if (this.capabilities.state() === 'ready') {
         return BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission));

@@ -132,6 +132,20 @@ describe('PermissionsService · capability table', () => {
     TestBed.resetTestingModule();
     expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(true);
   });
+
+  it('denies organization capabilities to platform sessions while allowing granted platform capabilities', () => {
+    const permissions = permissionsFor(
+      'ADMIN',
+      'ready',
+      ['users.users.read', 'notifications.ia-governance.read', 'platform.account.read'],
+      null,
+    );
+
+    expect(permissions.can('readUsers')).toBe(false);
+    expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
+    expect(permissions.can('openBackoffice')).toBe(false);
+    expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
 });
 
 describe('PermissionsService · resource-level rules', () => {

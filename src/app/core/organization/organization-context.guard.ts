@@ -19,6 +19,19 @@ export const platformContextGuard: CanActivateFn = () => {
   return true;
 };
 
+/** Keeps platform sessions out of the legacy root shell, whose routes are organization-scoped. */
+export const organizationSessionGuard: CanActivateFn = (_route, state) => {
+  const tokenStore = inject(TokenStoreService);
+  if (!tokenStore.isAuthenticated() || tokenStore.organizationId() !== null) return true;
+
+  const router = inject(Router);
+  const parsed = router.parseUrl(state.url);
+  return router.createUrlTree(['/platform'], {
+    queryParams: parsed.queryParams,
+    fragment: parsed.fragment ?? undefined,
+  });
+};
+
 function tailPath(url: string): string {
   const path = url.split(/[?#]/, 1)[0] ?? '';
   return path.split('/').filter(Boolean).at(-1) ?? '';

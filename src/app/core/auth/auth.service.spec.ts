@@ -1,6 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { EMPTY, firstValueFrom } from 'rxjs';
+
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -375,5 +378,42 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
     expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('completes cleanly when a scope change cancels refresh while the browser lock is held', async () => {
+    const cancelRefreshOnScopeChange: HttpInterceptorFn = (request, next) =>
+      request.url === API.refresh ? EMPTY : next(request);
+    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_name: string, callback: () => Promise<unknown>): Promise<unknown> => callback(),
+      },
+    });
+
+    try {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([cancelRefreshOnScopeChange])),
+          provideHttpClientTesting(),
+        ],
+      });
+      httpMock = TestBed.inject(HttpTestingController);
+      auth = TestBed.inject(AuthService);
+      const restored = firstValueFrom(auth.restoreSessionOnBoot());
+
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+
+      await expect(restored).resolves.toBeUndefined();
+      httpMock.expectNone(API.refresh);
+      httpMock.verify();
+    } finally {
+      if (originalLocks) {
+        Object.defineProperty(navigator, 'locks', originalLocks);
+      } else {
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+    }
   });
 });
