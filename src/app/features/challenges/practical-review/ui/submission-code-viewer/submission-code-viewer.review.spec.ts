@@ -9,7 +9,9 @@ import {
   CodeCommentDraft,
   CodeReview,
   CodeReviewList,
+  CodeReviewView,
   ReviewError,
+  StudentCodeReviews,
 } from '../../data-access/code-review.models';
 import { SubmissionDiff, SubmissionFile } from '../../data-access/attempt-feedback.models';
 import { CODE_TOKENIZER, SubmissionCodeViewerComponent } from './submission-code-viewer.component';
@@ -99,6 +101,34 @@ const withDraft: CodeReviewList = {
   ],
 };
 
+/** What the student's endpoint answers: the published rounds only, with no draft member. */
+const studentRounds: StudentCodeReviews = {
+  published: [
+    {
+      summary: 'Buena estructura; corregí dos puntos.',
+      publishedAt: '2026-10-19T12:00:00Z',
+      comments: [
+        {
+          commentId: 's1',
+          path: PATH,
+          startLine: 2,
+          endLine: 2,
+          body: 'Nombre poco claro.',
+          suggestion: null,
+        },
+        {
+          commentId: 's2',
+          path: PATH,
+          startLine: 10,
+          endLine: 10,
+          body: 'Falta el punto y coma.',
+          suggestion: 'return total;',
+        },
+      ],
+    },
+  ],
+};
+
 describe('SubmissionCodeViewerComponent review', () => {
   let fixture: ComponentFixture<SubmissionCodeViewerComponent>;
   let root: HTMLElement;
@@ -123,7 +153,7 @@ describe('SubmissionCodeViewerComponent review', () => {
   /** Teacher or student mode with the changes view; `files` switches to the whole file. */
   function setup(
     reviewable: boolean,
-    list: CodeReviewList | null = null,
+    list: CodeReviewView | null = null,
     view: 'changes' | 'files' = 'changes',
   ): void {
     fixture.componentRef.setInput('reviewable', reviewable);
@@ -155,14 +185,39 @@ describe('SubmissionCodeViewerComponent review', () => {
   });
 
   describe('student mode', () => {
-    it('shows no "+", composer, review bar, cards or publish modal, even with a review', () => {
+    it('shows no "+", composer, review bar or publish modal, even with a review', () => {
       setup(false, withDraft);
 
       expect($('.comment-trigger')).toBeNull();
       expect($('.review-bar')).toBeNull();
       expect($('[data-composer]')).toBeNull();
-      expect($$('article.thread')).toHaveLength(0);
       expect($('generic-modal')).toBeNull();
+    });
+
+    it('shows the published comments in line, read only and with the suggestion', () => {
+      setup(false, studentRounds, 'files');
+
+      const plain = $('article[data-comment-id="s1"]');
+      const suggested = $('article[data-comment-id="s2"]');
+      expect($$('article.thread')).toHaveLength(2);
+      expect(plain?.textContent).toContain('Nombre poco claro.');
+      expect(plain?.querySelector('.suggestion')).toBeNull();
+      expect(suggested?.querySelector('.suggestion')).not.toBeNull();
+      expect(suggested?.textContent).toContain('practicalReview.code.review.publishedOn');
+      expect(root.querySelector('.thread-actions')).toBeNull();
+      expect(root.querySelector('[data-comment-trigger]')).toBeNull();
+    });
+
+    it('puts the comment after the row of its last line in the changes view too', () => {
+      setup(false, studentRounds, 'changes');
+
+      expect(row(10)?.nextElementSibling?.querySelector('[data-comment-id="s2"]')).not.toBeNull();
+    });
+
+    it('shows no card when the student has no published round', () => {
+      setup(false, { published: [] });
+
+      expect($$('article.thread')).toHaveLength(0);
     });
   });
 
@@ -189,6 +244,19 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(component().composer()).toMatchObject({ startLine: 3, endLine: 6 });
       expect(row(4)?.classList.contains('row-selected')).toBe(true);
       expect(row(7)?.classList.contains('row-selected')).toBe(false);
+    });
+
+    it('starts a new comment on shift+click once the previous composer is closed', () => {
+      setup(true, null, 'files');
+      trigger(3)?.click();
+      flush();
+      component().closeComposer();
+      flush();
+
+      shiftClick(trigger(6));
+      flush();
+
+      expect(component().composer()).toMatchObject({ startLine: 6, endLine: 6, commentId: null });
     });
 
     it('keeps the text of the composer when a shift+click extends its range', () => {
@@ -391,6 +459,14 @@ describe('SubmissionCodeViewerComponent review', () => {
 
       expect(text()).toContain('practicalReview.code.review.pendingOne');
       expect(component().canPublish()).toBe(true);
+    });
+
+    it('treats a draft left without comments as no pending review', () => {
+      setup(true, { draft: review('DRAFT', []), published: [] });
+
+      expect(text()).toContain('practicalReview.code.review.none');
+      expect(text()).not.toContain('practicalReview.code.review.pendingMany');
+      expect(component().canPublish()).toBe(false);
     });
 
     it('explains why there is nothing to publish without a draft', () => {

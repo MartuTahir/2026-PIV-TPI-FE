@@ -22,8 +22,8 @@
 
 @if (reviewable()) {
   <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
-    @if (review()?.draft; as draft) {
-      <p class="review-state">{{ pendingLabel(draft.comments.length) }}</p>
+    @if (draftCount() > 0) {
+      <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
     } @else {
       <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
     }
@@ -197,7 +197,7 @@
                         @if (reviewable() && item.row.newLine; as line) {
                           <generic-button
                             class="comment-trigger"
-                            variant="primary"
+                            variant="ghost"
                             size="sm"
                             iconOnly
                             data-comment-trigger

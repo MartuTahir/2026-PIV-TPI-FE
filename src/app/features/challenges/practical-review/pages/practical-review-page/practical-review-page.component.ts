@@ -52,7 +52,11 @@ import {
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
-import { CodeCommentDraft, ReviewError } from '../../data-access/code-review.models';
+import {
+  CodeCommentDraft,
+  CodeReviewView,
+  ReviewError,
+} from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
@@ -440,7 +444,16 @@ export class PracticalReviewPageComponent {
   readonly codeReviews = this.reviews.review(() =>
     this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
   );
-  readonly reviewList = computed(() => this.codeReviews.value() ?? null);
+  // ---- student only: the published rounds of the attempt, read only ----
+  /** Read only while the student has the code open; a teacher uses the full review above. */
+  readonly studentReviews = this.reviews.studentReview(() =>
+    !this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** `hasValue` first: reading the value of a resource in error state throws. */
+  readonly reviewList = computed<CodeReviewView | null>(() => {
+    if (this.isTeacher) return this.codeReviews.value() ?? null;
+    return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
