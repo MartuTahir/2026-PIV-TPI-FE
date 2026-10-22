@@ -184,6 +184,11 @@ export class UnitNodeListComponent {
   readonly sectionId = input.required<string>();
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
+  /**
+   * Names of the nodes of the whole roadmap the student can see, by id: a rule may require a node
+   * of another unit. The titles of this unit's own visible nodes win over them.
+   */
+  readonly nodeNames = input<ReadonlyMap<string, string>>(new Map());
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
   readonly unitName = input<string | null>();
   /**
@@ -211,7 +216,10 @@ export class UnitNodeListComponent {
   /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
   protected readonly visibleNames = computed(
     () =>
-      new Map(this.nodes().flatMap(node => (node.title ? [[node.id, node.title] as const] : []))),
+      new Map([
+        ...this.nodeNames(),
+        ...this.nodes().flatMap(node => (node.title ? [[node.id, node.title] as const] : [])),
+      ]),
   );
 
   protected readonly rows = computed((): NodeRow[] => {

@@ -19,6 +19,7 @@ import {
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
   type UnitNodeEntry,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID, roadmapSeed } from '../mocks/seed';
@@ -140,6 +141,74 @@ describe('isUnitLocked (every node of the unit, not only content)', () => {
 
   it('is not locked when the unit has no nodes', () => {
     expect(isUnitLocked([])).toBe(false);
+  });
+});
+
+describe('visibleNodeNamesOf (T-59.3)', () => {
+  const act = (id: string, name: string): Activity => ({
+    id,
+    name,
+    type: 'theory',
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  });
+  const sections: Section[] = [
+    {
+      id: 's-1',
+      name: 'U1',
+      xpThreshold: 0,
+      order: 1,
+      activities: [act('a', 'Intro'), act('b', 'Tipos')],
+    },
+    {
+      id: 's-2',
+      name: 'U2',
+      xpThreshold: 0,
+      order: 2,
+      activities: [act('c', 'Bucles'), act('d', 'Listas'), act('e', '')],
+    },
+  ];
+  const progressOf = (nodes: Progress['nodes']): Progress => ({
+    studentId: 's',
+    courseCohortId: 'c',
+    xpTotal: 0,
+    currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
+    nodes,
+  });
+
+  it('names the visible nodes of every unit, so a rule can point to another unit', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'b', status: 'enabled' },
+        { nodeId: 'c', status: 'enabled' },
+      ]),
+    );
+
+    expect([...names]).toEqual([
+      ['a', 'Intro'],
+      ['b', 'Tipos'],
+      ['c', 'Bucles'],
+    ]);
+  });
+
+  it('leaves out the locked, hidden, unnamed and unknown nodes (HU-05 CA2)', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'locked', blockReason: 'prerequisite_pending' },
+        { nodeId: 'b', status: 'enabled', hidden: true },
+        { nodeId: 'e', status: 'enabled' },
+      ]),
+    );
+
+    expect(names.size).toBe(0);
+    expect(visibleNodeNamesOf(sections, undefined).size).toBe(0);
   });
 });
 

@@ -45,7 +45,12 @@ describe('UnitNodeListComponent', () => {
     }).compileComponents();
   });
 
-  function render(nodes: UnitNodeEntry[], selectedNodeId?: string, unitName?: string): HTMLElement {
+  function render(
+    nodes: UnitNodeEntry[],
+    selectedNodeId?: string,
+    unitName?: string,
+    nodeNames?: ReadonlyMap<string, string>,
+  ): HTMLElement {
     const fixture: ComponentFixture<UnitNodeListComponent> =
       TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', nodes);
@@ -53,6 +58,7 @@ describe('UnitNodeListComponent', () => {
     fixture.componentRef.setInput('sectionId', 'u1');
     fixture.componentRef.setInput('selectedNodeId', selectedNodeId);
     fixture.componentRef.setInput('unitName', unitName);
+    if (nodeNames) fixture.componentRef.setInput('nodeNames', nodeNames);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -336,6 +342,35 @@ describe('UnitNodeListComponent', () => {
         'Condicionales (pendiente)',
         'otro nodo (pendiente)',
       ]);
+    });
+
+    it('names a prerequisite of another unit, and the titles of this unit win over those names', () => {
+      const crossRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'x' }, { elementId: 'a' }, { elementId: 'y' }],
+      };
+      const crossMissing: MissingRule = {
+        op: 'AND',
+        missingXp: 0,
+        missingElements: ['y'],
+        missingGroups: [],
+      };
+      const names = new Map([
+        ['x', 'Introducción'],
+        ['a', 'Otro nombre'],
+      ]);
+
+      const el = render(
+        [done, waiting({ rule: crossRule, missing: crossMissing })],
+        undefined,
+        undefined,
+        names,
+      );
+
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('Introducción');
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('Variables');
+      expect(el.querySelector('app-missing-rule')?.textContent).not.toContain('Otro nombre');
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('otro nodo');
     });
 
     it('says how much XP is missing, alone or together with the nodes', () => {

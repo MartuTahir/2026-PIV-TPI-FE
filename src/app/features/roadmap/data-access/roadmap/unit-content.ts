@@ -117,6 +117,26 @@ export interface UnitNodeEntry {
 }
 
 /**
+ * Names of the nodes the student can see in the whole roadmap, by id, so a rule can name a
+ * prerequisite of another unit. A node that is locked or hidden for the student is left out
+ * (HU-05 CA2), and so is one the roadmap gives no name.
+ */
+export function visibleNodeNamesOf(
+  sections: readonly Section[],
+  progress: Progress | undefined,
+): Map<string, string> {
+  const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
+  const names = new Map<string, string>();
+  for (const activity of sections.flatMap(section => section.activities)) {
+    const row = progressById.get(activity.id);
+    if (row && row.status !== 'locked' && !row.hidden && activity.name) {
+      names.set(activity.id, activity.name);
+    }
+  }
+  return names;
+}
+
+/**
  * Merges every node of a unit, in the teacher's order, with the student's progress. A node with no
  * progress row reads as locked; a content node is also locked when its detail says so (HU-05).
  * Nodes marked with hidden === true (e.g., from on_unmet HIDDEN restriction) are filtered out (T-49.10).
