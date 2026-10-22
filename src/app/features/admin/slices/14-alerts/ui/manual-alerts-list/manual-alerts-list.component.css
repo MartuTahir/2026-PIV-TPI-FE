@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.alert-title {
+  display: block;
+  font-weight: 600;
+}
+
+.alert-message {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}

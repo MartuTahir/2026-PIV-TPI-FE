@@ -125,45 +125,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
       </generic-table>
     }
   `,
-  styles: `
-    /* One-line rows (the detail sits beside its main value, not under it): a page of 10 plus
-       the pagination fits a 1080p screen at 100% zoom without scrolling. 'table' in the selector
-       matches the kit's 'table.tpi-data td' specificity so this padding wins. */
-    :host ::ng-deep table td {
-      padding-block: 0.375rem;
-    }
-    /* Every row has the same height and the table always holds a full page (header + 10 rows),
-       so the pagination below stays put on a short last page. Keep in step with the page's
-       loading skeleton and AUDIT_PAGE_SIZE. */
-    :host {
-      --audit-row-height: 2.75rem;
-    }
-    :host ::ng-deep .tpi-table-wrap {
-      min-height: calc(11 * var(--audit-row-height) + 2px);
-    }
-    :host ::ng-deep table tr {
-      height: var(--audit-row-height);
-    }
-    .cell-line {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5rem;
-      min-width: 0;
-      white-space: nowrap;
-    }
-    .cell-title {
-      font-weight: 600;
-    }
-    .view-change {
-      flex-shrink: 0;
-    }
-    .cell-sub {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-size: 0.8125rem;
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './admin-audit-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
