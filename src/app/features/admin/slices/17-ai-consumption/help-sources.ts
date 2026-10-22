@@ -36,6 +36,21 @@ const CEILING_LEVEL = `${SLICE}/data-access/ceiling-level.ts`;
 /** Block with the funded, consumed and remaining amounts of the providers. */
 const FUNDS_BALANCE = `${SLICE}/ui/funds-balance/funds-balance.component.ts`;
 
+/** Code of the llm-service (Tema 07), at the commit it was read. */
+const LLM = 'tpi-llm@edb705d9b:app/src/main';
+
+/** Month summary: the ceiling is only read here, to measure the cost of the month against it. */
+const CEILING_SERVICE = `${LLM}/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiConsumptionService.java`;
+
+/** Balance of the providers: funded is the last declared total, zero while none was declared. */
+const FUNDS_SERVICE = `${LLM}/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiProviderFundsService.java`;
+
+/** Consumed by provider: the whole history, with no dates, leaving out the courses without AI. */
+const CONSUMPTION_QUERIES = `${LLM}/java/ar/edu/utn/frc/tup/piv/llm/adapter/out/persistence/AiConsumptionRepository.java`;
+
+/** Configuration of the ceiling: the amount the summary measures the spending against. */
+const LLM_CONFIG = `${LLM}/resources/application.yml`;
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -54,10 +69,18 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   ],
   // The meaning of the tokens is not in any document: it is the person's definition.
   monthMetrics: [`${CONTRACT} (L1681-1683)`, `${MONTH_METRICS} (L13-16, L48)`, SUMMARY_OWNER],
-  ceilingUsage: [`${CONTRACT} (L1683, L3054)`, `${CEILING_LEVEL} (L7-26, L43-60)`, SUMMARY_OWNER],
+  ceilingUsage: [
+    `${CONTRACT} (L1683, L3054)`,
+    `${CEILING_LEVEL} (L7-26, L43-60)`,
+    `${CEILING_SERVICE} (L39-48, L57-70)`,
+    `${LLM_CONFIG} (L62-63)`,
+    SUMMARY_OWNER,
+  ],
   providersBalance: [
     `${CONTRACT} (L1683-1684, L1698-1699)`,
     `${FUNDS_BALANCE} (L12-19, L64)`,
+    `${FUNDS_SERVICE} (L85-95, L126-129)`,
+    `${CONSUMPTION_QUERIES} (L160-166)`,
     SUMMARY_OWNER,
   ],
 };

@@ -15,9 +15,9 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
  * Total balance of the providers with usage: what was funded, what was consumed and what remains.
  * The remaining amount may be negative when a provider was overspent, and keeps its sign. With a
  * funded total of zero there is nothing to subtract from, so it says that no funds were
- * contributed instead of a negative number. The summary carries the amount, not whether the admin
- * declared it, so the text claims nothing about a declaration: a zero declared on purpose and a
- * zero never declared read the same until the contract tells them apart.
+ * contributed instead of a negative number. Funded is the last total declared for each provider
+ * (zero for one with none); the summary carries the amount, not whether it was declared, so a zero
+ * declared on purpose and a zero never declared read the same until the contract tells them apart.
  */
 @Component({
   selector: 'app-funds-balance',
