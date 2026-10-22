@@ -15441,7 +15441,8 @@
       "name": "Name",
       "primary": "Primary",
       "xp": "XP mode",
-      "actions": "Actions"
+      "actions": "Actions",
+      "audience": "Seen by"
     },
     "scope": {
       "COURSE": "Adds to the course",
@@ -15497,7 +15498,25 @@
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",
       "notFound": "That roadmap no longer exists or was archived. The list was refreshed.",
       "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
-      "unknown": "The change could not be completed. Try again in a moment."
+      "unknown": "The change could not be completed. Try again in a moment.",
+      "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
+      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list."
+    },
+    "audience": {
+      "all": "All students",
+      "someGroups": "Groups: {{ count }}",
+      "field": "Who sees it",
+      "allLabel": "All the students of the course",
+      "allHint": "Also the ones who join the course later.",
+      "groupsLabel": "Only some groups",
+      "groupsHint": "Students of other groups neither see it nor can open it.",
+      "groups": "Groups",
+      "loading": "Loading the groups of the course…",
+      "loadError": "The groups of the course could not be loaded.",
+      "noGroups": "The course has no groups yet. Create them in Courses to assign the roadmap to one.",
+      "withDeleted": "{{ names }} (deleted: {{ count }})",
+      "onlyDeleted": "Deleted groups: {{ count }}",
+      "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
     }
   },
   "courseBuilder": {
