@@ -88,6 +88,7 @@ export type DraftQuestionAction =
     <article
       class="question"
       [class.highlighted]="highlighted()"
+      [attr.data-status]="q.reviewStatus"
       [attr.aria-labelledby]="'question-' + q.id"
     >
       <header class="header">
@@ -323,6 +324,15 @@ export type DraftQuestionAction =
       .question.highlighted {
         border-color: var(--tpi-warning);
         border-width: 2px;
+      }
+
+      /* The status also has its label and the buttons; the strip only helps to scan the list. */
+      .question[data-status='APPROVED'] {
+        border-inline-start: 4px solid var(--tpi-success);
+      }
+
+      .question[data-status='DISCARDED'] {
+        border-inline-start: 4px solid var(--tpi-danger);
       }
 
       .header {

@@ -5701,6 +5701,8 @@
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
       "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
+      "progressLabel": "Review progress",
+      "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
       "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
       "importButton": "Import to the bank",
       "confirm": {

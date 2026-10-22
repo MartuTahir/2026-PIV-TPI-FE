@@ -5701,6 +5701,8 @@
       },
       "versionHeading": "Versión {{ version }} · {{ status }}",
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
+      "progressLabel": "Avance de la revisión",
+      "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
       "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
       "confirm": {
