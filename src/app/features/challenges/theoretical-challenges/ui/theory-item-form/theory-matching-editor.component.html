@@ -1,5 +1,12 @@
-<fieldset class="form-section">
-  <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
+<fieldset class="form-section" aria-labelledby="theory-matching-title">
+  <legend class="section-legend">
+    <span id="theory-matching-title">{{ 'theoryForm.matchingColumns' | t }}</span>
+    <app-help-hint
+      [iconSize]="20"
+      [title]="'theoryForm.matchingColumns' | t"
+      [steps]="['theoryForm.matchingHelp' | t]"
+    />
+  </legend>
   @if (error('payload')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">
       <p>{{ error('payload') }}</p>

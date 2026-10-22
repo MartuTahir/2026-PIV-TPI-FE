@@ -31,12 +31,18 @@
         </generic-callout>
       }
 
-      <generic-checkbox
-        [label]="'theoryForm.penaltyLabel' | t"
-        [description]="'theoryForm.unansweredZero' | t"
-        [checked]="penalty()"
-        (checkedChange)="penalty.set($event)"
-      />
+      <div class="check-help-row">
+        <generic-checkbox
+          [label]="'theoryForm.penaltyShort' | t"
+          [checked]="penalty()"
+          (checkedChange)="penalty.set($event)"
+        />
+        <app-help-hint
+          [iconSize]="20"
+          [title]="'theoryForm.penaltyShort' | t"
+          [steps]="['theoryForm.penaltyLabel' | t, 'theoryForm.unansweredZero' | t]"
+        />
+      </div>
 
       @if (
         getFieldError('criterion.correct_value') ||
@@ -55,11 +61,21 @@
       }
     </fieldset>
   } @else {
-    <fieldset class="form-section">
+    <!-- In two columns the statement takes the free height: as many rows as fit, measured. -->
+    <fieldset
+      class="form-section statement-section"
+      genericFitPage
+      [itemWidth]="1"
+      [itemHeight]="statementLine"
+      [gap]="0"
+      [footerHeight]="statementChrome"
+      [maxColumns]="1"
+      (capacityChange)="statementFit.set($event.rows)"
+    >
       <legend class="section-legend">{{ 'theoryForm.statement' | t }}</legend>
       <generic-textarea
         [placeholder]="'theoryForm.statementPlaceholder' | t"
-        [rows]="3"
+        [rows]="statementRows()"
         [value]="statement()"
         (valueChange)="statement.set($event)"
         [error]="getFieldError('statement')"
@@ -110,6 +126,7 @@
         [modeHelp]="mcModeHelp()"
         [partial]="mcPartial()"
         [penaltyLabel]="mcPenaltyLabel()"
+        [penaltyHelp]="mcPenaltyHelp()"
         [penalty]="penalty()"
         [usesWeights]="mcUsesWeights()"
         [multipleAnswers]="mcMultipleAnswers()"
@@ -167,8 +184,15 @@
 
     <!-- 5. SHORT_ANSWER -->
     @case ('SHORT_ANSWER') {
-      <fieldset class="form-section">
-        <legend class="section-legend">{{ 'theoryForm.acceptedAnswers' | t }}</legend>
+      <fieldset class="form-section" aria-labelledby="theory-accepted-title">
+        <legend class="section-legend">
+          <span id="theory-accepted-title">{{ 'theoryForm.acceptedAnswers' | t }}</span>
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.acceptedAnswers' | t"
+            [steps]="['theoryForm.acceptedAny' | t]"
+          />
+        </legend>
         @if (getFieldError('criterion.answers') || getFieldError('criterion')) {
           <generic-callout class="field-error-banner" tone="danger" density="compact">
             <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
@@ -211,9 +235,15 @@
 
     <!-- 6. NUMERIC -->
     @case ('NUMERIC') {
-      <fieldset class="form-section">
-        <legend class="section-legend">{{ 'theoryForm.numericTitle' | t }}</legend>
-        <p class="section-desc">{{ 'theoryForm.numericHelp' | t }}</p>
+      <fieldset class="form-section" aria-labelledby="theory-numeric-title">
+        <legend class="section-legend">
+          <span id="theory-numeric-title">{{ 'theoryForm.numericTitle' | t }}</span>
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.numericTitle' | t"
+            [steps]="['theoryForm.numericHelp' | t]"
+          />
+        </legend>
 
         @if (
           getFieldError('criterion.expected_value') ||
@@ -258,11 +288,15 @@
 
     <!-- 7. MISSING_WORD -->
     @case ('MISSING_WORD') {
-      <fieldset class="form-section">
-        <legend class="section-legend">{{ 'theoryForm.mwTitle' | t }}</legend>
-        <p class="section-desc">
-          {{ 'theoryForm.mwHelp' | t }}
-        </p>
+      <fieldset class="form-section" aria-labelledby="theory-mw-title">
+        <legend class="section-legend">
+          <span id="theory-mw-title">{{ 'theoryForm.mwTitle' | t }}</span>
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.mwTitle' | t"
+            [steps]="['theoryForm.mwHelp' | t]"
+          />
+        </legend>
 
         @if (
           getFieldError('payload.text') ||
@@ -380,9 +414,15 @@
 
     <!-- 7. OPEN_ANSWER (HU13) -->
     @case ('OPEN_ANSWER') {
-      <fieldset class="form-section">
-        <legend class="section-legend">{{ 'theoryForm.openTitle' | t }}</legend>
-        <p class="section-desc">{{ 'theoryForm.openHelp' | t }}</p>
+      <fieldset class="form-section" aria-labelledby="theory-open-title">
+        <legend class="section-legend">
+          <span id="theory-open-title">{{ 'theoryForm.openTitle' | t }}</span>
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.openTitle' | t"
+            [steps]="['theoryForm.openHelp' | t]"
+          />
+        </legend>
 
         <generic-textarea
           [label]="'theoryForm.promptLabel' | t"
@@ -430,11 +470,15 @@
 
   <!-- CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables and a formula over them -->
   @if (isCalculatedType()) {
-    <fieldset class="form-section">
-      <legend class="section-legend">{{ 'theoryForm.variables' | t }}</legend>
-      <p class="section-desc">
-        {{ 'theoryForm.variablesHelp' | t }}
-      </p>
+    <fieldset class="form-section" aria-labelledby="theory-variables-title">
+      <legend class="section-legend">
+        <span id="theory-variables-title">{{ 'theoryForm.variables' | t }}</span>
+        <app-help-hint
+          [iconSize]="20"
+          [title]="'theoryForm.variables' | t"
+          [steps]="['theoryForm.variablesHelp' | t]"
+        />
+      </legend>
 
       @if (getFieldError('payload.variables') || getFieldError('payload')) {
         <generic-callout class="field-error-banner" tone="danger" density="compact">
@@ -492,18 +536,15 @@
       }
     </fieldset>
 
-    <fieldset class="form-section">
+    <fieldset class="form-section" aria-labelledby="theory-formula-title">
       <legend class="section-legend">
-        {{
-          (isCalculatedMultipleChoice()
-            ? 'theoryForm.formulaDistractors'
-            : 'theoryForm.formulaTolerance'
-          ) | t
-        }}
+        <span id="theory-formula-title">{{ formulaTitle() }}</span>
+        <app-help-hint
+          [iconSize]="20"
+          [title]="formulaTitle()"
+          [steps]="['theoryForm.formulaHelp' | t]"
+        />
       </legend>
-      <p class="section-desc">
-        {{ 'theoryForm.formulaHelp' | t }}
-      </p>
 
       @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
         <generic-callout class="field-error-banner" tone="danger" density="compact">
@@ -520,32 +561,40 @@
       />
 
       @if (isCalculatedMultipleChoice()) {
-        <generic-input
-          [label]="'theoryForm.distractorsCount' | t"
-          type="number"
-          placeholder="3"
-          [value]="calcDistractors()"
-          (valueChange)="calcDistractors.set($event)"
-          [error]="getFieldError('criterion.distractor_count')"
-        />
-        <p class="section-desc">
-          {{
-            'theoryForm.distractorsHelp'
-              | t: { min: calcDistractorRange.min, max: calcDistractorRange.max }
-          }}
-        </p>
+        <div class="field-help-row">
+          <generic-input
+            [label]="'theoryForm.distractorsCount' | t"
+            type="number"
+            placeholder="3"
+            [value]="calcDistractors()"
+            (valueChange)="calcDistractors.set($event)"
+            [error]="getFieldError('criterion.distractor_count')"
+          />
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.distractorsCount' | t"
+            [steps]="[
+              'theoryForm.distractorsHelp'
+                | t: { min: calcDistractorRange.min, max: calcDistractorRange.max },
+            ]"
+          />
+        </div>
       } @else {
-        <generic-input
-          [label]="'theoryForm.tolerance' | t"
-          type="number"
-          placeholder="0"
-          [value]="calcTolerance()"
-          (valueChange)="calcTolerance.set($event)"
-          [error]="getFieldError('criterion.tolerance')"
-        />
-        <p class="section-desc">
-          {{ 'theoryForm.toleranceHelp' | t }}
-        </p>
+        <div class="field-help-row">
+          <generic-input
+            [label]="'theoryForm.tolerance' | t"
+            type="number"
+            placeholder="0"
+            [value]="calcTolerance()"
+            (valueChange)="calcTolerance.set($event)"
+            [error]="getFieldError('criterion.tolerance')"
+          />
+          <app-help-hint
+            [iconSize]="20"
+            [title]="'theoryForm.tolerance' | t"
+            [steps]="['theoryForm.toleranceHelp' | t]"
+          />
+        </div>
       }
     </fieldset>
   }
