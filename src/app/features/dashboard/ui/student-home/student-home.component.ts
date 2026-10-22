@@ -12,7 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
+import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -150,7 +150,7 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
-  private readonly stats = inject(CourseStatsService).statsByCourse;
+  private readonly stats = inject(CourseStudentStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
   protected readonly opensAdventure = loadOpensAdventure();

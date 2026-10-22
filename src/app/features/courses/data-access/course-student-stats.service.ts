@@ -1,0 +1,86 @@
+import { Injectable, computed, inject, resource } from '@angular/core';
+import { firstValueFrom, forkJoin, map } from 'rxjs';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { AccountingService } from '../../accounting/data-access/accounting.service';
+import {
+  CourseRoadmapProgressService,
+  CourseStudentXpMetrics,
+} from './course-roadmap-progress.service';
+import { StudentCourseStats } from './student-courses.models';
+
+/**
+ * Service that combines gamification stats from Accounting (coins, lives)
+ * and Roadmap (XP, level) for student course cards.
+ */
+@Injectable({ providedIn: 'root' })
+export class CourseStudentStatsService {
+  private readonly auth = inject(AuthService);
+  private readonly accounting = inject(AccountingService);
+  private readonly roadmapProgress = inject(CourseRoadmapProgressService);
+
+  private readonly studentXpResource = resource<
+    Map<string, CourseStudentXpMetrics>,
+    { userId: string; cohortIds: readonly string[] } | undefined
+  >({
+    params: () => {
+      const user = this.auth.currentUser();
+      if (!user || (user.role ?? '').toUpperCase() !== 'STUDENT') {
+        return undefined;
+      }
+      const accountingData = this.accounting.userAccounting.value();
+      const cohortIds = accountingData?.courses.map(c => c.courseId) ?? [];
+      return {
+        userId: user.id,
+        cohortIds,
+      };
+    },
+    loader: async ({ params }) => {
+      if (!params || params.cohortIds.length === 0) {
+        return new Map<string, CourseStudentXpMetrics>();
+      }
+      const entries = await firstValueFrom(
+        forkJoin(
+          params.cohortIds.map(cohortId =>
+            this.roadmapProgress
+              .getCourseXp(cohortId, params.userId)
+              .pipe(map(metrics => [cohortId, metrics] as const)),
+          ),
+        ),
+      );
+      const result = new Map<string, CourseStudentXpMetrics>();
+      entries.forEach(([id, metrics]) => {
+        if (metrics) {
+          result.set(id, metrics);
+        }
+      });
+      return result;
+    },
+  });
+
+  /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
+  readonly statsByCourse = computed(() => {
+    const accountingData = this.accounting.userAccounting.value();
+    const courses = accountingData?.courses ?? [];
+    const roadmapMap = this.studentXpResource.value();
+
+    const mapResult = new Map<string, StudentCourseStats>();
+    for (const course of courses) {
+      const xpMetrics = roadmapMap?.get(course.courseId);
+      mapResult.set(course.courseId, {
+        lives: course.lives,
+        maxLives: course.maxLives,
+        coins: course.coins,
+        xp: xpMetrics?.totalXp ?? null,
+        ...(xpMetrics
+          ? {
+              level: xpMetrics.level,
+              currentXp: xpMetrics.currentXp,
+              levelXp: xpMetrics.levelXp,
+            }
+          : {}),
+      });
+    }
+    return mapResult;
+  });
+}
