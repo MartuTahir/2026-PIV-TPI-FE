@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from '../../core/auth/auth.guard';
+import { authGuard, guestGuard, rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 import { organizationBrandResolver } from '../../core/organization/organization-context.guard';
 
 /**
@@ -23,7 +23,7 @@ export const AUTH_ROUTES: Routes = [
     children: [
       {
         path: 'login',
-        canActivate: [guestGuard],
+        canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
           import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
       },
@@ -31,7 +31,7 @@ export const AUTH_ROUTES: Routes = [
         // guestGuard only checks for a session. Being mid-login is enforced by the
         // page itself, which sends people back to /login without a pending challenge.
         path: 'verify-code',
-        canActivate: [guestGuard],
+        canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
           import('./pages/verify-2fa-page/verify-2fa-page.component').then(
             m => m.Verify2faPageComponent,
@@ -50,7 +50,7 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'resend-activation',
-    canActivate: [guestGuard],
+    canActivate: [rootAuthNamespaceGuard, guestGuard],
     loadComponent: () =>
       import('./pages/resend-activation-page/resend-activation-page.component').then(
         m => m.ResendActivationPageComponent,
@@ -58,7 +58,7 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'forgot-password',
-    canActivate: [guestGuard],
+    canActivate: [rootAuthNamespaceGuard, guestGuard],
     loadComponent: () =>
       import('./pages/forgot-password-page/forgot-password-page.component').then(
         m => m.ForgotPasswordPageComponent,
@@ -197,6 +197,14 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/forgot-password-page/forgot-password-page.component').then(
         m => m.ForgotPasswordPageComponent,
+      ),
+  },
+  {
+    path: 'resend-activation',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./pages/resend-activation-page/resend-activation-page.component').then(
+        m => m.ResendActivationPageComponent,
       ),
   },
   {

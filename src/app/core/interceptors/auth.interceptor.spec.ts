@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
@@ -19,10 +19,15 @@ describe('authInterceptor', () => {
   let routerSpy: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    parseUrl: ReturnType<typeof vi.fn>;
+    createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
-  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: {
+    patchClaims: ReturnType<typeof vi.fn>;
+    organizationSlug: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -31,6 +36,19 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      parseUrl: vi.fn((url: string) => {
+        const [urlWithoutFragment, fragment] = url.split('#');
+        const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
+        return {
+          root: { children: { primary: { segments: path?.split('/').filter(Boolean) ?? [] } } },
+          queryParams: Object.fromEntries(new URLSearchParams(query)),
+          fragment: fragment ?? null,
+        } as unknown as UrlTree;
+      }),
+      createUrlTree: vi.fn(
+        (commands: string[], extras: Record<string, unknown> | undefined) =>
+          ({ commands, extras }) as unknown as UrlTree,
+      ),
       url: '/some-page',
     };
     toastSpy = {
@@ -38,6 +56,7 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      organizationSlug: vi.fn(() => null),
     };
 
     TestBed.configureTestingModule({
@@ -57,6 +76,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
+    history.replaceState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -91,7 +111,7 @@ describe('authInterceptor', () => {
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
 
-    it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
+    it('clears local session and sends an unscoped request to platform login', () => {
       let errorResponse: unknown;
 
       httpClient.get('/api/users/profile/123').subscribe({
@@ -113,10 +133,39 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('keeps the incoming organization when router startup has not left root and claims are stale', () => {
+      history.replaceState({}, '', '/o/tup/dashboard?tab=grades#top');
+      routerSpy.url = '/';
+      tokenStoreSpy.organizationSlug = vi.fn(() => 'old');
+
+      httpClient.get('/api/users/me').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/me').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: {
+          tab: 'grades',
+          reason: 'not-authenticated',
+          returnUrl: '/o/tup/dashboard?tab=grades#top',
+        },
+        fragment: 'top',
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
     });
   });
 
@@ -506,9 +555,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
 

@@ -12,16 +12,26 @@ describe('authOrganizationInterceptor', () => {
   let http: HttpClient;
   let controller: HttpTestingController;
   let router: { url: string };
+  let contextSlug: string | null;
+  let tokenSlug: string | null;
 
   beforeEach(() => {
     router = { url: '/o/tup/login' };
+    contextSlug = 'tup';
+    tokenSlug = null;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authOrganizationInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
-        { provide: OrganizationContextService, useValue: { slug: () => 'tup' } },
-        { provide: TokenStoreService, useValue: { organizationSlug: () => null } },
+        {
+          provide: OrganizationContextService,
+          useValue: { slug: (): string | null => contextSlug },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: { organizationSlug: (): string | null => tokenSlug },
+        },
       ],
     });
     http = TestBed.inject(HttpClient);
@@ -30,6 +40,7 @@ describe('authOrganizationInterceptor', () => {
 
   afterEach(() => {
     controller.verify();
+    history.replaceState({}, '', '/');
     TestBed.resetTestingModule();
   });
 
@@ -51,5 +62,17 @@ describe('authOrganizationInterceptor', () => {
     const login = controller.expectOne('/api/users/public/auth/login');
     expect(login.request.body).toEqual({ email: 'platform@example.com', namespace: 'platform' });
     login.flush({});
+  });
+
+  it('prefers the initial organization URL over stale context and session claims', () => {
+    history.replaceState({}, '', '/o/tup/dashboard');
+    router.url = '/';
+    contextSlug = 'old';
+    tokenSlug = 'old';
+
+    http.post('/api/users/public/auth/refresh', { organizationSlug: 'old' }).subscribe();
+    const refresh = controller.expectOne('/api/users/public/auth/refresh');
+    expect(refresh.request.body).toEqual({ organizationSlug: 'tup' });
+    refresh.flush({});
   });
 });

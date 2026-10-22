@@ -27,7 +27,10 @@ export const authOrganizationInterceptor: HttpInterceptorFn = (request, next) =>
   const tokenStore = inject(TokenStoreService);
   const body = request.body as Record<string, unknown>;
   const isPlatform = isPlatformNamespace(router);
-  const slug = context.slug() ?? tokenStore.organizationSlug();
+  const slug =
+    organizationSlugFromUrl(currentUrl(router.url)) ??
+    context.slug() ??
+    tokenStore.organizationSlug();
 
   if (isPlatform) {
     return next(request.clone({ body: { ...body, namespace: 'platform' } }));
@@ -35,3 +38,29 @@ export const authOrganizationInterceptor: HttpInterceptorFn = (request, next) =>
   if (!slug) return next(request);
   return next(request.clone({ body: { ...body, organizationSlug: slug } }));
 };
+
+function currentUrl(routerUrl: string): string {
+  if (routerUrl && routerUrl !== '/') return routerUrl;
+  if (typeof location === 'undefined') return routerUrl || '/';
+  return `${location.pathname}${location.search}${location.hash}`;
+}
+
+function organizationSlugFromUrl(url: string): string | null {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  const pathMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
+  if (pathMatch?.[1]) return decodeSlug(pathMatch[1]);
+
+  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
+  const returnUrl = new URLSearchParams(query).get('returnUrl');
+  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
+  const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
+  return returnMatch?.[1] ? decodeSlug(returnMatch[1]) : null;
+}
+
+function decodeSlug(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}

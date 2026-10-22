@@ -199,10 +199,10 @@ describe('PlatformAccountsPageComponent', () => {
     fixture.detectChanges();
 
     expect(suspend).not.toHaveBeenCalled();
-    const confirm = Array.from(root().querySelectorAll('generic-modal generic-button')).find(
-      button => button.textContent?.includes('Suspender cuenta'),
-    );
-    confirm?.dispatchEvent(new Event('click', { bubbles: true }));
+    const confirm = Array.from(
+      root().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(button => button.textContent?.includes('Suspender cuenta'));
+    confirm?.click();
     fixture.detectChanges();
 
     expect(suspend).toHaveBeenCalledWith('account-1');

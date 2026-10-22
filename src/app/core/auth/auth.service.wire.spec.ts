@@ -40,15 +40,20 @@ describe('AuthService (users-service wire contract)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    history.replaceState({}, '', '/');
+  });
 
-  it('sends the login credentials and reads challenge_id as camelCase', () => {
+  it('uses the platform contract from root login before router navigation', () => {
+    history.replaceState({}, '', '/login');
+    router.url = '/';
     let challengeId: string | undefined;
     service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe(value => {
       if (isLoginChallenge(value)) challengeId = value.challengeId;
     });
 
-    const req = http.expectOne('/api/users/public/auth/login');
+    const req = http.expectOne(API.platformLogin);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar', password: 'secret' });
     req.flush({ challenge_id: 'ch-1', message: 'Enter the code', remember_device_allowed: true });
@@ -90,6 +95,51 @@ describe('AuthService (users-service wire contract)', () => {
       code: '123456',
       remember_device: true,
     });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('sends organization verification to the organization named by the route', () => {
+    router.url = '/o/tup/verify-code';
+    service.verify2fa({ challengeId: 'organization-challenge', code: '123456' }).subscribe({
+      error: () => undefined,
+    });
+
+    const req = http.expectOne(API.verify2fa);
+    expect(req.request.body).toEqual({
+      challenge_id: 'organization-challenge',
+      code: '123456',
+      organization_slug: 'tup',
+    });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('sends startup refresh to the organization in the initial URL before router startup', () => {
+    history.replaceState({}, '', '/o/tup/dashboard?source=welcome');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.refresh);
+    expect(req.request.body).toEqual({ organization_slug: 'tup' });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('uses the platform refresh for the root login before router startup', () => {
+    history.replaceState({}, '', '/login');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformRefresh);
+    expect(req.request.body).toEqual({});
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('keeps platform refresh when the return URL points to an organization', () => {
+    history.replaceState({}, '', '/platform/login?returnUrl=%2Fo%2Ftup%2Fdashboard');
+    router.url = '/';
+    service.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformRefresh);
+    expect(req.request.body).toEqual({});
     req.flush({}, { status: 500, statusText: 'Server Error' });
   });
 

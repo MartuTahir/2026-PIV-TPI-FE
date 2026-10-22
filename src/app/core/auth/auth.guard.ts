@@ -13,10 +13,35 @@ export const authGuard: CanActivateFn = (route, state) => {
     .find((value): value is string => value !== null);
   const sessionSlug =
     typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
-  if (!slug && !sessionSlug && !router.url.startsWith('/platform')) {
-    return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
-  }
   return organizationLoginTree(router, state.url, slug ?? sessionSlug ?? null);
+};
+
+/** Routes root auth entry points into the matching organization or platform namespace. */
+export const rootAuthNamespaceGuard: CanActivateFn = (_route, state) => {
+  const router = inject(Router);
+  const parsed = router.parseUrl(state.url);
+  const segments = parsed.root.children['primary']?.segments.map(segment => segment.path) ?? [];
+  if (segments[0] === 'o' || segments[0] === 'platform') return true;
+
+  const returnUrl: unknown = parsed.queryParams['returnUrl'];
+  const returnPath = typeof returnUrl === 'string' ? (returnUrl.split(/[?#]/, 1)[0] ?? '') : '';
+  const match = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
+  let organizationSlug: string | null = match?.[1] ?? null;
+  if (organizationSlug) {
+    try {
+      organizationSlug = decodeURIComponent(organizationSlug);
+    } catch {
+      organizationSlug = null;
+    }
+  }
+
+  return router.createUrlTree(
+    organizationSlug ? ['/o', organizationSlug, ...segments] : ['/platform', ...segments],
+    {
+      queryParams: parsed.queryParams,
+      fragment: parsed.fragment ?? undefined,
+    },
+  );
 };
 
 export const guestGuard: CanActivateFn = (route, state) => {

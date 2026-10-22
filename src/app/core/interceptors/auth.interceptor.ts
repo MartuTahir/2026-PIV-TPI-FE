@@ -6,7 +6,7 @@ import {
   HttpRequest,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
 
 import { isPlatformNamespace, gateReturnUrl } from '../auth/auth-navigation.util';
@@ -112,21 +112,31 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Optional: without the i18n layer the agreed messages stay in Spanish.
   const i18n = inject(I18nPort, { optional: true });
 
-  const activeOrganizationSlug = (): string | null => {
-    const sessionSlug =
-      typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
-    return sessionSlug ?? organizationSlugFromPath(router.url);
+  const currentUrl = (): string => {
+    const routerUrl = router.url;
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
   };
 
-  const gateTree = (segment: string) => {
-    const parsed = router.parseUrl(router.url);
+  const activeOrganizationSlug = (): string | null => {
+    const routeSlug = organizationSlugFromPath(currentUrl());
+    if (routeSlug) return routeSlug;
+    const sessionSlug =
+      typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
+    return sessionSlug;
+  };
+
+  const gateTree = (segment: string): UrlTree => {
+    const url = currentUrl();
+    const parsed = router.parseUrl(url);
     const slug = activeOrganizationSlug();
     const base = isPlatformNamespace(router)
       ? ['/platform', segment]
       : slug
         ? ['/o', slug, segment]
         : [segment];
-    const returnUrl = gateReturnUrl(router.url);
+    const returnUrl = gateReturnUrl(url);
     return router.createUrlTree(base, {
       queryParams: { ...parsed.queryParams, ...(returnUrl ? { returnUrl } : {}) },
       fragment: parsed.fragment ?? undefined,
@@ -148,12 +158,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       case 'session-closed':
       case 'session-superseded':
       case 'not-authenticated': {
+        const url = currentUrl();
         const organizationSlug = activeOrganizationSlug();
-        const platformNamespace = isPlatformNamespace(router);
-        const loginTree =
-          organizationSlug || platformNamespace
-            ? organizationLoginTree(router, router.url, organizationSlug, slug)
-            : null;
+        const loginTree = organizationLoginTree(router, url, organizationSlug, slug);
         // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
         // timer lives in AuthService and would keep firing POST /refresh
         // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
@@ -163,13 +170,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // skip clearing and broadcast so we don't kick other tabs to /login.
         if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
           authService.clearLocalSession();
-          if (!isLoginPath(router.url)) {
-            if (!organizationSlug && !platformNamespace) {
-              void router.navigate(['/login'], { queryParams: { reason: slug } });
-            } else {
-              if (loginTree) void router.navigateByUrl(loginTree);
-            }
-          }
+          if (!isLoginPath(url)) void router.navigateByUrl(loginTree);
         }
         return throwError(() => apiError);
       }
@@ -260,9 +261,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 function organizationSlugFromPath(url: string): string | null {
   const path = url.split(/[?#]/, 1)[0] ?? '';
   const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  if (!match?.[1]) return null;
+  if (match?.[1]) return decodeSlug(match[1]);
+
+  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
+  const returnUrl = new URLSearchParams(query).get('returnUrl');
+  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
+  const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
+  return returnMatch?.[1] ? decodeSlug(returnMatch[1]) : null;
+}
+
+function decodeSlug(value: string): string | null {
   try {
-    return decodeURIComponent(match[1]);
+    return decodeURIComponent(value);
   } catch {
     return null;
   }

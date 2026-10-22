@@ -2,9 +2,27 @@ import { Router } from '@angular/router';
 
 import { safeReturnUrl } from '../utils/safe-return-url';
 
+const ROOT_PLATFORM_PATHS: ReadonlySet<string> = new Set([
+  '/login',
+  '/verify-code',
+  '/forgot-password',
+  '/resend-activation',
+  '/account-pending',
+  '/change-password',
+  '/accept-terms',
+]);
+
 /** Returns the active auth namespace, including the browser path before router startup. */
 export function isPlatformNamespace(router: Pick<Router, 'url'> | null): boolean {
-  return currentPath(router).startsWith('/platform');
+  const url = currentUrl(router);
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  if (path.startsWith('/platform')) return true;
+
+  if (!ROOT_PLATFORM_PATHS.has(path)) return false;
+
+  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
+  const returnUrl = new URLSearchParams(query).get('returnUrl');
+  return !organizationSlugFromUrl(returnUrl ?? '');
 }
 
 /** Builds an auth URL inside the active organization or platform route tree. */
@@ -55,13 +73,31 @@ export function safeAuthReturnUrl(
 
 function authScopeBase(router: Pick<Router, 'url'>): string {
   const path = currentPath(router);
-  if (path.startsWith('/platform')) return '/platform';
+  if (isPlatformNamespace(router)) return '/platform';
   const organization = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-  return organization?.[0]?.replace(/\/$/, '') ?? '';
+  if (organization?.[1]) return `/o/${organization[1]}`;
+  const returnUrlOrganization = organizationSlugFromUrl(currentUrl(router));
+  return returnUrlOrganization ? `/o/${returnUrlOrganization}` : '';
 }
 
 function currentPath(router: Pick<Router, 'url'> | null): string {
-  const routedPath = router?.url?.split(/[?#]/, 1)[0] ?? '';
-  if (routedPath && routedPath !== '/') return routedPath;
-  return typeof location === 'undefined' ? routedPath : location.pathname;
+  return currentUrl(router).split(/[?#]/, 1)[0] ?? '';
+}
+
+function currentUrl(router: Pick<Router, 'url'> | null): string {
+  const routedUrl = router?.url ?? '';
+  if (routedUrl && routedUrl !== '/') return routedUrl;
+  if (typeof location === 'undefined') return routedUrl;
+  return `${location.pathname}${location.search}${location.hash}`;
+}
+
+function organizationSlugFromUrl(url: string): string | null {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
+  if (match?.[1]) return match[1];
+
+  const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
+  const returnUrl = new URLSearchParams(query).get('returnUrl');
+  const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
+  return /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath)?.[1] ?? null;
 }

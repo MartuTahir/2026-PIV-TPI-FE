@@ -309,7 +309,43 @@ export class AuthService {
     return this.http.post<void>(API.passwordChange, body);
   }
 
-  /** Adds organization context to commands made by a slug-scoped auth screen. */
+  /** Refreshes a platform session through its dedicated Users contract. */
+  private sessionNamespace(): 'platform' | undefined {
+    // The entry URL carries the active organization before stale session claims are replaced.
+    if (this.organizationSlugFromPath()) return undefined;
+    if (isPlatformNamespace(this.router)) return 'platform';
+    if (this.tokenStore.userId()) {
+      return this.tokenStore.organizationId() === null ? 'platform' : undefined;
+    }
+    return undefined;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    const routerPath = this.router?.url?.split(/[?#]/, 1)[0] ?? '';
+    const url =
+      routerPath && routerPath !== '/'
+        ? (this.router?.url ?? routerPath)
+        : typeof location === 'undefined'
+          ? ''
+          : `${location.pathname}${location.search}${location.hash}`;
+    const path = url.split(/[?#]/, 1)[0] ?? '';
+    const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
+    if (match?.[1]) return this.decodeOrganizationSlug(match[1]);
+    if (path.startsWith('/platform')) return null;
+
+    const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
+    const returnUrl = new URLSearchParams(query).get('returnUrl');
+    const returnPath = returnUrl?.split(/[?#]/, 1)[0] ?? '';
+    const returnMatch = /^\/o\/([^/]+)(?:\/|$)/.exec(returnPath);
+    return returnMatch?.[1] ? this.decodeOrganizationSlug(returnMatch[1]) : null;
+  }
+
+  private refreshBody(): { organizationSlug?: string } {
+    const organizationSlug =
+      this.organizationSlugFromPath() ?? this.tokenStore.organizationSlug() ?? undefined;
+    return organizationSlug ? { organizationSlug } : {};
+  }
+
   private withOrganizationSlug<T extends { organizationSlug?: string }>(body: T): T {
     const organizationSlug = this.organizationSlugFromPath() ?? this.tokenStore.organizationSlug();
     return organizationSlug && !isPlatformNamespace(this.router)
@@ -317,34 +353,9 @@ export class AuthService {
       : body;
   }
 
-  private refreshBody(): { organizationSlug?: string } {
-    if (this.tokenStore.userId()) {
-      const organizationSlug = this.tokenStore.organizationSlug();
-      return organizationSlug ? { organizationSlug } : {};
-    }
-    return this.withOrganizationSlug({});
-  }
-
-  /** Refreshes a platform session through its dedicated Users contract. */
-  private sessionNamespace(): 'platform' | undefined {
-    if (this.tokenStore.userId()) {
-      return this.tokenStore.organizationId() === null ? 'platform' : undefined;
-    }
-    return isPlatformNamespace(this.router) ? 'platform' : undefined;
-  }
-
-  private organizationSlugFromPath(): string | null {
-    const routerPath = this.router?.url?.split(/[?#]/, 1)[0] ?? '';
-    const path =
-      routerPath && routerPath !== '/'
-        ? routerPath
-        : typeof location === 'undefined'
-          ? ''
-          : location.pathname;
-    const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
-    if (!match?.[1]) return null;
+  private decodeOrganizationSlug(value: string): string | null {
     try {
-      return decodeURIComponent(match[1]);
+      return decodeURIComponent(value);
     } catch {
       return null;
     }

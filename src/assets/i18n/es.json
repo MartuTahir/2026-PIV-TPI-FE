@@ -2483,6 +2483,7 @@
     "login": {
       "title": "Entrá a TPI 2026",
       "subtitle": "Seguí con tu mail institucional.",
+      "platformOrganizationHelp": "¿Sos de una organización? Entrá desde la dirección de tu organización, por ejemplo /o/tup.",
       "email": "Mail institucional",
       "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
       "password": "Contraseña",
@@ -2568,6 +2569,7 @@
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
+      "accountCreated": "Tu cuenta se creó. Iniciá sesión para continuar.",
       "errors": {
         "title": "No se pudo validar la invitación",
         "invalid": "El enlace de invitación no es válido o venció.",
@@ -2578,7 +2580,8 @@
         "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
-        "validation": "Revisá los datos ingresados."
+        "validation": "Revisá los datos ingresados.",
+        "unavailable": "No pudimos continuar con la invitación. Probá de nuevo."
       },
       "otp": {
         "title": "Verificá tu correo",

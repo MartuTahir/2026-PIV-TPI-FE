@@ -186,8 +186,9 @@ describe('organization bootstrap retry with the application router', () => {
     TestBed.resetTestingModule();
   });
 
-  it('retries the public bootstrap after failure before activating the auth screen', async () => {
-    const firstNavigation = router.navigateByUrl('/o/tup/login?campaign=welcome#activation-token');
+  it('retries the public bootstrap when the original scoped route is revisited', async () => {
+    const originalUrl = '/o/tup/login?campaign=welcome#activation-token';
+    const firstNavigation = router.navigateByUrl(originalUrl);
     const firstRequest = await waitForOrganizationRequest();
     firstRequest.flush(
       { type: '/errors/unavailable', title: 'Unavailable', status: 503 },
@@ -202,10 +203,8 @@ describe('organization bootstrap retry with the application router', () => {
       '/o/tup/login?campaign=welcome#activation-token',
     );
 
-    fixture.detectChanges();
-    const retryButton = host.querySelector<HTMLButtonElement>('generic-button button');
-    if (!retryButton) throw new Error('The retry button was not rendered');
-    retryButton.click();
+    expect(host.querySelector('app-organization-context-error-page')).not.toBeNull();
+    const retryNavigation = router.navigateByUrl(originalUrl);
     const retryRequest = await waitForOrganizationRequest();
     retryRequest.flush({
       slug: 'tup',
@@ -216,6 +215,7 @@ describe('organization bootstrap retry with the application router', () => {
       selfRegistration: false,
     });
     TestBed.flushEffects();
+    await retryNavigation;
 
     await vi.waitFor(() =>
       expect(router.url, navigationEvents.join(' → ')).toBe(

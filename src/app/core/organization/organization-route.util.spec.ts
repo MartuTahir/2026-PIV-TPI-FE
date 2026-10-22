@@ -55,16 +55,45 @@ describe('organizationLoginTree', () => {
     expect(parsed.fragment).toBe('section');
   });
 
-  it('falls back to the existing root login when the active organization is unknown', () => {
+  it('keeps the organization from the entry URL when no session slug is available', () => {
     const router = TestBed.inject(Router);
     const tree = organizationLoginTree(router, '/o/missing/reset?token=x#secret', null);
     const parsed = router.parseUrl(router.serializeUrl(tree));
 
     expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'o',
+      'missing',
       'login',
     ]);
     expect(parsed.queryParams['token']).toBe('x');
-    expect(parsed.queryParams['returnUrl']).toBeUndefined();
+    expect(parsed.queryParams['returnUrl']).toBe('/o/missing/reset?token=x#secret');
     expect(parsed.fragment).toBe('secret');
+  });
+
+  it('routes an unscoped entry to platform login with its return destination', () => {
+    const router = TestBed.inject(Router);
+    const tree = organizationLoginTree(router, '/dashboard?tab=users#list', null);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'platform',
+      'login',
+    ]);
+    expect(parsed.queryParams['returnUrl']).toBe('/dashboard?tab=users#list');
+    expect(parsed.queryParams['tab']).toBe('users');
+    expect(parsed.fragment).toBe('list');
+  });
+
+  it('uses the organization in a root login returnUrl', () => {
+    const router = TestBed.inject(Router);
+    const tree = organizationLoginTree(router, '/login?returnUrl=%2Fo%2Ftup%2Fdashboard', null);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'o',
+      'tup',
+      'login',
+    ]);
+    expect(parsed.queryParams['returnUrl']).toBe('/o/tup/dashboard');
   });
 });

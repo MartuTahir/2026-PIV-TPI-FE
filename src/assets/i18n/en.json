@@ -2483,6 +2483,7 @@
     "login": {
       "title": "Sign in to TPI 2026",
       "subtitle": "Continue with your institutional email.",
+      "platformOrganizationHelp": "If you belong to an organization, sign in from its address, for example /o/tup.",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
@@ -2568,6 +2569,7 @@
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
+      "accountCreated": "Your account was created. Sign in to continue.",
       "errors": {
         "title": "We couldn't validate the invitation",
         "invalid": "The invitation link is invalid or expired.",
@@ -2578,7 +2580,8 @@
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
-        "validation": "Check the details you entered."
+        "validation": "Check the details you entered.",
+        "unavailable": "We couldn't continue with the invitation. Try again."
       },
       "otp": {
         "title": "Verify your email",
