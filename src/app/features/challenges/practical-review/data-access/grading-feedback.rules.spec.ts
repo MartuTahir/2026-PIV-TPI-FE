@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  GradingFeedbackComment,
+  GradingFeedbackContent,
+  GradingFeedbackDraft,
+} from './code-review.models';
+import {
+  commentPosition,
+  criterionLabel,
+  editHasChanges,
+  editOf,
+  gradeText,
+  gradingFeedbackOf,
+  hasFeedbackContent,
+  hasUnpublishedDraft,
+  sameContent,
+  workingCopyOf,
+} from './grading-feedback.rules';
+
+const comment = (overrides: Partial<GradingFeedbackComment> = {}): GradingFeedbackComment => ({
+  commentId: 'g1',
+  criterionId: 'code_quality',
+  path: 'src/Calculator.java',
+  startLine: 10,
+  endLine: 12,
+  body: 'Extraé la constante.',
+  ...overrides,
+});
+
+const content = (overrides: Partial<GradingFeedbackContent> = {}): GradingFeedbackContent => ({
+  summary: 'Buen trabajo.',
+  criteria: [{ criterionId: 'code_quality', feedback: 'Mejorar nombres.' }],
+  comments: [comment()],
+  ...overrides,
+});
+
+const draft = (overrides: Partial<GradingFeedbackDraft> = {}): GradingFeedbackDraft => ({
+  feedbackId: 'f1',
+  baseRevision: 1,
+  content: content(),
+  ...overrides,
+});
+
+describe('grading feedback rules', () => {
+  it('reads the automatic feedback tolerantly when the backend does not send it', () => {
+    expect(gradingFeedbackOf(null)).toEqual({ published: null, draft: null });
+    expect(gradingFeedbackOf({ published: [], draft: null })).toEqual({
+      published: null,
+      draft: null,
+    });
+    expect(
+      gradingFeedbackOf({
+        published: [],
+        draft: null,
+        gradingFeedback: { published: null, draft: draft() },
+      }).draft?.feedbackId,
+    ).toBe('f1');
+  });
+
+  it('knows when there is something to show', () => {
+    expect(hasFeedbackContent(null)).toBe(false);
+    expect(hasFeedbackContent(content({ summary: '  ', criteria: [], comments: [] }))).toBe(false);
+    expect(hasFeedbackContent(content({ summary: null }))).toBe(true);
+  });
+
+  it('falls back to the criterion id while the rubric is unknown', () => {
+    expect(criterionLabel('code_quality', [])).toBe('code_quality');
+    expect(
+      criterionLabel('code_quality', [{ criterionId: 'code_quality', label: 'Code quality' }]),
+    ).toBe('Code quality');
+  });
+
+  it('formats the grade with at most two decimals, or nothing', () => {
+    expect(gradeText({ content: content(), grade: 85.5 }, 'en-US')).toBe('85.5');
+    expect(gradeText({ content: content(), grade: '100.00' }, 'en-US')).toBe('100');
+    expect(gradeText({ content: content(), grade: null }, 'en-US')).toBeNull();
+    expect(gradeText(null)).toBeNull();
+  });
+
+  it('names the position of a comment', () => {
+    expect(commentPosition(comment())).toBe('src/Calculator.java:10-12');
+    expect(commentPosition(comment({ endLine: 10 }))).toBe('src/Calculator.java:10');
+  });
+
+  it('detects a draft that differs from the publication', () => {
+    expect(hasUnpublishedDraft({ published: null, draft: null })).toBe(false);
+    expect(hasUnpublishedDraft({ published: content({}) as never, draft: null })).toBe(false);
+    expect(
+      hasUnpublishedDraft({
+        published: { content: content() },
+        draft: draft({ content: content() }),
+      }),
+    ).toBe(false);
+    expect(
+      hasUnpublishedDraft({
+        published: { content: content() },
+        draft: draft({ content: content({ summary: 'Otro resumen.' }) }),
+      }),
+    ).toBe(true);
+  });
+
+  it('compares the collections, not only the summary', () => {
+    expect(sameContent(content(), content())).toBe(true);
+    expect(sameContent(content(), content({ criteria: [] }))).toBe(false);
+    expect(sameContent(content(), content({ comments: [comment({ body: 'Otro' })] }))).toBe(false);
+    expect(sameContent(content(), content({ comments: [comment({ endLine: 13 })] }))).toBe(false);
+  });
+
+  it('builds the working copy from a draft or a publication', () => {
+    expect(workingCopyOf(null)).toEqual({ summary: '', criteria: [], comments: [] });
+    const working = workingCopyOf(draft());
+    expect(working.summary).toBe('Buen trabajo.');
+    expect(working.comments[0]?.commentId).toBe('g1');
+  });
+
+  it('sends only the texts that changed', () => {
+    const stored = draft();
+    const working = workingCopyOf(stored);
+    const edit = editOf(
+      {
+        ...working,
+        summary: 'Otro resumen.',
+        criteria: [{ criterionId: 'code_quality', feedback: 'Mejorar nombres y métodos.' }],
+        comments: [{ ...working.comments[0], body: 'Otro comentario.' }],
+      },
+      stored,
+      ['g2'],
+    );
+
+    expect(edit).toEqual({
+      summary: 'Otro resumen.',
+      criterionFeedback: { code_quality: 'Mejorar nombres y métodos.' },
+      commentBodies: { g1: 'Otro comentario.' },
+      removedComments: ['g2'],
+    });
+  });
+
+  it('sends nothing when the working copy has not changed', () => {
+    const stored = draft();
+    const edit = editOf(workingCopyOf(stored), stored, []);
+    expect(editHasChanges(edit)).toBe(false);
+    expect(edit).toEqual({});
+  });
+
+  it('clears the summary with null rather than an empty string', () => {
+    const edit = editOf({ summary: '', criteria: [], comments: [] }, draft(), []);
+    expect(edit.summary).toBeNull();
+    expect(editHasChanges(edit)).toBe(true);
+  });
+});
