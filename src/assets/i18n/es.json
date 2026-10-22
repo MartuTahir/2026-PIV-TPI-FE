@@ -14425,6 +14425,8 @@
     "create": "Crear desafío y volcar {{ count }} preguntas al cuestionario"
   },
   "avatarPanel": {
+    "saveFailedTitle": "No pudimos guardar tu avatar",
+    "saveFailedDetail": "Sigue guardado solo en este navegador. Revisá tu conexión y volvé a hacer un cambio para reintentar.",
     "class": {
       "Knight": "Caballero",
       "Barbarian": "Bárbaro",
