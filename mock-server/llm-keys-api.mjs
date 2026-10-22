@@ -605,7 +605,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, moderationChain());
     }),
   );
-  for (const fn of ['MODERATOR', 'GENERATOR', 'EMBEDDING']) {
+  for (const fn of ['MODERATOR', 'PRACTICAL_GRADER', 'GENERATOR', 'EMBEDDING']) {
     app.get(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(single(fn)));
     app.put(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(putSingle(fn)));
   }
@@ -664,7 +664,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
   );
 
   // Course assignments.
-  const FUNCTIONS = ['TUTOR', 'MODERATOR', 'EVALUATOR', 'EMBEDDING'];
+  const FUNCTIONS = ['TUTOR', 'MODERATOR', 'EVALUATOR', 'PRACTICAL_GRADER', 'EMBEDDING'];
   const courseView = (courseId, fn) => {
     const own = courseState(courseId)[fn];
     const inherited =

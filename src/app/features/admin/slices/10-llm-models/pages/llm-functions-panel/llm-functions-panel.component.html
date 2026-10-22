@@ -36,6 +36,19 @@
   } @else {
     <div class="grid">
       @for (fn of functions(); track fn.key) {
+        <!-- the chat moderator goes right before the practical grader, side by side -->
+        @if (fn.key === 'PRACTICAL_GRADER' && !isCourse()) {
+          <app-chat-moderation-card
+            [loading]="chatModerationChain.isLoading()"
+            [choices]="choices()"
+            [fullProviders]="fullProviders()"
+            [saved]="chatModerationSaved()"
+            [busy]="chatModerationBusy()"
+            [tests]="tests()"
+            (saveRequested)="saveChatModeration($event)"
+            (testRequested)="test($event)"
+          />
+        }
         <app-llm-function-card
           [spec]="fn"
           [scopeKind]="scope().kind"
@@ -52,18 +65,6 @@
           (resetRequested)="reset(fn.key)"
           (dropCandidate)="dropCandidate($event)"
           (goToCalibration)="goToCalibration.emit()"
-        />
-      }
-      @if (!isCourse()) {
-        <app-chat-moderation-card
-          [loading]="chatModerationChain.isLoading()"
-          [choices]="choices()"
-          [fullProviders]="fullProviders()"
-          [saved]="chatModerationSaved()"
-          [busy]="chatModerationBusy()"
-          [tests]="tests()"
-          (saveRequested)="saveChatModeration($event)"
-          (testRequested)="test($event)"
         />
       }
     </div>

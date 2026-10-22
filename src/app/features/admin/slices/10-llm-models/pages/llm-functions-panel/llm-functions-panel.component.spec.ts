@@ -55,6 +55,7 @@ describe('LlmFunctionsPanelComponent', () => {
         backups: [{ modelDeploymentId: 'd3', priority: 1 }],
       }),
       moderator: fakeResource({ modelDeploymentId: 'd2' }),
+      practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
       embedding: fakeResource(undefined),
       chatModerationChain: fakeResource(undefined),
@@ -129,7 +130,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -147,6 +148,40 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(toast.success).toHaveBeenCalledWith('Generador actualizado', expect.any(String));
   });
 
+  it('thePracticalGraderHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().PRACTICAL_GRADER.principal).toBe('p1|llama-3.3-70b-versatile');
+    expect(host.textContent).toContain('Corrector prácticos');
+
+    panel.save('PRACTICAL_GRADER', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('PRACTICAL_GRADER', 'd2', expect.any(String));
+    expect(resources['practical_grader'].reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Corrector prácticos actualizado',
+      expect.any(String),
+    );
+  });
+
+  it('theChatModeratorSitsRightBeforeThePracticalGrader_soTheyShareARow', () => {
+    const host = render();
+
+    const moderator = host.querySelector('app-chat-moderation-card');
+    const next = moderator?.nextElementSibling;
+
+    expect(next?.tagName.toLowerCase()).toBe('app-llm-function-card');
+    expect(next?.textContent).toContain('Corrector prácticos');
+    expect(panel.functions().map(fn => fn.key)).toEqual([
+      'TUTOR',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+      'PRACTICAL_GRADER',
+      'EMBEDDING',
+    ]);
+  });
+
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
     const host = render();
     resources['generator'].error.set(problem(409));
@@ -154,7 +189,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -195,14 +230,14 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 

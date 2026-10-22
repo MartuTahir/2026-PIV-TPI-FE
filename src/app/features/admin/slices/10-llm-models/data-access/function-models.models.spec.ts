@@ -26,13 +26,16 @@ describe('function models', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
     expect(FUNCTIONS.find(fn => fn.key === 'GENERATOR')?.kind).toBe('chat');
+    expect(FUNCTIONS.find(fn => fn.key === 'PRACTICAL_GRADER')?.kind).toBe('chat');
     expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
       'MODERATOR',
       'EVALUATOR',
+      'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
   });

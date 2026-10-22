@@ -58,6 +58,7 @@ describe('CourseAiFunctionsSummaryComponent', () => {
       'Plataforma · Modelo de la plataforma',
       'Elegido para este curso · anthropic · claude-haiku-5-5 (Espera la calibración del curso)',
       'Plataforma · Modelo de la plataforma',
+      'Plataforma · Modelo de la plataforma',
     ]);
   });
 

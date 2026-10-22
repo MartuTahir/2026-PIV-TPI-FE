@@ -7825,6 +7825,10 @@
           "name": "Evaluator",
           "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
         },
+        "PRACTICAL_GRADER": {
+          "name": "Practical grader",
+          "description": "Grades the students' practical challenges. It has its own model, apart from the tutor evaluator, and does not go through this service's calibration."
+        },
         "GENERATOR": {
           "name": "Generator",
           "description": "Drafts theory and practice assessments from the course material. It is set for the whole platform only."

@@ -99,10 +99,12 @@ export class LlmFunctionsPanelComponent {
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
+    this.practicalGrader,
     this.generator,
     this.embedding,
   ];
@@ -206,6 +208,8 @@ export class LlmFunctionsPanelComponent {
       }
       case 'MODERATOR':
         return this.singleDraft(this.moderator);
+      case 'PRACTICAL_GRADER':
+        return this.singleDraft(this.practicalGrader);
       case 'GENERATOR':
         return this.singleDraft(this.generator);
       case 'EMBEDDING':
@@ -531,6 +535,9 @@ export class LlmFunctionsPanelComponent {
         return;
       case 'MODERATOR':
         this.moderator.reload();
+        return;
+      case 'PRACTICAL_GRADER':
+        this.practicalGrader.reload();
         return;
       case 'GENERATOR':
         this.generator.reload();

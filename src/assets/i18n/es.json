@@ -7825,6 +7825,10 @@
           "name": "Evaluador",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
+        "PRACTICAL_GRADER": {
+          "name": "Corrector prácticos",
+          "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
+        },
         "GENERATOR": {
           "name": "Generador",
           "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."

@@ -4,7 +4,8 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-provider.models';
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
-export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
+export type LlmFunction =
+  'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'EMBEDDING';
 
 /**
  * What llm-service can recommend a model for: the card functions and the chat moderation, which is
@@ -26,6 +27,7 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
   { key: 'GENERATOR', kind: 'chat', platformOnly: true },
+  { key: 'PRACTICAL_GRADER', kind: 'chat' },
   { key: 'EMBEDDING', kind: 'embedding' },
 ];
 
