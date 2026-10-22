@@ -80,21 +80,11 @@
                   <generic-coin-counter [count]="studentA()!.coins!" size="md" />
                 }
                 @if (studentA()!.lives !== null && studentA()!.maxLives !== null) {
-                  <div
-                    class="hearts-row"
-                    [attr.aria-label]="
-                      studentA()!.lives + ' ' + ('admin.teacherPanel.detail.livesSuffix' | t)
-                    "
-                  >
-                    @for (heart of studentA()!.livesHearts; track $index) {
-                      <generic-icon
-                        [name]="heart.filled ? 'heart' : 'heart-empty'"
-                        [size]="16"
-                        class="heart-icon"
-                        [class.empty]="!heart.filled"
-                      />
-                    }
-                  </div>
+                  <app-teacher-panel-lives-hearts
+                    [current]="studentA()!.lives!"
+                    [max]="studentA()!.maxLives!"
+                    size="md"
+                  />
                 }
               </div>
               @if (
@@ -206,21 +196,11 @@
                   <generic-coin-counter [count]="studentB()!.coins!" size="md" />
                 }
                 @if (studentB()!.lives !== null && studentB()!.maxLives !== null) {
-                  <div
-                    class="hearts-row"
-                    [attr.aria-label]="
-                      studentB()!.lives + ' ' + ('admin.teacherPanel.detail.livesSuffix' | t)
-                    "
-                  >
-                    @for (heart of studentB()!.livesHearts; track $index) {
-                      <generic-icon
-                        [name]="heart.filled ? 'heart' : 'heart-empty'"
-                        [size]="16"
-                        class="heart-icon"
-                        [class.empty]="!heart.filled"
-                      />
-                    }
-                  </div>
+                  <app-teacher-panel-lives-hearts
+                    [current]="studentB()!.lives!"
+                    [max]="studentB()!.maxLives!"
+                    size="md"
+                  />
                 }
               </div>
               @if (

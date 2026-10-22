@@ -8067,6 +8067,15 @@
       "failedPlural": "{{ count }} fallidos",
       "livesExhaustedSingle": "1 vez",
       "livesExhaustedPlural": "{{ count }} veces",
+      "lives": {
+        "ratio": "{{ current }} de {{ max }} vidas",
+        "ratioOver": "{{ current }} vidas, {{ extra }} más que el máximo de {{ max }}",
+        "extra": "+{{ count }}",
+        "value": "{{ current }}/{{ max }} vidas",
+        "valueOver": "{{ current }} vidas (máximo {{ max }})",
+        "sourceGlobal": "Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.",
+        "sourceFactoryDefault": "Las vidas siguen el valor predeterminado del sistema: ni este curso ni la plataforma tienen una configuración propia."
+      },
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
@@ -8122,7 +8131,6 @@
         "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
         "noRiskFactors": "Sin motivos registrados.",
         "gamificationSection": "Gamificación",
-        "livesSuffix": "vidas",
         "actionsHistorySection": "Resumen de actividad",
         "noActions": "Sin acciones recientes registradas.",
         "challengesTrackingSection": "Seguimiento de desafíos",

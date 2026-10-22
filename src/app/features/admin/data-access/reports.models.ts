@@ -140,8 +140,24 @@ export interface StudentActivitySummary {
   lives?: number | null;
   /** Maximum lives pool (e.g. 5). */
   maxLives?: number | null;
+  /**
+   * Lives the student has right now, as the bank (T08) last reported them. Null when T08 sent no
+   * balance for the student; absent from backends that predate the field. It may exceed the
+   * maximum of the cohort: a student keeps their lives when PAR-12 is lowered. It may be 0.
+   */
+  currentLives?: number | null;
   /** Total coins balance. */
   coins?: number | null;
+}
+
+/** Where the lives configuration of a cohort comes from: its own PAR-12, the global one, or the factory default. */
+export type LivesConfigSource = 'COHORT' | 'GLOBAL' | 'FACTORY_DEFAULT';
+
+/** PAR-12 in force for a cohort (initial and maximum lives), with where it was resolved from. */
+export interface LivesConfig {
+  initialLives: number;
+  maxLives: number;
+  source: LivesConfigSource;
 }
 
 /** Teacher panel of one course; it never contains data from other courses. */
@@ -151,6 +167,8 @@ export interface TeacherPanelResponse {
   riskDistribution: Partial<Record<RiskLevel, number>>;
   courseApprovalRate: number | null;
   freshness: DataFreshness;
+  /** Effective PAR-12 of the cohort; absent from backends that predate the field. */
+  livesConfig?: LivesConfig | null;
 }
 
 /** CSAT KPIs of a course, built from aggregated counts only. */

@@ -153,6 +153,7 @@ describe('TeacherPanelPageComponent', () => {
             'admin.teacherPanel.page',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
+            'admin.teacherPanel.lives',
             'common',
           ),
         ),
@@ -2694,13 +2695,7 @@ describe('TeacherPanelPageComponent', () => {
       levelXp: 500,
       lives: 5,
       maxLives: 5,
-      livesHearts: [
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-      ],
+      livesSource: 'COHORT',
       coins: 125,
       actions: [],
       ...overrides,
@@ -2917,6 +2912,113 @@ describe('TeacherPanelPageComponent', () => {
         );
       // 3 students * 5 hearts = 15 hearts
       expect(heartIcons.length).toBe(15);
+    });
+
+    describe('lives as hearts (HU24)', () => {
+      /** Heart icons drawn in the table, as "heart" / "heart-empty". */
+      const tableHearts = (): string[] =>
+        fixture.debugElement
+          .queryAll(By.css('generic-table app-teacher-panel-lives-hearts generic-icon'))
+          .map(icon => (icon.componentInstance as GenericIcon).name());
+
+      const livesTexts = (): string[] =>
+        Array.from(
+          element().querySelectorAll('generic-table app-teacher-panel-lives-hearts .tpi-sr-only'),
+        ).map(node => node.textContent?.trim() ?? '');
+
+      it('hearts_whenCohortMaxIs5AndStudentHas3_drawsThreeFullAndTwoEmpty', async () => {
+        // GIVEN: the cohort has PAR-12 with 5 maximum lives and the student has 3
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart', 'heart-empty', 'heart-empty']);
+        expect(livesTexts()).toEqual(['3 de 5 vidas']);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_whenStudentKeptMoreLivesThanTheMax_drawsTheMaxFullAndCountsTheRest', async () => {
+        // GIVEN: PAR-12 was lowered to 3 and the student kept their 5 lives
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 5 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart']);
+        expect(element().querySelector('generic-table .extra')?.textContent?.trim()).toBe('+2');
+        expect(livesTexts()).toEqual(['5 vidas, 2 más que el máximo de 3']);
+      });
+
+      it('hearts_withoutABalanceFromT08_drawsNone', async () => {
+        // GIVEN: the cohort config arrived, but T08 has no balance for the student
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: null, livesExhausted: 2 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN: no hearts are made up, and no note explains a maximum nobody sees
+        expect(tableHearts()).toEqual([]);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_fromABackendWithoutTheLivesConfig_drawsNone', async () => {
+        // GIVEN: an older backend, without lives_config (current_lives alone says nothing)
+        openCourse();
+        await answer(panel({ students: [student({ studentId: 'green-01', currentLives: 3 })] }));
+
+        // THEN
+        expect(tableHearts()).toEqual([]);
+      });
+
+      it('livesNote_whenTheCourseUsesTheGlobalSetting_saysSoOnce', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [
+              student({ studentId: 'green-01', currentLives: 3 }),
+              student({ studentId: 'red-0001', riskLevel: 'RED', currentLives: 0 }),
+            ],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN
+        const notes = element().querySelectorAll('.lives-note');
+        expect(notes.length).toBe(1);
+        expect(notes[0].textContent?.trim()).toBe(
+          'Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.',
+        );
+        expect(livesTexts()).toContain('0 de 3 vidas');
+      });
+
+      it('livesNote_whenOnlyTheFactoryDefaultApplies_saysSo', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'FACTORY_DEFAULT' },
+          }),
+        );
+
+        // THEN
+        expect(element().querySelector('.lives-note')?.textContent).toContain(
+          'valor predeterminado del sistema',
+        );
+      });
     });
 
     it('onInlineSendNotice_whenRequestFails_preservesSameIdempotencyKeyOnRetry', async () => {

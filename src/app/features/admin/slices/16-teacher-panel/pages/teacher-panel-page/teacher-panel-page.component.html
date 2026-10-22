@@ -143,6 +143,11 @@
         <p class="search-note">{{ 'admin.teacherPanel.page.searchTooShort' | t }}</p>
       }
 
+      @if (livesSourceNote(); as note) {
+        <!-- Once per course: every heart of the table follows the same maximum. -->
+        <p class="lives-note">{{ note | t }}</p>
+      }
+
       @if (rows().length === 0) {
         @if (searching()) {
           <generic-empty-state
@@ -207,19 +212,11 @@
                   <generic-level-badge [level]="student.level!" size="sm" />
                 }
                 @if (student.lives !== null && student.maxLives !== null) {
-                  <div
-                    class="table-lives"
-                    [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
-                  >
-                    @for (heart of student.livesHearts; track $index) {
-                      <generic-icon
-                        [name]="heart.filled ? 'heart' : 'heart-empty'"
-                        [size]="14"
-                        class="table-heart"
-                        [class.empty]="!heart.filled"
-                      />
-                    }
-                  </div>
+                  <app-teacher-panel-lives-hearts
+                    [current]="student.lives"
+                    [max]="student.maxLives"
+                    size="sm"
+                  />
                 }
                 @if (student.coins !== null) {
                   <generic-coin-counter [count]="student.coins!" size="sm" />

@@ -5,7 +5,11 @@ import { GenericTableRow } from '@2026-p4-fe/ui';
 
 import { FakeI18nPort } from '../../../../../core/i18n/i18n-testing';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
-import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
+import {
+  LivesConfig,
+  RiskLevel,
+  StudentActivitySummary,
+} from '../../../data-access/reports.models';
 
 import { StudentIdentity } from './teacher-panel.models';
 import {
@@ -24,6 +28,10 @@ import {
   countedText,
   describePanelFailure,
   isAccessDenied,
+  LivesHeartsView,
+  livesHeartsView,
+  livesSourceNoteKey,
+  MAX_DRAWN_HEARTS,
   pageWindow,
   riskFilterItems,
   riskWords,
@@ -372,7 +380,7 @@ describe('toStudentRows', () => {
     expect(row.maxLives).toBeNull();
     expect(row.lives).toBeNull();
     expect(row.coins).toBeNull();
-    expect(row.livesHearts).toEqual([]);
+    expect(row.livesSource).toBeNull();
   });
 
   it('toStudentRows_gamification_doesNotDeriveOrDefault_whenLevelOrMaxLivesOmitted', () => {
@@ -385,7 +393,6 @@ describe('toStudentRows', () => {
     expect(row.levelXp).toBeNull();
     expect(row.lives).toBe(3);
     expect(row.maxLives).toBeNull();
-    expect(row.livesHearts).toEqual([]);
   });
 
   it('toStudentRows_gamification_preservesExplicitGamificationStats_whenProvided', () => {
@@ -411,9 +418,195 @@ describe('toStudentRows', () => {
     expect(row.maxLives).toBe(6);
     expect(row.lives).toBe(5);
     expect(row.coins).toBe(250);
-    expect(row.livesHearts.length).toBe(6);
-    expect(row.livesHearts.filter(h => h.filled).length).toBe(5);
-    expect(row.livesHearts[5].filled).toBe(false);
+    // The older per-student maximum is not the cohort config: it carries no source.
+    expect(row.livesSource).toBeNull();
+  });
+
+  describe('lives of HU24 (current_lives of T08, lives_config of the cohort)', () => {
+    const config = (overrides: Partial<LivesConfig> = {}): LivesConfig => ({
+      initialLives: 3,
+      maxLives: 5,
+      source: 'COHORT',
+      ...overrides,
+    });
+
+    it('toStudentRows_withBalanceAndCohortConfig_takesBoth', () => {
+      // WHEN
+      const [row] = toStudentRows(
+        [student({ currentLives: 3 })],
+        identities(),
+        undefined,
+        config(),
+      );
+
+      // THEN
+      expect(row.lives).toBe(3);
+      expect(row.maxLives).toBe(5);
+      expect(row.livesSource).toBe('COHORT');
+    });
+
+    it('toStudentRows_balanceAboveTheMax_isNeverCut', () => {
+      // WHEN: PAR-12 was lowered to 3 and the student kept 7 lives
+      const [row] = toStudentRows(
+        [student({ currentLives: 7 })],
+        identities(),
+        undefined,
+        config({ maxLives: 3 }),
+      );
+
+      // THEN
+      expect(row.lives).toBe(7);
+      expect(row.maxLives).toBe(3);
+    });
+
+    it('toStudentRows_zeroLives_isABalanceNotAMissingOne', () => {
+      // WHEN
+      const [row] = toStudentRows(
+        [student({ currentLives: 0 })],
+        identities(),
+        undefined,
+        config(),
+      );
+
+      // THEN
+      expect(row.lives).toBe(0);
+    });
+
+    it('toStudentRows_nullOrAbsentBalance_leavesLivesNull', () => {
+      // WHEN
+      const rows = toStudentRows(
+        [student({ currentLives: null }), student({ studentId: 'stu-2' })],
+        identities(),
+        undefined,
+        config(),
+      );
+
+      // THEN: the panel keeps showing the times the lives ran out, with no hearts made up
+      expect(rows.map(row => row.lives)).toEqual([null, null]);
+      expect(rows.map(row => row.maxLives)).toEqual([5, 5]);
+      expect(rows[0].livesExhaustedText).toBe('2 veces');
+    });
+
+    it('toStudentRows_withoutTheCohortConfig_leavesMaxNullAndNoSource', () => {
+      // WHEN: an older backend, without lives_config
+      const [row] = toStudentRows([student({ currentLives: 3 })], identities());
+
+      // THEN
+      expect(row.lives).toBe(3);
+      expect(row.maxLives).toBeNull();
+      expect(row.livesSource).toBeNull();
+    });
+
+    it('toStudentRows_keepsTheSourceOfTheCohortConfig', () => {
+      // WHEN
+      const sources = (['COHORT', 'GLOBAL', 'FACTORY_DEFAULT'] as const).map(
+        source =>
+          toStudentRows(
+            [student({ currentLives: 1 })],
+            identities(),
+            undefined,
+            config({ source }),
+          )[0].livesSource,
+      );
+
+      // THEN
+      expect(sources).toEqual(['COHORT', 'GLOBAL', 'FACTORY_DEFAULT']);
+    });
+
+    it('toStudentRows_valuesThePanelCannotDraw_areIgnored', () => {
+      // WHEN: a negative balance and a zero maximum
+      const [row] = toStudentRows(
+        [student({ currentLives: -1 })],
+        identities(),
+        undefined,
+        config({ maxLives: 0 }),
+      );
+
+      // THEN
+      expect(row.lives).toBeNull();
+      expect(row.maxLives).toBeNull();
+      expect(row.livesSource).toBeNull();
+    });
+
+    it('toStudentRows_newFieldsWinOverTheOlderPerStudentOnes', () => {
+      // WHEN
+      const [row] = toStudentRows(
+        [student({ currentLives: 2, lives: 4, maxLives: 6 })],
+        identities(),
+        undefined,
+        config({ maxLives: 3 }),
+      );
+
+      // THEN
+      expect(row.lives).toBe(2);
+      expect(row.maxLives).toBe(3);
+    });
+  });
+
+  describe('livesHeartsView', () => {
+    const filled = (view: LivesHeartsView): number => view.hearts.filter(h => h.filled).length;
+
+    it('livesHeartsView_belowTheMax_fillsTheBalanceAndEmptiesTheRest', () => {
+      // WHEN
+      const view = livesHeartsView(3, 5);
+
+      // THEN
+      expect(view.hearts.length).toBe(5);
+      expect(filled(view)).toBe(3);
+      expect(view.extra).toBe(0);
+      expect(view.compact).toBe(false);
+    });
+
+    it('livesHeartsView_atTheMax_fillsEveryHeart', () => {
+      // WHEN
+      const view = livesHeartsView(5, 5);
+
+      // THEN
+      expect(filled(view)).toBe(5);
+      expect(view.extra).toBe(0);
+    });
+
+    it('livesHeartsView_noLivesLeft_drawsEveryHeartEmpty', () => {
+      // WHEN
+      const view = livesHeartsView(0, 5);
+
+      // THEN
+      expect(view.hearts.length).toBe(5);
+      expect(filled(view)).toBe(0);
+    });
+
+    it('livesHeartsView_aboveTheMax_drawsTheMaxFullAndCountsTheRest', () => {
+      // WHEN
+      const view = livesHeartsView(7, 5);
+
+      // THEN
+      expect(view.hearts.length).toBe(5);
+      expect(filled(view)).toBe(5);
+      expect(view.current).toBe(7);
+      expect(view.extra).toBe(2);
+    });
+
+    it('livesHeartsView_aMaxTooLargeToDraw_isCompact', () => {
+      // WHEN
+      const view = livesHeartsView(4, MAX_DRAWN_HEARTS + 1);
+
+      // THEN
+      expect(view.compact).toBe(true);
+      expect(view.hearts).toEqual([]);
+      expect(view.max).toBe(MAX_DRAWN_HEARTS + 1);
+    });
+  });
+
+  describe('livesSourceNoteKey', () => {
+    it('livesSourceNoteKey_onlyForAMaxThatIsNotTheCohortOwn', () => {
+      expect(livesSourceNoteKey('GLOBAL')).toBe('admin.teacherPanel.lives.sourceGlobal');
+      expect(livesSourceNoteKey('FACTORY_DEFAULT')).toBe(
+        'admin.teacherPanel.lives.sourceFactoryDefault',
+      );
+      expect(livesSourceNoteKey('COHORT')).toBeNull();
+      expect(livesSourceNoteKey(null)).toBeNull();
+      expect(livesSourceNoteKey(undefined)).toBeNull();
+    });
   });
 
   it('buildHeartLives_returnsCorrectFilledArray_clampedWithinBounds', () => {
