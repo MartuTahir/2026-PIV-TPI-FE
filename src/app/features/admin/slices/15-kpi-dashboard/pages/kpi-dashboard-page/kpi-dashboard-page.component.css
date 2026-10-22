@@ -26,7 +26,6 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
-  min-width: 0;
 }
 
 .page-subtitle {
@@ -57,11 +56,6 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
-}
-
-/* The title of the period takes the whole first line; the two dates go below it. */
-.toolbar-title {
-  flex: 1 1 100%;
 }
 
 .toolbar-field {

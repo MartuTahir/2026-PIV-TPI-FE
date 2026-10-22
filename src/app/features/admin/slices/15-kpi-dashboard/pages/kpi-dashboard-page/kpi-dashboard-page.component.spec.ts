@@ -155,33 +155,82 @@ describe('KpiDashboardPageComponent', () => {
   describe('help', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+    const labels = (): (string | null)[] =>
+      triggers().map(button => button.getAttribute('aria-label'));
 
-    it('explains the page, the CSV period and the distribution, one help per heading', () => {
-      // GIVEN / WHEN
-      const labels = triggers().map(button => button.getAttribute('aria-label'));
-
+    it('explains the page and the distribution, one help per heading', () => {
+      // GIVEN / WHEN the KPIs are shown
       // THEN
-      expect(labels).toEqual([
+      expect(triggers().length).toBe(2);
+      expect(labels()).toEqual([
         'Ayuda: KPIs de satisfacción',
-        'Ayuda: Período del CSV',
         'Ayuda: Distribución por estrellas',
       ]);
     });
 
     it('keeps each help beside its heading, out of headings and labels', () => {
-      // GIVEN / WHEN / THEN
-      for (const button of triggers()) {
+      // GIVEN
+      const buttons = triggers();
+
+      // WHEN / THEN there are buttons to check, and none sits inside a heading or a label
+      expect(buttons.length).toBe(2);
+      for (const button of buttons) {
         expect(button.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
       }
     });
 
-    it('titles the CSV period with a level 2 heading, like the distribution', () => {
-      // GIVEN
-      const heading = host().querySelector('.toolbar-title [role="heading"]');
+    it('leaves the date fields without a heading or a help, as the backend applies no period', () => {
+      // GIVEN the toolbar of the dates
+      const toolbar = host().querySelector('.export-toolbar');
 
       // WHEN / THEN
-      expect(heading?.textContent).toContain('Período del CSV');
-      expect(heading?.getAttribute('aria-level')).toBe('2');
+      expect(toolbar).not.toBeNull();
+      expect(toolbar?.querySelector('[role="heading"]')).toBeNull();
+      expect(toolbar?.querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('leaves only the help of the page when the distribution is hidden', () => {
+      // GIVEN the consolidated KPIs are hidden by anonymity
+      kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
+    it('keeps the help of the page above the tabs when Cursos is open', () => {
+      // GIVEN
+      const cursos = Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        tab => tab.textContent?.trim() === 'Cursos',
+      );
+
+      // WHEN
+      cursos?.click();
+      fixture.detectChanges();
+
+      // THEN the distribution is gone and the help of the page is not inside the tab panel
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+      expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+    });
+
+    it('opens the help of the page and reads its first step', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('KPIs de satisfacción');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas',
+      );
     });
   });
 
@@ -529,6 +578,16 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).toContain('Satisfaction (4-5)');
         expect(text).toContain('Of the answers given');
         expect(text).toContain('Abstentions');
+      });
+
+      it('names the help buttons in English', () => {
+        // GIVEN / WHEN the KPIs are shown in English
+        const names = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+        ).map(button => button.getAttribute('aria-label'));
+
+        // THEN
+        expect(names).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
       });
 
       it('translates the title, the notice and the period of the page', () => {

@@ -16,10 +16,6 @@
 
   @if (courseIds().length > 0) {
     <div class="export-toolbar">
-      <div class="title-row toolbar-title">
-        <generic-title [level]="2">{{ 'admin.kpiDashboard.period.title' | t }}</generic-title>
-        <app-help-hint [topic]="help.csvPeriod" />
-      </div>
       <div class="toolbar-field">
         <generic-input
           type="date"

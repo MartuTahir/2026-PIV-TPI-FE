@@ -32,7 +32,7 @@ describe('KPI_DASHBOARD_HELP_TOPICS', () => {
     const topicKeys = Object.keys(KPI_DASHBOARD_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['csvPeriod', 'satisfactionKpis', 'starDistribution']);
+    expect(topicKeys).toEqual(['satisfactionKpis', 'starDistribution']);
   });
 
   for (const topic of topics) {
