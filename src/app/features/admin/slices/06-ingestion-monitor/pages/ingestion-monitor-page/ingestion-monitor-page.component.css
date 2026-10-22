@@ -17,11 +17,12 @@
   gap: var(--space-4);
 }
 
-.page-description,
-.view-description {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .view-head {
