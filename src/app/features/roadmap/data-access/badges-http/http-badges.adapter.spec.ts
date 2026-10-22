@@ -251,6 +251,56 @@ describe('HttpBadgesAdapter', () => {
     });
   });
 
+  describe('remove (HU-20, T-30.2)', () => {
+    it('sends a DELETE to the badge route and completes with no body (204)', () => {
+      let completed = false;
+
+      adapter.remove(COURSE_ID, 'badge-9').subscribe({
+        next: () => (completed = true),
+      });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`);
+      expect(req.request.method).toBe('DELETE');
+
+      req.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(completed).toBe(true);
+    });
+
+    it('propagates a typed BadgesApiError when the professor is not the owner (403)', () => {
+      let error: unknown;
+
+      adapter.remove(COURSE_ID, 'badge-9').subscribe({ error: (err: unknown) => (error = err) });
+
+      httpTesting
+        .expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`)
+        .flush(
+          { detail: 'course.not-owner', title: 'Forbidden' },
+          { status: 403, statusText: 'Forbidden' },
+        );
+
+      expect(error).toBeInstanceOf(BadgesApiError);
+      expect((error as BadgesApiError).status).toBe(403);
+      expect((error as BadgesApiError).code).toBe('course.not-owner');
+    });
+
+    it('propagates a typed BadgesApiError when the badge was already removed (404)', () => {
+      let error: unknown;
+
+      adapter.remove(COURSE_ID, 'badge-9').subscribe({ error: (err: unknown) => (error = err) });
+
+      httpTesting
+        .expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`)
+        .flush(
+          { detail: 'badge.not-found', title: 'Not Found' },
+          { status: 404, statusText: 'Not Found' },
+        );
+
+      expect(error).toBeInstanceOf(BadgesApiError);
+      expect((error as BadgesApiError).status).toBe(404);
+    });
+  });
+
   describe('error handling', () => {
     it('propagates typed BadgesApiError on 409 conflict (duplicate name)', () => {
       let apiError: BadgesApiError | undefined;

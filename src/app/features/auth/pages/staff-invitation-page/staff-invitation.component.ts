@@ -14,6 +14,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
@@ -46,6 +47,7 @@ function passwordsMatch(group: {
     GenericInput,
     GenericPageLoading,
     TPipe,
+    PasswordStrength,
     TermsAcceptanceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

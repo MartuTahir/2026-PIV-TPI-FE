@@ -1,4 +1,4 @@
-<generic-card [emphasis]="errorCount() > 0 ? 'danger' : 'none'">
+<generic-card emphasis="none">
   <article class="test-card" [attr.aria-labelledby]="titleId()">
     <div class="test-card-header">
       <button
@@ -73,6 +73,11 @@
             {{ 'autoGrading.cards.errors.typeUnavailable' | t }}
           </p>
         }
+        @if (cardServerErrors().length > 0) {
+          <div data-testid="card-server-errors">
+            <app-validation-errors [errors]="cardServerErrors()" [showField]="true" />
+          </div>
+        }
 
         <div class="test-card-fields">
           <generic-input
@@ -81,7 +86,8 @@
             [error]="nameError()"
             [required]="true"
             autocomplete="off"
-            (valueChange)="patch.emit({ name: $event })"
+            (valueChange)="onNameChange($event)"
+            (focusout)="markTouched('name')"
           />
           <generic-input
             [label]="'autoGrading.cards.fields.id' | t"
@@ -91,7 +97,8 @@
             [required]="true"
             [maxlength]="64"
             autocomplete="off"
-            (valueChange)="patch.emit({ id: $event })"
+            (valueChange)="onIdChange($event)"
+            (focusout)="markTouched('id')"
           />
           <generic-input
             type="number"
@@ -103,6 +110,7 @@
             [min]="1"
             [step]="1"
             (valueChange)="onPointsChange($event)"
+            (focusout)="markTouched('points')"
           />
           <generic-select
             [label]="'autoGrading.cards.fields.scoring' | t"
@@ -111,6 +119,7 @@
             [error]="scoringError()"
             [required]="true"
             (valueChange)="onScoringChange($event)"
+            (focusout)="markTouched('scoring')"
           />
         </div>
 
@@ -120,6 +129,9 @@
           [selectsMethods]="selectsMethods()"
           [className]="card().className"
           [methods]="card().methods"
+          [classServerError]="classServerError()"
+          [methodsServerError]="methodsServerError()"
+          [allTouched]="allTouched()"
           (classNameChange)="patch.emit({ className: $event })"
           (methodsChange)="patch.emit({ methods: $event })"
         />

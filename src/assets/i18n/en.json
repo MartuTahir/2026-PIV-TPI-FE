@@ -89,7 +89,9 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
-      "community-read-only": "This community is archived and is in read-only mode."
+      "community-read-only": "This community is archived and is in read-only mode.",
+      "not-found": "We could not find what you were looking for.",
+      "bad-request": "We could not process the request. Check the data and try again."
     }
   },
   "core": {
@@ -2315,7 +2317,11 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "Something went wrong while saving the badge. Try again in a few seconds.",
-        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds.",
+        "deleteTitle": "The badge could not be removed",
+        "deleteGeneric": "Something went wrong while removing the badge. Try again in a few seconds.",
+        "notFound": "The badge is no longer in the catalog: the list was reloaded.",
+        "notFoundTitle": "The badge is no longer in the catalog"
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
@@ -2325,6 +2331,11 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
+      "delete": "Remove",
+      "deleteAria": "Remove the badge {{ name }}",
+      "deleteDialogTitle": "Remove this badge?",
+      "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
+      "deleteConfirm": "Remove",
       "description": "Description",
       "save": "save changes",
       "saving": "saving…",
@@ -2446,6 +2457,23 @@
     }
   },
   "auth": {
+    "passwordStrength": {
+      "label": "Password strength",
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "fair": "Fair",
+      "strong": "Strong",
+      "veryStrong": "Very strong",
+      "predictable": {
+        "sequence": "This password is easy to guess: it contains a sequence (like 123456 or abcdef).",
+        "repeat": "This password is easy to guess: it repeats the same character.",
+        "keyboard": "This password is easy to guess: it follows keyboard order (like qwerty).",
+        "common": "This password is easy to guess: it is built from very common words.",
+        "personal": "This password is easy to guess: it uses your own details, like your name or email.",
+        "block": "This password is easy to guess: it repeats the same chunk.",
+        "keepAnyway": "You can still use it, but we recommend picking another one."
+      }
+    },
     "help": {
       "rememberDevice": {
         "title": "Remember this device",
@@ -4252,7 +4280,6 @@
         "pausedMany": "paused or expired",
         "noOffers": "You have not published any offers yet",
         "summaryUnavailable": "Summary not available",
-        "progressAria": "Course progress",
         "build": "Build storefront",
         "manage": "Manage storefront",
         "view": "View storefront",
@@ -6050,11 +6077,63 @@
     },
     "reportBuilder": {
       "rowsNoun": "rows",
-      "resultsCaption": "Report results"
+      "resultsCaption": "Report results",
+      "page": {
+        "titleBuilder": "Dynamic reports",
+        "titleExport": "Export reports",
+        "loadingMetrics": "Loading the metrics catalog…",
+        "metricsError": "The metrics catalog could not be loaded.",
+        "noMetricsTitle": "No metrics available",
+        "noMetricsBody": "The backend did not report any metric to build reports with.",
+        "templateSaved": "Template saved",
+        "saveErrorPrefix": "The template could not be saved:",
+        "runErrorPrefix": "The report could not be generated:",
+        "running": "Generating the report…"
+      },
+      "results": {
+        "label": "Report result",
+        "emptyTitle": "No results",
+        "emptyBody": "There is no data for the chosen period and filters."
+      },
+      "form": {
+        "label": "Report definition",
+        "template": "Saved template",
+        "templatePromptNone": "No saved templates",
+        "templatePrompt": "Pick one to load it",
+        "templatesError": "Your templates could not be loaded.",
+        "course": "Course",
+        "from": "From",
+        "to": "To",
+        "metricsLegend": "Metrics (report columns)",
+        "unavailableMetrics": "Not available yet",
+        "groupByLegend": "Group by",
+        "riskLegend": "Filter by risk level",
+        "riskHint": "With no selection, every level is included.",
+        "errorsTitle": "Review the report definition",
+        "summary": "Summary:",
+        "saveAsTemplate": "Save as template",
+        "run": "Generate report",
+        "running": "Generating…",
+        "saveTemplateTitle": "Save as template",
+        "saveTemplateSubtitle": "Saves the current definition so you can generate it again in one click",
+        "templateName": "Template name",
+        "templateNamePlaceholder": "E.g.: Weekly course pass rate",
+        "favorite": "Mark as favorite",
+        "saveTemplate": "Save template"
+      }
     },
     "parameterEditor": {
       "removeAria": "Delete {{ name }}",
-      "newOption": "the new option"
+      "newOption": "the new option",
+      "frequencyLabel": "Update frequency",
+      "levelCurveHint": "The curve must have exactly {{ count }} levels.",
+      "newOptionNameLabel": "Name of the new option",
+      "newOptionNamePlaceholder": "Name, e.g. Very easy",
+      "optionValue": "Value of {{ name }}",
+      "addOption": "Add option",
+      "newNumericValueLabel": "New numeric value",
+      "newNumericValuePlaceholder": "Enter the new numeric value",
+      "newTextValueLabel": "New text value"
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
@@ -6872,7 +6951,26 @@
         "export": "Export",
         "edit": {
           "title": "Edit parameter",
-          "close": "Close editing"
+          "close": "Close editing",
+          "requestErrorTitle": "The parameter could not be changed",
+          "notRetroactiveTitle": "This change is not retroactive",
+          "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
+          "currentValue": "Current value in force (v{{ version }})",
+          "newValue": "New value to apply",
+          "reasonLabel": "Reason for the change",
+          "reasonPlaceholder": "Explain why this parameter is being changed",
+          "lowXp": {
+            "title": "Less XP than other difficulties",
+            "confirm": "Confirm and save",
+            "cancel": "Review the value",
+            "question": "A new difficulty usually grants more XP than the existing ones. Do you confirm the value is correct?"
+          },
+          "discard": {
+            "title": "You have unsaved changes",
+            "confirm": "Leave without saving",
+            "cancel": "Keep editing"
+          },
+          "submit": "Save change"
         },
         "history": {
           "title": "History of {{ key }}",
@@ -7210,6 +7308,11 @@
           "entity": "Entity / Topic",
           "allEntities": "All topics"
         }
+      },
+      "notifications": {
+        "region": "Administrative notifications",
+        "dismiss": "Dismiss",
+        "dismissNamed": "Dismiss {{ title }}"
       }
     },
     "llm": {
@@ -7773,6 +7876,41 @@
         "cancel": "Cancel",
         "confirmSend": "Confirm and send",
         "sending": "Sending..."
+      },
+      "page": {
+        "title": "Teacher panel",
+        "context": "The students of the course with their risk level, to know who to support first.",
+        "freshnessUnknown": "Freshness not reported",
+        "pickCourseTitle": "Pick a course",
+        "pickCourseBody": "Pick a course from the list to see the panel of its students.",
+        "refreshFailedTitle": "The panel could not be updated",
+        "refreshFailedBody": "The latest data is shown.",
+        "namesWarningTitle": "Students without a name",
+        "namesWarningBody": "The user directory could not be read, so students are shown by their identifier.",
+        "noStudentsTitle": "No students with data",
+        "noStudentsBody": "There are no students with recorded activity in this course yet.",
+        "orderNote": "Sorted by urgency: highest risk first and, within each level, whoever has been inactive the longest.",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "First or last name",
+        "filterRisk": "Risk",
+        "filterTrend": "Trend",
+        "searchTooShort": "Type at least 2 letters to search.",
+        "noMatchTitle": "No student matches the search",
+        "noMatchPending": "The names of the students are still loading.",
+        "noMatchHint": "Try another name or adjust the filters.",
+        "noFilterMatchTitle": "No student with those filters",
+        "noFilterMatchBody": "Pick other options or go back to seeing all students.",
+        "compare": "Compare students"
+      },
+      "courseForm": {
+        "course": "Course"
+      },
+      "summary": {
+        "label": "Course summary",
+        "students": "Students",
+        "approvalRate": "Pass rate",
+        "worsened": "Got worse",
+        "improved": "Improved"
       }
     },
     "rubricTemplates": {
@@ -10012,8 +10150,8 @@
       "title": "Course settings",
       "tabsAria": "Cohort settings sections",
       "tabs": {
-        "configuration": "Configuration",
-        "parameters": "Parameters"
+        "settings": "Settings",
+        "parameters": "Course parameters"
       },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
@@ -10100,27 +10238,39 @@
       "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
-        "unsaved": "You have unsaved changes",
+        "none": "No changes",
+        "countOne": "You have 1 unsaved change",
+        "countMany": "You have {{ count }} unsaved changes",
         "saved": "Changes saved"
       },
       "sections": {
         "general": {
           "title": "General information",
-          "tags": "{{ count }} tags"
+          "tags": "{{ count }} tags",
+          "visibleFor": "Visible to: {{ audience }}",
+          "audience": {
+            "PRIVATE": "professors",
+            "PUBLIC": "professors and students"
+          }
         },
         "appearance": {
           "title": "Appearance",
-          "custom": "Custom"
+          "custom": "Custom",
+          "color": "Color: {{ value }}",
+          "colorNone": "Color: not customized"
         },
         "schedule": {
-          "title": "Course dates and schedule"
+          "title": "Course dates and schedule",
+          "modality": "Modality: {{ value }}",
+          "dates": "Dates: {{ value }}",
+          "time": "Schedule: {{ value }}"
         },
         "enrollment": {
           "title": "Enrollment and invitations",
-          "open": "Open",
-          "closed": "Closed",
-          "opensOn": "Opens on {{ date }}",
-          "maxSummary": "Capacity {{ max }}",
+          "open": "Enrollment: open",
+          "closed": "Enrollment: closed",
+          "opensOn": "Enrollment: opens on {{ date }}",
+          "maxSummary": "Capacity: {{ max }}",
           "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
         },
         "integrations": {
@@ -10130,17 +10280,29 @@
           "many": "{{ count }} connected services"
         },
         "ai": {
-          "title": "Artificial intelligence"
+          "title": "Artificial intelligence",
+          "on": "AI: enabled",
+          "off": "AI: disabled"
         },
         "advanced": {
           "title": "Advanced settings",
-          "summary": "Enrollment alert after {{ days }} days",
+          "summary": "Enrollment alert: after {{ days }} days",
           "alertDaysHint": "Days without finishing the enrollment before you are alerted. Between {{ min }} and {{ max }}; if you leave it, it is {{ default }}."
         },
         "danger": {
           "title": "Danger zone",
           "summary": "Archive or remove the course"
+        },
+        "state": {
+          "modified": "Modified",
+          "invalid": "Has errors"
         }
+      },
+      "leave": {
+        "title": "Unsaved changes",
+        "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
       }
     },
     "settingsForm": {
@@ -16623,7 +16785,6 @@
     "emptyDescription": "No profiles found.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
-    "image": "Base image",
     "configure": "Configure",
     "drawerSubtitle": "Choose the execution profile and its limits.",
     "done": "Done",
@@ -16638,11 +16799,6 @@
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
         "step2": "It sets the image, the time and memory limits and the test types you can add."
-      },
-      "image": {
-        "title": "Base image",
-        "step1": "It is the image of the environment where the code runs.",
-        "step2": "It is set by the profile you chose, so it cannot be changed here."
       }
     },
     "timeout": "Time limit",
@@ -16650,22 +16806,110 @@
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
     "validation": {
-      "profileRequired": "A profile must be selected"
+      "profileRequired": "A profile must be selected",
+      "badRequest": "The request is not valid",
+      "forbidden": "You do not have permission to validate the grading",
+      "unavailable": "Could not validate; try again",
+      "generalTitle": "General configuration errors",
+      "executionTitle": "Execution and limits errors",
+      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and validate again.",
+      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
     },
     "totals": {
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
-      "complete": "complete",
-      "missing": "{{ n }} missing",
-      "over": "{{ n }} over",
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
+      "complete": "Tests total 100 points.",
+      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
+      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
+      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
+      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
       "overlaps": "Overlaps: {{ value }}",
       "overlapsNotValidated": "not validated",
-      "overlapsNotValidatedTitle": "Overlaps not validated",
-      "overlapsNotValidatedDescription": "It has not been checked yet whether the same test is in more than one card. It is verified when the configuration is validated against the Sandbox.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "splitEvenly": "Split points evenly",
       "splitNoCards": "Add at least one test to split the points.",
-      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
+      "overlapsNone": "none",
+      "validate": "Validate",
+      "validating": "Validating…",
+      "validationValid": "The Sandbox validated the configuration: it has no errors.",
+      "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
+      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
+      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
+      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
+    },
+    "dryRun": {
+      "sectionTitle": "3. Try and publish",
+      "start": "Try with the model solution",
+      "starting": "Trying…",
+      "disabled": {
+        "noProfile": "Pick an execution profile to try.",
+        "yamlInvalid": "Fix the grading.yml file to try.",
+        "noCards": "Add at least one test to try.",
+        "cardErrors": "Fix the errors of the tests to try.",
+        "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
+        "noTarget": "The challenge has no model solution yet."
+      },
+      "status": {
+        "submitting": "Sending the run…",
+        "queued": "Queued",
+        "running": "Running",
+        "completed": "{{ earned }} of {{ max }} points",
+        "completedNoScore": "The run finished without a score",
+        "compilationFailed": "The model solution does not compile",
+        "timeout": "The model solution exceeded the maximum time",
+        "memoryLimit": "The model solution exceeded the maximum memory",
+        "internalError": "The run could not be executed because of a platform problem, not your configuration. Try again."
+      },
+      "stale": "This result is from an earlier configuration. Try again to refresh it.",
+      "timedOut": {
+        "title": "The run is still going",
+        "description": "It has not finished yet. You can keep waiting for the result.",
+        "resume": "Keep waiting"
+      },
+      "error": {
+        "validation": "The Sandbox did not accept the configuration",
+        "validationBody": {
+          "gradingConfig": "Check the grading.yml file and try again.",
+          "target": "Check the model solution of the challenge and try again.",
+          "generic": "Check the configuration and try again."
+        },
+        "permission": "You do not have permission to try the grading",
+        "rateLimited": "You have run too many tests in a row",
+        "rateLimitedBody": "Wait a moment and try again.",
+        "rateLimitedWait": "You can try again in {{ seconds }} s.",
+        "unavailable": "We could not send the run. Try again.",
+        "poll": "We could not check the status",
+        "pollBody": "The run may still be going. Retry to see the result.",
+        "pollRetry": "Retry"
+      },
+      "suitesTitle": "Result per test",
+      "suite": {
+        "points": "{{ earned }} of {{ max }} pts",
+        "tests": "{{ passed }} of {{ total }} tests",
+        "noTests": "No tests to show",
+        "status": {
+          "COMPLETED": "Completed",
+          "TIMEOUT": "Timed out",
+          "OOM": "Out of memory",
+          "ERROR": "Failed"
+        }
+      },
+      "test": {
+        "PASSED": "Passed",
+        "FAILED": "Failed",
+        "ERROR": "Errored",
+        "SKIPPED": "Skipped"
+      },
+      "publish": {
+        "action": "Publish correction",
+        "publishing": "Publishing…",
+        "published": "Correction published",
+        "blocked": "To publish, the dry-run against the model solution must score 100/100 with the current configuration.",
+        "successTitle": "The correction was published",
+        "failedTitle": "The correction could not be published",
+        "failedBody": "Your changes are still a draft. Try again in a moment."
+      }
     },
     "testTree": {
       "classLabel": "Test class",
@@ -16695,6 +16939,8 @@
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
       "addNeedsProfile": "Choose an execution profile to add tests.",
       "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "unsupportedTitle": "This grading.yml has tests the form cannot edit",
+      "unsupportedDescription": "Edit it in the tests/grading.yml file; the form will not overwrite it.",
       "header": "Test {{ i }} of {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
       "pointsUnset": "no score",
@@ -16736,6 +16982,25 @@
         "scoringInvalid": "Choose a valid scoring mode.",
         "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
       }
+    },
+    "saveDisabled": {
+      "yamlInvalid": "The YAML file is not valid.",
+      "needsProfile": "Choose an execution profile.",
+      "cardErrors": "There are errors in the configured tests.",
+      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "sandboxValidating": "Validating configuration against Sandbox…"
+    },
+    "yamlPanel": {
+      "open": "View YAML and changes",
+      "title": "YAML and changes",
+      "subtitle": "See the YAML that would be saved and what changes against the saved version.",
+      "compiledTitle": "YAML of this version",
+      "diffTitle": "Changes against the saved version",
+      "diffLoading": "Loading the change viewer...",
+      "noChanges": "There are no changes against the saved version.",
+      "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
+      "neverPublishedTitle": "There is no saved version yet",
+      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
     }
   },
   "studentAttempts": {
@@ -16866,6 +17131,97 @@
     }
   },
   "community": {
+    "moderators": {
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "table": {
+        "caption": "Cohort moderators history",
+        "student": "Student",
+        "assignedBy": "Assigned by",
+        "assignedAt": "Assigned at",
+        "expiresAt": "Expires at",
+        "status": "Status",
+        "reason": "Reason",
+        "actions": "Actions",
+        "actionsFor": "Actions for {{ name }}",
+        "revoke": "Revoke",
+        "unknownStudent": "Student name unavailable",
+        "noExpiry": "No expiry",
+        "revocationReasonLabel": "Revocation reason:",
+        "revokedByLabel": "Revoked by",
+        "loading": "Loading moderators history",
+        "emptyTitle": "No moderators yet",
+        "emptyDescription": "When you assign a student as moderator, they will show up here with their history.",
+        "noun": "assignments"
+      },
+      "assign": {
+        "title": "Assign moderator",
+        "subtitle": "The student will be able to moderate this cohort's community.",
+        "closeLabel": "Close assign moderator panel",
+        "requiredText": "Fields marked as required must be completed.",
+        "studentLabel": "Student (required)",
+        "studentHint": "Only students who are not already active moderators are listed.",
+        "studentPlaceholder": "Select a student",
+        "reasonLabel": "Reason (optional)",
+        "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
+        "reasonPlaceholder": "For example: active and helpful in the forums",
+        "expiresAtLabel": "Expires at (optional)",
+        "expiresAtHint": "Leave empty for no end date. It must be in the future.",
+        "submit": "Assign moderator",
+        "submitting": "Assigning...",
+        "cancel": "Cancel",
+        "errors": {
+          "studentRequired": "Select a student.",
+          "reasonTooLong": "The reason can have at most 1000 characters.",
+          "expiresAtPast": "The expiration must be a future date and time."
+        }
+      },
+      "revoke": {
+        "title": "Revoke {{ name }}",
+        "message": "They will stop being a moderator of this cohort. This action is recorded in the history.",
+        "unknownStudent": "this student",
+        "requiredText": "The reason is required.",
+        "reasonLabel": "Revocation reason (required)",
+        "reasonHint": "It is saved in the moderators history.",
+        "reasonPlaceholder": "For example: did not follow the community guidelines",
+        "confirm": "Revoke",
+        "confirming": "Revoking...",
+        "cancel": "Cancel",
+        "errors": {
+          "reasonRequired": "Write the reason for the revocation."
+        }
+      },
+      "page": {
+        "title": "Moderators",
+        "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
+        "assignButton": "Assign moderator",
+        "loading": "Loading the moderators of the cohort",
+        "loadError": {
+          "title": "We could not load the moderators",
+          "description": "We could not load the moderators. Try again in a moment."
+        },
+        "retry": "Try again",
+        "denied": {
+          "title": "You cannot manage moderators",
+          "description": "Only the teaching team of the cohort can assign and revoke moderators."
+        },
+        "permissionsError": {
+          "title": "We could not load your permissions in this cohort",
+          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
+        },
+        "toast": {
+          "assigned": "Moderator assigned.",
+          "revoked": "Assignment revoked."
+        },
+        "entryLink": "Manage moderators"
+      }
+    },
+    "markdown": {
+      "opensInNewTab": "(opens in a new tab)"
+    },
     "title": "Community",
     "backToCohort": "Back to cohort",
     "askQuestion": "Ask question",
@@ -16900,6 +17256,12 @@
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
         "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      },
+      "moderators": {
+        "title": "Moderators",
+        "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
+        "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
       }
     },
     "moderation": {
@@ -17119,13 +17481,146 @@
       },
       "field": {
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
+        "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
         "reportId": "That report does not belong to this content. Refresh the tray and try again.",
         "action": "The chosen action is not valid. Refresh the tray and try again.",
         "status": "The chosen status is not valid. Refresh the tray and try again.",
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
-        "search": "The search is not valid. Try other words."
+        "search": "The search is not valid. Try other words.",
+        "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
+        "expiresAt": "The expiry must be a future date. Pick another date or time.",
+        "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "assign": {
+        "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before assigning the moderator. Sign in again to continue.",
+        "forbidden": "You can no longer assign moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "We could not find that student in this cohort. Reload the page and pick someone else.",
+        "conflict": "That student is already an active moderator. To change it, revoke the current assignment first.",
+        "readOnly": "The community is archived: moderators cannot be assigned.",
+        "invalid": "We could not assign the moderator with that data. Check the student, the reason and the expiry, and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and assign again.",
+        "unavailable": "The community service is not available right now and nobody was assigned. Try again in a few minutes.",
+        "server": "The server had a problem and nobody was assigned. Try again in a while.",
+        "contract": "This version of the app cannot assign moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped assigning the moderator. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "revoke": {
+        "offline": "We could not revoke the assignment: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before revoking the assignment. Sign in again to continue.",
+        "forbidden": "You can no longer revoke moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "That assignment is no longer active, so there is nothing to revoke. Close this notice and reload the page.",
+        "conflict": "Someone else already changed this assignment. Reload the page to see the outcome.",
+        "readOnly": "The community is archived: moderators cannot be revoked.",
+        "invalid": "We could not revoke the assignment with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and revoke again.",
+        "unavailable": "The community service is not available right now and the assignment is still active. Try again in a few minutes.",
+        "server": "The server had a problem and the assignment is still active. Try again in a while.",
+        "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Check the forum data and try again.",
+        "field": {
+          "title": "Check the title: it must be 1 to 150 characters long with some content.",
+          "description": "Check the description: it contains characters that cannot be saved.",
+          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+        },
+        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
+        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "notFound": "We could not find the forum or the community. Reload the page and try again.",
+        "unavailable": "The community service is not available right now. Try again in a few minutes.",
+        "unknown": "We could not save the forum. Try again."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Title",
+            "hint": "Required. Up to {{ max }} characters."
+          },
+          "description": {
+            "label": "Description (optional)"
+          },
+          "displayOrder": {
+            "label": "Order",
+            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
+          }
+        },
+        "order": {
+          "decrease": "Lower the order number: the forum moves earlier",
+          "increase": "Raise the order number: the forum moves later"
+        },
+        "preview": {
+          "title": "How the selector will look",
+          "position": "Position {{ position }} of {{ total }}",
+          "thisForum": "This forum",
+          "archived": "Archived",
+          "untitled": "Untitled",
+          "moreBefore": "… {{ count }} more before",
+          "moreAfter": "… {{ count }} more after"
+        },
+        "summary": {
+          "title": "Review these fields to be able to save"
+        },
+        "actions": {
+          "cancel": "Cancel",
+          "create": "Create forum",
+          "creating": "Creating…",
+          "save": "Save changes",
+          "saving": "Saving…"
+        },
+        "errors": {
+          "title": {
+            "required": "Enter a title for the forum.",
+            "tooLong": "The title can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The title has a character that cannot be saved. Delete it and try again."
+          },
+          "description": {
+            "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
+          },
+          "displayOrder": {
+            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
+          }
+        }
+      },
+      "selector": {
+        "archivedTab": "{{ title }} (archived)"
+      },
+      "actions": {
+        "create": "New forum",
+        "menuLabel": "Actions for forum {{ title }}",
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore",
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+      },
+      "sectionLabel": "Community forums",
+      "archivedBadge": "Archived",
+      "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
+      "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
+      "toast": {
+        "created": "Forum \"{{ title }}\" created.",
+        "updated": "Forum \"{{ title }}\" updated.",
+        "archived": "Forum \"{{ title }}\" archived.",
+        "restored": "Forum \"{{ title }}\" restored."
+      },
+      "drawer": {
+        "createTitle": "New forum",
+        "createSubtitle": "Forums group the questions of the cohort.",
+        "editTitle": "Edit forum",
+        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "close": "Close without saving"
+      },
+      "archiveConfirm": {
+        "title": "Archive this forum?",
+        "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
+        "confirm": "Archive",
+        "cancel": "Cancel"
       }
     }
   },
@@ -17191,6 +17686,27 @@
   "iaGovernance": {
     "alerts": {
       "noun": "alerts"
+    }
+  },
+  "grading": {
+    "errors": {
+      "YAML_SYNTAX": "The grading.yml file is not valid YAML.",
+      "REQUIRED": "This field is required.",
+      "INVALID_FORMAT": "The value does not have the expected format.",
+      "TOO_LONG": "It exceeds the maximum of {{ max }}.",
+      "UNKNOWN_KEY": "The Sandbox does not recognize this key.",
+      "UNSUPPORTED_SCHEMA_VERSION": "Unsupported schema version. Supported version: {{ supported }}.",
+      "UNSUPPORTED_PROFILE": "The profile is not available in the Sandbox.",
+      "NON_POSITIVE": "It must be at least {{ min }}.",
+      "LIMIT_EXCEEDED": "It exceeds the maximum of {{ max }}.",
+      "UNKNOWN_SCORING": "Invalid scoring mode. Options: {{ allowed }}.",
+      "UNKNOWN_VISIBILITY": "Invalid visibility. Options: {{ allowed }}.",
+      "DUPLICATE_ID": "The id is already used by test {{ otherSuiteIndex }}.",
+      "DUPLICATE_ENTRY": "There is a repeated value.",
+      "OVERLAP": "It overlaps with test {{ otherSuiteIndex }}: the same JUnit test cannot count in two tests.",
+      "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
+      "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
+      "UNSPECIFIED": "The Sandbox rejected this value."
     }
   },
   "breadcrumb": {

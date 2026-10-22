@@ -28,6 +28,17 @@ export const COMMUNITY_ROUTES: Routes = [
       ),
   },
   {
+    // Moderators panel: assign, revoke and history. Like the tray, the page explains a
+    // missing `canAssignModerators` itself instead of redirecting.
+    path: 'moderators',
+    title: () => inject(I18nPort).t('community.moderators.page.title'),
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/moderators-page/moderators-page.component').then(
+        m => m.ModeratorsPageComponent,
+      ),
+  },
+  {
     path: 'access-denied',
     title: () => inject(I18nPort).t('courses.accessDenied.title'),
     component: CommunityAccessDeniedPageComponent,

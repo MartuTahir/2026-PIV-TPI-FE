@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -94,6 +94,9 @@ class CoursesServiceStub {
         payload: CohortParametersPatchRequest,
       ) => Observable<CohortParametersConfiguration>
     >();
+  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
+    of({ id: 'cohort-2' }),
+  );
   restoreCohortParameter =
     vi.fn<
       (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
@@ -336,7 +339,7 @@ describe('CohortSettingsPageComponent', () => {
   it('projects integrations, AI and the destructive actions into their sections', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const section = (id: string): Element =>
-      compiled.querySelector(`generic-disclosure[data-section="${id}"]`)!;
+      compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
 
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeTruthy();
     expect(
@@ -367,24 +370,69 @@ describe('CohortSettingsPageComponent', () => {
     expect(withGroups.componentInstance.connectedGroups()).toBe(2);
   });
 
-  it('shows the parameters editor in its own tab next to configuration', () => {
+  it('shows the parameters editor in its own tab next to the settings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
+    const panelOf = (selector: string): HTMLElement =>
+      compiled.querySelector(selector)!.closest<HTMLElement>('[role="tabpanel"]')!;
 
     expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
 
     component.setActiveTab('parameters');
     fixture.detectChanges();
 
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeNull();
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(false);
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(true);
     expect(text()).toContain('Parámetros del curso');
 
     component.setActiveTab('configuration');
     fixture.detectChanges();
 
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
+  });
+
+  it('names the inner tabs without repeating the page name', () => {
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.settings-tabs [role="tab"]'),
+    ].map(tab => tab.textContent?.trim());
+
+    expect(labels).toEqual(['Ajustes', 'Parámetros del curso']);
+    expect(labels).not.toContain('Configuración');
+  });
+
+  it('links each tab panel to its tab', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const panels = [...compiled.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+
+    expect(panels.length).toBe(2);
+    for (const panel of panels) {
+      const tab = compiled.querySelector(`#${panel.getAttribute('aria-labelledby')}`);
+      expect(tab?.getAttribute('role')).toBe('tab');
+    }
+  });
+
+  it('keeps the unsaved settings when switching to the parameters tab and back', () => {
+    const form = (): CohortSettingsFormComponent =>
+      fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    form().displayName.set('Comisión editada');
+    fixture.detectChanges();
+
+    component.setActiveTab('parameters');
+    fixture.detectChanges();
+    component.setActiveTab('configuration');
+    fixture.detectChanges();
+
+    expect(form().displayName()).toBe('Comisión editada');
+    expect(component.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('ignores an unknown tab id', () => {
+    component.setActiveTab('danger');
+
+    expect(component.activeTab()).toBe('configuration');
   });
 
   it('saves parameters override and reloads the resource', () => {
@@ -1000,5 +1048,166 @@ describe('CohortSettingsPageComponent', () => {
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
     expect(service.archiveCourseCohort).not.toHaveBeenCalled();
     expect(service.deactivateCourseCohort).not.toHaveBeenCalled();
+  });
+
+  describe('header', () => {
+    it('shows the status badge next to the title', () => {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.title-row')!;
+
+      expect(row.querySelector('h2')?.textContent).toContain('Configuración del curso');
+      expect(row.querySelector('generic-badge')?.textContent).toContain('Activo');
+    });
+
+    it('offers cloning as a bordered secondary button, not a filled one', () => {
+      const clone = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.header-buttons button',
+        ),
+      ].find(button => button.textContent?.includes('Clonar este curso'))!;
+
+      expect(clone.className).toContain('ghost');
+      expect(clone.className).not.toContain('secondary');
+    });
+  });
+
+  describe('leaving with unsaved changes', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function editForm(): void {
+      form().displayName.set('Comisión editada');
+      fixture.detectChanges();
+    }
+
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    beforeEach(() => {
+      navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('lets the page go right away when nothing changed', () => {
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+    });
+
+    it('holds the navigation and asks first when the form has changes', () => {
+      editForm();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(false);
+      expect(component.isLeaveConfirmationOpen()).toBe(true);
+    });
+
+    it('shows the leave question in a destructive confirmation', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/general');
+      fixture.detectChanges();
+
+      const dialog = document.querySelector<HTMLElement>(
+        'generic-confirm-modal.leave-confirmation [role="alertdialog"]',
+      );
+      expect(dialog?.textContent).toContain('Tenés cambios sin guardar en la configuración');
+      expect(dialog?.textContent).toContain('Salir sin guardar');
+      expect(dialog?.textContent).toContain('Seguir editando');
+    });
+
+    it('resumes the held navigation once the user accepts to leave', async () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-1/grades');
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(true);
+    });
+
+    it('stays on the page with the edits when the user keeps editing', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.cancelLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(form().displayName()).toBe('Comisión editada');
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('does not navigate when confirming without a held navigation', () => {
+      component.confirmLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the resumed navigation is cancelled by another guard', async () => {
+      navigateByUrl.mockResolvedValue(false);
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('lets the page go once the changes are discarded', () => {
+      editForm();
+      form().discard();
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('never asks while the form is read-only', () => {
+      editForm();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('does not ask after removing the course, which already leaves the page', () => {
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+      expect(component.canLeave('/courses')).toBe(true);
+    });
+
+    it('does not ask after cloning, which opens the new course', () => {
+      editForm();
+
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.canLeave('/courses/cohort-2/general')).toBe(true);
+    });
+
+    it('keeps asking when removing the course fails', () => {
+      service.deactivateCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(component.canLeave('/courses')).toBe(false);
+    });
+
+    it('asks the browser to confirm closing the tab only with unsaved changes', () => {
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      editForm();
+      const dirty = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
   });
 });
