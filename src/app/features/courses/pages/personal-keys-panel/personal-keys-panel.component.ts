@@ -127,13 +127,15 @@ export class PersonalKeysPanelComponent {
     const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
       const fits = (choice: ModelChoice): boolean =>
         choice.recommendedFor.includes(FUNCTION_OF_USE[use]);
+      const picked = this.pickedOf(use);
       return [...this.choices()]
         .sort((a, b) => Number(fits(b)) - Number(fits(a)))
         .map(choice => ({
           value: choice.ref,
           label: `${choice.providerName} · ${choice.modelId}`,
           // A text badge with its own accessible name, not only a color or the star.
-          ...(fits(choice)
+          // The picked row already carries the listbox check: its badge would sit out of line.
+          ...(fits(choice) && choice.ref !== picked
             ? {
                 badge: {
                   label: `☆ ${recommended}`,

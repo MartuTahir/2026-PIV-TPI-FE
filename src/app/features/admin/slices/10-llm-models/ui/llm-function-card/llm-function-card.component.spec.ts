@@ -279,6 +279,18 @@ describe('LlmFunctionCardComponent', () => {
       expect(card.options().some(o => o.badge)).toBe(false);
     });
 
+    it('thePickedRowOfASelectorLosesItsBadge_soTheCheckKeepsTheListAligned', () => {
+      render('TUTOR', {
+        choices: RECOMMENDED,
+        saved: { principal: 'p1|openai/gpt-oss-120b', backups: [] },
+      });
+
+      const picked = card.slots()[0].options.find(o => o.value === 'p1|openai/gpt-oss-120b');
+
+      expect(picked?.badge).toBeUndefined();
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toBeDefined();
+    });
+
     it('aRecommendedModelBlockedByTheLimitKeepsItsSuffixAndStaysDisabled', () => {
       render('TUTOR', { choices: RECOMMENDED, fullProviders: ['p1'] });
 

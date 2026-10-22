@@ -119,6 +119,25 @@ describe('PersonalKeysPanelComponent', () => {
     expect(generator.every(option => option.badge === undefined)).toBe(true);
   });
 
+  it('dropsTheBadgeOfThePickedModel_soTheCheckKeepsTheListAligned', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+    panel.pick('tutor', 'k1|llama-3.1-8b-instant');
+
+    const { tutor } = panel.optionsByUse();
+
+    expect(tutor.find(option => option.value === 'k1|llama-3.1-8b-instant')?.badge).toBeUndefined();
+  });
+
   it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
     render();
     let changed = 0;

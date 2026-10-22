@@ -200,13 +200,24 @@ export class LlmFunctionCardComponent {
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
         : 'admin.llm.functions.model';
+    const options = this.options();
+    // The picked row already carries the listbox check: its badge would sit out of line with the rest.
+    const optionsFor = (ref: string | null): GenericSelectOption[] =>
+      options.map(option => (option.value === ref ? { ...option, badge: undefined } : option));
     return [
-      { index: 0, label: this.i18n.t(first), ref: draft.principal, removable: false },
+      {
+        index: 0,
+        label: this.i18n.t(first),
+        ref: draft.principal,
+        removable: false,
+        options: optionsFor(draft.principal),
+      },
       ...draft.backups.map((ref, i) => ({
         index: i + 1,
         label: this.i18n.t('admin.llm.functions.backup', { n: i + 1 }),
         ref,
         removable: true,
+        options: optionsFor(ref),
       })),
     ];
   });
