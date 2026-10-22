@@ -4,7 +4,7 @@ import { ApiError } from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
 export type CommunityAction =
-  'report' | 'hide' | 'dismiss' | 'restore' | 'load' | 'assign' | 'revoke';
+  'report' | 'hide' | 'dismiss' | 'restore' | 'load' | 'publish' | 'assign' | 'revoke';
 
 /**
  * Why a community call failed, from the reader's side. Every action has its own message for
@@ -56,6 +56,16 @@ const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
 };
 
 /**
+ * Specific slugs for post publishing that translate directly into tailored publish messages.
+ */
+const PUBLISH_SLUG_MAP: Readonly<Record<string, string>> = {
+  'resolution-not-allowed-yet': 'resolutionNotAllowed',
+  'challenge-not-found': 'challengeNotFound',
+  'challenge-not-published': 'challengeNotPublished',
+  'forum-archived': 'conflict',
+};
+
+/**
  * Field of a 422 the reader can fix, by the name the backend reports (snake_case on the
  * wire, camelCase when the body went through the case converter).
  */
@@ -74,6 +84,16 @@ const FIELD_BY_NAME: Readonly<Record<string, string>> = {
   page: 'page',
   size: 'page',
   search: 'search',
+  challenge_id: 'challengeId',
+  challengeId: 'challengeId',
+  title: 'postTitle',
+  content_markdown: 'content',
+  contentMarkdown: 'content',
+  tags: 'tags',
+  post_type: 'postType',
+  postType: 'postType',
+  forum_id: 'forumId',
+  forumId: 'forumId',
   student_user_id: 'student',
   studentUserId: 'student',
   expires_at: 'expiresAt',
@@ -151,6 +171,12 @@ function invalidField(error: unknown, action: CommunityAction): string | null {
  * @returns Key under `community.errors.*` holding the user-facing message.
  */
 export function describeCommunityFailure(error: unknown, action: CommunityAction): string {
+  if (action === 'publish') {
+    const slug = wireSlug(error);
+    if (slug && slug in PUBLISH_SLUG_MAP) {
+      return `community.errors.publish.${PUBLISH_SLUG_MAP[slug]}`;
+    }
+  }
   const cause = communityFailureCause(error);
   if (cause === 'invalid') {
     const field = invalidField(error, action);

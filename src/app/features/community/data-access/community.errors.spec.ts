@@ -23,7 +23,14 @@ const problem = (status: number, type: string, extra: object = {}): ProblemDetai
 const apiError = (status: number, slug: string, extra: object = {}): ApiError =>
   new ApiError(problem(status, `https://tpi.utn.frc/errors/${slug}`, extra), slug as never);
 
-const ACTIONS: readonly CommunityAction[] = ['report', 'hide', 'dismiss', 'restore', 'load'];
+const ACTIONS: readonly CommunityAction[] = [
+  'report',
+  'hide',
+  'dismiss',
+  'restore',
+  'load',
+  'publish',
+];
 
 const CAUSES: readonly CommunityFailureCause[] = [
   'offline',
@@ -164,12 +171,45 @@ describe('describeCommunityFailure', () => {
       'target',
       'page',
       'search',
+      'challengeId',
+      'postTitle',
+      'content',
+      'tags',
+      'postType',
+      'forumId',
     ]) {
       expect({ field, type: typeof spanish(`community.errors.field.${field}`) }).toEqual({
         field,
         type: 'string',
       });
     }
+  });
+
+  it('describes publish specific failures correctly', () => {
+    const resolutionError = apiError(403, 'resolution-not-allowed-yet');
+    const challengeNotFound = apiError(422, 'challenge-not-found');
+    const challengeNotPublished = apiError(422, 'challenge-not-published');
+    const forumArchived = apiError(409, 'forum-archived');
+
+    expect(describeCommunityFailure(resolutionError, 'publish')).toBe(
+      'community.errors.publish.resolutionNotAllowed',
+    );
+    expect(describeCommunityFailure(challengeNotFound, 'publish')).toBe(
+      'community.errors.publish.challengeNotFound',
+    );
+    expect(describeCommunityFailure(challengeNotPublished, 'publish')).toBe(
+      'community.errors.publish.challengeNotPublished',
+    );
+    expect(describeCommunityFailure(forumArchived, 'publish')).toBe(
+      'community.errors.publish.conflict',
+    );
+  });
+
+  it('keeps other actions safe when receiving challenge slugs', () => {
+    const resolutionError = apiError(403, 'resolution-not-allowed-yet');
+    expect(describeCommunityFailure(resolutionError, 'load')).toBe(
+      'community.errors.load.forbidden',
+    );
   });
 
   it('falls back to the action message when a 422 names no known field', () => {
