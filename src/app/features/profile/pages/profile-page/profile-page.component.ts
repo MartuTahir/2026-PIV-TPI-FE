@@ -90,8 +90,8 @@ import { VisionService } from '../../../../core/a11y/vision.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
-import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
+import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
@@ -155,8 +155,8 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileActivityCardComponent,
     HelpHintComponent,
     ProfileIdentityComponent,
-    TermsAcceptanceComponent,
     TermsHistoryComponent,
+    TermsSectionChangeComponent,
     MyTermsHistoryComponent,
     NoticeDotComponent,
     BannerCropDialogComponent,
@@ -254,10 +254,10 @@ export class ProfilePageComponent {
 
   /**
    * The ACTIVE version when it carries no deadline (so it never blocks), the caller accepted an
-   * older one and has not marked this one as seen. Nothing else in the profile lets the caller
-   * clear that notice, so it gets its own callout; with a deadline the grace callout above applies.
+   * older one and has not marked this one as seen. Opening it in the versions list marks it as
+   * seen; with a deadline the grace callout above applies.
    */
-  protected readonly currentUnacknowledged = computed(() => {
+  private readonly currentUnseen = computed(() => {
     const current = this.currentTermsResource.value();
     const me = this.me();
     if (!current || !me?.termsVersion || me.termsReacceptanceRequired) return null;
@@ -266,7 +266,17 @@ export class ProfilePageComponent {
     if (me.termsLastSeenVersion === current.versionCode) return null;
     return current;
   });
-  protected readonly currentNoticeDismissing = signal(false);
+  /**
+   * The ACTIVE version the caller can accept now, whether or not it asks for it: they accepted an
+   * older one, so reading the current text and accepting it is always open to them (to catch up
+   * early, or to take a version that never blocks).
+   */
+  protected readonly currentAcceptable = computed(() => {
+    const current = this.currentTermsResource.value();
+    const accepted = this.me()?.termsVersion;
+    return !!current && !!accepted && accepted !== current.versionCode;
+  });
+  protected readonly currentNoticeMarking = signal(false);
   protected readonly currentNoticeAccepting = signal(false);
   protected readonly currentNoticeError = signal<string | null>(null);
   protected readonly currentGraceError = signal<string | null>(null);
@@ -285,8 +295,12 @@ export class ProfilePageComponent {
   protected readonly cancelledNoticeDismissing = signal(false);
   protected readonly cancelledNoticeError = signal<string | null>(null);
 
-  /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
+  /** Whether the upcoming version's drawer is open; its full text is fetched lazily only then. */
   protected readonly readingUpcoming = signal(false);
+  /** The upcoming version carries no deadline: it never blocks, accepting it is up to the caller. */
+  protected readonly upcomingOptional = computed(
+    () => this.upcomingTerms()?.enforcementDate == null,
+  );
   protected readonly upcomingDocResource = this.termsService.versionResource(() =>
     this.readingUpcoming() ? (this.upcomingTerms()?.versionCode ?? null) : null,
   );
@@ -733,9 +747,14 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(url);
   }
 
-  /** Toggles reading the upcoming version's full text for the caller's own role. */
-  protected toggleReadUpcoming(): void {
-    this.readingUpcoming.update(open => !open);
+  /** Opens the upcoming version's full text for the caller's own role, with its actions. */
+  protected openUpcoming(): void {
+    this.upcomingActionError.set(null);
+    this.readingUpcoming.set(true);
+  }
+
+  protected closeUpcoming(): void {
+    this.readingUpcoming.set(false);
   }
 
   /** Accepts the upcoming SCHEDULED version ahead of its effective date, so it never blocks. */
@@ -757,26 +776,28 @@ export class ProfilePageComponent {
     );
   }
 
-  /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
-  /** "Entendido" on a non-blocking ACTIVE version: marks it as seen without accepting it. */
-  protected dismissCurrentNotice(): void {
-    const current = this.currentUnacknowledged();
-    if (!current || this.currentNoticeDismissing()) return;
-    this.runTermsAction(
-      this.termsService.dismissTermsNotice(current.versionCode),
-      this.currentNoticeDismissing,
-      this.currentNoticeError,
-      'profile.terms.currentNoticeFailed',
-      () => {
+  /**
+   * Reading the current version counts as seeing it: a non-blocking one the caller had not seen is
+   * marked, so its dot goes out. Silent on purpose - nothing was asked of the caller, so a failure
+   * here is not worth an error; the notice just stays until the next read.
+   */
+  protected markCurrentSeen(): void {
+    const current = this.currentUnseen();
+    if (!current || this.currentNoticeMarking()) return;
+    this.currentNoticeMarking.set(true);
+    this.termsService.dismissTermsNotice(current.versionCode).subscribe({
+      next: () => {
+        this.currentNoticeMarking.set(false);
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
         this.termsSync.check({ own: true });
       },
-    );
+      error: () => this.currentNoticeMarking.set(false),
+    });
   }
 
-  /** Accepts a non-blocking ACTIVE version the caller had not accepted. */
-  protected acceptCurrentNotice(): void {
-    const current = this.currentUnacknowledged();
+  /** Accepts the ACTIVE version from its drawer in the versions list, whenever the caller wants. */
+  protected acceptCurrent(): void {
+    const current = this.currentAcceptable() ? this.currentTermsResource.value() : null;
     if (!current || this.currentNoticeAccepting()) return;
     this.runTermsAction(
       this.termsService.acceptTerms(current.versionCode),
@@ -843,6 +864,8 @@ export class ProfilePageComponent {
   /** Asks before withdrawing the early acceptance, which the user has to give again later. */
   protected requestWithdrawUpcoming(): void {
     if (this.upcomingWithdrawing()) return;
+    // The confirmation opens over the page, not over the drawer.
+    this.readingUpcoming.set(false);
     this.withdrawConfirmOpen.set(true);
   }
 
