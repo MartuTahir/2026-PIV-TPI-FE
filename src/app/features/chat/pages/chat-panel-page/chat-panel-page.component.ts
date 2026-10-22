@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
-  GenericButtonStyle,
   GenericEmptyState,
   GenericSearchField,
   GenericSegmented,
@@ -37,7 +36,6 @@ import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picke
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
-import { ProfessorAppealsInboxComponent } from '../professor-appeals-inbox/professor-appeals-inbox.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 
@@ -63,11 +61,9 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
-    GenericButtonStyle,
     GenericEmptyState,
     GenericSearchField,
     GenericSegmented,
-    ProfessorAppealsInboxComponent,
     TPipe,
   ],
   // The hosted conversation views were drawn for a full page: tell them they live in the panel.
@@ -86,10 +82,6 @@ export class ChatPanelPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
-  readonly canReviewAppeals = computed(
-    () => this.data.actorRole() === 'PROFESSOR' || this.data.actorRole() === 'ADMIN',
-  );
-  readonly appealsOpen = signal(false);
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
 
   readonly roleFilters = computed<readonly ChatRoleFilter[]>(() => {
@@ -286,20 +278,7 @@ export class ChatPanelPageComponent {
     if (filter) this.setRoleFilter(filter);
   }
 
-  openAppeals(): void {
-    this.appealsOpen.set(true);
-    this.state.back();
-  }
-
-  closeAppeals(): void {
-    this.appealsOpen.set(false);
-  }
-
   goBack(): void {
-    if (this.appealsOpen()) {
-      this.appealsOpen.set(false);
-      return;
-    }
     this.state.back();
     this.data.refreshUnread();
   }
