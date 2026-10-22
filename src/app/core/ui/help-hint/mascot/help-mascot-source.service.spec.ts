@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { MODULAR_CONFIG_KEY } from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
 import { MeResponse } from '../../../models/auth.model';
 import { TokenStoreService } from '../../../services/token-store.service';
@@ -10,6 +11,7 @@ import {
   HelpMascotSourceService,
   STUDENT_PET_ENDPOINT,
   normalizeStudentPet,
+  readLocalStudentPet,
 } from './help-mascot-source.service';
 
 const STUDENT_ME: MeResponse = {
@@ -70,7 +72,34 @@ describe('normalizeStudentPet', () => {
   });
 });
 
+describe('readLocalStudentPet', () => {
+  afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
+
+  it('returns undefined when no config is stored in localStorage', () => {
+    localStorage.removeItem(MODULAR_CONFIG_KEY);
+    expect(readLocalStudentPet()).toBeUndefined();
+  });
+
+  it('returns null when the equipped pet is none or invalid', () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'none' }));
+    expect(readLocalStudentPet()).toBeNull();
+
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'frog' }));
+    expect(readLocalStudentPet()).toBeNull();
+  });
+
+  it('reads the equipped pet and color variant from modular config', () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'fox' }));
+    expect(readLocalStudentPet()).toEqual({ kind: 'fox' });
+
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot', robotVariant: 'B' }));
+    expect(readLocalStudentPet()).toEqual({ kind: 'robot', variant: 'B' });
+  });
+});
+
 describe('HelpMascotSourceService', () => {
+  afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
+
   it('works without HttpClient in unit tests and stays null', () => {
     TestBed.configureTestingModule({});
     const service = TestBed.inject(HelpMascotSourceService);
@@ -78,6 +107,29 @@ describe('HelpMascotSourceService', () => {
     service.load();
 
     expect(service.mascot()).toBeNull();
+  });
+
+  it('immediately reflects the locally equipped pet without waiting for HTTP', () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'penguin' }));
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(HelpMascotSourceService);
+
+    service.load();
+
+    expect(service.mascot()).toEqual({ kind: 'penguin' });
+  });
+
+  it('updates the mascot immediately when the equipped pet changes in storage', () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'ghost' }));
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(HelpMascotSourceService);
+
+    service.load();
+    expect(service.mascot()).toEqual({ kind: 'ghost' });
+
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot_v2' }));
+    service.load();
+    expect(service.mascot()).toEqual({ kind: 'robot_v2' });
   });
 
   describe('with HttpClient', () => {
@@ -107,6 +159,7 @@ describe('HelpMascotSourceService', () => {
     afterEach(() => {
       httpMock.verify();
       tokenStore.clear({ broadcast: false });
+      localStorage.removeItem(MODULAR_CONFIG_KEY);
     });
 
     it('makes no HTTP call until load() is called', () => {

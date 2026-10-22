@@ -1,6 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, effect, inject, signal } from '@angular/core';
 
+import { readModularConfig } from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../interceptors/auth.interceptor';
@@ -42,6 +43,30 @@ export function normalizeStudentPet(dto: StudentPetDto | null | undefined): Help
 }
 
 /**
+ * Reads the pet equipped in the local avatar configuration (`localStorage`), if present.
+ * - Returns `undefined` if no local configuration is stored.
+ * - Returns `null` if the config has no pet, has `'none'`, or points to an unknown pet.
+ * - Returns `{ kind, variant? }` if the pet belongs to the 20-pet catalog.
+ */
+export function readLocalStudentPet(): HelpMascot | null | undefined {
+  const config = readModularConfig();
+  if (!config) return undefined;
+  const rawPet = config.pet?.trim().toLowerCase();
+  if (!rawPet || rawPet === 'none') return null;
+
+  let variant: PetVariant | undefined;
+  if (rawPet === 'chicken') {
+    variant = config.chickenVariant?.trim().toUpperCase() === 'B' ? 'B' : 'A';
+  } else if (rawPet === 'robot') {
+    variant = config.robotVariant?.trim().toUpperCase() === 'B' ? 'B' : 'A';
+  }
+
+  const spec = petSpec(rawPet, variant);
+  if (!spec) return null;
+  return spec.variant ? { kind: rawPet, variant: spec.variant } : { kind: rawPet };
+}
+
+/**
  * Lazily fetches and caches the authenticated student's equipped pet from
  * `GET /api/roadmap/students/me/pet` the first time a help popover is opened.
  *
@@ -75,17 +100,23 @@ export class HelpMascotSourceService implements HelpMascotSource {
   }
 
   /**
-   * Fetches the student's pet if not yet loaded for the active session.
-   * Does nothing for non-students or when `HttpClient` is not provided in a test.
+   * Synchronizes the student's equipped pet:
+   * 1. Immediately reflects any pet chosen in the local avatar dock (`localStorage`).
+   * 2. Fetches `GET /api/roadmap/students/me/pet` to confirm or load global pet state.
    */
   load(): void {
+    const local = readLocalStudentPet();
+    if (local !== undefined) {
+      this._mascot.set(local);
+    }
+
     if (!this.http || !this.isStudent()) {
-      this._mascot.set(null);
+      if (local === undefined) this._mascot.set(null);
       return;
     }
 
     const key = this.currentUserKey();
-    if (this.inFlight || (this.loadedKey !== null && this.loadedKey === key)) {
+    if (this.inFlight || (this.loadedKey === key && local === undefined)) {
       return;
     }
 
@@ -99,11 +130,16 @@ export class HelpMascotSourceService implements HelpMascotSource {
           return;
         }
         this.loadedKey = key;
-        this._mascot.set(normalizeStudentPet(response?.data));
+        const serverPet = normalizeStudentPet(response?.data);
+        if (readLocalStudentPet() === undefined || serverPet !== null) {
+          this._mascot.set(serverPet);
+        }
       },
       error: () => {
         this.inFlight = false;
-        this._mascot.set(null);
+        if (readLocalStudentPet() === undefined) {
+          this._mascot.set(null);
+        }
       },
     });
   }

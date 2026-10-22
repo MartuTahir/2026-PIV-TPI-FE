@@ -502,6 +502,33 @@ describe('HelpHintComponent', () => {
       expect(stage.show.mock.calls[0][0].variant).toBe('B');
     });
 
+    it('switches the 3D mascot on stage when the equipped pet changes', async () => {
+      const mascotSignal = signal<HelpMascot | null>({ kind: 'ghost' });
+      TestBed.configureTestingModule({
+        providers: [
+          provideFakeI18n(DICTIONARY),
+          {
+            provide: HELP_MASCOT_SOURCE,
+            useValue: { mascot: mascotSignal, load: loadSpy },
+          },
+          { provide: HelpMascotStage, useValue: stage },
+        ],
+      });
+      fixture = TestBed.createComponent(HelpHintComponent);
+      fixture.componentRef.setInput('topic', COINS);
+      fixture.detectChanges();
+
+      await open();
+      expect(stage.show).toHaveBeenCalledTimes(1);
+      expect(stage.show.mock.calls[0][0].kind).toBe('ghost');
+
+      mascotSignal.set({ kind: 'fox' });
+      await settle();
+
+      expect(stage.show).toHaveBeenCalledTimes(2);
+      expect(stage.show.mock.calls[1][0].kind).toBe('fox');
+    });
+
     it('leaves room for it between the button and the pop', () => {
       create({ mascot: { kind: 'fox' } });
 

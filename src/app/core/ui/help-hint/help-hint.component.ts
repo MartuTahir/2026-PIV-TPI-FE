@@ -95,6 +95,7 @@ export class HelpHintComponent {
   private readonly wide = signal(this.hasRoomForMascot());
   /** True while this hint put its mascot on stage and has not taken it down yet. */
   private mascotShown = false;
+  private currentPet: HelpMascot | null = null;
   /** The pop is fading out: it closes when that finishes. */
   private closing = false;
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
@@ -155,8 +156,15 @@ export class HelpHintComponent {
           this.takeMascotDown();
           return;
         }
-        if (this.mascotShown || this.closing) return;
+        if (this.closing) return;
+        const samePet =
+          this.mascotShown &&
+          this.currentPet?.kind === pet.kind &&
+          this.currentPet?.variant === pet.variant;
+        if (samePet) return;
+
         this.mascotShown = true;
+        this.currentPet = pet;
         void this.stage
           .show({
             kind: pet.kind,
@@ -341,6 +349,7 @@ export class HelpHintComponent {
   private takeMascotDown(): void {
     if (!this.mascotShown) return;
     this.mascotShown = false;
+    this.currentPet = null;
     void this.stage.hide();
   }
 

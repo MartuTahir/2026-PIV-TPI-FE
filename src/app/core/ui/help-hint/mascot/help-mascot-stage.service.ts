@@ -186,9 +186,9 @@ export class HelpMascotStage {
     const canvas = this.document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     // Inline style: the canvas lives on `document.body`, outside any component view encapsulation.
-    // Just above `.p-popover` (1000 in PrimeNG) so the mascot never slips behind the pop.
+    // Set to 99999 and re-promoted to the end of body so the mascot renders in front of overlays and popovers.
     canvas.style.cssText =
-      'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1001';
+      'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999';
     canvas.hidden = true;
     this.document.body.appendChild(canvas);
     this.canvas = canvas;
@@ -196,7 +196,10 @@ export class HelpMascotStage {
   }
 
   private raise(): void {
-    if (this.canvas) this.canvas.hidden = false;
+    if (this.canvas) {
+      this.canvas.hidden = false;
+      this.document.body.appendChild(this.canvas);
+    }
   }
 
   private lower(): void {

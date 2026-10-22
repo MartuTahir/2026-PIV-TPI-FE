@@ -134,6 +134,8 @@ describe('HelpMascotStage', () => {
     expect(fake.setPet.mock.calls[0][1].type).toBe('ground');
     expect(lastDraw()[0].visible).toBe(true);
     expect(stageCanvas()!.hidden).toBe(false);
+    expect(stageCanvas()!.style.zIndex).toBe('99999');
+    expect(document.body.lastElementChild).toBe(stageCanvas());
   });
 
   it('reuses the renderer for the next mascot', async () => {
