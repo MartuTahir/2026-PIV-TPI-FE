@@ -257,6 +257,33 @@ describe('IntegrityTelemetryService', () => {
     expect(service.pending()).toHaveLength(0);
   });
 
+  it('drain falls back to the exit send for what the back did not confirm, before it completes', () => {
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('navigator', { sendBeacon });
+    const slow = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(slow);
+    service.record('WINDOW_BLUR');
+    const order: string[] = [];
+    sendBeacon.mockImplementation(() => {
+      order.push('beacon');
+      return true;
+    });
+    service.drain().subscribe({ complete: () => order.push('complete') });
+
+    vi.advanceTimersByTime(3000);
+    expect(order).toEqual(['beacon', 'complete']);
+    expect(service.pending()).toHaveLength(0);
+
+    const failing = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(failing);
+    service.record('WINDOW_FOCUS');
+    order.length = 0;
+    service.drain().subscribe({ complete: () => order.push('complete') });
+    failing.error(new HttpErrorResponse({ status: 503 }));
+    expect(order).toEqual(['beacon', 'complete']);
+    vi.unstubAllGlobals();
+  });
+
   it('drain does not hold the delivery when the back is down or slow', () => {
     sendTelemetry.mockReturnValueOnce(new Subject());
     service.record('WINDOW_BLUR');

@@ -222,6 +222,11 @@ export class IntegrityTelemetryService {
       timeout({ first: DRAIN_TIMEOUT_MS }),
       catchError(() => EMPTY),
       defaultIfEmpty(undefined),
+      // What the back did not confirm in time still goes out by beacon/fetch before the delivery
+      // is sent, not after it has closed the attempt.
+      tap(() => {
+        if (generation === this.generation) this.flushOnExit();
+      }),
       map(() => undefined),
       finalize(() => {
         if (generation === this.generation) this.draining = false;
