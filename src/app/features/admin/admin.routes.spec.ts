@@ -15,9 +15,11 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
+import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
@@ -285,6 +287,32 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    function signInWithPermissions(roles: Role[], permissions: readonly string[]): void {
+      const grants = new Set(permissions);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          {
+            provide: TokenStoreService,
+            useValue: {
+              isAuthenticated: (): boolean => true,
+              roles: (): Role[] => roles,
+              isAdmin: (): boolean => roles.includes('ADMIN'),
+              hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
+              organizationId: (): string => 'org-tup',
+            },
+          },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: (): 'ready' => 'ready',
+              has: (permission: string): boolean => grants.has(permission),
+            },
+          },
+        ],
+      });
+    }
+
     function runCanMatch(path: string): MaybeAsync<GuardResult>[] {
       const guards = (findRoute(path).canMatch ?? []) as CanMatchFn[];
       return guards.map(guard =>
@@ -355,8 +383,7 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
-    // Same reasoning as the report builder: the panel backend also serves a PROFESSOR, but /admin
-    // does not let one in yet and T02 membership answers 403 until C3 is signed.
+    // The panel checks the same reports permission as its endpoint; T02 handles cohort membership.
     for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
       it(`lets an ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
@@ -373,6 +400,42 @@ describe('ADMIN_ROUTES', () => {
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
+
+    it('lets a PROFESSOR with backoffice.reports.read reach the teacher-panel route', () => {
+      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+
+      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+    });
+
+    it('lets a GESTOR with backoffice.reports.read reach the teacher-panel route', () => {
+      signInWithPermissions(['GESTOR'], ['backoffice.reports.read']);
+
+      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+    });
+
+    it('keeps other ADMIN-only screens closed to a professor with reports access', () => {
+      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+
+      const [result] = runCanMatch('settings');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it('opens the existing /admin shell entry for a teacher-panel permission', () => {
+      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+      const permissionsRoute = AUTHENTICATED_SHELL_ROUTE.children?.find(route => route.path === '');
+      const adminEntry = permissionsRoute?.children?.find(route => route.path === 'admin');
+      const guard = adminEntry?.canMatch?.[0] as CanMatchFn | undefined;
+
+      expect(adminEntry).toBeDefined();
+      expect(guard).toBeDefined();
+      expect(
+        TestBed.runInInjectionContext(() =>
+          guard?.(adminEntry!, [], {} as PartialMatchRouteSnapshot),
+        ),
+      ).toBe(true);
+    });
 
     it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
       expect(findRoute('').canMatch).toBeUndefined();

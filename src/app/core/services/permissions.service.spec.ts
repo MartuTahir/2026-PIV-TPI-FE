@@ -183,6 +183,34 @@ describe('PermissionsService · resource-level rules', () => {
     );
   });
 
+  it('grants Backoffice entry to a teacher-panel reader', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.reports.read']).can('openBackoffice'),
+    ).toBe(true);
+  });
+
+  it('uses the ready snapshot for teacher-panel access', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready').can('viewTeacherPanel')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
+    ).toBe(true);
+  });
+
+  it('uses the ready snapshot for AI-governance access, even when the role fallback allows it', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('viewIaGovernanceAlerts')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['notifications.ia-governance.read']).can(
+        'viewIaGovernanceAlerts',
+      ),
+    ).toBe(true);
+  });
+
   it('grants the read-only staff directory to any role with the catalogue permission', () => {
     expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('readUsers')).toBe(true);
   });

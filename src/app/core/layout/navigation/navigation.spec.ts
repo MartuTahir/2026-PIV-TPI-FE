@@ -78,6 +78,28 @@ describe('shell navigation', () => {
     expect(professor.secondary.map(item => item.path)).toContain('/admin/users');
   });
 
+  it('offers the teacher panel from the existing Backoffice menu when reports are granted', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+    );
+
+    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).toContain(
+      '/admin/reports/teacher',
+    );
+  });
+
+  it('hides the AI-governance Backoffice entry when its permission is denied', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+    );
+
+    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(
+      '/admin/ia-governance/alerts',
+    );
+  });
+
   it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
     const admin = navigationForRole('ADMIN', () => false);
 

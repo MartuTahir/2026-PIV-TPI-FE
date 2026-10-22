@@ -226,8 +226,8 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 16-teacher-panel (HU12). Its own capability, `viewTeacherPanel`: the backend serves ADMIN and
-      // PROFESSOR (own course), but /admin only lets ADMIN and GESTOR in, so for now it is ADMIN only.
+      // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen; T02 verifies cohort
+      // membership for each request, so a professor can only load their own courses.
       // `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
       {
         path: 'reports/teacher',

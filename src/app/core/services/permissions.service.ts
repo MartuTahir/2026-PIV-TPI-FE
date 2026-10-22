@@ -49,9 +49,9 @@ const RULES = {
   editGlobalConfig: ['ADMIN'],
   /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
   manageTerms: ['ADMIN'],
-  /** The AI-governance console: the course professor and ADMIN both receive its alerts. */
+  /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
-  /** The teacher panel of a course. ADMIN only until T02 membership lets a PROFESSOR in (C3). */
+  /** The teacher panel; T02 checks course membership for each request. */
   viewTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
@@ -128,7 +128,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
 ];
 
-/** Permission codes delivered by Users; unmigrated feature capabilities keep their role fallback. */
+/** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsers: ['users.users.read'],
   manageUsers: ['users.users.write'],
@@ -153,6 +153,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationAccess: ['users.access.write'],
   readOrganizationEmailDomains: ['users.organization.read'],
   manageOrganizationEmailDomains: ['users.organization.write'],
+  viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
+  viewTeacherPanel: ['backoffice.reports.read'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],
@@ -169,6 +171,7 @@ const BACKOFFICE_ENTRY_PERMISSIONS: readonly string[] = [
   'users.organization.read',
   'users.pack.read',
   'users.access.read',
+  'backoffice.reports.read',
 ];
 
 /** Derived, never hand-written: a new rule is covered by the specs for free. */
