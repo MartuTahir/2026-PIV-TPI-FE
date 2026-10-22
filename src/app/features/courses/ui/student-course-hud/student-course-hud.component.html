@@ -23,25 +23,6 @@
     <span class="hud-val gold-text">{{ formattedCoins() }}</span>
   </div>
 
-  @if (layout() === 'row') {
-    <div class="hud-item" [title]="'courses.studentCard.backpackTitle' | t">
-      <span class="hud-label">
-        <generic-icon name="bag" [size]="iconSize()" />
-        {{ 'courses.studentCard.backpack' | t }}
-      </span>
-      <a
-        class="hud-inventory-btn"
-        [routerLink]="['/accounting/inventory']"
-        [queryParams]="{ course: courseId() }"
-        [title]="'courses.studentCard.backpackLink' | t"
-        [attr.aria-label]="'courses.studentCard.backpackLink' | t"
-        (click)="$event.stopPropagation()"
-      >
-        <span>{{ 'courses.studentCard.viewBackpack' | t }}</span>
-      </a>
-    </div>
-  }
-
   @if (hasXpMetrics()) {
     <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
       <div class="xp-header">

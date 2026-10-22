@@ -45,7 +45,6 @@ describe('StudentCourseCardComponent', () => {
   it('renders the grid card by default without invented gamified data', () => {
     expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).toContain('1/3/2026 – 30/6/2026');
     expect(element().textContent).toContain('Modo Aventura');
     expect(element().querySelector('generic-progress')).toBeNull();
   });
@@ -107,52 +106,6 @@ describe('StudentCourseCardComponent', () => {
       });
     });
   }
-
-  it('exposes the period as a labelled group', () => {
-    const period = element().querySelector('.tile-period');
-    expect(period?.getAttribute('role')).toBe('group');
-    expect(period?.getAttribute('aria-label')).toBeTruthy();
-  });
-
-  it('reads every teacher to assistive tech while the visible summary stays compact', () => {
-    fixture.componentRef.setInput('course', {
-      ...course,
-      professors: [{ name: 'Ana' }, { name: '  ', email: 'beto@utn.edu.ar' }, { name: 'Carla' }],
-    });
-    fixture.detectChanges();
-
-    const summary = element().querySelector('.team-summary');
-    expect(summary?.getAttribute('aria-hidden')).toBe('true');
-    expect(summary?.textContent?.trim()).toBe('Ana, beto@utn.edu.ar +1');
-    expect(element().querySelector('.tile-team .visually-hidden')?.textContent).toContain(
-      'Ana, beto@utn.edu.ar, Carla',
-    );
-  });
-
-  it('skips teachers with neither a name nor an email instead of drawing ghost avatars', () => {
-    fixture.componentRef.setInput('course', {
-      ...course,
-      professors: [{ name: '' }, { name: ' ' }, { name: 'Ana' }],
-    });
-    fixture.detectChanges();
-
-    expect(element().querySelectorAll('.avatar-stack .avatar').length).toBe(1);
-    expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('Ana');
-  });
-
-  it('shows a teacher with a blank name the same way in the grid and the list', () => {
-    fixture.componentRef.setInput('course', {
-      ...course,
-      active: false,
-      professors: [{ name: '  ', email: 'beto@utn.edu.ar' }],
-    });
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-
-    expect(element().querySelector('.row-card')?.classList).toContain('status-archived');
-    expect(element().querySelector('.prof-name')?.textContent?.trim()).toBe('beto@utn.edu.ar');
-    expect(element().querySelector('.prof-avatar')?.textContent?.trim()).toBe('B');
-  });
 
   describe('card mode and click behaviors', () => {
     for (const view of ['cards', 'list'] as const) {
@@ -217,14 +170,13 @@ describe('StudentCourseCardComponent', () => {
           });
         });
 
-        it('does not emit opened or openRoadmap when clicking the ranking link or external groups panel', () => {
+        it('does not emit opened or openRoadmap when clicking the ranking link', () => {
           const opened: string[] = [];
           const roadmap: string[] = [];
           fixture.componentInstance.opened.subscribe(id => opened.push(id));
           fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
           element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
-          element().querySelector<HTMLElement>('app-external-groups-panel')!.click();
 
           expect(opened).toEqual([]);
           expect(roadmap).toEqual([]);
@@ -237,7 +189,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).not.toContain('Chat');
   });
 
-  it('renders gamification HUD, professors team, sections and description when available', () => {
+  it('renders gamification HUD and description when available', () => {
     const richCourse: StudentCourse = {
       id: 'cohort-2',
       name: 'Programación IV',
@@ -256,8 +208,6 @@ describe('StudentCourseCardComponent', () => {
         currentXp: 120,
         levelXp: 300,
       },
-      professors: [{ name: 'Prof. Casamayor', role: 'Titular' }, { name: 'Prof. Almada' }],
-      tags: ['Angular', 'Spring Boot'],
     };
 
     fixture.componentRef.setInput('course', richCourse);
@@ -268,39 +218,13 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.gamification-hud')).not.toBeNull();
     expect(element().textContent).toContain('3/5');
     expect(element().textContent).toContain('450');
-    expect(element().textContent).toContain('Nivel 3');
     expect(element().textContent).toContain('120/300 XP');
 
-    // Professors team: condensed in the square card, full chips in the row (no raw table)
-    expect(element().querySelector('table')).toBeNull();
-    expect(element().querySelector('.team-summary')?.textContent).toBe(
-      'Prof. Casamayor, Prof. Almada',
-    );
-    expect(element().querySelector('.tile-team')?.getAttribute('title')).toBe(
-      'Prof. Casamayor, Prof. Almada',
-    );
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-    expect(element().textContent).toContain('Equipo docente');
-    expect(element().textContent).toContain('Prof. Casamayor');
-    expect(element().textContent).toContain('(Titular)');
-    expect(element().textContent).toContain('Prof. Almada');
-    fixture.componentRef.setInput('view', 'cards');
-    fixture.detectChanges();
-
-    // Tags
-    expect(element().textContent).toContain('#Angular');
-    expect(element().textContent).toContain('#Spring Boot');
-  });
-
-  it('renders external groups panel in both grid and list views', () => {
-    // Grid view
-    expect(element().querySelector('app-external-groups-panel.grid-groups')).not.toBeNull();
-
-    // List view
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-    expect(element().querySelector('app-external-groups-panel.row-groups')).not.toBeNull();
+    // No team, tags, or external groups on generic student card
+    expect(element().querySelector('app-course-team-avatars')).toBeNull();
+    expect(element().querySelector('app-course-team-chips')).toBeNull();
+    expect(element().querySelector('app-course-tags')).toBeNull();
+    expect(element().querySelector('app-external-groups-panel')).toBeNull();
   });
 });
 

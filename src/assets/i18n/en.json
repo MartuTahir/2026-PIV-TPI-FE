@@ -2351,7 +2351,8 @@
       "profile": "Profile",
       "economy": "Economy",
       "community": "Community",
-      "gamification": "Gamification"
+      "gamification": "Gamification",
+      "externalGroups": "External groups"
     },
     "mainNav": "Main navigation",
     "more": "More",

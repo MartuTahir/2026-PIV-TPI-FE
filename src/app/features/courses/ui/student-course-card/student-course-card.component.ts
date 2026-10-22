@@ -11,11 +11,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
-import { StudentCourse, professorLabel } from '../../data-access/student-courses.models';
-import { CourseTagsComponent } from '../course-tags/course-tags.component';
-import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
-import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
+import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseHudComponent } from '../student-course-hud/student-course-hud.component';
 
 export type StudentCourseCardView = ViewMode | 'summary';
@@ -23,12 +19,10 @@ export type StudentCourseCardView = ViewMode | 'summary';
 /**
  * Student course card of "Mis Cursos".
  *
- * Displays all visible course information for the student:
+ * Displays visible course information for the student:
  * - Course title, description, modality, and period
  * - Gamification stats HUD (lives, coins, XP and level)
- * - Teaching staff team displayed naturally without tables
- * - Action buttons to enter / continue the course and open its chat
- * - Telegram and Discord join links when that cohort has a group
+ * - Action buttons to enter / continue the course and open ranking
  *
  * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
  * look (studs and hard shadow only in arcade), the same square layout serves both
@@ -43,10 +37,6 @@ export type StudentCourseCardView = ViewMode | 'summary';
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
-    ExternalGroupsPanelComponent,
-    CourseTagsComponent,
-    CourseTeamAvatarsComponent,
-    CourseTeamChipsComponent,
     StudentCourseHudComponent,
     TPipe,
     VisionColorPipe,
@@ -70,11 +60,7 @@ export class StudentCourseCardComponent {
   /** The whole card opens the chosen mode, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {
     const target = event.target as Element | null;
-    if (
-      target?.closest(
-        'a, button, generic-button, input, select, textarea, [role="dialog"], app-external-groups-panel',
-      )
-    ) {
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
       return;
     }
     const id = this.course().id;
@@ -94,11 +80,4 @@ export class StudentCourseCardComponent {
     if (mod === 'HYBRID' || mod === 'HIBRIDA') return this.i18n.t('courses.modality.HYBRID');
     return this.course().modality ?? '';
   });
-
-  /** Teachers that have a name or an email to show; the rest would render as ghosts. */
-  protected readonly teamMembers = computed(() =>
-    (this.course().professors ?? []).filter(prof => this.profLabel(prof) !== ''),
-  );
-
-  protected readonly profLabel = professorLabel;
 }
