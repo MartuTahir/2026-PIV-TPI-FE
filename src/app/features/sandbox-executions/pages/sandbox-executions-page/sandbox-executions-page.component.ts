@@ -236,12 +236,15 @@ export class SandboxExecutionsPageComponent {
 
   constructor() {
     effect(() => {
-      if (this.focusResultsWhenLoaded && this.executions.status() === 'resolved') {
-        this.focusResultsWhenLoaded = false;
-        afterNextRender(() => this.resultsHeading()?.nativeElement.focus(), {
-          injector: this.injector,
-        });
-      }
+      // Read first: an `&&` with the flag would skip the read and the effect would never rerun.
+      const status = this.executions.status();
+      if (!this.focusResultsWhenLoaded) return;
+      if (status === 'error') this.focusResultsWhenLoaded = false;
+      if (status !== 'resolved') return;
+      this.focusResultsWhenLoaded = false;
+      afterNextRender(() => this.resultsHeading()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
     });
   }
 

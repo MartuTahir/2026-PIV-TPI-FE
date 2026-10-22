@@ -240,6 +240,24 @@ describe('SandboxExecutionsPageComponent', () => {
   });
 
   describe('filters and pagination', () => {
+    it('moves the focus to the results heading when only the page changes', async () => {
+      await open();
+      await pickChallenge();
+      expect(document.activeElement).not.toBe(
+        element.querySelector('generic-title[tabindex="-1"]'),
+      );
+
+      (
+        fixture.debugElement.query(By.directive(GenericPagination))
+          .componentInstance as GenericPagination
+      ).go(1);
+      await settle(fixture);
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(document.activeElement).toBe(element.querySelector('generic-title[tabindex="-1"]'));
+    });
+
     it('shows the pager when there is more than one page and asks for the next one', async () => {
       const list = vi.spyOn(port, 'list');
       await open();
@@ -386,6 +404,21 @@ describe('SandboxExecutionsPageComponent', () => {
       expect(String(toast.success.mock.calls[0][0])).toContain('volvió a la cola');
       expect(list.mock.calls.length).toBe(before + 1);
       expect(regradeButtons().length).toBe(buttonsBefore - 1);
+    });
+
+    it('moves the focus to the results heading once the row that had the button is gone', async () => {
+      await open();
+      await pickChallenge();
+
+      await openConfirmation();
+      buttonLabelled('Volver a corregir', dialog()!).click();
+      await settle(fixture);
+      await settle(fixture);
+      await settle(fixture);
+
+      const heading = element.querySelector('generic-title[tabindex="-1"]');
+      expect(heading).not.toBeNull();
+      expect(document.activeElement).toBe(heading);
     });
 
     it('gives the focus back to the button that opened the confirmation when it is cancelled', async () => {
