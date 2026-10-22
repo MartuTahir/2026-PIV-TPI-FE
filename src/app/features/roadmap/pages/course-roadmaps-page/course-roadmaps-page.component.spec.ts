@@ -485,7 +485,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       const error = page().querySelector('.groups-error');
       expect(error?.textContent).toContain('Elegí al menos una comisión');
       expect(error?.getAttribute('role')).toBe('alert');
-      expect(page().querySelector('.groups-field')?.getAttribute('aria-invalid')).toBe('true');
+      expect(page().querySelector('.groups-field')?.getAttribute('aria-describedby')).toBe(
+        'groups-error',
+      );
       expect(component().editOpen()).toBe(true);
     });
 
@@ -510,7 +512,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       expect(component().editOpen()).toBe(true);
     });
 
-    describe('a group deleted in Courses (review of the PR)', () => {
+    describe('a group deleted in Courses never blocks the roadmap', () => {
       const WITH_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-1', 'g-9'] };
       const ONLY_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-9'] };
 
@@ -562,6 +564,26 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         request.flush(envelope({ ...FOR_2W1, groupIds: ['g-2'] }));
         await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-2'] }]);
       });
+    });
+
+    it('reads the list again when the name was saved but Courses failed the groups', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('internal'), { status: 503, statusText: 'Service Unavailable' });
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
     });
 
     it('reads the list again when the name was saved but the groups were not', async () => {

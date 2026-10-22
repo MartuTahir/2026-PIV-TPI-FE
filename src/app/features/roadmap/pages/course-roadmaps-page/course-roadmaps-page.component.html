@@ -171,7 +171,6 @@
       @if (editAudience() === 'groups') {
         <fieldset
           class="groups-field"
-          [attr.aria-invalid]="editGroupsError() ? true : null"
           [attr.aria-describedby]="editGroupsError() ? 'groups-error' : null"
         >
           <legend class="groups-legend">{{ 'courseRoadmaps.audience.groups' | t }}</legend>
