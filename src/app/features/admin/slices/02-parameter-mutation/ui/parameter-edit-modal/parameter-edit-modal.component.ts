@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
@@ -31,6 +32,7 @@ import {
 import { createParameterValueDraft } from '../../data-access/parameter-value-draft';
 import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/parameter-confirm-dialog.component';
 import { ParameterValueEditorComponent } from '../parameter-value-editor/parameter-value-editor.component';
+import { PARAMETER_MUTATION_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Longest reason the panel accepts. It is a limit of this form only: the reason is optional
@@ -67,6 +69,7 @@ type PendingDialog =
     GenericCallout,
     GenericDrawer,
     GenericTextarea,
+    HelpHintComponent,
     OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
@@ -119,7 +122,15 @@ type PendingDialog =
 
           <!-- Visual editor for new value -->
           <div class="visual-editor-section">
-            <span class="section-label">{{ 'admin.backoffice.parameters.edit.newValue' | t }}</span>
+            <!-- Only the parameters whose options grow (PAR-01, PAR-02, PAR-09) need this help. -->
+            <div class="title-row">
+              <span class="section-label">
+                {{ 'admin.backoffice.parameters.edit.newValue' | t }}
+              </span>
+              @if (valueDraft.canAddOptions()) {
+                <app-help-hint [topic]="help.difficultiesAndLevels" />
+              }
+            </div>
             <app-parameter-value-editor [draft]="valueDraft" [locked]="isLocked()" />
           </div>
 
@@ -230,6 +241,8 @@ export class ParameterEditModalComponent {
 
   /** Editing state of the new value (`ParameterValueDraft`); it starts over with each parameter. */
   readonly valueDraft = createParameterValueDraft(this.parameter, this.hasSubmitted);
+  /** Help beside the new value, for the parameters whose options grow (HC-05). */
+  protected readonly help = PARAMETER_MUTATION_HELP_TOPICS;
   /**
    * New value being edited, preloaded with the current one. A blank number field
    * is `undefined`, so it is reported as missing instead of being sent as `""`.

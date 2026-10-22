@@ -2,6 +2,8 @@ import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 import {
   canApproveDraft,
   canApproveQuestion,
@@ -47,6 +49,21 @@ const draft = (questions: DraftQuestion[], overrides: Partial<DraftView> = {}): 
 
 const conflict = (body: object): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: body });
+
+/** What the page gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 describe('validateQuestionEdit (HU86)', () => {
   it('accepts a complete multiple choice edition', () => {
@@ -178,6 +195,37 @@ describe('describeDraftError (HU86, contract section 6)', () => {
 
   it('a 404 does not say whether the draft exists', () => {
     expect(describeDraftError(new HttpErrorResponse({ status: 404 })).message).toBe(
+      'El pedido o el borrador no existe, o no es de un curso tuyo.',
+    );
+  });
+
+  it('a regeneration in a course without AI says so, not that the draft changed', () => {
+    const view = describeDraftError(conflict({ error: 'ai_disabled', code: 'AI_DISABLED' }));
+
+    expect(view.message).toContain('no usa IA');
+    expect(view.conflict).toBeUndefined();
+    expect(view.retryable).toBe(false);
+  });
+});
+
+describe('describeDraftError behind authInterceptor (HU92, the ApiError of a problem+json)', () => {
+  it('highlights the questions of a 409 conflict', () => {
+    const view = describeDraftError(
+      apiError(409, { error: 'pending_questions', pendingQuestionIds: ['q-2'] }),
+    );
+
+    expect(view.conflict).toBe('pending_questions');
+    expect(view.questionIds).toEqual(['q-2']);
+  });
+
+  it('says the course does not use AI on a 409 ai_disabled', () => {
+    expect(describeDraftError(apiError(409, { error: 'ai_disabled' })).message).toContain(
+      'no usa IA',
+    );
+  });
+
+  it('a 404 does not say whether the draft exists', () => {
+    expect(describeDraftError(apiError(404, { error: 'not_found' })).message).toBe(
       'El pedido o el borrador no existe, o no es de un curso tuyo.',
     );
   });

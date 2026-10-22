@@ -24,7 +24,7 @@ const CASES: readonly (readonly [string, ValidationTarget])[] = [
   ['suites[0].select.methods', { kind: 'card', cardUid: 'uid-a', field: 'methods' }],
   ['suites[0].select', { kind: 'card', cardUid: 'uid-a', field: 'select' }],
   ['suites[0]', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
-  ['suites[1].visibility', { kind: 'card', cardUid: 'uid-b', field: 'card' }],
+  ['suites[1].visibility', { kind: 'card', cardUid: 'uid-b', field: 'visibility' }],
   ['suites[0].weight', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
   ['suites[0].select.packages', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
   ['suites[2].id', { kind: 'general' }],
