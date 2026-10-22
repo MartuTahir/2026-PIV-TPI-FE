@@ -17,7 +17,6 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -183,7 +182,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     TheoryBankTableComponent,
     TheoryQuestionViewComponent,
     RouterLink,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -214,9 +212,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       <header class="bank-header">
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
-          @if (items.hasValue()) {
-            <generic-badge tone="primary" appearance="outline">{{ countText() }}</generic-badge>
-          }
         </div>
         <div class="bank-header-actions">
           <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
@@ -568,11 +563,12 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         overflow: hidden;
       }
 
+      /* The list on top and the pager pinned to the bottom of the area, whatever the page holds. */
       .bank-table-container {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
-        align-content: start;
+        height: 100%;
         min-width: 0;
       }
 
@@ -643,6 +639,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       .pagination {
         display: flex;
         justify-content: center;
+        margin-top: auto;
         padding-block: var(--space-2);
       }
 
