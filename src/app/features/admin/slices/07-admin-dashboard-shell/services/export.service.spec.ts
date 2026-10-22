@@ -111,6 +111,18 @@ describe('ExportService', () => {
       expect(result).toContain('"XP base, con ""dificultad"" media"');
     });
 
+    it('should neutralize a text that a spreadsheet would run as a formula, keeping numbers', () => {
+      const data = [
+        { name: '=HYPERLINK("http://x","y")', lastName: '+1', other: '-cmd', at: '@SUM(A1)' },
+        { name: 'Ana', lastName: 'Pérez', other: -5, at: 'a@b.com' },
+      ];
+
+      const result = service.convertToCsv(data);
+
+      expect(result).toContain(`"'=HYPERLINK(""http://x"",""y"")","'+1","'-cmd","'@SUM(A1)"`);
+      expect(result).toContain('"Ana","Pérez","-5","a@b.com"');
+    });
+
     it('should handle complex object/JSON values by stringifying them', () => {
       const data = [{ key: 'PAR-01', value: { easy: 100, hard: 500 } }];
 

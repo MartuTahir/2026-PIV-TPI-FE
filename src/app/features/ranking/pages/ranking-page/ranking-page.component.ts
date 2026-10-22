@@ -541,12 +541,15 @@ export class RankingPageComponent {
   }
 
   /**
-   * Downloads the ranking the staff sees (the whole course, or the picked group) by position, with
-   * the columns of the table. The BOM keeps the accents of the names readable in Excel, and the
-   * locale picks the separators: a Spanish Excel splits on ';' and reads '66,7' as a number.
+   * Downloads the ranking the staff sees (the whole course, or the picked group) with the columns
+   * of the table, always in the course order: its positions are the ones the promotion and risk
+   * state go by, so a personal view by grade never mixes both in the file. The BOM keeps the
+   * accents of the names readable in Excel, and the locale picks the separators: a Spanish Excel
+   * splits on ';' and reads '66,7' as a number.
    */
   protected exportCsv(): void {
-    if (this.view()?.role !== 'TEACHER') return;
+    const v = this.view();
+    if (v?.role !== 'TEACHER') return;
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
     const decimals = new Intl.NumberFormat(this.i18n.locale(), {
@@ -554,7 +557,8 @@ export class RankingPageComponent {
       useGrouping: false,
     });
     const delimiter = decimals.format(1.5).includes(',') ? ';' : ',';
-    const rows: ExportRow[] = [...this.lines()]
+    const rows: ExportRow[] = v.rows
+      .map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
       .sort((a, b) => a.position - b.position)
       .map(line => {
         const r = line.row as RankingRow;

@@ -546,6 +546,28 @@ describe('RankingPageComponent', () => {
       expect(lines).toHaveLength(5);
     });
 
+    it('exports the course order even when the staff view is by grade, so places and state agree', async () => {
+      localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+      try {
+        const view = zoned();
+        view.rows[1] = { ...view.rows[1], avgScore: 95 };
+        const el = create(view);
+        const save = vi
+          .spyOn(TestBed.inject(ExportService), 'saveBlob')
+          .mockImplementation(() => undefined);
+
+        el.querySelector<HTMLElement>('.export-btn button, .export-btn')!.click();
+
+        const lines = (await save.mock.calls[0][0].text()).split('\r\n');
+        // The table shows row 2 first (best grade), but the file keeps the course positions.
+        expect(lines[1]).toMatch(/^"1";"Núñez";"Íñigo";/);
+        expect(lines[1]).toMatch(/"Candidato"$/);
+        expect(lines[2]).toMatch(/^"2";/);
+      } finally {
+        localStorage.removeItem('tpi.view.ranking.order');
+      }
+    });
+
     it('offers neither to a student', () => {
       const me = row(1, { zone: 'p90' });
       const view: StudentRankingView = {
@@ -1601,9 +1623,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       function staffPage(rows: RankingRow[]): {
         fixture: ReturnType<typeof TestBed.createComponent<RankingPageComponent>>;
         getRanking: ReturnType<typeof vi.fn>;
-        updateRankingOrder: ReturnType<typeof vi.fn>;
       } {
-        const updateRankingOrder = vi.fn().mockReturnValue(of(undefined));
         const getRanking = vi.fn().mockReturnValue(
           of({
             role: 'TEACHER',
@@ -1619,12 +1639,12 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
-            { provide: RankingDataPort, useValue: { getRanking, updateRankingOrder } },
+            { provide: RankingDataPort, useValue: { getRanking } },
           ],
         });
         const fixture = TestBed.createComponent(RankingPageComponent);
         fixture.detectChanges();
-        return { fixture, getRanking, updateRankingOrder };
+        return { fixture, getRanking };
       }
 
       const bodyRows = (el: HTMLElement): string[][] =>
@@ -1633,7 +1653,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         );
 
       it('orders the table by grade without asking the backend, and keeps the pick here', () => {
-        const { fixture, getRanking, updateRankingOrder } = staffPage([
+        const { fixture, getRanking } = staffPage([
           row(1, { xpTotal: 900, avgScore: 50, tiebreak: 'badges' }),
           row(2, { xpTotal: 800, avgScore: 90 }),
           row(3, { xpTotal: 700, avgScore: null }),
@@ -1653,7 +1673,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         ]);
         // The tiebreak note told how the course order settled a tie: not this order's.
         expect(el.querySelector('tbody .tiebreak')).toBeNull();
-        expect(updateRankingOrder).not.toHaveBeenCalled();
+        // Only the first read: picking an order never asks the backend again.
         expect(getRanking).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem('tpi.view.ranking.order')).toBe('SCORE');
       });
