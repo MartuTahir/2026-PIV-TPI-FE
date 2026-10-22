@@ -281,7 +281,6 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
   readonly fieldErrors = signal<Record<string, string>>({});
 
   private lastPayload: GoalUpdateRequest | null = null;
-  private lastPublishes = false;
 
   constructor() {
     effect(() => {
@@ -289,6 +288,9 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
       this.goalId();
       this.submitForbidden.set(false);
       this.closedByServer.set(false);
+      this.lastPayload = null;
+      this.errorDetail.set(undefined);
+      this.fieldErrors.set({});
     });
   }
 
@@ -299,57 +301,49 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
   onSubmit(event: { request: GoalUpdateRequest; asDraft?: boolean }): void {
     if (this.isSubmitting() || !this.canMutate()) return;
     this.lastPayload = event.request;
-    this.lastPublishes = false;
-    this.sendUpdate(event.request, false);
+    this.sendUpdate(event.request);
   }
 
-  /** Saves a draft's changes and then publishes it; publishing is skipped if saving fails. */
+  /** Saves and publishes in one transaction, so a publication failure saves no partial changes. */
   onSaveAndPublish(event: { request: GoalUpdateRequest }): void {
-    if (this.isSubmitting() || !this.canMutate()) return;
-    this.lastPayload = event.request;
-    this.lastPublishes = true;
-    this.sendUpdate(event.request, true);
+    this.onSubmit({ request: { ...event.request, publish: true } });
   }
 
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
-      this.sendUpdate(this.lastPayload, this.lastPublishes);
+      this.sendUpdate(this.lastPayload);
     }
   }
 
-  private sendUpdate(req: GoalUpdateRequest, publishAfterSave: boolean): void {
+  private sendUpdate(req: GoalUpdateRequest): void {
+    const courseId = this.courseId();
+    const goalId = this.goalId();
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
 
-    this.goalsService.update(this.courseId(), Number(this.goalId()), req).subscribe({
-      next: () => {
-        if (publishAfterSave) {
-          this.sendPublish();
-          return;
-        }
-        this.isSubmitting.set(false);
-        this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.saved'));
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
-      },
-      error: (err: unknown) => this.onRequestError(err),
-    });
-  }
-
-  /** Runs once the changes are saved, so a failure here leaves them saved. */
-  private sendPublish(): void {
-    this.goalsService.publish(this.courseId(), Number(this.goalId())).subscribe({
+    this.goalsService.update(courseId, Number(goalId), req).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.published'));
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.toast.success(
+          this.i18n.t(
+            req.publish
+              ? 'marketplace.goals.manage.toasts.published'
+              : 'marketplace.goals.manage.toasts.saved',
+          ),
+        );
+        this.leave.leaveAfterSave(['/marketplace/manage', courseId, 'goals']);
       },
-      error: (err: unknown) => this.onRequestError(err),
+      error: (err: unknown) => {
+        this.isSubmitting.set(false);
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.onRequestError(err);
+      },
     });
   }
 
   private onRequestError(err: unknown): void {
-    this.isSubmitting.set(false);
     if (isCourseClosedError(err)) {
       this.closedByServer.set(true);
     } else if (isMarketForbidden(err)) {
