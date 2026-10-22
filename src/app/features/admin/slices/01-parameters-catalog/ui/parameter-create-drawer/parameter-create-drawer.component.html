@@ -111,10 +111,18 @@
       />
 
       <!-- Restricciones según tipo de dato -->
-      <fieldset class="rules-fieldset field-span-2">
-        <legend class="rules-legend">
-          {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
-        </legend>
+      <!-- The group takes its name from the heading, not from a legend, so the help can sit beside it. -->
+      <fieldset
+        class="rules-fieldset field-span-2"
+        role="group"
+        aria-labelledby="h-create-parameter-rules"
+      >
+        <div class="title-row">
+          <generic-title id="h-create-parameter-rules" [level]="3">
+            {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.validationRules" />
+        </div>
 
         @if (isNumericType()) {
           <div class="numeric-rules-grid">

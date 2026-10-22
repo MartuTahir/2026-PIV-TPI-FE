@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
@@ -63,6 +64,7 @@ import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 /** Rows per page of the catalog table. */
 const PAGE_SIZE = 10;
@@ -92,6 +94,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
     ParameterHistoryPanelComponent,
@@ -116,6 +119,9 @@ export class ParameterCatalogPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help beside the page heading (HC-05). */
+  protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
   readonly parametersResource = this.parametersService.parametersResource();
 

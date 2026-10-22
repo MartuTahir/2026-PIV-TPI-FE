@@ -7286,7 +7286,8 @@
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
-          "rowActionsAria": "Acciones de {{ key }}"
+          "rowActionsAria": "Acciones de {{ key }}",
+          "title": "Parámetros globales"
         },
         "create": {
           "button": "Crear parámetro",
@@ -7368,6 +7369,25 @@
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
             "numericMaxInvalid": "El valor máximo no es un número válido."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Parámetros globales",
+            "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
+            "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
+            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado."
+          },
+          "validationRules": {
+            "title": "Restricciones de validación",
+            "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
+            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+          },
+          "difficultiesAndLevels": {
+            "title": "Dificultades y niveles",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
+            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
           }
         }
       },
