@@ -1,0 +1,72 @@
+<div
+  class="table-scroll"
+  role="region"
+  tabindex="0"
+  [attr.aria-label]="'sandboxExecutions.table.regionLabel' | t"
+>
+  <generic-table
+    [caption]="'sandboxExecutions.table.caption' | t: { challenge: challengeTitle() }"
+    [columns]="columns()"
+    [rows]="rows()"
+    rowKey="id"
+    [searchable]="false"
+    [pageSize]="rows().length || 1"
+    [emptyMessage]="'sandboxExecutions.states.emptyTitle' | t"
+  >
+    <ng-template genericTableCell="status" let-row>
+      @let execution = executionOf(row);
+      @let status = view(execution);
+      <generic-badge size="sm" [tone]="status.tone" [appearance]="status.appearance">
+        @if (status.icon; as icon) {
+          <generic-icon [name]="icon" [size]="12" aria-hidden="true" />
+        }
+        {{ 'sandboxExecutions.status.' + execution.status | t }}
+      </generic-badge>
+    </ng-template>
+
+    <ng-template genericTableCell="duration" let-row>
+      @if (durationText(executionOf(row)); as text) {
+        {{ text }}
+      } @else {
+        <span aria-hidden="true">—</span>
+        <span class="tpi-sr-only">{{ 'sandboxExecutions.table.notFinished' | t }}</span>
+      }
+    </ng-template>
+
+    <ng-template genericTableCell="queuedAt" let-row>
+      {{ executionOf(row).queuedAt | appDateTime }}
+    </ng-template>
+
+    <ng-template genericTableCell="cause" let-row>
+      @if (causeKeyOf(executionOf(row)); as key) {
+        {{ key | t }}
+      } @else {
+        <span aria-hidden="true">—</span>
+        <span class="tpi-sr-only">{{ 'sandboxExecutions.table.noCause' | t }}</span>
+      }
+    </ng-template>
+
+    <ng-template genericTableCell="action" let-row>
+      @let execution = executionOf(row);
+      @if (canRegrade(execution)) {
+        @let running = regradingId() === execution.id;
+        <generic-button
+          #trigger
+          variant="ghost"
+          size="sm"
+          [disabled]="running"
+          [ariaLabel]="
+            running
+              ? undefined
+              : ('sandboxExecutions.regrade.actionLabel' | t: { attempt: execution.attemptId })
+          "
+          (click)="request(execution, trigger)"
+        >
+          {{
+            (running ? 'sandboxExecutions.regrade.running' : 'sandboxExecutions.regrade.action') | t
+          }}
+        </generic-button>
+      }
+    </ng-template>
+  </generic-table>
+</div>
