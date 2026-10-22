@@ -6097,6 +6097,20 @@
           "triggeredAt": "Disparada",
           "notification": "Notificación"
         }
+      },
+      "help": {
+        "thresholds": {
+          "title": "Umbrales configurados",
+          "step1": "Un umbral es el rango aceptable de un indicador, para un curso o para toda la plataforma.",
+          "step2": "Cada 15 minutos se revisan los umbrales activos: si el valor queda debajo del mínimo o arriba del máximo, se dispara una alerta.",
+          "step3": "Un umbral deshabilitado no se revisa; al deshabilitarlo o eliminarlo, sus alertas activas pasan a inactivas."
+        },
+        "alerts": {
+          "title": "Alertas",
+          "step1": "Una alerta avisa que un indicador quedó fuera del rango de su umbral, y está activa mientras siga afuera.",
+          "step2": "Pasa a inactiva sola cuando el valor vuelve al rango o cuando se deshabilita o elimina su umbral.",
+          "step3": "Una alerta activa de un curso se notifica a sus alumnos una sola vez: después se muestra cuándo se envió."
+        }
       }
     },
     "reportBuilder": {
