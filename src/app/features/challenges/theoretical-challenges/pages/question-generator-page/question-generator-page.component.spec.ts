@@ -449,6 +449,83 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     );
   });
 
+  describe('the steps of the followed request', () => {
+    const steps = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'generic-stepper li.tpi-wizard-step',
+        ),
+      );
+
+    const follow = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      status: GenerationRequest['status'],
+    ): void => {
+      followed.value.set(request({ status }));
+      fixture.detectChanges();
+    };
+
+    it('is not on the page before a request is followed', () => {
+      expect(steps(render())).toHaveLength(0);
+    });
+
+    it.each([
+      ['PENDING', 0],
+      ['GENERATING', 1],
+      ['READY', 2],
+    ] as const)('%s marks the step %i as the current one', (status, index) => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, status);
+
+      const all = steps(fixture);
+      expect(all.map(step => step.getAttribute('aria-current'))).toEqual(
+        all.map((_, i) => (i === index ? 'step' : null)),
+      );
+    });
+
+    it('names the steps like the statuses of the history', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'PENDING');
+
+      expect(steps(fixture).map(step => step.textContent?.trim())).toEqual([
+        expect.stringContaining('En cola'),
+        expect.stringContaining('Generando'),
+        expect.stringContaining('Listo para revisar'),
+      ]);
+    });
+
+    it('has no line once the request failed', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+
+      expect(steps(fixture)).toHaveLength(0);
+    });
+
+    it('goes back to the line if the request is followed again after a failure', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+      follow(fixture, 'PENDING');
+
+      expect(steps(fixture)).toHaveLength(3);
+    });
+
+    it('never offers a step to click: they only show where the request is', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'GENERATING');
+
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'generic-stepper button',
+      );
+      expect(buttons).toHaveLength(3);
+      expect(Array.from(buttons).every(button => button.disabled)).toBe(true);
+    });
+  });
+
   describe('the mascot of the followed request', () => {
     const liveRegion = (
       fixture: ComponentFixture<QuestionGeneratorPageComponent>,

@@ -23,6 +23,8 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericStep,
+  GenericStepper,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -66,6 +68,9 @@ import {
 } from '../../ui/generation-request-list/generation-request-list.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
+/** The steps of a request that goes well; a `FAILED` one has none. */
+const FOLLOWED_STEPS: readonly GenerationRequestStatus[] = ['PENDING', 'GENERATING', 'READY'];
+
 /**
  * Says where a followed request stands, for the live region (HU85 CA1).
  * @param status the current status of the request
@@ -108,6 +113,7 @@ export const followedStatusMessage = (
     GenericEmptyState,
     GenericSelect,
     GenericSkeleton,
+    GenericStepper,
     GenericSubtitle,
     GenericTitle,
     MascotComponent,
@@ -269,6 +275,10 @@ export const followedStatusMessage = (
                   }
                 </generic-callout>
               </div>
+              @if (followedStepIndex() >= 0) {
+                <!-- Decorative: the steps never act, and #followed-status says where the request is. -->
+                <generic-stepper [steps]="followedSteps()" [currentIndex]="followedStepIndex()" />
+              }
             }
             @if (followedError(); as failure) {
               <generic-callout tone="danger" [title]="'theoretical.generator.followedError' | t">
@@ -512,6 +522,21 @@ export class QuestionGeneratorPageComponent {
           this.failureAdjustReason() !== undefined,
         )
       : '';
+  });
+
+  /** The steps a request goes through, named like the statuses of the history. */
+  protected readonly followedSteps = computed<GenericStep[]>(() =>
+    FOLLOWED_STEPS.map(status => ({
+      id: status,
+      label: this.t(GENERATION_STATUS_LABELS[status]),
+      locked: true,
+    })),
+  );
+
+  /** Where the followed request stands in the steps; -1 once it failed, when there is no line. */
+  protected readonly followedStepIndex = computed(() => {
+    const status = this.followedRequest()?.status;
+    return status ? FOLLOWED_STEPS.indexOf(status) : -1;
   });
 
   protected readonly followedMood = computed(() => {
