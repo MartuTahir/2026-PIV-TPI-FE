@@ -76,8 +76,23 @@ export class CommentThreadComponent {
   /** Emitted when the person gives up writing. */
   readonly cancelled = output<void>();
 
-  /** Emitted when the person asks to delete one of their comments. */
+  /** ID of the comment whose inline delete confirmation is open, or an empty string. */
+  readonly confirmingCommentId = input('');
+
+  /** Whether the host is deleting the comment under confirmation. */
+  readonly deleting = input(false, { transform: booleanAttribute });
+
+  /** Failure of the last delete attempt, already translated, shown in that comment. */
+  readonly deleteFailure = input<{ commentId: string; message: string } | null>(null);
+
+  /** Emitted when the person asks to delete one of their comments (opens the confirmation). */
   readonly deleteRequested = output<PostComment>();
+
+  /** Emitted when the person confirms the deletion of a comment. */
+  readonly deleteConfirmed = output<PostComment>();
+
+  /** Emitted when the person dismisses the confirmation without deleting. */
+  readonly deleteCancelled = output<PostComment>();
 
   protected readonly maxLength = MAX_COMMENT_LENGTH;
 
@@ -95,7 +110,30 @@ export class CommentThreadComponent {
   /** Error shown under the field: only after the first submit, then always up to date. */
   protected readonly errorKey = computed(() => (this.attempted() ? this.issueKey() : ''));
 
+  /** ID of the confirming comment when it belongs to this thread, or an empty string. */
+  private readonly confirmingOwnId = computed(() => {
+    const id = this.confirmingCommentId();
+    return this.comments().some(comment => comment.id === id) ? id : '';
+  });
+
   constructor() {
+    let previousConfirming = '';
+    effect(() => {
+      const current = this.confirmingOwnId();
+      const before = previousConfirming;
+      previousConfirming = current;
+      if (current) {
+        afterNextRender(() => this.focusInComment(current, '.comment-confirm-cancel'), {
+          injector: this.injector,
+        });
+      } else if (before) {
+        // No-op when the comment was deleted: the host then moves the focus on its own
+        afterNextRender(() => this.focusInComment(before, '.comment-delete'), {
+          injector: this.injector,
+        });
+      }
+    });
+
     effect(() => {
       if (!this.composerOpen()) return;
       untracked(() => {
@@ -126,9 +164,20 @@ export class CommentThreadComponent {
     this.submitted.emit(this.draft().trim());
   }
 
+  protected cancelDelete(comment: PostComment): void {
+    if (this.deleting()) return;
+    this.deleteCancelled.emit(comment);
+  }
+
   protected cancel(): void {
     if (this.submitting()) return;
     this.cancelled.emit();
+  }
+
+  private focusInComment(commentId: string, selector: string): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>(`#comment-${commentId} ${selector}`)
+      ?.focus();
   }
 
   private focusField(): void {

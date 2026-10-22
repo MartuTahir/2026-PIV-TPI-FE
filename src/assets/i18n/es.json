@@ -18668,8 +18668,10 @@
           "validationFailed": "Revisá el comentario: debe tener entre 1 y 1000 caracteres."
         },
         "deleteConfirm": {
-          "title": "¿Eliminar comentario?",
-          "message": "Tu comentario dejará de mostrarse y en su lugar se verá «Comentario eliminado». No se puede deshacer.",
+          "question": "¿Eliminar este comentario?",
+          "confirm": "Eliminar",
+          "cancel": "Cancelar",
+          "deleting": "Eliminando...",
           "success": "Comentario eliminado."
         }
       }

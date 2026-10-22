@@ -18668,8 +18668,10 @@
           "validationFailed": "Check the comment: it must be between 1 and 1000 characters long."
         },
         "deleteConfirm": {
-          "title": "Delete comment?",
-          "message": "Your comment will stop being shown and “Comment deleted” will appear in its place. This cannot be undone.",
+          "question": "Delete this comment?",
+          "confirm": "Delete",
+          "cancel": "Cancel",
+          "deleting": "Deleting...",
           "success": "Comment deleted."
         }
       }

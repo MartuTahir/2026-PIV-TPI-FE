@@ -274,7 +274,12 @@
           [submitError]="commentSubmitError()"
           (submitted)="submitComment('post', $event)"
           (cancelled)="cancelComment('post')"
+          [confirmingCommentId]="confirmingCommentId()"
+          [deleting]="isDeleting()"
+          [deleteFailure]="commentDeleteFailure()"
           (deleteRequested)="requestDeleteComment($event)"
+          (deleteCancelled)="cancelDeleteComment()"
+          (deleteConfirmed)="confirmDeleteComment($event)"
         />
       }
     </article>
@@ -520,7 +525,12 @@
                       [submitError]="commentSubmitError()"
                       (submitted)="submitComment(answer.id, $event)"
                       (cancelled)="cancelComment(answer.id)"
+                      [confirmingCommentId]="confirmingCommentId()"
+                      [deleting]="isDeleting()"
+                      [deleteFailure]="commentDeleteFailure()"
                       (deleteRequested)="requestDeleteComment($event)"
+                      (deleteCancelled)="cancelDeleteComment()"
+                      (deleteConfirmed)="confirmDeleteComment($event)"
                     />
                   }
                 </div>

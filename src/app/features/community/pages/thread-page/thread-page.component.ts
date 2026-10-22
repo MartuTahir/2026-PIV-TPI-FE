@@ -381,10 +381,16 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** Target being confirmed for deletion. */
-  readonly deleteTarget = signal<{ type: 'post' | 'answer' | 'comment'; id: string } | null>(null);
+  readonly deleteTarget = signal<{ type: 'post' | 'answer'; id: string } | null>(null);
 
   /** Whether the confirm modal is open. */
   readonly isDeleteConfirmOpen = signal(false);
+
+  /** ID of the comment whose inline delete confirmation is open (one at a time). */
+  readonly confirmingCommentId = signal('');
+
+  /** Failure of the last comment delete attempt, shown in that comment. */
+  readonly commentDeleteFailure = signal<{ commentId: string; message: string } | null>(null);
 
   /** Whether deletion request is in flight. */
   readonly isDeleting = signal(false);
@@ -395,9 +401,6 @@ export class ThreadPageComponent implements OnInit {
     if (target?.type === 'post') {
       return this.i18n.t('community.thread.deleteConfirm.postTitle');
     }
-    if (target?.type === 'comment') {
-      return this.i18n.t('community.thread.comments.deleteConfirm.title');
-    }
     return this.i18n.t('community.thread.deleteConfirm.answerTitle');
   });
 
@@ -406,9 +409,6 @@ export class ThreadPageComponent implements OnInit {
     const target = this.deleteTarget();
     if (target?.type === 'post') {
       return this.i18n.t('community.thread.deleteConfirm.postMessage');
-    }
-    if (target?.type === 'comment') {
-      return this.i18n.t('community.thread.comments.deleteConfirm.message');
     }
     return this.i18n.t('community.thread.deleteConfirm.answerMessage');
   });
@@ -681,9 +681,47 @@ export class ThreadPageComponent implements OnInit {
     this.isDeleteConfirmOpen.set(true);
   }
 
+  /** Opens the inline confirmation of a comment, closing any other one. */
   requestDeleteComment(comment: PostComment): void {
-    this.deleteTarget.set({ type: 'comment', id: comment.id });
-    this.isDeleteConfirmOpen.set(true);
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set(comment.id);
+  }
+
+  /** Closes the inline confirmation without deleting. */
+  cancelDeleteComment(): void {
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set('');
+  }
+
+  /** Deletes the confirmed comment; a failure stays inline in that comment. */
+  confirmDeleteComment(comment: PostComment): void {
+    if (this.isDeleting()) return;
+
+    const { target, next } = this.locateComment(comment.id);
+    this.isDeleting.set(true);
+    this.commentDeleteFailure.set(null);
+
+    this.communityService
+      .deleteComment(comment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.confirmingCommentId.set('');
+          this.markCommentDeleted(comment.id);
+          this.toastService.success(this.i18n.t('community.thread.comments.deleteConfirm.success'));
+          this.focusAfterCommentDeleted(comment.id, target, next);
+        },
+        error: err => {
+          this.isDeleting.set(false);
+          this.commentDeleteFailure.set({
+            commentId: comment.id,
+            message: this.resolveDeleteError(err),
+          });
+        },
+      });
   }
 
   cancelDelete(): void {
@@ -708,26 +746,6 @@ export class ThreadPageComponent implements OnInit {
             this.deleteTarget.set(null);
             this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
             this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
-          },
-          error: err => {
-            this.isDeleting.set(false);
-            this.toastService.error(this.resolveDeleteError(err));
-          },
-        });
-    } else if (target.type === 'comment') {
-      this.communityService
-        .deleteComment(target.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.isDeleting.set(false);
-            this.isDeleteConfirmOpen.set(false);
-            this.deleteTarget.set(null);
-            this.markCommentDeleted(target.id);
-            this.toastService.success(
-              this.i18n.t('community.thread.comments.deleteConfirm.success'),
-            );
-            this.focusComment(target.id);
           },
           error: err => {
             this.isDeleting.set(false);
@@ -834,6 +852,45 @@ export class ThreadPageComponent implements OnInit {
       () => {
         const host = this.document.getElementById(hostId);
         (host?.querySelector<HTMLElement>('button') ?? host)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Finds the thread a comment belongs to and the comment that follows it there. */
+  private locateComment(commentId: string): { target: string; next: PostComment | undefined } {
+    const find = (
+      comments: readonly PostComment[] | undefined,
+      target: string,
+    ): { target: string; next: PostComment | undefined } | null => {
+      const index = (comments ?? []).findIndex(c => c.id === commentId);
+      return index < 0 ? null : { target, next: comments?.[index + 1] };
+    };
+    const inPost = find(this.post()?.comments, 'post');
+    if (inPost) return inPost;
+    for (const answer of this.answers()) {
+      const found = find(answer.comments, answer.id);
+      if (found) return found;
+    }
+    return { target: 'post', next: undefined };
+  }
+
+  /** Moves the focus to the next comment, or to the comment button, or to the removed comment. */
+  private focusAfterCommentDeleted(
+    commentId: string,
+    target: string,
+    next: PostComment | undefined,
+  ): void {
+    if (next) {
+      this.focusComment(next.id);
+      return;
+    }
+    const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
+    afterNextRender(
+      () => {
+        const host = this.document.getElementById(hostId);
+        const button = host?.querySelector<HTMLElement>('button') ?? host;
+        (button ?? this.document.getElementById(`comment-${commentId}`))?.focus();
       },
       { injector: this.injector },
     );

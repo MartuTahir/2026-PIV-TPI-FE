@@ -169,8 +169,6 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.errors.accessDenied': 'No tenés permiso para comentar.',
     'community.thread.comments.errors.notFound': 'El contenido ya no está disponible.',
     'community.thread.comments.errors.validationFailed': 'Revisá el comentario.',
-    'community.thread.comments.deleteConfirm.title': '¿Eliminar comentario?',
-    'community.thread.comments.deleteConfirm.message': 'No se puede deshacer.',
     'community.thread.comments.deleteConfirm.success': 'Comentario eliminado.',
   };
 
@@ -1380,19 +1378,44 @@ describe('ThreadPageComponent', () => {
       expect(component.canDeleteComment(myComment)).toBe(false);
     });
 
-    it('asks for confirmation before deleting and marks the comment as removed', async () => {
+    it('opens the inline confirmation without deleting and without the modal', async () => {
       await load();
 
       component.requestDeleteComment(myComment);
-      expect(component.deleteTarget()).toEqual({ type: 'comment', id: 'comment-mine' });
-      expect(component.isDeleteConfirmOpen()).toBe(true);
-      expect(component.deleteConfirmTitle()).toBe('¿Eliminar comentario?');
-      expect(communityService.deleteComment).not.toHaveBeenCalled();
 
-      component.confirmDelete();
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.deleteTarget()).toBeNull();
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+
+    it('keeps a single confirmation open: asking for another one replaces it', async () => {
+      await load();
+
+      component.requestDeleteComment(myComment);
+      component.requestDeleteComment(answerComment);
+
+      expect(component.confirmingCommentId()).toBe('comment-on-answer');
+    });
+
+    it('closes the confirmation on cancel and deletes nothing', async () => {
+      await load();
+      component.requestDeleteComment(myComment);
+
+      component.cancelDeleteComment();
+
+      expect(component.confirmingCommentId()).toBe('');
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+
+    it('marks the comment as removed, closes the confirmation and toasts on confirm', async () => {
+      await load();
+      component.requestDeleteComment(myComment);
+
+      component.confirmDeleteComment(myComment);
 
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-mine');
-      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.confirmingCommentId()).toBe('');
       const removed = component.post()?.comments.find(c => c.id === 'comment-mine');
       expect(removed?.isDeleted).toBe(true);
       expect(removed?.contentText).toBeNull();
@@ -1404,36 +1427,76 @@ describe('ThreadPageComponent', () => {
       await load();
 
       component.requestDeleteComment(answerComment);
-      component.confirmDelete();
+      component.confirmDeleteComment(answerComment);
 
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-on-answer');
       expect(component.answers()[0].comments?.[0].isDeleted).toBe(true);
     });
 
-    it('tells a read-only community apart from a locked thread when deleting fails', async () => {
+    it('moves the focus to the next comment after deleting', async () => {
+      await load();
+
+      component.confirmDeleteComment(myComment);
+      await fixture.whenStable();
+
+      expect(document.activeElement?.id).toBe(`comment-${otherComment.id}`);
+    });
+
+    it('moves the focus to the comment button when it was the last comment', async () => {
+      await load();
+      const button = document.querySelector<HTMLElement>('#answer-comment-button-answer-1 button');
+      expect(button).not.toBeNull();
+
+      component.confirmDeleteComment(answerComment);
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('shows a read-only community inline in that comment and keeps the confirmation open', async () => {
       await load();
       communityService.deleteComment.mockReturnValue(
         throwError(() => fail(409, 'community-read-only')),
       );
 
       component.requestDeleteComment(myComment);
-      component.confirmDelete();
+      component.confirmDeleteComment(myComment);
 
-      expect(toastService.error).toHaveBeenCalledWith(
-        'La comunidad se encuentra en modo solo lectura.',
-      );
+      expect(component.commentDeleteFailure()).toEqual({
+        commentId: 'comment-mine',
+        message: 'La comunidad se encuentra en modo solo lectura.',
+      });
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(toastService.error).not.toHaveBeenCalled();
     });
 
-    it('keeps the comment and shows an error toast when deleting fails', async () => {
+    it.each([403, 404, 409])('keeps the comment and shows the %i inline', async status => {
       await load();
-      communityService.deleteComment.mockReturnValue(throwError(() => fail(403)));
+      communityService.deleteComment.mockReturnValue(throwError(() => fail(status)));
 
       component.requestDeleteComment(myComment);
-      component.confirmDelete();
+      component.confirmDeleteComment(myComment);
 
       expect(component.post()?.comments.find(c => c.id === 'comment-mine')?.isDeleted).toBe(false);
-      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(component.commentDeleteFailure()?.commentId).toBe('comment-mine');
+      expect(component.commentDeleteFailure()?.message).not.toBe('');
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(toastService.error).not.toHaveBeenCalled();
       expect(component.isDeleting()).toBe(false);
+    });
+
+    it('clears the inline failure when the confirmation is reopened or cancelled', async () => {
+      await load();
+      communityService.deleteComment.mockReturnValue(throwError(() => fail(403)));
+      component.requestDeleteComment(myComment);
+      component.confirmDeleteComment(myComment);
+
+      component.cancelDeleteComment();
+      expect(component.commentDeleteFailure()).toBeNull();
+
+      component.confirmDeleteComment(myComment);
+      component.requestDeleteComment(myComment);
+      expect(component.commentDeleteFailure()).toBeNull();
     });
   });
 });
