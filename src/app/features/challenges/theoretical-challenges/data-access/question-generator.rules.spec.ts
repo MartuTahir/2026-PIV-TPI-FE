@@ -2,6 +2,8 @@ import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+
 import {
   GenerationMaterialDocument,
   GenerationRequest,
@@ -17,6 +19,7 @@ import {
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
   generationMood,
+  httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -50,6 +53,21 @@ const validForm = (overrides: Partial<GenerationFormValue> = {}): GenerationForm
 
 const problem = (status: number, body: object, headers?: HttpHeaders): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body, headers });
+
+/** What the generator gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 describe('validateGenerationForm (HU85)', () => {
   it('accepts the default split with one document', () => {
@@ -547,6 +565,49 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     expect(describeGeneratorError(problem(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
     );
+  });
+});
+
+describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a problem+json)', () => {
+  it('says the course does not use AI on a 409 ai_disabled', () => {
+    const view = describeGeneratorError(
+      apiError(409, { error: 'ai_disabled', code: 'AI_DISABLED' }),
+    );
+
+    expect(view.message).toContain('no usa IA');
+    expect(view.retryable).toBe(false);
+  });
+
+  it('keeps the violations of a 400 validation_error', () => {
+    const view = describeGeneratorError(
+      apiError(400, {
+        error: 'validation_error',
+        violations: ['documents: page_to fuera de rango'],
+      }),
+    );
+
+    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+  });
+
+  it('says how long to wait after a 429, from retry_after in the body', () => {
+    expect(
+      describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
+    ).toContain('Podés volver a pedir en 1 h 30 min.');
+  });
+
+  it('lets the professor retry a 503', () => {
+    expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
+      true,
+    );
+  });
+
+  it('reads the status and the body of either shape', () => {
+    expect(httpFailureOf(apiError(409, { error: 'ai_disabled' }))).toEqual({
+      status: 409,
+      problem: expect.objectContaining({ error: 'ai_disabled' }) as ProblemDetails,
+    });
+    expect(httpFailureOf(problem(0, {}))?.status).toBe(0);
+    expect(httpFailureOf(new Error('boom'))).toBeUndefined();
   });
 });
 

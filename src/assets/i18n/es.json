@@ -2487,9 +2487,9 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Economía",
-      "community": "Comunidad",
-      "gamification": "Gamificación"
+      "economy": "Billetera",
+      "wallet": "Billetera",
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -2516,7 +2516,8 @@
       "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión",
       "signOutConfirmTitle": "¿Cerrar sesión?",
-      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?",
+      "aiKeys": "Mis keys de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -3418,6 +3419,10 @@
         "title": "Dispositivos de confianza",
         "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
+    },
+    "aiKeys": {
+      "title": "Mis keys de IA",
+      "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     }
   },
   "levelHud": {
@@ -5856,7 +5861,8 @@
         "material": "Material del curso",
         "quantity": "Cantidad de preguntas",
         "quantityLabel": "Preguntas a generar",
-        "typeSplit": "Reparto por tipo (%)",
+        "typeSplit": "Reparto entre los tipos que genera la IA (%)",
+        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.",
         "difficultySplit": "Reparto por dificultad (%)",
         "optional": "Indicaciones opcionales",
         "focus": "Tema de foco",
@@ -6415,6 +6421,19 @@
           "title": "Error al guardar",
           "body": "No se pudo guardar el archivo en el navegador."
         }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "KPIs de satisfacción",
+          "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
+          "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
+          "step3": "Un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+        },
+        "starDistribution": {
+          "title": "Distribución por estrellas",
+          "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
+        }
       }
     },
     "courseCatalog": {
@@ -6649,6 +6668,30 @@
           "title": "Importes estimados",
           "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
           "step2": "Por eso pueden diferir de lo que cobra el proveedor."
+        },
+        "monthSummary": {
+          "title": "Resumen del mes",
+          "step1": "Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
+          "step2": "El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.",
+          "step3": "No se cuentan los cursos con la IA desactivada."
+        },
+        "monthMetrics": {
+          "title": "Datos del mes",
+          "step1": "Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.",
+          "step2": "Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.",
+          "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso."
+        },
+        "ceilingUsage": {
+          "title": "Uso del techo mensual",
+          "step1": "El techo mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
+          "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.",
+          "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
+        },
+        "providersBalance": {
+          "title": "Saldo total de proveedores",
+          "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
+          "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
+          "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         }
       },
       "state": {
@@ -7258,7 +7301,8 @@
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
-          "rowActionsAria": "Acciones de {{ key }}"
+          "rowActionsAria": "Acciones de {{ key }}",
+          "title": "Parámetros globales"
         },
         "create": {
           "button": "Crear parámetro",
@@ -7340,6 +7384,25 @@
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
             "numericMaxInvalid": "El valor máximo no es un número válido."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Parámetros globales",
+            "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
+            "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
+            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado."
+          },
+          "validationRules": {
+            "title": "Restricciones de validación",
+            "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
+            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+          },
+          "difficultiesAndLevels": {
+            "title": "Dificultades y niveles",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
+            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
           }
         }
       },
@@ -7509,9 +7572,22 @@
         "actor": {
           "system": "Sistema"
         },
+        "help": {
+          "overview": {
+            "title": "Auditoría",
+            "step1": "Por ahora solo registra los parámetros globales: cada valor guardado y cada parámetro creado desde el catálogo.",
+            "step2": "«Alta de parámetro» es uno creado desde el catálogo; «Cambio de parámetro», cada valor que se guardó después, y también los valores iniciales de la plataforma.",
+            "step3": "Lo que escribe la propia plataforma, como los valores iniciales y los ajustes automáticos, figura como «Sistema»."
+          },
+          "beforeAfter": {
+            "title": "Antes y después",
+            "step1": "«Antes» es el valor anterior y «Después», el que quedó; en un alta, «Después» lista los campos de la definición.",
+            "step2": "Si el valor es un objeto, cada campo va en su fila y los que cambiaron dicen «Cambió».",
+            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, «Antes» dice «— (nuevo registro)»."
+          }
+        },
         "page": {
           "title": "Auditoría",
-          "description": "Historial de acciones administrativas.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
@@ -7546,6 +7622,7 @@
           "removedValue": "Quitado: {{ value }}"
         },
         "diff": {
+          "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
           "field": "Campo",
@@ -7778,8 +7855,8 @@
           "removedBody": "Se borró su clave del vault."
         },
         "mineTitle": "Mis claves",
-        "mineLede": "Tus claves de API. Las usás en cualquier curso donde seas docente, y solo vos las ves y las administrás.",
-        "mineNote": "Si rotás una clave, cambia en todos los cursos que la usan. El consumo con tus claves descuenta del presupuesto de IA de cada curso.",
+        "mineLede": "Tus claves de API personales. Solo vos las ves y las administrás, y se usan únicamente en los cursos donde las actives.",
+        "mineNote": "Si rotás una clave, cambia en todos los cursos donde está activada. Lo que gastes con tus claves no cuenta contra el presupuesto de IA del curso.",
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
@@ -7892,44 +7969,6 @@
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
         "assignedByOther": "Asignado por otro docente el {{ date }}"
-      },
-      "setup": {
-        "open": "Usar una clave en este curso",
-        "openHint": "Elegí una de tus claves, el modelo y las funciones en un solo paso.",
-        "title": "Usar en este curso",
-        "subtitle": "Una de tus claves, el modelo y las funciones que lo usan",
-        "noKeysTitle": "Todavía no cargaste claves",
-        "noKeysBody": "Cargá una clave en Mis claves y volvé a este paso.",
-        "key": "Clave",
-        "keyPlaceholder": "Elegí una de tus claves",
-        "keyHint": "Solo aparecen tus claves. La clave de otro docente no se puede usar acá.",
-        "addKey": "Cargar una clave nueva",
-        "newKey": "{{ name }} (nueva, se guarda al aplicar)",
-        "model": "Modelo",
-        "modelPlaceholder": "Elegí un modelo",
-        "modelHint": "Los que ya registraste y los que ofrece el proveedor con esa clave.",
-        "noModels": "Esta clave todavía no tiene modelos. Probá la conexión en Mis claves.",
-        "functions": "Funciones que lo usan",
-        "uses": {
-          "TUTOR": "Responde las consultas de los alumnos.",
-          "MODERATOR": "Revisa los mensajes antes de que lleguen al tutor.",
-          "EVALUATOR": "Evalúa los intentos; queda pendiente hasta calibrarlo.",
-          "EMBEDDING": "Indexa el material del curso para buscar en él."
-        },
-        "evaluatorTitle": "El evaluador necesita calibración",
-        "evaluatorBody": "Queda pendiente hasta que pase la calibración del curso. Mientras tanto sigue el evaluador que tenía el curso.",
-        "failedTitle": "No se aplicó nada",
-        "allOrNothing": "Se aplica todo junto: si algo falla, no cambia nada.",
-        "apply": "Usar en este curso",
-        "applying": "Aplicando…",
-        "done": "Listo: el curso usa {{ model }}",
-        "doneBody": "Para {{ functions }}.",
-        "doneEvaluator": "Para {{ functions }}. El evaluador queda pendiente de calibración.",
-        "errors": {
-          "key": "Elegí una de tus claves.",
-          "model": "Elegí un modelo de esa clave.",
-          "functions": "Elegí al menos una función."
-        }
       }
     },
     "calibration": {
@@ -8755,7 +8794,7 @@
   },
   "ranking": {
     "order": {
-      "label": "Criterio de orden",
+      "label": "Orden",
       "xp": "XP",
       "score": "Notas",
       "saving": "Guardando...",
@@ -8786,20 +8825,42 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
-      "studentsCount": "{{ count }} estudiantes",
-      "searchLabel": "Buscar cursos",
-      "searchPlaceholder": "Filtrar por nombre o comisión...",
-      "sortLabel": "Ordenar por",
-      "showArchived": "Mostrar cursos archivados",
-      "emptySearchTitle": "Sin coincidencias",
-      "emptySearchBody": "No encontramos cursos con ese criterio.",
-      "clearSearch": "Limpiar búsqueda",
-      "sortYearDesc": "Año más reciente",
-      "sortName": "Nombre (A-Z)",
+      "courseCount": "1 curso",
+      "coursesCount": "{{ count }} cursos",
+      "noun": "cursos",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Nombre, comisión o año",
+      "searchClear": "Limpiar búsqueda",
+      "yearLabel": "Año",
+      "yearAll": "Todos",
+      "sortLabel": "Ordenar",
+      "sortRecent": "Más recientes primero",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
+      "showArchived": "Mostrar archivados",
+      "emptySearchTitle": "Sin resultados",
+      "emptySearchBody": "Ningún curso coincide con los filtros elegidos.",
+      "clearFilters": "Limpiar filtros",
+      "commission": "Com. {{ commission }}",
       "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
+      },
+      "shortcuts": {
+        "label": "Ver por zona",
+        "promo": "Candidatos a promoción: {{ count }}",
+        "risk": "En zona de riesgo: {{ count }}"
+      },
+      "export": {
+        "csv": "Exportar CSV",
+        "position": "Puesto",
+        "lastName": "Apellido",
+        "firstName": "Nombre"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -8844,9 +8905,12 @@
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "zoneGap": {
+        "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
+        "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
+      },
       "noScore": "Sin nota",
       "order": {
-        "label": "Orden",
         "activeXp": "Orden: XP",
         "activeScore": "Orden: Notas"
       },
@@ -8891,9 +8955,6 @@
         "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
       },
-      "course": {
-        "label": "Curso"
-      },
       "group": {
         "label": "Comisión",
         "all": "Todo el curso"
@@ -8901,11 +8962,11 @@
       "view": {
         "label": "Modo de vista",
         "cards": "Tarjetas",
-        "list": "Tabla"
+        "list": "Filas"
       },
       "filter": {
         "searchPlaceholder": "Buscar estudiante o legajo...",
-        "searchLabel": "Buscar estudiante",
+        "searchLabel": "Buscar",
         "standingLabel": "Estado",
         "standingAll": "Todos los estados",
         "standingPromo": "Promocionados",
@@ -8921,7 +8982,8 @@
         "title": "Podio de honor",
         "first": "1.º puesto · Oro",
         "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce"
+        "third": "3.º puesto · Bronce",
+        "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
         "xp": "{{ xp }} XP",
@@ -10337,7 +10399,8 @@
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
-      "settings": "Configuración"
+      "settings": "Configuración",
+      "parameters": "Parámetros"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -10389,7 +10452,7 @@
       },
       "aiSettings": {
         "title": "IA del curso",
-        "description": "Claves y modelos de IA del curso"
+        "description": "Tu key personal y la IA que usan tus alumnos"
       },
       "calibrationCase": {
         "description": "Conversación, contexto y notas humanas de un caso de referencia.",
@@ -10438,6 +10501,14 @@
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
+      },
+      "calibrationOverlays": {
+        "title": "Rúbrica propia del desafío",
+        "description": "Versiones de la rúbrica propia de un desafío"
+      },
+      "calibrationOverlay": {
+        "title": "Editor de rúbrica del desafío",
+        "description": "Dimensiones, pesos y publicación de la rúbrica propia de un desafío"
       }
     },
     "archiveErrors": {
@@ -10457,11 +10528,6 @@
     },
     "settings": {
       "title": "Configuración del curso",
-      "tabsAria": "Secciones de configuración de la cohorte",
-      "tabs": {
-        "settings": "Ajustes",
-        "parameters": "Parámetros del curso"
-      },
       "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
         "ACTIVE": "Activo",
@@ -10715,8 +10781,7 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
-      "createChallenge": "Crear desafío",
-      "addChallenge": "Agregar desafío",
+      "challenge": "Desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {
@@ -11723,6 +11788,7 @@
         "columns": {
           "index": "N.º",
           "student": "Alumno",
+          "studentNumber": "Legajo",
           "status": "Estado",
           "observation": "Observaciones",
           "alerts": "Alertas"
@@ -11749,6 +11815,12 @@
         "saving": "Guardando…",
         "saved": "Asistencia guardada.",
         "discard": "Volver",
+        "leave": {
+          "title": "Salir sin guardar",
+          "body": "Tenés cambios sin guardar en la asistencia. Si salís, se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        },
         "nextKey": {
           "label": "Tecla para pasar al siguiente alumno",
           "change": "Siguiente alumno: {{ key }} (cambiar)",
@@ -11772,6 +11844,7 @@
           "flagged": "Alumnos en alerta"
         },
         "columns": {
+          "studentNumber": "Legajo",
           "student": "Alumno",
           "absences": "Faltas",
           "attendance": "Asistencia",
@@ -11818,12 +11891,14 @@
         "cellAria": "Tu estado en la clase del {{ date }}: {{ status }}",
         "stats": {
           "attendance": "Mi asistencia",
-          "absences": "Mis faltas"
+          "absences": "Mis faltas",
+          "ofClasses": "de {{ count }} clases"
         },
         "columns": {
           "date": "Fecha",
           "method": "Tipo",
-          "status": "Estado"
+          "status": "Estado",
+          "observation": "Observación"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11923,6 +11998,12 @@
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
+        "leave": {
+          "title": "Salir de la toma con QR",
+          "body": "Si salís, la clase se va a cerrar y los alumnos ya no van a poder registrar su asistencia con el código.",
+          "stay": "Seguir en la clase",
+          "confirm": "Cerrar clase y salir"
+        },
         "tabPanel": "Panel del docente",
         "tabProjector": "Vista del proyector",
         "live": "En vivo",
@@ -12267,8 +12348,57 @@
     },
     "aiSettings": {
       "title": "IA del curso",
-      "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "loading": "Cargando el curso…"
+      "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
+      "loading": "Cargando el curso…",
+      "personal": {
+        "title": "Tu key en este curso",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "manage": "Administrar mis keys",
+        "add": "Cargar una key",
+        "noKeysTitle": "Todavía no cargaste una key personal",
+        "noKeysBody": "Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
+        "noModels": "Tus keys todavía no ofrecen modelos de chat.",
+        "model": "Modelo de tu key",
+        "modelPlaceholder": "Elegí un modelo",
+        "use": "Usar mi key",
+        "using": "Activando…",
+        "stop": "Dejar de usar mi key",
+        "stopOther": "Volver a la IA de la plataforma",
+        "stopping": "Guardando…",
+        "platform": "Usa la IA de la plataforma.",
+        "mineActive": "Usa tu key: {{ key }} · {{ model }}",
+        "otherActive": "Usa la key personal de otro docente del curso.",
+        "unavailable": "Tu key o su modelo ya no están disponibles: se usa la IA de la plataforma.",
+        "statusPlatform": "Plataforma",
+        "statusMine": "Tu key",
+        "statusOther": "Otro docente",
+        "uses": {
+          "generator": {
+            "title": "Lo que generás vos",
+            "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
+          },
+          "tutor": {
+            "title": "El tutor de tus alumnos",
+            "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
+          }
+        },
+        "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
+        "failedTutor": "Tu key falló el {{ date }}: tus alumnos siguieron con el tutor de la plataforma.",
+        "activated": "Tu key quedó activada",
+        "stopped": "Volvió a la IA de la plataforma",
+        "keyAdded": "Tu key quedó guardada en tu cuenta",
+        "loadError": "No se pudo cargar tu key en este curso."
+      },
+      "functions": {
+        "title": "Lo que usan tus alumnos",
+        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "platform": "Plataforma",
+        "course": "Elegido para este curso",
+        "pending": "Espera la calibración del curso",
+        "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
+        "unknownModel": "Modelo de la plataforma",
+        "loadError": "No se pudieron cargar las funciones del curso."
+      }
     },
     "grades": {
       "heading": "Calificaciones",
@@ -12602,6 +12732,11 @@
           "rebased": "Borrador actualizado con la calibración actual del curso.",
           "passed": "La calibración del desafío aprobó.",
           "failed": "La calibración del desafío no aprobó."
+        },
+        "rubric": {
+          "title": "Rúbrica del desafío",
+          "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
+          "link": "Ver o editar la rúbrica del desafío"
         }
       },
       "caseEditor": {
@@ -13385,6 +13520,56 @@
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
           "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
         }
+      },
+      "overlays": {
+        "title": "Rúbrica propia del desafío",
+        "intro": "Un desafío puede tener su propia rúbrica con las dimensiones que vos definas, en lugar de las del curso. Parte de una rúbrica publicada del curso y se publica por versiones.",
+        "back": "Volver a las versiones",
+        "createTitle": "Nueva rúbrica del desafío",
+        "name": "Nombre",
+        "baseline": "Rúbrica del curso de origen",
+        "baselineHint": "Solo se ofrecen las rúbricas publicadas del curso.",
+        "noBaseline": "El curso necesita al menos una rúbrica publicada para crear la rúbrica de un desafío.",
+        "create": "Crear borrador",
+        "listTitle": "Versiones",
+        "empty": "Este desafío todavía no tiene rúbrica propia",
+        "emptyBody": "Creá un borrador para definir sus dimensiones.",
+        "loadError": "No se pudieron cargar las versiones de este desafío.",
+        "loadOneError": "No se pudo cargar esta versión.",
+        "baselineLoadError": "No se pudieron cargar las rúbricas del curso.",
+        "leave": {
+          "title": "¿Salir sin guardar la rúbrica?",
+          "body": "Los cambios que no guardaste se pierden.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        },
+        "editor": {
+          "title": "Rúbrica del desafío",
+          "intro": "Definí una o más dimensiones, cada una con criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje). Para publicar, los pesos tienen que sumar 100.",
+          "general": "Datos generales",
+          "userPrompt": "Mensaje para la corrección",
+          "userPromptHint": "Opcional. Orienta al evaluador sobre qué mirar en este desafío.",
+          "noDimensions": "La rúbrica todavía no tiene dimensiones.",
+          "keyHint": "Única en esta rúbrica. Sirve para identificar el puntaje de la dimensión.",
+          "save": "Guardar borrador",
+          "saving": "Guardando…",
+          "saved": "Borrador guardado",
+          "publish": "Publicar",
+          "publishing": "Publicando…",
+          "published": "Rúbrica publicada"
+        },
+        "effective": {
+          "title": "Perfil efectivo",
+          "summary": "Lo que se aplica a este desafío con esta versión",
+          "error": "No se pudo cargar el perfil efectivo."
+        },
+        "errors": {
+          "noDimensions": "Agregá al menos una dimensión para publicar.",
+          "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
+          "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
+          "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+        }
       }
     },
     "groupEdit": {
@@ -14060,7 +14245,8 @@
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Encontrar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
-      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
+      "SQL_QUERY": "Consulta SQL"
     },
     "action": {
       "ensure": "preparar el desafío",
@@ -14352,6 +14538,8 @@
     "create": "Crear desafío y volcar {{ count }} preguntas al cuestionario"
   },
   "avatarPanel": {
+    "saveFailedTitle": "No pudimos guardar tu avatar",
+    "saveFailedDetail": "Sigue guardado solo en este navegador. Revisá tu conexión y volvé a hacer un cambio para reintentar.",
     "class": {
       "Knight": "Caballero",
       "Barbarian": "Bárbaro",
@@ -15062,6 +15250,8 @@
         "PRACTICAL": "Práctico"
       }
     },
+    "createChallenge": "Crear un desafío nuevo",
+    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
@@ -16164,7 +16354,8 @@
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
-      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
+      "SQL_QUERY": "Consulta SQL"
     },
     "difficulty": {
       "BASIC": "Básica",
@@ -16426,6 +16617,13 @@
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",
+    "loadSample": {
+      "label": "Cargar desafío de ejemplo (dev)",
+      "tooltip": "Solo desarrollo: reemplaza los archivos por un desafío de ejemplo preparado",
+      "confirmTitle": "¿Reemplazar los archivos por el desafío de ejemplo?",
+      "confirmMessage": "Se reemplazará el borrador actual. No se guarda nada hasta que presiones Guardar.",
+      "confirm": "Reemplazar archivos"
+    },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
     "closeFile": "Cerrar {{ path }}",
@@ -16787,6 +16985,330 @@
     "timeUpTitle": "Se terminó el tiempo",
     "timeUpBody": "Se va a entregar lo último que se guardó."
   },
+  "sqlAttempt": {
+    "loading": "Cargando el desafío…",
+    "loadFailedTitle": "No se pudo cargar el intento",
+    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "unsupportedTitle": "Los desafíos SQL no están habilitados",
+    "unsupportedBody": "Este entorno todavía no tiene activados los desafíos de SQL. Avisale a tu docente.",
+    "retry": "Reintentar",
+    "reload": "Recargar",
+    "kind": {
+      "QUERY": "Desafío SQL · Consulta",
+      "DML": "Desafío SQL · Modificación de datos",
+      "DDL": "Desafío SQL · Definición de tablas"
+    },
+    "timeLeft": "Tiempo restante:",
+    "statement": "Consigna",
+    "schema": {
+      "title": "Esquema",
+      "hint": "Las tablas con las que trabajás. Es solo para leer.",
+      "file": "esquema.sql"
+    },
+    "data": {
+      "title": "Datos de ejemplo",
+      "hint": "Los datos sobre los que corre \"Probar\". La entrega también se corrige con otros datos que no ves.",
+      "file": "datos-de-ejemplo.sql"
+    },
+    "editor": {
+      "title": "Tu script",
+      "label": "Editor de SQL. Escribí tu script de SQL Server.",
+      "keyboardHint": "En el editor, Tab inserta una tabulación. Presioná Esc para salir del editor con el teclado y Ctrl+Enter para probar el script.",
+      "dialect": "SQL Server"
+    },
+    "toolbar": {
+      "label": "Acciones del script",
+      "run": "Probar",
+      "running": "Probando…",
+      "submit": "Entregar"
+    },
+    "chars": "{{ count }} / {{ max }} caracteres",
+    "charsOver": "te pasaste del máximo",
+    "save": {
+      "idle": "Tu script se guarda solo mientras trabajás.",
+      "pending": "Cambios sin guardar…",
+      "saving": "Guardando…",
+      "saved": "Script guardado.",
+      "error": "No se pudo guardar. Vamos a reintentar con tu próximo cambio.",
+      "conflict": "Tu script cambió en otra pestaña.",
+      "closed": "El intento ya no acepta cambios."
+    },
+    "conflictTitle": "Hay una versión más nueva",
+    "conflictBody": "Guardaste este script desde otra pestaña. Recargá para seguir con la última versión.",
+    "timeUpTitle": "Se terminó el tiempo",
+    "timeUpBody": "Se va a entregar lo último que se guardó.",
+    "run": {
+      "resultTitle": "Resultado de tu consulta",
+      "stateTitle": "Estado que deja tu script",
+      "stateHint": "Muestra cómo quedan los datos después de ejecutar tu script, no lo que devuelve cada instrucción.",
+      "idle": "Todavía no probaste tu script. Usá \"Probar\": corre sobre los datos de ejemplo y no cuenta como entrega.",
+      "running": "Ejecutando tu script…",
+      "meta": "{{ count }} filas · {{ ms }} ms",
+      "truncatedTitle": "Resultado recortado",
+      "truncatedBody": "Hay más resultados de los que se muestran (hasta {{ max }} filas). Agregá un filtro o un TOP para ver menos.",
+      "serverMessage": "Mensaje del servidor:",
+      "failedTitle": "No se pudo probar el script",
+      "rateLimitedTitle": "Probaste demasiadas veces",
+      "rateLimitedBody": "Se permiten hasta {{ max }} pruebas por minuto. Podés volver a probar en {{ seconds }} segundos.",
+      "busyTitle": "El servicio está ocupado",
+      "busyBody": "No se ejecutó nada y no cambió nada. Esperá unos segundos y reintentá.",
+      "failure": {
+        "closed": "El intento ya no acepta ejecuciones: se entregó o se terminó el tiempo.",
+        "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
+        "stale": "Hay una versión más nueva de tu intento. Recargá la pantalla.",
+        "other": "Algo salió mal al ejecutar el script. Probá de nuevo en unos segundos."
+      },
+      "error": {
+        "REJECTED": {
+          "title": "El script no está permitido",
+          "body": "Este desafío no acepta esa instrucción. Revisá qué tipo de script pide la consigna."
+        },
+        "SCRIPT_ERROR": {
+          "title": "El script tiene un error",
+          "body": "SQL Server no pudo ejecutarlo. Revisá la sintaxis y los nombres de tablas y columnas."
+        },
+        "TIMEOUT": {
+          "title": "El script tardó demasiado",
+          "body": "Se detuvo por superar el tiempo máximo de ejecución. Probá una versión más simple o con más filtros."
+        },
+        "MEMORY": {
+          "title": "El script usó demasiada memoria",
+          "body": "Se detuvo por consumir más memoria de la permitida. Evitá productos cartesianos y resultados enormes."
+        }
+      },
+      "hint": {
+        "empty": "Escribí tu script para poder probarlo.",
+        "closed": "El intento ya no acepta cambios, así que no se puede probar.",
+        "cooldown": "Podés volver a probar en {{ seconds }} segundos.",
+        "tooLong": "Tu script supera los {{ max }} caracteres: acortalo para probarlo o entregarlo."
+      },
+      "success": "Ejecución exitosa",
+      "technicalDetail": "Detalle técnico"
+    },
+    "submit": {
+      "confirmTitle": "¿Entregar tu script?",
+      "confirmMessage": "Se corrige con el último script guardado y después no vas a poder cambiarlo.",
+      "confirmEmpty": "Tu script está vacío o solo tiene comentarios, así que se va a corregir como incorrecto. Después no vas a poder cambiarlo.",
+      "confirmAction": "Sí, entregar",
+      "cancel": "Seguir editando",
+      "failedTitle": "No se pudo entregar",
+      "failure": {
+        "busy": "El servicio está ocupado y no se entregó nada: tu intento sigue abierto. Reintentá en unos segundos.",
+        "closed": "Este intento ya no acepta entregas: ya se entregó o se terminó el tiempo.",
+        "stale": "Tu script cambió en otra pestaña. Recargá para seguir con la última versión.",
+        "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
+        "other": "Probá de nuevo en unos segundos. Conservamos tu script."
+      }
+    },
+    "result": {
+      "title": "Resultado",
+      "loading": "Cargando el resultado…",
+      "failed": "No se pudo cargar el resultado.",
+      "quality": "Nota: {{ quality }} de 100",
+      "visibleDataset": "Datos de ejemplo",
+      "hiddenDataset": "Datos ocultos {{ n }}",
+      "verdict": {
+        "MATCH": "Coincide",
+        "DIFFERS": "Difiere",
+        "ERROR": "Falló"
+      },
+      "explain": {
+        "visible": {
+          "MATCH": "Tu resultado es el esperado.",
+          "DIFFERS": "Tu resultado no es el esperado. Compará los dos resultados.",
+          "ERROR": "Tu script no llegó a dar un resultado."
+        },
+        "hidden": {
+          "MATCH": "Tu script dio el resultado esperado.",
+          "DIFFERS": "Tu script dio un resultado distinto del esperado. Por seguridad no mostramos estos datos.",
+          "ERROR": "Tu script falló con estos datos. Por seguridad no mostramos el detalle."
+        }
+      },
+      "serverMessage": "Detalle del servidor:",
+      "notComparable": "Alguno de los resultados está recortado, así que no marcamos qué filas difieren.",
+      "expected": "Esperado",
+      "actual": "Obtenido",
+      "expectedCaption": "Resultado esperado",
+      "actualCaption": "Resultado obtenido con tu script",
+      "rowCount": "{{ count }} filas en total"
+    },
+    "table": {
+      "noRows": "Sin filas",
+      "rowState": "Fila",
+      "mark": {
+        "match": "Coincide",
+        "missing": "Falta en tu resultado",
+        "extra": "Sobra en tu resultado"
+      },
+      "showing": "Mostrando {{ shown }} de {{ total }} filas",
+      "showAll": "Ver las {{ total }} filas",
+      "showMore": "Mostrar {{ count }} más",
+      "showLess": "Mostrar menos"
+    },
+    "announce": {
+      "running": "Ejecutando tu script.",
+      "runOk": "Listo: {{ count }} filas en {{ ms }} milisegundos.",
+      "runError": {
+        "REJECTED": "El script no está permitido.",
+        "SCRIPT_ERROR": "El script tiene un error.",
+        "TIMEOUT": "El script tardó demasiado y se detuvo.",
+        "MEMORY": "El script usó demasiada memoria y se detuvo."
+      },
+      "run": {
+        "rate-limited": "Probaste demasiadas veces. Podés volver a probar en {{ seconds }} segundos.",
+        "busy": "El servicio está ocupado. No se ejecutó nada: reintentá en unos segundos.",
+        "closed": "El intento ya no acepta ejecuciones.",
+        "stale": "Hay una versión más nueva de tu intento.",
+        "unsupported": "Los desafíos SQL no están habilitados.",
+        "other": "No se pudo ejecutar el script. Probá de nuevo."
+      },
+      "cooldownOver": "Ya podés volver a probar tu script.",
+      "submitted": "Entregaste tu script. Nota: {{ quality }} de 100.",
+      "submit": {
+        "busy": "El servicio está ocupado. No se entregó nada: tu intento sigue abierto.",
+        "closed": "El intento ya no acepta entregas.",
+        "stale": "Tu script cambió en otra pestaña.",
+        "unsupported": "Los desafíos SQL no están habilitados.",
+        "other": "No se pudo entregar. Probá de nuevo."
+      }
+    },
+    "timer": {
+      "label": "Tiempo restante",
+      "day": "d",
+      "hour": "h",
+      "minute": "min"
+    },
+    "reference": {
+      "title": "Datos de referencia",
+      "tabs": {
+        "data": "Datos de prueba",
+        "structure": "Estructura de tablas"
+      },
+      "tablesLabel": "Tabla a mostrar",
+      "rowCount": "{{ count }} filas",
+      "truncated": "Se muestran {{ shown }} de {{ total }} filas.",
+      "gridCaption": "Filas de la tabla {{ table }}",
+      "structureCaption": "Columnas de la tabla {{ table }}",
+      "structure": {
+        "column": "Columna",
+        "type": "Tipo",
+        "constraints": "Restricciones",
+        "fk": "FK → {{ table }}.{{ column }}"
+      },
+      "note": "Probar usa estos datos. Entregar también evalúa casos ocultos.",
+      "viewSql": "Ver SQL",
+      "sqlTitle": "SQL de referencia",
+      "close": "Cerrar"
+    },
+    "diagram": {
+      "title": "Tablas disponibles",
+      "label": "Diagrama de las tablas del ejercicio",
+      "intro": "Diagrama con {{ count }} tablas.",
+      "textTitle": "Ver como texto",
+      "relationsTitle": "Relaciones",
+      "noRelations": "No hay relaciones entre tablas.",
+      "primaryKey": "clave primaria",
+      "foreignKey": "clave foránea a {{ table }}.{{ column }}",
+      "relation": "{{ fromTable }}.{{ fromColumn }} referencia a {{ toTable }}.{{ toColumn }}: muchas filas de {{ fromTable }} (N) por cada una de {{ toTable }} (1)."
+    },
+    "reasons": {
+      "MATCH": "Tu resultado coincide con el esperado.",
+      "ROW_COUNT_DIFFERS": "Tu consulta devuelve {{ actual_rows }} filas y se esperaban {{ expected_rows }}. Compará las dos tablas.",
+      "COLUMN_COUNT_DIFFERS": "Tu resultado tiene {{ actual_columns }} columnas y se esperaban {{ expected_columns }}. Revisá qué columnas pide la consigna.",
+      "COLUMN_NAMES_DIFFER": "Los nombres de las columnas no coinciden: se esperaban «{{ expected_names }}» y tu consulta devuelve «{{ actual_names }}». Pista: usá alias (AS) para nombrarlas.",
+      "VALUES_DIFFER": "Los valores de algunas filas no coinciden con los esperados. Mirá en las tablas las filas marcadas.",
+      "ORDER_DIFFERS": "Las filas son las esperadas, pero en otro orden. Pista: revisá si la consigna pide ordenar el resultado.",
+      "NO_RESULT": "Tu script no devolvió un resultado para comparar. Pista: la última instrucción tiene que devolver filas.",
+      "hidden": "Tu script falla con otros datos que no ves: revisá que no dependa de valores concretos del ejemplo.",
+      "hiddenMatch": "Tu script dio el resultado esperado con estos datos."
+    },
+    "errors": {
+      "SYNTAX_ERROR": {
+        "title": "Error de sintaxis",
+        "body": "SQL Server no entiende cómo está escrito el script. Revisá el orden de las cláusulas (SELECT, FROM, WHERE…), las comas y los paréntesis. Pista: probá con una consulta más corta y sumá de a una cláusula.",
+        "bodyWith": "Hay un error de sintaxis cerca de «{{ near }}». Mirá esa parte y lo que escribiste justo antes. Pista: suele ser una coma de más o de menos, un paréntesis sin cerrar o una palabra mal escrita."
+      },
+      "TABLE_NOT_FOUND": {
+        "title": "No existe la tabla",
+        "body": "Usaste una tabla que no existe en este desafío. Los nombres están en «Tablas disponibles». Pista: revisá cómo se escribe cada nombre.",
+        "bodyNamed": "No existe la tabla «{{ name }}». Las tablas del desafío están en «Tablas disponibles». Pista: revisá cómo se escribe el nombre.",
+        "bodyWith": "No existe la tabla «{{ name }}». ¿Quisiste decir «{{ suggestion }}»? Las tablas del desafío están en «Tablas disponibles»."
+      },
+      "COLUMN_NOT_FOUND": {
+        "title": "No existe la columna",
+        "body": "Usaste una columna que no existe. Las columnas de cada tabla están en «Tablas disponibles». Pista: revisá cómo se escribe cada nombre.",
+        "bodyNamed": "No existe la columna «{{ name }}». Las columnas de cada tabla están en «Tablas disponibles». Pista: revisá cómo se escribe el nombre.",
+        "bodyWith": "No existe la columna «{{ name }}». ¿Quisiste decir «{{ suggestion }}»? Las columnas de cada tabla están en «Tablas disponibles»."
+      },
+      "AMBIGUOUS_COLUMN": {
+        "title": "Columna ambigua",
+        "body": "Una columna aparece en más de una tabla y SQL Server no sabe a cuál te referís. Mirá en «Tablas disponibles» qué tablas la tienen. Pista: anteponé el nombre de la tabla o un alias.",
+        "bodyNamed": "La columna «{{ name }}» existe en más de una tabla y SQL Server no sabe a cuál te referís. Mirá en «Tablas disponibles» qué tablas la tienen. Pista: anteponé el nombre de la tabla o un alias."
+      },
+      "UNSUPPORTED_SYNTAX": {
+        "title": "Sintaxis no disponible en este entorno",
+        "body": "Usaste una construcción de T-SQL que este entorno no soporta. Pista: buscá una forma equivalente con lo que sí está disponible.",
+        "constructs": {
+          "FULL_JOIN": "En este entorno FULL JOIN no está disponible. Se puede lograr lo mismo combinando LEFT JOIN y RIGHT JOIN con UNION.",
+          "UPDATE_FROM_JOIN": "En este entorno no se puede usar UPDATE … FROM … JOIN. Pista: probá filtrar las filas con una subconsulta en el WHERE.",
+          "DELETE_FROM_JOIN": "En este entorno no se puede usar DELETE … FROM … JOIN. Pista: probá filtrar las filas con una subconsulta en el WHERE.",
+          "CONVERT_STYLE": "CONVERT con un tercer argumento (estilo) no está disponible. Pista: usá CONVERT(tipo, valor) con dos argumentos o CAST.",
+          "CONSTRAINT_DEFAULT": "No se puede nombrar un DEFAULT con CONSTRAINT. Pista: escribí DEFAULT y el valor directamente en la definición de la columna.",
+          "SYS_CATALOG": "Las vistas del catálogo sys.* no están disponibles. Pista: la estructura de las tablas está en «Tablas disponibles».",
+          "SELECT_INTO": "SELECT … INTO no está disponible en este entorno. Pista: revisá en la consigna qué instrucciones se permiten.",
+          "VARIABLES": "Las variables (DECLARE y @nombre) no están disponibles. Pista: escribí los valores directamente en la consulta.",
+          "EXEC": "EXEC y los procedimientos almacenados no están disponibles. Pista: escribí la lógica como una consulta común."
+        }
+      },
+      "STATEMENT_NOT_ALLOWED": {
+        "title": "Instrucción no permitida",
+        "body": "Esta instrucción no está permitida en este desafío. Mirá en la consigna qué tipo de script se pide.",
+        "bodyWith": "No se permite «{{ statement }}» en este desafío. {{ allowed }}",
+        "allowed": {
+          "QUERY": "Es un desafío de consulta: solo podés usar SELECT (y WITH … SELECT).",
+          "DML": "Es un desafío de datos: además de SELECT podés usar INSERT, UPDATE y DELETE.",
+          "DDL": "Es un desafío de definición de tablas: además de lo anterior podés usar CREATE TABLE, CREATE INDEX, ALTER TABLE y DROP TABLE."
+        }
+      },
+      "CONSTRAINT_VIOLATION": {
+        "title": "Se violó una restricción",
+        "body": "Tu script rompe una regla de las tablas (clave primaria, clave foránea, NOT NULL, CHECK o UNIQUE). Las restricciones están en «Datos de referencia», pestaña «Estructura de tablas». Pista: revisá los valores que insertás o modificás.",
+        "bodyWith": "Tu script viola la restricción «{{ constraint }}». Las restricciones están en «Datos de referencia», pestaña «Estructura de tablas». Pista: revisá los valores que insertás o modificás."
+      },
+      "DATA_CONVERSION": {
+        "title": "No se pudo convertir un valor",
+        "body": "Un valor no tiene el tipo que la columna o la operación esperan. Los tipos están en «Estructura de tablas». Pista: revisá las comillas y el formato de las fechas."
+      },
+      "DIVISION_BY_ZERO": {
+        "title": "División por cero",
+        "body": "Alguna fila divide por cero. Mirá el divisor de tu cálculo. Pista: pensá cómo evitar ese caso."
+      },
+      "EMPTY_SCRIPT": {
+        "title": "El script está vacío",
+        "body": "No hay ninguna instrucción para ejecutar: los comentarios no cuentan. Escribí tu script en el editor. Pista: empezá por el SELECT."
+      },
+      "SCRIPT_TOO_LONG": {
+        "title": "El script es demasiado largo",
+        "body": "Superaste el máximo de caracteres permitido. Pista: dejá solo lo necesario y quitá los comentarios largos."
+      },
+      "TOO_MANY_STATEMENTS": {
+        "title": "Demasiadas instrucciones",
+        "body": "El script tiene más instrucciones de las permitidas. Pista: un desafío se resuelve con pocas; revisá que no haya de más."
+      },
+      "TIMEOUT": {
+        "title": "El script tardó demasiado",
+        "body": "La consulta es demasiado pesada y se detuvo. Revisá los productos cruzados (joins sin condición). Pista: verificá que cada JOIN tenga su condición ON."
+      },
+      "MEMORY": {
+        "title": "El script usó demasiada memoria",
+        "body": "La consulta es demasiado pesada y se detuvo. Revisá los productos cruzados (joins sin condición). Pista: verificá que cada JOIN tenga su condición ON."
+      },
+      "UNKNOWN": {
+        "title": "Algo salió mal",
+        "body": "El servidor no pudo ejecutar el script y no sabemos más. Revisá el script y probá de nuevo. Pista: abrí el «Detalle técnico» por si ayuda."
+      }
+    }
+  },
   "notifications": {
     "categories": {
       "CHALLENGES": "Desafíos",
@@ -17121,6 +17643,34 @@
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "tests": {
+        "title": "Pruebas",
+        "step1": "Una prueba es un grupo de tests de los tests privados del desafío que se corrigen juntos y valen un puntaje.",
+        "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
+        "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
+      },
+      "scoring": {
+        "title": "Modo de puntaje",
+        "step1": "El modo de puntaje define cómo se calcula el puntaje de la prueba a partir de sus tests.",
+        "step2": "Proporcional: da la parte del puntaje que corresponde a los tests aprobados (por ejemplo, 3 de 4 dan el 75 %).",
+        "step3": "Todo o nada: da el puntaje completo solo si aprueban todos los tests; si falla uno, da 0."
+      },
+      "visibility": {
+        "title": "Visibilidad para el alumno",
+        "step1": "Define cuánto ve el alumno del resultado de esta prueba.",
+        "step2": "Sirve para tener tests ocultos: con \"solo puntaje\", el alumno no puede deducir qué se evalúa mirando los nombres de los tests."
+      },
+      "id": {
+        "title": "ID",
+        "step1": "El ID identifica la prueba en el grading.yml y en el resultado de cada entrega.",
+        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
+      },
+      "classMethods": {
+        "title": "Clase de prueba y métodos",
+        "step1": "La clase de prueba es una clase JUnit de los tests privados de la plantilla del desafío.",
+        "step2": "Con \"Métodos específicos de una clase\" elegís qué métodos @Test cuentan para esta prueba; con \"Clase completa\" se corren todos los de la clase.",
+        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
       },
       "limits": {
         "title": "Límites de ejecución",
@@ -17996,6 +18546,7 @@
     "thread": {
       "back": "Volver a la comunidad",
       "answersCount": "Respuestas ({{ count }})",
+      "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
@@ -18045,7 +18596,56 @@
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
-      "tagsAria": "Etiquetas de la publicación"
+      "tagsAria": "Etiquetas de la publicación",
+      "actions": {
+        "postLabel": "Acciones de la publicación",
+        "answerLabel": "Acciones de la respuesta",
+        "edit": "Editar",
+        "delete": "Eliminar"
+      },
+      "edit": {
+        "title": "Editar publicación",
+        "answerTitle": "Editar respuesta",
+        "titleLabel": "Título",
+        "titleHint": "Entre 10 y 255 caracteres.",
+        "tagsLabel": "Etiquetas",
+        "tagsHint": "Entre 1 y 5, separadas por coma.",
+        "contentLabel": "Contenido",
+        "reasonLabel": "Motivo de la edición",
+        "reasonHint": "Obligatorio al editar contenido ajeno.",
+        "save": "Guardar cambios",
+        "saving": "Guardando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "titleRequired": "El título no puede estar vacío.",
+          "titleLength": "El título debe tener entre 10 y 255 caracteres.",
+          "tagsCount": "Debe incluir entre 1 y 5 etiquetas.",
+          "contentRequired": "El contenido no puede estar vacío.",
+          "contentLength": "El contenido no puede superar los 30.000 caracteres.",
+          "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
+          "reasonLength": "El motivo no puede superar los 500 caracteres.",
+          "validationFailed": "Revisá los datos ingresados en la edición."
+        },
+        "summary": {
+          "title": "Revisa los siguientes campos:"
+        },
+        "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
+        "successPost": "Publicación actualizada correctamente.",
+        "successAnswer": "Respuesta actualizada correctamente.",
+        "error": "No se pudieron guardar los cambios. Intenta de nuevo más tarde."
+      },
+      "deleteConfirm": {
+        "postTitle": "¿Eliminar publicación?",
+        "postMessage": "¿Estás seguro de que deseas eliminar esta publicación? Se conservarán las respuestas existentes, pero el contenido dejará de ser visible.",
+        "answerTitle": "¿Eliminar respuesta?",
+        "answerMessage": "¿Estás seguro de que deseas eliminar esta respuesta? Esta acción no se puede deshacer.",
+        "confirm": "Eliminar",
+        "cancel": "Cancelar",
+        "successPost": "Publicación eliminada correctamente.",
+        "successAnswer": "Respuesta eliminada correctamente.",
+        "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "deletedContent": "Contenido eliminado"
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -18146,6 +18746,23 @@
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
+    },
+    "visibility": {
+      "label": "Visibilidad para el alumno",
+      "options": {
+        "tests": "Detalle por test",
+        "status": "Solo estado",
+        "score": "Solo puntaje"
+      },
+      "help": {
+        "tests": "Ve cada test aprobado o no.",
+        "status": "Ve si la prueba aprobó y su puntaje.",
+        "score": "Ve únicamente el puntaje."
+      },
+      "summary": {
+        "status": "Visibilidad: solo estado",
+        "score": "Visibilidad: solo puntaje"
+      }
     }
   },
   "breadcrumb": {
@@ -18258,5 +18875,8 @@
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
     "close": "Esc ✕"
+  },
+  "practicalAttempt": {
+    "routeTitle": "Desafío práctico"
   }
 }

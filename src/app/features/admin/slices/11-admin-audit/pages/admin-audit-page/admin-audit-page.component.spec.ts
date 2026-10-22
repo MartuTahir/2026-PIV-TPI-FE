@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
@@ -175,6 +175,20 @@ describe('AdminAuditPageComponent', () => {
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
+  });
+
+  it('init_explainsTheScreenBesideItsTitleNotInsideIt', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(triggers.length).toBe(1);
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual(['Ayuda: Auditoría']);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(element().textContent).not.toContain('Historial de acciones administrativas.');
   });
 
   it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {

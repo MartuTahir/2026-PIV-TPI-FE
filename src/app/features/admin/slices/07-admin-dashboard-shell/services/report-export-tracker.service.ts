@@ -7,7 +7,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
 
-import { ExportService } from './export.service';
+import { ExportService } from '../../../../../core/services/export.service';
 import {
   isPlatformOnly,
   ReportExportJob,

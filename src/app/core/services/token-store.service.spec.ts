@@ -25,6 +25,9 @@ describe('TokenStoreService', () => {
   let postedMessages: unknown[] = [];
 
   beforeEach(() => {
+    // Specs share the worker's localStorage: start clean so what another spec left behind (the
+    // roadmap mock, for instance) is never read as something this service stored.
+    localStorage.clear();
     postedMessages = [];
     TestBed.configureTestingModule({
       providers: [provideRouter([]), TokenStoreService],
@@ -137,6 +140,9 @@ describe('TokenStoreService', () => {
     });
 
     it('stores a plain flag under the fixed key, never a token or a role', () => {
+      // Only what the service writes: other specs of the same worker leave their own data here
+      // (the roadmap fixture has a section "u1"), which made this check depend on the run order.
+      localStorage.clear();
       service.setFromMe(meFor({ role: 'ADMIN' }));
 
       expect(localStorage.getItem(HINT_KEY)).toBe('1');

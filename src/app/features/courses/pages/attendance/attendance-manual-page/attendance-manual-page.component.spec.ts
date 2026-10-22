@@ -259,7 +259,7 @@ describe('AttendanceManualPageComponent', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
-  it('discards the draft and goes back to the start', () => {
+  it('goes back to the start without saving, the route guard asks about the draft', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();

@@ -342,7 +342,7 @@ describe('AttendanceHistoryPageComponent', () => {
   function studentNames(): string[] {
     return Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'section[aria-labelledby="matrix-title"] tbody tr td:first-child',
+        'section[aria-labelledby="matrix-title"] tbody tr td:nth-child(2)',
       ),
     ).map(cell => cell.textContent?.trim() ?? '');
   }

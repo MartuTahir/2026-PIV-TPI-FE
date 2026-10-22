@@ -1,4 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from './theory-translate';
@@ -474,17 +476,40 @@ export interface GeneratorErrorView {
   retryable: boolean;
 }
 
-const problemOf = (error: HttpErrorResponse): GeneratorProblem =>
-  error.error !== null && typeof error.error === 'object' ? (error.error as GeneratorProblem) : {};
+/** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
+export interface HttpFailure {
+  status: number;
+  problem: GeneratorProblem;
+  /** Only for a raw response: the `ApiError` of `authInterceptor` does not keep them. */
+  headers?: HttpHeaders;
+}
 
-const retryAfterSeconds = (
-  error: HttpErrorResponse,
-  problem: GeneratorProblem,
-): number | undefined => {
-  if (typeof problem.retryAfter === 'number') {
-    return problem.retryAfter;
+/**
+ * Reads a failed call. `authInterceptor` turns every `problem+json` answer (llm-service and the
+ * bank send them) into an `ApiError`, after `caseConverterInterceptor` turned its keys camelCase;
+ * anything else, such as a network failure (status 0), stays an `HttpErrorResponse`.
+ * @param error what the call failed with
+ * @returns the status and the body, or undefined when the error is not an HTTP failure
+ */
+export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
+  if (error instanceof ApiError) {
+    return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
-  const header = Number(error.headers?.get('Retry-After'));
+  if (error instanceof HttpErrorResponse) {
+    const problem =
+      error.error !== null && typeof error.error === 'object'
+        ? (error.error as GeneratorProblem)
+        : {};
+    return { status: error.status, problem, headers: error.headers };
+  }
+  return undefined;
+};
+
+const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
+  if (typeof failure.problem.retryAfter === 'number') {
+    return failure.problem.retryAfter;
+  }
+  const header = Number(failure.headers?.get('Retry-After'));
   return Number.isFinite(header) && header > 0 ? header : undefined;
 };
 
@@ -498,20 +523,21 @@ export const describeGeneratorError = (
   error: unknown,
   t: TheoryTranslate = key => key,
 ): GeneratorErrorView => {
-  if (!(error instanceof HttpErrorResponse)) {
+  const failure = httpFailureOf(error);
+  if (!failure) {
     return {
       message: t('theoretical.generator.errors.unexpected'),
       violations: [],
       retryable: true,
     };
   }
-  const problem = problemOf(error);
+  const { problem } = failure;
   const view = (message: string, retryable = false): GeneratorErrorView => ({
     message,
     violations: problem.violations ?? [],
     retryable,
   });
-  switch (error.status) {
+  switch (failure.status) {
     case 0:
       return view(t('theoretical.generator.errors.offline'), true);
     case 400:
@@ -533,7 +559,7 @@ export const describeGeneratorError = (
       if (problem.error === 'budget_exceeded') {
         return view(t('theoretical.generator.errors.budget'));
       }
-      const wait = retryAfterSeconds(error, problem);
+      const wait = retryAfterSeconds(failure);
       return view(
         wait === undefined
           ? t('theoretical.generator.errors.limit')
