@@ -41,9 +41,9 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
 - [x] T2 — S1, S2, S5, S7: `ui/visibility-selector/` on `GenericRadioGroup` (name from the card uid,
       per-option descriptions, kit error with `aria-invalid`/`aria-describedby`); specs updated.
       Route: delegated writer. Commit `1f56e4d1a`.
-- [ ] T3 — S8: HU-8.4-T6 UI verification. Route: delegated worker (per-action). Done: (1), (2), (3),
-      (4), `lint:all` + `npm run verify` (L4). Pending: visual check in arcade/sober x light/dark, and
-      `local-verify` (`verify:push`) published with the push.
+- [x] T3 — S8: HU-8.4-T6 UI verification. Route: delegated worker (per-action). Done: (1), (2), (3),
+      (4), `lint:all` + `npm run verify` (L4), visual check in the four themes (L8). `local-verify`
+      (`verify:push`) is published with the push.
 - [x] T4 — S1, S5, S9: label "Visibilidad para el alumno", collapsed "Visibilidad: solo …" texts
       (`grading.visibility.summary.*`), visibility field moved after the class/methods selector.
       Route: delegated writer. Commit `b1d1dfe3c`.
@@ -126,3 +126,4 @@ docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report 
   the longest labels ("Modo de puntaje" / "Scoring mode", "Clase de prueba" / "Test class",
   "Visibilidad para el alumno" / "Visibility for the student", the last one over the whole card
   width) end well before the button. Not checked in a browser.
+- L8 (22/10/2026, user, manual check): "Si, pasa todo. Probé los 4 temas, zoom al 200% y recorrer los pasos de cada (i) con el teclado." The user did not explicitly report the 320 px width check, so it remains unconfirmed by the user. T3 checkbox marked done on this basis.
