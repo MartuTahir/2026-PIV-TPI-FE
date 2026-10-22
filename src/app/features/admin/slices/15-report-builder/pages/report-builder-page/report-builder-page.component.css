@@ -8,9 +8,9 @@
   gap: var(--page-gap);
 }
 
+/* The title may wrap at narrow widths, so the help never falls off the screen. */
 .title-row {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
