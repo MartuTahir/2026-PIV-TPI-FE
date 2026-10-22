@@ -191,26 +191,166 @@ describe('ChatNotesComponent interactions', () => {
     expect(element.textContent).toContain('Tu nota se publicó');
   });
 
-  it('asks before discarding and preserves the draft when confirmation is cancelled', () => {
+  it('discards immediately through close and reopens with confirmed text', () => {
+    notes.set([note()]);
     component.select(OWNER);
     component.changeDraft('Keep me');
     component.closeEditor();
     fixture.detectChanges();
-    expect(component.discardOpen()).toBe(true);
-    const modal = fixture.debugElement
-      .queryAll(By.directive(GenericConfirmModal))
-      .map(item => item.componentInstance as GenericConfirmModal)
-      .find(item => item.open());
-    expect(modal).toBeDefined();
-    modal?.cancel();
-    fixture.detectChanges();
-    expect(component.draft()).toBe('Keep me');
-    expect(component.editing()).toBe(true);
-    component.closeEditor();
-    component.discard();
     expect(component.draft()).toBe('');
     expect(component.editing()).toBe(false);
+    expect(component.selectedAuthorId()).toBeNull();
+    expect(component.viewer()).toBeUndefined();
+    expect(component.announcement()).toBeNull();
+    expect(element.querySelector('generic-confirm-modal')).toBeNull();
+    component.select(OWNER);
+    expect(component.draft()).toBe(note().text);
   });
+
+  function typeDraft(text: string): HTMLTextAreaElement {
+    const textarea = element.querySelector('textarea')!;
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    return textarea;
+  }
+
+  function key(target: Element, key: string, options: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...options,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it.each([false, true])('submits a new draft on Enter (shift=%s) once while pending', shiftKey => {
+    component.select(OWNER);
+    fixture.detectChanges();
+    const textarea = typeDraft('  Hello\n\nworld 👩🏽‍💻  ');
+    expect(key(textarea, 'Enter', { shiftKey }).defaultPrevented).toBe(true);
+    expect(session.publish).toHaveBeenCalledExactlyOnceWith('Hello world 👩🏽‍💻');
+    key(textarea, 'Enter', { shiftKey });
+    component.submit();
+    expect(session.publish).toHaveBeenCalledTimes(1);
+    expect(component.editing()).toBe(true);
+    expect(component.draft()).not.toBe('');
+  });
+
+  it.each([false, true])('updates the directly opened own note on Enter (shift=%s)', shiftKey => {
+    notes.set([note()]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>(`[data-note-author="${OWNER}"]`)!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('textarea')?.value).toBe(note().text);
+    const textarea = typeDraft('<b>Updated</b>\r\ntext');
+    key(textarea, 'Enter', { shiftKey });
+    expect(session.publish).toHaveBeenCalledExactlyOnceWith('Updated text');
+    expect(notes()[0].text).toBe(note().text);
+  });
+
+  it('does not submit composition Enter, legacy IME Enter, or keys outside the textarea', () => {
+    component.select(OWNER);
+    fixture.detectChanges();
+    const textarea = typeDraft('日本語');
+    expect(key(textarea, 'Enter', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(key(textarea, 'Enter', { keyCode: 229 }).defaultPrevented).toBe(false);
+    textarea.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    key(textarea, 'Enter');
+    textarea.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    expect(key(element.querySelector('form')!, 'Enter').defaultPrevented).toBe(false);
+    expect(key(element.querySelector('section')!, 'Enter').defaultPrevented).toBe(false);
+    expect(session.publish).not.toHaveBeenCalled();
+    key(textarea, 'Enter');
+    expect(session.publish).toHaveBeenCalledExactlyOnceWith('日本語');
+  });
+
+  it('discards with Escape, shields parent Chat, clears selection and restores confirmed text', async () => {
+    notes.set([note()]);
+    component.select(OWNER);
+    fixture.detectChanges();
+    const textarea = typeDraft('Unsaved');
+    const parentKey = vi.fn();
+    element.addEventListener('keydown', parentKey);
+    expect(key(textarea, 'Escape').defaultPrevented).toBe(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(parentKey).not.toHaveBeenCalled();
+    expect(component.editing()).toBe(false);
+    expect(component.draft()).toBe('');
+    expect(component.selectedAuthorId()).toBeNull();
+    expect(component.viewer()).toBeUndefined();
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
+    expect(element.querySelector('generic-callout, generic-confirm-modal')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-note-author')).toBe(OWNER);
+    component.select(OWNER);
+    expect(component.draft()).toBe(note().text);
+    element.removeEventListener('keydown', parentKey);
+  });
+
+  it('keeps an accepted publication pending when Escape or close is attempted', () => {
+    component.select(OWNER);
+    fixture.detectChanges();
+    const textarea = typeDraft('Pending draft');
+    key(textarea, 'Enter');
+    const parentKey = vi.fn();
+    element.addEventListener('keydown', parentKey);
+    key(textarea, 'Escape');
+    component.closeEditor();
+    fixture.detectChanges();
+    expect(parentKey).not.toHaveBeenCalled();
+    expect(component.pending()).toBe(true);
+    expect(component.editing()).toBe(true);
+    expect(component.draft()).toBe('Pending draft');
+    expect(element.querySelector<HTMLButtonElement>('form button[aria-label]')?.disabled).toBe(
+      true,
+    );
+    publication.next(note());
+    expect(component.editing()).toBe(false);
+    element.removeEventListener('keydown', parentKey);
+  });
+
+  it.each(['es', 'en'] as const)(
+    'shows only the effective counter and accessible invalid transitions (%s)',
+    async lang => {
+      await setLanguage(lang);
+      component.select(OWNER);
+      fixture.detectChanges();
+      const textarea = element.querySelector('textarea')!;
+      const footer = (): string =>
+        element.querySelector('generic-textarea .foot')!.textContent.trim();
+      expect(footer()).toBe('0/80');
+      expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
+      expect(textarea.hasAttribute('maxlength')).toBe(false);
+      key(textarea, 'Enter');
+      fixture.detectChanges();
+      expect(textarea.getAttribute('aria-invalid')).toBe('true');
+      expect(footer()).toBe('0/80');
+      expect(session.publish).not.toHaveBeenCalled();
+      typeDraft('<b>' + '👨‍👩‍👧‍👦'.repeat(80) + '</b>');
+      expect(footer()).toBe('80/80');
+      expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
+      expect(element.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(false);
+      typeDraft('a'.repeat(81));
+      expect(footer()).toBe('81/80');
+      expect(textarea.getAttribute('aria-invalid')).toBe('true');
+      expect(element.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(true);
+      key(textarea, 'Enter');
+      expect(session.publish).not.toHaveBeenCalled();
+      typeDraft('Corrected');
+      expect(textarea.getAttribute('aria-invalid')).not.toBe('true');
+      typeDraft(' ');
+      expect(textarea.getAttribute('aria-invalid')).toBe('true');
+      expect(footer()).toBe('0/80');
+      expect(element.querySelector('generic-callout')).toBeNull();
+      expect(element.textContent).not.toMatch(
+        /emojis compuestos|combined emojis|sin etiquetas|without tags|Nueva nota|New note/,
+      );
+    },
+  );
 
   it('renders complete peer text and identity but never owner mutation actions for a peer', () => {
     notes.set([note(PEER)]);
@@ -384,7 +524,7 @@ describe('ChatNotesComponent interactions', () => {
     },
   );
 
-  it('keeps the own viewer and CRUD actions without ever emitting self Chat', () => {
+  it('keeps the own editor and CRUD actions without ever emitting self Chat', () => {
     notes.set([note(), note(PEER)]);
     const opened = vi.fn();
     component.openChat.subscribe(opened);
@@ -408,13 +548,13 @@ describe('ChatNotesComponent interactions', () => {
     fixture.detectChanges();
     expect(button.disabled).toBe(true);
     expect(element.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(fixture.debugElement.queryAll(By.directive(GenericConfirmModal))).toHaveLength(1);
+    expect(fixture.debugElement.queryAll(By.directive(GenericConfirmModal))).toHaveLength(0);
     expect(element.textContent).not.toContain('¿Eliminar tu nota?');
     button.click();
     component.requestDelete();
     expect(session.remove).toHaveBeenCalledTimes(1);
     expect(notes()).toHaveLength(1);
-    expect(element.querySelector('[data-note-viewer]')).not.toBeNull();
+    expect(element.querySelector('form textarea')).not.toBeNull();
   });
 
   it.each(['es', 'en'] as const)(
@@ -429,7 +569,7 @@ describe('ChatNotesComponent interactions', () => {
       fixture.detectChanges();
       expect(component.pending()).toBe(false);
       expect(notes()).toHaveLength(1);
-      expect(element.querySelector('[data-note-viewer]')).not.toBeNull();
+      expect(element.querySelector('form textarea')).not.toBeNull();
       expect(component.mutationError()).toBe('chat.notes.errors.generic');
       expect(element.querySelector('generic-callout')?.textContent).toContain(
         lang === 'es' ? 'No pudimos completar' : 'We could not complete',
@@ -451,6 +591,7 @@ describe('ChatNotesComponent interactions', () => {
     component.requestDelete();
     expect(session.touch).toHaveBeenCalled();
     expect(session.remove).not.toHaveBeenCalled();
+    component.closeEditor();
     component.select(PEER);
     fixture.detectChanges();
     expect(element.querySelector('[data-note-viewer]')).toBeNull();
@@ -466,6 +607,7 @@ describe('ChatNotesComponent interactions', () => {
     staleButton.click();
     expect(session.remove).not.toHaveBeenCalled();
     expect(notes()[0].id).toBe('newer-note');
+    component.closeEditor();
     component.select(OWNER);
     fixture.detectChanges();
     element.querySelector<HTMLButtonElement>('[data-note-delete]')!.click();
@@ -484,7 +626,6 @@ describe('ChatNotesComponent interactions', () => {
   it('replaces an existing note without lifecycle copy and restores tile focus after success', async () => {
     notes.set([note()]);
     component.select(OWNER);
-    component.edit();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.draft()).toBe(note().text);
@@ -502,26 +643,29 @@ describe('ChatNotesComponent interactions', () => {
     expect(element.textContent).toContain('Replacement');
   });
 
-  it('offers only new-note and delete actions for an active own note, with standard close and no timestamps', () => {
+  it('opens the prefilled own editor immediately with update, delete and discreet close', async () => {
     notes.set([note()]);
     component.select(OWNER);
     fixture.detectChanges();
-    const viewer = element.querySelector<HTMLElement>('[data-note-viewer]')!;
-    expect(viewer.textContent).toContain('Nueva nota');
+    await fixture.whenStable();
+    const viewer = element.querySelector<HTMLElement>('form')!;
+    expect(element.querySelector('[data-note-viewer]')).toBeNull();
+    expect(element.querySelector('textarea')?.value).toBe(note().text);
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    expect(viewer.textContent).toContain('Actualizar nota');
+    expect(viewer.textContent).not.toContain('Nueva nota');
     expect(viewer.textContent).toContain('Eliminar');
     expect(viewer.textContent).not.toMatch(/Vence|24 h|2026|Cerrar nota/);
     expect(viewer.querySelectorAll('.note-actions button')).toHaveLength(2);
     expect(viewer.querySelector('button[aria-label="Cerrar"]')).not.toBeNull();
     viewer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    expect(element.querySelector('[data-note-viewer]')).toBeNull();
+    expect(element.querySelector('form')).toBeNull();
     component.select(OWNER);
     fixture.detectChanges();
-    element
-      .querySelector<HTMLButtonElement>('[data-note-viewer] button[aria-label="Cerrar"]')!
-      .click();
+    element.querySelector<HTMLButtonElement>('form button[aria-label="Cerrar"]')!.click();
     fixture.detectChanges();
-    expect(element.querySelector('[data-note-viewer]')).toBeNull();
+    expect(element.querySelector('form')).toBeNull();
   });
 
   it('uses admin server identities and the Chat filter without leaking the own admin preview into Professors', () => {
@@ -545,6 +689,24 @@ describe('ChatNotesComponent interactions', () => {
     expect(component.draft()).toBe('Keep my draft');
     expect(component.editing()).toBe(true);
     expect(session.configure).toHaveBeenLastCalledWith(true, COHORT, expect.any(Array), 'ADMIN');
+  });
+
+  it('filters academic peer tiles immediately while retaining the own tile first', () => {
+    const professor = '00000000-0000-4000-8000-000000000004';
+    fixture.componentRef.setInput('roster', [
+      { userId: PEER, name: 'Lee', role: 'STUDENT' },
+      { userId: professor, name: 'Professor', role: 'PROFESSOR' },
+    ]);
+    notes.set([note(), note(PEER), note(professor)]);
+    fixture.componentRef.setInput('roleFilter', 'PROFESSOR');
+    fixture.detectChanges();
+    expect(component.tiles().map(tile => tile.authorId)).toEqual([OWNER, professor]);
+    fixture.componentRef.setInput('roleFilter', 'STUDENT');
+    fixture.detectChanges();
+    expect(component.tiles().map(tile => tile.authorId)).toEqual([OWNER, PEER]);
+    fixture.componentRef.setInput('roleFilter', 'ALL');
+    fixture.detectChanges();
+    expect(component.tiles().map(tile => tile.authorId)).toEqual([OWNER, PEER, professor]);
   });
 
   it.each(['es', 'en'] as const)(
@@ -656,15 +818,11 @@ describe('ChatNotesComponent interactions', () => {
     expect(element.querySelector('[data-note-viewer]')?.textContent).toContain(note(PEER).text);
   });
 
-  it('closes confirmations on panel hide while retaining the unpublished editor', () => {
+  it('retains the unpublished editor on panel hide without obsolete confirmations', () => {
     component.select(OWNER);
     component.changeDraft('Keep me');
-    component.closeEditor();
-    fixture.detectChanges();
-    expect(component.discardOpen()).toBe(true);
     fixture.componentRef.setInput('visible', false);
     fixture.detectChanges();
-    expect(component.discardOpen()).toBe(false);
     expect(component.draft()).toBe('Keep me');
     expect(element.querySelector('generic-confirm-modal')).toBeNull();
   });

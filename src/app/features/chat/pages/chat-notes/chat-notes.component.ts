@@ -20,7 +20,6 @@ import { finalize } from 'rxjs';
 import {
   GenericButtonStyle,
   GenericCallout,
-  GenericConfirmModal,
   GenericIcon,
   GenericSpinner,
   GenericTextarea,
@@ -32,6 +31,8 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 
 import { NotesSessionService } from '../../data-access/notes-session.service';
 import {
+  NOTES_TEXT_LIMIT,
+  normalizeNoteText,
   noteLength,
   noteTiles,
   notesProblemKey,
@@ -48,7 +49,6 @@ let nextNotesId = 0;
     NotesStripComponent,
     GenericButtonStyle,
     GenericCallout,
-    GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
     GenericTextarea,
@@ -79,11 +79,11 @@ export class ChatNotesComponent {
   readonly draft = signal('');
   readonly pending = signal(false);
   readonly mutationError = signal<string | null>(null);
-  readonly discardOpen = signal(false);
+  readonly interacted = signal(false);
+  readonly composing = signal(false);
   readonly announcement = signal<string | null>(null);
   readonly selectedAuthorId = signal<string | null>(null);
   private readonly selectedNoteId = signal<string | null>(null);
-  private initialDraft = '';
   private actorId: string | null = null;
   private actorRole: string | null = null;
   private selectedCohort: string | null = null;
@@ -95,16 +95,20 @@ export class ChatNotesComponent {
     if (!owner) return [];
     const admin = this.tokens.roles()[0] === 'ADMIN';
     const people = admin ? this.session.authors() : this.roster();
-    return noteTiles(
-      this.session.notes(),
-      owner,
-      people,
-      this.i18n.t('chat.notes.unknownName'),
-    ).map(tile =>
-      admin && tile.own && !['ALL', 'ADMIN'].includes(this.roleFilter())
-        ? { ...tile, note: null }
-        : tile,
-    );
+    return noteTiles(this.session.notes(), owner, people, this.i18n.t('chat.notes.unknownName'))
+      .filter(
+        tile =>
+          tile.own ||
+          this.roleFilter() === 'ALL' ||
+          people.some(
+            person => person.userId === tile.authorId && person.role === this.roleFilter(),
+          ),
+      )
+      .map(tile =>
+        admin && tile.own && !['ALL', 'ADMIN'].includes(this.roleFilter())
+          ? { ...tile, note: null }
+          : tile,
+      );
   });
   readonly ownNote = computed(() =>
     this.session.notes().find(note => note.authorId === this.auth.currentUser()?.id),
@@ -126,6 +130,12 @@ export class ChatNotesComponent {
   );
   readonly draftLength = computed(() => noteLength(this.draft()));
   readonly validDraft = computed(() => validNoteText(this.draft()));
+  readonly invalidDraft = computed(() => this.interacted() && !this.validDraft());
+  readonly counter = computed(() => `${this.draftLength()}/${NOTES_TEXT_LIMIT}`);
+  readonly deletableNote = computed(() => {
+    const note = this.ownNote();
+    return this.editing() && note?.id === this.selectedNoteId() ? note : undefined;
+  });
 
   constructor() {
     effect(() => {
@@ -157,14 +167,13 @@ export class ChatNotesComponent {
     });
     effect(() => {
       if (!this.visible() || !this.active()) {
-        this.discardOpen.set(false);
         if (!this.editing()) untracked(() => this.closeViewer(false));
       }
     });
   }
 
   dismiss(event?: Event): void {
-    if (this.discardOpen() || (!this.editing() && !this.viewer())) return;
+    if (!this.editing() && !this.viewer()) return;
     event?.preventDefault();
     event?.stopPropagation();
     if (this.editing()) this.closeEditor();
@@ -201,17 +210,16 @@ export class ChatNotesComponent {
     }
     this.selectedAuthorId.set(authorId);
     this.selectedNoteId.set(tile.note?.id ?? null);
-    if (tile.own) {
-      if (tile.note) this.focusAfterRender('[data-note-heading]');
-      else this.edit();
-    }
+    if (tile.own) this.openEditor();
   }
 
-  edit(): void {
+  private openEditor(): void {
     this.session.touch();
     if (this.pending()) return;
-    this.initialDraft = this.ownNote()?.text ?? '';
-    this.draft.set(this.initialDraft);
+    this.draft.set(this.ownNote()?.text ?? '');
+    this.selectedNoteId.set(this.ownNote()?.id ?? null);
+    this.interacted.set(false);
+    this.composing.set(false);
     this.selectedAuthorId.set(this.auth.currentUser()?.id ?? null);
     this.editing.set(true);
     this.mutationError.set(null);
@@ -222,18 +230,21 @@ export class ChatNotesComponent {
     this.session.touch();
     if (!this.pending()) {
       this.draft.set(value);
+      this.interacted.set(true);
       this.mutationError.set(null);
     }
   }
 
   submit(): void {
     this.session.touch();
-    if (this.pending() || !this.editing() || !this.validDraft()) return;
+    if (this.pending() || !this.editing()) return;
+    this.interacted.set(true);
+    if (!this.validDraft()) return;
     const ownerId = this.auth.currentUser()?.id;
     this.pending.set(true);
     this.mutationError.set(null);
     this.session
-      .publish(this.draft())
+      .publish(normalizeNoteText(this.draft()))
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -260,13 +271,23 @@ export class ChatNotesComponent {
   closeEditor(): void {
     this.session.touch();
     if (this.pending()) return;
-    if (this.draft() !== this.initialDraft) this.discardOpen.set(true);
-    else this.discard();
-  }
-
-  discard(): void {
     this.resetEditor();
     this.closeViewer();
+    this.announcement.set(null);
+  }
+
+  editorKeydown(event: KeyboardEvent): void {
+    if (
+      !(event.target instanceof HTMLTextAreaElement) ||
+      event.key !== 'Enter' ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      this.composing()
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.submit();
   }
 
   closeViewer(restoreFocus = true): void {
@@ -282,20 +303,17 @@ export class ChatNotesComponent {
   requestDelete(): void {
     this.session.touch();
     const ownerId = this.auth.currentUser()?.id;
-    const tile = this.viewer();
     const note = this.ownNote();
     if (
       this.pending() ||
-      this.editing() ||
+      !this.editing() ||
       !this.active() ||
       !this.visible() ||
       !ownerId ||
       ownerId !== this.actorId ||
       this.tokens.roles()[0] !== this.actorRole ||
-      !tile?.own ||
-      tile.authorId !== ownerId ||
-      !note ||
-      note.id !== tile.note?.id
+      this.selectedAuthorId() !== ownerId ||
+      note?.id !== this.selectedNoteId()
     )
       return;
     this.pending.set(true);
@@ -313,6 +331,7 @@ export class ChatNotesComponent {
         next: () => {
           if (ownerId !== this.auth.currentUser()?.id) return;
           this.pending.set(false);
+          this.resetEditor();
           this.closeViewer();
         },
         error: (error: unknown) => {
@@ -325,9 +344,9 @@ export class ChatNotesComponent {
   private resetEditor(): void {
     this.editing.set(false);
     this.draft.set('');
-    this.initialDraft = '';
+    this.interacted.set(false);
+    this.composing.set(false);
     this.mutationError.set(null);
-    this.discardOpen.set(false);
   }
 
   private focusAfterRender(selector: string): void {

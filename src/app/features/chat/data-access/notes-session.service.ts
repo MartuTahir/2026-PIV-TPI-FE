@@ -10,6 +10,7 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   isNoteUuid,
   liveNotes,
+  normalizeNoteText,
   noteCandidates,
   NOTES_PEER_LIMIT,
   notesProblemKey,
@@ -206,7 +207,13 @@ export class NotesSessionService {
     const next = {
       enabled,
       cohortId: selected,
-      peerIds: selected && owner ? noteCandidates(people, owner.id) : [],
+      peerIds:
+        selected && owner
+          ? noteCandidates(
+              people.filter(person => roleFilter === 'ALL' || person.role === roleFilter),
+              owner.id,
+            )
+          : [],
       adminRole: role === 'ADMIN' ? roleFilter : null,
     };
     const previous = this.context();
@@ -319,7 +326,7 @@ export class NotesSessionService {
     return this.http
       .put<EphemeralNote>(
         `${ENDPOINT}/me`,
-        { text: text.trim() },
+        { text: normalizeNoteText(text) },
         { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(

@@ -118,18 +118,107 @@ export function notesProblemKey(error: unknown): string {
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const nonTextElements = new Set([
+  'SCRIPT',
+  'STYLE',
+  'TEMPLATE',
+  'NOSCRIPT',
+  'HEAD',
+  'TITLE',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'SVG',
+  'MATH',
+  'CANVAS',
+  'AUDIO',
+  'VIDEO',
+  'SELECT',
+]);
+const separatingElements = new Set([
+  'BR',
+  'HR',
+  'ADDRESS',
+  'ARTICLE',
+  'ASIDE',
+  'BLOCKQUOTE',
+  'DIV',
+  'DL',
+  'DT',
+  'DD',
+  'FIELDSET',
+  'FIGCAPTION',
+  'FIGURE',
+  'FOOTER',
+  'FORM',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'HEADER',
+  'LI',
+  'MAIN',
+  'NAV',
+  'OL',
+  'P',
+  'PRE',
+  'SECTION',
+  'TABLE',
+  'TD',
+  'TH',
+  'TR',
+  'UL',
+]);
 
-export function noteLength(text: string): number {
-  return [...graphemes.segment(text.trim())].length;
+/** Extract plain text in an inert fragment; untrusted nodes never enter the document. */
+export function normalizeNoteText(text: string): string {
+  const collapse = (value: string): string => value.replace(/\s+/gu, ' ').trim();
+  let current = collapse(text);
+  // Oversized input stays invalid without spending time parsing arbitrary pasted documents.
+  if (text.length > 4096) return current;
+  const read = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+    if (!(node instanceof HTMLElement)) return '';
+    if (
+      nonTextElements.has(node.tagName) ||
+      node.hidden ||
+      node.hasAttribute('inert') ||
+      node.getAttribute('aria-hidden')?.toLowerCase() === 'true' ||
+      node.style.display === 'none' ||
+      ['hidden', 'collapse'].includes(node.style.visibility) ||
+      node.style.opacity === '0'
+    )
+      return ' ';
+    const content = Array.from(node.childNodes, read).join('');
+    return separatingElements.has(node.tagName) ? ` ${content} ` : content;
+  };
+  // Decoded nested markup must also be removed, keeping repeated normalization idempotent.
+  while (current.includes('<')) {
+    const fragment = document.createElement('template');
+    fragment.innerHTML = current;
+    if (!Array.from(fragment.content.childNodes).some(node => node.nodeType !== Node.TEXT_NODE))
+      break;
+    const next = collapse(Array.from(fragment.content.childNodes, read).join(''));
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
-/** Client guidance mirrors the backend; the backend remains authoritative. */
+export function noteLength(text: string): number {
+  return [...graphemes.segment(normalizeNoteText(text))].length;
+}
+
+/** Validate the effective text and bound the original input; the server remains authoritative. */
 export function validNoteText(text: string): boolean {
+  const normalized = normalizeNoteText(text);
   return (
     text.length <= 4096 &&
-    noteLength(text) <= NOTES_TEXT_LIMIT &&
-    /[^\s\p{Cf}\p{Cc}]/u.test(text) &&
-    !/<\s*[/!?a-zA-Z][^>]*>/u.test(text) &&
-    !/[\p{Cc}\p{Cs}]/u.test(text.trim())
+    !/[\p{Cc}\p{Cs}]/u.test(text.replace(/[\t\n\r]/gu, '')) &&
+    [...graphemes.segment(normalized)].length <= NOTES_TEXT_LIMIT &&
+    /[^\s\p{Cf}\p{Cc}\p{Cs}\p{M}]/u.test(normalized) &&
+    !/[\p{Cc}\p{Cs}]/u.test(normalized)
   );
 }

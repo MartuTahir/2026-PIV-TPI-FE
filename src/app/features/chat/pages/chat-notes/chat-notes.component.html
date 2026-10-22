@@ -49,20 +49,40 @@
             <generic-icon name="close" />
           </button>
         </header>
+        <label class="note-label" [for]="noteText.textareaId">
+          {{ 'chat.notes.textLabel' | t }}
+        </label>
         <generic-textarea
-          [label]="'chat.notes.textLabel' | t"
-          [hint]="'chat.notes.textHint' | t: { count: draftLength() }"
-          [error]="draft().length && !validDraft() ? ('chat.notes.textInvalid' | t) : ''"
+          #noteText
+          class="note-input"
+          [hint]="invalidDraft() ? '' : counter()"
+          [error]="invalidDraft() ? counter() : ''"
           [required]="true"
           [rows]="2"
           [value]="draft()"
           [disabled]="pending()"
           (valueChange)="changeDraft($event)"
+          (compositionstart)="composing.set(true)"
+          (compositionend)="composing.set(false)"
+          (keydown)="editorKeydown($event)"
         />
         <div class="note-actions">
           <button genericButton type="submit" size="sm" [disabled]="pending() || !validDraft()">
             {{ (ownNote() ? 'chat.notes.replace' : 'chat.notes.publish') | t }}
           </button>
+          @if (deletableNote()) {
+            <button
+              genericButton
+              type="button"
+              variant="danger"
+              size="sm"
+              data-note-delete
+              [disabled]="pending()"
+              (click)="requestDelete()"
+            >
+              {{ 'chat.notes.delete' | t }}
+            </button>
+          }
         </div>
       </form>
     } @else if (viewer(); as tile) {
@@ -83,31 +103,6 @@
           </button>
         </header>
         <p class="note-full-text">{{ tile.note?.text }}</p>
-        @if (tile.own) {
-          <div class="note-actions">
-            <button
-              genericButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              [disabled]="pending()"
-              (click)="edit()"
-            >
-              {{ 'chat.notes.edit' | t }}
-            </button>
-            <button
-              genericButton
-              type="button"
-              variant="danger"
-              size="sm"
-              data-note-delete
-              [disabled]="pending()"
-              (click)="requestDelete()"
-            >
-              {{ 'chat.notes.delete' | t }}
-            </button>
-          </div>
-        }
       </article>
     }
     @if (pending()) {
@@ -116,14 +111,5 @@
     @if (mutationError(); as error) {
       <generic-callout tone="danger" density="compact">{{ error | t }}</generic-callout>
     }
-    <generic-confirm-modal
-      [(open)]="discardOpen"
-      [title]="'chat.notes.discardTitle' | t"
-      [message]="'chat.notes.discardMessage' | t"
-      [confirmLabel]="'chat.notes.discard' | t"
-      [cancelLabel]="'chat.notes.keepEditing' | t"
-      destructive
-      (confirmed)="discard()"
-    />
   </section>
 }

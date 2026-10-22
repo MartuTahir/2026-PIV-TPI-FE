@@ -104,6 +104,44 @@ describe('NotesSessionService — real resource and interceptors', () => {
     return service.ownNoteKnown();
   }
 
+  it.each([false, true])(
+    'sends normalized plain text in the actual PUT body (replacement=%s)',
+    async replacement => {
+      open();
+      getRequest().flush(feed(replacement ? [wireNote('old')] : []));
+      await settle();
+      service.publish('  <b>Hello</b>\r\n\nworld 👩🏽‍💻<script>hidden()</script>  ').subscribe();
+      const put = http.expectOne(`${URL}/me`);
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body).toEqual({ text: 'Hello world 👩🏽‍💻' });
+      expect(service.notes()).toHaveLength(replacement ? 1 : 0);
+      put.flush({ ...wireNote('confirmed'), text: 'Hello world 👩🏽‍💻' });
+      expect(service.notes()[0].text).toBe('Hello world 👩🏽‍💻');
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies academic role filters before requesting peers and resets pages when the filter changes', async () => {
+    const people = [...roster, { userId: OTHER, name: 'Professor', role: 'PROFESSOR' }];
+    service.configure(true, COHORT, people, 'PROFESSOR');
+    TestBed.tick();
+    const professors = getRequest();
+    expect(professors.request.params.get('peer_ids')).toBe(OTHER);
+    expect(professors.request.params.has('author_role')).toBe(false);
+    professors.flush(feed([wireNote('professor', OTHER)]));
+    await settle();
+    expect(service.notes().map(note => note.authorId)).toEqual([OTHER]);
+
+    service.configure(true, COHORT, people, 'STUDENT');
+    TestBed.tick();
+    expect(service.notes()).toEqual([]);
+    const students = getRequest();
+    expect(students.request.params.get('peer_ids')).toBe(PEER);
+    students.flush(feed([wireNote('student', PEER)]));
+    await settle();
+    expect(service.notes().map(note => note.authorId)).toEqual([PEER]);
+  });
+
   it('distinguishes unknown own state from confirmed absence through first load, failure and retry', async () => {
     expect(ownKnown()).toBe(false);
     open();
@@ -410,7 +448,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
     TestBed.tick();
     const own = getRequest();
     expect(own.request.params.keys()).toEqual([]);
-    service.configure(true, COHORT, roster, 'PROFESSOR');
+    service.configure(true, COHORT, [{ ...roster[0], role: 'PROFESSOR' }], 'PROFESSOR');
     TestBed.tick();
     expect(own.cancelled).toBe(true);
     const request = getRequest();
@@ -514,8 +552,17 @@ describe('NotesSessionService — real resource and interceptors', () => {
     expect(admins.cancelled).toBe(true);
     const academic = getRequest();
     expect(academic.request.params.get('author_role')).toBeNull();
-    expect(academic.request.params.get('cohort_id')).toBe(COHORT);
+    expect(academic.request.params.keys()).toEqual([]);
     academic.flush(feed());
+    await settle();
+    expect(service.notes()).toEqual([]);
+    service.configure(true, COHORT, roster, 'ALL');
+    TestBed.tick();
+    const students = getRequest();
+    expect(students.request.params.get('author_role')).toBeNull();
+    expect(students.request.params.get('cohort_id')).toBe(COHORT);
+    expect(students.request.params.get('peer_ids')).toBe(PEER);
+    students.flush(feed());
     await settle();
   });
 

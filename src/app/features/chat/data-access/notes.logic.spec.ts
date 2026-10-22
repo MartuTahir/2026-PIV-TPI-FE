@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import {
   liveNotes,
+  normalizeNoteText,
   noteCandidates,
   noteLength,
   notesProblemKey,
@@ -30,12 +31,47 @@ describe('Notes text guidance', () => {
     expect(validNoteText('👨‍👩‍👧‍👦'.repeat(80))).toBe(true);
     expect(validNoteText('👨‍👩‍👧‍👦'.repeat(81))).toBe(false);
   });
-  it.each([' ', '\u200b', '<b>Hi</b>', 'One\nTwo', '\ud800', 'a'.repeat(81)])(
-    'rejects invalid plain text %j',
-    value => {
-      expect(validNoteText(value)).toBe(false);
-    },
-  );
+  it.each([
+    ' ',
+    '\u200b',
+    '\u0301',
+    '<script>hidden()</script>',
+    '\ud800',
+    'hello\u0000',
+    'a'.repeat(81),
+    'a' + ' '.repeat(4096),
+  ])('rejects invalid plain text %j', value => {
+    expect(validNoteText(value)).toBe(false);
+  });
+
+  it.each([
+    ['  One\n\nTwo\rThree\r\nFour  ', 'One Two Three Four'],
+    ['  One\t Two\u00a0Three  ', 'One Two Three'],
+    ['<b>Hello</b><br><div>world 👩🏽‍💻</div>', 'Hello world 👩🏽‍💻'],
+    ['<script>alert(1)</script><style>secret</style><p>Visible</p>', 'Visible'],
+    [
+      '<template>hidden</template><span hidden>secret</span><span aria-hidden="true">secret</span>OK',
+      'OK',
+    ],
+    ['<span style="display:none">secret</span><img src="/never-fetch" onerror="alert(1)">OK', 'OK'],
+    ['<svg><text>hidden</text></svg><iframe>secret</iframe>OK', 'OK'],
+    ['<b>&lt;script&gt;hidden()&lt;/script&gt;Visible</b>', 'Visible'],
+    ['<!-- secret --><div>Hello<br>world', 'Hello world'],
+    ['2 < 3 > 1; a < b; x > y; a < b > c', '2 < 3 > 1; a < b; x > y; a < b > c'],
+    ['e\u0301 🇦🇷 👨‍👩‍👧‍👦', 'e\u0301 🇦🇷 👨‍👩‍👧‍👦'],
+  ])('normalizes safely and consistently: %j', (raw, expected) => {
+    expect(normalizeNoteText(raw)).toBe(expected);
+    expect(normalizeNoteText(expected)).toBe(expected);
+    expect(noteLength(raw)).toBe(noteLength(expected));
+    expect(validNoteText(raw)).toBe(true);
+  });
+
+  it('uses the effective normalized limit instead of markup and pasted whitespace length', () => {
+    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(80) + '</b>\n\n')).toBe(true);
+    expect(noteLength('<b>' + '👩🏽‍💻'.repeat(80) + '</b>\n\n')).toBe(80);
+    expect(validNoteText('<b>' + '👩🏽‍💻'.repeat(81) + '</b>')).toBe(false);
+    expect(document.querySelector('img[src="/never-fetch"]')).toBeNull();
+  });
 });
 
 describe('Notes read reconciliation', () => {

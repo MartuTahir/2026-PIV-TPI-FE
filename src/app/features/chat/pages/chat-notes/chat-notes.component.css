@@ -46,6 +46,16 @@ h4 {
   gap: var(--space-2);
 }
 
+.note-label {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+/* The kit's supported hint/error footer owns the single accessible counter. */
+.note-input {
+  text-align: end;
+}
+
 .notes-status:not(:empty) {
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-small);
