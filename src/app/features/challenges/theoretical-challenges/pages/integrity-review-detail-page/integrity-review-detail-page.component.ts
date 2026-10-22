@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -15,7 +16,14 @@ import {
   IntegrityReviewEvent,
   IntegrityReviewQuestion,
 } from '../../data-access/integrity-review.models';
+import {
+  IntegrityResolutionAction,
+  IntegrityResolutionRequest,
+  isResolvable,
+} from '../../data-access/integrity-resolution.models';
+import { IntegrityResolutionService } from '../../data-access/integrity-resolution.service';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
@@ -29,6 +37,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericEmptyState,
     GenericSpinner,
     GenericTitle,
+    IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
     TheoryNavComponent,
     TPipe,
@@ -82,6 +91,14 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                       <generic-badge tone="gold" appearance="outline">
                         {{ flagLabel(flag.code) }}
                       </generic-badge>
+                      @if (isResolvable(flag.status)) {
+                        <app-integrity-flag-actions
+                          [flag]="flag"
+                          [busy]="stateOf(flag.flagId).busy"
+                          [errorKey]="stateOf(flag.flagId).errorKey"
+                          (resolveRequested)="resolve(flag.flagId, $event)"
+                        />
+                      }
                     </section>
                   }
                   @if (question.events.length) {
@@ -174,9 +191,52 @@ export class IntegrityReviewDetailPageComponent {
   );
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
+  private readonly resolutions = inject(IntegrityResolutionService);
   protected readonly orderedQuestions = computed(() =>
     [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
+  /** The state of each alert's decision, by `flagId`: whether it is on its way and why it failed. */
+  private readonly resolutionByFlag = signal<Readonly<Record<string, FlagResolutionState>>>({});
+  protected readonly isResolvable = isResolvable;
+
+  /**
+   * The state of one alert's decision. An alert nobody has resolved yet has no entry.
+   * @param flagId the alert
+   * @returns whether a call for it is in flight and the message key of its last failure
+   */
+  protected stateOf(flagId: string): FlagResolutionState {
+    return this.resolutionByFlag()[flagId] ?? IDLE;
+  }
+
+  /**
+   * Sends the professor's decision about one alert (HU116). A success reloads the review, so the alert
+   * leaves the actions; a failure keeps the page and shows its message on that alert.
+   * @param flagId the alert to resolve
+   * @param decision the decision and, to annul, its reason
+   */
+  protected resolve(
+    flagId: string,
+    decision: { action: IntegrityResolutionAction; reason: string | null },
+  ): void {
+    const request: IntegrityResolutionRequest =
+      decision.reason === null
+        ? { action: decision.action }
+        : { action: decision.action, reason: decision.reason };
+    this.setState(flagId, { busy: true, errorKey: null });
+    this.resolutions.resolve(this.evaluationId(), flagId, request).subscribe({
+      next: () => {
+        this.setState(flagId, IDLE);
+        this.detail.reload();
+      },
+      error: (error: unknown) => {
+        this.setState(flagId, { busy: false, errorKey: resolutionErrorKey(error) });
+      },
+    });
+  }
+
+  private setState(flagId: string, state: FlagResolutionState): void {
+    this.resolutionByFlag.update(current => ({ ...current, [flagId]: state }));
+  }
   protected formatDate(value: string): string {
     return new Date(value).toLocaleString(this.i18n.locale());
   }
@@ -242,4 +302,32 @@ export class IntegrityReviewDetailPageComponent {
       });
     return this.i18n.t(`integrity.events.${event.type}`);
   }
+}
+
+/** What the page knows about one alert's decision while it is being sent. */
+interface FlagResolutionState {
+  /** A call for this alert is on its way. */
+  readonly busy: boolean;
+  /** The i18n key of the message for the last failed call, or `null`. */
+  readonly errorKey: string | null;
+}
+
+const IDLE: FlagResolutionState = { busy: false, errorKey: null };
+
+/** HTTP status to message key under `integrityResolution.errors` (HU116). */
+const RESOLUTION_ERRORS: Readonly<Record<number, string>> = {
+  400: 'integrityResolution.errors.invalid',
+  403: 'integrityResolution.errors.forbidden',
+  404: 'integrityResolution.errors.notFound',
+  409: 'integrityResolution.errors.conflict',
+};
+
+/**
+ * Turns a failed decision into the message the professor reads.
+ * @param error what HttpClient raised
+ * @returns the i18n key; the generic one when the status is not one the screen explains
+ */
+function resolutionErrorKey(error: unknown): string {
+  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  return RESOLUTION_ERRORS[status] ?? 'integrityResolution.errors.generic';
 }

@@ -15691,6 +15691,7 @@
       "requiredError": "To void, write a reason of at least 10 characters."
     },
     "errors": {
+      "invalid": "The reason is not valid. Check it and try again.",
       "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
       "forbidden": "You are not allowed to resolve this alert.",
       "notFound": "We could not find the alert. It may no longer exist.",

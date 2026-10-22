@@ -15691,6 +15691,7 @@
       "requiredError": "Para anular, escribí un motivo de al menos 10 caracteres."
     },
     "errors": {
+      "invalid": "El motivo no es válido. Revisalo y probá de nuevo.",
       "conflict": "La alerta no se puede resolver en este estado. Actualizá la página y revisá si la pregunta ya fue corregida.",
       "forbidden": "No tenés permiso para resolver esta alerta.",
       "notFound": "No encontramos la alerta. Puede que ya no exista.",

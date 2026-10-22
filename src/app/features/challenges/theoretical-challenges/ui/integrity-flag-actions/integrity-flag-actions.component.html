@@ -9,7 +9,7 @@
       type="button"
       variant="secondary"
       size="sm"
-      [disabled]="submitting()"
+      [disabled]="busy()"
       (click)="ask('DISMISS')"
     >
       {{ 'integrityResolution.dismiss' | t }}
@@ -19,7 +19,7 @@
       type="button"
       variant="danger"
       size="sm"
-      [disabled]="submitting()"
+      [disabled]="busy()"
       (click)="ask('ANNUL_ITEM')"
     >
       {{ 'integrityResolution.annulItem' | t }}
@@ -29,7 +29,7 @@
       type="button"
       variant="danger"
       size="sm"
-      [disabled]="submitting()"
+      [disabled]="busy()"
       (click)="ask('ANNUL_ATTEMPT')"
     >
       {{ 'integrityResolution.annulAttempt' | t }}
@@ -39,7 +39,7 @@
   }
 </div>
 
-@if (failureKey(); as key) {
+@if (errorKey(); as key) {
   <generic-callout class="integrity-failure" tone="danger">
     <p>{{ key | t }}</p>
   </generic-callout>
