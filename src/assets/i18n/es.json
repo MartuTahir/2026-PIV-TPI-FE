@@ -6097,6 +6097,14 @@
           "triggeredAt": "Disparada",
           "notification": "Notificación"
         }
+      },
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alertas y umbrales de monitoreo",
+          "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
+          "step2": "Cada 15 minutos se miden los umbrales habilitados. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez, en las activas de un curso."
+        }
       }
     },
     "reportBuilder": {

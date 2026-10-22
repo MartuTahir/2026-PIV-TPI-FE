@@ -6097,6 +6097,14 @@
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
+      },
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alerts and monitoring thresholds",
+          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
+          "step2": "Enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once, on the active alerts of a course."
+        }
       }
     },
     "reportBuilder": {
