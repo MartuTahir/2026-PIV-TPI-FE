@@ -9,6 +9,8 @@ import {
   ALERTS_ENDPOINT,
   AlertStatus,
   AlertThresholdRequest,
+  MANUAL_ALERTS_ENDPOINT,
+  ManualAlertRequest,
 } from './alerts.models';
 import { AlertsService } from './alerts.service';
 
@@ -178,6 +180,52 @@ describe('AlertsService', () => {
           options: undefined,
         },
       ]);
+    });
+  });
+
+  describe('manual alerts (#11865)', () => {
+    it('createManualAlert_postsTheBodyWithTheIdempotencyKeyHeader', () => {
+      // GIVEN
+      const request: ManualAlertRequest = {
+        courseId: 'c-1',
+        title: 'Recuperatorio',
+        message: 'Es el lunes.',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1'],
+      };
+
+      // WHEN
+      service.createManualAlert(request, 'key-1').subscribe();
+
+      // THEN
+      expect(httpStub.capturedCalls).toEqual([
+        {
+          method: 'POST',
+          endpoint: MANUAL_ALERTS_ENDPOINT,
+          body: request,
+          options: { headers: { 'Idempotency-Key': 'key-1' } },
+        },
+      ]);
+    });
+
+    it('manualAlertsResource_readsTheManualAlertsEndpoint', () => {
+      // GIVEN / WHEN
+      service.manualAlertsResource();
+
+      // THEN
+      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(MANUAL_ALERTS_ENDPOINT);
+    });
+
+    it('courseStudentsResource_readsTheTeacherPanelOfTheCourseOnlyOnceOneIsPicked', () => {
+      // GIVEN
+      const course = signal('');
+      service.courseStudentsResource(course);
+      const urlOf = httpStub.capturedResourceFns.at(-1);
+
+      // WHEN / THEN
+      expect(urlOf?.()).toBeUndefined();
+      course.set('cur 2026/2w2');
+      expect(urlOf?.()).toBe('/backoffice/reports/courses/cur%202026%2F2w2/teacher');
     });
   });
 });

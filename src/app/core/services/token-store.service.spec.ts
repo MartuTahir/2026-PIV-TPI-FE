@@ -25,6 +25,9 @@ describe('TokenStoreService', () => {
   let postedMessages: unknown[] = [];
 
   beforeEach(() => {
+    // Specs share the worker's localStorage: start clean so what another spec left behind (the
+    // roadmap mock, for instance) is never read as something this service stored.
+    localStorage.clear();
     postedMessages = [];
     TestBed.configureTestingModule({
       providers: [provideRouter([]), TokenStoreService],

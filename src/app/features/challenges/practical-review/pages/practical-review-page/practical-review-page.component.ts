@@ -7,9 +7,11 @@ import {
   effect,
   inject,
   linkedSignal,
+  signal,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { Observable } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -50,6 +52,12 @@ import {
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
+import {
+  CodeCommentDraft,
+  CodeReviewView,
+  ReviewError,
+} from '../../data-access/code-review.models';
+import { CodeReviewService } from '../../data-access/code-review.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
@@ -184,6 +192,7 @@ export class PracticalReviewPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviews = inject(CodeReviewService);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
@@ -429,6 +438,62 @@ export class PracticalReviewPageComponent {
   );
   readonly files = this.service.files(this.filesId);
   readonly diff = this.service.diff(this.diffId);
+
+  // ---- teacher only: the code review of the attempt (draft comments and published rounds) ----
+  /** Read only while the teacher has the code open; a student never sends this request. */
+  readonly codeReviews = this.reviews.review(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  // ---- student only: the published rounds of the attempt, read only ----
+  /** Read only while the student has the code open; a teacher uses the full review above. */
+  readonly studentReviews = this.reviews.studentReview(() =>
+    !this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** `hasValue` first: reading the value of a resource in error state throws. */
+  readonly reviewList = computed<CodeReviewView | null>(() => {
+    if (this.isTeacher) return this.codeReviews.value() ?? null;
+    return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
+  /** A save, publish or delete is in flight; the viewer waits for it. */
+  readonly reviewBusy = signal(false);
+  readonly reviewError = signal<ReviewError | null>(null);
+
+  saveComment(draft: CodeCommentDraft): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    const { commentId, path, ...fields } = draft;
+    const request = commentId
+      ? this.reviews.editComment(attemptId, commentId, fields)
+      : this.reviews.addComment(attemptId, { path, ...fields });
+    this.runReview(request);
+  }
+
+  deleteComment(commentId: string): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
+  }
+
+  publishReview(summary: string | null): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+  }
+
+  /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */
+  private runReview(request: Observable<unknown>): void {
+    this.reviewError.set(null);
+    this.reviewBusy.set(true);
+    request.subscribe({
+      next: () => {
+        this.reviewBusy.set(false);
+        this.codeReviews.reload();
+      },
+      error: (error: unknown) => {
+        this.reviewBusy.set(false);
+        this.reviewError.set(error as ReviewError);
+      },
+    });
+  }
+
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() =>

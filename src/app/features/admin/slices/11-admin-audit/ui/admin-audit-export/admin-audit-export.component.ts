@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 
 /** Formats the history can be downloaded in, as the parameter catalog offers them. */
@@ -18,35 +20,33 @@ const EXPORT_FORMATS: GenericMenuItem[] = [
  */
 @Component({
   selector: 'app-admin-audit-export',
-  imports: [GenericButton, GenericDropdown],
+  imports: [GenericButton, GenericDropdown, TPipe],
   template: `
     <div
       class="audit-export"
       role="group"
-      [attr.aria-label]="'Exportar la auditoría filtrada, hasta ' + maxRows + ' registros'"
+      [attr.aria-label]="'admin.backoffice.audit.export.groupLabel' | t: { max: maxRows }"
     >
       @if (disabled() || exporting()) {
         <generic-button variant="ghost" size="sm" [disabled]="true">
-          {{ exporting() ? 'Exportando...' : 'Exportar' }}
+          {{
+            (exporting()
+              ? 'admin.backoffice.audit.export.exporting'
+              : 'admin.backoffice.audit.export.label'
+            ) | t
+          }}
         </generic-button>
       } @else {
         <generic-dropdown
           align="right"
-          label="Exportar"
+          [label]="'admin.backoffice.audit.export.label' | t"
           [items]="formats"
           (itemSelect)="onSelect($event)"
         />
       }
     </div>
   `,
-  styles: `
-    .audit-export {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: center;
-    }
-  `,
+  styleUrl: './admin-audit-export.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditExportComponent {

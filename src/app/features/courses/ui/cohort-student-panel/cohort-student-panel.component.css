@@ -9,7 +9,7 @@
   padding: 0.75rem 1.15rem;
   background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-surface));
   border: 1px solid var(--tpi-border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-overlay) 10%, transparent);
 }
 
@@ -86,37 +86,10 @@
   gap: 0.4rem;
 }
 
+/* The kit button draws the look; this only keeps both links the same width and on one line. */
 .hud-inventory-link {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
-  border-radius: 8px;
-  text-decoration: none;
-  transition:
-    color 0.15s ease,
-    background 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.15s ease;
   white-space: nowrap;
-
-  &:hover {
-    color: var(--tpi-primary);
-    background: color-mix(in srgb, var(--tpi-primary) 18%, transparent);
-    border-color: var(--tpi-primary);
-    transform: translateY(-1px);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--tpi-primary);
-    outline-offset: 2px;
-  }
 }
 
 @media (width <= 64rem) {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  isPlatformOnly,
   isTerminalExportStatus,
   REPORT_EXPORT_FORMATS,
+  REPORT_EXPORT_OPTIONS,
   ReportExportJob,
   reportExportFileName,
   reportExportLabel,
@@ -26,16 +28,34 @@ function job(overrides: Partial<ReportExportJob>): ReportExportJob {
 }
 
 describe('report-export.models', () => {
-  it('requires a course for the cohort and teacher panel reports only', () => {
+  it('requires a course for the cohort, teacher panel and students at risk reports only', () => {
     expect(requiresCourse('COHORT_SUMMARY')).toBe(true);
     expect(requiresCourse('TEACHER_PANEL')).toBe(true);
+    expect(requiresCourse('STUDENTS_AT_RISK')).toBe(true);
     expect(requiresCourse('DYNAMIC_METRICS')).toBe(false);
+    expect(requiresCourse('PARAMETERS_AUDIT')).toBe(false);
+  });
+
+  it('marks only the parameters audit report as platform-only', () => {
+    expect(isPlatformOnly('PARAMETERS_AUDIT')).toBe(true);
+    expect(isPlatformOnly('COHORT_SUMMARY')).toBe(false);
+    expect(isPlatformOnly('TEACHER_PANEL')).toBe(false);
+    expect(isPlatformOnly('STUDENTS_AT_RISK')).toBe(false);
+    expect(isPlatformOnly('DYNAMIC_METRICS')).toBe(false);
   });
 
   it('labels every report in Spanish', () => {
     expect(reportExportLabel('COHORT_SUMMARY')).toBe('Resumen de curso');
     expect(reportExportLabel('TEACHER_PANEL')).toBe('Panel docente');
+    expect(reportExportLabel('STUDENTS_AT_RISK')).toBe('Alumnos en riesgo');
     expect(reportExportLabel('DYNAMIC_METRICS')).toBe('Métricas dinámicas');
+    expect(reportExportLabel('PARAMETERS_AUDIT')).toBe('Auditoría de parámetros');
+  });
+
+  it('does not offer the AI consumption report, which the backend rejects with 501', () => {
+    expect(REPORT_EXPORT_OPTIONS.map(option => option.type)).not.toContain(
+      'AI_CONSUMPTION_METRICS',
+    );
   });
 
   it('treats COMPLETED, FAILED and EXPIRED as terminal', () => {
@@ -46,21 +66,32 @@ describe('report-export.models', () => {
     expect(isTerminalExportStatus('PROCESSING')).toBe(false);
   });
 
-  it('names the file after the report and the course, without accents', () => {
-    expect(reportExportFileName(job({}))).toBe('resumen-de-curso-CURS-2W2.csv');
+  it('names the file after the report and the course name, without accents or the id', () => {
+    expect(reportExportFileName(job({}), 'Programación IV')).toBe(
+      'resumen-de-curso-programacion-iv.csv',
+    );
+    expect(reportExportFileName(job({}))).toBe('resumen-de-curso-curso.csv');
     expect(reportExportFileName(job({ exportType: 'DYNAMIC_METRICS', courseId: null }))).toBe(
       'metricas-dinamicas-plataforma.csv',
     );
+    expect(
+      reportExportFileName(job({ exportType: 'PARAMETERS_AUDIT', courseId: null, format: 'XLSX' })),
+    ).toBe('auditoria-de-parametros-plataforma.xlsx');
   });
 
   it('takes the file extension from the format (#299)', () => {
-    expect(reportExportFileName(job({ format: 'PDF' }))).toBe('resumen-de-curso-CURS-2W2.pdf');
+    expect(reportExportFileName(job({ format: 'PDF' }), 'Programación IV')).toBe(
+      'resumen-de-curso-programacion-iv.pdf',
+    );
+    expect(reportExportFileName(job({ format: 'XLSX' }), 'Programación IV')).toBe(
+      'resumen-de-curso-programacion-iv.xlsx',
+    );
   });
 
-  it('offers CSV as the only available format until the backend generates PDF (#299)', () => {
+  it('offers CSV, PDF and XLSX as available formats', () => {
     expect(
       REPORT_EXPORT_FORMATS.filter(option => option.available).map(option => option.format),
-    ).toEqual(['CSV']);
-    expect(REPORT_EXPORT_FORMATS.map(option => option.format)).toEqual(['CSV', 'PDF']);
+    ).toEqual(['CSV', 'PDF', 'XLSX']);
+    expect(REPORT_EXPORT_FORMATS.map(option => option.format)).toEqual(['CSV', 'PDF', 'XLSX']);
   });
 });

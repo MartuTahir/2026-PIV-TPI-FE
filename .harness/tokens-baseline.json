@@ -42,10 +42,6 @@
   "src/app/features/admin/slices/07-admin-dashboard-shell/ui/attention-queue/attention-queue.component.css": {
     "font-size": 4
   },
-  "src/app/features/admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.css": {
-    "color": 1,
-    "font-size": 1
-  },
   "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
     "color": 15,
     "font-size": 3
