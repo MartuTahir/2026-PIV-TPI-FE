@@ -1,0 +1,66 @@
+/** Review round state, as the backend names it. */
+export type CodeReviewState = 'DRAFT' | 'PUBLISHED';
+
+/** One comment on a line range of the submitted file (new side). */
+export interface CodeComment {
+  readonly commentId: string;
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly body: string;
+  /** Replacement for the range; `''` suggests removing it, `null` means no suggestion. */
+  readonly suggestion: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** One review round of an attempt with its comments in reading order. */
+export interface CodeReview {
+  readonly reviewId: string;
+  readonly submissionSha: string;
+  readonly reviewerId: string;
+  readonly state: CodeReviewState;
+  readonly summary: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly publishedAt: string | null;
+  readonly comments: readonly CodeComment[];
+}
+
+/** The review of an attempt as the caller reads it: published rounds and the caller's draft. */
+export interface CodeReviewList {
+  /** Newest first. */
+  readonly published: readonly CodeReview[];
+  readonly draft: CodeReview | null;
+}
+
+/** Body of a new draft comment. */
+export interface CodeCommentInput {
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly body: string;
+  readonly suggestion: string | null;
+}
+
+/** New values of a draft comment; the path cannot change. */
+export type CodeCommentEdit = Omit<CodeCommentInput, 'path'>;
+
+/** What the viewer asks the page to save: a new comment (`commentId` null) or an edit. */
+export interface CodeCommentDraft extends CodeCommentInput {
+  readonly commentId: string | null;
+}
+
+/** The action a failed review request belonged to. */
+export type ReviewAction = 'save' | 'publish' | 'delete';
+
+/** Failure of a review request, already mapped from the HTTP status. */
+export type ReviewFailureKind =
+  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'serviceDown' | 'failed';
+
+export interface ReviewError {
+  readonly action: ReviewAction;
+  readonly kind: ReviewFailureKind;
+  /** Names of the invalid fields, as the backend sends them (`body`, `start_line`, ...). */
+  readonly fields: readonly string[];
+}
