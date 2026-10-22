@@ -20,6 +20,8 @@ const EXPECTED_TITLES: Record<string, string> = {
   'attempts/:attemptId/review': 'Mis respuestas',
   corrections: 'Corrección pendiente',
   'quizzes/:contentId/preview': 'Vista previa',
+  integrity: 'Revisión de integridad',
+  'integrity/:evaluationId': 'Detalle de integridad',
 };
 
 /** Every route, whichever group it sits in. */
