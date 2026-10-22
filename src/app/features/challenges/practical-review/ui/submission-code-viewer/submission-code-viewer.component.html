@@ -31,14 +31,16 @@
       @if (draftCount() === 0) {
         <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
       }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="!canRegrade()"
-        (click)="regradeRequest.emit()"
-      >
-        {{ 'practicalReview.code.review.regrade.action' | t }}
-      </generic-button>
+      @if (!regradeHidden()) {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="!canRegrade()"
+          (click)="regradeRequest.emit()"
+        >
+          {{ 'practicalReview.code.review.regrade.action' | t }}
+        </generic-button>
+      }
       <generic-button
         variant="primary"
         size="sm"
@@ -51,7 +53,7 @@
     <div class="regrade-status" role="status">
       @if (regradeResult(); as result) {
         <p class="regrade-result">{{ result }}</p>
-      } @else if (!regradeAvailable()) {
+      } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
         <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
       }
     </div>

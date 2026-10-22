@@ -311,6 +311,48 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(text()).toContain('practicalReview.code.review.regrade.error');
     });
 
+    it('shows neither the action nor the hint when the feature is off', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeHidden', true);
+      flush();
+
+      expect(button() ?? null).toBeNull();
+      expect(text()).not.toContain('practicalReview.code.review.regrade.hint');
+    });
+
+    it('does not ask for a suggestion that is already there while the answer is awaited', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeNeedsSuggestion', false);
+      flush();
+
+      expect(button()?.disabled).toBe(true);
+      expect(text()).not.toContain('practicalReview.code.review.regrade.hint');
+    });
+
+    it('waits for the re-corrections to be read before a second request', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regradeAvailable', true);
+      fixture.componentRef.setInput('regradeBusy', true);
+      flush();
+      expect(button()?.disabled).toBe(true);
+
+      fixture.componentRef.setInput('regradeBusy', false);
+      flush();
+      expect(button()?.disabled).toBe(false);
+    });
+
+    it('explains an unavailable runner apart from the other refusals', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('reviewError', {
+        action: 'regrade',
+        kind: 'serviceDown',
+        fields: [],
+      } satisfies ReviewError);
+      flush();
+
+      expect(text()).toContain('practicalReview.code.review.errors.regrade.serviceDown');
+    });
+
     it('shows the refusal of a re-correction in the review bar', () => {
       setup(true, withDraft);
       fixture.componentRef.setInput('reviewError', {

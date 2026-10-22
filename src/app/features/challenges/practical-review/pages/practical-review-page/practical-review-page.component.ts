@@ -529,12 +529,14 @@ export class PracticalReviewPageComponent {
     );
   });
   /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
-  readonly regradeOffered = computed(() => {
+  readonly regradeHidden = computed(() => {
     const error = this.regrades.error();
-    return (
-      this.regradeRound() !== null && !(error instanceof HttpErrorResponse && error.status === 404)
-    );
+    return error instanceof HttpErrorResponse && error.status === 404;
   });
+  /** Offered only after one successful read says the feature answers; never while it is unknown. */
+  readonly regradeOffered = computed(
+    () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),
+  );
   /**
    * Asks again only while the last known state is pending (the back gives it up after 30 minutes);
    * the timer exists only then, and a failed read does not stop it.
@@ -580,7 +582,15 @@ export class PracticalReviewPageComponent {
     this.reviewError.set(null);
     this.reviewBusy.set(true);
     this.reviews.requestRegrade(attemptId, round.reviewId).subscribe({
-      next: () => {
+      next: regrade => {
+        // The answer is kept at once: if the read after it fails, the result is not lost.
+        this.knownRegrades.update(list => ({
+          ...list,
+          regrades: [
+            regrade,
+            ...(list?.regrades ?? []).filter(item => item.regradeId !== regrade.regradeId),
+          ],
+        }));
         this.reviewBusy.set(false);
         this.regrades.reload();
       },

@@ -232,6 +232,12 @@ export class SubmissionCodeViewerComponent {
   readonly regrade = input<Regrade | null>(null);
   /** The last published round has a suggestion to apply, so there is something to re-grade. */
   readonly regradeAvailable = input(false);
+  /** The feature is off (the back answers 404): neither the action nor its hint is shown. */
+  readonly regradeHidden = input(false);
+  /** There is no suggestion to apply yet, which is what the hint asks the teacher for. */
+  readonly regradeNeedsSuggestion = input(true);
+  /** The re-corrections are being read; a second request waits for that read. */
+  readonly regradeBusy = input(false);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
@@ -266,7 +272,11 @@ export class SubmissionCodeViewerComponent {
   readonly canPublish = computed(() => this.draftCount() > 0 && !this.reviewBusy());
   readonly regradePending = computed(() => this.regrade()?.status === 'PENDING');
   readonly canRegrade = computed(
-    () => this.regradeAvailable() && !this.reviewBusy() && !this.regradePending(),
+    () =>
+      this.regradeAvailable() &&
+      !this.reviewBusy() &&
+      !this.regradeBusy() &&
+      !this.regradePending(),
   );
   /** What the last re-correction says, in one line for the review bar. */
   readonly regradeResult = computed<string | null>(() => {
@@ -898,7 +908,10 @@ export class SubmissionCodeViewerComponent {
 
   /** Translation of a failed review request, by its kind and, for a conflict, its action. */
   private errorKey(error: ReviewError): string {
-    if (error.action === 'regrade' && ['conflict', 'notFound', 'validation'].includes(error.kind)) {
+    if (
+      error.action === 'regrade' &&
+      ['conflict', 'notFound', 'validation', 'serviceDown'].includes(error.kind)
+    ) {
       return `practicalReview.code.review.errors.regrade.${error.kind}`;
     }
     if (error.kind === 'conflict') {

@@ -998,6 +998,42 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(fixture.componentInstance.regradeRound()).not.toBeNull();
       expect(fixture.componentInstance.regradeOffered()).toBe(false);
+      expect(fixture.componentInstance.regradeHidden()).toBe(true);
+    });
+
+    it('does not offer the re-grade until a read has answered, and hides it on 404', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      await tick();
+
+      expect(fixture.componentInstance.regradeRound()).not.toBeNull();
+      expect(fixture.componentInstance.regradeOffered()).toBe(false);
+      expect(fixture.componentInstance.regradeHidden()).toBe(false);
+
+      http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
+    });
+
+    it('keeps the answer of the request when the read after it fails', async () => {
+      await openTeacherCode([round('return total;')]);
+
+      fixture.componentInstance.requestRegrade();
+      http
+        .expectOne(REGRADES)
+        .flush(regradeBody('COMPLETED', { quality: 80 }), { status: 202, statusText: 'Accepted' });
+      await tick();
+      http.expectOne(REGRADES).flush(null, { status: 502, statusText: 'Bad Gateway' });
+      await tick();
+
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
     });
 
     it('keeps the refusal of a re-grade for the viewer', async () => {
