@@ -207,7 +207,8 @@ export interface CategoryRename {
         flex-direction: column;
         gap: var(--space-3);
         min-height: 0;
-        overflow: hidden;
+        /* A fallback: at 200 % zoom the drawer may not hold one row and its pager. */
+        overflow-y: auto;
       }
 
       /* Squeezed to its intrinsic width, the kit pager stacks up its parts. */

@@ -277,6 +277,8 @@
 /* Two columns: the statement grows into the free height of its column, never past it. */
 :host(.columns) .statement-section {
   flex: 1;
-  min-height: 0;
+
+  /* Never shorter than three lines: below that, the column scrolls instead of cutting it. */
+  min-height: 10.5rem;
   overflow: hidden;
 }
