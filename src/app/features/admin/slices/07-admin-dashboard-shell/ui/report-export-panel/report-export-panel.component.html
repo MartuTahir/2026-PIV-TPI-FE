@@ -16,7 +16,7 @@
           {{ reportLabel(ready) }} · {{ courseLabel(ready.courseId) }} ({{ ready.format }})
           @if (ready.expiresAt) {
             · {{ 'admin.reportExport.ready.availableUntil' | t }}
-            {{ ready.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+            {{ ready.expiresAt | appDateTime }}
           }
         </p>
         <div class="ready-actions">
@@ -109,7 +109,7 @@
             @if (job.status === 'COMPLETED' && job.expiresAt) {
               <small class="job-detail">
                 {{ 'admin.reportExport.jobs.availableUntil' | t }}
-                {{ job.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                {{ job.expiresAt | appDateTime }}
               </small>
             }
             <!--

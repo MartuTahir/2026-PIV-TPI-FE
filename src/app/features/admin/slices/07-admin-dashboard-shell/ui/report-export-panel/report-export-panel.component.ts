@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -58,10 +58,9 @@ const STATUS_PRESENTATION: Record<ReportExportStatus, { labelKey: string; family
  */
 @Component({
   selector: 'app-report-export-panel',
-  standalone: true,
   imports: [
     CoursePickerComponent,
-    DatePipe,
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
