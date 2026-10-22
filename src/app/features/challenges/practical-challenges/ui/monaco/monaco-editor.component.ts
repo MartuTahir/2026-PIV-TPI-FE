@@ -214,6 +214,33 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   readonly pickLineNumbers = input(false);
 
   /**
+   * Accessible name of the editor, read by screen readers; empty keeps the one of Monaco.
+   */
+  readonly ariaLabel = input('');
+
+  /**
+   * Whether Esc leaves the editor: it emits `escapePressed` instead of keeping
+   * the focus, so the keyboard is never trapped (Monaco takes Tab for itself).
+   * Esc still closes an open suggestion, find or hint widget first.
+   */
+  readonly escapeLeaves = input(false);
+
+  /**
+   * Whether Ctrl/Cmd+Enter emits `runShortcut`, replacing Monaco's "insert line below".
+   */
+  readonly runOnCtrlEnter = input(false);
+
+  /**
+   * Emits when Esc is pressed in the editor and `escapeLeaves` is on.
+   */
+  readonly escapePressed = output<void>();
+
+  /**
+   * Emits when Ctrl/Cmd+Enter is pressed in the editor and `runOnCtrlEnter` is on.
+   */
+  readonly runShortcut = output<void>();
+
+  /**
    * Emits the selection the action was run on.
    */
   readonly selectionAction = output<EditorSelection>();
@@ -383,6 +410,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       model,
       theme: readDomTheme(),
       readOnly: this.readOnly(),
+      ...(this.ariaLabel() ? { ariaLabel: this.ariaLabel() } : {}),
       minimap: { enabled: false },
       automaticLayout: true,
       mouseWheelZoom: true,
@@ -396,6 +424,28 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.wireSelectionAction(this.editor);
     this.wireLineNumberPicking(this.editor);
     this.wireTagLayout(this.editor);
+    this.wireKeyboardExits(this.editor);
+  }
+
+  /**
+   * Offers the keyboard commands the parent asked for: Esc to leave the editor
+   * and Ctrl/Cmd+Enter to run. The Esc command only applies when no widget of
+   * the editor (suggestions, find, hints, rename) is open, so those still close first.
+   * @param editor the editor just created
+   */
+  private wireKeyboardExits(editor: monaco.editor.IStandaloneCodeEditor): void {
+    if (this.escapeLeaves()) {
+      editor.addCommand(
+        monaco.KeyCode.Escape,
+        () => this.escapePressed.emit(),
+        'editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !parameterHintsVisible && !renameInputVisible && !inSnippetMode',
+      );
+    }
+    if (this.runOnCtrlEnter()) {
+      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () =>
+        this.runShortcut.emit(),
+      );
+    }
   }
 
   /**

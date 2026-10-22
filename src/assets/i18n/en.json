@@ -16878,6 +16878,187 @@
     "timeUpTitle": "Time is up",
     "timeUpBody": "The last saved answer will be submitted."
   },
+  "sqlAttempt": {
+    "loading": "Loading the challenge…",
+    "loadFailedTitle": "The attempt could not be loaded",
+    "loadFailedBody": "Check your connection and try again.",
+    "unsupportedTitle": "SQL challenges are not enabled",
+    "unsupportedBody": "SQL challenges are not switched on in this environment yet. Tell your teacher.",
+    "retry": "Retry",
+    "reload": "Reload",
+    "kind": {
+      "QUERY": "SQL challenge · Query",
+      "DML": "SQL challenge · Data change",
+      "DDL": "SQL challenge · Table definition"
+    },
+    "timeLeft": "Time left:",
+    "statement": "Statement",
+    "schema": {
+      "title": "Schema",
+      "hint": "The tables you work with. Read only.",
+      "file": "schema.sql"
+    },
+    "data": {
+      "title": "Sample data",
+      "hint": "The data \"Run\" works on. Your submission is also graded with other data you do not see.",
+      "file": "sample-data.sql"
+    },
+    "editor": {
+      "title": "Your script",
+      "label": "SQL editor. Write your SQL Server script.",
+      "keyboardHint": "In the editor, Tab inserts a tab. Press Esc to leave the editor with the keyboard and Ctrl+Enter to run the script."
+    },
+    "toolbar": {
+      "label": "Script actions",
+      "run": "Run",
+      "running": "Running…",
+      "submit": "Submit"
+    },
+    "chars": "{{ count }} / {{ max }} characters",
+    "charsOver": "over the maximum",
+    "save": {
+      "idle": "Your script saves itself while you work.",
+      "pending": "Unsaved changes…",
+      "saving": "Saving…",
+      "saved": "Script saved.",
+      "error": "It could not be saved. We will retry with your next change.",
+      "conflict": "Your script changed in another tab.",
+      "closed": "The attempt no longer accepts changes."
+    },
+    "conflictTitle": "There is a newer version",
+    "conflictBody": "You saved this script from another tab. Reload to continue with the latest version.",
+    "timeUpTitle": "Time is up",
+    "timeUpBody": "The last saved script will be submitted.",
+    "run": {
+      "resultTitle": "Result of your query",
+      "stateTitle": "State your script leaves",
+      "stateHint": "It shows how the data looks after your script runs, not what each statement returns.",
+      "idle": "You have not run your script yet. Use \"Run\": it works on the sample data and is not a submission.",
+      "running": "Running your script…",
+      "meta": "{{ count }} rows · {{ ms }} ms",
+      "truncatedTitle": "Result cut",
+      "truncatedBody": "There are more results than the ones shown (up to {{ max }} rows). Add a filter or a TOP to see fewer.",
+      "serverMessage": "Server message:",
+      "failedTitle": "The script could not be run",
+      "rateLimitedTitle": "You ran too many times",
+      "rateLimitedBody": "Up to {{ max }} runs per minute are allowed. You can run again in {{ seconds }} seconds.",
+      "busyTitle": "The service is busy",
+      "busyBody": "Nothing was run and nothing changed. Wait a few seconds and retry.",
+      "failure": {
+        "closed": "The attempt no longer accepts runs: it was submitted or time ran out.",
+        "unsupported": "SQL challenges are not enabled in this environment.",
+        "stale": "There is a newer version of your attempt. Reload the screen.",
+        "other": "Something went wrong running the script. Try again in a few seconds."
+      },
+      "error": {
+        "REJECTED": {
+          "title": "The script is not allowed",
+          "body": "This challenge does not accept that statement. Check what kind of script the statement asks for."
+        },
+        "SCRIPT_ERROR": {
+          "title": "The script has an error",
+          "body": "SQL Server could not run it. Check the syntax and the table and column names."
+        },
+        "TIMEOUT": {
+          "title": "The script took too long",
+          "body": "It was stopped for exceeding the maximum run time. Try a simpler version or add filters."
+        },
+        "MEMORY": {
+          "title": "The script used too much memory",
+          "body": "It was stopped for using more memory than allowed. Avoid cartesian products and huge results."
+        }
+      },
+      "hint": {
+        "empty": "Write your script to be able to run it.",
+        "closed": "The attempt no longer accepts changes, so it cannot be run.",
+        "cooldown": "You can run again in {{ seconds }} seconds.",
+        "tooLong": "Your script is over {{ max }} characters: shorten it to run or submit it."
+      }
+    },
+    "submit": {
+      "confirmTitle": "Submit your script?",
+      "confirmMessage": "It is graded with the last saved script and you will not be able to change it afterwards.",
+      "confirmEmpty": "Your script is empty or only has comments, so it will be graded as wrong. You will not be able to change it afterwards.",
+      "confirmAction": "Yes, submit",
+      "cancel": "Keep editing",
+      "failedTitle": "It could not be submitted",
+      "failure": {
+        "busy": "The service is busy and nothing was submitted: your attempt is still open. Retry in a few seconds.",
+        "closed": "This attempt no longer accepts submissions: it was already submitted or time ran out.",
+        "stale": "Your script changed in another tab. Reload to continue with the latest version.",
+        "unsupported": "SQL challenges are not enabled in this environment.",
+        "other": "Try again in a few seconds. Your script is kept."
+      }
+    },
+    "result": {
+      "title": "Result",
+      "loading": "Loading the result…",
+      "failed": "The result could not be loaded.",
+      "quality": "Grade: {{ quality }} out of 100",
+      "visibleDataset": "Sample data",
+      "hiddenDataset": "Hidden data {{ n }}",
+      "verdict": {
+        "MATCH": "Matches",
+        "DIFFERS": "Differs",
+        "ERROR": "Failed"
+      },
+      "explain": {
+        "visible": {
+          "MATCH": "Your result is the expected one.",
+          "DIFFERS": "Your result is not the expected one. Compare the two results.",
+          "ERROR": "Your script did not produce a result."
+        },
+        "hidden": {
+          "MATCH": "Your script gave the expected result.",
+          "DIFFERS": "Your script gave a different result than expected. For safety we do not show this data.",
+          "ERROR": "Your script failed with this data. For safety we do not show the detail."
+        }
+      },
+      "serverMessage": "Server detail:",
+      "notComparable": "One of the results is cut, so we do not mark which rows differ.",
+      "expected": "Expected",
+      "actual": "Obtained",
+      "expectedCaption": "Expected result",
+      "actualCaption": "Result obtained with your script",
+      "rowCount": "{{ count }} rows in total"
+    },
+    "table": {
+      "noRows": "No rows",
+      "rowState": "Row",
+      "mark": {
+        "match": "Matches",
+        "missing": "Missing from your result",
+        "extra": "Extra in your result"
+      }
+    },
+    "announce": {
+      "running": "Running your script.",
+      "runOk": "Done: {{ count }} rows in {{ ms }} milliseconds.",
+      "runError": {
+        "REJECTED": "The script is not allowed.",
+        "SCRIPT_ERROR": "The script has an error.",
+        "TIMEOUT": "The script took too long and was stopped.",
+        "MEMORY": "The script used too much memory and was stopped."
+      },
+      "run": {
+        "rate-limited": "You ran too many times. You can run again in {{ seconds }} seconds.",
+        "busy": "The service is busy. Nothing was run: retry in a few seconds.",
+        "closed": "The attempt no longer accepts runs.",
+        "stale": "There is a newer version of your attempt.",
+        "unsupported": "SQL challenges are not enabled.",
+        "other": "The script could not be run. Try again."
+      },
+      "cooldownOver": "You can run your script again.",
+      "submitted": "You submitted your script. Grade: {{ quality }} out of 100.",
+      "submit": {
+        "busy": "The service is busy. Nothing was submitted: your attempt is still open.",
+        "closed": "The attempt no longer accepts submissions.",
+        "stale": "Your script changed in another tab.",
+        "unsupported": "SQL challenges are not enabled.",
+        "other": "It could not be submitted. Try again."
+      }
+    }
+  },
   "notifications": {
     "categories": {
       "CHALLENGES": "Challenges",

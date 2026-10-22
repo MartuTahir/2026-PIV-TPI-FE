@@ -16878,6 +16878,187 @@
     "timeUpTitle": "Se terminó el tiempo",
     "timeUpBody": "Se va a entregar lo último que se guardó."
   },
+  "sqlAttempt": {
+    "loading": "Cargando el desafío…",
+    "loadFailedTitle": "No se pudo cargar el intento",
+    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "unsupportedTitle": "Los desafíos SQL no están habilitados",
+    "unsupportedBody": "Este entorno todavía no tiene activados los desafíos de SQL. Avisale a tu docente.",
+    "retry": "Reintentar",
+    "reload": "Recargar",
+    "kind": {
+      "QUERY": "Desafío SQL · Consulta",
+      "DML": "Desafío SQL · Modificación de datos",
+      "DDL": "Desafío SQL · Definición de tablas"
+    },
+    "timeLeft": "Tiempo restante:",
+    "statement": "Consigna",
+    "schema": {
+      "title": "Esquema",
+      "hint": "Las tablas con las que trabajás. Es solo para leer.",
+      "file": "esquema.sql"
+    },
+    "data": {
+      "title": "Datos de ejemplo",
+      "hint": "Los datos sobre los que corre \"Probar\". La entrega también se corrige con otros datos que no ves.",
+      "file": "datos-de-ejemplo.sql"
+    },
+    "editor": {
+      "title": "Tu script",
+      "label": "Editor de SQL. Escribí tu script de SQL Server.",
+      "keyboardHint": "En el editor, Tab inserta una tabulación. Presioná Esc para salir del editor con el teclado y Ctrl+Enter para probar el script."
+    },
+    "toolbar": {
+      "label": "Acciones del script",
+      "run": "Probar",
+      "running": "Probando…",
+      "submit": "Entregar"
+    },
+    "chars": "{{ count }} / {{ max }} caracteres",
+    "charsOver": "te pasaste del máximo",
+    "save": {
+      "idle": "Tu script se guarda solo mientras trabajás.",
+      "pending": "Cambios sin guardar…",
+      "saving": "Guardando…",
+      "saved": "Script guardado.",
+      "error": "No se pudo guardar. Vamos a reintentar con tu próximo cambio.",
+      "conflict": "Tu script cambió en otra pestaña.",
+      "closed": "El intento ya no acepta cambios."
+    },
+    "conflictTitle": "Hay una versión más nueva",
+    "conflictBody": "Guardaste este script desde otra pestaña. Recargá para seguir con la última versión.",
+    "timeUpTitle": "Se terminó el tiempo",
+    "timeUpBody": "Se va a entregar lo último que se guardó.",
+    "run": {
+      "resultTitle": "Resultado de tu consulta",
+      "stateTitle": "Estado que deja tu script",
+      "stateHint": "Muestra cómo quedan los datos después de ejecutar tu script, no lo que devuelve cada instrucción.",
+      "idle": "Todavía no probaste tu script. Usá \"Probar\": corre sobre los datos de ejemplo y no cuenta como entrega.",
+      "running": "Ejecutando tu script…",
+      "meta": "{{ count }} filas · {{ ms }} ms",
+      "truncatedTitle": "Resultado recortado",
+      "truncatedBody": "Hay más resultados de los que se muestran (hasta {{ max }} filas). Agregá un filtro o un TOP para ver menos.",
+      "serverMessage": "Mensaje del servidor:",
+      "failedTitle": "No se pudo probar el script",
+      "rateLimitedTitle": "Probaste demasiadas veces",
+      "rateLimitedBody": "Se permiten hasta {{ max }} pruebas por minuto. Podés volver a probar en {{ seconds }} segundos.",
+      "busyTitle": "El servicio está ocupado",
+      "busyBody": "No se ejecutó nada y no cambió nada. Esperá unos segundos y reintentá.",
+      "failure": {
+        "closed": "El intento ya no acepta ejecuciones: se entregó o se terminó el tiempo.",
+        "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
+        "stale": "Hay una versión más nueva de tu intento. Recargá la pantalla.",
+        "other": "Algo salió mal al ejecutar el script. Probá de nuevo en unos segundos."
+      },
+      "error": {
+        "REJECTED": {
+          "title": "El script no está permitido",
+          "body": "Este desafío no acepta esa instrucción. Revisá qué tipo de script pide la consigna."
+        },
+        "SCRIPT_ERROR": {
+          "title": "El script tiene un error",
+          "body": "SQL Server no pudo ejecutarlo. Revisá la sintaxis y los nombres de tablas y columnas."
+        },
+        "TIMEOUT": {
+          "title": "El script tardó demasiado",
+          "body": "Se detuvo por superar el tiempo máximo de ejecución. Probá una versión más simple o con más filtros."
+        },
+        "MEMORY": {
+          "title": "El script usó demasiada memoria",
+          "body": "Se detuvo por consumir más memoria de la permitida. Evitá productos cartesianos y resultados enormes."
+        }
+      },
+      "hint": {
+        "empty": "Escribí tu script para poder probarlo.",
+        "closed": "El intento ya no acepta cambios, así que no se puede probar.",
+        "cooldown": "Podés volver a probar en {{ seconds }} segundos.",
+        "tooLong": "Tu script supera los {{ max }} caracteres: acortalo para probarlo o entregarlo."
+      }
+    },
+    "submit": {
+      "confirmTitle": "¿Entregar tu script?",
+      "confirmMessage": "Se corrige con el último script guardado y después no vas a poder cambiarlo.",
+      "confirmEmpty": "Tu script está vacío o solo tiene comentarios, así que se va a corregir como incorrecto. Después no vas a poder cambiarlo.",
+      "confirmAction": "Sí, entregar",
+      "cancel": "Seguir editando",
+      "failedTitle": "No se pudo entregar",
+      "failure": {
+        "busy": "El servicio está ocupado y no se entregó nada: tu intento sigue abierto. Reintentá en unos segundos.",
+        "closed": "Este intento ya no acepta entregas: ya se entregó o se terminó el tiempo.",
+        "stale": "Tu script cambió en otra pestaña. Recargá para seguir con la última versión.",
+        "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
+        "other": "Probá de nuevo en unos segundos. Conservamos tu script."
+      }
+    },
+    "result": {
+      "title": "Resultado",
+      "loading": "Cargando el resultado…",
+      "failed": "No se pudo cargar el resultado.",
+      "quality": "Nota: {{ quality }} de 100",
+      "visibleDataset": "Datos de ejemplo",
+      "hiddenDataset": "Datos ocultos {{ n }}",
+      "verdict": {
+        "MATCH": "Coincide",
+        "DIFFERS": "Difiere",
+        "ERROR": "Falló"
+      },
+      "explain": {
+        "visible": {
+          "MATCH": "Tu resultado es el esperado.",
+          "DIFFERS": "Tu resultado no es el esperado. Compará los dos resultados.",
+          "ERROR": "Tu script no llegó a dar un resultado."
+        },
+        "hidden": {
+          "MATCH": "Tu script dio el resultado esperado.",
+          "DIFFERS": "Tu script dio un resultado distinto del esperado. Por seguridad no mostramos estos datos.",
+          "ERROR": "Tu script falló con estos datos. Por seguridad no mostramos el detalle."
+        }
+      },
+      "serverMessage": "Detalle del servidor:",
+      "notComparable": "Alguno de los resultados está recortado, así que no marcamos qué filas difieren.",
+      "expected": "Esperado",
+      "actual": "Obtenido",
+      "expectedCaption": "Resultado esperado",
+      "actualCaption": "Resultado obtenido con tu script",
+      "rowCount": "{{ count }} filas en total"
+    },
+    "table": {
+      "noRows": "Sin filas",
+      "rowState": "Fila",
+      "mark": {
+        "match": "Coincide",
+        "missing": "Falta en tu resultado",
+        "extra": "Sobra en tu resultado"
+      }
+    },
+    "announce": {
+      "running": "Ejecutando tu script.",
+      "runOk": "Listo: {{ count }} filas en {{ ms }} milisegundos.",
+      "runError": {
+        "REJECTED": "El script no está permitido.",
+        "SCRIPT_ERROR": "El script tiene un error.",
+        "TIMEOUT": "El script tardó demasiado y se detuvo.",
+        "MEMORY": "El script usó demasiada memoria y se detuvo."
+      },
+      "run": {
+        "rate-limited": "Probaste demasiadas veces. Podés volver a probar en {{ seconds }} segundos.",
+        "busy": "El servicio está ocupado. No se ejecutó nada: reintentá en unos segundos.",
+        "closed": "El intento ya no acepta ejecuciones.",
+        "stale": "Hay una versión más nueva de tu intento.",
+        "unsupported": "Los desafíos SQL no están habilitados.",
+        "other": "No se pudo ejecutar el script. Probá de nuevo."
+      },
+      "cooldownOver": "Ya podés volver a probar tu script.",
+      "submitted": "Entregaste tu script. Nota: {{ quality }} de 100.",
+      "submit": {
+        "busy": "El servicio está ocupado. No se entregó nada: tu intento sigue abierto.",
+        "closed": "El intento ya no acepta entregas.",
+        "stale": "Tu script cambió en otra pestaña.",
+        "unsupported": "Los desafíos SQL no están habilitados.",
+        "other": "No se pudo entregar. Probá de nuevo."
+      }
+    }
+  },
   "notifications": {
     "categories": {
       "CHALLENGES": "Desafíos",
