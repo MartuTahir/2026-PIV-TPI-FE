@@ -201,9 +201,13 @@ interface NavTab {
     }
 
     .nav-link.active {
-      color: var(--tpi-primary);
+      color: var(--tpi-text);
       border-bottom-color: var(--tpi-primary);
-      font-weight: 600;
+      font-weight: 700;
+    }
+
+    .nav-link.active generic-icon {
+      color: var(--tpi-primary);
     }
 
     .gear-icon {
