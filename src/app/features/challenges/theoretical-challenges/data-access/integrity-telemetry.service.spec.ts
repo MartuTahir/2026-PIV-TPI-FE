@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { StudentAttemptService } from './student-attempt.service';
 import { IntegrityTelemetryService } from './integrity-telemetry.service';
 
@@ -70,6 +71,85 @@ describe('IntegrityTelemetryService', () => {
     second.next({ accepted: 1 });
   });
 
+  it.each([500, 502, 503, 504, 401])(
+    'keeps the batch on %i and retries it with a growing backoff',
+    status => {
+      const answers = [0, 1, 2].map(() => new Subject<{ accepted: number }>());
+      answers.forEach(answer => sendTelemetry.mockReturnValueOnce(answer));
+      service.record('WINDOW_BLUR');
+      service.flush();
+      answers[0].error(new HttpErrorResponse({ status }));
+      expect(service.pending()).toHaveLength(1);
+
+      vi.advanceTimersByTime(1000);
+      expect(sendTelemetry).toHaveBeenCalledTimes(2);
+      answers[1].error(new HttpErrorResponse({ status }));
+      vi.advanceTimersByTime(1999);
+      expect(sendTelemetry).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(1);
+      expect(sendTelemetry).toHaveBeenCalledTimes(3);
+      expect(sendTelemetry.mock.calls[2][1]).toEqual(sendTelemetry.mock.calls[0][1]);
+      answers[2].next({ accepted: 1 });
+      expect(service.pending()).toHaveLength(0);
+    },
+  );
+
+  it('caps the backoff at 30 seconds while the network stays down', () => {
+    sendTelemetry.mockImplementation(() => {
+      const answer = new Subject<{ accepted: number }>();
+      queueMicrotask(() => answer.error(new HttpErrorResponse({ status: 0 })));
+      return answer;
+    });
+    service.record('WINDOW_BLUR');
+    service.flush();
+    return Promise.resolve().then(async () => {
+      // 1 + 2 + 4 + 8 + 16 s, then one try every 30 s: 10 minutes offline are ~25 requests, not 600.
+      for (let elapsed = 0; elapsed < 600; elapsed++) {
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      expect(sendTelemetry.mock.calls.length).toBeLessThan(30);
+      expect(service.pending()).toHaveLength(1);
+    });
+  });
+
+  it('does not send the batch again before the Retry-After has passed', () => {
+    const first = new Subject<{ accepted: number }>();
+    const second = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    service.record('WINDOW_BLUR');
+    service.flush();
+    first.error(
+      new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '30' }) }),
+    );
+
+    vi.advanceTimersByTime(25_000);
+    expect(sendTelemetry).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(5000);
+    expect(sendTelemetry).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits the default for a 429 that reached it as an ApiError, which has no headers', () => {
+    const first = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValueOnce(first).mockReturnValue(new Subject());
+    service.record('WINDOW_BLUR');
+    service.flush();
+    first.error(new ApiError({ status: 429 } as ProblemDetails, null));
+
+    vi.advanceTimersByTime(4999);
+    expect(sendTelemetry).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1);
+    expect(sendTelemetry).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([403, 413, 422])('discards a batch the back will never accept on %i', status => {
+    const response = new Subject<{ accepted: number }>();
+    sendTelemetry.mockReturnValue(response);
+    service.record('WINDOW_BLUR');
+    service.flush();
+    response.error(new HttpErrorResponse({ status }));
+    expect(service.pending()).toHaveLength(0);
+  });
+
   it.each([400, 404, 409])('discards a rejected batch on %i without retry', status => {
     const response = new Subject<{ accepted: number }>();
     sendTelemetry.mockReturnValue(response);
@@ -106,6 +186,31 @@ describe('IntegrityTelemetryService', () => {
 
     expect(service.wasCopied('texto seleccionado')).toBe(false);
     field.remove();
+  });
+
+  it('splits a large exit queue by size into valid snake_case bodies, keeping every event', async () => {
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('navigator', { sendBeacon });
+    for (let index = 0; index < 8; index++) {
+      service.record('ANSWER_SNAPSHOT', { text: 'x'.repeat(9000) });
+    }
+    service.flushOnExit();
+
+    const blobs = sendBeacon.mock.calls.map(([, blob]) => blob as Blob);
+    expect(blobs.length).toBeGreaterThan(1);
+    const seqs: number[] = [];
+    for (const blob of blobs) {
+      expect(blob.size).toBeLessThanOrEqual(60_000);
+      const body = JSON.parse(await blob.text()) as {
+        events: { seq: number; client_ts: string }[];
+      };
+      expect(body.events[0].client_ts).toBeTruthy();
+      seqs.push(...body.events.map(event => event.seq));
+    }
+    // The sequence survives in sessionStorage between specs, so it is checked relative to its start.
+    expect(seqs).toEqual(Array.from({ length: 8 }, (_, index) => seqs[0] + index));
+    expect(service.pending()).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 
   it('uses a JSON beacon for pending events on pagehide', () => {

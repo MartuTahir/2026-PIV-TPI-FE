@@ -29,6 +29,12 @@ const BATCH_SIZE = 200;
 /** Wait before retrying a throttled batch whose Retry-After header is not available. */
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
 const FLUSH_MS = 10_000;
+/** Backoff of a batch that could not be delivered: 1 s, 2 s, 4 s... up to this ceiling. */
+const MAX_BACKOFF_SECONDS = 30;
+/** Statuses worth retrying: no answer, an expired session and a back that is down or restarting. */
+const RETRYABLE_STATUSES = new Set([0, 401, 500, 502, 503, 504]);
+/** The JSON frame around the events (`{"events":[` and `]}`), in bytes. */
+const BODY_FRAME_BYTES = 13;
 const BEACON_LIMIT_BYTES = 60_000;
 
 /** Queues telemetry for one attempt and sends idempotent batches. */
@@ -44,6 +50,7 @@ export class IntegrityTelemetryService {
   private sending = false;
   private retryTimer: Subscription | null = null;
   private retryBatch: IntegrityEvent[] | null = null;
+  private failures = 0;
 
   start(attemptId: string, activeItem: () => number | null): void {
     this.stop();
@@ -86,6 +93,7 @@ export class IntegrityTelemetryService {
     this.queue.length = 0;
     this.sequence = 0;
     this.retryBatch = null;
+    this.failures = 0;
   }
 
   record(
@@ -119,7 +127,8 @@ export class IntegrityTelemetryService {
   }
 
   flush(): void {
-    if (this.sending || !this.attemptId || !this.queue.length) return;
+    // A batch waiting out a Retry-After or a backoff is not sent again by the periodic flush.
+    if (this.sending || this.retryTimer || !this.attemptId || !this.queue.length) return;
     const attemptId = this.attemptId;
     const batch = this.retryBatch ?? this.queue.slice(0, BATCH_SIZE);
     this.sending = true;
@@ -132,26 +141,28 @@ export class IntegrityTelemetryService {
   /** Uses cookie-authenticated sendBeacon; fetch with keepalive is the jsdom/unsupported fallback. */
   flushOnExit(): void {
     if (!this.attemptId || !this.queue.length || typeof navigator === 'undefined') return;
-    const batches: IntegrityEvent[][] = [];
-    let batch: IntegrityEvent[] = [];
+    // Each event is serialized once and the size is added up, so the cost is linear in the queue.
+    const batches: { events: IntegrityEvent[]; parts: string[]; bytes: number }[] = [];
+    let batch = { events: [] as IntegrityEvent[], parts: [] as string[], bytes: BODY_FRAME_BYTES };
     for (const event of this.queue) {
-      const candidate = [...batch, event];
-      const body = JSON.stringify(transformKeys({ events: candidate }, camelToSnake));
+      const part = JSON.stringify(transformKeys(event, camelToSnake));
+      const bytes = new Blob([part]).size + 1;
       if (
-        batch.length &&
-        (candidate.length > BATCH_SIZE || new Blob([body]).size > BEACON_LIMIT_BYTES)
+        batch.events.length &&
+        (batch.events.length >= BATCH_SIZE || batch.bytes + bytes > BEACON_LIMIT_BYTES)
       ) {
         batches.push(batch);
-        batch = [event];
-      } else {
-        batch = candidate;
+        batch = { events: [], parts: [], bytes: BODY_FRAME_BYTES };
       }
+      batch.events.push(event);
+      batch.parts.push(part);
+      batch.bytes += bytes;
     }
-    if (batch.length) batches.push(batch);
+    if (batch.events.length) batches.push(batch);
     const endpoint = `${environment.apiUrl}/theoretical-challenge/attempts/${this.attemptId}/telemetry`;
     const sent = new Set<number>();
-    for (const events of batches) {
-      const body = JSON.stringify(transformKeys({ events }, camelToSnake));
+    for (const { events, parts } of batches) {
+      const body = `{"events":[${parts.join(',')}]}`;
       const payload = new Blob([body], { type: 'application/json' });
       const sentWithBeacon =
         typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(endpoint, payload);
@@ -214,6 +225,7 @@ export class IntegrityTelemetryService {
     }
     this.sending = false;
     this.retryBatch = null;
+    this.failures = 0;
     if (this.queue.length >= BATCH_SIZE) this.flush();
   }
 
@@ -225,19 +237,25 @@ export class IntegrityTelemetryService {
       this.accept(batch);
       return;
     }
-    if (status === 429 || status === 0) {
+    if (status === 429 || RETRYABLE_STATUSES.has(status)) {
       this.retryBatch = [...batch];
-      const seconds = status === 429 ? this.retryAfterSeconds(error) : 1;
+      const backoff = Math.min(2 ** this.failures, MAX_BACKOFF_SECONDS);
+      this.failures++;
+      const seconds = status === 429 ? this.retryAfterSeconds(error) : backoff;
       this.retryTimer?.unsubscribe();
-      this.retryTimer = timer(seconds * 1000).subscribe(() => this.flush());
+      this.retryTimer = timer(seconds * 1000).subscribe(() => {
+        this.retryTimer = null;
+        this.flush();
+      });
       return;
     }
-    this.retryBatch = null;
+    // Anything else (403, 413, 422...) will not get better by sending it again.
     this.accept(batch);
   }
 
   private retryAfterSeconds(error: unknown): number {
-    // An ApiError no longer carries the headers: without Retry-After, wait a conservative default.
+    // An ApiError (what the interceptor throws in production) carries no headers: it waits the
+    // default; only a raw response, as the service spec builds it, has the Retry-After to read.
     const header = error instanceof HttpErrorResponse ? error.headers.get('Retry-After') : null;
     if (!header) return DEFAULT_RETRY_AFTER_SECONDS;
     const seconds = Number(header);

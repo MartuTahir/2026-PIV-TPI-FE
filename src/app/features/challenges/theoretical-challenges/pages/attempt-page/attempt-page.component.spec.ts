@@ -384,6 +384,28 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('b');
   });
 
+  it('HU113: captures integrity events while the attempt is open and stops when it is delivered', () => {
+    service.submit.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true }));
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    const page = render();
+    expect(integrity.start).toHaveBeenCalledTimes(1);
+    expect(integrity.stop).not.toHaveBeenCalled();
+
+    page.submit();
+
+    expect(integrity.stop).toHaveBeenCalled();
+  });
+
+  it('HU113: does not start the capture for an attempt that was already delivered', () => {
+    service.result.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    render();
+
+    expect(integrity.start).not.toHaveBeenCalled();
+  });
+
   it('PR475: waits for an in-flight draft and saves newer answers before submitting', () => {
     const saving = new Subject<{ savedAt: string }>();
     service.saveDraft.mockReturnValueOnce(saving);

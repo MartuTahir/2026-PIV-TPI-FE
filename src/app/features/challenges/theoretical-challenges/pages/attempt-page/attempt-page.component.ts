@@ -1649,6 +1649,7 @@ export class AttemptPageComponent {
       this.syncChannel.broadcast({ type: 'roadmap_updated' });
     }
     if (!result.submitted) return;
+    this.integrity.stop();
     if (this.forward()) {
       this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
     }
@@ -1881,6 +1882,7 @@ export class AttemptPageComponent {
         next: result => {
           this.submitting.set(false);
           this.result.set(result);
+          if (result.submitted) this.integrity.stop();
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
           }
@@ -1998,10 +2000,15 @@ export class AttemptPageComponent {
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.viewReceivedAt.set(Date.now());
           this.view.set(view);
-          this.integrity.start(attemptId, () => {
-            const index = this.arcade() ? this.arcadeIndex() : this.currentIndex();
-            return this.view()?.questions[index]?.itemVersionId ?? null;
-          });
+          // A delivered attempt only opens on its detail: the back rejects its events, so none are sent.
+          if (result.submitted) {
+            this.integrity.stop();
+          } else {
+            this.integrity.start(attemptId, () => {
+              const index = this.arcade() ? this.arcadeIndex() : this.currentIndex();
+              return this.view()?.questions[index]?.itemVersionId ?? null;
+            });
+          }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
