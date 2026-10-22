@@ -7,7 +7,7 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
 ## Specs
 
 - S1 — Control: label "Visibilidad para el alumno" (L5, was "Qué ve el alumno" in the Taiga spec); "opciones "Detalle por test" → `tests`, "Solo estado" → `status`, "Solo puntaje" → `score`; valor inicial `tests`."
-- S2 — Help text per option (shown as each radio's description): `tests` "El alumno ve el estado de cada test."; `status` "El alumno ve si la prueba está aprobada y su puntaje, no cada test."; `score` "El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos)."
+- S2 — Description of each radio (L6, replaces the Taiga help texts): `tests` "Ve cada test aprobado o no."; `status` "Ve si la prueba aprobó y su puntaje."; `score` "Ve únicamente el puntaje."
 - S3 — "Los valores de wire viven en una sola constante `VISIBILITY_VALUES = ['tests', 'status', 'score'] as const`".
 - S4 — "Compilación: usar la de HU-8.3-T8 (`visibility` solo si no es `tests`). No se duplica la lógica."
 - S5 — "Un error `suites[i].visibility` del Sandbox (regla `UNKNOWN_VISIBILITY`) aparece debajo del control (mapa de campos de HU-8.3-T9). La tarjeta contraída muestra la visibilidad elegida, como texto, si no es `tests`." Collapsed text (L5): "Visibilidad: solo estado" / "Visibilidad: solo puntaje".
@@ -22,6 +22,12 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
 
 - S9 — Position (L5): "mové la visibilidad al final de la tarjeta": order name/id/points/scoring →
   class and methods → visibility. The radio group stays vertical (L5 design decision).
+- S10 — Contextual help (L6), `docs/skills/help-hint`: topics `tests` (beside the "2. Pruebas"
+  heading), `scoring` ("Modo de puntaje"), `visibility` (the "Visibilidad para el alumno" radio
+  group, two steps), `id` ("ID") and `classMethods` ("Clase de prueba", one help for class and
+  methods), under `autoGrading.help.<topic>.title|step1..3` in `es.json` and `en.json`, with the
+  approved texts verbatim and their sources in `help-sources.ts`. The (i) never goes inside a kit
+  label, legend or heading.
 
 Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of the proposed
 `…/grading/cards/`.
@@ -39,7 +45,10 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
       `local-verify` (`verify:push`) published with the push.
 - [x] T4 — S1, S5, S9: label "Visibilidad para el alumno", collapsed "Visibilidad: solo …" texts
       (`grading.visibility.summary.*`), visibility field moved after the class/methods selector.
-      Route: delegated writer. Commit: the `fix(auto-grading)` commit right after `86690f915`.
+      Route: delegated writer. Commit `b1d1dfe3c`.
+- [x] T5 — S2, S10: five help topics, the (i) buttons beside their fields and the new radio
+      descriptions. Route: delegated writer. Commit: the `feat(auto-grading)` commit right after
+      `b1d1dfe3c`.
 
 ## Log
 
@@ -89,3 +98,15 @@ docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report 
   a horizontal layout would need a kit change; no kit issue is filed. Help (i) buttons are deferred
   until the help texts are approved. en texts: "Visibility for the student", "Visibility: status
   only", "Visibility: score only".
+- L6 (22/10/2026, user): "1. pruebas: Apruebo totalmente, me parece clara y concisa. 2. Modo de
+  puntaje: Excelente también. Apruebo. 3. Visibilidad: Apruebo también. Está perfecta. Saca el paso
+  2 y actualicemos los textos debajo de cada radio con los que proposuste para la (i) que me gustan
+  mas. 4. ID: Excelente. Aprobado. 5. Clase de prueba y métodos: Aprobada, está excelente. Apruebo
+  los textos y las ubicaciones, y las traducciones ponelas donde correspondan". Placement: the
+  section help uses the skill's `title-row`; each field help sits in a flex row beside the kit field
+  (`align-items: flex-start`, `--space-1` gap), so the kit `label`/`legend` keeps the field's
+  accessible name. The `course-alert-rules` pattern was not used: it names the input with
+  `[attr.aria-label]` on a `generic-*` host, which `standards.md` §7 forbids. The card type labels
+  ("Métodos específicos de una clase", "Clase completa") come untranslated from the Sandbox catalog
+  (`card_types[].label`), so the English step 2 of `classMethods` quotes them as the screen shows
+  them.

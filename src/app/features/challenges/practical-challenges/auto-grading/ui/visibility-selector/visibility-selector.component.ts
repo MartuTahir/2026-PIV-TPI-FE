@@ -4,7 +4,9 @@ import { GenericRadioGroup, GenericRadioOption } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { TestCardVisibility, VISIBILITY_VALUES } from '../../data-access/cards/test-card.model';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Presentational "Visibilidad para el alumno" field of a test card (HU-8.4-T3): a kit radio group with one
@@ -14,12 +16,14 @@ import { TestCardVisibility, VISIBILITY_VALUES } from '../../data-access/cards/t
 @Component({
   selector: 'app-visibility-selector',
   standalone: true,
-  imports: [GenericRadioGroup, TPipe],
+  imports: [GenericRadioGroup, HelpHintComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './visibility-selector.component.html',
+  styleUrl: './visibility-selector.component.css',
 })
 export class VisibilitySelectorComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   /** Client uid of the card; it names the radio group so two cards never share one. */
   readonly cardUid = input.required<string>();

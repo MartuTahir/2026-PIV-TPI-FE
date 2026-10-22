@@ -36,7 +36,7 @@ describe('TestCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestCardComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint'))],
     });
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -245,6 +245,26 @@ describe('TestCardComponent', () => {
 
     expect(chosen).toEqual(['score']);
     expect(patches).toEqual([]);
+  });
+
+  it('puts the ID and scoring helps beside their fields, keeping each field name', () => {
+    render();
+
+    const triggers = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.test-card-fields app-help-hint button'),
+    );
+    expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
+      'Ayuda: ID',
+      'Ayuda: Modo de puntaje',
+    ]);
+    for (const trigger of triggers) {
+      expect(trigger.closest('label, h1, h2, h3, h4, h5, h6')).toBeNull();
+    }
+    expect(inputByLabel('ID')).not.toBeNull();
+    const scoringLabel = Array.from(host.querySelectorAll('generic-select label')).map(label =>
+      label.textContent?.trim(),
+    );
+    expect(scoringLabel).toContain('Modo de puntaje');
   });
 
   it('places the visibility field at the end of the card, after the class and methods', () => {

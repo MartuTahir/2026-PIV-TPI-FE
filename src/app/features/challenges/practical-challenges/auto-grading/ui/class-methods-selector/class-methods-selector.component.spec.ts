@@ -19,7 +19,7 @@ describe('ClassMethodsSelectorComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ClassMethodsSelectorComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'core.helpHint'))],
     });
     fixture = TestBed.createComponent(ClassMethodsSelectorComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -47,6 +47,17 @@ describe('ClassMethodsSelectorComponent', () => {
   const select = (): HTMLSelectElement | null => host.querySelector('select');
   const checkboxes = (): HTMLInputElement[] =>
     Array.from(host.querySelectorAll<HTMLInputElement>('generic-checkbox input'));
+
+  for (const status of ['tree', 'manual'] as const) {
+    it(`puts the class and methods help beside the class field (${status})`, () => {
+      render({ status });
+
+      const triggers = host.querySelectorAll<HTMLButtonElement>('app-help-hint button');
+      expect(triggers.length).toBe(1);
+      expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de prueba y métodos');
+      expect(triggers[0].closest('label, legend, h1, h2, h3, h4, h5, h6')).toBeNull();
+    });
+  }
 
   it('emits the chosen class and then shows its methods with the counter', () => {
     render({});

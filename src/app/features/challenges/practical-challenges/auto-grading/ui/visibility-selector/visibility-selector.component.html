@@ -1,8 +1,11 @@
-<generic-radio-group
-  [name]="name()"
-  [label]="'grading.visibility.label' | t"
-  [options]="options()"
-  [value]="value()"
-  [error]="error()"
-  (valueChange)="onValueChange($event)"
-/>
+<div class="visibility-selector">
+  <generic-radio-group
+    [name]="name()"
+    [label]="'grading.visibility.label' | t"
+    [options]="options()"
+    [value]="value()"
+    [error]="error()"
+    (valueChange)="onValueChange($event)"
+  />
+  <app-help-hint [topic]="help.visibility" />
+</div>

@@ -21,6 +21,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import {
@@ -39,6 +40,7 @@ import {
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSectionId = 0;
 
@@ -67,6 +69,7 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
     GenericDropdown,
     GenericText,
     GenericTitle,
+    HelpHintComponent,
     TestCardComponent,
     TestTotalsComponent,
     TPipe,
@@ -78,6 +81,7 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
 })
 export class TestCardsSectionComponent {
   readonly store = inject(AutoGradingStore);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);

@@ -44,7 +44,7 @@ describe('TestCardsSectionComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(spanishSubset('autoGrading', 'grading')),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
       ],
     });
     store = TestBed.inject(AutoGradingStore);
@@ -136,6 +136,16 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     expect(store.allTouched()).toBe(true);
+  });
+
+  it('puts the tests help beside the section heading, not inside it', () => {
+    fixture.detectChanges();
+
+    const trigger = host.querySelector<HTMLButtonElement>(
+      '.test-cards-section > .title-row app-help-hint button',
+    );
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Pruebas');
+    expect(trigger?.closest('h1, h2, h3, h4, h5, h6, generic-title')).toBeNull();
   });
 
   it('labels each section instance with its own title id', () => {

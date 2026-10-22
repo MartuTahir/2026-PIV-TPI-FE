@@ -34,3 +34,20 @@
   font-size: var(--fs-small);
   color: var(--tpi-danger);
 }
+
+/* A kit field with its help button beside it, never inside the field label. */
+.class-methods-selector-class {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.class-methods-selector-class > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.class-methods-selector-class > app-help-hint {
+  flex-shrink: 0;
+}

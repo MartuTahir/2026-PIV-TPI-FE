@@ -59,3 +59,20 @@
   font-size: var(--fs-small);
   color: var(--tpi-danger);
 }
+
+/* A kit field with its help button beside it, never inside the field label. */
+.test-card-field-with-help {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.test-card-field-with-help > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.test-card-field-with-help > app-help-hint {
+  flex-shrink: 0;
+}

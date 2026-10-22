@@ -23,6 +23,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
@@ -31,6 +32,7 @@ import {
   TestCard,
   TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import {
   countClassMethodsErrors,
   validateClassMethods,
@@ -80,6 +82,7 @@ const ERROR_KEYS: {
     GenericInput,
     GenericSelect,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     ValidationErrorsComponent,
     VisibilitySelectorComponent,
@@ -90,6 +93,7 @@ const ERROR_KEYS: {
 })
 export class TestCardComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly card = input.required<TestCard>();
   /** 1-based position of the card in the list. */

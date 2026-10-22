@@ -55,7 +55,7 @@ describe('VisibilitySelectorComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideFakeI18n(spanishSubset('grading'))],
+      providers: [provideFakeI18n(spanishSubset('grading', 'autoGrading', 'core.helpHint'))],
     });
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -104,13 +104,20 @@ describe('VisibilitySelectorComponent', () => {
 
   it('shows each option with its description', () => {
     expect(optionTexts()).toEqual([
-      ['Detalle por test', 'El alumno ve el estado de cada test.'],
-      ['Solo estado', 'El alumno ve si la prueba está aprobada y su puntaje, no cada test.'],
-      [
-        'Solo puntaje',
-        'El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos).',
-      ],
+      ['Detalle por test', 'Ve cada test aprobado o no.'],
+      ['Solo estado', 'Ve si la prueba aprobó y su puntaje.'],
+      ['Solo puntaje', 'Ve únicamente el puntaje.'],
     ]);
+  });
+
+  it('puts the visibility help beside the radio group, outside its legend and labels', () => {
+    const trigger = selector().querySelector<HTMLButtonElement>('app-help-hint button');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Visibilidad para el alumno');
+    expect(trigger?.closest('legend, label, fieldset')).toBeNull();
+    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
+      'Visibilidad para el alumno',
+    );
   });
 
   it('updates the store with each chosen option', () => {

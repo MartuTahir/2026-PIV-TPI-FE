@@ -92,17 +92,20 @@
             (valueChange)="onNameChange($event)"
             (focusout)="markTouched('name')"
           />
-          <generic-input
-            [label]="'autoGrading.cards.fields.id' | t"
-            [hint]="'autoGrading.cards.fields.idHint' | t"
-            [value]="card().id"
-            [error]="idError()"
-            [required]="true"
-            [maxlength]="64"
-            autocomplete="off"
-            (valueChange)="onIdChange($event)"
-            (focusout)="markTouched('id')"
-          />
+          <div class="test-card-field-with-help">
+            <generic-input
+              [label]="'autoGrading.cards.fields.id' | t"
+              [hint]="'autoGrading.cards.fields.idHint' | t"
+              [value]="card().id"
+              [error]="idError()"
+              [required]="true"
+              [maxlength]="64"
+              autocomplete="off"
+              (valueChange)="onIdChange($event)"
+              (focusout)="markTouched('id')"
+            />
+            <app-help-hint [topic]="help.id" />
+          </div>
           <generic-input
             type="number"
             inputmode="numeric"
@@ -115,15 +118,18 @@
             (valueChange)="onPointsChange($event)"
             (focusout)="markTouched('points')"
           />
-          <generic-select
-            [label]="'autoGrading.cards.fields.scoring' | t"
-            [options]="scoringOptions()"
-            [value]="card().scoring"
-            [error]="scoringError()"
-            [required]="true"
-            (valueChange)="onScoringChange($event)"
-            (focusout)="markTouched('scoring')"
-          />
+          <div class="test-card-field-with-help">
+            <generic-select
+              [label]="'autoGrading.cards.fields.scoring' | t"
+              [options]="scoringOptions()"
+              [value]="card().scoring"
+              [error]="scoringError()"
+              [required]="true"
+              (valueChange)="onScoringChange($event)"
+              (focusout)="markTouched('scoring')"
+            />
+            <app-help-hint [topic]="help.scoring" />
+          </div>
         </div>
 
         <app-class-methods-selector

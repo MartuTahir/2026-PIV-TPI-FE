@@ -1,0 +1,16 @@
+/* A kit field with its help button beside it, never inside the field label. */
+.visibility-selector {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.visibility-selector > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.visibility-selector > app-help-hint {
+  flex-shrink: 0;
+}

@@ -1,17 +1,20 @@
 <div class="class-methods-selector">
   @switch (treeStatus()) {
     @case ('tree') {
-      <generic-select
-        [label]="'autoGrading.testTree.classLabel' | t"
-        [placeholder]="'autoGrading.testTree.classPlaceholder' | t"
-        [options]="classOptions()"
-        [value]="className()"
-        [error]="shownClassError()"
-        [hint]="classHint()"
-        [required]="true"
-        (valueChange)="onClassChange($event)"
-        (focusout)="markTouched('className')"
-      />
+      <div class="class-methods-selector-class">
+        <generic-select
+          [label]="'autoGrading.testTree.classLabel' | t"
+          [placeholder]="'autoGrading.testTree.classPlaceholder' | t"
+          [options]="classOptions()"
+          [value]="className()"
+          [error]="shownClassError()"
+          [hint]="classHint()"
+          [required]="true"
+          (valueChange)="onClassChange($event)"
+          (focusout)="markTouched('className')"
+        />
+        <app-help-hint [topic]="help.classMethods" />
+      </div>
       @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
         <fieldset
           class="class-methods-selector-methods"
@@ -52,16 +55,19 @@
       <generic-callout tone="warning" [live]="false">
         {{ 'autoGrading.testTree.manualNotice' | t }}
       </generic-callout>
-      <generic-input
-        [label]="'autoGrading.testTree.classLabel' | t"
-        [hint]="'autoGrading.testTree.classManualHint' | t"
-        [value]="className()"
-        [error]="shownClassError()"
-        [required]="true"
-        autocomplete="off"
-        (valueChange)="onClassChange($event)"
-        (focusout)="markTouched('className')"
-      />
+      <div class="class-methods-selector-class">
+        <generic-input
+          [label]="'autoGrading.testTree.classLabel' | t"
+          [hint]="'autoGrading.testTree.classManualHint' | t"
+          [value]="className()"
+          [error]="shownClassError()"
+          [required]="true"
+          autocomplete="off"
+          (valueChange)="onClassChange($event)"
+          (focusout)="markTouched('className')"
+        />
+        <app-help-hint [topic]="help.classMethods" />
+      </div>
       @if (selectsMethods()) {
         <generic-input
           [label]="'autoGrading.testTree.methodsLabel' | t"
