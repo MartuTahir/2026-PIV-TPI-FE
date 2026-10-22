@@ -1,0 +1,317 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-provider.models';
+
+/** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
+export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
+
+/** A function card: its key and which model kind it accepts. Names and texts come from i18n. */
+export interface FunctionSpec {
+  readonly key: LlmFunction;
+  readonly kind: ModelKind;
+  /** Only the platform assigns it: a course cannot override it (llm-service `COURSE_FUNCTIONS`). */
+  readonly platformOnly?: boolean;
+}
+
+/** Same order as the approved mockup; the Generator goes after the Evaluator. */
+export const FUNCTIONS: readonly FunctionSpec[] = [
+  { key: 'TUTOR', kind: 'chat' },
+  { key: 'MODERATOR', kind: 'chat' },
+  { key: 'EVALUATOR', kind: 'chat' },
+  { key: 'GENERATOR', kind: 'chat', platformOnly: true },
+  { key: 'EMBEDDING', kind: 'embedding' },
+];
+
+/** The functions a course may override. */
+export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => !fn.platformOnly);
+
+/**
+ * A platform function without a model answers 409 on `GET /llm/model-assignments/{function}`: its
+ * card shows it empty. Any other failure (403, 5xx, network) is a real load error.
+ *
+ * @param error what the read failed with
+ * @returns whether the function simply has no model assigned
+ */
+export function isUnassigned(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.problem.status === 409;
+  }
+  return error instanceof HttpErrorResponse && error.status === 409;
+}
+
+/** The Tutor takes a principal and up to this many backups. */
+export const MAX_BACKUPS = 2;
+
+/** A provider holds at most this many registered models (409 `model_limit` otherwise). */
+export const MAX_MODELS_PER_PROVIDER = 3;
+
+/**
+ * A model the selectors offer, registered or only discovered. `ref` identifies it before it has a
+ * deployment id: `credentialId|modelId`.
+ */
+export interface ModelChoice {
+  readonly ref: string;
+  readonly credentialId: string;
+  readonly providerName: string;
+  readonly modelId: string;
+  /** Unknown for platform models seen from a course (the course list does not say it). */
+  readonly kind: ModelKind | null;
+  /** Null while the model is only discovered; registering it happens on save. */
+  readonly deploymentId: string | null;
+  readonly origin: 'platform' | 'course';
+}
+
+/** What a function card is editing: the principal and, for the Tutor, its backups. */
+export interface FunctionDraft {
+  readonly principal: string | null;
+  readonly backups: readonly (string | null)[];
+}
+
+export const EMPTY_DRAFT: FunctionDraft = { principal: null, backups: [] };
+
+/**
+ * @param credentialId provider that offers the model
+ * @param modelId the provider's model id
+ * @returns the selector value of that model
+ */
+export function choiceRef(credentialId: string, modelId: string): string {
+  return `${credentialId}|${modelId}`;
+}
+
+/**
+ * Registered and discovered models of every provider, without repeats.
+ *
+ * @param cards providers of the scope
+ * @param discovered models each provider offers (from a connection test), by provider id
+ * @param origin where these providers live
+ * @returns one choice per model
+ */
+export function choicesOf(
+  cards: readonly ProviderCard[],
+  discovered: Readonly<
+    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
+  >,
+  origin: ModelChoice['origin'],
+): ModelChoice[] {
+  return cards.flatMap(card => {
+    const registered = card.models.map(model => ({
+      ref: choiceRef(card.id, model.modelId),
+      credentialId: card.id,
+      providerName: card.displayName,
+      modelId: model.modelId,
+      kind: model.kind,
+      deploymentId: model.id,
+      origin,
+    }));
+    const known = new Set(card.models.map(model => model.modelId));
+    const extra = (discovered[card.id] ?? [])
+      .filter(model => !known.has(model.modelId))
+      .map(model => ({
+        ref: choiceRef(card.id, model.modelId),
+        credentialId: card.id,
+        providerName: card.displayName,
+        modelId: model.modelId,
+        kind: model.kind,
+        deploymentId: null,
+        origin,
+      }));
+    return [...registered, ...extra];
+  });
+}
+
+/**
+ * Whether a model can be offered for a function. Platform models seen from a course carry no
+ * kind; the back rejects a wrong one with 400.
+ *
+ * @param choice the model
+ * @param kind what the function accepts
+ * @returns whether it fits
+ */
+export function fitsKind(choice: ModelChoice, kind: ModelKind): boolean {
+  return choice.kind === null || choice.kind === kind;
+}
+
+/**
+ * The Tutor rule of the back: a principal, and every model from a different configured provider.
+ *
+ * @param draft the Tutor being edited
+ * @param choices every model offered
+ * @returns `missing`, `sameProvider` or null when it can be saved
+ */
+export function tutorProblem(
+  draft: FunctionDraft,
+  choices: readonly ModelChoice[],
+): 'missing' | 'sameProvider' | null {
+  const refs = [draft.principal, ...draft.backups];
+  if (refs.some(ref => !ref)) {
+    return 'missing';
+  }
+  const providers = refs.map(
+    ref => choices.find(choice => choice.ref === ref)?.credentialId ?? ref,
+  );
+  return new Set(providers).size === providers.length ? null : 'sameProvider';
+}
+
+/**
+ * @param a one draft
+ * @param b another draft
+ * @returns whether both pick the same models in the same order
+ */
+export function sameDraft(a: FunctionDraft, b: FunctionDraft): boolean {
+  return (
+    a.principal === b.principal &&
+    a.backups.length === b.backups.length &&
+    a.backups.every((ref, i) => ref === b.backups[i])
+  );
+}
+
+/** A backup in llm-service payloads. */
+export interface BackupEntry {
+  readonly modelDeploymentId: string;
+  readonly priority: number;
+}
+
+/** `GET /llm/model-assignments/tutor/candidates`. */
+export interface TutorChain {
+  readonly principalModelDeploymentId: string;
+  readonly backups: readonly BackupEntry[];
+}
+
+/** `GET /llm/model-assignments/{function}`. */
+export interface SingleAssignment {
+  readonly modelDeploymentId: string;
+}
+
+/** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
+export interface EvaluatorDeployment {
+  readonly id: string;
+  readonly credentialId: string;
+  readonly credentialName: string;
+  readonly modelId: string;
+  readonly state: string;
+  readonly createdAt: string;
+}
+
+/** What a course uses for a function (`GET /llm/courses/{id}/model-assignments`). */
+export interface CourseAssignment {
+  readonly function: LlmFunction;
+  readonly source: 'COURSE' | 'GLOBAL';
+  readonly principalModelDeploymentId: string | null;
+  readonly backups: readonly BackupEntry[];
+  readonly activationState: 'ACTIVE' | 'PENDING_CALIBRATION';
+  /** Who changed it last in the course; the last assignment wins. Absent when GLOBAL. */
+  readonly assignedByUserId?: string | null;
+  /** When (ISO-8601). */
+  readonly assignedAt?: string | null;
+}
+
+/** What a personal key can be activated for in a course (decision of 2026-10-21). */
+export type PersonalKeyUse = 'generator' | 'tutor';
+
+/**
+ * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
+ * one per teacher (only the requests of that teacher use it); the tutor is one per course (the
+ * students use it). Another teacher only sees whose tutor it is, never key data.
+ */
+export interface PersonalKeyActivation {
+  readonly function: PersonalKeyUse;
+  readonly ownerUserId: string;
+  readonly mine: boolean;
+  /** `UNAVAILABLE` when the key or the model was disabled or removed: the platform answers. */
+  readonly status: 'ACTIVE' | 'UNAVAILABLE';
+  /** Only for its owner. */
+  readonly model?: {
+    readonly modelDeploymentId: string;
+    readonly modelId: string;
+    readonly credentialId: string;
+    readonly credentialName: string;
+  } | null;
+  /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
+  readonly lastFailureAt?: string | null;
+  readonly updatedAt: string;
+}
+
+/** A chat moderation provider (`GET /llm/admin/moderation/providers`). */
+export interface ChatModerationProvider {
+  readonly provider: string;
+  /** Null when it is not registered (no key). */
+  readonly model: string | null;
+  /** Place in the routing order (1 is the first); null when it is not in the order. */
+  readonly position: number | null;
+  /** Answers in normal operation: the first one with PRIORITY, every one with ROUND_ROBIN. */
+  readonly deciding: boolean;
+  readonly registered: boolean;
+  readonly breaker: 'CLOSED' | 'HALF_OPEN' | 'OPEN';
+  /** Null when it uses the general timeout. */
+  readonly timeoutMs: number | null;
+}
+
+/** How the chat moderation picks a provider; its models are not assigned from the UI. */
+export interface ChatModerationStatus {
+  readonly routingMode: 'PRIORITY' | 'ROUND_ROBIN';
+  readonly providers: readonly ChatModerationProvider[];
+}
+
+/** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
+export interface CourseOverride {
+  readonly function: LlmFunction;
+  readonly courseCohortId: string;
+  readonly activationState: 'ACTIVE' | 'PENDING_CALIBRATION';
+}
+
+/** A model a course may pick (`GET /llm/courses/{id}/model-deployments`). */
+export interface CourseDeployment {
+  readonly id: string;
+  /** Protocol key (`openai-compatible`, `anthropic`...). */
+  readonly provider: string;
+  readonly modelId: string;
+  readonly state: string;
+  /** `chat` or `embedding`, so Embeddings only offers embedding models (OpenAPI 3.15.0). */
+  readonly kind?: ModelKind;
+  /** Key the model comes from; two keys of the same protocol are two providers. */
+  readonly credentialId?: string;
+  /** Name of the key the model comes from ("Groq A"). */
+  readonly credentialName?: string;
+  /**
+   * `GLOBAL` (platform) or `COURSE` (course key). Since 2026-10-21 the back no longer lists `USER`
+   * (personal keys); the type keeps it to drop one if an older back sends it.
+   */
+  readonly credentialScope?: 'GLOBAL' | 'COURSE' | 'USER';
+  /** Deprecated: always false since the back stopped listing personal keys. */
+  readonly mine?: boolean;
+}
+
+/**
+ * Builds the selector choices of a course: its own keys' models, and every platform model the
+ * course may pick that is not one of them.
+ *
+ * @param courseCards the course's own providers
+ * @param discovered models each course provider offers, by provider id
+ * @param deployments every model the course may pick
+ * @returns the course choices first, then the platform ones
+ */
+export function courseChoicesOf(
+  courseCards: readonly ProviderCard[],
+  discovered: Readonly<
+    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
+  >,
+  deployments: readonly CourseDeployment[],
+): ModelChoice[] {
+  const own = choicesOf(courseCards, discovered, 'course');
+  const ownIds = new Set(own.map(choice => choice.deploymentId).filter(Boolean));
+  // The course functions never use a personal key (decision of 2026-10-21).
+  const platform = deployments
+    .filter(deployment => !ownIds.has(deployment.id) && deployment.credentialScope !== 'USER')
+    .map(deployment => ({
+      ref: `platform|${deployment.id}`,
+      // Grouped by key, not by protocol: Groq A and OpenAI are both `openai-compatible`.
+      credentialId: `platform:${deployment.credentialId ?? deployment.credentialName ?? deployment.provider}`,
+      providerName: deployment.credentialName ?? deployment.provider,
+      modelId: deployment.modelId,
+      kind: deployment.kind ?? null,
+      deploymentId: deployment.id,
+      origin: 'platform' as const,
+    }));
+  return [...own, ...platform];
+}

@@ -1,0 +1,67 @@
+<section class="panel" [attr.aria-labelledby]="'functions-title-' + scope().kind">
+  <div class="intro">
+    <h2 class="title" [id]="'functions-title-' + scope().kind">
+      {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
+    </h2>
+    <p class="lede">
+      {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+    </p>
+  </div>
+
+  <p class="scope">
+    @if (isCourse()) {
+      <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
+      {{ 'admin.llm.functions.courseScopeBody' | t }}
+    } @else {
+      <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
+      {{ 'admin.llm.functions.globalScopeBody' | t }}
+    }
+  </p>
+
+  @if (loading()) {
+    <div class="grid" aria-busy="true">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (failed()) {
+    <generic-empty-state
+      role="status"
+      [title]="'admin.llm.functions.loadError' | t"
+      [description]="'admin.llm.common.retryHint' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    <div class="grid">
+      @for (fn of functions(); track fn.key) {
+        <app-llm-function-card
+          [spec]="fn"
+          [scopeKind]="scope().kind"
+          [choices]="choices()"
+          [fullProviders]="fullProviders()"
+          [saved]="savedDrafts()[fn.key]"
+          [busy]="busy()[fn.key] ?? false"
+          [tests]="tests()"
+          [overrides]="overridesOf(fn.key)"
+          [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
+          [course]="courseState(fn.key)"
+          (saveRequested)="save(fn.key, $event)"
+          (testRequested)="test($event)"
+          (resetRequested)="reset(fn.key)"
+          (dropCandidate)="dropCandidate($event)"
+          (goToCalibration)="goToCalibration.emit()"
+        />
+      }
+      @if (!isCourse()) {
+        <app-chat-moderation-card
+          [status]="chatModerationStatus()"
+          [loading]="chatModeration.isLoading()"
+          [failed]="!!chatModeration.error()"
+          (retry)="chatModeration.reload()"
+        />
+      }
+    </div>
+  }
+</section>

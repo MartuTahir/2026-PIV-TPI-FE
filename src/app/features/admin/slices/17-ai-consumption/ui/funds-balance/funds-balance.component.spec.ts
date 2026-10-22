@@ -82,4 +82,65 @@ describe('FundsBalanceComponent', () => {
     // THEN
     expect(valueOf('Restante')).toBe('-US$ 2,50');
   });
+
+  it('says that no funds were provided instead of a negative remaining amount', () => {
+    // GIVEN providers with usage whose funded total is zero: the service subtracts the consumption
+    // from zero
+    // WHEN
+    render({ fundedUsd: '0.0000', consumedUsd: '0.0758', remainingUsd: '-0.0758' });
+
+    // THEN what was consumed still shows, and the remainder is not read as a deficit
+    expect(valueOf('Aportado')).toBe('US$ 0,00');
+    expect(valueOf('Consumido')).toBe('US$ 0,0758');
+    expect(valueOf('Restante')).toBe('Sin fondos aportados');
+  });
+
+  it('claims nothing about a declaration, since a declared zero and an undeclared one look the same', () => {
+    // GIVEN a funded total of zero, which the admin may have declared on purpose or never declared:
+    // the summary only carries the amount, so both reach the block as the same balance
+    // WHEN
+    render({ fundedUsd: '0.0000', consumedUsd: '2.0000', remainingUsd: '-2.0000' });
+
+    // THEN the remainder says only that no funds were provided, and never that none were declared
+    expect(valueOf('Restante')).toBe('Sin fondos aportados');
+    expect(valueOf('Restante')).not.toMatch(/declar/i);
+  });
+
+  const zeroFunds: readonly { scenario: string; funded: string }[] = [
+    { scenario: 'aWholeZero', funded: '0' },
+    { scenario: 'twoDecimals', funded: '0.00' },
+    { scenario: 'fourDecimals', funded: '0.0000' },
+  ];
+
+  for (const { scenario, funded } of zeroFunds) {
+    it(`remaining_${scenario}Funded_saysNoFundsWereProvided`, () => {
+      // GIVEN no funds, written the way the service or the admin may write a zero
+      // WHEN
+      render({ fundedUsd: funded, consumedUsd: '3.5000', remainingUsd: '-3.5000' });
+
+      // THEN
+      expect(valueOf('Restante')).toBe('Sin fondos aportados');
+    });
+  }
+
+  it('shows US$ 0,00 and not the notice when the funds were provided and are all spent', () => {
+    // GIVEN funds that were provided and used up to the last cent
+    // WHEN
+    render({ fundedUsd: '10.0000', consumedUsd: '10.0000', remainingUsd: '0.0000' });
+
+    // THEN
+    expect(valueOf('Restante')).toBe('US$ 0,00');
+  });
+
+  it('has its help beside the heading, out of the heading itself', () => {
+    // GIVEN / WHEN
+    render();
+
+    // THEN
+    const button = element().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Saldo total de proveedores');
+    expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
+  });
 });

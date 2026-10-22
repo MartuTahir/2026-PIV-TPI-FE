@@ -1,0 +1,25 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.intro {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-4);
+}

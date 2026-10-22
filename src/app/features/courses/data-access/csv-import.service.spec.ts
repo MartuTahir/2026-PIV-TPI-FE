@@ -49,7 +49,7 @@ describe('CsvImportService', () => {
         error: (err: Error) => (errorMessage = err.message),
       });
 
-      expect(errorMessage).toBe('Falta el identificador de la cohorte.');
+      expect(errorMessage).toBe('Falta el identificador del curso.');
     });
   });
 });

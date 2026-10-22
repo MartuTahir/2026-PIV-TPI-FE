@@ -14,9 +14,11 @@ import {
   frontIconKeyToBackend,
   frontNodeTypeToBackend,
   fromBackendBiome,
+  fromBackendRule,
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendRuleTreeBody,
   toBackendBiome,
   toBackendSectionBody,
   toMaterialStatus,
@@ -25,6 +27,7 @@ import {
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
 import {
   BackendBiome,
+  BackendMissingRule,
   BackendNodeProgressView,
   BackendRoadmapResponse,
 } from './backend-roadmap.dto';
@@ -83,6 +86,7 @@ describe('roadmap-mapper', () => {
       challengeId: 'ch-1',
       positionX: 0,
       positionY: 0,
+      sortOrder: 1,
       prerequisiteMode: 'AND',
       livesPolicy: 'RECOVERY',
       available: true,
@@ -99,6 +103,22 @@ describe('roadmap-mapper', () => {
       available: false,
     });
 
+    expect(activity.available).toBe(false);
+  });
+
+  it('carries the mark of a challenge the Motor archived (T-32.1, T-32.2)', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Desafío de Funciones',
+      sortOrder: 3,
+      mandatory: false,
+      challengeId: 'ch-old',
+      available: false,
+      challengeUnavailable: true,
+    });
+
+    expect(activity.challengeUnavailable).toBe(true);
     expect(activity.available).toBe(false);
   });
 
@@ -389,6 +409,36 @@ describe('roadmap-mapper', () => {
     });
   });
 
+  it('keeps the streak fields of the progress for the screen model (HU-73, T-73.3)', () => {
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      currentStreak: 4,
+      maxStreak: 9,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(4);
+    expect(progress.maxStreak).toBe(9);
+  });
+
+  it('falls back to 0 when the backend omits the streak fields, instead of leaking undefined (T-73.3)', () => {
+    // An older backend (or the streak flag off) may not send them: the screen must never print
+    // "undefined".
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(0);
+    expect(progress.maxStreak).toBe(0);
+  });
+
   describe('progress block reason (HU-14)', () => {
     const progressWith = (
       node: BackendNodeProgressView,
@@ -398,6 +448,8 @@ describe('roadmap-mapper', () => {
         courseId: 'c-1',
         xpTotal: 0,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [node],
       });
 
@@ -406,8 +458,14 @@ describe('roadmap-mapper', () => {
       'course_archived',
       'content_not_read',
       'prerequisite_pending',
+      'unit_prerequisite_pending',
       'no_lives',
       'node_unavailable',
+      'origin_unavailable',
+      'challenge_unavailable',
+      'date_restricted',
+      'exam_date_restricted',
+      'group_restricted',
     ];
     for (const reason of known) {
       it(`keeps the known reason ${reason} on a locked node`, () => {
@@ -433,6 +491,63 @@ describe('roadmap-mapper', () => {
       });
     });
 
+    it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: {
+          op: 'AND',
+          missingXp: 200,
+          missingElements: ['a'],
+          missingGroups: [
+            { op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] },
+          ],
+        },
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'AND',
+        missingXp: 200,
+        missingElements: ['a'],
+        missingGroups: [{ op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] }],
+      });
+      expect(mapped.unitMissing).toBeUndefined();
+
+      const unit = progressWith({
+        nodeId: 'n-2',
+        status: 'locked',
+        blockReason: 'unit_prerequisite_pending',
+        unitMissing: { op: 'AND', missingXp: 0, missingElements: ['u1'], missingGroups: [] },
+      }).nodes[0];
+      expect(unit.unitMissing?.missingElements).toEqual(['u1']);
+      expect('missing' in unit).toBe(false);
+    });
+
+    it('reads a missing rule with omitted lists as empty, and keeps a node without it as before', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'prerequisite_pending',
+        missing: { op: 'OR', missingXp: 50 } as BackendMissingRule,
+      }).nodes[0];
+
+      expect(mapped.missing).toEqual({
+        op: 'OR',
+        missingXp: 50,
+        missingElements: [],
+        missingGroups: [],
+      });
+      expect(
+        progressWith({
+          nodeId: 'n-1',
+          status: 'locked',
+          blockReason: 'prerequisite_pending',
+          missing: null,
+        }).nodes[0],
+      ).toEqual({ nodeId: 'n-1', status: 'locked', blockReason: 'prerequisite_pending' });
+    });
+
     it('drops the reason on enabled and completed nodes', () => {
       expect(
         progressWith({ nodeId: 'n-1', status: 'enabled', blockReason: 'no_lives' }).nodes[0],
@@ -443,10 +558,31 @@ describe('roadmap-mapper', () => {
       });
     });
 
+    it('maps availableAt and hidden from backend payload (T-49.10, T-49.12)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
+      });
+      expect(mapped.nodes[0]).toEqual({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
+      });
+    });
+
     it('translates single values', () => {
       expect(toNodeBlockReason(undefined)).toBeUndefined();
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
+      // HT-31 T-31.1: a source that does not answer is a reason of its own, not `unknown`.
+      expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
+      // HT-32 T-32.1: the Motor archived the challenge; also its own reason.
+      expect(toNodeBlockReason('challenge_unavailable')).toBe('challenge_unavailable');
       expect(toNodeBlockReason('')).toBe('unknown');
     });
   });
@@ -621,5 +757,204 @@ describe('roadmap-mapper', () => {
         [],
       );
     });
+  });
+});
+
+describe('rule trees (HU-59)', () => {
+  const tree = {
+    op: 'AND' as const,
+    operands: [
+      { elementId: 'a' },
+      { op: 'OR' as const, operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+    ],
+  };
+
+  it('builds the body of a rule tree as { rule }, a copy of the front tree', () => {
+    const body = toBackendRuleTreeBody(tree);
+
+    expect(body).toEqual({ rule: tree });
+    expect(body.rule).not.toBe(tree);
+    expect(toBackendRuleTreeBody({ op: 'AND', operands: [] })).toEqual({
+      rule: { op: 'AND', operands: [] },
+    });
+  });
+
+  it('reads a backend tree, and a flat rule read as a one-level group', () => {
+    expect(fromBackendRule(tree)).toEqual(tree);
+    expect(
+      fromBackendRule({ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }),
+    ).toEqual({ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] });
+  });
+
+  it('reads nothing when the rule is absent or has a shape this editor does not know', () => {
+    expect(fromBackendRule(undefined)).toBeUndefined();
+    expect(fromBackendRule(null)).toBeUndefined();
+    // A leaf asking for XP belongs to unit rules (T-58.3): not shown as half a rule.
+    expect(
+      fromBackendRule({
+        op: 'AND',
+        operands: [{ elementId: 'a' }, { minXp: 100 } as unknown as { elementId: string }],
+      }),
+    ).toBeUndefined();
+    expect(fromBackendRule({ op: 'XOR', operands: [] } as never)).toBeUndefined();
+    expect(fromBackendRule({ elementId: 'a' })).toBeUndefined();
+  });
+
+  it('keeps the rule on the activity, and leaves it out when the node has none', () => {
+    const base = { id: 'n-1', type: 'EXAM' as const, name: 'Final', sortOrder: 1, mandatory: true };
+
+    expect(backendNodeToActivity({ ...base, rule: tree }).rule).toEqual(tree);
+    expect('rule' in backendNodeToActivity(base)).toBe(false);
+    expect('rule' in backendNodeToActivity({ ...base, rule: null })).toBe(false);
+  });
+
+  it('draws one edge per node of the tree, even when the flat field lists only some', () => {
+    const roadmap = backendRoadmapToRoadmap('c-1', {
+      id: 'r-1',
+      courseId: 'c-1',
+      archived: false,
+      sections: [
+        {
+          id: 's-1',
+          name: 'Unidad',
+          sortOrder: 1,
+          nodes: [
+            { id: 'a', type: 'CONTENT', name: 'A', sortOrder: 1, mandatory: true },
+            { id: 'b', type: 'CONTENT', name: 'B', sortOrder: 2, mandatory: true },
+            { id: 'c', type: 'CONTENT', name: 'C', sortOrder: 3, mandatory: true },
+            {
+              id: 'd',
+              type: 'EXAM',
+              name: 'D',
+              sortOrder: 4,
+              mandatory: true,
+              prerequisiteNodeIds: ['a'],
+              rule: tree,
+            },
+          ],
+        },
+      ],
+    } satisfies BackendRoadmapResponse);
+
+    expect(roadmap.connections.map(connection => connection.id)).toEqual(['a->d', 'b->d', 'c->d']);
+  });
+
+  it('carries the tree of the saved rules back to the editor', () => {
+    const saved = backendRulesToNodeRules(
+      'd',
+      { mode: 'AND', prerequisiteNodeIds: ['a', 'b', 'c'], rule: tree },
+      ['a', 'b', 'c'],
+    );
+
+    expect(saved.rule).toEqual(tree);
+    expect(
+      'rule' in backendRulesToNodeRules('d', { mode: 'OR', prerequisiteNodeIds: ['a'] }, ['a']),
+    ).toBe(false);
+  });
+});
+
+describe('unit rules with a minimum XP (HU-58)', () => {
+  const unit = { id: 's-4', name: 'Unidad 4', sortOrder: 4, nodes: [] };
+  const withXp = { op: 'AND' as const, operands: [{ elementId: 's-2' }], minXp: 500 };
+
+  it('sends min_xp on the group, and only when there is one', () => {
+    expect(toBackendRuleTreeBody(withXp)).toEqual({ rule: withXp });
+    expect(toBackendRuleTreeBody({ op: 'AND', operands: [], minXp: 0 }).rule).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(
+      'minXp' in toBackendRuleTreeBody({ op: 'OR', operands: [{ elementId: 'a' }] }).rule,
+    ).toBe(false);
+  });
+
+  it('reads min_xp, even a zero one, and drops a rule whose minimum is not a whole number >= 0', () => {
+    expect(fromBackendRule(withXp)).toEqual(withXp);
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: 0 })).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: null } as never)).toEqual({
+      op: 'AND',
+      operands: [],
+    });
+    for (const minXp of [-1, 2.5, '500']) {
+      expect(fromBackendRule({ ...withXp, minXp } as never)).toBeUndefined();
+    }
+  });
+
+  it('keeps the rule on the unit and the units it names when the backend sends both', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      prerequisiteMode: 'AND',
+      prerequisiteSectionIds: ['s-2'],
+      rule: withXp,
+    });
+
+    expect(section.rule).toEqual(withXp);
+    expect(section.prerequisiteSectionIds).toEqual(['s-2']);
+    expect(section.prerequisiteMode).toBe('AND');
+  });
+
+  it('builds mode and units from the rule when the backend sends only the rule', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'OR', operands: [{ elementId: 's-1' }, { elementId: 's-2' }], minXp: 100 },
+    });
+
+    expect(section.prerequisiteMode).toBe('OR');
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+    expect(section.rule?.minXp).toBe(100);
+  });
+
+  it('reads a XP-only rule: no units, but the rule is there', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [], minXp: 300 },
+    });
+
+    expect(section.rule).toEqual({ op: 'AND', operands: [], minXp: 300 });
+    expect(section.prerequisiteSectionIds).toBeUndefined();
+  });
+
+  it('keeps a flat rule as mode + units only, without a tree', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [{ elementId: 's-1' }, { elementId: 's-2' }] },
+    });
+
+    expect(section.rule).toBeUndefined();
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+  });
+
+  it('leaves a unit with no rules, or an unreadable one, as it was', () => {
+    expect(backendSectionToSection({ ...unit, rule: null }).rule).toBeUndefined();
+    expect(backendSectionToSection({ ...unit, rule: { op: 'XOR' } as never }).rule).toBeUndefined();
+  });
+});
+
+describe('rule shapes that carry XP where it does not belong (HU-58 review)', () => {
+  it('reads nothing from a leaf that asks for XP, so the XP is never dropped silently', () => {
+    expect(
+      fromBackendRule({
+        op: 'AND',
+        operands: [{ elementId: 'a', minXp: 100 }],
+      }),
+    ).toBeUndefined();
+    expect(fromBackendRule({ elementId: 'a', minXp: 100 })).toBeUndefined();
+  });
+
+  it('keeps the XP of a nested group', () => {
+    const nested = {
+      op: 'AND' as const,
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR' as const, operands: [{ elementId: 'b' }], minXp: 10 },
+      ],
+    };
+
+    expect(fromBackendRule(nested)).toEqual(nested);
   });
 });

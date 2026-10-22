@@ -13,8 +13,9 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericConfirmModal,
+  GenericDrawer,
   GenericInput,
-  GenericModal,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -261,8 +262,8 @@ export function buildRoscoQuestionsFromDrafts(
 }
 
 /**
- * Dedicated studio modal where teachers design and configure questions for El Rosco.
- * Emits the generated questions array to the quiz composer.
+ * Side drawer where teachers design and configure questions for El Rosco, with the quiz still
+ * in sight behind it. Emits the generated questions array to the quiz composer.
  */
 @Component({
   selector: 'app-rosco-creator',
@@ -270,8 +271,9 @@ export function buildRoscoQuestionsFromDrafts(
     TPipe,
     GenericBadge,
     GenericButton,
+    GenericConfirmModal,
+    GenericDrawer,
     GenericInput,
-    GenericModal,
     GenericTextarea,
     OverlayFocusDirective,
     RoscoLetterWheelComponent,
@@ -511,6 +513,25 @@ export class RoscoCreatorComponent {
       };
     }
     this.drafts.set(newDrafts);
+  }
+
+  /** Whether "Limpiar todo" is asking to confirm before wiping every letter. */
+  readonly clearConfirmOpen = signal(false);
+
+  /** Whether any letter holds a clue or an answer, i.e. whether clearing loses typed work. */
+  readonly hasDraftContent = computed(() =>
+    Object.values(this.drafts()).some(
+      draft => draft.statement.trim().length > 0 || draft.answersText.trim().length > 0,
+    ),
+  );
+
+  /** "Limpiar todo": asks first when there is typed work to lose, clears at once otherwise. */
+  requestClearAll(): void {
+    if (this.hasDraftContent()) {
+      this.clearConfirmOpen.set(true);
+    } else {
+      this.clearAll();
+    }
   }
 
   /** Clears all drafts. */

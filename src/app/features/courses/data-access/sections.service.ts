@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
@@ -14,7 +14,32 @@ import {
   SectionSettingsRequest,
   SectionSettingsResponse,
   UpdateSectionRequest,
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
 } from './section.models';
+
+function normalizeSectionPage(raw: unknown): SectionPageResponse {
+  if (typeof raw !== 'object' || raw === null) {
+    return { content: [], page: 0, size: SECTIONS_PAGE_SIZE, totalElements: 0, totalPages: 0 };
+  }
+  const page = raw as Partial<SectionPageResponse>;
+  const content = Array.isArray(page.content) ? page.content : [];
+  return {
+    ...page,
+    content: content.map(section => ({
+      ...section,
+      description: section.description ?? '',
+      accessState: section.accessState ?? 'AVAILABLE',
+      isCompleted: section.isCompleted ?? false,
+      isCompletionPrerequisite: section.isCompletionPrerequisite ?? false,
+      blockedBy: Array.isArray(section.blockedBy) ? section.blockedBy : [],
+      settings: section.settings ?? DEFAULT_SECTION_SETTINGS_RESPONSE,
+    })),
+    page: page.page ?? 0,
+    size: page.size ?? SECTIONS_PAGE_SIZE,
+    totalElements: page.totalElements ?? content.length,
+    totalPages: page.totalPages ?? (content.length > 0 ? 1 : 0),
+  };
+}
 
 /**
  * Data-access service for cohort sections (US #2197 — [G01]).
@@ -30,6 +55,12 @@ import {
 @Injectable({ providedIn: 'root' })
 export class SectionsService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly listingRevision = signal(0);
+
+  /** Invalidates every active sections-list query after an authorization miss. */
+  invalidateListingCache(): void {
+    this.listingRevision.update(value => value + 1);
+  }
 
   /**
    * Declarative query resource listing the sections of a course cohort.
@@ -45,16 +76,20 @@ export class SectionsService {
     page: () => number,
     size: () => number,
   ): HttpResourceRef<SectionPageResponse | undefined> {
-    return this.httpService.resource<SectionPageResponse>(() => {
-      const id = courseCohortId();
-      if (!id) {
-        return undefined;
-      }
-      const params = new URLSearchParams();
-      params.set('page', page().toString());
-      params.set('size', size().toString());
-      return `/course/course-cohorts/${id}/sections?${params.toString()}`;
-    });
+    return this.httpService.resource<SectionPageResponse>(
+      () => {
+        this.listingRevision();
+        const id = courseCohortId();
+        if (!id) {
+          return undefined;
+        }
+        const params = new URLSearchParams();
+        params.set('page', page().toString());
+        params.set('size', size().toString());
+        return `/course/course-cohorts/${id}/sections?${params.toString()}`;
+      },
+      { parse: normalizeSectionPage },
+    );
   }
 
   /**
@@ -157,6 +192,19 @@ export class SectionsService {
    */
   deleteSection(courseSectionId: string): Observable<void> {
     return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}`);
+  }
+
+  /** Marks one available section or subsection as completed for the enrolled student. */
+  completeSection(courseSectionId: string): Observable<SectionResponse> {
+    return this.httpService.put<SectionResponse, null>(
+      `/course/course-sections/${courseSectionId}/completion`,
+      null,
+    );
+  }
+
+  /** Removes the current student's completion mark from one section or subsection. */
+  uncompleteSection(courseSectionId: string): Observable<void> {
+    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}/completion`);
   }
 
   /**

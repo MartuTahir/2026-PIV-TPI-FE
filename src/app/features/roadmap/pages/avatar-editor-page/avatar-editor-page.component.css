@@ -1,25 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
-.avatar-bar {
+.avatar-loading {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.avatar-title {
-  margin: 0;
-}
-
-.back-icon {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  justify-content: center;
+  min-height: 60dvh;
 }

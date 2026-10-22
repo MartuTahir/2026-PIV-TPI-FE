@@ -8,15 +8,15 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -40,6 +40,9 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
@@ -56,6 +59,14 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import {
+  MarketplaceAuthor,
+  distinctAuthorIds,
+  resolveMarketplaceAuthor,
+} from '../../utils/marketplace-author.util';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -91,16 +102,17 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
  * `cards` (browsing content); the cards/list choice is remembered per screen.
  * Publishing and withdrawing are separate slices; preview is loaded on demand and
  * slice F3 adds the copy flow: one logical attempt per button click, polling the
- * operation until it finishes.
+ * operation until it finishes. Authors are shown by name (G09-HU41): the page asks
+ * users-service for each distinct author of the loaded page and of the preview, once.
  */
 @Component({
   selector: 'app-challenge-marketplace-page',
   imports: [
+    AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
     ChallengeMarketplaceCardComponent,
     ChallengeMarketplacePreviewComponent,
-    GenericBreadcrumb,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -115,13 +127,18 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
     RouterLink,
   ],
+  // Scoped to the page: the names cache lives while the catalog is open.
+  providers: [UserLookupService],
   templateUrl: './challenge-marketplace-page.component.html',
   styleUrl: './challenge-marketplace-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -131,6 +148,7 @@ export class ChallengeMarketplacePageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly copyService = inject(ChallengeMarketplaceCopyService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authors = inject(UserLookupService);
   private copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
@@ -145,7 +163,7 @@ export class ChallengeMarketplacePageComponent {
   readonly appliedTitle = signal('');
   readonly difficulty = signal<MarketplaceDifficultyFilter>('ALL');
   /** Cards by default; the professor's last choice survives later visits. */
-  readonly viewMode = signal<ViewMode>(readViewMode());
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(MARKETPLACE_VIEW_KEY, 'cards'));
 
   readonly resource = this.service.getMarketplaceResource(() => ({
     page: this.page(),
@@ -168,8 +186,16 @@ export class ChallengeMarketplacePageComponent {
       '',
   );
 
-  /** Last page that loaded, so a refresh never blanks the list or the pager. */
-  readonly snapshot = signal<MarketplacePage | undefined>(undefined);
+  readonly filterCriteria = computed(() => ({
+    title: this.appliedTitle(),
+    difficulty: this.difficulty(),
+  }));
+
+  /** Last page that loaded, so a refresh never blanks the list or the pager. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): MarketplacePage | undefined => undefined,
+  });
   readonly items = computed(() => this.snapshot()?.content ?? []);
   readonly hasFilters = computed(() => this.appliedTitle() !== '' || this.difficulty() !== 'ALL');
 
@@ -189,13 +215,6 @@ export class ChallengeMarketplacePageComponent {
     return [
       { value: 'ALL', label: this.i18n.t('challengeMarketplace.allDifficulties') },
       ...MARKETPLACE_DIFFICULTIES.map(value => ({ value, label: this.difficultyLabel(value) })),
-    ];
-  });
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('challengeMarketplace.catalog') },
-      { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
     ];
   });
   readonly errorKey = computed(() =>
@@ -219,12 +238,49 @@ export class ChallengeMarketplacePageComponent {
         this.snapshot.set(this.resource.value());
       }
     });
+    // A new page or a reload gives failed lookups another chance.
+    effect(() => {
+      this.items();
+      untracked(() => this.authors.retryFailed());
+    });
+    // Asks for the authors on screen; ids already asked for are skipped by the lookup.
+    effect(() => {
+      this.authors.request(
+        distinctAuthorIds([
+          ...this.items().map(item => item.authorId),
+          this.previewData()?.authorId,
+        ]),
+      );
+    });
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   /** Domain item behind a table row. */
   itemFor(row: GenericTableRow): MarketplaceChallenge {
     return this.itemMap().get(String(row['id']))!;
+  }
+
+  /** How the author of one shared challenge stands so far: named, loading or unidentified. */
+  authorFor(authorId: string): MarketplaceAuthor {
+    return resolveMarketplaceAuthor(authorId, {
+      users: this.authors.users(),
+      unknown: this.authors.unknown(),
+      failed: this.authors.failed(),
+    });
+  }
+
+  /** Author text shown on cards, rows and the preview; never the raw id. */
+  authorName(authorId: string): string {
+    const author = this.authorFor(authorId);
+    if (author.status === 'resolved') {
+      return author.name;
+    }
+    const keys = {
+      loading: 'challengeMarketplace.authorLoading',
+      unavailable: 'challengeMarketplace.authorUnavailable',
+      unidentified: 'challengeMarketplace.authorUnknown',
+    } as const;
+    return this.i18n.t(keys[author.status]);
   }
 
   difficultyLabel(difficulty: string): string {
@@ -280,29 +336,20 @@ export class ChallengeMarketplacePageComponent {
     this.page.set(0);
   }
 
-  /** Moves to another server page; ignores out-of-range pages and clicks while loading. */
+  /** Moves to another server page; ignores out-of-range pages. */
   changePage(page: number): void {
     const snapshot = this.snapshot();
-    if (
-      !snapshot ||
-      this.resource.isLoading() ||
-      !Number.isInteger(page) ||
-      page < 0 ||
-      page >= snapshot.totalPages
-    ) {
+    if (!snapshot || !Number.isInteger(page) || page < 0 || page >= snapshot.totalPages) {
       return;
     }
     this.page.set(page);
+    this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */
   setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(MARKETPLACE_VIEW_KEY, mode);
-    } catch {
-      // The layout still works when browser storage is unavailable.
-    }
+    persistViewMode(MARKETPLACE_VIEW_KEY, mode);
   }
 
   /** Copy phase of one challenge; every other card stays idle. */
@@ -458,12 +505,6 @@ export class ChallengeMarketplacePageComponent {
     return 'challengeMarketplace.copy.generic';
   });
 
-  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'catalog') {
-      void this.router.navigate(['/challenges']);
-    }
-  }
-
   /** Opens the read-only preview for the selected marketplace item. */
   openPreview(challenge: MarketplaceChallenge): void {
     this.previewId.set(challenge.id);
@@ -472,14 +513,6 @@ export class ChallengeMarketplacePageComponent {
   /** Closes the preview and cancels its reactive resource request. */
   closePreview(): void {
     this.previewId.set(undefined);
-  }
-}
-
-function readViewMode(): ViewMode {
-  try {
-    return localStorage.getItem(MARKETPLACE_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
   }
 }
 

@@ -10,13 +10,16 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
+import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import {
   Capability,
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -115,13 +118,14 @@ describe('ReportBuilderPageComponent', () => {
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
 
-  async function render(isAdmin: boolean): Promise<void> {
+  async function render(isAdmin = true): Promise<void> {
     service = new ReportBuilderServiceStub();
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,
@@ -130,11 +134,28 @@ describe('ReportBuilderPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ReportBuilderPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(ReportBuilderPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   const text = (): string => {
     fixture.detectChanges();
@@ -211,18 +232,33 @@ describe('ReportBuilderPageComponent', () => {
     expect(text()).toContain('Reportes dinámicos');
   });
 
-  it('render_catalogLoading_showsTheSpinner', async () => {
+  it('render_catalogFirstLoad_showsTheSkeleton', async () => {
     // GIVEN
     await render(true);
 
-    // WHEN
+    // WHEN: the catalog has not arrived yet
+    service.metrics.value.set(undefined);
     service.metrics.isLoading.set(true);
     fixture.detectChanges();
 
-    // THEN: the spinner replaces the form until the catalog arrives
+    // THEN: a skeleton replaces the form until the catalog arrives
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('generic-spinner')).not.toBeNull();
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
     expect(element.querySelector('app-report-config-form')).toBeNull();
+  });
+
+  it('render_catalogReload_keepsTheForm', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN: the catalog loads again while the previous one is on screen
+    service.metrics.isLoading.set(true);
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-report-config-form')).not.toBeNull();
   });
 
   it('render_catalogFailed_offersARetry', async () => {
@@ -265,7 +301,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -282,7 +318,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 3,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -405,7 +441,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: { ...CONFIG, groupBy: ['WEEK'] },
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -494,6 +530,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -633,6 +670,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
       providers: [
         provideHttpClient(withInterceptors(interceptors)),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -666,7 +704,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 50 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -706,10 +744,10 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN
     const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 50 });
+    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
     nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
     await settle();
-    expect(text()).toContain('Página 2 de 3');
+    expect(text()).toContain('Mostrando 51–100 de 120 filas');
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
@@ -818,5 +856,28 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(text()).toContain('Access denied: insufficient permissions');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
+  });
+
+  it('run_groupedByCourse_resolvesTheCourseNameFromT02', async () => {
+    // GIVEN
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    await render();
+
+    // WHEN: a run grouped by COURSE returns a course UUID
+    component.onConfigSubmitted({ ...CONFIG, groupBy: ['COURSE'] });
+    await settle();
+    http.expectOne(RUN_URL).flush({
+      ...RESPONSE,
+      groupBy: ['COURSE'],
+      rows: [{ dimensions: { COURSE: courseId }, values: { APPROVAL_RATE: 88 } }],
+    });
+    await settle();
+
+    // THEN: CourseLookupService queries T02 and the table renders the resolved name
+    http
+      .expectOne(`/api/course/course-cohorts/${courseId}`)
+      .flush({ courseBaseName: 'Programación IV' });
+    await settle();
+    expect(text()).toContain('Programación IV');
   });
 });

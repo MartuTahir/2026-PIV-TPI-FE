@@ -1,0 +1,1896 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  isDevMode,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+
+import { catchError, of, throwError } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericPageLoading,
+  GenericInput,
+  GenericText,
+  GenericMenuItem,
+  GenericConfirmModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { environment } from '../../../../../../environments/environment';
+
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
+import { httpStatus } from '../../data-access/attempt-workspace.state';
+import {
+  authoringTemplatePaths,
+  AuthoringTemplate,
+  buildAuthoringTemplate,
+  isValidAuthoringPath,
+} from '../../data-access/authoring-file-templates';
+import {
+  AUTHORING_DRAFT_VERSION,
+  clearAuthoringDraft,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
+import { buildAuthoringTree } from '../../data-access/authoring-worktree';
+import {
+  AuthoringWorktreeComponent,
+  WorktreeContext,
+} from '../../ui/authoring-worktree/authoring-worktree.component';
+import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
+import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
+import {
+  CHALLENGE_PROVISIONING_PROBLEM,
+  ChallengeProvisioningStatus,
+  TemplateSource,
+} from '../../data-access/challenge-authoring.models';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import { isInlineType } from '../../data-access/inline-attempt.models';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
+import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
+import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
+import { PublishState } from '../../auto-grading/data-access/publish-state';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
+
+type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
+
+const GRADING_YAML_PATH = 'tests/grading.yml';
+
+/** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
+@Component({
+  selector: 'app-template-authoring-v2-page',
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericPageLoading,
+    GenericSpinner,
+    GenericText,
+    GenericTitle,
+    GenericInput,
+    GenericConfirmModal,
+    GenericSelect,
+    GenericTabs,
+    RubricAuthoringTabComponent,
+    AutoGradingPageComponent,
+    ChallengeCalibrationPanelComponent,
+    AuthoringContextMenuComponent,
+    AuthoringOpenFilesComponent,
+    AuthoringWorktreeComponent,
+    RouterLink,
+    TPipe,
+    MonacoEditorComponent,
+    ProvisioningBannersComponent,
+  ],
+  template: `
+    <div class="ide-shell template-authoring-v2-screen">
+      <section
+        id="workspace"
+        class="workspace"
+        [attr.aria-busy]="service.challenge.isLoading() || filesResource.isLoading()"
+      >
+        <header class="challenge-header">
+          <div class="challenge-heading">
+            <a
+              genericButton
+              variant="ghost"
+              size="sm"
+              [routerLink]="backTarget()"
+              [state]="backState()"
+            >
+              <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+              {{ backLabelKey() | t }}
+            </a>
+            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
+          </div>
+          <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
+            <span class="status" [class.status-dirty]="headerDirty()">
+              <span class="status-dot" aria-hidden="true"></span>
+              {{
+                (headerDirty()
+                  ? headerPending() === 1
+                    ? 'practicalAuthoringV2.pendingChange'
+                    : 'practicalAuthoringV2.pendingChanges'
+                  : 'practicalAuthoringV2.unchanged'
+                ) | t: { count: headerPending() }
+              }}
+            </span>
+            @if (autoGradingSaveReason(); as reason) {
+              <generic-text
+                size="sm"
+                class="save-disabled-reason"
+                data-testid="save-disabled-reason"
+              >
+                {{ reason }}
+              </generic-text>
+            }
+            <generic-button
+              variant="ghost"
+              size="md"
+              [disabled]="!headerDirty() || headerSaving()"
+              (click)="cancelHeader()"
+            >
+              {{ 'practicalAuthoringV2.cancel' | t }}
+            </generic-button>
+            @if (!onRubric() && saveHint(); as hint) {
+              <span id="save-hint" class="status">{{ hint }}</span>
+            }
+            <button
+              genericButton
+              type="button"
+              variant="primary"
+              size="md"
+              class="save-button"
+              [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
+              [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
+              [disabled]="saveNativeDisabled()"
+              (click)="saveHeader()"
+            >
+              {{
+                (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
+              }}
+            </button>
+          </div>
+        </header>
+        <generic-tabs
+          #authoringTabs
+          class="authoring-tabs"
+          idPrefix="template-authoring-tabs"
+          [tabs]="tabItems()"
+          [(activeId)]="shownTab"
+          [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
+          (tabChange)="selectTab($event.id)"
+        />
+        @if (calibrationVisited()) {
+          <section
+            class="tab-panel calibration-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'calibration'"
+            [id]="authoringTabs.panelId('calibration')"
+            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
+          >
+            @if (calibrationCourseId(); as courseId) {
+              <app-challenge-calibration-panel
+                [courseId]="courseId"
+                [challengeId]="challengeId()"
+                [canWrite]="calibrationCanWrite()"
+              />
+            } @else {
+              <p class="calibration-no-course">
+                {{ 'courses.calibration.challenge.noCourse' | t }}
+              </p>
+            }
+          </section>
+        }
+        <div
+          class="tab-panel"
+          role="tabpanel"
+          [hidden]="activeTab() !== 'content'"
+          [id]="authoringTabs.panelId('content')"
+          [attr.aria-labelledby]="authoringTabs.tabId('content')"
+        >
+          <app-provisioning-banners
+            [status]="provisioning.status()"
+            [retryable]="provisioning.retryable()"
+            [errorCode]="provisioning.errorCode()"
+            [retrying]="provisioning.retrying()"
+            [retryFailed]="provisioning.retryFailed()"
+            [verifying]="verifyingBaseline()"
+            [verifyFailed]="verifyFailed()"
+            [conflictPaths]="conflictPaths()"
+            [baselineNotice]="baselineNotice()"
+            (retry)="provisioning.retry()"
+            (verifyRetry)="verifyBaseline()"
+            (keepMine)="keepConflictingChanges()"
+            (useRepository)="useRepositoryVersions()"
+          />
+          @if (saveError(); as error) {
+            <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+              <p>{{ error }}</p>
+            </generic-callout>
+          }
+          <generic-page-loading
+            [title]="'practicalAuthoringV2.loading' | t"
+            [level]="2"
+            [loading]="filesResource.isLoading()"
+          />
+          @if (filesResource.isLoading()) {
+            <!-- The page loading above covers the first load. -->
+          } @else if (service.challenge.error() || filesResource.error()) {
+            <generic-callout
+              class="state"
+              tone="danger"
+              [title]="'practicalAuthoringV2.loadError' | t"
+            >
+              <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
+              <generic-button variant="secondary" size="sm" (click)="service.reload()">
+                {{ 'practicalAuthoringV2.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (!filesResource.hasValue()) {
+            <section class="state state-loading" aria-live="polite">
+              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
+              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
+            </section>
+          } @else if (filesResource.hasValue()) {
+            <section
+              class="editor-layout"
+              #editorLayout
+              [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
+              [style.--explorer-width.px]="explorerWidth()"
+              [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
+            >
+              <aside
+                id="authoring-explorer"
+                class="explorer"
+                #explorer
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                tabindex="0"
+                (contextmenu)="openContextMenu($event)"
+                (keydown)="onExplorerKeydown($event)"
+                [attr.aria-label]="'practicalAuthoringV2.explorer' | t"
+              >
+                <div class="panel-heading">
+                  <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
+                  <div class="explorer-actions">
+                    <button
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [title]="'practicalAuthoringV2.newFile' | t"
+                      (click)="beginCreation('file')"
+                    >
+                      <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFile' | t }}
+                    </button>
+                    <button
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [title]="'practicalAuthoringV2.newFolder' | t"
+                      (click)="beginCreation('folder')"
+                    >
+                      <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFolder' | t }}
+                    </button>
+                    <button
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [title]="'practicalAuthoringV2.fromTemplate' | t"
+                      (click)="beginCreation('template')"
+                    >
+                      <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
+                    </button>
+                    @if (devToolsEnabled) {
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                        (click)="requestSampleLoad()"
+                      >
+                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                      </button>
+                    }
+                    <button
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [title]="'practicalAuthoringV2.collapseExplorer' | t"
+                      aria-controls="authoring-explorer"
+                      aria-expanded="true"
+                      (click)="toggleExplorer()"
+                    >
+                      <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.collapseExplorerShort' | t }}
+                    </button>
+                  </div>
+                </div>
+                @if (draftFiles().length === 0) {
+                  <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
+                }
+                <div class="tree-wrap">
+                  @if (creationMode() || renameTarget()) {
+                    @let mode = creationMode();
+                    @let target = renameTarget();
+                    <form
+                      class="creation-form"
+                      #creationForm
+                      (submit)="submitEntry($event)"
+                      (keydown.escape)="cancelEntryForm()"
+                    >
+                      @if (mode === 'template') {
+                        <generic-select
+                          [label]="'practicalAuthoringV2.templateLabel' | t"
+                          [options]="templateOptions()"
+                          [value]="templateKind()"
+                          (valueChange)="chooseTemplate($event)"
+                        />
+                      }
+                      <generic-input
+                        [label]="
+                          (target
+                            ? target.isFolder
+                              ? 'practicalAuthoringV2.renameFolderName'
+                              : 'practicalAuthoringV2.renameFileName'
+                            : mode === 'folder'
+                              ? 'practicalAuthoringV2.folderName'
+                              : 'practicalAuthoringV2.fileName'
+                          ) | t
+                        "
+                        [required]="true"
+                        [value]="newName()"
+                        [error]="creationError()"
+                        (valueChange)="newName.set($event); creationError.set('')"
+                      />
+                      <div class="creation-actions">
+                        <generic-button type="submit" variant="secondary" size="sm" [block]="true">
+                          {{
+                            (target ? 'practicalAuthoringV2.rename' : 'practicalAuthoringV2.create')
+                              | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [block]="true"
+                          (click)="cancelEntryForm()"
+                        >
+                          {{ 'practicalAuthoringV2.cancel' | t }}
+                        </generic-button>
+                      </div>
+                    </form>
+                  }
+                  <app-authoring-worktree
+                    [tree]="worktree()"
+                    [selectedPath]="selectedPath()"
+                    [theme]="treeTheme()"
+                    (selected)="onTreeSelection($event)"
+                    (contextRequested)="openTreeContextMenu($event)"
+                  />
+                </div>
+              </aside>
+              <div
+                class="explorer-resizer"
+                role="separator"
+                tabindex="0"
+                aria-orientation="vertical"
+                aria-controls="authoring-explorer"
+                [attr.aria-label]="'practicalAuthoringV2.resizeExplorer' | t"
+                [attr.aria-valuemin]="224"
+                [attr.aria-valuemax]="explorerMaximumWidth()"
+                [attr.aria-valuenow]="explorerWidth()"
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                (pointerdown)="startExplorerResize($event, editorLayout)"
+                (keydown)="resizeExplorerWithKeyboard($event)"
+              ></div>
+              <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
+                <app-authoring-open-files
+                  [files]="openFiles()"
+                  [selectedPath]="selectedPath()"
+                  [modifiedPaths]="dirtyPaths()"
+                  [explorerCollapsed]="explorerCollapsed()"
+                  (selected)="selectFile($event)"
+                  (closed)="closeFile($event)"
+                  (explorerToggled)="toggleExplorer()"
+                />
+                <app-monaco-editor
+                  class="code-editor"
+                  [value]="selectedFile()?.content ?? ''"
+                  [language]="languageForPath(selectedPath() ?? '')"
+                  [readOnly]="!selectedFile() || saving()"
+                  (valueChange)="editContent($event)"
+                />
+              </section>
+            </section>
+          }
+        </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [languageCode]="language().code"
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
+                [publishedGradingYaml]="publishedGradingYamlPreview()"
+                [publishState]="publishState()"
+                [testsScope]="testsScope()"
+                (gradingYamlChange)="editContent($event, file.path)"
+                (publish)="publishCorrection()"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
+        @if (contextPoint(); as point) {
+          <app-authoring-context-menu
+            class="context-menu"
+            [style.left.px]="point.x"
+            [style.top.px]="point.y"
+            [items]="creationMenuItems()"
+            (picked)="onCreationMenuPick($event)"
+            (dismissed)="dismissContextMenu()"
+          />
+        }
+        @if (deleteTarget(); as target) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.deleteTitle' | t"
+            [message]="
+              (target.isFolder
+                ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                : 'practicalAuthoringV2.deleteFileConfirmation'
+              ) | t: { path: target.path }
+            "
+            [confirmLabel]="'practicalAuthoringV2.delete' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmDeletion()"
+            (cancelled)="cancelDeletion()"
+          >
+            <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
+          </generic-confirm-modal>
+        }
+        @if (discardTarget(); as target) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.discardConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.discardConfirm.message.' + target
+                | t: { count: headerPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.discardConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.discardConfirm.cancel' | t"
+            (confirmed)="confirmDiscard()"
+            (cancelled)="cancelDiscard()"
+          >
+            <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
+          </generic-confirm-modal>
+        }
+        @if (sampleConfirmOpen()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.loadSample.confirmTitle' | t"
+            [message]="'practicalAuthoringV2.loadSample.confirmMessage' | t"
+            [confirmLabel]="'practicalAuthoringV2.loadSample.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="loadSample()"
+            (cancelled)="cancelSampleLoad()"
+          />
+        }
+        @if (pendingLeave()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.unsavedLeave.title' | t"
+            [message]="
+              'practicalAuthoringV2.unsavedLeave.message.' + leaveScope()
+                | t: { files: pendingChanges(), rubric: rubricPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.unsavedLeave.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.unsavedLeave.stay' | t"
+            (confirmed)="confirmLeave()"
+            (cancelled)="cancelLeave()"
+          >
+            <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
+          </generic-confirm-modal>
+        }
+        <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
+      </section>
+    </div>
+  `,
+  styleUrl: './template-authoring-v2-page.component.css',
+  providers: [ChallengeProvisioningPoller],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly language = computed(() =>
+    this.languageCatalog.definition(
+      this.service.challenge.hasValue()
+        ? (this.service.challenge.value()?.language ?? 'JAVA')
+        : 'JAVA',
+    ),
+  );
+  readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
+  readonly challengeId = input.required<string>();
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly storage = inject(DRAFT_STORAGE);
+  readonly permissions = inject(PermissionsService);
+  private readonly document = inject(DOCUMENT);
+  readonly autoGrading = inject(AutoGradingStore);
+
+  /** Query parameters of the entry URL, kept so context survives back and recovery. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Course context carried by the entry link (`origin=course`). */
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
+  readonly backState = computed(() =>
+    nodeHandBackState(this.authoringContext(), this.challengeId()),
+  );
+
+  /** Back destination: the safe course return URL, or the catalog standalone. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'challengeForm.backToCourse'
+      : 'practicalAuthoringV2.backToChallenges',
+  );
+  private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
+  private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
+  private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
+  readonly service = inject(ChallengeAuthoringService);
+  readonly provisioning = inject(ChallengeProvisioningPoller);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly filesResource = this.service.templateFiles;
+  readonly activeTab = signal<AuthoringTab>('content');
+  /**
+   * The tab the tab bar shows. It follows the clicks first and goes back to the active tab when
+   * leaving the rubric is held back by the unsaved-changes confirmation.
+   */
+  readonly shownTab = signal<string>('content');
+  private readonly rubricTab = viewChild(RubricAuthoringTabComponent);
+  /** Whether the rubric has edits that were not saved; only possible while its tab is open. */
+  readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
+  /** What a held-back departure was heading to: another URL or another tab of this page. */
+  readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /** What the header Cancel is about to discard while its confirmation is open. */
+  readonly discardTarget = signal<'files' | 'rubric' | null>(null);
+  /**
+   * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
+   * the leave guard lets that navigation through.
+   */
+  private leaveConfirmed = false;
+  /**
+   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
+   * so a run being followed and the draft survive switching tabs.
+   */
+  readonly calibrationVisited = signal(false);
+  readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const tabs: GenericTabItem[] = [
+      { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
+    ];
+    if (this.permissions.can('configureAutoGrading')) {
+      tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
+    }
+    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    tabs.push({ id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') });
+    return tabs;
+  });
+
+  /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
+  readonly calibrationCourseId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId;
+    if (fromUrl) return fromUrl;
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.courseCohortId ?? null;
+  });
+  private readonly memberships = inject(CohortMembershipService);
+  private readonly courses = inject(CoursesService);
+  private readonly auth = inject(AuthService);
+  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  private readonly calibrationPermissionCourse = computed(() =>
+    this.calibrationVisited() ? (this.calibrationCourseId() ?? undefined) : undefined,
+  );
+  /**
+   * The teacher's own membership in that course, read for it. The shared course context is not
+   * used: it can still hold the membership of another course the teacher opened before. A 404 means
+   * no membership record, and the course rule then falls back to the teacher's role in the course.
+   */
+  private readonly calibrationMembership = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) =>
+      this.memberships
+        .getMembership(params)
+        .pipe(
+          catchError((failure: unknown) =>
+            failure instanceof HttpErrorResponse && failure.status === 404
+              ? of(null)
+              : throwError(() => failure),
+          ),
+        ),
+  });
+  /** The course itself, for the teacher's role in it and whether it is archived. */
+  private readonly calibrationCohort = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /**
+   * Whether the teacher may change the calibration, by the same rule as the course's own
+   * calibration page ({@link canWriteCohort}), applied to that very course. Until both reads
+   * answer, or if either fails, it only reads.
+   */
+  readonly calibrationCanWrite = computed(() => {
+    const courseId = this.calibrationCourseId();
+    if (!courseId || !this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return false;
+    }
+    const membership = this.calibrationMembership.value();
+    const cohort = this.calibrationCohort.value();
+    if (cohort.id !== courseId || (membership && membership.courseCohortId !== courseId)) {
+      return false;
+    }
+    return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
+  });
+  readonly selectedPath = signal<string | null>(null);
+  readonly openPaths = signal<string[]>([]);
+  readonly selectedFolder = signal('');
+  readonly creationDirectory = signal('');
+  readonly explorerWidth = signal(288);
+  readonly explorerCollapsed = signal(false);
+  readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
+  readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
+    document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
+  );
+  readonly creationMode = signal<'file' | 'folder' | 'template' | null>(null);
+  readonly renameTarget = signal<WorktreeContext['target'] | null>(null);
+  readonly deleteTarget = signal<WorktreeContext['target'] | null>(null);
+  readonly newName = signal('');
+  readonly templateKind = signal<AuthoringTemplate>('java');
+  readonly creationError = signal('');
+  readonly contextPoint = signal<{ x: number; y: number } | null>(null);
+  private contextOrigin: HTMLElement | null = null;
+  readonly contextTarget = signal<WorktreeContext['target']>(undefined);
+  readonly creationMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [
+      { id: 'file', label: this.i18n.t('practicalAuthoringV2.newFile'), disabled: this.saving() },
+      {
+        id: 'folder',
+        label: this.i18n.t('practicalAuthoringV2.newFolder'),
+        disabled: this.saving(),
+      },
+      ...(this.contextTarget()
+        ? [
+            {
+              id: 'rename',
+              label: this.i18n.t('practicalAuthoringV2.rename'),
+              disabled: this.saving(),
+            },
+            {
+              id: 'delete',
+              label: this.i18n.t('practicalAuthoringV2.delete'),
+              danger: true,
+              disabled: this.saving(),
+            },
+          ]
+        : []),
+      {
+        id: 'template',
+        label: this.i18n.t('practicalAuthoringV2.fromTemplate'),
+        disabled: this.saving(),
+      },
+    ];
+    return items;
+  });
+  readonly templateOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return Object.keys(this.templatePaths()).map(value => ({
+      value,
+      label:
+        value === 'java' && this.language().code !== 'JAVA'
+          ? this.language().label
+          : this.i18n.t(`practicalAuthoringV2.templates.${value}`),
+    }));
+  });
+  readonly openFiles = computed(() =>
+    this.openPaths()
+      .map(path => this.draftFiles().find(file => file.path === path))
+      .filter((file): file is WorkspaceFileDto => !!file),
+  );
+  readonly folderPaths = computed(() =>
+    this.draftFiles()
+      .filter(file => file.path.endsWith('/.gitkeep'))
+      .map(file => file.path.slice(0, -9))
+      .sort(),
+  );
+  readonly draftFiles = signal<WorkspaceFileDto[]>([]);
+  /** Dev-only helpers (sample challenge loader); never available in production builds. */
+  readonly devToolsEnabled = isDevMode() && !environment.production;
+  readonly sampleConfirmOpen = signal(false);
+  readonly saving = signal(false);
+  readonly saveMessage = signal('');
+  readonly saveError = signal('');
+  /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
+  readonly publishState = signal<PublishState>('idle');
+  /** Where the tests of this challenge live, which the execution target is assigned to. */
+  readonly testsScope = computed(() =>
+    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  );
+  private readonly baseline = signal<WorkspaceFileDto[]>([]);
+  /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
+  private readonly seededSource = signal<TemplateSource>('REPOSITORY');
+  readonly verifyingBaseline = signal(false);
+  readonly verifyFailed = signal(false);
+  /** Paths where the repository and the local draft differ and the professor must review. */
+  readonly conflictPaths = signal<string[]>([]);
+  /**
+   * Visible notice for the case the repository baseline changed and the local
+   * edits were re-applied on top of it; the conflict callout covers the rest.
+   */
+  readonly baselineNotice = signal(false);
+  private announceReady = false;
+  private previousProvisioningStatus: ChallengeProvisioningStatus | undefined;
+  private seededFor: string | undefined;
+  private redirectedChallengeId: string | undefined;
+  private reportedFilesError: unknown;
+
+  readonly challengeTitle = computed(() => {
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.title ?? this.challengeId();
+  });
+  readonly treeFiles = computed(() =>
+    this.draftFiles()
+      .filter(file => !file.path.endsWith('/.gitkeep'))
+      .sort((a, b) => a.path.localeCompare(b.path)),
+  );
+  readonly projectFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'project'),
+  );
+  readonly publicFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'public-tests'),
+  );
+  readonly privateFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'private-tests'),
+  );
+  readonly selectedFile = computed(() =>
+    this.draftFiles().find(file => file.path === this.selectedPath()),
+  );
+  readonly gradingFile = computed(() =>
+    this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
+  /**
+   * `tests/grading.yml` of this version, as the branch already has it committed: the
+   * baseline the diff compares the working copy against (HU-9.3-T3, CA1). Null while the
+   * file does not exist yet, which is when the panel explains that there is nothing to
+   * compare against.
+   */
+  readonly publishedGradingYamlPreview = computed(
+    () => this.baseline().find(file => file.path === GRADING_YAML_PATH)?.content ?? null,
+  );
+  isDirty(path?: string): boolean {
+    const baseline = this.baseline();
+    const draft = this.draftFiles();
+    if (path)
+      return (
+        baseline.find(file => file.path === path)?.content !==
+        draft.find(file => file.path === path)?.content
+      );
+    return (
+      baseline.some(
+        file => file.content !== draft.find(item => item.path === file.path)?.content,
+      ) || baseline.length !== draft.length
+    );
+  }
+  /** Why saving is not possible yet, as an i18n key, or null when it is allowed. */
+  private readonly saveBlockedKey = computed<string | null>(() => {
+    const status = this.provisioning.status();
+    if (status === 'PROVISIONING') return 'challengeProvisioning.saveBlockedProvisioning';
+    if (status === 'FAILED') return 'challengeProvisioning.saveBlockedFailed';
+    return this.seededSource() === 'SNAPSHOT' ? 'challengeProvisioning.saveBlockedVerifying' : null;
+  });
+  readonly saveHint = computed(() => {
+    this.i18n.lang();
+    const key = this.saveBlockedKey();
+    return key ? this.i18n.t(key) : null;
+  });
+  /** An invalid grading.yml blocks saving the files (HU-8.3-T9); the reason is `autoGradingSaveReason`. */
+  // Only a teacher who can configure the auto-grading mounts the grading form that fills the store;
+  // for anyone else the store stays empty and must not block saving the other files.
+  private readonly gradingBlocksSave = computed(
+    () =>
+      !!this.gradingFile() &&
+      this.permissions.can('configureAutoGrading') &&
+      !this.autoGrading.canSaveGradingConfig(),
+  );
+  readonly canSave = computed(
+    () => this.isDirty() && !this.saving() && !this.saveBlockedKey() && !this.gradingBlocksSave(),
+  );
+  readonly dirtyPaths = computed(() =>
+    this.draftFiles()
+      .filter(
+        file => this.baseline().find(saved => saved.path === file.path)?.content !== file.content,
+      )
+      .map(file => file.path),
+  );
+  /** The header acts on the rubric while its tab is open and on the files otherwise. */
+  protected readonly onRubric = computed(() => this.activeTab() === 'rubric');
+  /** Edits of the rubric not saved yet, as the rubric tab counts them. */
+  readonly rubricPending = computed(() => this.rubricTab()?.pendingChanges() ?? 0);
+  /**
+   * The one condition behind every leave notice: unsaved files, unsaved rubric edits, or a save
+   * still in flight, which is not over until the backend answers.
+   */
+  readonly hasUnsavedChanges = computed(
+    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.saving(),
+  );
+  /**
+   * What the confirmation tells the student is at stake. Leaving for another tab only loses the
+   * rubric, because the files live in this page; leaving the page loses whatever is unsaved.
+   */
+  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
+    const pending = this.pendingLeave();
+    if (pending && 'tab' in pending) return 'rubric';
+    const files = this.isDirty();
+    const rubric = this.rubricDirty();
+    if (files && rubric) return 'both';
+    if (rubric) return 'rubric';
+    return files ? 'files' : 'saving';
+  });
+  readonly headerDirty = computed(() => (this.onRubric() ? this.rubricDirty() : this.isDirty()));
+  readonly headerPending = computed(() =>
+    this.onRubric() ? (this.rubricTab()?.pendingChanges() ?? 0) : this.pendingChanges(),
+  );
+  readonly headerSaving = computed(() =>
+    this.onRubric() ? (this.rubricTab()?.saving() ?? false) : this.saving(),
+  );
+  readonly autoGradingSaveReason = computed(() =>
+    this.gradingBlocksSave() ? this.autoGrading.saveDisabledReason() : null,
+  );
+
+  readonly headerCanSave = computed(() =>
+    this.onRubric() ? (this.rubricTab()?.canSaveChanges() ?? false) : this.canSave(),
+  );
+  /** Whether the repository state itself blocks saving, so Save must stay focusable. */
+  readonly saveBlocked = computed(() => this.saveBlockedKey() !== null);
+  /**
+   * Native disabled for the header Save. A blocked Save is never natively disabled: it stays in
+   * the tab order with `aria-disabled` and points at the hint that explains why it cannot save.
+   */
+  readonly saveNativeDisabled = computed(() =>
+    this.onRubric()
+      ? !this.headerCanSave()
+      : this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
+  );
+
+  readonly pendingChanges = computed(() => {
+    const baselineByPath = new Map(this.baseline().map(file => [file.path, file.content]));
+    const draftByPath = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    const paths = new Set([...baselineByPath.keys(), ...draftByPath.keys()]);
+    return [...paths].filter(path => baselineByPath.get(path) !== draftByPath.get(path)).length;
+  });
+
+  private groupForPath(path: string): 'project' | 'public-tests' | 'private-tests' {
+    if (path.startsWith(this.language().privateTests + '/')) return 'private-tests';
+    if (path.startsWith(this.language().publicTests + '/')) return 'public-tests';
+    return 'project';
+  }
+
+  constructor() {
+    // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
+    // navigation is covered by the leave guard and the rubric tab switch by selectTab.
+    effect(onCleanup => {
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+    const themeObserver = new MutationObserver(() =>
+      this.treeTheme.set(
+        document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
+      ),
+    );
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    inject(DestroyRef).onDestroy(() => themeObserver.disconnect());
+    effect(() => {
+      const id = this.challengeId();
+      this.service.select(id);
+      if (this.seededFor !== id) {
+        this.seededFor = undefined;
+        this.selectedPath.set(null);
+        this.openPaths.set([]);
+        this.selectedFolder.set('');
+        this.creationMode.set(null);
+        this.renameTarget.set(null);
+        this.contextTarget.set(undefined);
+        this.contextPoint.set(null);
+        this.baseline.set([]);
+        this.draftFiles.set([]);
+        this.seededSource.set('REPOSITORY');
+        this.conflictPaths.set([]);
+        this.baselineNotice.set(false);
+        this.verifyingBaseline.set(false);
+        this.verifyFailed.set(false);
+      }
+      if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
+        return;
+      const files = [...(this.filesResource.value() ?? [])];
+      const source = this.service.templateSource();
+      // Whatever tells that the repository was not ready when the files were read (the template
+      // header, the challenge detail, the create hint or the poller) means the editor was seeded
+      // from the snapshot. The header alone is never trusted: a proxy can strip it.
+      const seededFromSnapshot = untracked(
+        () => source === 'SNAPSHOT' || this.isRepositoryPending(id),
+      );
+      const localDraft = readAuthoringDraft(this.storage, id);
+      let draftFiles = files;
+      let conflicts: string[] = [];
+      let rebased = false;
+      if (localDraft) {
+        if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
+          draftFiles = [...localDraft.files];
+          conflicts = this.reviewableConflicts(localDraft.conflictPaths ?? [], draftFiles, files);
+        } else if (localDraft.originalSource === 'SNAPSHOT') {
+          // The draft was written against the template snapshot and the server now serves
+          // different files (repository ready, or a newer snapshot): re-base it, never discard it.
+          const merged = reconcileBaseline(localDraft.originalFiles, files, localDraft.files);
+          draftFiles = merged.files;
+          conflicts = merged.conflictingPaths;
+          rebased = true;
+          this.toast.info(this.i18n.t('challengeProvisioning.baselineUpdated'));
+        } else {
+          clearAuthoringDraft(this.storage, id);
+          this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+        }
+      }
+      this.seededFor = id;
+      this.seededSource.set(seededFromSnapshot ? 'SNAPSHOT' : 'REPOSITORY');
+      this.conflictPaths.set(conflicts);
+      this.baseline.set(files.map(file => ({ ...file })));
+      this.draftFiles.set(draftFiles.map(file => ({ ...file })));
+      if (source === 'SNAPSHOT') {
+        this.provisioning.observe(id, 'PROVISIONING');
+      }
+      if (rebased) this.persistDraft();
+      const first =
+        draftFiles.find(file => file.path === this.language().mainSource) ??
+        draftFiles
+          .filter(file => !file.path.endsWith('/.gitkeep'))
+          .sort((a, b) => a.path.localeCompare(b.path))[0];
+      if (first) this.selectFile(first.path);
+    });
+    effect(() => {
+      const id = this.challengeId();
+      if (httpStatus(this.service.challenge.error()) !== 404 || this.redirectedChallengeId === id) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
+      const context = this.authoringContext();
+      const navigation = Object.keys(context).length
+        ? this.runUnguarded(() =>
+            this.router.navigate(['/challenges/practical/setup', id], {
+              queryParams: { ...context },
+            }),
+          )
+        : this.runUnguarded(() => this.router.navigate(['/challenges/practical/setup', id]));
+      void navigation.catch(() => undefined);
+    });
+    // The template read skips the global error toast (a missing challenge is redirected above),
+    // so every other failure is surfaced here; the error state below offers the retry.
+    effect(() => {
+      const error = this.filesResource.error();
+      if (!error || error === this.reportedFilesError || httpStatus(error) === 404) return;
+      this.reportedFilesError = error;
+      untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
+    });
+    // An inline challenge (bug hunting, code completion) is authored with its
+    // answer key editor, which lives on the setup page, not as loose files.
+    effect(() => {
+      const id = this.challengeId();
+      const challenge = this.service.challenge.hasValue()
+        ? this.service.challenge.value()
+        : undefined;
+      if (
+        challenge?.id !== id ||
+        !isInlineType(challenge.type) ||
+        this.redirectedChallengeId === id
+      ) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      void this.runUnguarded(() =>
+        this.router.navigate(['/challenges/practical/setup', id], {
+          replaceUrl: true,
+          ...(Object.keys(this.authoringContext()).length
+            ? { queryParams: { ...this.authoringContext() } }
+            : {}),
+        }),
+      ).catch(() => undefined);
+    });
+    // Learns the repository state from the create response, the challenge detail or the
+    // template headers. Every source may be absent: then the repository is READY.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
+      const hint = this.service.provisioningHint();
+      untracked(() => {
+        if (detail?.id === id && detail.provisioningStatus) {
+          this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);
+        } else if (detail?.id !== id && hint?.challengeId === id) {
+          this.provisioning.observe(id, hint.status, hint.errorCode);
+        }
+        // The files can be read before this state is known (both reads run in parallel): a
+        // repository that turns out not to be ready makes what was seeded a snapshot too.
+        if (
+          this.seededFor === id &&
+          this.provisioning.status() !== 'READY' &&
+          this.seededSource() !== 'SNAPSHOT'
+        ) {
+          this.seededSource.set('SNAPSHOT');
+          // The origin travels with the stored draft: it is what lets a reload after the
+          // repository is ready re-base the edits instead of discarding them as outdated.
+          this.persistDraft();
+        }
+      });
+    });
+    // Once the repository is ready, compare its real content with the snapshot the editor
+    // was seeded from. The backend baseline_matches flag is only a hint.
+    effect(() => {
+      const ready = this.provisioning.status() === 'READY';
+      const fromSnapshot = this.seededSource() === 'SNAPSHOT';
+      untracked(() => {
+        if (ready && fromSnapshot && this.seededFor === this.challengeId()) this.verifyBaseline();
+      });
+    });
+    effect(() => {
+      const status = this.provisioning.status();
+      untracked(() => {
+        if (status !== 'READY') {
+          this.announceReady = true;
+        } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
+          this.announceReady = false;
+          this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+        }
+      });
+    });
+    // The banners live region sits inside the content tab, which is hidden while another tab is
+    // open. A failure that arrives then is announced through the page's own status instead.
+    effect(() => {
+      const status = this.provisioning.status();
+      untracked(() => {
+        const previous = this.previousProvisioningStatus;
+        this.previousProvisioningStatus = status;
+        if (
+          status === 'FAILED' &&
+          previous !== undefined &&
+          previous !== 'FAILED' &&
+          this.activeTab() !== 'content'
+        ) {
+          this.saveMessage.set(this.i18n.t('challengeProvisioning.failedAnnouncement'));
+        }
+      });
+    });
+  }
+
+  /** Whether the challenge repository was reported as not ready by any source but the header. */
+  private isRepositoryPending(id: string): boolean {
+    const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
+    const hint = this.service.provisioningHint();
+    const reported =
+      detail?.id === id && detail.provisioningStatus
+        ? detail.provisioningStatus
+        : hint?.challengeId === id
+          ? hint.status
+          : undefined;
+    return (
+      (reported !== undefined && reported !== 'READY') || this.provisioning.status() !== 'READY'
+    );
+  }
+
+  /**
+   * Reads the repository content once it is ready and re-bases the working copy on it,
+   * keeping the professor edits. Paths changed on both sides are kept as the draft and listed
+   * for review.
+   */
+  verifyBaseline(): void {
+    const id = this.challengeId();
+    if (this.verifyingBaseline()) return;
+    this.verifyingBaseline.set(true);
+    this.verifyFailed.set(false);
+    this.service
+      .readTemplateFiles(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: repositoryFiles => {
+          if (id !== this.challengeId()) return;
+          this.applyRepositoryBaseline(repositoryFiles);
+        },
+        error: () => {
+          this.verifyingBaseline.set(false);
+          this.verifyFailed.set(true);
+        },
+      });
+  }
+  private applyRepositoryBaseline(repositoryFiles: readonly WorkspaceFileDto[]): void {
+    const result = reconcileBaseline(this.baseline(), repositoryFiles, this.draftFiles());
+    const paths = new Set(result.files.map(file => file.path));
+    this.baseline.set(repositoryFiles.map(file => ({ ...file })));
+    this.draftFiles.set(result.files);
+    this.openPaths.update(open => open.filter(path => paths.has(path)));
+    const selected = this.selectedPath();
+    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.conflictPaths.set(result.conflictingPaths);
+    this.baselineNotice.set(result.baselineChanged && result.conflictingPaths.length === 0);
+    this.seededSource.set('REPOSITORY');
+    this.verifyingBaseline.set(false);
+    this.announceReady = false;
+    this.saveMessage.set(
+      this.i18n.t(
+        result.baselineChanged
+          ? 'challengeProvisioning.baselineUpdated'
+          : 'challengeProvisioning.ready',
+      ),
+    );
+    this.persistDraft();
+  }
+  /** Accepts the local version of every conflicting path. */
+  keepConflictingChanges(): void {
+    this.conflictPaths.set([]);
+    // The resolution must survive a reload: the draft keeps the kept content, so the
+    // stored conflict list has to be cleared with it.
+    this.persistDraft();
+  }
+  /** Replaces every conflicting path with the repository version. */
+  useRepositoryVersions(): void {
+    const conflicts = new Set(this.conflictPaths());
+    const repository = new Map(this.baseline().map(file => [file.path, file.content]));
+    const kept = this.draftFiles().filter(file => !conflicts.has(file.path));
+    const restored = [...conflicts]
+      .filter(path => repository.has(path))
+      .map(path => ({ path, content: repository.get(path) ?? '' }));
+    const files = [...kept, ...restored];
+    const paths = new Set(files.map(file => file.path));
+    this.draftFiles.set(files);
+    this.openPaths.update(open => open.filter(path => paths.has(path)));
+    const selected = this.selectedPath();
+    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.conflictPaths.set([]);
+    this.persistDraft();
+  }
+
+  selectTab(id: string): void {
+    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdTab(id)) {
+      this.shownTab.set('rubric');
+      return;
+    }
+    if (id === 'content' || id === 'rubric' || id === 'calibration') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
+    if (id === 'calibration') this.calibrationVisited.set(true);
+    this.shownTab.set(this.activeTab());
+  }
+
+  /**
+   * The header Cancel drops every unsaved change of the files (and their local draft) or of the
+   * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
+   */
+  cancelHeader(): void {
+    if (!this.headerDirty() || this.headerSaving()) return;
+    this.discardTarget.set(this.onRubric() ? 'rubric' : 'files');
+  }
+
+  /** Discards what the confirmation named: the rubric edits or the file changes. */
+  confirmDiscard(): void {
+    const target = this.discardTarget();
+    this.discardTarget.set(null);
+    if (target === 'rubric') this.rubricTab()?.discardChanges();
+    else if (target === 'files') this.cancelChanges();
+  }
+
+  /** Keeps every unsaved change; focus goes back to the Cancel button. */
+  cancelDiscard(): void {
+    this.discardTarget.set(null);
+  }
+
+  saveHeader(): void {
+    if (this.onRubric()) {
+      this.rubricTab()?.saveChanges();
+      return;
+    }
+    // Save stays focusable while blocked (aria-disabled), so an invalid configuration stops here.
+    if (this.gradingBlocksSave()) return;
+    this.save();
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. Any unsaved change (files or
+   * rubric) holds it back and opens the confirmation. The page's own redirects pass through.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
+    return false;
+  }
+
+  /** Leaves through the held-back navigation or tab switch, dropping what was not saved. */
+  confirmLeave(): void {
+    const pending = this.pendingLeave();
+    this.pendingLeave.set(null);
+    if (!pending) return;
+    if ('tab' in pending) {
+      this.leaveConfirmed = true;
+      this.selectTab(pending.tab);
+      this.leaveConfirmed = false;
+      return;
+    }
+    void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
+  }
+
+  /** Stays on the page; nothing that was edited is touched. */
+  cancelLeave(): void {
+    this.pendingLeave.set(null);
+  }
+
+  /**
+   * Leaving the rubric tab destroys it, so only unsaved rubric edits hold a tab switch. The files
+   * live in this page and survive any switch.
+   */
+  private holdTab(id: string): boolean {
+    if (this.leaveConfirmed || !this.rubricDirty()) return false;
+    if (!this.pendingLeave()) this.pendingLeave.set({ tab: id });
+    return true;
+  }
+
+  /**
+   * Runs a navigation the page starts itself (a confirmed departure or a redirect) without the
+   * leave guard asking. The flag clears once it settles, so a second guard run inside the same
+   * navigation still sees it.
+   */
+  private runUnguarded(navigate: () => Promise<boolean>): Promise<boolean> {
+    this.leaveConfirmed = true;
+    return navigate().finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+  selectFile(path: string): void {
+    if (!this.draftFiles().some(file => file.path === path)) return;
+    this.selectedPath.set(path);
+    this.selectedFolder.set(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+    this.openPaths.update(paths => (paths.includes(path) ? paths : [...paths, path]));
+  }
+  editContent(content: string, path = this.selectedPath()): void {
+    if (!path) return;
+    this.draftFiles.update(files =>
+      files.map(file => (file.path === path ? { ...file, content } : file)),
+    );
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.publishState.set('idle');
+    this.persistDraft();
+  }
+  /** Dev-only: asks before replacing a non-empty or modified draft with the sample challenge. */
+  requestSampleLoad(): void {
+    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
+    else void this.loadSample();
+  }
+  cancelSampleLoad(): void {
+    this.sampleConfirmOpen.set(false);
+  }
+  /**
+   * Dev-only: replaces the draft with the sample challenge. It is not saved automatically. The
+   * fixture is loaded on demand so it never ships in the production bundle.
+   */
+  async loadSample(): Promise<void> {
+    this.sampleConfirmOpen.set(false);
+    if (!this.devToolsEnabled || this.saving()) return;
+    const sample = await import('../../data-access/sample-challenge.fixture');
+    if (this.saving()) return;
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.renameTarget.set(null);
+    this.contextPoint.set(null);
+    this.contextTarget.set(undefined);
+    this.selectedFolder.set('');
+    this.draftFiles.set(sample.buildSampleChallenge().map(file => ({ ...file })));
+    this.openPaths.set([]);
+    this.selectedPath.set(null);
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.publishState.set('idle');
+    this.persistDraft();
+    this.selectFile(sample.SAMPLE_CHALLENGE_MAIN_PATH);
+  }
+  cancelChanges(): void {
+    this.draftFiles.set(this.baseline().map(file => ({ ...file })));
+    this.openPaths.update(paths =>
+      paths.filter(path => this.baseline().some(file => file.path === path)),
+    );
+    if (!this.openPaths().includes(this.selectedPath() ?? ''))
+      this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.selectedFolder.set('');
+    this.cancelCreation();
+    this.conflictPaths.set([]);
+    this.baselineNotice.set(false);
+    // Discarding deletes the whole draft, so no stored conflict list can survive it.
+    this.clearDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveError.set('');
+  }
+  /**
+   * Commits the working copy to the challenge branch and syncs the template.
+   * @param onSettled called once with whether the sync succeeded; not called when nothing is sent
+   */
+  save(onSettled?: (saved: boolean) => void): void {
+    if (!this.canSave()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    const savedFiles = this.draftFiles().map(file => ({ ...file }));
+    this.service
+      .syncTemplate(
+        savedFiles.map(file => ({ path: file.path, content: file.content })),
+        this.baseline()
+          .filter(file => !savedFiles.some(draft => draft.path === file.path))
+          .map(file => file.path),
+      )
+      .subscribe({
+        next: () => {
+          this.baseline.set(savedFiles);
+          this.conflictPaths.set([]);
+          this.baselineNotice.set(false);
+          this.clearDraft();
+          this.filesResource.reload();
+          this.service.contentStatus.reload();
+          this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+          this.saving.set(false);
+          onSettled?.(true);
+        },
+        error: (failure: unknown) => {
+          if (this.isProvisioningRefusal(failure)) {
+            // The repository is still being created: not a failure, the draft stays local.
+            this.provisioning.markProvisioning(
+              this.challengeId(),
+              this.retryAfterSeconds(failure.retryAfter),
+            );
+            this.saveMessage.set(this.i18n.t('challengeProvisioning.saveRefused'));
+            this.saving.set(false);
+            onSettled?.(false);
+            return;
+          }
+          const error = this.i18n.t('practicalAuthoringV2.saveError');
+          this.saveMessage.set(error);
+          this.saveError.set(error);
+          this.saving.set(false);
+          onSettled?.(false);
+        },
+      });
+  }
+
+  /**
+   * Publishes the correction (HU-9.3-T5): the screen only emits it once a full-score dry-run of
+   * the current configuration exists, and publishing is the same commit and template sync as
+   * saving, so what students get is exactly what was tested. A working copy with nothing left to
+   * save is already published; one that cannot be saved is reported as failed.
+   */
+  publishCorrection(): void {
+    if (this.publishState() === 'publishing') return;
+    if (!this.canSave()) {
+      this.publishState.set(this.isDirty() ? 'failed' : 'published');
+      return;
+    }
+    this.publishState.set('publishing');
+    this.save(saved => this.publishState.set(saved ? 'published' : 'failed'));
+  }
+
+  private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {
+    return (
+      error instanceof ChallengeAuthoringWriteError &&
+      error.status === 409 &&
+      !!error.type?.endsWith(CHALLENGE_PROVISIONING_PROBLEM)
+    );
+  }
+  private retryAfterSeconds(header: string | undefined): number | undefined {
+    const seconds = Number(header);
+    return header && Number.isFinite(seconds) ? seconds : undefined;
+  }
+  private matchesServerSnapshot(
+    draftPaths: readonly string[],
+    originalFiles: readonly WorkspaceFileDto[],
+    serverFiles: readonly WorkspaceFileDto[],
+  ): boolean {
+    const serverPaths = new Set(serverFiles.map(file => file.path));
+    const pathsMatch =
+      draftPaths.length === serverPaths.size &&
+      new Set(draftPaths).size === draftPaths.length &&
+      draftPaths.every(path => serverPaths.has(path));
+    const serverContentByPath = new Map(serverFiles.map(file => [file.path, file.content]));
+    return (
+      pathsMatch &&
+      originalFiles.length === serverContentByPath.size &&
+      new Set(originalFiles.map(file => file.path)).size === originalFiles.length &&
+      originalFiles.every(file => serverContentByPath.get(file.path) === file.content)
+    );
+  }
+  /**
+   * Filters the conflict paths persisted with a draft to the ones still worth a
+   * review: the path must still exist in the draft and still differ from the
+   * restored baseline. A resolution (or a local deletion) drops it without ever
+   * hiding a live conflict.
+   * @param persisted conflict paths stored with the draft
+   * @param draft files restored from the draft
+   * @param baseline files the repository serves now
+   * @returns the conflict paths to re-surface, sorted
+   */
+  private reviewableConflicts(
+    persisted: readonly string[],
+    draft: readonly WorkspaceFileDto[],
+    baseline: readonly WorkspaceFileDto[],
+  ): string[] {
+    const baselineByPath = new Map(baseline.map(file => [file.path, file.content]));
+    const draftByPath = new Map(draft.map(file => [file.path, file.content]));
+    return [...new Set(persisted)]
+      .filter(path => draftByPath.has(path) && draftByPath.get(path) !== baselineByPath.get(path))
+      .sort();
+  }
+  closeFile(path: string): void {
+    const index = this.openPaths().indexOf(path);
+    if (index < 0) return;
+    this.openPaths.update(paths => paths.filter(item => item !== path));
+    if (this.selectedPath() === path) {
+      this.selectedPath.set(this.openPaths()[Math.min(index, this.openPaths().length - 1)] ?? null);
+    }
+    afterNextRender(
+      () => {
+        const root = this.explorer()?.nativeElement.closest('.editor-layout');
+        root
+          ?.querySelector<HTMLButtonElement>('app-authoring-open-files button[aria-pressed="true"]')
+          ?.focus();
+        if (!this.openPaths().length) this.explorer()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  beginCreation(mode: 'file' | 'folder' | 'template', directory = ''): void {
+    if (this.saving()) return;
+    this.contextPoint.set(null);
+    this.creationMode.set(mode);
+    this.renameTarget.set(null);
+    this.creationError.set('');
+    this.creationDirectory.set(directory);
+    this.newName.set(
+      mode === 'template' ? this.fileName(this.templatePaths()[this.templateKind()]) : '',
+    );
+    afterNextRender(
+      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  chooseTemplate(value: string): void {
+    if (!(value in this.templatePaths())) return;
+    const kind = value as AuthoringTemplate;
+    this.templateKind.set(kind);
+    this.newName.set(this.fileName(this.templatePaths()[kind]));
+    this.creationError.set('');
+  }
+  cancelCreation(): void {
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.explorer()?.nativeElement.focus();
+  }
+  beginRename(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.contextPoint.set(null);
+    this.creationMode.set(null);
+    this.renameTarget.set(target);
+    this.creationError.set('');
+    this.newName.set(this.fileName(target.path));
+    afterNextRender(
+      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  cancelEntryForm(): void {
+    if (this.renameTarget()) {
+      this.renameTarget.set(null);
+      this.creationError.set('');
+      this.explorer()?.nativeElement.focus();
+      return;
+    }
+    this.cancelCreation();
+  }
+  submitEntry(event: Event): void {
+    if (this.renameTarget()) this.renameEntry(event);
+    else this.createEntry(event);
+  }
+  renameEntry(event?: Event): void {
+    event?.preventDefault();
+    const target = this.renameTarget();
+    if (!target || this.saving()) return;
+    const name = this.newName().trim();
+    const parent = target.path.includes('/')
+      ? target.path.slice(0, target.path.lastIndexOf('/'))
+      : '';
+    const path = parent ? `${parent}/${name}` : name;
+    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
+      return;
+    }
+    const replaces = (candidate: string): boolean =>
+      candidate === target.path || (target.isFolder && candidate.startsWith(`${target.path}/`));
+    if (
+      path !== target.path &&
+      this.draftFiles().some(
+        file =>
+          !replaces(file.path) &&
+          (file.path.toLowerCase() === path.toLowerCase() ||
+            file.path.toLowerCase().startsWith(`${path.toLowerCase()}/`) ||
+            path.toLowerCase().startsWith(`${file.path.toLowerCase()}/`)),
+      )
+    ) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
+      return;
+    }
+    const renamed = this.draftFiles().map(file => ({
+      ...file,
+      path: replaces(file.path) ? `${path}${file.path.slice(target.path.length)}` : file.path,
+    }));
+    if (renamed.some(file => !validLanguageTestPath(file.path, this.language()))) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
+      return;
+    }
+    this.draftFiles.set(renamed);
+    this.openPaths.update(paths =>
+      paths.map(openPath =>
+        replaces(openPath) ? `${path}${openPath.slice(target.path.length)}` : openPath,
+      ),
+    );
+    const selected = this.selectedPath();
+    if (selected && replaces(selected))
+      this.selectedPath.set(`${path}${selected.slice(target.path.length)}`);
+    if (this.selectedFolder() && replaces(this.selectedFolder()))
+      this.selectedFolder.set(`${path}${this.selectedFolder().slice(target.path.length)}`);
+    this.renameTarget.set(null);
+    this.creationError.set('');
+    this.persistDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+  }
+  beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.deleteTarget.set(target);
+  }
+  cancelDeletion(): void {
+    this.deleteTarget.set(null);
+  }
+  confirmDeletion(): void {
+    const target = this.deleteTarget();
+    // The kit dialog closes itself before emitting `confirmed`; clear the target so a click that
+    // lands while saving does not leave a closed dialog that `[open]="true"` can never reopen.
+    if (!target || this.saving()) {
+      this.deleteTarget.set(null);
+      return;
+    }
+    const removes = (path: string): boolean =>
+      path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
+    const remainingFiles = this.draftFiles().filter(file => !removes(file.path));
+    this.draftFiles.set(remainingFiles);
+    this.openPaths.update(paths => paths.filter(path => !removes(path)));
+    if (this.selectedPath() && removes(this.selectedPath()!))
+      this.selectedPath.set(this.openPaths()[0] ?? null);
+    if (this.selectedFolder() && removes(this.selectedFolder())) this.selectedFolder.set('');
+    this.deleteTarget.set(null);
+    this.contextTarget.set(undefined);
+    this.persistDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
+  }
+  startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const resizer = event.currentTarget as HTMLElement;
+    const startX = event.clientX;
+    const startWidth = this.explorerWidth();
+    const move = (pointerEvent: PointerEvent): void =>
+      this.setExplorerWidth(startWidth + pointerEvent.clientX - startX, layout);
+    const finish = (): void => {
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('pointerup', finish);
+      resizer.removeEventListener('pointercancel', finish);
+    };
+    resizer.setPointerCapture(event.pointerId);
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('pointerup', finish);
+    resizer.addEventListener('pointercancel', finish);
+  }
+  resizeExplorerWithKeyboard(event: KeyboardEvent): void {
+    const step = 16;
+    const layout = this.editorLayout()?.nativeElement;
+    if (event.key === 'ArrowLeft') this.setExplorerWidth(this.explorerWidth() - step, layout);
+    else if (event.key === 'ArrowRight') this.setExplorerWidth(this.explorerWidth() + step, layout);
+    else if (event.key === 'Home') this.setExplorerWidth(224, layout);
+    else if (event.key === 'End') this.setExplorerWidth(this.explorerMaximumWidth(layout), layout);
+    else return;
+    event.preventDefault();
+  }
+  private setExplorerWidth(candidate: number, layout?: HTMLElement): void {
+    const maximum = this.explorerMaximumWidth(layout);
+    this.explorerWidth.set(Math.min(Math.max(candidate, 224), maximum));
+  }
+  explorerMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const minimum = 14 * rootFontSize;
+    const availableWidth = layout ? layout.clientWidth - 20 * rootFontSize : Infinity;
+    return Math.min(35 * rootFontSize, Math.max(minimum, availableWidth));
+  }
+  toggleExplorer(): void {
+    const collapsed = !this.explorerCollapsed();
+    this.explorerCollapsed.set(collapsed);
+    afterNextRender(
+      () =>
+        (collapsed
+          ? this.editorLayout()?.nativeElement.querySelector<HTMLButtonElement>(
+              'app-authoring-open-files button.explorer-toggle',
+            )
+          : this.explorer()?.nativeElement
+        )?.focus(),
+      { injector: this.injector },
+    );
+  }
+  createEntry(event?: Event): void {
+    event?.preventDefault();
+    const mode = this.creationMode();
+    if (!mode || this.saving()) return;
+    const name =
+      mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
+    const directory =
+      mode === 'template'
+        ? this.templateKind() === 'public-test'
+          ? this.language().publicTests
+          : this.templateKind() === 'private-test'
+            ? this.language().privateTests
+            : this.creationDirectory()
+        : this.creationDirectory();
+    const path = directory ? `${directory}/${name}` : name;
+    if (
+      (mode !== 'folder' && name.includes('/')) ||
+      !isValidAuthoringPath(name) ||
+      !isValidAuthoringPath(path)
+    ) {
+      this.creationError.set(
+        this.i18n.t(
+          mode === 'folder'
+            ? 'practicalAuthoringV2.invalidFolderPath'
+            : 'practicalAuthoringV2.invalidPath',
+        ),
+      );
+      return;
+    }
+    if (mode !== 'folder' && !validLanguageTestPath(path, this.language())) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
+      return;
+    }
+    const files = this.draftFiles();
+    if (
+      files.some(
+        file =>
+          file.path.toLowerCase() === path.toLowerCase() ||
+          file.path.toLowerCase().startsWith(`${path.toLowerCase()}/`) ||
+          path.toLowerCase().startsWith(`${file.path.toLowerCase()}/`),
+      )
+    ) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
+      return;
+    }
+    const content =
+      mode === 'template' ? buildAuthoringTemplate(this.templateKind(), path, this.language()) : '';
+    if (content === null) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidTemplatePath'));
+      return;
+    }
+    const file = { path: mode === 'folder' ? `${path}/.gitkeep` : path, content };
+    this.draftFiles.update(current => [...current, file]);
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.persistDraft();
+    this.saveMessage.set(
+      this.i18n.t(
+        mode === 'folder'
+          ? 'practicalAuthoringV2.folderCreated'
+          : 'practicalAuthoringV2.fileCreated',
+        { path },
+      ),
+    );
+    if (mode === 'folder') this.selectedFolder.set(path);
+    else this.selectFile(path);
+  }
+  onTreeSelection(path: string): void {
+    if (this.draftFiles().some(file => file.path === path)) this.selectFile(path);
+    else this.selectedFolder.set(path);
+  }
+  openTreeContextMenu(context: WorktreeContext): void {
+    this.contextOrigin = context.origin;
+    this.contextTarget.set(context.target);
+    this.selectedFolder.set(context.directory);
+    this.contextPoint.set({
+      x: Math.max(8, Math.min(context.x, window.innerWidth - 272)),
+      y: Math.max(8, Math.min(context.y, window.innerHeight - 200)),
+    });
+  }
+  openContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    this.openTreeContextMenu({
+      directory: '',
+      x: event.clientX,
+      y: event.clientY,
+      origin: event.target instanceof HTMLElement ? event.target : this.explorer()!.nativeElement,
+    });
+  }
+  onExplorerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+    event.preventDefault();
+    const target = event.target as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    target.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + 16,
+        clientY: rect.top + 16,
+      }),
+    );
+  }
+  onCreationMenuPick(id: string): void {
+    if (id === 'rename' && this.contextTarget() && !this.saving()) {
+      this.beginRename(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
+    if (id === 'delete' && this.contextTarget() && !this.saving()) {
+      this.beginDeletion(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
+    if (id === 'file' || id === 'folder' || id === 'template')
+      this.beginCreation(id, this.selectedFolder());
+  }
+  dismissContextMenu(): void {
+    this.contextPoint.set(null);
+    const origin = this.contextOrigin?.closest<HTMLElement>('button, a, input, select, [tabindex]');
+    if (origin?.isConnected) origin.focus();
+    else this.explorer()?.nativeElement.focus();
+  }
+  fileName(path: string): string {
+    return path.split('/').pop() ?? path;
+  }
+  languageForPath(path: string): string {
+    return monacoLanguageForPath(path);
+  }
+  private persistDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor !== id) return;
+    if (!this.isDirty()) {
+      this.clearDraft();
+      return;
+    }
+    writeAuthoringDraft(this.storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: id,
+      savedAt: new Date().toISOString(),
+      files: this.draftFiles(),
+      originalPaths: this.baseline().map(file => file.path),
+      originalFiles: this.baseline().map(file => ({ ...file })),
+      originalSource: this.seededSource(),
+      conflictPaths: this.conflictPaths(),
+    });
+  }
+  private clearDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor === id) clearAuthoringDraft(this.storage, id);
+  }
+}

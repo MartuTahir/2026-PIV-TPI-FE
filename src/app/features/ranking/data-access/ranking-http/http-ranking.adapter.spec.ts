@@ -8,13 +8,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { RankingLoadError } from '../ranking-data.port';
 import { StaffRankingView, StudentRankingView } from '../ranking.models';
-import { HttpRankingAdapter } from './http-ranking.adapter';
+import { HttpRankingAdapter, rankingFailureOf } from './http-ranking.adapter';
 
 const COURSE = 'cccccccc-0000-0000-0000-000000000001';
 const ME = '11111111-2222-3333-4444-555555555555';
 const URL = `${environment.apiUrl}/roadmap/courses/${COURSE}/ranking`;
+const ENROLLMENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/enrollments?page=0&size=100`;
+const STUDENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/participants?role=STUDENT&page=0&size=100`;
 
 /** A row exactly as tpi-roadmap serialises it: snake_case, nulls of the row omitted. */
 function wireRow(position: number, identity: Record<string, string>): Record<string, unknown> {
@@ -76,8 +81,61 @@ describe('HttpRankingAdapter', () => {
     const request = http.expectOne(URL);
     expect(request.request.method).toBe('GET');
     request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
-    expect(await pending).toEqual({ role: 'TEACHER', rows: [], cutoffs: null, totalEnrolled: 0 });
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      rows: [],
+      cutoffs: null,
+      totalEnrolled: 0,
+      availableGroups: [],
+    });
+  });
+
+  it('reads the current lives of a student from their progress', async () => {
+    const pending = firstValueFrom(adapter.getCurrentLives(COURSE, ME));
+
+    const request = http.expectOne(
+      `${environment.apiUrl}/roadmap/courses/${COURSE}/students/${ME}/progress`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ student_id: ME, current_lives: 2, xp_total: 120, nodes: [] }));
+
+    expect(await pending).toBe(2);
+  });
+
+  it('reads the course lives maximum from the own Accounting account, quietly', async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+
+    const request = http.expectOne(
+      `${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ maxLives: 5, currentLives: 3 });
+
+    expect(await pending).toBe(5);
+  });
+
+  it("reads another student's lives maximum from their account, for staff", async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, 'other-student', false));
+
+    http
+      .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/other-student`)
+      .flush({ maxLives: 4 });
+
+    expect(await pending).toBe(4);
+  });
+
+  it('gives no lives maximum when Accounting fails, so the detail shows the lives alone', async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+
+    http
+      .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(await pending).toBeNull();
   });
 
   it('maps the snake_case student view of the wire, with the own row identified', async () => {
@@ -117,6 +175,54 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('names the staff rows from Courses, the file number from the enrolment and the photo from Users', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    const students = http.expectOne(STUDENTS_URL);
+    expect(students.request.method).toBe('GET');
+    students.flush({
+      content: [
+        {
+          user_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+          first_name: 'Lucía',
+          last_name: 'Pérez',
+        },
+      ],
+    });
+    // The file number comes from the enrolment, by the same student id the ranking sends.
+    http.expectOne(ENROLLMENTS_URL).flush({
+      content: [{ student_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', student_number: '51234' }],
+      total_pages: 1,
+    });
+    // The Users profile brings the photo.
+    const profile = http.expectOne(req =>
+      req.url.endsWith('/users/profile/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'),
+    );
+    profile.flush({
+      id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      first_names: 'Lucía',
+      last_names: 'Pérez',
+      legajo: null,
+      avatar_url: 'https://cdn.example/lucia.png',
+    });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({
+      name: 'Lucía',
+      lastName: 'Pérez',
+      fileNumber: '51234',
+      photoUrl: 'https://cdn.example/lucia.png',
+    });
+  });
+
   it('maps the staff view with its cutoff positions', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
@@ -128,6 +234,12 @@ describe('HttpRankingAdapter', () => {
         total_enrolled: 10,
       }),
     );
+    // Courses down: the table still shows, with the short id in place of the name.
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 403, statusText: 'Forbidden' });
+    http
+      .expectOne(req => req.url.includes('/users/profile/'))
+      .flush(null, { status: 404, statusText: 'Not Found' });
     const view = (await pending) as StaffRankingView;
 
     expect(view.role).toBe('TEACHER');
@@ -135,11 +247,146 @@ describe('HttpRankingAdapter', () => {
     expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: 'aaaaaaaa', position: 1 });
   });
 
-  it('lets the HTTP error through, so the screen shows its error state', async () => {
+  it.each([
+    [403, 'forbidden'],
+    [404, 'notFound'],
+    [502, 'unavailable'],
+    [503, 'unavailable'],
+    [504, 'unavailable'],
+    [500, 'unknown'],
+    [429, 'unknown'],
+  ] as const)('turns an HTTP %i into a %s ranking failure (T-45.7)', async (status, kind) => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
-    http.expectOne(URL).flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    http.expectOne(URL).flush({ title: 'Error' }, { status, statusText: 'Error' });
 
-    await expect(pending).rejects.toMatchObject({ status: 403 });
+    await expect(pending).rejects.toBeInstanceOf(RankingLoadError);
+    await expect(pending).rejects.toMatchObject({ kind });
+  });
+
+  it('turns a request that got no answer into a network failure', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).error(new ProgressEvent('error'));
+
+    await expect(pending).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('turns an answer it cannot map into an unknown failure', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(envelope(null));
+
+    await expect(pending).rejects.toMatchObject({ kind: 'unknown' });
+  });
+
+  it('reads the status of a problem+json the auth interceptor turned into an ApiError', () => {
+    const problem = {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Not the owner',
+      instance: '/api/roadmap/courses/c-1/ranking',
+      requestId: 'r-1',
+    };
+
+    expect(rankingFailureOf(new ApiError(problem, null))).toBe('forbidden');
+  });
+
+  it('skips the global error toast on every call whose error it explains or absorbs (T-45.7)', () => {
+    adapter.getRanking(COURSE).subscribe({ error: () => undefined });
+    adapter.getCurrentLives(COURSE, ME).subscribe({ error: () => undefined });
+
+    const ranking = http.expectOne(URL);
+    ranking.flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: ME })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    const requests = [
+      ranking,
+      http.expectOne(STUDENTS_URL),
+      http.expectOne(ENROLLMENTS_URL),
+      http.expectOne(req => req.url.includes('/users/profile/')),
+      http.expectOne(req => req.url.endsWith('/progress')),
+    ];
+
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    }
+    for (const request of requests.slice(1)) {
+      request.flush(null, { status: 503, statusText: 'Unavailable' });
+    }
+  });
+
+  it('maps data_status and generated_at of the wire', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STUDENT',
+        me: null,
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 0,
+        data_status: 'DEGRADED',
+        generated_at: '2026-10-16T12:00:00Z',
+      }),
+    );
+
+    expect(await pending).toMatchObject({
+      dataStatus: 'DEGRADED',
+      generatedAt: '2026-10-16T12:00:00Z',
+    });
+  });
+
+  it('asks tpi-roadmap for the ranking with group_id when specified', async () => {
+    const groupId = 'ffffffff-0000-0000-0000-000000000002';
+    const pending = firstValueFrom(adapter.getRanking(COURSE, groupId));
+
+    const request = http.expectOne(`${URL}?group_id=${groupId}`);
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    expect(await pending).toMatchObject({ role: 'TEACHER' });
+  });
+
+  it('leaves the ranking URL unchanged when no group is specified', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    const request = http.expectOne(URL);
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    expect(await pending).toMatchObject({ role: 'TEACHER' });
+  });
+
+  it('propagates available_groups from the wire into the view model', async () => {
+    const groups = [{ id: 'g-1', name: 'Comisión 1K01' }];
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [],
+        cutoffs: null,
+        total_enrolled: 0,
+        available_groups: groups,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    const view = await pending;
+    expect(view.availableGroups).toEqual(groups);
   });
 });

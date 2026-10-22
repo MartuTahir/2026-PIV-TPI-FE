@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericIconButton, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericSkeleton } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HistoryVersionView } from '../../data-access/parameter-history.model';
 import { ParameterHistoryListComponent } from '../parameter-history-list/parameter-history-list.component';
 
 /**
- * Side panel with the change history of a parameter, next to the catalog table. Shows the
- * same panel frame as the edit form: fixed header, body that scrolls on its own.
+ * Drawer with the change history of a parameter, over the catalog table. The drawer brings the
+ * header, the close button, Esc and the backdrop; its body scrolls on its own.
  * Presentational: the catalog page loads the versions and passes them in.
  */
 @Component({
@@ -16,108 +19,50 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
   imports: [
     GenericButton,
     GenericCallout,
-    GenericIconButton,
-    GenericSpinner,
+    GenericDrawer,
+    GenericSkeleton,
+    OverlayFocusDirective,
     ParameterHistoryListComponent,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(document:keydown.escape)': 'closed.emit()',
-  },
   template: `
-    <div class="history-panel" role="region" [attr.aria-label]="'Historial de ' + parameterKey()">
-      <header class="panel-header">
-        <div class="title-group">
-          <h3 class="panel-title">Historial</h3>
-          <span class="panel-subtitle">{{ parameterKey() }} · {{ summary() }}</span>
+    <!-- The page renders this component only while a history is open, so the drawer stays open. -->
+    <generic-drawer
+      [open]="true"
+      side="right"
+      size="md"
+      [title]="'admin.backoffice.parameters.history.title' | t: { key: parameterKey() }"
+      [subtitle]="summary()"
+      [closeLabel]="'admin.backoffice.parameters.history.close' | t"
+      (closed)="closed.emit()"
+    >
+      @if (loading()) {
+        <div class="loading-state" role="status" aria-busy="true">
+          <span class="tpi-sr-only">{{ 'admin.backoffice.parameters.history.loading' | t }}</span>
+          <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          aria-label="Cerrar historial"
-          (click)="closed.emit()"
+      } @else if (error()) {
+        <generic-callout
+          tone="danger"
+          [title]="'admin.backoffice.parameters.history.errorTitle' | t"
         >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
-      <div class="panel-body">
-        @if (loading()) {
-          <div class="loading-state">
-            <generic-spinner size="lg" label="Cargando historial de versiones..." />
-          </div>
-        } @else if (error()) {
-          <generic-callout tone="danger" title="Error">
-            <p>{{ error() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry.emit()">
-              Reintentar
-            </generic-button>
-          </generic-callout>
-        } @else if (versions().length === 0) {
-          <generic-callout tone="info" title="Sin historial">
-            <p>No se registran cambios históricos adicionales para {{ parameterKey() }}.</p>
-          </generic-callout>
-        } @else {
-          <app-parameter-history-list [versions]="versions()" [parameterKey]="parameterKey()" />
-        }
-      </div>
-    </div>
+          <p>{{ error() }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'admin.backoffice.parameters.history.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (versions().length === 0) {
+        <generic-callout tone="info" [title]="'admin.backoffice.parameters.history.emptyTitle' | t">
+          <p>{{ 'admin.backoffice.parameters.history.emptyBody' | t: { key: parameterKey() } }}</p>
+        </generic-callout>
+      } @else {
+        <app-parameter-history-list [versions]="versions()" [parameterKey]="parameterKey()" />
+      }
+    </generic-drawer>
   `,
   styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-
-    .history-panel {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-      /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface, #14171f);
-      border: var(--border-width, 1px) solid var(--border-subtle, #282f3d);
-      border-radius: var(--radius-card, 8px);
-    }
-
-    .panel-header {
-      display: flex;
-      flex: none;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
-    }
-
-    .panel-title {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 700;
-      line-height: 1.25;
-      color: var(--tpi-text, #e4e2dc);
-    }
-
-    .panel-subtitle {
-      display: inline-block;
-      margin-top: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #8f918e);
-    }
-
-    .panel-body {
-      flex: 1;
-      min-height: 0;
-      padding: 0.9rem 1.25rem 1.25rem;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    .panel-body p {
+    p {
       margin: 0;
     }
 
@@ -138,13 +83,23 @@ export class ParameterHistoryPanelComponent {
   /** Message of the last failed load, if any. */
   readonly error = input<string | null>(null);
 
-  /** Emits when the admin closes the panel. */
+  /** Emits when the admin closes the drawer (close button, Esc or backdrop). */
   readonly closed = output<void>();
   /** Emits when the admin asks to load the history again. */
   readonly retry = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * Number of versions, in the active language; it follows a language change. Empty while the
+   * history loads or failed, when the count is not known yet.
+   */
   protected readonly summary = computed(() => {
+    this.i18n.lang();
+    if (this.loading() || this.error()) return '';
     const count = this.versions().length;
-    return `${count} ${count === 1 ? 'versión' : 'versiones'}`;
+    return count === 1
+      ? this.i18n.t('admin.backoffice.parameters.history.versionsOne')
+      : this.i18n.t('admin.backoffice.parameters.history.versionsOther', { count });
   });
 }

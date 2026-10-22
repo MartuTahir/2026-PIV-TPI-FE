@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericCalloutTone, GenericCard } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GRADE_SCALE,
@@ -12,7 +12,9 @@ import {
   AttemptResult,
   AttemptResultItem,
   AttemptResultStatus,
+  StudentContent,
   StudentQuestion,
+  engineClosesAtTimeUp,
 } from '../../data-access/student-attempt.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { StatementViewComponent } from '../statement-view/statement-view.component';
@@ -40,11 +42,13 @@ const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
 };
 
 /** Tone of the notice of each state without a grade (CA3). `OPEN` and `GRADED` show none. */
-const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericCalloutTone>>> = {
-  DEADLINE_PASSED: 'gold',
-  UNDER_REVIEW: 'cyan',
-  NO_ANSWERS: 'neutral',
-  CORRECTION_EXPIRED: 'gold',
+const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTone>>> = {
+  DEADLINE_PASSED: 'warning',
+  UNDER_REVIEW: 'info',
+  NO_ANSWERS: 'info',
+  CORRECTION_EXPIRED: 'warning',
+  CLOSED_BY_ENGINE: 'warning',
+  LATE_REJECTED: 'danger',
 };
 
 /**
@@ -250,16 +254,25 @@ export class AttemptResultComponent {
    */
   readonly detail = input(true);
 
+  /**
+   * HU102: what the engine does when the time is up. With SUBMIT or CLOSE a passed deadline does
+   * not wait for the student: the notice says the engine hands in or closes the attempt.
+   */
+  readonly onTimeLimit = input<StudentContent['onTimeLimit']>(null);
+
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => {
     this.i18n.lang();
     const status = this.result().status;
     const tone = NOTICE_TONES[status];
+    const action = this.onTimeLimit();
+    const key =
+      status === 'DEADLINE_PASSED' && engineClosesAtTimeUp(action) ? `${status}_${action}` : status;
     return tone
       ? {
           tone,
-          title: this.i18n.t(`attemptResult.notice.${status}.title`),
-          message: this.i18n.t(`attemptResult.notice.${status}.message`),
+          title: this.i18n.t(`attemptResult.notice.${key}.title`),
+          message: this.i18n.t(`attemptResult.notice.${key}.message`),
         }
       : null;
   });

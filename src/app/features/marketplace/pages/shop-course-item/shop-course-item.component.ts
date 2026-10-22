@@ -27,12 +27,7 @@ import { ShopCourseCardComponent } from '../../ui/shop-course-card';
       [reach]="reach()"
     />
   `,
-  styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-  `,
+  styleUrl: './shop-course-item.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShopCourseItemComponent {

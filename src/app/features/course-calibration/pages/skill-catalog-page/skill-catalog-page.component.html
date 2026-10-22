@@ -1,0 +1,97 @@
+<section class="page" aria-labelledby="skill-catalog-title">
+  <header class="header">
+    <h2 id="skill-catalog-title">{{ 'courses.calibration.skillCatalog.title' | t }}</h2>
+    <p class="intro">{{ 'courses.calibration.skillCatalog.intro' | t }}</p>
+  </header>
+
+  <generic-search-field
+    [label]="'courses.calibration.skillCatalog.tagLabel' | t"
+    [placeholder]="'courses.calibration.skillCatalog.tagPlaceholder' | t"
+    [clearLabel]="'courses.calibration.skillCatalog.clear' | t"
+    [value]="tag()"
+    (valueChange)="typed($event)"
+  />
+
+  <div class="list" [attr.aria-busy]="catalog.isLoading()">
+    @if (catalog.isLoading() && !catalog.value()) {
+      <generic-skeleton variant="text" [lines]="4" />
+    } @else if (catalog.error() && !catalog.value()) {
+      <generic-empty-state
+        role="status"
+        [title]="'courses.calibration.errors.loadTitle' | t"
+        [description]="'courses.calibration.skillCatalog.loadError' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="catalog.reload()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (skills().length === 0) {
+      <generic-empty-state
+        [title]="
+          (tag()
+            ? 'courses.calibration.skillCatalog.noMatch'
+            : 'courses.calibration.skillCatalog.empty'
+          ) | t
+        "
+        [description]="'courses.calibration.skillCatalog.emptyBody' | t"
+      />
+    } @else {
+      <ul class="skills">
+        @for (skill of skills(); track skill.skill_key) {
+          <li class="skill">
+            <div class="skill-head">
+              <h3>{{ skill.name }}</h3>
+              @if (skill.visibility) {
+                <generic-badge size="sm" tone="neutral" appearance="outline">
+                  {{ 'courses.calibration.skillCatalog.visibility.' + skill.visibility | t }}
+                </generic-badge>
+              }
+              @if (skill.version) {
+                <span class="meta">
+                  {{ 'courses.calibration.skillCatalog.version' | t: { version: skill.version } }}
+                </span>
+              }
+            </div>
+            <p>{{ skill.description }}</p>
+            @if (skill.tags?.length) {
+              <ul class="tags" [attr.aria-label]="'courses.calibration.skillCatalog.tags' | t">
+                @for (item of skill.tags; track item) {
+                  <li>
+                    <generic-button variant="link" size="sm" (click)="search(item)">
+                      {{ item }}
+                    </generic-button>
+                  </li>
+                }
+              </ul>
+            }
+            <generic-disclosure
+              [title]="'courses.calibration.skillCatalog.instruction' | t"
+              (openChange)="toggleInstruction(skill.skill_key, $event)"
+            >
+              @switch (instruction(skill.skill_key)?.status) {
+                @case ('loading') {
+                  <generic-skeleton variant="text" [lines]="2" />
+                }
+                @case ('error') {
+                  <generic-callout tone="warning">
+                    <p>{{ 'courses.calibration.skillCatalog.instructionError' | t }}</p>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryInstruction(skill.skill_key)"
+                    >
+                      {{ 'courses.calibration.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('ready') {
+                  <p class="instruction">{{ instructionText(instruction(skill.skill_key)) }}</p>
+                }
+              }
+            </generic-disclosure>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>

@@ -1,3 +1,5 @@
+import type { ArcadeTone } from '@2026-p4-fe/ui';
+
 /**
  * Indicators monitored by configurable alerts in reporting (HU14).
  * Matches ar.edu.utn.frc.tup.p4.reporting.entities.AlertIndicator on the backend.
@@ -26,6 +28,7 @@ export interface AlertThreshold {
   minValue: number | null;
   maxValue: number | null;
   enabled: boolean;
+  durationMinutes?: number | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -39,6 +42,7 @@ export interface AlertThresholdRequest {
   minValue?: number | null;
   maxValue?: number | null;
   enabled?: boolean;
+  durationMinutes?: number | null;
 }
 
 /**
@@ -54,6 +58,29 @@ export interface Alert {
   triggeredAt: string;
   resolvedAt: string | null;
   details: string | null;
+  durationMinutes?: number | null;
+  notifiedAt?: string | null;
+  notifiedBy?: string | null;
+  dispatchedNoticesCount?: number | null;
+}
+
+/**
+ * Request payload sent to notify affected students of an active alert (HU23 / S3-28 / S3-30).
+ */
+export interface AlertNotificationRequest {
+  studentIds?: string[];
+  reason?: string;
+}
+
+/**
+ * Affected student representation displayed in the accessible notification modal.
+ * Always displays the student's full name, never their raw technical UUID (HU23 / CA2).
+ */
+export interface AffectedStudentItem {
+  id: string;
+  name: string;
+  riskTone?: ArcadeTone;
+  riskLabel?: string;
 }
 
 /** Backend endpoints for alert thresholds and active alerts. */
@@ -100,3 +127,41 @@ export const OPERATIONAL_ALERT_INDICATORS: AlertIndicator[] = [
   'INACTIVITY_DAYS',
   'HIGH_RISK_STUDENTS_RATE',
 ];
+
+/** Who receives a manual alert: every enrolled student, or the chosen ones (#11865). */
+export type ManualAlertRecipients = 'ALL_COURSE' | 'SELECTED';
+
+/** Body of `POST /reports/alerts/manual`; the interceptor sends it in snake_case. */
+export interface ManualAlertRequest {
+  courseId: string;
+  title: string;
+  message: string;
+  recipients: ManualAlertRecipients;
+  studentIds?: string[];
+}
+
+/** A manual alert as the Backoffice returns it. */
+export interface ManualAlert {
+  id: string;
+  courseId: string;
+  title: string;
+  message: string;
+  recipients: ManualAlertRecipients;
+  noticesCount: number;
+  createdBy: string;
+  createdAt: string;
+  replayed: boolean;
+}
+
+/** A student of the course, shown by name and never by id. */
+export interface CourseStudent {
+  id: string;
+  name: string;
+}
+
+/** Limits of a manual alert, the same as the backend (V46). */
+export const MANUAL_ALERT_TITLE_MAX_LENGTH = 120;
+export const MANUAL_ALERT_MESSAGE_MAX_LENGTH = 450;
+
+/** Backend endpoint of the manual alerts. */
+export const MANUAL_ALERTS_ENDPOINT = '/backoffice/reports/alerts/manual';

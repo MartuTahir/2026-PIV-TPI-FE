@@ -8,18 +8,20 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericPagination,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
-import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -28,9 +30,9 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
-import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
@@ -60,12 +62,14 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
-    EconomyBreadcrumbComponent,
-    EconomyNavComponent,
-    CohortManageCardSkeletonComponent,
+    AnnouncePaginationDirective,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericPagination,
     GenericSegmented,
+    GenericSkeleton,
+    RouterLink,
     GenericViewToggle,
     ShopCourseItemComponent,
     TPipe,
@@ -73,10 +77,6 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   ],
   template: `
     <section class="catalog-manage-page">
-      @if (pickerMode() === 'enter') {
-        <app-economy-breadcrumb [section]="{ label: marketLabel(), href: '/marketplace' }" />
-      }
-
       <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
@@ -85,6 +85,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
         <div class="head-tools">
           @if (pickerMode() === 'manage') {
             <generic-segmented
+              size="sm"
               [label]="'marketplace.misc.list.scopeLabel' | t"
               [options]="scopeOptions()"
               [(value)]="scope"
@@ -102,12 +103,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
         </div>
       </header>
 
-      <!-- Section nav and cards sit 18px apart, as in the mock; the page grid gap is wider. -->
       <div class="page-body">
-        @if (pickerMode() === 'enter') {
-          <app-economy-nav current="market" />
-        }
-
         @if (pickerMode() === 'enter') {
           <!--
             The section is not live in this mode: each card fills its reach on its own and
@@ -127,11 +123,12 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               aria-busy="true"
             >
               @for (placeholder of skeletons; track placeholder) {
-                <app-cohort-manage-card-skeleton />
+                <generic-skeleton variant="card" aria-hidden="true" />
               }
             </div>
           } @else if (error()) {
             <generic-empty-state
+              role="status"
               [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
               [description]="'marketplace.misc.list.loadFailedDescription' | t"
             >
@@ -145,9 +142,9 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [title]="'marketplace.misc.list.noCoursesTitle' | t"
                 [description]="'marketplace.misc.list.noCoursesDescription' | t"
               >
-                <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+                <a genericButton action variant="primary" size="sm" routerLink="/roadmap/student">
                   {{ 'marketplace.misc.list.toMyClasses' | t }}
-                </generic-button>
+                </a>
               </generic-empty-state>
             } @else if (onlyActive()) {
               <generic-empty-state
@@ -164,9 +161,9 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [title]="'marketplace.misc.list.noCohortsTitle' | t"
                 [description]="'marketplace.misc.list.noCohortsDescription' | t"
               >
-                <generic-button action variant="gold" size="sm" routerLink="/courses">
+                <a genericButton action variant="primary" size="sm" routerLink="/courses">
                   {{ 'marketplace.misc.list.toMyCourses' | t }}
-                </generic-button>
+                </a>
               </generic-empty-state>
             }
           } @else {
@@ -195,168 +192,37 @@ const SCOPE_VALUES = ['active', 'all'] as const;
             </div>
 
             @if (totalPages() > 1) {
-              <nav
-                class="pagination-bar"
-                [attr.aria-label]="'marketplace.misc.list.paginationAria' | t: { noun: noun() }"
-              >
-                <span class="pagination-info">
-                  {{
-                    'marketplace.misc.list.pageInfo'
-                      | t
-                        : {
-                            page: page() + 1,
-                            pages: totalPages(),
-                            total: totalElements(),
-                            noun: noun(),
-                          }
-                  }}
-                </span>
-                <div class="pagination-buttons">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() === 0"
-                    [attr.aria-label]="'marketplace.misc.list.previousAria' | t"
-                    (click)="prevPage()"
-                  >
-                    {{ 'marketplace.misc.list.previous' | t }}
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() >= totalPages() - 1"
-                    [attr.aria-label]="'marketplace.misc.list.nextAria' | t"
-                    (click)="nextPage()"
-                  >
-                    {{ 'marketplace.misc.list.next' | t }}
-                  </generic-button>
-                </div>
-              </nav>
+              <generic-pagination
+                appAnnouncePagination
+                class="pagination"
+                [noun]="noun()"
+                [summaryText]="
+                  'marketplace.misc.list.pageInfo'
+                    | t
+                      : {
+                          page: page() + 1,
+                          pages: totalPages(),
+                          total: totalElements(),
+                          noun: noun(),
+                        }
+                "
+                [navLabel]="'marketplace.misc.list.paginationNav' | t"
+                [pageLabel]="'marketplace.misc.list.pageLabel' | t"
+                [total]="totalElements()"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="noPageSizeChoices"
+                [page]="page()"
+                [previousLabel]="'marketplace.misc.list.previousAria' | t"
+                [nextLabel]="'marketplace.misc.list.nextAria' | t"
+                (pageChange)="page.set($event)"
+              />
             }
           }
         </div>
       </div>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-      background-color: var(--bg-app);
-      min-height: 100vh;
-      color: var(--text-primary);
-    }
-
-    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
-       drop this and the host padding once that shell lands in core. */
-    :host-context(main.content) {
-      padding: 0;
-    }
-
-    .catalog-manage-page {
-      display: grid;
-      gap: 1.75rem;
-    }
-
-    .page-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 0.75rem 1.5rem;
-    }
-
-    h1 {
-      margin: 0;
-      color: var(--text-primary);
-      font-family: var(--font-retro);
-      /* Mock page heading: the kit's h1 tokens. */
-      font-size: var(--fs-h1-px);
-      line-height: 1.55;
-      letter-spacing: 0.02em;
-    }
-
-    :host-context([data-appearance='sober']) h1 {
-      font-size: var(--fs-h1);
-      line-height: 1.15;
-    }
-
-    .page-subtitle {
-      margin: 0;
-      color: var(--text-muted);
-    }
-
-    .head-text {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .head-tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .vit-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-      /* Every row as tall as the tallest card, so cards with less content keep the same size. */
-      grid-auto-rows: 1fr;
-      gap: 1rem;
-    }
-
-    .vit-list[data-view='list'] {
-      grid-template-columns: 1fr;
-      grid-auto-rows: auto;
-      gap: 0.5rem;
-    }
-
-    .cohorts-section {
-      min-height: 16rem;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .page-body {
-      display: grid;
-      gap: 1.125rem;
-    }
-
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 1.5rem;
-      margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle);
-      font-size: 0.875rem;
-      color: var(--text-muted);
-    }
-
-    .pagination-buttons {
-      display: flex;
-      gap: 0.5rem;
-    }
-
-    @media (max-width: 40rem) {
-      .pagination-bar {
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-    }
-  `,
+  styleUrl: './catalog-manage-list-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManageListPageComponent {
@@ -383,11 +249,6 @@ export class CatalogManageListPageComponent {
   readonly subtitleText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.subtitle() ?? DEFAULT_SUBTITLE);
-  });
-
-  protected readonly marketLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.list.market');
   });
 
   /**
@@ -420,6 +281,11 @@ export class CatalogManageListPageComponent {
 
   readonly view = signal<ViewMode>('cards');
 
+  readonly pageSize = PAGE_SIZE;
+
+  /** The page size is fixed by the backend query, so the pager offers no choice. */
+  readonly noPageSizeChoices: number[] = [];
+
   readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
     if (this.pickerMode() === 'enter') {
       return 'ACTIVE';
@@ -432,7 +298,7 @@ export class CatalogManageListPageComponent {
     () => this.pickerMode() === 'manage' && this.cohortStatus() === 'ACTIVE',
   );
 
-  /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
+  /** How the listed items are named (students and professors get separate keys; es uses `cursos` for both). */
   readonly noun = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
@@ -518,18 +384,6 @@ export class CatalogManageListPageComponent {
       return undefined;
     }
     return this.summariesByCourse().get(cohortId) ?? null;
-  }
-
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) {
-      this.page.update(p => p + 1);
-    }
-  }
-
-  prevPage(): void {
-    if (this.page() > 0) {
-      this.page.update(p => p - 1);
-    }
   }
 
   reload(): void {

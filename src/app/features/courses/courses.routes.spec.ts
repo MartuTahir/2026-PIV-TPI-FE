@@ -1,18 +1,32 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { meWithRole } from '../../testing/me-with-role.testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
+import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
+import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
+import { AttendanceManualPageComponent } from './pages/attendance/attendance-manual-page/attendance-manual-page.component';
+import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
+import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
+import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
+import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
+import { CohortParametersPageComponent } from './pages/cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
-import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
+import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
 
 const es = spanishI18n();
 
@@ -26,7 +40,7 @@ function routeAt(path: string): Route {
 
 describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard]);
+    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',
@@ -35,6 +49,7 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
+      'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
       expect(child?.canActivate).toEqual([cohortProfessorGuard]);
@@ -53,6 +68,7 @@ describe('COURSES_ROUTES', () => {
       'groups',
       'invitations',
       'settings',
+      'parameters',
     ]) {
       expect(childPaths).toContain(section);
     }
@@ -123,17 +139,82 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the submodule page for the generic cohort sections', async () => {
+  it('lazy loads the attendance shell with its six screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const byPath = new Map(children.map(child => [child.path, child]));
-
-    for (const section of ['attendance', 'grades']) {
-      const loadComponent = byPath.get(section)?.loadComponent;
-      if (!loadComponent) {
-        throw new Error(`${section} is not lazy loaded`);
-      }
-      expect((await loadComponent()) as Type<unknown>).toBe(CohortSubmodulePageComponent);
+    const attendance = children.find(child => child.path === 'attendance');
+    if (!attendance?.loadComponent) {
+      throw new Error('attendance is not lazy loaded');
     }
+
+    expect((await attendance.loadComponent()) as Type<unknown>).toBe(AttendanceLayoutPageComponent);
+    const screens = new Map((attendance.children ?? []).map(child => [child.path, child]));
+    expect([...screens.keys()]).toEqual([
+      '',
+      'manual',
+      'qr/:classId',
+      'history',
+      'settings',
+      'ranking',
+    ]);
+    expect(screens.get('')?.pathMatch).toBe('full');
+    expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceStartPageComponent,
+    );
+    expect((await screens.get('manual')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceManualPageComponent,
+    );
+    expect((await screens.get('qr/:classId')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceQrPageComponent,
+    );
+    expect((await screens.get('history')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceHistoryPageComponent,
+    );
+    expect((await screens.get('settings')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceSettingsPageComponent,
+    );
+    expect((await screens.get('ranking')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceRankingPageComponent,
+    );
+  });
+
+  it('lazy loads the gradebook for the grades section', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const grades = children.find(child => child.path === 'grades');
+    if (!grades?.loadComponent) {
+      throw new Error('grades is not lazy loaded');
+    }
+    expect((await grades.loadComponent()) as Type<unknown>).toBe(CohortGradesPageComponent);
+  });
+
+  it('mounts the professor correction queue under the grades section, inside the course', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    if (!corrections?.loadComponent) {
+      throw new Error('grades/corrections is not lazy loaded');
+    }
+    expect(corrections.canActivate).toEqual([cohortProfessorGuard]);
+    expect(corrections.canMatch?.length).toBe(1);
+    expect((await corrections.loadComponent()) as Type<unknown>).toBe(
+      ManualCorrectionPageComponent,
+    );
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(corrections.data?.['showTheoryNav']).toBe(false);
+  });
+
+  it('keeps the correction queue off a GESTOR token', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    const guard = corrections?.canMatch?.[0] as CanMatchFn | undefined;
+    if (!guard) throw new Error('grades/corrections has no capability guard');
+
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    const result = TestBed.runInInjectionContext(() => guard({}, [], snapshot));
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/dashboard');
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {
@@ -162,14 +243,82 @@ describe('COURSES_ROUTES', () => {
     );
   });
 
-  it('lazy loads the settings page for the settings section', async () => {
+  it('lazy loads the settings page at the root of the settings subtree', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const settings = children.find(child => child.path === 'settings');
-    if (!settings?.loadComponent) {
-      throw new Error('settings is not lazy loaded');
+    const index = settings?.children?.find(child => child.path === '');
+    if (!index?.loadComponent) {
+      throw new Error('the settings index is not lazy loaded');
     }
 
-    expect((await settings.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
+    expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
+  });
+
+  it('lazy loads the parameters page as a sibling of the settings, with nothing to confirm on leave', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const parameters = children.find(child => child.path === 'parameters');
+    if (!parameters?.loadComponent) {
+      throw new Error('the parameters page is not lazy loaded');
+    }
+
+    expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
+    expect(parameters.canDeactivate).toBeUndefined();
+    expect(parameters.children).toBeUndefined();
+  });
+
+  it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const index = settings?.children?.find(child => child.path === '');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+
+    expect(index?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(settings?.canDeactivate).toBeUndefined();
+    expect(calibration?.canDeactivate).toBeUndefined();
+  });
+
+  it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+
+    expect(settings?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(
+      (calibration?.children ?? []).map(child => child.path).filter(path => path !== ''),
+    ).toEqual([
+      'history',
+      'assignments',
+      'skills',
+      'presets',
+      'rubric-packs',
+      'challenges/:challengeId/rubric-overlay',
+      'shadow-runs',
+      'new',
+      'runs/:runId',
+      'rubrics/:versionId',
+      'golden-sets/:versionId',
+    ]);
+  });
+
+  // Screens whose last crumb is a name only the page has loaded (a section of the course): the page
+  // adds it with `bindPageCrumbs`.
+  const CRUMB_ADDED_BY_THE_PAGE = ['general/sections/:sectionId/settings', 'sections/:sectionId'];
+
+  /** Screens of the course, with whether the route or one above it gives them a breadcrumb title. */
+  function screens(routes: readonly Route[], inherited = false, prefix = ''): [string, boolean][] {
+    return routes.flatMap(route => {
+      const path = [prefix, route.path].filter(Boolean).join('/');
+      const titled = inherited || route.title !== undefined;
+      const own: [string, boolean][] =
+        route.loadComponent || route.component ? [[path, titled]] : [];
+      return [...own, ...screens(route.children ?? [], titled, path)];
+    });
+  }
+
+  it('gives every screen of the course a breadcrumb title, its own or inherited', () => {
+    const untitled = screens(routeAt(':cohortId').children ?? [])
+      .filter(([path, titled]) => !titled && !CRUMB_ADDED_BY_THE_PAGE.includes(path))
+      .map(([path]) => path);
+
+    expect(untitled).toEqual([]);
   });
 
   it('lazy loads the access denied page', async () => {

@@ -1,0 +1,426 @@
+import '@angular/compiler';
+import { Injector, signal } from '@angular/core';
+
+import { signalStore } from '@ngrx/signals';
+
+import { HttpGenericService } from '../../../../../../core/http';
+
+import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
+import { AutoGradingStore } from '../auto-grading.store';
+import { DryRunService } from '../dry-run/dry-run.service';
+
+import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
+import { TestCardDraft } from './test-card.model';
+
+const PROFILE: GradingProfile = {
+  id: 'java21-junit',
+  displayName: 'Java 21 + JUnit 5',
+  desktopToolchainImage: null,
+  cardTypes: [
+    { id: 'methods', label: 'Métodos específicos', selectors: [] },
+    { id: 'class', label: 'Clase completa', selectors: [] },
+  ],
+  limits: {
+    defaultTimeoutSec: 60,
+    maxTimeoutSec: 60,
+    timeoutOptionsSec: [60],
+    defaultMemoryMb: 512,
+    maxMemoryMb: 512,
+    memoryOptionsMb: [512],
+  },
+};
+
+const selectedProfile = signal<GradingProfile | null>(PROFILE);
+
+const LOADED_DRAFT: TestCardDraft = {
+  typeId: 'methods',
+  name: 'Casos base',
+  id: 'base-tests',
+  idEdited: true,
+  points: 30,
+  scoring: 'proportional',
+  visibility: 'tests',
+  className: 'a.B',
+  methods: ['testOne'],
+  collapsed: false,
+};
+
+const CardsHostStore = signalStore(withTestCards(selectedProfile.asReadonly()));
+
+describe('withTestCards (without TestBed)', () => {
+  let store: InstanceType<typeof CardsHostStore>;
+
+  beforeEach(() => {
+    selectedProfile.set(PROFILE);
+    let next = 0;
+    const injector = Injector.create({
+      providers: [
+        CardsHostStore,
+        { provide: TEST_CARD_UID_FACTORY, useValue: (): string => `uid-${++next}` },
+      ],
+    });
+    store = injector.get(CardsHostStore);
+  });
+
+  it('starts without cards and allows adding', () => {
+    expect(store.cards()).toEqual([]);
+    expect(store.canAddCard()).toBe(true);
+    expect(store.cardErrors()).toEqual({});
+  });
+
+  it('addCardAppendsWithDefaults', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('methods', 'Prueba 2');
+
+    expect(store.cards()).toEqual([
+      {
+        uid: 'uid-1',
+        typeId: 'class',
+        name: 'Prueba 1',
+        id: 'prueba-1',
+        idEdited: false,
+        points: null,
+        scoring: 'proportional',
+        visibility: 'tests',
+        className: '',
+        methods: [],
+        collapsed: false,
+      },
+      {
+        uid: 'uid-2',
+        typeId: 'methods',
+        name: 'Prueba 2',
+        id: 'prueba-2',
+        idEdited: false,
+        points: null,
+        scoring: 'proportional',
+        visibility: 'tests',
+        className: '',
+        methods: [],
+        collapsed: false,
+      },
+    ]);
+  });
+
+  it('addCard gives a unique id when the name slug is taken', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'PRUEBA 1');
+
+    expect(store.cards().map(card => card.id)).toEqual(['prueba-1', 'prueba-1-2']);
+  });
+
+  it('uses a random uid by default', () => {
+    const injector = Injector.create({ providers: [CardsHostStore] });
+    const defaultStore = injector.get(CardsHostStore);
+
+    defaultStore.addCard('class', 'Prueba 1');
+    defaultStore.addCard('class', 'Prueba 2');
+
+    const [first, second] = defaultStore.cards().map(card => card.uid);
+    expect(first).toMatch(/\S+/);
+    expect(second).not.toBe(first);
+  });
+
+  it('addCardIsRefusedAt100', () => {
+    for (let index = 1; index <= MAX_TEST_CARDS; index++) {
+      store.addCard('class', `Prueba ${index}`);
+    }
+
+    expect(MAX_TEST_CARDS).toBe(100);
+    expect(store.cards().length).toBe(100);
+    expect(store.canAddCard()).toBe(false);
+
+    store.addCard('class', 'Prueba 101');
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().length).toBe(100);
+    expect(store.cards().some(card => card.name === 'Prueba 101')).toBe(false);
+    expect(store.cards().some(card => card.name === 'Prueba 1 (copia)')).toBe(false);
+  });
+
+  it('duplicateInsertsRightAfterWithUniqueId', () => {
+    store.addCard('methods', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    store.updateCard('uid-1', {
+      id: 'custom',
+      points: 25,
+      scoring: 'all_or_nothing',
+      visibility: 'score',
+      className: 'ar.edu.utn.FooTest',
+      methods: ['a', 'b'],
+    });
+    store.toggleCollapsed('uid-1');
+
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-3', 'uid-2']);
+    expect(store.cards()[1]).toEqual({
+      uid: 'uid-3',
+      typeId: 'methods',
+      name: 'Prueba 1 (copia)',
+      id: 'prueba-1-copia',
+      idEdited: false,
+      points: 25,
+      scoring: 'all_or_nothing',
+      visibility: 'score',
+      className: 'ar.edu.utn.FooTest',
+      methods: ['a', 'b'],
+      collapsed: true,
+    });
+
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().map(card => card.id)).toEqual([
+      'custom',
+      'prueba-1-copia-2',
+      'prueba-1-copia',
+      'prueba-2',
+    ]);
+  });
+
+  it('setVisibility changes only the visibility of that card, keeping the order', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const before = store.cards();
+
+    store.setVisibility('uid-2', 'status');
+
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-2']);
+    expect(store.cards()[0]).toBe(before[0]);
+    expect(store.cards()[1]).toEqual({ ...before[1], visibility: 'status' });
+    expect(before[1].visibility).toBe('tests');
+
+    store.setVisibility('uid-2', 'score');
+    expect(store.cards()[1].visibility).toBe('score');
+  });
+
+  it('setVisibility of an unknown uid is a no-op', () => {
+    store.addCard('class', 'Prueba 1');
+    const before = store.cards();
+
+    store.setVisibility('missing', 'score');
+
+    expect(store.cards()).toEqual(before);
+  });
+
+  it('duplicateCopiesTheVisibility', () => {
+    store.addCard('class', 'Prueba 1');
+    store.setVisibility('uid-1', 'status');
+
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().map(card => card.visibility)).toEqual(['status', 'status']);
+  });
+
+  it('duplicateCard of an unknown uid is a no-op', () => {
+    store.addCard('class', 'Prueba 1');
+    const before = store.cards();
+
+    store.duplicateCard('missing', ' (copia)');
+
+    expect(store.cards()).toBe(before);
+  });
+
+  it('removeCard', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    store.addCard('class', 'Prueba 3');
+
+    store.removeCard('uid-2');
+
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-3']);
+    expect(store.canAddCard()).toBe(true);
+  });
+
+  it('moveUpOnFirstIsNoOp', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const before = store.cards();
+
+    store.moveCard('uid-1', 'up');
+
+    expect(store.cards()).toBe(before);
+  });
+
+  it('moveDownOnLastIsNoOp', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const before = store.cards();
+
+    store.moveCard('uid-2', 'down');
+
+    expect(store.cards()).toBe(before);
+  });
+
+  it('moveSwapsNeighbours', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    store.addCard('class', 'Prueba 3');
+
+    store.moveCard('uid-2', 'up');
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-2', 'uid-1', 'uid-3']);
+
+    store.moveCard('uid-2', 'down');
+    store.moveCard('uid-2', 'down');
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-3', 'uid-2']);
+  });
+
+  it('toggleCollapsed', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+
+    store.toggleCollapsed('uid-1');
+    expect(store.cards().map(card => card.collapsed)).toEqual([true, false]);
+
+    store.toggleCollapsed('uid-1');
+    expect(store.cards().map(card => card.collapsed)).toEqual([false, false]);
+  });
+
+  it('idFollowsNameUntilEdited', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const identity = (index: number): [string, string, boolean] => {
+      const card = store.cards()[index];
+      return [card.name, card.id, card.idEdited];
+    };
+
+    store.updateCard('uid-1', { name: 'Árboles ñandú' });
+    expect(identity(0)).toEqual(['Árboles ñandú', 'arboles-nandu', false]);
+
+    store.updateCard('uid-1', { name: 'Prueba 2' });
+    expect(identity(0)).toEqual(['Prueba 2', 'prueba-2-2', false]);
+
+    store.updateCard('uid-1', { id: 'mi-id' });
+    expect(identity(0)).toEqual(['Prueba 2', 'mi-id', true]);
+
+    store.updateCard('uid-1', { name: 'Otro nombre' });
+    expect(identity(0)).toEqual(['Otro nombre', 'mi-id', true]);
+    expect(identity(1)).toEqual(['Prueba 2', 'prueba-2', false]);
+  });
+
+  it('keeps the id following the name when a patch repeats the current id', () => {
+    store.addCard('class', 'Prueba 1');
+
+    store.updateCard('uid-1', { id: 'prueba-1' });
+    store.updateCard('uid-1', { name: 'Grafos' });
+
+    const [card] = store.cards();
+    expect([card.id, card.idEdited]).toEqual(['grafos', false]);
+  });
+
+  it('sets the points of every card in order in one update', () => {
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    store.addCard('class', 'Tres');
+    const before = store.cards();
+
+    store.setPoints([34, 33, 33]);
+
+    expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
+    expect(store.cards().map(card => card.uid)).toEqual(before.map(card => card.uid));
+  });
+
+  it('exposes the local errors of each card', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+
+    expect(store.cardErrors()).toEqual({
+      'uid-1': { points: 'required' },
+      'uid-2': { points: 'required' },
+    });
+
+    store.updateCard('uid-1', { points: 1.5, id: 'prueba-2' });
+
+    expect(store.cardErrors()).toEqual({
+      'uid-1': { id: 'duplicate', points: 'notInteger' },
+      'uid-2': { id: 'duplicate', points: 'required' },
+    });
+  });
+
+  it('flags a card whose type is not available in the selected profile without removing it', () => {
+    store.addCard('methods', 'Prueba 1');
+    store.updateCard('uid-1', { points: 10 });
+    expect(store.cardErrors()['uid-1']).toEqual({});
+
+    selectedProfile.set({ ...PROFILE, cardTypes: [PROFILE.cardTypes[1]] });
+
+    expect(store.cards().length).toBe(1);
+    expect(store.cardErrors()['uid-1']).toEqual({ typeId: 'unavailable' });
+  });
+
+  it('loadCardsReplacesTheCards', () => {
+    store.addCard('class', 'Prueba 1');
+
+    store.loadCards([LOADED_DRAFT, { ...LOADED_DRAFT, id: 'other', name: 'Otra' }]);
+
+    expect(store.cards()).toEqual([
+      { ...LOADED_DRAFT, uid: 'uid-2' },
+      { ...LOADED_DRAFT, uid: 'uid-3', id: 'other', name: 'Otra' },
+    ]);
+  });
+
+  it('loadedCardsKeepTheirIdWhenRenamed', () => {
+    store.loadCards([LOADED_DRAFT]);
+
+    store.updateCard('uid-1', { name: 'Nuevo nombre' });
+
+    expect(store.cards()[0].name).toBe('Nuevo nombre');
+    expect(store.cards()[0].id).toBe('base-tests');
+  });
+
+  it('is part of AutoGradingStore and uses its selected profile', () => {
+    const wire: GradingProfilesWire = {
+      profiles: [
+        {
+          id: 'java21-junit',
+          display_name: 'Java 21 + JUnit 5',
+          image: 'image@sha256:1',
+          desktop_toolchain_image: null,
+          card_types: [{ id: 'class', label: 'Clase completa', selectors: [] }],
+          limits: {
+            default_timeout_sec: 60,
+            max_timeout_sec: 60,
+            timeout_options_sec: [60],
+            default_memory_mb: 512,
+            max_memory_mb: 512,
+            memory_options_mb: [512],
+          },
+        },
+      ],
+    };
+    const injector = Injector.create({
+      providers: [
+        AutoGradingStore,
+        DryRunService,
+        {
+          provide: HttpGenericService,
+          // The store reads the profiles through a resource that is already loaded here.
+          useValue: {
+            resource: (): Record<string, () => unknown> => ({
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              hasValue: (): boolean => true,
+              value: (): GradingProfilesWire => wire,
+              reload: (): boolean => true,
+            }),
+          },
+        },
+      ],
+    });
+    const gradingStore = injector.get(AutoGradingStore);
+    gradingStore.loadProfiles();
+
+    gradingStore.addCard('class', 'Prueba 1');
+    gradingStore.addCard('methods', 'Prueba 2');
+
+    expect(gradingStore.cards().length).toBe(2);
+    expect(gradingStore.cardErrors()).toEqual({
+      [gradingStore.cards()[0].uid]: { points: 'required' },
+      [gradingStore.cards()[1].uid]: { points: 'required', typeId: 'unavailable' },
+    });
+
+    gradingStore.reset();
+
+    expect(gradingStore.cards()).toEqual([]);
+  });
+});

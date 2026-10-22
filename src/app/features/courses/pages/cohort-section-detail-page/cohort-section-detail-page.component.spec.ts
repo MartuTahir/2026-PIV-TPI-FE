@@ -31,6 +31,7 @@ const SECTION: SectionResponse = {
 class FacadeStub {
   readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
   readonly canWrite = signal(true);
+  readonly isStudent = signal(false);
 }
 
 class SectionsServiceStub {
@@ -66,16 +67,18 @@ describe('CohortSectionDetailPageComponent', () => {
   let component: CohortSectionDetailPageComponent;
   let compiled: HTMLElement;
   let service: SectionsServiceStub;
+  let facade: FacadeStub;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
+    facade = new FacadeStub();
     await TestBed.configureTestingModule({
       imports: [CohortSectionDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
-        { provide: CohortContextFacade, useValue: new FacadeStub() },
+        { provide: CohortContextFacade, useValue: facade },
         provideRoadmapEditorTesting(),
       ],
     }).compileComponents();
@@ -96,28 +99,53 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.textContent).toContain('Añadir contenido');
   });
 
-  it('shows the loading spinner', () => {
+  it('shows the visibility badge to the teaching staff', () => {
+    expect(compiled.querySelector('.detail-header generic-badge')?.textContent).toContain(
+      'Visible',
+    );
+  });
+
+  it('hides the visibility badge from students', () => {
+    facade.isStudent.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.detail-header generic-badge')).toBeNull();
+    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+  });
+
+  it('shows the page loading state', () => {
     service.loading.set(true);
     fixture.detectChanges();
-    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+    expect(compiled.querySelector('generic-page-loading')).toBeTruthy();
+  });
+
+  it('announces the loading state with an h2 outside the aria-live main', () => {
+    service.loading.set(true);
+    fixture.detectChanges();
+
+    const pageLoading = compiled.querySelector('generic-page-loading');
+    expect(pageLoading?.querySelector('[role="heading"][aria-level="2"]')).toBeTruthy();
+    expect(pageLoading?.querySelector('[role="heading"][aria-level="1"]')).toBeNull();
+    expect(pageLoading?.closest('[aria-live]')).toBeNull();
+    expect(compiled.querySelector('.detail-body .section-detail')).toBeNull();
+  });
+
+  it('keeps the page loading live region mounted after the load ends', () => {
+    service.loading.set(true);
+    fixture.detectChanges();
+    const pageLoading = compiled.querySelector('generic-page-loading');
+
+    service.loading.set(false);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-page-loading')).toBe(pageLoading);
+    expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
   it('shows the error callout with retry', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
     expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
-  });
-
-  it('navigates back to the sections list', () => {
-    const router = TestBed.inject(Router);
-    let navigated: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigated = [...commands];
-      return Promise.resolve(true);
-    };
-
-    component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {
@@ -133,12 +161,12 @@ describe('CohortSectionDetailPageComponent', () => {
   });
 
   it('toggles subsection disclosure state', () => {
-    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
-
-    component.setSubsectionOpen('subsection-1', false);
     expect(component.isSubsectionOpen('subsection-1')).toBe(false);
 
     component.setSubsectionOpen('subsection-1', true);
     expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+
+    component.setSubsectionOpen('subsection-1', false);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(false);
   });
 });

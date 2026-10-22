@@ -5,40 +5,70 @@
         <p class="sent-notice">
           {{ 'profile.secondaryEmail.sentNoticeText' | t: { email: sentNotice()?.email ?? '' } }}
         </p>
-        <generic-button action variant="ghost" size="sm" (click)="onNoticeOpen(false)">
+        <generic-button
+          [block]="true"
+          action
+          variant="ghost"
+          size="md"
+          (click)="onNoticeOpen(false)"
+        >
           {{ 'profile.secondaryEmail.sentNoticeClose' | t }}
         </generic-button>
       </generic-callout>
     }
-    <generic-title [level]="2">{{ 'profile.secondaryEmail.title' | t }}</generic-title>
+    <div class="title-row">
+      <h2>{{ 'profile.secondaryEmail.title' | t }}</h2>
+      <app-help-hint [topic]="help.secondaryEmail" />
+    </div>
 
     @if (!email()) {
-      <generic-text size="sm">
-        <strong>{{ 'profile.secondaryEmail.emptyTitle' | t }}.</strong>
-        {{ 'profile.secondaryEmail.emptyDescription' | t }}
-      </generic-text>
-      <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="openForm()">
+      <generic-button
+        [block]="true"
+        variant="primary"
+        size="md"
+        [disabled]="busy()"
+        (click)="openForm()"
+      >
+        <generic-icon name="chat" [size]="16" />
         {{ 'profile.secondaryEmail.add' | t }}
       </generic-button>
     } @else {
       <p class="address">{{ email() }}</p>
       @if (fromGoogle()) {
-        <generic-text size="sm">{{ 'profile.secondaryEmail.fromGoogle' | t }}</generic-text>
+        <generic-text size="md">{{ 'profile.secondaryEmail.fromGoogle' | t }}</generic-text>
       }
       @if (verified()) {
-        <generic-badge tone="green">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
-        <generic-text size="sm">{{ 'profile.secondaryEmail.verifiedHint' | t }}</generic-text>
+        <generic-badge tone="success">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
+        <generic-text size="md">{{ 'profile.secondaryEmail.verifiedHint' | t }}</generic-text>
       } @else {
         <generic-badge tone="gold">{{ 'profile.secondaryEmail.pending' | t }}</generic-badge>
-        <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="resend.emit()">
-          {{ 'profile.secondaryEmail.resend' | t }}
+        <generic-button
+          [block]="true"
+          variant="secondary"
+          size="md"
+          [disabled]="busy()"
+          (click)="resend.emit()"
+        >
+          {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
         </generic-button>
       }
       <div class="actions">
-        <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="openForm()">
+        <generic-button
+          [block]="true"
+          variant="secondary"
+          size="md"
+          [disabled]="busy()"
+          (click)="openForm()"
+        >
           {{ 'profile.secondaryEmail.replace' | t }}
         </generic-button>
-        <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="askRemove()">
+        <generic-button
+          [block]="true"
+          variant="danger"
+          size="md"
+          [disabled]="busy()"
+          (click)="askRemove()"
+        >
           {{ 'profile.secondaryEmail.remove' | t }}
         </generic-button>
       </div>
@@ -80,46 +110,32 @@
     </generic-button>
     @if (outcome() === 'code_required') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.confirming' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     } @else if (outcome() !== 'unchanged') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitEmail()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     }
   </div>
 </generic-drawer>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'profile.secondaryEmail.removeTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.secondaryEmail.cancel' | t"
->
-  <p>{{ 'profile.secondaryEmail.removeText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelRemove()">
-      {{ 'profile.secondaryEmail.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirmRemove()">
-      {{ 'profile.secondaryEmail.remove' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.secondaryEmail.removeText' | t"
+  [confirmLabel]="'profile.secondaryEmail.remove' | t"
+  [cancelLabel]="'profile.secondaryEmail.cancel' | t"
+  destructive
+  (confirmed)="confirmRemove()"
+/>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="unlinkNoticeOpen"
   [title]="'profile.secondaryEmail.unlinkNoticeTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.secondaryEmail.cancel' | t"
->
-  <p>{{ 'profile.secondaryEmail.unlinkNoticeText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">
-      {{ 'profile.secondaryEmail.cancel' | t }}
-    </generic-button>
-    <generic-button variant="primary" size="sm" (click)="acceptUnlink()">
-      {{ 'profile.secondaryEmail.unlinkNoticeAccept' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.secondaryEmail.unlinkNoticeText' | t"
+  [confirmLabel]="'profile.secondaryEmail.unlinkNoticeAccept' | t"
+  [cancelLabel]="'profile.secondaryEmail.cancel' | t"
+  (confirmed)="acceptUnlink()"
+  (cancelled)="cancelUnlink()"
+/>

@@ -31,7 +31,7 @@ describe('AccessDeniedPageComponent', () => {
   });
 
   it('explains the denial in plain text, not only through an icon', () => {
-    expect(root.textContent).toContain('No tenés permisos para acceder a esta cohorte');
+    expect(root.textContent).toContain('No tenés permisos para acceder a este curso');
   });
 
   it('navigates to the courses list when the action button is clicked', () => {

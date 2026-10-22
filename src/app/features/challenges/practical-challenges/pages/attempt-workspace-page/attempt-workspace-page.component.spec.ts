@@ -1,9 +1,9 @@
 import { signal } from '@angular/core';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -19,6 +19,7 @@ import {
   readDraft,
   writeDraft,
 } from '../../data-access/workspace-draft.store';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { AttemptWorkspacePageComponent } from './attempt-workspace-page.component';
 
 describe('AttemptWorkspacePageComponent', () => {
@@ -118,6 +119,9 @@ describe('AttemptWorkspacePageComponent', () => {
     serviceStub.originalFiles = vi.fn();
     serviceStub.sendTutorMessage = vi.fn();
     TestBed.configureTestingModule({
+      // The editors sit in @defer blocks that load Monaco. These tests never await that load, so
+      // in Playthrough mode it outlives the test and fails after Vitest tears the environment down.
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [AttemptWorkspacePageComponent],
       providers: [
         provideSpanishI18n(),
@@ -307,11 +311,11 @@ describe('AttemptWorkspacePageComponent', () => {
       makeReady(savedFiles);
       fixture.detectChanges();
 
+      const host = fixture.nativeElement as HTMLElement;
       expect(fixture.componentInstance.draftConflict()).not.toBeNull();
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-draft-conflict-dialog'),
-      ).not.toBeNull();
-      expect((fixture.nativeElement as HTMLElement).querySelector('.workspace')).toBeNull();
+      expect(host.querySelector('app-draft-conflict-panel')).not.toBeNull();
+      expect(host.querySelector('generic-modal')).toBeNull();
+      expect(host.querySelector('app-resolution-space')).toBeNull();
     });
 
     it('drops a stale draft that already matches the saved version', () => {
@@ -336,13 +340,38 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(fixture.componentInstance.draftConflict()).toBeNull();
     });
 
-    it('falls back to the saved version and clears the draft on discard', () => {
+    it('asks before discarding the draft and keeps it when the student cancels', () => {
+      writeDraft(storage, draftOf([{ path: 'src/Main.java', content: 'edited' }]));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      fixture.componentInstance.requestDiscardDraft();
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+        '¿Descartar tu borrador local?',
+      );
+      expect(fixture.componentInstance.draftConflict()).not.toBeNull();
+      expect(readDraft(storage, 'intento-1')).not.toBeNull();
+
+      fixture.componentInstance.discardDraftConfirmOpen.set(false);
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-confirm-modal')).toBeNull();
+      expect(fixture.componentInstance.draftConflict()).not.toBeNull();
+    });
+
+    it('falls back to the saved version and clears the draft once the discard is confirmed', () => {
       writeDraft(storage, draftOf([{ path: 'src/Main.java', content: 'edited' }]));
       makeReady(savedFiles);
       fixture.detectChanges();
 
-      fixture.componentInstance.onDiscardDraft();
+      fixture.componentInstance.requestDiscardDraft();
+      fixture.componentInstance.confirmDiscardDraft();
 
+      expect(fixture.componentInstance.discardDraftConfirmOpen()).toBe(false);
+      expect(fixture.componentInstance.draftConflict()).toBeNull();
       expect(fixture.componentInstance.workingFiles()).toEqual(savedFiles);
       expect(readDraft(storage, 'intento-1')).toBeNull();
     });
@@ -426,13 +455,55 @@ describe('AttemptWorkspacePageComponent', () => {
       fixture.componentInstance.onFilesChanged([{ path: 'src/Main.java', content: 'edited' }]);
       fixture.componentInstance.requestReset();
 
-      fixture.componentInstance.onPendingOpenChange(false);
+      fixture.detectChanges();
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'generic-confirm-modal button',
+      );
+      cancel!.click();
+      fixture.detectChanges();
 
       expect(fixture.componentInstance.pendingAction()).toBeNull();
       expect(serviceStub.originalFiles).not.toHaveBeenCalled();
       expect(fixture.componentInstance.workingFiles()).toEqual([
         { path: 'src/Main.java', content: 'edited' },
       ]);
+    });
+
+    it('closes the confirmation before the reset runs and never reopens it meanwhile', () => {
+      const original = new Subject<{ path: string; content: string }[]>();
+      serviceStub.originalFiles.mockReturnValue(original.asObservable());
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.requestReset();
+
+      fixture.componentInstance.confirmPendingAction();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingAction()).toBeNull();
+      expect(fixture.componentInstance.resetting()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal'),
+      ).toBeNull();
+
+      fixture.componentInstance.requestReset();
+      fixture.componentInstance.requestDiscard();
+      expect(fixture.componentInstance.pendingAction()).toBeNull();
+
+      original.next([{ path: 'src/Main.java', content: 'original' }]);
+      expect(fixture.componentInstance.resetting()).toBe(false);
+    });
+
+    it('confirms a reset with the destructive kit confirmation', () => {
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.requestReset();
+      fixture.detectChanges();
+
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+      const buttons = dialog!.querySelectorAll('button');
+      expect(dialog!.textContent).toContain('¿Restablecer los archivos originales?');
+      expect(buttons[1].classList).toContain('tpi-btn-danger');
+      expect(buttons[1].textContent).toContain('Restablecer originales');
     });
   });
 
@@ -450,6 +521,22 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(component.saveError()).toBeUndefined();
       expect(component.lastSavedAt()).toBeInstanceOf(Date);
       expect(serviceStub.files.reload).toHaveBeenCalled();
+    });
+
+    it('confirms the save with a success callout, not a warning one', () => {
+      makeReady([{ path: 'a.java', content: 'x' }]);
+      fixture.detectChanges();
+      serviceStub.sync.mockReturnValue(
+        of({ commitSha: 'sha-1', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
+      );
+
+      fixture.componentInstance.onSave([{ path: 'a.java', content: 'x' }]);
+      fixture.detectChanges();
+
+      const saved = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout'),
+      ).find(callout => callout.textContent?.includes('Guardado'));
+      expect(saved?.getAttribute('tone')).toBe('success');
     });
 
     it('clears the local draft on a successful save', () => {
@@ -511,6 +598,26 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(component.evaluationError()).toBeUndefined();
       expect(serviceStub.attempt.reload).toHaveBeenCalled();
       expect(serviceStub.files.reload).toHaveBeenCalled();
+    });
+
+    it('tells the roadmap to refresh progress after a successful delivery', () => {
+      const savedFiles = [{ path: 'a.java', content: 'x' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      serviceStub.submit.mockReturnValue(
+        of({
+          attemptId: 'intento-1',
+          status: 'COMPLETED',
+          commitSha: 'sha-2',
+          branch: 'intento-1',
+          submissionDatetime: '2026-01-01T00:00:00Z',
+        }),
+      );
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+      fixture.componentInstance.onSubmit(savedFiles);
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
     });
 
     it('shows an already-submitted message on a 409 and does not evaluate', () => {
@@ -715,6 +822,17 @@ describe('AttemptWorkspacePageComponent', () => {
       fixture.detectChanges();
 
       expect(nativeText()).toContain('Aprobado');
+    });
+
+    it('tells the roadmap to refresh progress when the evaluation passes', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'COMPLETED', verdict: 'PASSED' });
+      makeSubmitted(files);
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+      fixture.detectChanges();
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
     });
 
     it('shows the not-passed verdict when the evaluation completes', () => {

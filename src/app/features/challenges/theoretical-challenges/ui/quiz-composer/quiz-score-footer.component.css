@@ -1,0 +1,140 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+/* Score on the left, then the navigation and the save, all on the line of the boxes. */
+.page-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 2rem;
+  padding: 0.85rem 1.25rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  background: var(--tpi-surface);
+}
+
+.score-bar {
+  display: grid;
+  flex: 1 1 26rem;
+  grid-template-columns: minmax(6rem, 1fr) auto;
+  gap: 1.25rem;
+  align-items: end;
+
+  /* Centred against the taller navigation box, not sunk to its bottom edge. */
+  align-self: center;
+}
+
+/* The bar with its sum on the label line, flush with the end of the bar. */
+.score-meter {
+  position: relative;
+  min-width: 0;
+}
+
+.score-total {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* "Repartir parejo" with its small "?" that says what it does. */
+.split-tool {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.help-dot {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-dot:hover,
+.help-dot:focus-visible {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-text);
+}
+
+.help-dot:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* The navigation select, at the height of the save button. */
+.navigation-field {
+  flex: none;
+  width: 11rem;
+}
+
+/*
+ * The random order switch with its ON/OFF badge, and the hint under the label. The width and the
+ * two lines of the hint stay the same in both states, so turning it on moves nothing.
+ */
+.random-order-field {
+  flex: 0 0 17rem;
+  align-self: center;
+}
+
+.random-order-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.random-order-state {
+  font-family: var(--font-retro);
+}
+
+/* Lined up with the label: the toggle (2.5rem) plus the switch's gap (0.75rem), in tokens. */
+.random-order-hint {
+  min-height: 2.8em;
+  margin: 0 0 0 calc(var(--space-6) + var(--space-3) + var(--space-2));
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+.submit-error {
+  flex-basis: 100%;
+  order: 3;
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.blocked-reason {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-align: end;
+}
+
+.footer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (width <= 30rem) {
+  .score-bar {
+    grid-template-columns: 1fr;
+  }
+}

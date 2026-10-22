@@ -1,9 +1,29 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericDrawer, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericButton,
+  GenericCoinCounter,
+  GenericDrawer,
+  GenericIcon,
+  GenericLevelBadge,
+  GenericProgress,
+  GenericTextarea,
+  GenericXpBar,
+} from '@2026-p4-fe/ui';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
@@ -13,7 +33,20 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
  */
 @Component({
   selector: 'app-teacher-panel-student-detail',
-  imports: [OverlayFocusDirective, GenericAvatar, GenericBadge, GenericDrawer, GenericProgress],
+  imports: [
+    OverlayFocusDirective,
+    GenericAvatar,
+    GenericBadge,
+    GenericButton,
+    GenericCoinCounter,
+    GenericDrawer,
+    GenericIcon,
+    GenericLevelBadge,
+    GenericProgress,
+    GenericTextarea,
+    GenericXpBar,
+    TPipe,
+  ],
   templateUrl: './student-detail.component.html',
   styleUrl: './student-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,4 +57,81 @@ export class TeacherPanelStudentDetailComponent {
 
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
+
+  /** Emitted when the teacher asks to send a manual reminder for this student. */
+  readonly remind = output<StudentRowView>();
+
+  /** Whether a notice is currently being dispatched through the backend outbox. */
+  readonly sendingNotice = input<boolean>(false);
+
+  /** Emitted with the payload to send an inline notice without opening a modal. */
+  readonly sendNotice = output<{ student: StudentRowView; reason: string }>();
+
+  /** Whether the inline notice form is open. */
+  /** Notified when an inline notice is successfully confirmed, resetting the form. */
+  readonly noticeSent = input<number>(0);
+
+  /** Whether the inline notice form is open. */
+  readonly showNoticeForm = signal<boolean>(false);
+
+  /** Reason text typed by the teacher. */
+  readonly noticeReason = signal<string>('');
+
+  /** Trimmed reason string. */
+  readonly noticeReasonTrimmed = computed(() => this.noticeReason().trim());
+
+  /** Whether the notice can be submitted. */
+  readonly canSendNotice = computed(
+    () =>
+      this.noticeReasonTrimmed().length > 0 &&
+      this.noticeReasonTrimmed().length <= 500 &&
+      !this.sendingNotice(),
+  );
+
+  /** Remaining characters for the reason input. */
+  readonly remainingChars = computed(() => 500 - this.noticeReason().length);
+
+  constructor() {
+    effect(() => {
+      if (this.noticeSent() > 0) {
+        this.noticeReason.set('');
+        this.showNoticeForm.set(false);
+      }
+    });
+
+    effect(() => {
+      this.row();
+      this.noticeReason.set('');
+      this.showNoticeForm.set(false);
+    });
+  }
+
+  /** Opens or closes the inline notice form. */
+  toggleNoticeForm(): void {
+    this.showNoticeForm.update(open => !open);
+    if (!this.showNoticeForm()) {
+      this.noticeReason.set('');
+    }
+  }
+
+  /** Updates the notice reason while typing. */
+  onReasonInput(value: string): void {
+    this.noticeReason.set(value);
+  }
+
+  /** Cancels the inline notice compose state. */
+  cancelNotice(): void {
+    this.showNoticeForm.set(false);
+    this.noticeReason.set('');
+  }
+
+  /** Submits the inline notice. */
+  submitNotice(): void {
+    const student = this.row();
+    const reason = this.noticeReasonTrimmed();
+    if (!student || !this.canSendNotice()) {
+      return;
+    }
+    this.sendNotice.emit({ student, reason });
+  }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
+import { FakeI18nPort } from '../../../../../core/i18n/i18n-testing';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
@@ -19,6 +20,7 @@ import {
   cohortStatusAndDates,
   toCourseHeading,
   activityText,
+  buildHeartLives,
   countedText,
   describePanelFailure,
   isAccessDenied,
@@ -30,9 +32,10 @@ import {
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
-  toCourseOptions,
   toRiskFilter,
   toStudentRows,
+  buildStudentActions,
+  buildStudentTableColumns,
   toTableRows,
   toTrendFilter,
   trendFilterItems,
@@ -358,6 +361,86 @@ describe('toStudentRows', () => {
     expect(row.progressMax).toBe(1);
   });
 
+  it('toStudentRows_gamification_omittedByBackend_leavesFieldsAsNullWithoutFabricating', () => {
+    // GIVEN
+    const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
+
+    // THEN: never fabricate XP, level, lives or coins when omitted by backend (Luciano review)
+    expect(row.level).toBeNull();
+    expect(row.currentXp).toBeNull();
+    expect(row.levelXp).toBeNull();
+    expect(row.maxLives).toBeNull();
+    expect(row.lives).toBeNull();
+    expect(row.coins).toBeNull();
+    expect(row.livesHearts).toEqual([]);
+  });
+
+  it('toStudentRows_gamification_doesNotDeriveOrDefault_whenLevelOrMaxLivesOmitted', () => {
+    // GIVEN: currentXp provided without level/levelXp, and lives provided without maxLives
+    const [row] = toStudentRows([student({ currentXp: 1500, lives: 3 })], identities());
+
+    // THEN: no hardcoded curve derivation or default maxLives (PAR-09 and PAR-12 are configurable)
+    expect(row.level).toBeNull();
+    expect(row.currentXp).toBe(1500);
+    expect(row.levelXp).toBeNull();
+    expect(row.lives).toBe(3);
+    expect(row.maxLives).toBeNull();
+    expect(row.livesHearts).toEqual([]);
+  });
+
+  it('toStudentRows_gamification_preservesExplicitGamificationStats_whenProvided', () => {
+    // GIVEN
+    const [row] = toStudentRows(
+      [
+        student({
+          level: 4,
+          currentXp: 150,
+          levelXp: 800,
+          lives: 5,
+          maxLives: 6,
+          coins: 250,
+        }),
+      ],
+      identities(),
+    );
+
+    // THEN
+    expect(row.level).toBe(4);
+    expect(row.currentXp).toBe(150);
+    expect(row.levelXp).toBe(800);
+    expect(row.maxLives).toBe(6);
+    expect(row.lives).toBe(5);
+    expect(row.coins).toBe(250);
+    expect(row.livesHearts.length).toBe(6);
+    expect(row.livesHearts.filter(h => h.filled).length).toBe(5);
+    expect(row.livesHearts[5].filled).toBe(false);
+  });
+
+  it('buildHeartLives_returnsCorrectFilledArray_clampedWithinBounds', () => {
+    // GIVEN / WHEN / THEN
+    expect(buildHeartLives(0, 5)).toEqual([
+      { filled: false },
+      { filled: false },
+      { filled: false },
+      { filled: false },
+      { filled: false },
+    ]);
+    expect(buildHeartLives(3, 5)).toEqual([
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: false },
+      { filled: false },
+    ]);
+    expect(buildHeartLives(5, 5)).toEqual([
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: true },
+    ]);
+  });
+
   it('toStudentRows_severalStudents_keepsTheGivenOrder', () => {
     // GIVEN
     const students = [student({ studentId: 'b' }), student({ studentId: 'a' })];
@@ -593,6 +676,108 @@ describe('toTableRows', () => {
     // THEN
     expect(row['evolution']).toBeUndefined();
     expect(row['lastActivity']).toBeUndefined();
+  });
+
+  it('toTableRows_student_includesGamificationSummaryInRow', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(
+      rowOf({
+        level: 1,
+        currentXp: 400,
+        levelXp: 500,
+        lives: 3,
+        maxLives: 5,
+        coins: 100,
+      }),
+    );
+
+    // THEN
+    expect(row['gamification']).toBe('Nivel 1 · 400/500 XP · 3/5 vidas · 100 monedas');
+  });
+
+  it('toTableRows_student_whenGamificationNull_showsEmDash', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(
+      rowOf({
+        level: null,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        coins: null,
+      }),
+    );
+
+    // THEN
+    expect(row['gamification']).toBe('—');
+  });
+
+  it('toTableRows_student_whenGamificationPartiallyProvided_omitsNullSegments', () => {
+    // GIVEN: only level is present, XP/lives/coins are omitted
+    const [levelOnly] = toTableRows(
+      rowOf({
+        level: 2,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        coins: null,
+      }),
+    );
+    // GIVEN: lives is present without maxLives, coins is present
+    const [partialLivesAndCoins] = toTableRows(
+      rowOf({
+        level: null,
+        currentXp: 150,
+        levelXp: null,
+        lives: 3,
+        maxLives: null,
+        coins: 40,
+      }),
+    );
+
+    // THEN: never prints literal "null"
+    expect(levelOnly['gamification']).toBe('Nivel 2');
+    expect(partialLivesAndCoins['gamification']).toBe('40 monedas');
+  });
+
+  it('toStudentRows_andBuildStudentTableColumns_withEnglishI18n_localizesTextsAndHeaders', () => {
+    // GIVEN: 1 challenge passed in 3 attempts (1 passed attempt, 2 failed attempts)
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.passedSingle': '1 passed',
+      'admin.teacherPanel.passedPlural': '{{ count }} passed',
+      'admin.teacherPanel.failedSingle': '1 failed',
+      'admin.teacherPanel.failedPlural': '{{ count }} failed',
+      'admin.teacherPanel.livesExhaustedSingle': '1 time',
+      'admin.teacherPanel.livesExhaustedPlural': '{{ count }} times',
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 3, passed: 1, failed: 2, challenges_passed: 1, livesExhausted: 2 })],
+      identities([['stu-1', identity()]]),
+      fakeEn,
+    );
+    const columns = buildStudentTableColumns(fakeEn);
+    const [tableRow] = toTableRows([row]);
+
+    // THEN
+    expect(row.passedText).toBe('1 passed');
+    expect(row.failedText).toBe('2 failed');
+    expect(row.livesExhaustedText).toBe('2 times');
+    expect(tableRow['challenges']).toBe('1/3 · 1 passed · 2 failed');
+    expect(columns.map(col => col.header)).toEqual([
+      'File ID',
+      'Student',
+      'Attempts',
+      'Academic status',
+      'Gamification',
+    ]);
   });
 
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
@@ -948,7 +1133,7 @@ describe('describePanelFailure', () => {
   });
 });
 
-describe('toCourseOptions', () => {
+describe('course naming', () => {
   // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
   const LOCALE = 'en-US';
 
@@ -961,82 +1146,23 @@ describe('toCourseOptions', () => {
     ...overrides,
   });
 
-  it('toCourseOptions_aCohort_isOfferedByItsIdWithNameStatusAndDates', () => {
+  it('cohortStatusAndDates_unreadableDate_isShownAsItArrived', () => {
     // GIVEN / WHEN
-    const options = toCourseOptions([cohort()], LOCALE);
-
-    // THEN
-    expect(options).toEqual([
-      { value: 'C-1', label: 'Programación IV · En curso · 03/08/2026 – 27/11/2026' },
-    ]);
-  });
-
-  it('toCourseOptions_mixedStatuses_runningFirstThenNotStartedThenFinished', () => {
-    // GIVEN
-    const cohorts = [
-      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
-      cohort({ id: 'DRAFT', status: 'DRAFT' }),
-      cohort({ id: 'ACTIVE', status: 'ACTIVE' }),
-    ];
-
-    // WHEN
-    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
-
-    // THEN
-    expect(ids).toEqual(['ACTIVE', 'DRAFT', 'ARCHIVED']);
-  });
-
-  it('toCourseOptions_sameStatus_mostRecentStartFirst', () => {
-    // GIVEN: two cohorts of the same course, told apart by their dates
-    const cohorts = [
-      cohort({ id: 'FIRST-HALF', startDate: '2026-03-09', endDate: '2026-07-03' }),
-      cohort({ id: 'SECOND-HALF', startDate: '2026-08-03', endDate: '2026-11-27' }),
-    ];
-
-    // WHEN
-    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
-
-    // THEN
-    expect(ids).toEqual(['SECOND-HALF', 'FIRST-HALF']);
-  });
-
-  it('toCourseOptions_noCohorts_returnsNoOptions', () => {
-    // GIVEN / WHEN / THEN
-    expect(toCourseOptions([], LOCALE)).toEqual([]);
-  });
-
-  it('toCourseOptions_input_isNotReordered', () => {
-    // GIVEN
-    const cohorts = [cohort({ id: 'B', status: 'ARCHIVED' }), cohort({ id: 'A' })];
-
-    // WHEN
-    toCourseOptions(cohorts, LOCALE);
-
-    // THEN: the list of the resource keeps its order
-    expect(cohorts.map(item => item.id)).toEqual(['B', 'A']);
-  });
-
-  it('toCourseOptions_unreadableDate_isShownAsItArrived', () => {
-    // GIVEN / WHEN
-    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })], LOCALE);
+    const text = cohortStatusAndDates(cohort({ startDate: 'pronto' }), LOCALE);
 
     // THEN: formatDate would throw and take the whole picker down
-    expect(option.label).toContain('pronto – 27/11/2026');
+    expect(text).toContain('pronto – 27/11/2026');
   });
 
-  it('toCourseOptions_unknownStatus_goesLastAndIsShownAsItArrived', () => {
+  it('cohortStatusAndDates_unknownStatus_isShownAsItArrived', () => {
     // GIVEN: a status T02 could add later
-    const cohorts = [
-      cohort({ id: 'NEW', status: 'SUSPENDED' as MyCohortSummary['status'] }),
-      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
-    ];
+    const source = cohort({ status: 'SUSPENDED' as MyCohortSummary['status'] });
 
     // WHEN
-    const options = toCourseOptions(cohorts, LOCALE);
+    const text = cohortStatusAndDates(source, LOCALE);
 
     // THEN
-    expect(options.map(option => option.value)).toEqual(['ARCHIVED', 'NEW']);
-    expect(options[1].label).toContain('SUSPENDED');
+    expect(text).toContain('SUSPENDED');
   });
 
   it('COHORT_STATUS_LABELS_everyStatus_hasWordsForTheUser', () => {
@@ -1111,41 +1237,38 @@ describe('course on screen', () => {
     const source = cohort();
 
     // WHEN
-    const heading = toCourseHeading('C-1', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
     expect(heading).toEqual({
       name: 'Programación IV',
       detail: 'En curso · 03/08/2026 – 27/11/2026',
-      hasName: true,
     });
   });
 
-  it('toCourseHeading_cohortNotRead_fallsBackToTheIdAndSaysWhy', () => {
+  it('toCourseHeading_cohortNotRead_saysTheCourseHasNoNameAndWhy_neverShowsTheId', () => {
     // GIVEN: T02 did not answer, or answered with an error
     const source = undefined;
 
     // WHEN
-    const heading = toCourseHeading('6f1c0e2a-uuid', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
     expect(heading).toEqual({
-      name: '6f1c0e2a-uuid',
+      name: 'Curso sin nombre',
       detail: COURSE_NAME_UNAVAILABLE,
-      hasName: false,
     });
   });
 
-  it('toCourseHeading_cohortWithoutName_fallsBackToTheId', () => {
+  it('toCourseHeading_cohortWithoutName_saysTheCourseHasNoName', () => {
     // GIVEN
     const source = cohort({ courseBaseName: '' });
 
     // WHEN
-    const heading = toCourseHeading('C-1', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
-    expect(heading.name).toBe('C-1');
-    expect(heading.hasName).toBe(false);
+    expect(heading.name).toBe('Curso sin nombre');
   });
 });
 
@@ -1166,5 +1289,91 @@ describe('isAccessDenied', () => {
     // GIVEN / WHEN / THEN
     expect(isAccessDenied(new Error('boom'))).toBe(false);
     expect(isAccessDenied(undefined)).toBe(false);
+  });
+});
+
+describe('buildStudentActions', () => {
+  it('buildStudentActions_whenChallengesPassedDiffersFromPassedAttempts_usesChallengesPassed', () => {
+    // GIVEN: 8 passed attempts, but only 3 challenges passed
+    const summary = student({
+      attempts: 12,
+      passed: 8,
+      failed: 4,
+      challenges_passed: 3,
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'Test Student');
+
+    // THEN
+    const passAction = actions.find(a => a.id === 'act-pass-stu-1');
+    expect(passAction?.action).toBe('Aprobó 3 desafíos');
+    expect(passAction?.detail).toBe('Suma XP y recompensas en el curso.');
+  });
+
+  it('buildStudentActions_whenChallengesPassedOmitted_doesNotInferChallengesFromAttempts', () => {
+    // GIVEN: only the number of approved attempts is available
+    const summary = student({
+      attempts: 5,
+      passed: 2,
+      failed: 3,
+      challenges_passed: undefined,
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'Test Student');
+
+    // THEN
+    expect(actions.find(action => action.id === 'act-pass-stu-1')).toBeUndefined();
+  });
+
+  it('buildStudentActions_withI18nInEnglish_localizesAllStrings', () => {
+    // GIVEN
+    const summary = student({
+      studentId: 'stu-en',
+      attempts: 10,
+      passed: 7,
+      challenges_passed: 4,
+      failed: 3,
+      livesExhausted: 2,
+      lastActivityAt: '2026-10-01T10:00:00-03:00',
+    });
+
+    const fakeEnI18n = new FakeI18nPort({
+      'admin.teacherPanel.actions.passedSingle': 'Passed 1 challenge',
+      'admin.teacherPanel.actions.passedPlural': 'Passed {{ count }} challenges',
+      'admin.teacherPanel.actions.passedDetail': 'Earns XP and rewards in the course.',
+      'admin.teacherPanel.actions.failedSingle': 'Logged 1 failed attempt',
+      'admin.teacherPanel.actions.failedPlural': 'Logged {{ count }} failed attempts',
+      'admin.teacherPanel.actions.failedDetail': 'Attempts pending completion.',
+      'admin.teacherPanel.actions.livesExhausted': 'Exhausted lives on the platform',
+      'admin.teacherPanel.actions.livesExhaustedDetailSingle': 'Ran out of lives 1 time.',
+      'admin.teacherPanel.actions.livesExhaustedDetailPlural':
+        'Ran out of lives {{ count }} times.',
+      'admin.teacherPanel.actions.lastActivity': 'Last activity in the course',
+      'admin.teacherPanel.actions.lastActivityDetail': 'Record for student {{ name }}.',
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'John Doe', fakeEnI18n);
+
+    // THEN
+    expect(actions).toHaveLength(4);
+
+    const passAction = actions.find(a => a.id === 'act-pass-stu-en');
+    expect(passAction?.action).toBe('Passed 4 challenges');
+    expect(passAction?.detail).toBe('Earns XP and rewards in the course.');
+
+    const failAction = actions.find(a => a.id === 'act-fail-stu-en');
+    expect(failAction?.action).toBe('Logged 3 failed attempts');
+    expect(failAction?.detail).toBe('Attempts pending completion.');
+
+    const livesAction = actions.find(a => a.id === 'act-lives-stu-en');
+    expect(livesAction?.action).toBe('Exhausted lives on the platform');
+    expect(livesAction?.detail).toBe('Ran out of lives 2 times.');
+
+    const sessionAction = actions.find(a => a.id === 'act-session-stu-en');
+    expect(sessionAction?.action).toBe('Last activity in the course');
+    expect(sessionAction?.detail).toBe('Record for student John Doe.');
   });
 });

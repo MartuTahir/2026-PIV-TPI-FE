@@ -9,18 +9,12 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 describe('WalletInventoryPanelComponent', () => {
   let fixture: ComponentFixture<WalletInventoryPanelComponent>;
   let host: HTMLElement;
-  const [first, second] = COURSES_FIXTURE;
+  const [first] = COURSES_FIXTURE;
 
   const showCourse = (course: CourseAccounting): void => {
     fixture.componentRef.setInput('course', course);
     fixture.detectChanges();
   };
-  const detail = (): string => host.querySelector('.detail')?.textContent?.trim() ?? '';
-  const pickFirstItem = (): void => {
-    host.querySelector<HTMLButtonElement>('button.pick')?.click();
-    fixture.detectChanges();
-  };
-
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [provideSpanishI18n()],
@@ -31,21 +25,20 @@ describe('WalletInventoryPanelComponent', () => {
     showCourse(first);
   });
 
-  it('shows the detail of the picked item', () => {
-    expect(detail()).toContain('Tocá un ítem');
+  it('explains the item statuses from a help button beside the title, not inside it', () => {
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
 
-    pickFirstItem();
-
-    expect(host.querySelector('button.pick.selected')).not.toBeNull();
-    expect(detail()).not.toContain('Tocá un ítem');
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
+    expect(host.querySelector('.title-row #wallet-inventory-title')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('keeps the picked item while the same course refreshes (e.g. after a reload)', () => {
-    pickFirstItem();
+  it('puts Mercado first and Ver inventario last', () => {
+    const labels = Array.from(host.querySelectorAll('footer generic-button')).map(b =>
+      b.textContent?.trim(),
+    );
 
-    showCourse({ ...first });
-
-    expect(host.querySelector('button.pick.selected')).not.toBeNull();
+    expect(labels).toEqual(['Mercado', 'Ver inventario']);
   });
 
   it('asks the page to open the market and the inventory instead of linking by itself', () => {
@@ -66,32 +59,22 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.querySelector('footer [href]')).toBeNull();
   });
 
-  it('forgets the picked item when the student switches to another course', () => {
-    pickFirstItem();
-
-    showCourse(second);
-
-    expect(host.querySelector('button.pick.selected')).toBeNull();
-    expect(detail()).toContain('Tocá un ítem');
-  });
-
-  it('clears the detail when the picked item is no longer available in the course', () => {
-    pickFirstItem();
-    expect(detail()).not.toContain('Tocá un ítem');
-
-    showCourse({ ...first, unlockedItems: [] });
-
-    expect(host.querySelector('button.pick.selected')).toBeNull();
-    expect(detail()).toContain('Tocá un ítem');
-  });
-
-  it('shows the equipped items by scope and how many are reserved', () => {
-    const badges = Array.from(host.querySelectorAll('.equipped generic-badge')).map(b =>
+  it('shows the backpack rows with the equipped units, the free slots and the reserved count', () => {
+    const badges = Array.from(host.querySelectorAll('.compartment generic-badge')).map(b =>
       b.textContent?.trim(),
     );
 
-    expect(badges).toEqual(['Todos los desafíos', 'Teóricos']);
+    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Accesorios']);
+    // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
+    expect(host.querySelectorAll('.compartment app-accounting-item-slot').length).toBe(3);
+    expect(host.querySelectorAll('.compartment generic-item-slot').length).toBe(6);
     expect(host.querySelector('.reserved')?.textContent).toContain('1 en uso en un desafío');
+  });
+
+  it('shows only the equipped items, without the available ones nor a detail line', () => {
+    expect(host.textContent).not.toContain('Disponibles');
+    expect(host.textContent).not.toContain('Tocá un ítem');
+    expect(host.querySelectorAll('generic-item-tile').length).toBe(3);
   });
 
   it('counts every owned unit, in any state', () => {

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -9,7 +9,12 @@ import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calcu
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { sceneArt, SceneArt } from './arcade-scenes';
-import { ArcadeWalkwayComponent, TALK_RANGE, WalkwayNavigation } from './arcade-walkway.component';
+import {
+  ArcadeWalkwayComponent,
+  MACHINE_CLOSE_MS,
+  TALK_RANGE,
+  WalkwayNavigation,
+} from './arcade-walkway.component';
 import { stationOf } from './walkway-stations';
 
 /** The meadow without the extras, as the walkway's own tests play on. */
@@ -50,26 +55,28 @@ beforeEach(() => {
   TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe('walkway machines (typewriter and calculator)', () => {
   describe('stationOf', () => {
     it('gives a calculator to a NUMERIC question', () => {
       expect(stationOf(questions[0])).toEqual({
         mechanic: 'CALCULATOR',
-        spots: [{ kind: 'calculator' }],
+        spots: [],
       });
     });
 
-    it('gives a typewriter to a SHORT_ANSWER question, as a station of its own', () => {
+    it('gives a typewriter to a SHORT_ANSWER question, as a station with no desk', () => {
       expect(stationOf(questions[1])).toEqual({
         mechanic: 'TYPEWRITER',
-        spots: [{ kind: 'typewriter' }],
+        spots: [],
       });
     });
 
-    it('gives a lectern to an OPEN_ANSWER question, as a station of its own', () => {
+    it('gives a lectern to an OPEN_ANSWER question, as a station with no desk', () => {
       expect(stationOf(questions[2])).toEqual({
         mechanic: 'LECTERN',
-        spots: [{ kind: 'lectern' }],
+        spots: [],
       });
     });
   });
@@ -93,9 +100,9 @@ describe('walkway machines (typewriter and calculator)', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
-    /** Puts the player in front of the machine of a question. */
+    /** Puts the player in front of the character of a question: its machine opens from there. */
     const standAtMachine = (index: number): void => {
-      walkway.playerX.set(walkway.spotX(index, 0));
+      walkway.playerX.set(walkway.npcX(index));
       fixture.detectChanges();
     };
 
@@ -105,54 +112,41 @@ describe('walkway machines (typewriter and calculator)', () => {
       return found ? (found.componentInstance as T) : null;
     };
 
-    it('puts a desk after the character of each NUMERIC and SHORT_ANSWER question only', () => {
+    it('puts no desk or lectern on the walkway: the machine opens from its character', () => {
       const host = render();
 
-      expect(host.querySelectorAll('.desk.calculator').length).toBe(1);
-      expect(host.querySelectorAll('.desk.typewriter').length).toBe(1);
-      expect(host.querySelectorAll('.desk').length).toBe(2);
+      expect(host.querySelectorAll('.desk').length).toBe(0);
+      expect(host.querySelectorAll('.lectern').length).toBe(0);
     });
 
-    it('puts a lectern after the character of an OPEN_ANSWER question', () => {
-      const host = render();
-
-      expect(host.querySelectorAll('.lectern').length).toBe(1);
-    });
-
-    it('shows the prompt of each machine when the player is at it', () => {
+    it('shows the talk prompt at the character of each machine', () => {
       render();
 
-      standAtMachine(0);
-      expect(walkway.promptLabel()).toBe('E: usar la calculadora');
-
-      standAtMachine(1);
-      expect(walkway.promptLabel()).toBe('E: usar la máquina de escribir');
-
-      standAtMachine(2);
-      expect(walkway.promptLabel()).toBe('E: escribir en el atril');
-    });
-
-    it('shows the question once: nothing near the machine, the sign after E on its character (H4)', () => {
-      const host = render();
-
       for (const index of [0, 1, 2]) {
-        walkway.playerX.set(walkway.npcX(index));
-        fixture.detectChanges();
-        expect(host.querySelector('.question-sign')).toBeNull();
-        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'e' }));
-        fixture.detectChanges();
-
-        expect(host.querySelector('.question-sign')?.textContent).toContain(
-          questions[index].statement,
-        );
-        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Escape' }));
-        fixture.detectChanges();
         standAtMachine(index);
-        expect(host.querySelector('.question-sign')).toBeNull();
+        expect(walkway.promptLabel()).toBe('Hablar (E)');
       }
     });
 
-    it('opens the calculator on E next to it, and the typewriter on the next question', () => {
+    it('opens the question with its machine on E at the character, with no sign first', () => {
+      const host = render();
+
+      for (const index of [0, 1, 2]) {
+        standAtMachine(index);
+        expect(host.querySelector('.machine-dialog')).toBeNull();
+        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'e' }));
+        fixture.detectChanges();
+
+        expect(host.querySelector('.question-sign')).toBeNull();
+        expect(host.querySelector('.machine-dialog')?.textContent).toContain(
+          questions[index].statement,
+        );
+        walkway.closeMachine();
+        fixture.detectChanges();
+      }
+    });
+
+    it('opens the calculator on E at its character, and the typewriter on the next question', () => {
       render();
 
       standAtMachine(0);
@@ -183,6 +177,7 @@ describe('walkway machines (typewriter and calculator)', () => {
     });
 
     it('answers a NUMERIC question with its value, in the dialog shape', () => {
+      vi.useFakeTimers();
       render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -194,11 +189,16 @@ describe('walkway machines (typewriter and calculator)', () => {
       fixture.detectChanges();
 
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 31, response: { value: 12.5 } });
+      // The pad stays a second, with the "sent" mark over it, and then closes by itself.
+      expect(padOf(CalculatorPadComponent)).not.toBeNull();
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(CalculatorPadComponent)).toBeNull();
       expect(walkway.busy()).toBe(false);
     });
 
     it('replaces "Seguir caminando" with "Entregar", which sends the pad and closes it (4.6)', () => {
+      vi.useFakeTimers();
       const host = render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -221,6 +221,8 @@ describe('walkway machines (typewriter and calculator)', () => {
       fixture.detectChanges();
 
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 32, response: { answer: 'O(n)' } });
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(TypewriterPadComponent)).toBeNull();
     });
 
@@ -260,6 +262,7 @@ describe('walkway machines (typewriter and calculator)', () => {
     });
 
     it('answers an OPEN_ANSWER question with the text sealed on the lectern, in the dialog shape', () => {
+      vi.useFakeTimers();
       render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -276,8 +279,28 @@ describe('walkway machines (typewriter and calculator)', () => {
         itemVersionId: 33,
         response: { answer: 'Es una clase que no se puede instanciar.' },
       });
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(ParchmentPadComponent)).toBeNull();
       expect(walkway.busy()).toBe(false);
+    });
+
+    it('ignores a second send while the machine is about to close, and Escape closes it at once', () => {
+      vi.useFakeTimers();
+      render();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+      standAtMachine(0);
+      walkway.interact();
+      fixture.detectChanges();
+
+      walkway.confirmCalculator(1);
+      walkway.confirmCalculator(2);
+
+      expect(answered).toHaveBeenCalledTimes(1);
+      walkway.closeMachine();
+      fixture.detectChanges();
+      expect(padOf(CalculatorPadComponent)).toBeNull();
     });
 
     it('writes the saved answer of an OPEN_ANSWER question on the lectern when it reopens', () => {
@@ -333,20 +356,31 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(padOf(CalculatorPadComponent)!.skin()).toBe('classic');
     });
 
-    it('draws the sealed lectern with its -answered picture, in the scene case', () => {
-      const host = render('FREE', { 33: { answer: 'sellada' } });
+    it('puts the scene back at its origin when the browser scrolls it, so the dialog stays in view', () => {
+      const host = render();
+      const scene = host.querySelector<HTMLElement>('.scene')!;
+      standAtMachine(0);
+      walkway.interact();
+      fixture.detectChanges();
 
-      const lectern = host.querySelector<HTMLElement>('.lectern')!;
-      expect(lectern.style.backgroundImage).toContain(
-        'mechanics/lectern/wood/lectern-answered.png',
-      );
+      scene.scrollLeft = 300;
+      scene.dispatchEvent(new Event('scroll'));
+
+      expect(scene.scrollLeft).toBe(0);
     });
 
-    it('draws the answered desk with its -done picture, in the scene case', () => {
-      const host = render('FREE', { 32: { answer: 'O(n)' } });
+    it('keeps the question open when its machine closes without an answer, in FORWARD_ONLY', () => {
+      render('FORWARD_ONLY');
+      const committed = vi.fn();
+      walkway.committed.subscribe(committed);
+      standAtMachine(0);
+      walkway.interact();
+      fixture.detectChanges();
 
-      const desk = host.querySelector<HTMLElement>('.desk.typewriter')!;
-      expect(desk.style.backgroundImage).toContain('mechanics/desk/wood/desk-typewriter-done.png');
+      walkway.closeMachine();
+
+      expect(committed).not.toHaveBeenCalled();
+      expect(walkway.isLocked(0)).toBe(false);
     });
   });
 });

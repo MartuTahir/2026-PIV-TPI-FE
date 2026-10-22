@@ -6,21 +6,21 @@ describe('accounting stock', () => {
     id: 'shield',
     scope: 'ALL',
     name: 'Escudo',
-    icon: 'lock',
+    art: { kind: 'shield', tier: 2 },
     quantity: 2,
   };
   const book: AccountingItem = {
     id: 'book',
     scope: 'THEORETICAL_ONLY',
     name: 'Libro',
-    icon: 'pdf',
+    art: { kind: 'chest', tier: 1 },
     quantity: 1,
   };
   const mystery: AccountingItem = {
     id: 'mystery',
     scope: 'NO_EXAMS',
     name: 'Misterio',
-    icon: 'scroll',
+    art: { kind: 'chest', tier: 1 },
     quantity: 1,
   };
 

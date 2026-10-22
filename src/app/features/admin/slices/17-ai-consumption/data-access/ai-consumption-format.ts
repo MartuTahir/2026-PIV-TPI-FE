@@ -35,14 +35,22 @@ export function moneyOf(amount: DecimalUsd, locale: string): string {
 }
 
 /**
- * Short label of a course: its resolved name, or its abbreviated id. The full id stays in the
- * accessible title set by the caller.
+ * Label of a course: its resolved name, or the caller's "unnamed course" text. The id is never
+ * shown, not even abbreviated: a UUID means nothing to the admin reading the screen.
  *
  * @param id course id.
  * @param names resolved names by id, when the caller has them.
- * @returns the label to show.
+ * @param unnamed text to show while the name is on its way or when it cannot be read.
+ * @returns the label to show; empty when there is no course.
  */
-export function courseLabelOf(id: string, names?: ReadonlyMap<string, string>): string {
-  const name = names?.get(id);
-  return name ?? abbreviateUuid(id, CONSUMPTION_UUID_VISIBLE);
+export function courseLabelOf(
+  id: string,
+  names: ReadonlyMap<string, string> | undefined,
+  unnamed: string,
+): string {
+  const trimmed = id?.trim() ?? '';
+  if (trimmed === '') {
+    return '';
+  }
+  return names?.get(trimmed) ?? unnamed;
 }

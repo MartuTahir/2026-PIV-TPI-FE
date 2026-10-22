@@ -1,4 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
 
@@ -6,6 +8,8 @@ import {
   DifficultyPercent,
   GenerationDocumentReference,
   GenerationMaterialDocument,
+  GenerationRequest,
+  GenerationRequestParameters,
   GenerationRequestPayload,
   GeneratorProblem,
   TypePercent,
@@ -63,7 +67,7 @@ export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
 /** The split the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
   totalQuestions: 10,
-  typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
   difficultyPercent: { easy: 30, medium: 50, hard: 20 },
   documents: [],
   focusTopic: '',
@@ -225,21 +229,198 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
 export const nextPollDelay = (elapsedMs: number): number =>
   elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
 
-/** Message for the professor when a request ends in `FAILED`, by `failure_code`. */
+/**
+ * Message for the professor when a request ends in `FAILED`, by `failure_code`.
+ * @param failureCode why the request failed, when the service said it
+ * @param canAdjust whether the page offers "Ajustar el pedido" for this request, so
+ *   the message can point to it (never to a button that is not there)
+ */
 export const failureMessage = (
   failureCode: string | undefined,
   t: TheoryTranslate = key => key,
+  canAdjust = false,
 ): string => {
+  const pointToAdjust = (message: string): string =>
+    canAdjust ? `${message} ${t('theoretical.generator.failure.adjust')}` : message;
   switch (failureCode) {
     case 'INSUFFICIENT_MATERIAL':
-      return t('theoretical.generator.failure.insufficient');
+      return pointToAdjust(t('theoretical.generator.failure.insufficient'));
     case 'INVALID_REQUEST':
-      return t('theoretical.generator.failure.invalid');
+      return pointToAdjust(t('theoretical.generator.failure.invalid'));
     case 'ATTEMPTS_EXHAUSTED':
       return t('theoretical.generator.failure.exhausted');
+    case 'AI_DISABLED':
+      return t('theoretical.generator.failure.aiDisabled');
     default:
       return t('theoretical.generator.failure.generic');
   }
+};
+
+/** Failures the professor fixes by changing the request: fewer questions, more material, valid data. */
+const ADJUSTABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'];
+
+/**
+ * Failures that the same request would hit again. `AI_DISABLED` is one of them but is not
+ * adjustable: the course does not use AI, and no change to the request changes that.
+ */
+const NON_RETRYABLE_FAILURES: readonly string[] = [...ADJUSTABLE_FAILURES, 'AI_DISABLED'];
+
+/**
+ * Whether retrying a `FAILED` request with the same parameters makes sense
+ * (HU92 CA4). A model failure may pass on a new request; missing material or
+ * an invalid request would fail again, so the professor changes the request.
+ * @param failureCode why the request failed, when the service said it
+ * @returns true when the page offers to retry
+ */
+export const isRetryableFailure = (failureCode: string | undefined): boolean =>
+  !NON_RETRYABLE_FAILURES.includes(failureCode ?? '');
+
+/**
+ * A request's parameters as the case converter leaves them: it keeps the snake_case key of the
+ * percent maps and of the focus topic, so both spellings are accepted.
+ */
+type WireParameters = GenerationRequestParameters & {
+  type_percent?: TypePercent;
+  difficulty_percent?: DifficultyPercent;
+  focus_topic?: string;
+};
+
+/**
+ * The parameters of a request with their percent maps under `typePercent` and `difficultyPercent`.
+ * @param request a request as E1, E2 or E3 return it
+ * @returns the parameters, or undefined when the service did not return them
+ */
+export const parametersOf = (
+  request: GenerationRequest,
+): GenerationRequestParameters | undefined => {
+  const wire: WireParameters | undefined = request.parameters;
+  if (!wire) {
+    return undefined;
+  }
+  return {
+    ...wire,
+    typePercent: wire.typePercent ?? wire.type_percent,
+    difficultyPercent: wire.difficultyPercent ?? wire.difficulty_percent,
+    focusTopic: wire.focusTopic ?? wire.focus_topic,
+  };
+};
+/**
+ * Builds the body of E1 that asks again for a request, from what the service
+ * returned for it (HU92 CA4).
+ * @param request a request as E1, E2 or E3 return it
+ * @returns the body, or undefined when the service did not return the parameters
+ */
+export const toRetryPayload = (
+  request: GenerationRequest,
+): GenerationRequestPayload | undefined => {
+  const parameters = parametersOf(request);
+  // Without a split the body would carry an empty one, which the service rejects with 400.
+  if (!parameters?.typePercent || !parameters.difficultyPercent) {
+    return undefined;
+  }
+  const payload: GenerationRequestPayload = {
+    kind: request.kind,
+    totalQuestions: request.totalQuestions,
+    typePercent: { ...parameters.typePercent },
+    difficultyPercent: { ...parameters.difficultyPercent },
+    documents: parameters.documents.map(({ documentId, pageFrom, pageTo }) => {
+      const reference: GenerationDocumentReference = { documentId };
+      if (pageFrom !== undefined) {
+        reference.pageFrom = pageFrom;
+      }
+      if (pageTo !== undefined) {
+        reference.pageTo = pageTo;
+      }
+      return reference;
+    }),
+  };
+  if (parameters.focusTopic !== undefined) {
+    payload.focusTopic = parameters.focusTopic;
+  }
+  if (parameters.instructions !== undefined) {
+    payload.instructions = parameters.instructions;
+  }
+  return payload;
+};
+
+/** Why the professor adjusts a request: the hint shown next to the form depends on it. */
+export type AdjustmentReason = 'insufficient' | 'invalid';
+
+/**
+ * Why a failed request is adjusted instead of retried.
+ * @param failureCode why the request failed, when the service said it
+ * @returns the reason, or undefined when the failure is retried as it is or no adjustment fixes it
+ */
+export const adjustmentReasonOf = (
+  failureCode: string | undefined,
+): AdjustmentReason | undefined => {
+  if (!ADJUSTABLE_FAILURES.includes(failureCode ?? '')) {
+    return undefined;
+  }
+  return failureCode === 'INSUFFICIENT_MATERIAL' ? 'insufficient' : 'invalid';
+};
+
+/** What the adjustment had to leave out of the request to fit the current material. */
+export interface AdjustmentRemovals {
+  /** Documents that are no longer in the course material. */
+  documents: number;
+  /** Names of the documents that stay but lost their page range, because it no longer fits. */
+  pageRanges: string[];
+}
+
+/** A failed request turned into a form the professor can correct. */
+export interface AdjustedRequest {
+  value: GenerationFormValue;
+  removals: AdjustmentRemovals;
+}
+
+/**
+ * Builds the form that "Ajustar el pedido" preloads from a failed request
+ * (HU92 CA4). What the course material no longer has cannot be sent again: a
+ * missing document is dropped, and a page range beyond the pages the document
+ * has now is dropped while the document stays. Nothing is sent from here: the
+ * professor corrects the form and submits it as a new request.
+ * @param request a request as E1, E2 or E3 return it
+ * @param material the documents the generator can read now for the cohort
+ * @returns the form and what was left out, or undefined when the service did not return the parameters
+ */
+export const toAdjustedForm = (
+  request: GenerationRequest,
+  material: GenerationMaterialDocument[],
+): AdjustedRequest | undefined => {
+  const parameters = parametersOf(request);
+  if (!parameters) {
+    return undefined;
+  }
+  const removals: AdjustmentRemovals = { documents: 0, pageRanges: [] };
+  const documents: GenerationFormDocument[] = [];
+  for (const { documentId, pageFrom, pageTo } of parameters.documents) {
+    const known = material.find(document => document.id === documentId);
+    if (!known) {
+      removals.documents++;
+      continue;
+    }
+    const fits = (page: number | undefined): boolean =>
+      page === undefined || (page >= 1 && page <= known.pageCount);
+    const ordered = pageFrom === undefined || pageTo === undefined || pageFrom <= pageTo;
+    if (fits(pageFrom) && fits(pageTo) && ordered) {
+      documents.push({ documentId, pageFrom: pageFrom ?? null, pageTo: pageTo ?? null });
+    } else {
+      removals.pageRanges.push(known.name);
+      documents.push({ documentId, pageFrom: null, pageTo: null });
+    }
+  }
+  return {
+    value: {
+      totalQuestions: request.totalQuestions,
+      typePercent: { ...parameters.typePercent },
+      difficultyPercent: { ...parameters.difficultyPercent },
+      documents,
+      focusTopic: parameters.focusTopic ?? '',
+      instructions: parameters.instructions ?? '',
+    },
+    removals,
+  };
 };
 
 /**
@@ -273,17 +454,40 @@ export interface GeneratorErrorView {
   retryable: boolean;
 }
 
-const problemOf = (error: HttpErrorResponse): GeneratorProblem =>
-  error.error !== null && typeof error.error === 'object' ? (error.error as GeneratorProblem) : {};
+/** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
+export interface HttpFailure {
+  status: number;
+  problem: GeneratorProblem;
+  /** Only for a raw response: the `ApiError` of `authInterceptor` does not keep them. */
+  headers?: HttpHeaders;
+}
 
-const retryAfterSeconds = (
-  error: HttpErrorResponse,
-  problem: GeneratorProblem,
-): number | undefined => {
-  if (typeof problem.retryAfter === 'number') {
-    return problem.retryAfter;
+/**
+ * Reads a failed call. `authInterceptor` turns every `problem+json` answer (llm-service and the
+ * bank send them) into an `ApiError`, after `caseConverterInterceptor` turned its keys camelCase;
+ * anything else, such as a network failure (status 0), stays an `HttpErrorResponse`.
+ * @param error what the call failed with
+ * @returns the status and the body, or undefined when the error is not an HTTP failure
+ */
+export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
+  if (error instanceof ApiError) {
+    return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
-  const header = Number(error.headers?.get('Retry-After'));
+  if (error instanceof HttpErrorResponse) {
+    const problem =
+      error.error !== null && typeof error.error === 'object'
+        ? (error.error as GeneratorProblem)
+        : {};
+    return { status: error.status, problem, headers: error.headers };
+  }
+  return undefined;
+};
+
+const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
+  if (typeof failure.problem.retryAfter === 'number') {
+    return failure.problem.retryAfter;
+  }
+  const header = Number(failure.headers?.get('Retry-After'));
   return Number.isFinite(header) && header > 0 ? header : undefined;
 };
 
@@ -297,20 +501,21 @@ export const describeGeneratorError = (
   error: unknown,
   t: TheoryTranslate = key => key,
 ): GeneratorErrorView => {
-  if (!(error instanceof HttpErrorResponse)) {
+  const failure = httpFailureOf(error);
+  if (!failure) {
     return {
       message: t('theoretical.generator.errors.unexpected'),
       violations: [],
       retryable: true,
     };
   }
-  const problem = problemOf(error);
+  const { problem } = failure;
   const view = (message: string, retryable = false): GeneratorErrorView => ({
     message,
     violations: problem.violations ?? [],
     retryable,
   });
-  switch (error.status) {
+  switch (failure.status) {
     case 0:
       return view(t('theoretical.generator.errors.offline'), true);
     case 400:
@@ -321,13 +526,18 @@ export const describeGeneratorError = (
       return view(t('theoretical.generator.errors.forbidden'));
     case 404:
       return view(t('theoretical.generator.errors.notFound'));
+    case 409:
+      // The course does not use AI: sending it again gets the same 409.
+      return problem.error === 'ai_disabled'
+        ? view(t('theoretical.generator.errors.aiDisabled'))
+        : view(t('theoretical.generator.errors.generic'), true);
     case 422:
       return view(t('theoretical.generator.errors.reused'), true);
     case 429: {
       if (problem.error === 'budget_exceeded') {
         return view(t('theoretical.generator.errors.budget'));
       }
-      const wait = retryAfterSeconds(error, problem);
+      const wait = retryAfterSeconds(failure);
       return view(
         wait === undefined
           ? t('theoretical.generator.errors.limit')

@@ -8,26 +8,19 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
 
-import {
-  GenericAvatar,
-  GenericButton,
-  GenericCheckbox,
-  GenericInput,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericButton, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
+import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 /** Mirrors PasswordPolicy.MIN_CHARACTERS in users-service — keep both in sync. */
 const PASSWORD_VALIDATORS = [
@@ -42,7 +35,9 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 function passwordsMatch(group: {
   value: { password: string; confirmPassword: string };
 }): ValidationErrors | null {
-  return group.value.password === group.value.confirmPassword ? null : { mismatch: true };
+  return group.value.password.trim() === group.value.confirmPassword.trim()
+    ? null
+    : { mismatch: true };
 }
 
 /**
@@ -60,11 +55,11 @@ function passwordsMatch(group: {
     AuthShell,
     GenericAvatar,
     GenericButton,
-    GenericCheckbox,
+    GenericImportButton,
     GenericInput,
-    GenericSpinner,
     TPipe,
     PasswordStrength,
+    TermsAcceptanceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-register-page.component.html',
@@ -74,7 +69,6 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly flow = inject(InvitationFlowState);
   private readonly invitationService = inject(InvitationService);
-  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly i18n = inject(I18nPort);
@@ -96,11 +90,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly photoError = signal<string | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly avatarKey = signal<string | null>(null);
-  protected readonly showTerms = signal(false);
-
-  protected readonly terms = toSignal(this.authService.terms().pipe(catchError(() => of(null))), {
-    initialValue: null,
-  });
+  /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
+  protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group(
     {
@@ -128,10 +119,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   }
 
   /** Client-side checks are UX only; users-service is the authority. */
-  onPhotoSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+  onPhotoSelected(files: File[]): void {
+    const file = files[0];
     if (!file || this.uploadingPhoto()) return;
 
     if (!AVATAR_TYPES.includes(file.type)) {
@@ -184,12 +173,14 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const termsVersion = this.terms()?.version;
+    const termsVersion = this.termsVersion();
     if (!termsVersion) {
       this.errorMessage.set(this.i18n.t('invitation.register.currentTermsLoadFailed'));
       return;
     }
 
+    this.form.controls.password.setValue(this.form.controls.password.value.trim());
+    this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;
@@ -220,7 +211,11 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.loading.set(false);
           this.errorMessage.set(
-            invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
+            invitationErrorMessage(
+              error,
+              this.i18n.t('invitation.register.submitFailed'),
+              this.i18n,
+            ),
           );
         },
       });

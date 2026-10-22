@@ -1,8 +1,17 @@
 import { firstValueFrom } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import type { Activity, NodeDetail, Progress, Roadmap, Section } from './roadmap.models';
+import type {
+  Activity,
+  MissingRule,
+  NodeDetail,
+  NodeStatus,
+  Progress,
+  Roadmap,
+  RuleGroup,
+  Section,
+} from './roadmap.models';
 import {
   contentNodeIdsOf,
   isUnitLocked,
@@ -10,8 +19,10 @@ import {
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
+  type UnitNodeEntry,
 } from './unit-content';
-import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
+import { COURSE_SEED_ID, DEMO_STUDENT_ID, roadmapSeed } from '../mocks/seed';
 
 describe('unit content (HU-05, T-05.4)', () => {
   let adapter: InMemoryRoadmapAdapter;
@@ -43,7 +54,9 @@ describe('unit content (HU-05, T-05.4)', () => {
     const [first] = unit.nodes;
     expect(first.status).toBe('unlocked');
     expect(first.status === 'unlocked' && first.readByMe).toBe(false);
-    expect(isUnitLocked(unit.nodes)).toBe(false);
+
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    expect(isUnitLocked(unitNodeEntriesOf(section, progress, unit.nodes))).toBe(false);
   });
 
   it('lists a node as read once the student marked it', async () => {
@@ -65,7 +78,11 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(unit.nodes.length).toBeGreaterThan(0);
     expect(unit.nodes.every(n => n.status === 'locked')).toBe(true);
     expect(unit.nodes.some(n => 'title' in n)).toBe(false);
-    expect(isUnitLocked(unit.nodes)).toBe(true);
+
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const entries = unitNodeEntriesOf(section, progress, unit.nodes);
+    expect(entries.every(entry => entry.status === 'locked')).toBe(true);
+    expect(isUnitLocked(entries)).toBe(true);
   });
 
   it('fails with 404 when the unit is not in the roadmap', async () => {
@@ -99,8 +116,99 @@ describe('unit content (HU-05, T-05.4)', () => {
     ];
 
     expect(readingSummaryOf(nodes)).toEqual({ read: 1, available: 2 });
-    expect(isUnitLocked(nodes)).toBe(false);
+  });
+});
+
+describe('isUnitLocked (every node of the unit, not only content)', () => {
+  const entry = (id: string, status: NodeStatus): UnitNodeEntry => ({
+    id,
+    type: 'practical-challenge',
+    status,
+    isMandatory: true,
+  });
+
+  it('is not locked while a single node can be entered', () => {
+    expect(isUnitLocked([entry('a', 'locked'), entry('b', 'enabled')])).toBe(false);
+  });
+
+  it('is locked when every node is locked', () => {
+    expect(isUnitLocked([entry('a', 'locked'), entry('b', 'locked')])).toBe(true);
+  });
+
+  it('also locks a unit with no content nodes, which the old check missed', () => {
+    expect(isUnitLocked([entry('q-1', 'locked')])).toBe(true);
+  });
+
+  it('is not locked when the unit has no nodes', () => {
     expect(isUnitLocked([])).toBe(false);
+  });
+});
+
+describe('visibleNodeNamesOf (T-59.3)', () => {
+  const act = (id: string, name: string): Activity => ({
+    id,
+    name,
+    type: 'theory',
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  });
+  const sections: Section[] = [
+    {
+      id: 's-1',
+      name: 'U1',
+      xpThreshold: 0,
+      order: 1,
+      activities: [act('a', 'Intro'), act('b', 'Tipos')],
+    },
+    {
+      id: 's-2',
+      name: 'U2',
+      xpThreshold: 0,
+      order: 2,
+      activities: [act('c', 'Bucles'), act('d', 'Listas'), act('e', '')],
+    },
+  ];
+  const progressOf = (nodes: Progress['nodes']): Progress => ({
+    studentId: 's',
+    courseCohortId: 'c',
+    xpTotal: 0,
+    currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
+    nodes,
+  });
+
+  it('names the visible nodes of every unit, so a rule can point to another unit', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'b', status: 'enabled' },
+        { nodeId: 'c', status: 'enabled' },
+      ]),
+    );
+
+    expect([...names]).toEqual([
+      ['a', 'Intro'],
+      ['b', 'Tipos'],
+      ['c', 'Bucles'],
+    ]);
+  });
+
+  it('leaves out the locked, hidden, unnamed and unknown nodes (HU-05 CA2)', () => {
+    const names = visibleNodeNamesOf(
+      sections,
+      progressOf([
+        { nodeId: 'a', status: 'locked', blockReason: 'prerequisite_pending' },
+        { nodeId: 'b', status: 'enabled', hidden: true },
+        { nodeId: 'e', status: 'enabled' },
+      ]),
+    );
+
+    expect(names.size).toBe(0);
+    expect(visibleNodeNamesOf(sections, undefined).size).toBe(0);
   });
 });
 
@@ -126,6 +234,8 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     courseCohortId: 'c',
     xpTotal: 0,
     currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes,
   });
 
@@ -133,6 +243,42 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     const entries = unitNodeEntriesOf(section, progress([]), []);
 
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+  });
+
+  describe('what is left of the rule of a locked node (T-59.3)', () => {
+    const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 'c-1' }, { elementId: 'q-1' }] };
+    const withRule: Section = {
+      ...section,
+      activities: section.activities.map(a => (a.id === 'p-1' ? { ...a, rule } : a)),
+    };
+    const missing: MissingRule = {
+      op: 'AND',
+      missingXp: 0,
+      missingElements: ['q-1'],
+      missingGroups: [],
+    };
+    const locked = (extra: Partial<Progress['nodes'][number]>): Progress =>
+      progress([
+        { nodeId: 'p-1', status: 'locked', blockReason: 'prerequisite_pending', ...extra },
+      ]);
+
+    it('carries the whole rule and what is missing, never a title', () => {
+      const entry = unitNodeEntriesOf(withRule, locked({ missing }), [])[2];
+
+      expect(entry).toMatchObject({ status: 'locked', rule, missing });
+      expect(entry.title).toBeUndefined();
+    });
+
+    it('stays as before when the backend sends no missing part or the node has no rule', () => {
+      expect('missing' in unitNodeEntriesOf(withRule, locked({}), [])[2]).toBe(false);
+      expect('rule' in unitNodeEntriesOf(section, locked({ missing }), [])[2]).toBe(false);
+    });
+
+    it('does not bring them to a node that is not locked', () => {
+      const open = progress([{ nodeId: 'p-1', status: 'enabled', missing }]);
+
+      expect('missing' in unitNodeEntriesOf(withRule, open, [])[2]).toBe(false);
+    });
   });
 
   it('keeps the reason of a locked node and never its title', () => {
@@ -210,5 +356,46 @@ describe('unitNodeEntriesOf (HU-14)', () => {
 
     expect(entries[0]).toMatchObject({ status: 'locked' });
     expect(entries[0].title).toBeUndefined();
+  });
+
+  it('filters out nodes marked as hidden by Courses restrictions (T-49.10)', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([{ nodeId: 'c-1', status: 'locked', hidden: true }]),
+      [],
+    );
+
+    expect(entries.map(e => e.id)).toEqual(['q-1', 'p-1']);
+  });
+
+  it('carries availableAt when a node is locked with date_restricted (T-49.12)', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([
+        {
+          nodeId: 'p-1',
+          status: 'locked',
+          blockReason: 'date_restricted',
+          availableAt: '2026-11-01',
+        },
+      ]),
+      [],
+    );
+
+    expect(entries.find(e => e.id === 'p-1')).toMatchObject({
+      status: 'locked',
+      blockReason: 'date_restricted',
+      availableAt: '2026-11-01',
+    });
+  });
+
+  it('reads the unit with the group the student chose (HU-44, T-33.1)', async () => {
+    const adapter = new InMemoryRoadmapAdapter();
+    const getRoadmap = vi.spyOn(adapter, 'getRoadmap');
+    const section = roadmapSeed().sections[0];
+
+    await firstValueFrom(loadUnitContent(adapter, COURSE_SEED_ID, section.id, 'g-2'));
+
+    expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2', { quiet: true });
   });
 });

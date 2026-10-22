@@ -11,12 +11,12 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { catchError, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBreadcrumb, GenericTable } from '@2026-p4-fe/ui';
+import { GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -140,12 +140,30 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(document.activeElement).toBe(root.querySelector('#library-heading'));
   });
 
+  it('keeps the metadata helper on its own row between toolbar and results', async () => {
+    await respond();
+
+    expect(root.querySelector('.data > .note')?.textContent).toContain('Los nombres de autores');
+    expect(root.querySelector('.toolbar .note')).toBeNull();
+    expect(root.querySelector('.refresh-status')).toBeNull();
+  });
+
   it('shows a loading state without stale rows', async () => {
     expect(component.resource.isLoading()).toBe(true);
     expect(root.querySelector('generic-skeleton')).not.toBeNull();
     expect(root.querySelector('generic-table')).toBeNull();
     expect(root.querySelector('.cards')).toBeNull();
     await respond();
+  });
+
+  it('names each table row with the kit identity cell', async () => {
+    await respond([challenge], 0, 1);
+    component.setViewMode('list');
+    fixture.detectChanges();
+
+    const cell = root.querySelector('generic-table generic-cell-name');
+    expect(cell?.textContent).toContain('Recursion');
+    expect(cell?.textContent).toContain(component.difficultyLabel(challenge));
   });
 
   it('keeps the table, pager and keyboard focus while requesting the next server page', async () => {
@@ -160,7 +178,7 @@ describe('ChallengeLibraryPageComponent', () => {
     nextPage.focus();
     nextPage.click();
     fixture.detectChanges();
-    expect(component.query()).toBe('');
+    expect(component.query()).toBe('rec');
     expect(component.snapshot()?.content[0].id).toBe(challenge.id);
     expect(root.querySelector('generic-table')).not.toBeNull();
     expect(root.querySelector('generic-pagination')).not.toBeNull();
@@ -180,22 +198,154 @@ describe('ChallengeLibraryPageComponent', () => {
     http.expectNone(req => req.url === endpoint);
   });
 
-  it('filters only current-page titles, without modifying server totals', async () => {
+  /** Lets the typing pause elapse, then runs the effects that send the request. */
+  async function letTypingPause(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    fixture.detectChanges();
+  }
+
+  it('sends the typed title to Motor once typing pauses, trimmed, and starts at the first page', async () => {
     await respond([challenge], 0, 17);
+    component.changePage(1);
+    fixture.detectChanges();
+    await respond([{ ...challenge, id: 'second', title: 'Second page' }], 1, 17);
+    expect(component.page()).toBe(1);
+
     component.query.set(' RECUR ');
     fixture.detectChanges();
+    http.expectNone(req => req.url === endpoint && req.params.has('search'));
+
+    await letTypingPause();
+    expect(component.page()).toBe(0);
+    http
+      .expectOne(
+        req =>
+          req.url === endpoint &&
+          req.params.get('status') === 'PUBLISHED' &&
+          req.params.get('search') === 'RECUR',
+      )
+      .flush({
+        content: [challenge],
+        page: 0,
+        size: 8,
+        totalElements: 1,
+        totalPages: 1,
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.snapshot()?.totalElements).toBe(1);
     expect(component.rows()).toHaveLength(1);
-    expect(component.snapshot()?.totalElements).toBe(17);
-    expect(root.textContent).toContain('El filtro solo se aplica a esta página');
-    http.expectNone(req => req.url === endpoint);
+    expect(root.textContent).not.toContain('solo se aplica a esta página');
   });
 
-  it('keeps the server pager when no current-page titles match', async () => {
+  it('keeps the search while paging through the matches', async () => {
+    component.query.set('arboles');
+    fixture.detectChanges();
+    await letTypingPause();
+    http
+      .expectOne(
+        req =>
+          req.url === endpoint &&
+          req.params.get('status') === 'PUBLISHED' &&
+          req.params.get('search') === 'arboles',
+      )
+      .flush({
+        content: [challenge],
+        page: 0,
+        size: 8,
+        totalElements: 17,
+        totalPages: 3,
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.changePage(1);
+    fixture.detectChanges();
+
+    expect(component.query()).toBe('arboles');
+    http
+      .expectOne(
+        req =>
+          req.url === endpoint &&
+          req.params.get('search') === 'arboles' &&
+          req.params.get('page') === '1',
+      )
+      .flush({ content: [], page: 1, size: 8, totalElements: 17, totalPages: 3 });
+  });
+
+  it('shows the no-match state, with a way back, when Motor finds nothing', async () => {
     await respond([challenge], 0, 17);
     component.query.set('missing');
     fixture.detectChanges();
-    expect(root.textContent).toContain('No hay coincidencias en esta página');
-    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    await letTypingPause();
+    http
+      .expectOne(
+        req =>
+          req.url === endpoint &&
+          req.params.get('status') === 'PUBLISHED' &&
+          req.params.get('search') === 'missing',
+      )
+      .flush({
+        content: [],
+        page: 0,
+        size: 8,
+        totalElements: 0,
+        totalPages: 0,
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('No hay coincidencias');
+    expect(root.textContent).not.toContain('No hay desafíos publicados');
+    expect(root.textContent).toContain('Limpiar búsqueda');
+  });
+
+  it('asks Motor again, without the search, when the field is cleared', async () => {
+    await respond([challenge], 0, 17);
+    component.query.set('missing');
+    fixture.detectChanges();
+    await letTypingPause();
+    http
+      .expectOne(
+        req =>
+          req.url === endpoint &&
+          req.params.get('status') === 'PUBLISHED' &&
+          req.params.get('search') === 'missing',
+      )
+      .flush({
+        content: [],
+        page: 0,
+        size: 8,
+        totalElements: 0,
+        totalPages: 0,
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.query.set('');
+    fixture.detectChanges();
+
+    const unfiltered = http.expectOne(
+      req =>
+        req.url === endpoint &&
+        req.params.get('status') === 'PUBLISHED' &&
+        !req.params.has('search'),
+    );
+    unfiltered.flush({ content: [challenge], page: 0, size: 8, totalElements: 1, totalPages: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.rows()).toHaveLength(1);
+  });
+
+  it('never filters the loaded page locally: what Motor returned is what is shown', async () => {
+    await respond([challenge], 0, 17);
+
+    component.query.set('zzz-not-in-any-title');
+    fixture.detectChanges();
+
+    expect(component.rows()).toEqual([challenge]);
+    expect(component.snapshot()?.totalElements).toBe(17);
   });
 
   it('shows the empty state for an empty server response', async () => {
@@ -308,21 +458,6 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.textContent).not.toContain('Cuestionario');
   });
 
-  it('navigates only for the catalog breadcrumb item', async () => {
-    await respond();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const breadcrumb = fixture.debugElement.query(By.directive(GenericBreadcrumb))
-      .componentInstance as GenericBreadcrumb;
-    breadcrumb.itemClick.emit({ id: 'library', label: 'Biblioteca' });
-    breadcrumb.itemClick.emit({ id: 'unknown', label: 'Unknown' });
-    expect(navigate).not.toHaveBeenCalled();
-    root.querySelector<HTMLElement>('[aria-current="page"]')!.click();
-    expect(navigate).not.toHaveBeenCalled();
-    breadcrumb.itemClick.emit({ id: 'catalog', label: 'Catálogo' });
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
-  });
-
   it('renders every server row with no internal table pagination', async () => {
     const content = Array.from({ length: 9 }, (_, index) => ({
       ...challenge,
@@ -339,10 +474,6 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.querySelectorAll('tbody tr')).toHaveLength(9);
     expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
     expect(root.querySelector('generic-table generic-pagination')).toBeNull();
-    component.query.set('Challenge 8');
-    fixture.detectChanges();
-    expect(table.pageCount()).toBe(1);
-    expect(table.pageRows()).toHaveLength(1);
     component.changePage(1);
     fixture.detectChanges();
     await respond([{ ...challenge, id: 'next-page' }], 1, 17);
@@ -354,7 +485,7 @@ describe('ChallengeLibraryPageComponent', () => {
     await respond();
     expect(root.querySelectorAll('input[type="search"]')).toHaveLength(1);
     expect(root.querySelector('input[type="search"]')?.getAttribute('aria-label')).toBe(
-      'Filtrar esta página por título',
+      'Buscar por título',
     );
     expect(root.querySelector('#library-search-label')).toBeNull();
   });
@@ -511,13 +642,21 @@ describe('ChallengeLibraryPageComponent', () => {
       expect(root.querySelector('generic-pagination')).not.toBeNull();
     });
 
-    it('shows the filtered-out state with the pager in the cards view', async () => {
+    it('shows the no-match state when Motor finds nothing for the search', async () => {
       await respond([challenge], 0, 17);
       component.query.set('missing');
       fixture.detectChanges();
-      expect(root.textContent).toContain('No hay coincidencias en esta página');
+      await new Promise(resolve => setTimeout(resolve, 350));
+      fixture.detectChanges();
+      http
+        .expectOne(req => req.url === endpoint && req.params.get('search') === 'missing')
+        .flush({ content: [], page: 0, size: 8, totalElements: 0, totalPages: 0 });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain('No hay coincidencias');
       expect(root.querySelector('.cards')).toBeNull();
-      expect(root.querySelector('generic-pagination')).not.toBeNull();
+      expect(root.querySelector('generic-pagination')).toBeNull();
     });
 
     it('shows the empty state with no pager in the cards view', async () => {
@@ -531,9 +670,12 @@ describe('ChallengeLibraryPageComponent', () => {
 
   it('registers a guarded lazy route before the challenge-id matcher', async () => {
     await respond();
-    const index = CHALLENGES_ROUTES.findIndex(route => route.path === 'library');
-    const route = CHALLENGES_ROUTES[index];
-    expect(index).toBeLessThan(CHALLENGES_ROUTES.findIndex(item => item.path === ':challengeId'));
+    // The screens hang from the "Desafíos" group, which keeps their order.
+    const siblings = CHALLENGES_ROUTES.find(item => item.children)?.children ?? [];
+    const index = siblings.findIndex(route => route.path === 'library');
+    const route = siblings[index];
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(index).toBeLessThan(siblings.findIndex(item => item.path === ':challengeId'));
     expect(route.canMatch).toHaveLength(1);
     expect(route.loadComponent).toBeDefined();
     expect(typeof route.title).toBe('function');

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -17,23 +17,17 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
  */
 @Component({
   selector: 'app-market-access',
-  imports: [GenericBadge, GenericButton, TPipe],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="market-access" aria-live="polite" [class.reduced-motion]="reducedMotion">
+    <aside class="market-access" aria-live="polite">
       <span class="market-access-icon" aria-hidden="true">🏪</span>
-      <div>
-        <div class="market-access-head">
-          <h2 class="market-access-title title-font">{{ 'market.title' | t }}</h2>
-          <generic-badge tone="gold" size="sm">{{ 'market.open' | t }}</generic-badge>
-        </div>
-        <p class="market-access-hint">
-          {{ 'market.pressAction' | t }}
-          <kbd class="market-access-key">E</kbd>
-          {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
-        </p>
-      </div>
-      <generic-button variant="gold" size="sm" class="market-access-cta" (click)="onActivate()">
+      <p class="market-access-hint">
+        {{ 'market.pressAction' | t }}
+        <kbd class="market-access-key">E</kbd>
+        {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
+      </p>
+      <generic-button variant="primary" size="sm" class="market-access-cta" (click)="onActivate()">
         {{ mode() === 'enter-shop' ? ('market.enterCta' | t) : ('market.openCta' | t) }}
       </generic-button>
     </aside>
@@ -41,79 +35,36 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
   styles: `
     .market-access {
       position: absolute;
-      bottom: 5rem;
+      bottom: 1.5rem;
       left: 50%;
       z-index: 30;
       display: flex;
       align-items: center;
-      gap: 0.875rem;
-      padding: 0.875rem 1.25rem;
-      border: 2px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 80%, transparent);
-      border-radius: 1rem;
-      background: color-mix(in srgb, var(--tpi-surface, #1c1e2b) 95%, transparent);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: var(--tpi-text, #ffffff);
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text);
       transform: translateX(-50%);
-      animation: market-access-bounce 1s infinite;
     }
-    /* Bounces with a transform so it never triggers layout. Each step repeats the
-       horizontal centering of .market-access, which the animation would otherwise replace. */
-    @keyframes market-access-bounce {
-      0%,
-      100% {
-        transform: translate(-50%, -0.25rem);
-      }
-      50% {
-        transform: translate(-50%, 0);
-      }
-    }
-    /* The global reduced-motion baseline cannot override the animation shorthand above
-       (WCAG 2.2.2 / 2.3.3). The prompt stays centred through its base transform. */
-    @media (prefers-reduced-motion: reduce) {
-      .market-access {
-        animation: none;
-      }
-    }
-    .market-access.reduced-motion {
-      animation: none;
-    }
+
     .market-access-icon {
-      font-size: 1.875rem;
+      font-size: var(--fs-h1);
     }
-    .market-access-head {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .market-access-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.025em;
-      color: var(--tpi-warning, #fcd34d);
-    }
+
     .market-access-hint {
-      margin-top: 0.125rem;
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #d1d5db);
+      margin: 0;
+      font-size: var(--fs-small);
     }
+
     .market-access-key {
-      padding: 0 0.375rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 50%, transparent);
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--accent-primary);
       border-radius: 0.25rem;
-      background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 20%, transparent);
       font-family: var(--font-ui);
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--tpi-warning, #fcd34d);
-    }
-    .market-access-cta {
-      margin-left: 0.5rem;
-    }
-    @media (min-width: 640px) {
-      .market-access-title {
-        font-size: 0.875rem;
-      }
+      color: var(--accent-primary);
     }
   `,
 })
@@ -130,16 +81,5 @@ export class MarketAccessComponent {
   protected onActivate(): void {
     if (this.mode() === 'enter-shop') this.enterShop.emit();
     else this.openMarket.emit();
-  }
-
-  protected readonly reducedMotion = prefersReducedMotion();
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  } catch {
-    return false;
   }
 }

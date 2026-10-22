@@ -1,56 +1,54 @@
-import { Component, input } from '@angular/core';
-import { TPipe } from '../../../../core/i18n';
-import { PixelGrid, PixelIconComponent } from '../pixel-icon/pixel-icon.component';
+import { Component, inject, input } from '@angular/core';
+import { GenericStreakFlame } from '@2026-p4-fe/ui';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
- * Pixel-art fire (pixel-art-arcade-icons skill, `fire_streak`), 7x9, used as is — it is the
- * only icon in the set that is not 9x9. Only 1 state (there is no "extinguished streak" like heart_empty).
- */
-export const FIRE_GRID: PixelGrid = [
-  [0, 0, 0, 1, 0, 0, 0],
-  [0, 0, 1, 2, 1, 0, 0],
-  [0, 1, 2, 2, 2, 1, 0],
-  [1, 2, 3, 2, 2, 2, 1],
-  [1, 2, 2, 3, 2, 2, 1],
-  [1, 2, 2, 2, 2, 2, 1],
-  [0, 1, 2, 2, 2, 1, 0],
-  [0, 1, 2, 2, 2, 1, 0],
-  [0, 0, 1, 1, 1, 0, 0],
-];
-
-export const FIRE_COLORS: Record<number, string> = {
-  1: 'var(--color-neutral)',
-  2: 'var(--color-warning)',
-  3: 'var(--color-base-content)',
-};
-
-/**
- * Streak indicator: icon + counter. No mechanics yet (architecture proposal,
- * not PRD) — `current` is a mocked number, there is no date, cutoff or calculation here.
+ * Streak HUD: current streak via the institutional `generic-streak-flame`
+ * and max streak as a read-only counter (HU-73, T-73.3).
+ *
+ * Used by the world HUD (`hex-world-page`, next to the level bar) with the student's own progress
+ * from `RoadmapStore`, and by the ranking detail with the open student's progress.
+ *
+ * Known kit gap (T-73.3): `generic-streak-flame` prints its day unit hardcoded in Spanish
+ * (`{{ days() === 1 ? 'día' : 'días' }}`), with no input to localize it. The `activeLabel` only
+ * fixes the accessible name, so in English the SR hears "3 day streak" while the eye reads
+ * "3 días". Until a localized-unit API (e.g. `dayUnit`/`daysUnit`) ships, the visible unit stays
+ * Spanish-only. TODO(ui-kit#191): pass the translated unit once the kit exposes it.
  */
 @Component({
   selector: 'app-streak',
-  imports: [PixelIconComponent, TPipe],
+  imports: [GenericStreakFlame, TPipe],
+  styleUrl: './streak.component.css',
   template: `
-    <span class="streak" [attr.aria-label]="'roadmapShell.streak' | t: { n: current() }">
-      <app-pixel-icon [grid]="fireGrid" [colors]="fireColors" [size]="16" />
-      <b class="streak-count tabular">{{ current() }}</b>
+    <span class="streak">
+      <generic-streak-flame
+        [days]="current()"
+        [active]="current() > 0"
+        [activeLabel]="activeFlameLabel"
+        [lostLabel]="'roadmapShell.streakLost' | t"
+      />
+      @if (max() > 0) {
+        <span class="streak-max tabular">{{ max() }}</span>
+      }
     </span>
-  `,
-  styles: `
-    .streak {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .streak-count {
-      color: var(--accent-gold);
-    }
   `,
 })
 export class StreakComponent {
-  readonly current = input(7);
+  readonly current = input(0);
+  readonly max = input(0);
 
-  protected readonly fireGrid = FIRE_GRID;
-  protected readonly fireColors = FIRE_COLORS;
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * Accessible name the kit announces from its `role="status"` region (WCAG 4.1.2): translated, so
+   * it does not fall back to the Spanish-only default of the kit, and carrying the best streak, so
+   * a screen reader hears both numbers once. No name is repeated on the wrapper: it is a plain
+   * span, and the best streak is already visible text next to the flame.
+   */
+  protected readonly activeFlameLabel = (days: number): string => {
+    this.i18n.lang();
+    const current = this.i18n.t('roadmapShell.streak', { n: days });
+    const best = this.i18n.t('roadmapShell.streakBest', { n: this.max() });
+    return `${current}. ${best}`;
+  };
 }

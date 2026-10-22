@@ -36,9 +36,9 @@ export interface DomainModelRow extends GenericTableRow {
   imports: [GenericTable, GenericTableCell, TPipe],
   template: `
     <section class="models-section" aria-labelledby="models-heading">
-      <h3 id="models-heading" class="section-title">
+      <h2 id="models-heading" class="section-title">
         {{ 'admin.aiConsumption.domainDetail.modelsTitle' | t }}
-      </h3>
+      </h2>
 
       @if (models().length > 0) {
         <div
@@ -51,6 +51,7 @@ export interface DomainModelRow extends GenericTableRow {
             [rows]="rows()"
             [searchable]="false"
             [pageSize]="rows().length"
+            [caption]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
           >
             <ng-template genericTableCell="providerKey" let-row>
               <span class="provider-key">{{ row.providerKey }}</span>
@@ -86,50 +87,7 @@ export interface DomainModelRow extends GenericTableRow {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .models-section {
-      margin-top: 1.5rem;
-    }
-    .section-title {
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--tpi-text, #f8fafc);
-      margin: 0 0 1rem 0;
-    }
-    .table-wrapper {
-      min-width: 0;
-    }
-    .provider-key {
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #94a3b8);
-    }
-    .model-name {
-      font-family: var(--font-arcade, monospace);
-      font-weight: 600;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .num-cell {
-      display: block;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .cost-val {
-      font-family: var(--font-arcade, monospace);
-      font-weight: 600;
-    }
-    .has-errors {
-      color: var(--tpi-danger, #f87171);
-    }
-    .empty-models {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-style: italic;
-      margin: 0;
-    }
-  `,
+  styleUrl: './domain-models-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainModelsTableComponent {

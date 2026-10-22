@@ -1,0 +1,37 @@
+/* Fills the box the host gives the panel, so the list scrolls inside it instead of growing. */
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The hosted conversation takes the whole body and scrolls its own feed. */
+.panel-conversation {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The two pages are plain hosts: let them stretch so the view inside can fill the panel. */
+.panel-conversation > app-direct-conversation-page,
+.panel-conversation > app-course-channel-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel-tools-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.panel-search {
+  display: block;
+}
+
+.appeals-link {
+  background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
+}

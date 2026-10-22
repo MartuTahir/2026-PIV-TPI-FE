@@ -1,11 +1,11 @@
-<generic-card tone="default" padding="md" class="profile-card">
+<generic-card padding="md" class="profile-card">
   <header class="card-header">
     <div class="card-heading">
-      <generic-title [level]="3">{{ 'profile.details.title' | t }}</generic-title>
+      <h2 class="section-title">{{ 'profile.details.title' | t }}</h2>
       <p class="card-subtitle">{{ 'profile.details.subtitle' | t }}</p>
     </div>
     @if (!editing()) {
-      <generic-button variant="ghost" size="md" (click)="editRequested.emit()">
+      <generic-button [block]="true" variant="ghost" size="md" (click)="editRequested.emit()">
         {{ 'profile.details.edit' | t }}
       </generic-button>
     }
@@ -13,20 +13,25 @@
 
   @if (editing()) {
     <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
-      <!-- Native controls: the kit's inputs don't link label, field and error (task #4196). -->
+      <!--
+        Country and time zone are the kit's select, which draws its own label, listbox and focus
+        ring. The text fields stay native because the kit's inputs don't link label, field and
+        error (task #4196). Do not add a native dropdown here: use the kit's select.
+      -->
       <fieldset class="fields" [disabled]="saving()">
         <div class="pair-grid">
-          <div class="field">
-            <label class="label" for="profile-country">{{ 'profile.details.country' | t }}</label>
-            <div class="select-wrap">
-              <select #countrySelect id="profile-country" class="control" formControlName="country">
-                <option value="">{{ 'profile.details.countryPlaceholder' | t }}</option>
-                @for (option of countries; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
+          <generic-select
+            #countrySelect
+            class="kit-select"
+            variant="listbox"
+            [label]="'profile.details.country' | t"
+            [placeholder]="'profile.details.countryPlaceholder' | t"
+            [options]="countries()"
+            [value]="selectValue('country')"
+            [disabled]="saving()"
+            (valueChange)="setSelect('country', $event)"
+            (focusout)="touchSelectOnLeave('country', $event)"
+          />
 
           <div class="field">
             <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
@@ -44,19 +49,17 @@
             <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
           </div>
 
-          <div class="field">
-            <label class="label" for="profile-time-zone">
-              {{ 'profile.details.timeZone' | t }}
-            </label>
-            <div class="select-wrap">
-              <select id="profile-time-zone" class="control" formControlName="timeZone">
-                <option value="">{{ 'profile.details.timeZonePlaceholder' | t }}</option>
-                @for (option of timeZones(); track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
+          <generic-select
+            class="kit-select"
+            variant="listbox"
+            [label]="'profile.details.timeZone' | t"
+            [placeholder]="'profile.details.timeZonePlaceholder' | t"
+            [options]="timeZones()"
+            [value]="selectValue('timeZone')"
+            [disabled]="saving()"
+            (valueChange)="setSelect('timeZone', $event)"
+            (focusout)="touchSelectOnLeave('timeZone', $event)"
+          />
 
           <div class="field">
             <label class="label" for="profile-workplace">
@@ -118,7 +121,12 @@
       <!-- Always rendered so screen readers announce the message when it appears. -->
       <div id="profile-save-error" role="alert">
         @if (errorMessage()) {
-          <generic-callout tone="red" [title]="'profile.details.saveErrorTitle' | t">
+          <!-- The wrapper is the always-mounted alert region, so the callout adds no role. -->
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'profile.details.saveErrorTitle' | t"
+          >
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
@@ -127,6 +135,7 @@
       <div class="actions">
         <generic-button
           type="button"
+          [block]="true"
           variant="ghost"
           size="md"
           [disabled]="saving()"
@@ -134,7 +143,13 @@
         >
           {{ 'profile.details.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="cyan" size="md" [disabled]="saving()">
+        <generic-button
+          type="submit"
+          [block]="true"
+          variant="primary"
+          size="md"
+          [disabled]="saving()"
+        >
           {{ (saving() ? 'profile.details.saving' : 'profile.details.save') | t }}
         </generic-button>
       </div>
@@ -150,11 +165,6 @@
                 {{ 'profile.details.notSet' | t }}
               } @else {
                 {{ row.value }}
-              }
-              @if (row.extra) {
-                <span class="extra">
-                  · {{ 'profile.details.localTime' | t: { time: row.extra } }}
-                </span>
               }
             </dd>
           </div>
@@ -195,37 +205,5 @@
         </div>
       </div>
     </div>
-  }
-
-  <!-- Its own section, outside the form/read-view split: visible while editing too, as before. -->
-  @if (activity(); as act) {
-    <section class="activity" aria-labelledby="profile-activity-title">
-      <header class="card-header">
-        <div class="card-heading">
-          <generic-title [level]="3" id="profile-activity-title">
-            {{ 'profile.activity.title' | t }}
-          </generic-title>
-        </div>
-        @if (historyEnabled()) {
-          <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
-            {{ 'profile.activity.viewHistory' | t }}
-          </generic-button>
-        }
-      </header>
-      <dl class="details-grid">
-        @if (act.last; as last) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.last' | t }}</dt>
-            <dd>{{ last.relative }}</dd>
-          </div>
-        }
-        @if (act.first; as first) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.memberSince' | t }}</dt>
-            <dd>{{ first.relative }} ({{ first.exact }})</dd>
-          </div>
-        }
-      </dl>
-    </section>
   }
 </generic-card>

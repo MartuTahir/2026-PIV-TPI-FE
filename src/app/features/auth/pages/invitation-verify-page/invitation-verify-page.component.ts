@@ -84,34 +84,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
       </div>
     </app-auth-shell>
   `,
-  styles: `
-    .resent {
-      margin: 1rem 0 0;
-      color: var(--tpi-text-secondary, #666);
-    }
-
-    .verification-code {
-      display: block;
-      margin: 1.5rem 0 1rem;
-    }
-
-    .alert {
-      margin: 1rem 0;
-      padding: 0.75rem 1rem;
-      color: var(--tpi-danger, #b42318);
-      background: color-mix(in srgb, currentcolor 10%, transparent);
-      border-radius: 0.5rem;
-    }
-
-    /* Side by side and centered; they wrap onto a new line when the card is too narrow. */
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
-    }
-  `,
+  styleUrl: './invitation-verify-page.component.css',
 })
 export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
   private readonly flow = inject(InvitationFlowState);
@@ -179,7 +152,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.verify.verifyFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.verifyFailed'), this.i18n),
         );
       },
     });
@@ -204,7 +177,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed'), this.i18n),
         );
       },
     });

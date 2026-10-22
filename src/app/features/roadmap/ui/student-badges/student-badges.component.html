@@ -1,0 +1,48 @@
+@if (badges.isLoading()) {
+  <generic-skeleton variant="card" />
+} @else if (badges.error()) {
+  <generic-empty-state
+    role="status"
+    [title]="'badges.mine.errorTitle' | t"
+    [description]="'badges.mine.errorDescription' | t"
+  >
+    <generic-button action variant="secondary" size="sm" (click)="badges.reload()">
+      {{ 'badges.mine.retry' | t }}
+    </generic-button>
+  </generic-empty-state>
+} @else {
+  <section class="mine-section" aria-labelledby="mine-earned">
+    <generic-subtitle id="mine-earned">
+      {{ 'badges.mine.earnedCount' | t: { n: earned().length } }}
+    </generic-subtitle>
+    @if (earned().length > 0) {
+      <generic-badge-showcase
+        [badges]="earned()"
+        [interactive]="false"
+        [earnedLabel]="'ranking.detail.earned' | t"
+        [lockedLabel]="'ranking.detail.locked' | t"
+        [badgeLabel]="'ranking.detail.badge' | t"
+      />
+    } @else {
+      <generic-empty-state
+        [title]="'badges.mine.emptyTitle' | t"
+        [description]="'badges.mine.emptyDescription' | t"
+      />
+    }
+  </section>
+
+  @if (pending().length > 0) {
+    <section class="mine-section" aria-labelledby="mine-pending">
+      <generic-subtitle id="mine-pending">
+        {{ 'badges.mine.pendingCount' | t: { n: pending().length } }}
+      </generic-subtitle>
+      <generic-badge-showcase
+        [badges]="pending()"
+        [interactive]="false"
+        [earnedLabel]="'ranking.detail.earned' | t"
+        [lockedLabel]="'ranking.detail.locked' | t"
+        [badgeLabel]="'ranking.detail.badge' | t"
+      />
+    </section>
+  }
+}

@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
 import { AppealCardComponent } from './appeal-card.component';
 
@@ -28,6 +29,7 @@ describe('AppealCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppealCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AppealCardComponent);
@@ -51,15 +53,15 @@ describe('AppealCardComponent', () => {
 
   it('computes severity tone and label for MEDIUM severity', () => {
     expect(component.severityTone()).toBe('gold');
-    expect(component.severityLabel()).toBe('Severidad Media');
+    expect(component.severityLabel()).toContain('Media');
   });
 
-  it('computes severity tone as red for HIGH severity', () => {
+  it('computes severity tone as danger for HIGH severity', () => {
     fixture.componentRef.setInput('appeal', { ...mockAppeal, severity: 'HIGH' });
     fixture.detectChanges();
 
-    expect(component.severityTone()).toBe('red');
-    expect(component.severityLabel()).toBe('Severidad Alta');
+    expect(component.severityTone()).toBe('danger');
+    expect(component.severityLabel()).toContain('Alta');
   });
 
   it('toggles adjacent context visor when button is clicked', () => {

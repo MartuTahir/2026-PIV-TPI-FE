@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 
@@ -30,10 +30,11 @@ export interface CourseCardData {
  */
 @Component({
   selector: 'app-course-card',
-  imports: [DecimalPipe, GenericButton, GenericCard, TPipe],
+  imports: [DecimalPipe, GenericButton, GenericCard, GenericIcon, TPipe],
   template: `
+    <!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <generic-card padding="none">
-      <article class="card">
+      <article class="card" (click)="onCardClick($event)">
         <header class="banner">
           <h3 class="name" [title]="course().name">{{ course().name }}</h3>
         </header>
@@ -91,9 +92,20 @@ export interface CourseCardData {
 
           <div class="actions">
             <generic-button
+              class="roadmap"
+              variant="gold"
+              size="sm"
+              type="button"
+              [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+              (click)="openRoadmap.emit(course().id)"
+            >
+              <generic-icon name="star" [size]="14" />
+              {{ 'courses.card.roadmap' | t }}
+            </generic-button>
+            <generic-button
               class="enter"
               variant="primary"
-              size="md"
+              size="sm"
               type="button"
               [block]="true"
               [ariaLabel]="enterLabel() + ': ' + course().name"
@@ -105,7 +117,7 @@ export interface CourseCardData {
             @if (chat()) {
               <generic-button
                 variant="secondary"
-                size="md"
+                size="sm"
                 type="button"
                 [ariaLabel]="'courses.courseCard.chatAria' | t: { name: course().name }"
                 (click)="chatOpened.emit(course().id)"
@@ -128,26 +140,27 @@ export interface CourseCardData {
       flex-direction: column;
       height: 100%;
       overflow: hidden;
+      cursor: pointer;
     }
 
     .body {
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 1rem;
-      padding: 1.25rem;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
     }
 
     .banner {
       display: flex;
       align-items: flex-end;
-      min-height: 7.5rem;
-      padding: 1rem 1.25rem;
+      aspect-ratio: 1 / 1;
+      padding: 1rem 1.125rem;
       background:
         repeating-linear-gradient(
           135deg,
-          transparent 0 1.1rem,
-          color-mix(in srgb, white 7%, transparent) 1.1rem 2.2rem
+          transparent 0 1rem,
+          color-mix(in srgb, white 7%, transparent) 1rem 2rem
         ),
         linear-gradient(
           135deg,
@@ -161,7 +174,7 @@ export interface CourseCardData {
 
     .name {
       margin: 0;
-      font-size: 1.75rem;
+      font-size: 1.5rem;
       font-weight: 800;
       line-height: 1.15;
 
@@ -179,9 +192,9 @@ export interface CourseCardData {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem 1rem;
+      gap: 0.375rem 0.75rem;
       margin: 0;
-      padding: 0.625rem 0.875rem;
+      padding: 0.5rem 0.75rem;
       border: 1px solid var(--tpi-border);
       border-radius: var(--radius-control, 6px);
       font-size: var(--fs-small);
@@ -228,12 +241,22 @@ export interface CourseCardData {
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 0.5rem;
       margin-top: auto;
     }
 
+    .actions > generic-button {
+      min-width: 0;
+    }
+
+    .roadmap {
+      flex: 0 1 auto;
+    }
+
     .enter {
-      flex: 1;
+      flex: 1 1 9rem;
     }
 
     .sr-only {
@@ -278,4 +301,15 @@ export class CourseCardComponent {
   readonly chat = input(false);
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  /** The student opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
+
+  /** The whole card opens the course, like its "enter" button, except clicks on its own controls. */
+  protected onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    this.opened.emit(this.course().id);
+  }
 }

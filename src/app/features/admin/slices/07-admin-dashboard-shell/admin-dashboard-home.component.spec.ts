@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -8,6 +10,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
+import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import {
   AdminDashboardHomeComponent,
   BlockState,
@@ -15,6 +18,10 @@ import {
   blockStateOf,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
+
+@Component({ selector: 'app-manager-home', template: 'Resumen de gestor' })
+class ManagerHomeStub {}
 
 /** Marks an endpoint that answers with an error. */
 const FAIL = Symbol('fail');
@@ -76,11 +83,11 @@ const HEALTHY: Responses = {
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [AUDIT]: {
     items: [
-      { eventId: 'e1', eventType: 'PARAMETER_CONFIRMED', occurredAt: '2026-10-09T10:42:00Z' },
-      { eventId: 'e2', eventType: 'MODEL_RETIRED', occurredAt: '2026-10-09T09:15:00Z' },
+      { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
+      { event_id: 'e2', event_type: 'MODEL_RETIRED', occurred_at: '2026-10-09T09:15:00Z' },
     ],
     total: 2,
-    nextOffset: null,
+    next_offset: null,
   },
   [panelOf('C-1')]: panel('C-1', 6, 12, 102),
   [panelOf('C-2')]: panel('C-2', 1, 2, 30),
@@ -105,6 +112,10 @@ describe('AdminDashboardHomeComponent', () => {
           useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
         },
       ],
+    });
+    TestBed.overrideComponent(AdminDashboardHomeComponent, {
+      remove: { imports: [ManagerHomeComponent] },
+      add: { imports: [ManagerHomeStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
@@ -144,6 +155,12 @@ describe('AdminDashboardHomeComponent', () => {
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** What the course picker offers, as it lists it. */
+  const pickerOptions = (): { value: string; label: string }[] =>
+    (
+      fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent
+    ).options();
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const statTexts = (): string[] =>
     Array.from(host().querySelectorAll('a.stat')).map(stat =>
@@ -184,6 +201,70 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
     });
 
+    it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
+      });
+
+      expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
+      expect(statTexts()[1]).toContain('Programación IV');
+      expect(text()).toContain('Redes');
+    });
+
+    it('lists the courses by their name, not by their id', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Zeta' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
+      });
+
+      expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
+    });
+
+    it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
+      });
+
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+    });
+
+    it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
+      create('all');
+      await settle();
+
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
+      expect(pickerOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
+        true,
+      );
+      expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
+    });
+
+    it('keeps the course the admin picked, even one with no alerts or surveys, when the overview reads again', async () => {
+      const responses: Responses = {
+        ...HEALTHY,
+        [panelOf('C-without-data')]: panel('C-without-data', 0, 0, 10),
+      };
+      create('all');
+      await settle(responses);
+
+      fixture.componentInstance.selectCourse('C-without-data');
+      fixture.detectChanges();
+      await settle(responses);
+      TestBed.inject(BackofficeStatusService).reload();
+      await settle(responses);
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-without-data');
+    });
+
     it('reads the panel of another course when the admin picks it', async () => {
       create('all');
       await settle();
@@ -205,7 +286,7 @@ describe('AdminDashboardHomeComponent', () => {
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('T03 no envía eventos');
+      expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
     });
 
     it('says everything is fine when nothing needs attention', async () => {
@@ -227,6 +308,45 @@ describe('AdminDashboardHomeComponent', () => {
 
       expect(statTexts()[2]).toContain('—');
       expect(statTexts()[2]).toContain('Muestra insuficiente');
+    });
+
+    it('says which parameter a change was made to', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-10-09T10:42:00Z',
+              payload: { param_key: 'PAR-01' },
+            },
+            {
+              event_id: 'p2',
+              event_type: 'PARAMETER_CONFIRMED',
+              occurred_at: '2026-10-09T10:30:00Z',
+              payload: { resource: 'PAR-13' },
+            },
+            {
+              event_id: 'p3',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-10-09T10:00:00Z',
+            },
+          ],
+          total: 3,
+          next_offset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual([
+        'Cambio de parámetro PAR-01',
+        'Parámetro PAR-13 confirmado',
+        'Cambio de parámetro',
+      ]);
     });
 
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
@@ -263,7 +383,7 @@ describe('AdminDashboardHomeComponent', () => {
           ?.closest('section')
           ?.querySelectorAll('generic-progress') ?? [],
       ).map(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim());
-      expect(rows).toEqual(['C-270%', 'C-190%']);
+      expect(rows).toEqual(['Curso sin nombre70%', 'Curso sin nombre90%']);
     });
 
     it('shows a stale source with the word that says so', async () => {
@@ -317,7 +437,20 @@ describe('AdminDashboardHomeComponent', () => {
       expect(text()).not.toContain('Actualizar datos');
     });
 
-    it('reads every block again every minute on its own, until the overview is left', async () => {
+    it('says nothing about when it was updated or how often it reads again', async () => {
+      create('all');
+      await settle();
+
+      expect(text()).not.toContain('Actualizado');
+      expect(text()).not.toMatch(/cada minuto|se reintenta/);
+      expect(host().querySelector('.updated-row')).toBeNull();
+    });
+
+    it('reads every 5 seconds', () => {
+      expect(HOME_REFRESH_MS).toBe(5000);
+    });
+
+    it('reads every block again every 5 seconds on its own, until the overview is left', async () => {
       // Only the interval is faked: settle() still waits on real timeouts.
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
@@ -346,10 +479,9 @@ describe('AdminDashboardHomeComponent', () => {
       try {
         create('all');
         await settle();
-        const readAt = fixture.componentInstance.updatedAt();
         expect(host().querySelector('generic-callout')).toBeNull();
 
-        // WHEN every request of the next minute fails
+        // WHEN every request of the next read fails
         vi.advanceTimersByTime(HOME_REFRESH_MS);
         await settle(Object.fromEntries(Object.keys(HEALTHY).map(path => [path, FAIL])));
 
@@ -360,13 +492,13 @@ describe('AdminDashboardHomeComponent', () => {
         expect(host().querySelectorAll('.feed li').length).toBe(2);
         expect(TestBed.inject(BackofficeStatusService).activeAlertCount()).toBe(3);
         expect(text()).not.toContain('No se pudieron cargar estos datos.');
-        // ...the time of the last good read does not move, and a warning says the data is older
-        expect(fixture.componentInstance.updatedAt()).toBe(readAt);
+        // ...and a warning says the data is older, without a time or a frequency
         const warning = host().querySelector('generic-callout');
         expect(warning?.textContent).toContain('Sin actualizar');
-        expect(warning?.textContent).toContain('Se muestran los de las');
+        expect(warning?.textContent).toContain('Se muestran los últimos que llegaron');
+        expect(warning?.textContent).not.toMatch(/minuto|Actualizado/);
 
-        // WHEN the following minute reads fine again
+        // WHEN the following read works again
         vi.advanceTimersByTime(HOME_REFRESH_MS);
         await settle();
 
@@ -440,11 +572,12 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
-    it('explains there is no course to look at instead of drawing an empty chart', async () => {
+    it('asks to pick a course instead of drawing an empty chart while none is selected', async () => {
       create('all');
       await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
 
-      expect(text()).toContain('Sin cursos con datos');
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(text()).toContain('Elegí un curso');
       expect(
         host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-progress'),
       ).toBeNull();
@@ -452,14 +585,9 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for a GESTOR', () => {
-    it('shows only the links to the accounts, and asks the backend for nothing', () => {
+    it('mounts the gestor home without loading ADMIN-only metrics', () => {
       create(['manageUsers', 'manageWhitelist']);
-
-      expect(
-        Array.from(host().querySelectorAll('.quick-links a')).map(link =>
-          link.getAttribute('href'),
-        ),
-      ).toEqual(['/admin/users', '/admin/whitelist']);
+      expect(host().querySelector('app-manager-home')).not.toBeNull();
       expect(host().querySelector('a.stat')).toBeNull();
       http.expectNone(() => true);
     });

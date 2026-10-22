@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericCard,
+  GenericDropdown,
   GenericMenuItem,
   GenericTable,
   GenericTableCell,
@@ -13,7 +14,6 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -28,7 +28,7 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
 
 /**
  * Presentational table displaying the teacher's challenges catalog.
- * Uses Backoffice row-actions-menu for actions and notifies parent of selections.
+ * Uses the kit's three-dots `GenericDropdown` for row actions and notifies parent of selections.
  * Renders the same challenges and actions as a responsive `GenericCard` grid
  * when `viewMode` is `cards`; switching views never changes data or order.
  */
@@ -40,9 +40,9 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
+    GenericDropdown,
     GenericTable,
     GenericTableCell,
-    RowActionsMenuComponent,
     TPipe,
   ],
   templateUrl: './teacher-catalog-table.component.html',
@@ -67,6 +67,7 @@ export class TeacherCatalogTableComponent {
   readonly canViewTracking = input(false);
 
   readonly selectChallenge = output<Challenge>();
+  readonly preview = output<Challenge>();
   readonly openHistory = output<Challenge>();
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
@@ -74,6 +75,8 @@ export class TeacherCatalogTableComponent {
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
+  /** Opens the student attempts view for the challenge. */
+  readonly viewStudentAttempts = output<Challenge>();
   /** Shares the challenge in the professors' marketplace (G09-HU46). */
   readonly share = output<Challenge>();
   /** Withdraws the challenge from the professors' marketplace. */
@@ -122,12 +125,14 @@ export class TeacherCatalogTableComponent {
     return this.canViewTracking() && item.status !== 'DRAFT';
   }
 
-  rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
+  rowActionsFor(item: Challenge): GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);
     const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
+      { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
+      { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
     ];
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
@@ -165,8 +170,14 @@ export class TeacherCatalogTableComponent {
 
   onActionSelect(item: Challenge, actionId: string): void {
     switch (actionId) {
+      case 'studentAttempts':
+        this.viewStudentAttempts.emit(item);
+        break;
       case 'details':
         this.selectChallenge.emit(item);
+        break;
+      case 'preview':
+        this.preview.emit(item);
         break;
       case 'history':
         this.openHistory.emit(item);

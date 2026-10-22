@@ -64,7 +64,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
       >
         <div class="read-only-course">
           <p class="label">{{ 'admin.aiConsumption.users.budget.courseLabel' | t }}</p>
-          <p class="value" [attr.title]="courseId()">{{ courseLabel() }}</p>
+          <p class="value">{{ courseLabel() }}</p>
         </div>
 
         <generic-input
@@ -114,36 +114,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
       </div>
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .budget-form {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .read-only-course .label {
-      margin: 0;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-    }
-    .read-only-course .value {
-      margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.875rem;
-    }
-    .help p {
-      margin: 0;
-      font-size: 0.8125rem;
-      color: var(--tpi-text-secondary);
-    }
-    .submission-error {
-      margin: 0;
-      color: var(--tpi-danger);
-      font-size: 0.875rem;
-    }
-  `,
+  styleUrl: './set-course-budget-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SetCourseBudgetDrawerComponent {
@@ -154,6 +125,9 @@ export class SetCourseBudgetDrawerComponent {
 
   /** Course whose total is being set. */
   readonly courseId = input('');
+
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Whether the mutation is in flight (the buttons disable while it runs). */
   readonly sending = input(false);
@@ -220,8 +194,15 @@ export class SetCourseBudgetDrawerComponent {
     this.reasonTouched.set(true);
   }
 
-  /** Short label of the course, so the drawer does not repeat the whole UUID. */
-  protected readonly courseLabel = computed(() => courseLabelOf(this.courseId()));
+  /** Name of the course; never its id. */
+  protected readonly courseLabel = computed(() => {
+    this.i18n.lang();
+    return courseLabelOf(
+      this.courseId(),
+      this.courseNames(),
+      this.i18n.t('admin.aiConsumption.users.courseUnnamed'),
+    );
+  });
 
   /**
    * Emits the payload when the client-side validation passes. A submission already in flight is

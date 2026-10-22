@@ -51,8 +51,19 @@ export function myAttemptState(attempt: MyAttempt): string {
   });
 }
 
+export interface MyAttemptAction {
+  url: string;
+  key: string;
+  /** Query params of the link, kept apart so the router builds the URL instead of parsing text. */
+  queryParams?: Record<string, string>;
+}
+
 /** Only offer actions backed by an existing student route. */
-export function myAttemptAction(attempt: MyAttempt): { url: string; key: string } | null {
+export function myAttemptAction(
+  attempt: Pick<MyAttempt, 'type' | 'challengeId'> & {
+    detail: Pick<MyAttempt['detail'], 'attemptId' | 'status'>;
+  },
+): MyAttemptAction | null {
   const id = encodeURIComponent(attempt.detail.attemptId);
   const slice = attempt.type === 'THEORETICAL' ? 'theoretical' : 'practical';
   if (!attempt.type) return null;
@@ -61,6 +72,13 @@ export function myAttemptAction(attempt: MyAttempt): { url: string; key: string 
   }
   if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
     return { url: `/challenges/theoretical/attempts/${id}/review`, key: 'myAttempts.review' };
+  }
+  if (attempt.type === 'PRACTICAL' && attempt.detail.status === 'COMPLETED') {
+    return {
+      url: `/attempts/${id}/review`,
+      key: 'myAttempts.reviewPractical',
+      queryParams: { challengeId: attempt.challengeId },
+    };
   }
   return null;
 }

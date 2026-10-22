@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragPlaceholder,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -9,21 +16,26 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
   GenericSpinner,
+  type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
   RestrictionCondition,
   SectionRestrictionConfiguration,
@@ -31,23 +43,47 @@ import {
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
+  SectionBlockedBy,
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
   SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
-import {
-  SectionReorderEvent,
-  SectionReorderListComponent,
-} from '../../ui/section-reorder-list/section-reorder-list.component';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { MaterialChoices } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+  type SectionWizardResult,
+} from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { GeneralSectionCardComponent } from './general-section-card.component';
+
+export interface CohortDisplayLink {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly url: string;
+  readonly icon: GenericIconName;
+}
+
+function resolveJoinUrl(
+  view: ExternalGroupView | undefined,
+  network: 'telegram' | 'discord',
+): string | null {
+  if (!view) return null;
+  const url = network === 'telegram' ? view.telegram_join_url : view.discord_join_url;
+  return url && url.trim().length > 0 ? url : null;
+}
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -67,31 +103,61 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    CdkDropList,
+    CdkDrag,
+    CdkDragPlaceholder,
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
-    ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
-    SectionReorderListComponent,
     RoadmapCourseStatusComponent,
-    RouterLink,
+    NodeCreationWizardComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
-      @if (canWrite() && cohortId() && !isArchived()) {
-        <div class="staff-actions-bar" [attr.aria-label]="'courses.general.staffActions' | t">
-          <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-            {{ 'courses.general.manageMarketplace' | t }}
-          </generic-button>
-        </div>
+      @if (courseLinks().length > 0) {
+        <section
+          class="course-links-card"
+          [attr.aria-label]="'courses.general.courseLinksAria' | t"
+        >
+          <header class="course-links-header">
+            <span class="links-title-icon">
+              <generic-icon name="link" [size]="16" />
+            </span>
+            <span class="course-links-title">{{ 'courses.general.courseLinksTitle' | t }}</span>
+          </header>
+          <div class="course-links-grid">
+            @for (link of courseLinks(); track link.id) {
+              <a
+                class="course-link-chip"
+                [href]="link.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.title]="link.description || link.name"
+              >
+                <span class="chip-icon">
+                  <generic-icon [name]="link.icon" [size]="14" />
+                </span>
+                <span class="chip-text">
+                  <strong class="chip-name">{{ link.name }}</strong>
+                  @if (link.description) {
+                    <span class="chip-desc">{{ link.description }}</span>
+                  }
+                </span>
+              </a>
+            }
+          </div>
+        </section>
       }
-
-      <app-external-groups-panel [courseId]="cohortId() ?? ''" [canConfigure]="canWrite()" />
 
       @if (sectionSuccess()) {
         <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
@@ -99,127 +165,136 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         </generic-callout>
       }
 
-      <section class="sections-workspace" aria-labelledby="sections-title">
-        <header class="workspace-header">
-          <div class="workspace-title">
-            <span class="title-icon">
-              <generic-icon name="folder" [size]="20" />
-            </span>
-            <div>
-              <h3 id="sections-title">{{ 'courses.general.contentTitle' | t }}</h3>
-              <p>{{ 'courses.general.contentSubtitle' | t }}</p>
+      @if (sections().length > 0 || canWrite()) {
+        <header class="content-header">
+          <div class="content-heading">
+            <div class="title-row">
+              <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
+              @if (isStudent()) {
+                <app-help-hint [topic]="help.lockedSections" />
+              } @else {
+                <app-help-hint [topic]="help.sectionVisibility" />
+              }
             </div>
+            @if (contentSummary()) {
+              <p class="content-summary">{{ contentSummary() }}</p>
+            }
           </div>
           @if (canWrite()) {
-            <div class="workspace-actions">
-              @if (isReorderMode()) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="isReordering()"
-                  (click)="exitReorder()"
-                >
-                  {{ 'courses.general.exitReorder' | t }}
-                </generic-button>
-              } @else {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="sections().length === 0 || hasSubsections()"
-                  (click)="enterReorder()"
-                >
-                  {{ 'courses.general.reorder' | t }}
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [routerLink]="['/roadmap/teacher/course', cohortId()]"
-                >
-                  {{ 'courses.general.roadmapMap' | t }}
-                </generic-button>
-                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.newSection' | t }}
-                </generic-button>
-              }
+            <div class="content-header-actions">
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
+              </generic-button>
+              <generic-dropdown
+                [label]="'courses.general.moreActions' | t"
+                align="right"
+                [items]="workspaceItems()"
+                (itemSelect)="onWorkspaceAction($event)"
+              />
             </div>
           }
         </header>
+      }
 
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
-        @if (canWrite() && cohortId(); as id) {
-          <app-roadmap-course-status [courseCohortId]="id" />
-        }
+      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+      @if (canWrite() && cohortId(); as id) {
+        <app-roadmap-course-status [courseCohortId]="id" />
+      }
 
-        @if (sectionActionError()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
-              <p>{{ sectionActionError() }}</p>
-            </generic-callout>
-          </div>
-        }
-        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+      @if (reorderError()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+            <p>{{ reorderError() }}</p>
+          </generic-callout>
+        </div>
+      }
 
-        @if (sectionsResource.isLoading()) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
-        } @else if (sectionsResource.error()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
-              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                {{ 'courses.common.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          </div>
-        } @else if (isReorderMode()) {
-          <div class="reorder-panel">
-            <p>{{ 'courses.general.reorderHint' | t }}</p>
-            @if (reorderError()) {
-              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
-                <p>{{ reorderError() }}</p>
-              </generic-callout>
-            }
-            @if (isLoadingOrder()) {
-              <div class="loading-state">
-                <generic-spinner [label]="'courses.general.loadingOrder' | t" />
-              </div>
-            } @else {
-              <app-section-reorder-list
-                [sections]="orderedSections()"
-                [busy]="isReordering()"
-                (reorder)="onReorder($event)"
-              />
-            }
-          </div>
-        } @else if (sections().length === 0) {
-          <generic-empty-state
-            [title]="'courses.general.emptyTitle' | t"
-            [description]="'courses.general.emptyDescription' | t"
-          >
-            @if (canWrite()) {
-              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.newSection' | t }}
-              </generic-button>
-            }
-          </generic-empty-state>
-        } @else {
-          <div class="section-list">
-            @for (section of sections(); track section.id; let position = $index) {
+      @if (sectionActionError()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+            <p>{{ sectionActionError() }}</p>
+          </generic-callout>
+        </div>
+      }
+      <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+
+      @if (sectionsResource.isLoading() && allSections().length === 0) {
+        <div class="loading-state">
+          <generic-spinner [label]="'courses.general.loading' | t" />
+        </div>
+      } @else if (sectionsResource.error()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+            <p>{{ 'courses.general.loadErrorBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
+              {{ 'courses.common.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      } @else if (sections().length === 0) {
+        <generic-empty-state
+          [title]="'courses.general.emptyTitle' | t"
+          [description]="'courses.general.emptyDescription' | t"
+        >
+          @if (canWrite()) {
+            <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
+              {{ 'courses.general.newSection' | t }}
+            </generic-button>
+          }
+        </generic-empty-state>
+      } @else {
+        <div
+          class="section-list"
+          cdkDropList
+          [cdkDropListDisabled]="!canWrite() || isReordering()"
+          (cdkDropListDropped)="onSectionDrop($event)"
+        >
+          @for (section of sections(); track section.id; let position = $index) {
+            <div
+              class="section-item"
+              cdkDrag
+              cdkDragLockAxis="y"
+              [cdkDragDisabled]="!canWrite() || isReordering()"
+              (cdkDragStarted)="onSectionDragStarted()"
+              (cdkDragEnded)="onSectionDragEnded()"
+            >
+              <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
               <app-general-section-card
                 [section]="section"
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
+                [subsectionsByParent]="subsectionsFor"
                 [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
+                [isDragging]="isDraggingSection()"
                 (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
               />
-            }
-          </div>
-        }
-      </section>
+            </div>
+          }
+        </div>
+      }
     </section>
+
+    @if (canWrite()) {
+      <aside class="assistant-fab-container">
+        <generic-button
+          variant="primary"
+          size="md"
+          class="assistant-fab"
+          [attr.aria-label]="'courseBuilder.wizard' | t"
+          (click)="openAssistant()"
+        >
+          <generic-icon name="bot" [size]="18" />
+          <span>{{ 'courseBuilder.wizard' | t }}</span>
+        </generic-button>
+      </aside>
+    }
 
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
@@ -240,60 +315,212 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         (cancelled)="cancelSectionDelete()"
       />
     }
+    @if (assistantOpen()) {
+      <app-node-creation-wizard
+        [sections]="roadmapStore.sections()"
+        [challengePool]="challengePoolStore.catalog()"
+        [materialsOf]="materialsOf"
+        [saving]="assistantSaving()"
+        (cancelled)="closeAssistant()"
+        (retryChallengePool)="challengePoolStore.reload()"
+        (retryMaterials)="roadmapStore.loadMaterials()"
+        (completed)="onAssistantSave($event)"
+        (sectionCompleted)="onAssistantSectionSave($event)"
+      />
+    }
   `,
   styles: `
     .general-page-container {
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: var(--page-gap);
+      width: 100%;
     }
-    .staff-actions-bar {
+    .course-links-card {
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    .sections-workspace {
-      background: var(--tpi-surface);
+      padding: 0.85rem 1rem;
       border: 1px solid var(--tpi-border);
-      border-radius: 12px;
+      border-radius: 8px;
+      background: var(--tpi-surface);
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      box-sizing: border-box;
     }
-    .workspace-header,
-    .workspace-title {
+    .course-links-header {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.5rem;
+      color: var(--tpi-text);
+      font-weight: 600;
+      font-size: 0.88rem;
     }
-    .workspace-header {
-      justify-content: space-between;
-      padding: 1.15rem 1.25rem;
-      border-bottom: 1px solid var(--tpi-border);
-      background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
+    .links-title-icon {
+      display: grid;
+      place-items: center;
+      color: var(--tpi-primary);
     }
-    .workspace-actions {
+    .course-links-title {
+      letter-spacing: 0.01em;
+    }
+    .course-links-grid {
       display: flex;
       flex-wrap: wrap;
+      gap: 0.6rem;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .course-link-chip {
+      display: inline-flex;
+      align-items: center;
       gap: 0.5rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 6px;
+      background: var(--tpi-bg);
+      color: var(--tpi-text);
+      text-decoration: none;
+      font-size: 0.85rem;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      transition:
+        border-color 0.15s ease,
+        background 0.15s ease;
     }
-    .workspace-message,
-    .reorder-panel {
-      padding: 1rem 1.25rem;
+    .course-link-chip:hover {
+      border-color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
     }
-    .sections-workspace > generic-empty-state {
-      display: block;
-      padding: 1rem 1.25rem;
+    .course-link-chip:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
     }
-    .workspace-message p,
-    .reorder-panel p {
+    .chip-icon {
+      display: grid;
+      place-items: center;
+      color: var(--tpi-primary);
+      flex-shrink: 0;
+    }
+    .chip-text {
+      display: inline-flex;
+      flex-direction: column;
+      line-height: 1.2;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .chip-name {
+      font-weight: 500;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .chip-desc {
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+    .content-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--tpi-border);
+    }
+    .content-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+    .content-title {
+      margin: 0;
+      font-size: var(--fs-h2);
+      font-weight: 700;
+      color: var(--tpi-text);
+      letter-spacing: -0.01em;
+    }
+    .content-summary {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+    .content-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .workspace-message {
+      padding: 0.5rem 0;
+    }
+    .workspace-message p {
       margin: 0;
     }
-    .reorder-panel {
-      display: grid;
-      gap: 1rem;
+    .section-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
     }
-    .reorder-panel > p {
-      color: var(--tpi-text-secondary);
-      font-size: 0.85rem;
+    .section-item {
+      border-radius: 9px;
+      width: 100%;
+    }
+    .section-drag-placeholder {
+      opacity: 0.25;
+      border: 2px dashed var(--tpi-primary);
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
+      box-shadow: none;
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .cdk-drag-preview {
+      box-sizing: border-box;
+      border-radius: 9px;
+      box-shadow:
+        0 16px 32px -4px rgba(0, 0, 0, 0.45),
+        0 6px 16px -2px rgba(0, 0, 0, 0.3) !important;
+      border: 1px solid var(--tpi-primary);
+      background: var(--tpi-surface);
+      opacity: 0.98;
+      cursor: grabbing !important;
+    }
+    .cdk-drag-placeholder {
+      box-shadow: none;
+    }
+    .cdk-drag-animating {
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .section-list.cdk-drop-list-dragging .section-item:not(.cdk-drag-placeholder) {
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .loading-state {
+      display: grid;
+      place-items: center;
+      padding: 3rem;
+    }
+    .assistant-fab-container {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 100;
+    }
+    .assistant-fab {
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--tpi-text) 25%, transparent);
+      border-radius: 9999px;
     }
     .sr-only {
       position: absolute;
@@ -306,44 +533,13 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       white-space: nowrap;
       border: 0;
     }
-    .workspace-title h3 {
-      margin: 0;
-      color: var(--tpi-text);
-      font-size: 1.05rem;
-    }
-    .workspace-title p {
-      margin: 0.2rem 0 0;
-      color: var(--tpi-text-secondary);
-      font-size: 0.82rem;
-    }
-    .title-icon {
-      display: grid;
-      place-items: center;
-      width: 2.35rem;
-      height: 2.35rem;
-      border-radius: 8px;
-      color: var(--tpi-secondary);
-      background: color-mix(in srgb, var(--tpi-secondary) 14%, transparent);
-    }
-    .loading-state {
-      display: grid;
-      place-items: center;
-      padding: 3rem;
-    }
-    .section-list {
-      display: flex;
-      flex-direction: column;
-      padding: 0.75rem;
-      gap: 0.65rem;
-    }
-
-    @media (max-width: 560px) {
-      .workspace-header {
+    @media (max-width: 640px) {
+      .content-header {
         align-items: flex-start;
-        flex-direction: column;
       }
-      .banner-title-row > generic-badge {
-        margin-left: 0;
+      .assistant-fab-container {
+        bottom: 1rem;
+        right: 1rem;
       }
     }
   `,
@@ -356,16 +552,77 @@ export class CohortGeneralPageComponent {
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
+  private readonly externalGroupsApi = inject(ExternalGroupsService);
   private readonly i18n = inject(I18nPort);
+  protected readonly roadmapStore = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string): MaterialChoices =>
+    this.roadmapStore.materialChoicesOf(sectionId);
+  protected readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Node assistant, opened from the sections workspace (outside the units). */
+  readonly assistantOpen = signal(false);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
+  /** Help of the course content: the teaching staff sees visibility, a student sees locks. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly isArchived = this.facade.isArchived;
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
 
-  /** Restriction summaries are visible only to the teaching staff, never students. */
+  private readonly courseIdSignal = computed(() => this.cohortId() ?? '');
+  readonly externalGroupsResource = this.externalGroupsApi.watch(this.courseIdSignal);
+  /**
+   * External groups of the course, or nothing while Notifications fails: a resource in error
+   * throws when its value is read, and that would leave the whole General tab without content.
+   */
+  private readonly externalGroups = computed(() =>
+    this.externalGroupsResource.error() ? undefined : this.externalGroupsResource.value(),
+  );
+  readonly telegramJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'telegram'));
+  readonly discordJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'discord'));
+
+  /** Aggregated links and external channels (Telegram, Discord, general course links). */
+  readonly courseLinks = computed<readonly CohortDisplayLink[]>(() => {
+    const list: CohortDisplayLink[] = [];
+    const settings = readCohortSettings(this.cohort()?.settings);
+    for (const link of settings.generalLinks) {
+      if (link.url.trim()) {
+        list.push({
+          id: link.id || link.url,
+          name: link.name.trim() || link.url,
+          description: link.description?.trim(),
+          url: link.url,
+          icon: 'link',
+        });
+      }
+    }
+    const telegram = this.telegramJoinUrl();
+    if (telegram) {
+      list.push({
+        id: 'telegram',
+        name: this.i18n.t('courses.links.telegramGroup'),
+        url: telegram,
+        icon: 'chat',
+      });
+    }
+    const discord = this.discordJoinUrl();
+    if (discord) {
+      list.push({
+        id: 'discord',
+        name: this.i18n.t('courses.links.discordGroup'),
+        url: discord,
+        icon: 'chat',
+      });
+    }
+    return list;
+  });
+
+  /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
@@ -377,15 +634,52 @@ export class CohortGeneralPageComponent {
     () => 0,
     () => this.sectionPageSize,
   );
+  /** Keeps the visible tree mounted while a silent list refresh is in flight. */
+  private readonly lastLoadedSections = signal<SectionResponse[]>([]);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
-    return this.sectionsResource.value()?.content ?? [];
+    return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
   });
+  readonly blockedByById = computed<Record<string, readonly SectionBlockedBy[]>>(() =>
+    Object.fromEntries(this.allSections().map(section => [section.id, section.blockedBy ?? []])),
+  );
+  readonly completionEligibleSectionIds = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.allSections()
+          .filter(section => section.isCompletionPrerequisite === true)
+          .map(section => section.id),
+      ),
+  );
   readonly sections = computed<SectionResponse[]>(() =>
     this.allSections()
       .filter(section => !section.parentSectionId)
       .sort((left, right) => left.orderIndex - right.orderIndex),
   );
+
+  /**
+   * Compact "N units · M activities" summary shown under the content heading. The activities are
+   * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
+   * content of a unit is its roadmap nodes).
+   */
+  readonly contentSummary = computed<string>(() => {
+    this.i18n.lang();
+    const units = this.sections().length;
+    const activities = this.roadmapStore
+      .sections()
+      .reduce((total, section) => total + section.activities.length, 0);
+    if (units === 0 && activities === 0) return '';
+    return this.i18n.t('courses.general.contentSummary', { units, activities });
+  });
+
+  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
+  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
+      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
+    ];
+  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     for (const section of this.allSections()) {
@@ -415,29 +709,33 @@ export class CohortGeneralPageComponent {
   readonly sectionCreateError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
+  /** A student completion mutation currently in flight. */
+  readonly completingSectionId = signal<string | null>(null);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
-  readonly isReorderMode = signal(false);
-  readonly isLoadingOrder = signal(false);
-  readonly orderedSections = signal<SectionResponse[]>([]);
+
+  /** State for reordering units. */
   readonly isReordering = signal(false);
+  readonly isDraggingSection = signal(false);
   readonly reorderError = signal('');
 
   constructor() {
     effect(() => {
       this.cohortId();
-      this.isReorderMode.set(false);
-      this.orderedSections.set([]);
+      this.lastLoadedSections.set([]);
+    });
+
+    effect(() => {
+      const page = this.sectionsResource.value();
+      if (page) this.lastLoadedSections.set(page.content);
     });
 
     effect(() => {
       const allSections = this.allSections();
-      const rootIds = new Set(
-        allSections.filter(section => !section.parentSectionId).map(section => section.id),
-      );
+      const allSectionIds = new Set(allSections.map(section => section.id));
       const orphanIds = allSections
-        .filter(section => section.parentSectionId && !rootIds.has(section.parentSectionId))
+        .filter(section => section.parentSectionId && !allSectionIds.has(section.parentSectionId))
         .map(section => section.id);
       if (orphanIds.length > 0) {
         this.logger.warn('Course subsections were omitted because their parent was not loaded', {
@@ -529,10 +827,9 @@ export class CohortGeneralPageComponent {
     return year && month && day ? `${day}/${month}/${year}` : value;
   }
 
-  /** Returns the direct children of one root section in sibling order. */
-  subsectionsFor(sectionId: string): readonly SectionResponse[] {
-    return this.subsectionsByParent().get(sectionId) ?? [];
-  }
+  /** Returns the direct children of one section in sibling order. */
+  readonly subsectionsFor = (sectionId: string): readonly SectionResponse[] =>
+    this.subsectionsByParent().get(sectionId) ?? [];
 
   handleSectionAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'view') {
@@ -560,6 +857,70 @@ export class CohortGeneralPageComponent {
     }
   }
 
+  /** Persists a student completion toggle, then reloads the entire access tree from the backend. */
+  toggleSectionCompletion(section: SectionResponse): void {
+    if (
+      !this.isStudent() ||
+      section.accessState === 'LOCKED' ||
+      section.isCompletionPrerequisite !== true ||
+      this.completingSectionId() !== null
+    ) {
+      return;
+    }
+
+    this.completingSectionId.set(section.id);
+    this.sectionActionError.set('');
+    const request: Observable<unknown> = section.isCompleted
+      ? this.sectionsService.uncompleteSection(section.id)
+      : this.sectionsService.completeSection(section.id);
+
+    request.pipe(finalize(() => this.completingSectionId.set(null))).subscribe({
+      next: () => {
+        this.sectionStatus.set(
+          this.i18n.t(
+            section.isCompleted
+              ? 'courses.general.completionStatusPending'
+              : 'courses.general.completionStatusCompleted',
+            { title: section.title },
+          ),
+        );
+        this.refreshSectionsAfterCompletion();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          return;
+        }
+        this.sectionActionError.set(
+          error.status === 403 || error.status === 404
+            ? this.i18n.t('courses.general.completionChangedError')
+            : this.i18n.t('courses.general.completionUpdateError'),
+        );
+        if (error.status === 403 || error.status === 404) {
+          this.refreshSectionsAfterCompletion();
+        }
+      },
+    });
+  }
+
+  private refreshSectionsAfterCompletion(): void {
+    this.sectionsService.invalidateListingCache();
+    this.sectionsResource.reload();
+  }
+
+  /** Computes the nesting depth of a section (1 for root, 2 for direct child, etc.). */
+  getSectionDepth(section: SectionResponse): number {
+    let depth = 1;
+    let current = section;
+    const byId = new Map(this.allSections().map(s => [s.id, s]));
+    while (current.parentSectionId) {
+      depth++;
+      const parent = byId.get(current.parentSectionId);
+      if (!parent || depth > 10) break;
+      current = parent;
+    }
+    return depth;
+  }
+
   openCreateSection(): void {
     if (!this.canWrite()) return;
     this.sectionCreateError.set('');
@@ -567,8 +928,21 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
+  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
+  onWorkspaceAction(item: GenericMenuItem): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    if (item.id === 'roadmap-map') {
+      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
+      return;
+    }
+    if (item.id === 'roadmap-badges') {
+      void this.router.navigate(['/roadmap/badges', cohortId]);
+    }
+  }
+
   openCreateSubsection(parent: SectionResponse): void {
-    if (!this.canWrite() || parent.parentSectionId) return;
+    if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
     this.sectionCreateError.set('');
     this.subsectionParent.set(parent);
     this.isCreateSectionOpen.set(true);
@@ -579,6 +953,44 @@ export class CohortGeneralPageComponent {
       this.isCreateSectionOpen.set(false);
       this.subsectionParent.set(null);
     }
+  }
+
+  /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
+  openAssistant(): void {
+    if (!this.canWrite()) return;
+    this.assistantOpen.set(true);
+  }
+
+  /** Closes the node assistant without saving. */
+  closeAssistant(): void {
+    this.assistantOpen.set(false);
+    this.assistantSaving.set(false);
+  }
+
+  /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
+  onAssistantSave(result: NodeWizardResult): void {
+    if (this.assistantSaving()) return;
+    this.assistantSaving.set(true);
+    this.roadmapStore.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeAssistant(),
+      () => this.assistantSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.roadmapStore.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
+    });
   }
 
   createSection(value: SectionFormValue): void {
@@ -611,7 +1023,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
@@ -679,7 +1091,7 @@ export class CohortGeneralPageComponent {
               { title: section.title },
             ),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionActionError.set(
@@ -713,7 +1125,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionDeleteError.set(
@@ -722,51 +1134,36 @@ export class CohortGeneralPageComponent {
       });
   }
 
-  enterReorder(): void {
-    const cohortId = this.cohortId();
-    if (!this.canWrite() || !cohortId || this.hasSubsections()) return;
-    this.isReorderMode.set(true);
-    this.isLoadingOrder.set(true);
-    this.reorderError.set('');
-    this.sectionsService
-      .getAllActiveSections(cohortId)
-      .pipe(finalize(() => this.isLoadingOrder.set(false)))
-      .subscribe({
-        next: sections => this.orderedSections.set(sections),
-        error: (error: HttpErrorResponse) =>
-          this.reorderError.set(
-            requestErrorMessage(error, 'courses.general.loadOrderError', this.i18n),
-          ),
-      });
+  onSectionDragStarted(): void {
+    this.isDraggingSection.set(true);
   }
 
-  exitReorder(): void {
-    if (this.isReordering()) return;
-    this.isReorderMode.set(false);
-    this.orderedSections.set([]);
-    this.reorderError.set('');
-    this.sectionsResource.reload();
+  onSectionDragEnded(): void {
+    this.isDraggingSection.set(false);
   }
 
-  onReorder(event: SectionReorderEvent): void {
+  onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
+    this.isDraggingSection.set(false);
     const cohortId = this.cohortId();
-    if (!this.canWrite() || !cohortId || this.isReordering()) return;
-    const previous = this.orderedSections();
-    const byId = new Map(previous.map(section => [section.id, section]));
-    this.orderedSections.set(
-      event.orderedIds
-        .map(id => byId.get(id))
-        .filter((section): section is SectionResponse => section !== undefined),
-    );
+    if (!cohortId || !this.canWrite() || this.isReordering()) return;
+    if (event.previousIndex === event.currentIndex) return;
+
+    const currentSections = [...this.sections()];
+    moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
+    const orderedIds = currentSections.map(s => s.id);
+
     this.isReordering.set(true);
     this.reorderError.set('');
+
     this.sectionsService
-      .reorderSections(cohortId, event.orderedIds)
+      .reorderSections(cohortId, orderedIds)
       .pipe(finalize(() => this.isReordering.set(false)))
       .subscribe({
-        next: () => this.sectionStatus.set(event.message),
+        next: () => {
+          this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+          this.reloadSections();
+        },
         error: (error: HttpErrorResponse) => {
-          this.orderedSections.set(previous);
           this.reorderError.set(
             requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
           );
@@ -774,10 +1171,8 @@ export class CohortGeneralPageComponent {
       });
   }
 
-  openMarketplace(): void {
-    const currentCohortId = this.cohortId();
-    if (currentCohortId && !this.isArchived()) {
-      void this.router.navigate(['/marketplace/manage', currentCohortId]);
-    }
+  private reloadSections(): void {
+    this.sectionsResource.reload();
+    this.roadmapStore.syncSections({ quiet: true });
   }
 }

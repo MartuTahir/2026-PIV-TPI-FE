@@ -1,3 +1,4 @@
+import { TemplateSource } from './challenge-authoring.models';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { DraftStorage, isWorkspaceFile } from './workspace-draft.store';
 
@@ -5,14 +6,14 @@ import { DraftStorage, isWorkspaceFile } from './workspace-draft.store';
  * Version of the persisted authoring draft payload. Bumping it invalidates older
  * drafts instead of reading a shape this build cannot interpret.
  */
-export const AUTHORING_DRAFT_VERSION = 1;
+export const AUTHORING_DRAFT_VERSION = 2;
 
 /**
  * Local, per-device draft of a challenge template the professor is authoring.
  * It is only a cache: the source of truth is always the template the backend
  * returns. The `originalPaths` are the paths the template had when it was
- * loaded, so a removal can still be told from a file added in this session after
- * a page reload.
+ * loaded. The `originalFiles` retain the corresponding content so recovery can
+ * reject a draft when another author changed an existing server file.
  */
 export interface AuthoringDraft {
   readonly version: number;
@@ -20,6 +21,20 @@ export interface AuthoringDraft {
   readonly savedAt: string;
   readonly files: readonly WorkspaceFileDto[];
   readonly originalPaths: readonly string[];
+  readonly originalFiles: readonly WorkspaceFileDto[];
+  /**
+   * Where the original files came from. `SNAPSHOT` marks a baseline that was
+   * served from the base template while the repository was still being
+   * created, so a later load can re-base the draft instead of discarding it.
+   * Absent on drafts written before asynchronous provisioning.
+   */
+  readonly originalSource?: TemplateSource;
+  /**
+   * Paths the repository and the draft changed differently when the draft was
+   * persisted. Restored on load so the professor always keeps the "review
+   * these files" prompt; absent on drafts written before it was persisted.
+   */
+  readonly conflictPaths?: readonly string[];
 }
 
 /**
@@ -50,7 +65,8 @@ export const parseAuthoringDraft = (raw: string | null): AuthoringDraft | null =
       candidate.version !== AUTHORING_DRAFT_VERSION ||
       typeof candidate.challengeId !== 'string' ||
       !Array.isArray(candidate.files) ||
-      !Array.isArray(candidate.originalPaths)
+      !Array.isArray(candidate.originalPaths) ||
+      !Array.isArray(candidate.originalFiles)
     ) {
       return null;
     }
@@ -62,6 +78,17 @@ export const parseAuthoringDraft = (raw: string | null): AuthoringDraft | null =
       originalPaths: candidate.originalPaths.filter(
         (path): path is string => typeof path === 'string',
       ),
+      originalFiles: candidate.originalFiles.filter(isWorkspaceFile),
+      ...(candidate.originalSource === 'SNAPSHOT' || candidate.originalSource === 'REPOSITORY'
+        ? { originalSource: candidate.originalSource }
+        : {}),
+      ...(Array.isArray(candidate.conflictPaths)
+        ? {
+            conflictPaths: candidate.conflictPaths.filter(
+              (path): path is string => typeof path === 'string',
+            ),
+          }
+        : {}),
     };
   } catch {
     return null;

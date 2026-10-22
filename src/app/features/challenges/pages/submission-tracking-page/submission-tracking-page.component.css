@@ -8,7 +8,7 @@
 
 .tracking {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
@@ -16,13 +16,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
   min-width: 0;
-}
-
-generic-breadcrumb {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 generic-title:focus-visible {
@@ -48,8 +43,8 @@ generic-table {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
   color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -57,7 +52,7 @@ generic-table {
 .cohort,
 .summary-note {
   color: var(--tpi-text-secondary);
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -68,7 +63,7 @@ generic-table {
 
 .data {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -79,7 +74,7 @@ generic-table {
 .stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .summary-note {
@@ -97,7 +92,7 @@ generic-table {
 }
 
 .student-detail {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
   color: var(--tpi-text-secondary);
 }
 
@@ -108,7 +103,7 @@ generic-table {
 
 .annul-form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .annul-form p {
@@ -119,7 +114,7 @@ generic-table {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 @media (width <= 64rem) {

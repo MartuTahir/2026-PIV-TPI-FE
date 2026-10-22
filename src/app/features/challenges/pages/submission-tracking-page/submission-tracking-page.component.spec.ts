@@ -294,9 +294,10 @@ describe('SubmissionTrackingPageComponent', () => {
     );
 
     expect(button).not.toBeNull();
-    expect(button?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+    expect(button?.textContent?.trim()).toBe('Ver entrega');
+    expect(button?.getAttribute('aria-label')).toBe('Ver entrega de Test Student');
   });
-  it('navigates from a practical attempt row to its evidence panel', () => {
+  it('navigates from a practical attempt row to the teacher review of its delivery', () => {
     hasEvidenceCapability = true;
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -307,7 +308,9 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(link).not.toBeNull();
     link?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'evidence']);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'review'], {
+      queryParams: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+    });
   });
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
@@ -367,33 +370,15 @@ describe('SubmissionTrackingPageComponent', () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No pudimos cargar la nómina de la cohorte');
+    expect(element.textContent).toContain('No pudimos cargar la nómina del curso');
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('routes each breadcrumb to its own page and never from the current one', () => {
-    const page = render().componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.navigateBreadcrumb({ id: 'tracking', label: '' });
-    expect(navigate).not.toHaveBeenCalled();
-    page.navigateBreadcrumb({ id: 'challenge', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-1']);
-    page.navigateBreadcrumb({ id: 'catalog', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
-  });
-  it('follows the back link inside the app but leaves modified clicks to the browser', () => {
-    const page = render().componentInstance;
-    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const modified = new MouseEvent('click', { ctrlKey: true, cancelable: true });
-    page.navigateBack(modified);
-    expect(modified.defaultPrevented).toBe(false);
-    expect(navigateByUrl).not.toHaveBeenCalled();
-    const plain = new MouseEvent('click', { cancelable: true });
-    page.navigateBack(plain);
-    expect(plain.defaultPrevented).toBe(true);
-    expect(navigateByUrl).toHaveBeenCalledWith(
-      '/challenges?challenge=challenge-1&cohortId=cohort-1',
-    );
+  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+    const element = render().nativeElement as HTMLElement;
+    const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
+
+    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));
@@ -453,6 +438,52 @@ describe('SubmissionTrackingPageComponent', () => {
 
       expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
+    });
+
+    it('asks the action as a question, states it is irreversible and starts on the safe cancel', async () => {
+      const page = fixture.componentInstance;
+      page.openAnnulment(page.rows()[0]);
+      await settle(fixture);
+
+      const panel = root.querySelector<HTMLElement>('generic-modal [role="dialog"]')!;
+      expect(panel.classList).toContain('size-md');
+      expect(panel.getAttribute('aria-label')).toBe('¿Anular el intento de Test Student?');
+      expect(panel.textContent).toContain('no se puede deshacer');
+
+      const actions = Array.from(panel.querySelectorAll<HTMLButtonElement>('.actions button'));
+      expect(actions.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Anular intento',
+      ]);
+      expect(document.activeElement).toBe(actions[0]);
+    });
+
+    it('blocks cancel, close and Esc while the annulment is being sent', async () => {
+      const page = fixture.componentInstance;
+      const pending = new Subject<unknown>();
+      annul.mockReturnValue(pending);
+      page.openAnnulment(page.rows()[0]);
+      page.reason.set('Duplicate attempt');
+      await settle(fixture);
+
+      page.submitAnnulment(new Event('submit'));
+      await settle(fixture);
+
+      const panel = root.querySelector<HTMLElement>('generic-modal [role="dialog"]')!;
+      const actions = Array.from(panel.querySelectorAll<HTMLButtonElement>('.actions button'));
+      expect(actions.every(button => button.disabled)).toBe(true);
+      expect(actions[1].textContent).toContain('Anulando…');
+      expect(panel.querySelector('button[aria-label="Cerrar"]')).toBeNull();
+
+      press('Escape');
+      await settle(fixture);
+      expect(root.querySelector('generic-modal [role="dialog"]')).not.toBeNull();
+      expect(page.selected()).not.toBeNull();
+
+      pending.next({});
+      pending.complete();
+      await settle(fixture);
+      expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
     });
   });
 });

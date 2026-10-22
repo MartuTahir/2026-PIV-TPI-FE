@@ -8,8 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { GenericBadge, GenericButton, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
@@ -17,7 +16,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  * management (US-96 · Task #966).
  *
  * - The status is shown as text ("Activa" / "Inactiva"), not only with color.
- * - Deactivating asks for confirmation; activating does not (it is reversible).
+ * - Deactivating asks for confirmation with the UI kit destructive confirmation modal;
+ *   activating does not (it is reversible). The dialog closes on confirm and the
+ *   processing state is shown on the trigger, which cannot reopen it meanwhile.
  * - An expired publication (`expired = true`) shows "Vencida" and offers no action:
  *   tpi-market rejects reactivating it (`offer-update-not-allowed`, US-6518 T03).
  * - While the request runs (`processing = true`) the action is disabled and shows the
@@ -52,14 +53,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-offer-status-toggle',
   standalone: true,
-  imports: [
-    OverlayFocusDirective,
-    GenericBadge,
-    GenericButton,
-    GenericModal,
-    GenericSpinner,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButton, GenericConfirmModal, GenericSpinner, TPipe],
   template: `
     <div class="offer-status">
       <generic-badge [tone]="statusTone()" appearance="outline" size="sm">
@@ -94,62 +88,17 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       }
     </span>
 
-    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle()" size="sm">
-      <p>
-        {{ 'marketplace.misc.statusToggle.confirmBody' | t: { name: offerName() } }}
-      </p>
-      <div footer class="confirm-actions">
-        <generic-button variant="ghost" size="sm" (click)="cancelDeactivation()">
-          {{ 'marketplace.misc.statusToggle.cancel' | t }}
-        </generic-button>
-        <generic-button variant="magenta" size="sm" (click)="confirmDeactivation()">
-          {{ 'marketplace.misc.statusToggle.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    <generic-confirm-modal
+      destructive
+      [(open)]="isConfirmOpen"
+      [title]="'marketplace.misc.statusToggle.confirmTitle' | t"
+      [message]="'marketplace.misc.statusToggle.confirmBody' | t: { name: offerName() }"
+      [confirmLabel]="'marketplace.misc.statusToggle.confirm' | t"
+      [cancelLabel]="'marketplace.misc.statusToggle.cancel' | t"
+      (confirmed)="onConfirmed()"
+    />
   `,
-  styles: [
-    `
-      :host {
-        position: relative;
-        display: inline-block;
-      }
-
-      .offer-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .expired-hint {
-        font-size: 0.8rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .confirm-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-      }
-
-      .error {
-        margin: 0.5rem 0 0;
-        color: var(--tpi-danger, #b42318);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-    `,
-  ],
+  styleUrl: './offer-status-toggle.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferStatusToggleComponent {
@@ -175,15 +124,6 @@ export class OfferStatusToggleComponent {
 
   /** Emits the requested status: `false` to deactivate, `true` to activate. */
   readonly statusChange = output<boolean>();
-
-  /**
-   * Bound with `[title]` instead of a static `title` attribute: a static attribute also stays
-   * on the `<generic-modal>` host element and the browser shows it as a native tooltip.
-   */
-  protected readonly confirmTitle = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.statusToggle.confirmTitle');
-  });
 
   protected readonly isConfirmOpen = signal(false);
 
@@ -224,12 +164,11 @@ export class OfferStatusToggleComponent {
     this.statusChange.emit(true);
   }
 
-  protected confirmDeactivation(): void {
-    this.isConfirmOpen.set(false);
+  protected onConfirmed(): void {
+    // A confirmation that lands once the change is already processing must not emit again.
+    if (this.isDisabled()) {
+      return;
+    }
     this.statusChange.emit(false);
-  }
-
-  protected cancelDeactivation(): void {
-    this.isConfirmOpen.set(false);
   }
 }

@@ -21,13 +21,31 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import {
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
-import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
+import {
+  Archipelago3dService,
+  type ArchipelagoSection,
+  type ArchipelagoAtmosphere,
+} from '../../engine/archipelago-3d.service';
+import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPageLoading,
+  GenericSegmented,
+  type GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
 function supportsWebgl(): boolean {
@@ -45,13 +63,19 @@ function supportsWebgl(): boolean {
 @Component({
   selector: 'app-worlds-page',
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
+    GenericSegmented,
+    GenericSelect,
     TPipe,
   ],
   template: `
@@ -69,6 +93,17 @@ function supportsWebgl(): boolean {
               </h1>
             </div>
           </div>
+          @if (groupOptions().length > 1) {
+            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+            <div class="worlds-group">
+              <generic-select
+                [label]="'worldsPage.groupLabel' | t"
+                [options]="groupOptions()"
+                [value]="store.selectedGroupId() ?? ''"
+                (valueChange)="store.selectGroup($event)"
+              />
+            </div>
+          }
         </header>
 
         <!-- Main Navigation Area -->
@@ -81,12 +116,26 @@ function supportsWebgl(): boolean {
                 {{ 'worldsPage.hint' | t }}
               </div>
 
+              <!-- Atmosphere Floating Controls HUD -->
+              <div
+                class="worlds-atmosphere-overlay"
+                role="toolbar"
+                [attr.aria-label]="'worldsPage.controlsAria' | t"
+              >
+                <generic-segmented
+                  size="sm"
+                  [label]="'worldsPage.atmosphereAria' | t"
+                  [options]="atmosphereOptions()"
+                  [value]="atmosphere()"
+                  (valueChange)="onAtmosphereChange($event)"
+                />
+              </div>
+
               <!-- Glassmorphism Floating Card on Hover over the Island -->
               @if (hoveredSection(); as hu) {
                 <app-island-hover-card
                   [section]="hu"
                   [emoji]="biomeEmoji(hu.biome)"
-                  [biomeLabel]="biomeLabel(hu.biome)"
                   [complete]="complete(hu.id)"
                   [visited]="visitedOf(hu.id)"
                   [total]="attachmentsOf(hu.id)"
@@ -106,7 +155,6 @@ function supportsWebgl(): boolean {
           <app-island-dock-card
             [section]="u"
             [emoji]="biomeEmoji(u.biome)"
-            [biomeLabel]="biomeLabel(u.biome)"
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
             [total]="attachmentsOf(u.id)"
@@ -124,9 +172,23 @@ function supportsWebgl(): boolean {
           </div>
         }
       </div>
+    } @else if (store.roadmapStatus() === 'group-required') {
+      <div class="worlds-group-pick">
+        <generic-empty-state
+          [title]="'worldsPage.groupPickTitle' | t"
+          [description]="'worldsPage.groupPickBody' | t"
+        />
+        <generic-select
+          [label]="'worldsPage.groupLabel' | t"
+          [placeholder]="'worldsPage.groupPlaceholder' | t"
+          [options]="groupOptions()"
+          value=""
+          (valueChange)="store.selectGroup($event)"
+        />
+      </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="cyan" size="sm" routerLink="/courses">
+        <generic-button action variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
         </generic-button>
       </generic-empty-state>
@@ -137,25 +199,27 @@ function supportsWebgl(): boolean {
         </generic-button>
       </generic-empty-state>
     } @else {
-      <div class="worlds-loading">
-        <generic-spinner size="lg" [label]="'worldsPage.loading' | t" />
-        <p aria-hidden="true">{{ 'worldsPage.loading' | t }}</p>
-      </div>
+      <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
   styles: `
     :host {
       display: block;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
     }
 
     .worlds {
       position: relative;
       display: flex;
       flex-direction: column;
-      height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      background: #071326;
-      color: #fff;
+      background: var(--tpi-bg);
+      color: var(--tpi-text);
       user-select: none;
     }
 
@@ -166,32 +230,44 @@ function supportsWebgl(): boolean {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: var(--space-3);
       padding: 0.625rem 1rem;
-      background: rgb(10 25 47 / 0.9);
+      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
+    }
+
+    .worlds-group {
+      min-width: 12rem;
+    }
+
+    .worlds-group-pick {
+      display: grid;
+      gap: 1rem;
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
     }
 
     .worlds-heading {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
 
     .worlds-back {
-      padding: 0.25rem 0.5rem;
-      border-radius: 0.25rem;
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--tpi-radius-sm, 0.25rem);
       font-family: var(--font-ui);
-      font-size: 0.875rem;
+      font-size: var(--fs-body-sm);
       line-height: 1;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary);
       text-decoration: none;
     }
 
     .worlds-back:hover {
-      color: #fff;
-      background: rgb(255 255 255 / 0.1);
+      color: var(--tpi-text);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .worlds-title {
@@ -199,20 +275,9 @@ function supportsWebgl(): boolean {
       align-items: center;
       gap: 0.375rem;
       font-family: var(--font-display);
-      font-size: 1.125rem;
+      font-size: var(--fs-h4);
       font-weight: 700;
       color: var(--accent-gold-fill);
-    }
-
-    .worlds-loading {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      min-height: calc(100vh - var(--roadmap-navbar-h));
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
     }
 
     .worlds-stage {
@@ -241,17 +306,28 @@ function supportsWebgl(): boolean {
 
     .worlds-hint {
       position: absolute;
-      top: 0.75rem;
-      left: 0.75rem;
+      top: var(--tpi-space-3, 0.75rem);
+      left: var(--tpi-space-3, 0.75rem);
       z-index: 10;
-      padding: 0.25rem 0.625rem;
-      border-radius: 0.5rem;
-      background: rgb(0 0 0 / 0.6);
+      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
+      border-radius: var(--tpi-radius-md, 0.5rem);
+      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
       backdrop-filter: blur(4px);
       font-family: var(--font-ui);
-      font-size: 0.75rem;
-      color: rgb(255 255 255 / 0.8);
+      font-size: var(--fs-micro);
+      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
       pointer-events: none;
+    }
+
+    .worlds-atmosphere-overlay {
+      position: absolute;
+      top: var(--tpi-space-3, 0.75rem);
+      right: var(--tpi-space-3, 0.75rem);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: var(--tpi-space-2, 0.5rem);
+      pointer-events: auto;
     }
 
     .toast {
@@ -261,14 +337,14 @@ function supportsWebgl(): boolean {
       z-index: 50;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 1rem;
-      border: 1px solid rgb(255 255 255 / 0.2);
-      border-radius: 0.75rem;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
+      border-radius: var(--tpi-radius-lg, 0.75rem);
       background: var(--accent-primary-fill);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+      box-shadow: var(--shadow-card);
       backdrop-filter: blur(4px);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
       font-weight: 700;
       color: var(--text-primary);
       transform: translateX(-50%);
@@ -295,10 +371,10 @@ function supportsWebgl(): boolean {
     }
     @media (min-width: 640px) {
       .worlds-header {
-        padding-inline: 1.5rem;
+        padding-inline: var(--space-5);
       }
       .worlds-title {
-        font-size: 1.25rem;
+        font-size: var(--fs-h3);
       }
     }
   `,
@@ -306,6 +382,10 @@ function supportsWebgl(): boolean {
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Groups of the student, as options of the selector (HU-44, T-33.1). */
+  protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
+  );
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
    * towers and chests by `worldSectionOf`, so the islands, the boat and the 3D keep working as is.
@@ -324,6 +404,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
+  /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
+  private readonly docks = inject(ArchipelagoDockService);
 
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
@@ -332,6 +414,7 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
   protected readonly courseName: Signal<string>;
+  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -375,7 +458,7 @@ export class WorldsPageComponent implements OnDestroy {
       { initialValue: '' },
     );
     this.store.open(id);
-    this.chosenId.set(this.course()?.sections[0]?.id ?? null);
+    this.chosenId.set(this.startingIsland());
 
     // Listen to section updates emitted by the teacher in real time
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
@@ -401,6 +484,10 @@ export class WorldsPageComponent implements OnDestroy {
     // islands show actually changed, not on every progress refetch.
     effect(() => {
       this.store.completedNodeIds();
+      this.i18n.lang();
+      // Switching groups brings another roadmap: when it lands after the progress, the islands of
+      // the previous group must not stay on screen (T-33.1).
+      this.course();
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
@@ -454,7 +541,11 @@ export class WorldsPageComponent implements OnDestroy {
       sections,
       {
         onSelect: id => this.choose(id, true),
-        onDock: id => this.choose(id, false),
+        onDock: id => {
+          this.docks.remember(this.courseId, id);
+          this.choose(id, false);
+        },
+        onDeselect: () => this.closeCard(),
         onHover: (id, x, y) => {
           this.hoveredId.set(id);
           if (id && x !== undefined && y !== undefined) {
@@ -462,7 +553,8 @@ export class WorldsPageComponent implements OnDestroy {
           }
         },
       },
-      this.chosenId() ?? undefined,
+      // The chosen island, or the one the boat was docked at before entering a unit
+      this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
   }
 
@@ -486,7 +578,28 @@ export class WorldsPageComponent implements OnDestroy {
       this.choose(sections[num - 1].id, true);
     } else if (e.key === 'Enter') {
       this.enter();
+    } else if (e.key === 'Escape') {
+      this.closeCard();
     }
+  }
+
+  /**
+   * Island the archipelago opens on: the one the boat was docked at before entering a unit, if the
+   * course still has it, or the first one.
+   */
+  private startingIsland(): string | null {
+    const sections = this.course()?.sections ?? [];
+    const last = this.docks.lastOf(this.courseId);
+    return sections.find(u => u.id === last)?.id ?? sections[0]?.id ?? null;
+  }
+
+  /**
+   * Closes the unit's card: a click outside the islands, or Escape. Never while the boat docks to
+   * open that unit, so the trip is not left without its card.
+   */
+  protected closeCard(): void {
+    if (this.docking()) return;
+    this.chosenId.set(null);
   }
 
   protected choose(id: string, navigate = true): void {
@@ -503,6 +616,8 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || !uid || this.docking()) return;
     // A unit that waits for others is not entered: the card already says which ones.
     if (this.lockMessage(uid)) return;
+    // Back from the unit, the boat waits at its island
+    this.docks.remember(a.id, uid);
 
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
@@ -520,13 +635,51 @@ export class WorldsPageComponent implements OnDestroy {
     }
   }
 
-  /** What the student has to complete before entering the unit, or null when it is open. */
+  /**
+   * What the student has to complete before entering the unit, or null when it is open. The lock is
+   * derived on the front (graph + progress + the unit's rules), so an island with no accessible node
+   * cannot be sailed to either, not only from a direct link.
+   */
   protected lockMessage(sectionId: string): string | null {
     this.i18n.lang();
-    const lock = unitLockOf(this.store.sections(), this.store.progress(), sectionId);
-    if (!lock) return null;
-    const message = unitLockMessage(lock);
-    return this.i18n.t(message.key, message.params);
+    const section = this.store.sectionById(sectionId);
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!section || !roadmap || !progress) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
+    const lock = unitLockOf(this.store.sections(), progress, sectionId);
+    if (lock) {
+      const message = unitLockMessage(lock);
+      return this.i18n.t(message.key, message.params);
+    }
+    return this.i18n.t(unitLockReasonKey(state.reason));
+  }
+
+  protected isLocked(sectionId: string): boolean {
+    return this.lockMessage(sectionId) !== null;
+  }
+
+  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'day', label: this.i18n.t('worldsPage.day') },
+      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
+      { value: 'night', label: this.i18n.t('worldsPage.night') },
+    ];
+  });
+
+  protected onAtmosphereChange(value: string): void {
+    if (value === 'day' || value === 'sunset' || value === 'night') {
+      this.setAtmosphere(value);
+    }
+  }
+
+  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
+    this.atmosphere.set(mode);
+    if (this.engineStarted) {
+      this.archipelago3d.setAtmosphere(mode);
+    }
   }
 
   private section(id: string): Section | undefined {
@@ -555,11 +708,6 @@ export class WorldsPageComponent implements OnDestroy {
     return '🌿';
   }
 
-  protected biomeLabel(biome: Biome | undefined): string {
-    this.i18n.lang();
-    return this.i18n.t(`worldsPage.biome.${biome ?? 'meadow'}`);
-  }
-
   /** Islands as the 3D engine draws them, with the student's current progress. */
   private sections3d(): ArchipelagoSection[] {
     return (this.course()?.sections ?? []).map(u => ({
@@ -569,12 +717,13 @@ export class WorldsPageComponent implements OnDestroy {
       attachments: this.attachmentsOf(u.id),
       visited: this.visitedOf(u.id),
       complete: this.complete(u.id),
+      locked: this.isLocked(u.id),
     }));
   }
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
   private progressKey(sections: ArchipelagoSection[]): string {
-    return JSON.stringify(sections);
+    return `${this.i18n.lang()}:${JSON.stringify(sections)}`;
   }
 
   /**
@@ -605,8 +754,12 @@ export class WorldsPageComponent implements OnDestroy {
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
-    const towers = this.section(sectionId)?.modules.map(m => m.id) ?? [];
-    if (!a || towers.length === 0) return false;
+    const towers =
+      this.section(sectionId)
+        ?.modules.map(m => m.id)
+        .filter(id => !isContentStretch(id)) ?? [];
+    // A unit without challenges completes by reading its chests: it has none to pass.
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&

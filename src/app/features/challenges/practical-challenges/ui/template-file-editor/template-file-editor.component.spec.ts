@@ -1,6 +1,9 @@
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 import { TemplateFileEditorComponent } from './template-file-editor.component';
 
 describe('TemplateFileEditorComponent', () => {
@@ -11,8 +14,30 @@ describe('TemplateFileEditorComponent', () => {
   ];
 
   let fixture: ComponentFixture<TemplateFileEditorComponent>;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  afterEach(() => {
+    // Put the real matchMedia back so later specs in the same worker do not inherit the stub.
+    if (originalMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
 
   beforeEach(() => {
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: () => ({
+        matches: false,
+        addEventListener: (): undefined => undefined,
+        removeEventListener: (): undefined => undefined,
+        addListener: (): undefined => undefined,
+        removeListener: (): undefined => undefined,
+      }),
+    });
     TestBed.configureTestingModule({
       imports: [TemplateFileEditorComponent],
       providers: [provideSpanishI18n()],
@@ -35,6 +60,37 @@ describe('TemplateFileEditorComponent', () => {
     fixture.componentRef.setInput('files', files);
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.activePath()).toBe('template/starter/Main.java');
+    expect(fixture.componentInstance.activeContent()).toBe('class Main {}');
+  });
+
+  it('keeps Monaco visible and read-only with a blank value when there are no files', () => {
+    fixture.detectChanges();
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    const editorInstance = editor.componentInstance as MonacoEditorComponent;
+
+    expect(editorInstance).toBeDefined();
+    expect(editorInstance.readOnly()).toBe(true);
+    expect(editorInstance.value()).toBe('');
+    expect(fixture.componentInstance.activePath()).toBeUndefined();
+    expect(fixture.componentInstance.activeContent()).toBe('');
+    expect(fixture.componentInstance.activeLanguage()).toBe('plaintext');
+    expect(fixture.componentInstance.hasNoFiles()).toBe(true);
+
+    const emitted: { path: string; content: string }[] = [];
+    fixture.componentInstance.contentChange.subscribe(edit => emitted.push(edit));
+    fixture.componentInstance.onEditorChange('unsaved content');
+    expect(emitted).toEqual([]);
+  });
+
+  it('keeps Monaco editable when a server file is selected', () => {
+    fixture.componentRef.setInput('files', files);
+    fixture.detectChanges();
+
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    const editorInstance = editor.componentInstance as MonacoEditorComponent;
+
+    expect(editorInstance.readOnly()).toBe(false);
     expect(fixture.componentInstance.activePath()).toBe('template/starter/Main.java');
     expect(fixture.componentInstance.activeContent()).toBe('class Main {}');
   });
@@ -112,5 +168,12 @@ describe('TemplateFileEditorComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.activePath()).toBe('template/starter/Main.java');
+  });
+  it('highlights JavaScript files with the registry Monaco id', () => {
+    fixture.componentRef.setInput('files', [
+      { path: 'src/index.js', content: 'export const answer = 42;' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeLanguage()).toBe('javascript');
   });
 });

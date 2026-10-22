@@ -149,12 +149,12 @@
             } @else if (searching()) {
               @if (!proposedEmail()) {
                 <generic-empty-state
-                  title="Ningún email habilitado coincide."
+                  [title]="'Ningún email habilitado coincide.'"
                   description="Escribí el email completo para habilitarlo."
                 />
               }
             } @else {
-              <generic-empty-state title="Todavía no hay emails habilitados." />
+              <generic-empty-state [title]="'Todavía no hay emails habilitados.'" />
             }
             @if (searching() && poolTotal() > poolSize) {
               <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
@@ -170,25 +170,18 @@
         </p>
 
         @if (showPager()) {
+          <!-- Full width on purpose: the kit lays the summary left and the page numbers centred in
+               one row, and stacks them only when its own box is narrow. -->
           <div class="pager-row">
-            <p class="pager-summary">
-              Mostrando
-              <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-              de
-              <b>{{ totalElements() }}</b>
-              emails
-            </p>
-            <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
             <generic-pagination
+              appAnnouncePagination
               noun="emails"
-              summaryText=" "
               [page]="page()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               (pageChange)="goToPage($event)"
             />
-            <span></span>
           </div>
         }
       </div>
@@ -209,7 +202,7 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
           Revisá que el servicio esté activo.
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             Reintentar
@@ -301,7 +294,7 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
           Revisá que el servicio esté activo.
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             Reintentar
@@ -373,7 +366,7 @@
 
   <generic-modal
     size="sm"
-    title="Rechazar solicitud"
+    [title]="'Rechazar solicitud'"
     [subtitle]="rejectTarget()?.email ?? ''"
     [open]="rejectTarget() !== null"
     (closed)="closeReject()"
@@ -393,25 +386,28 @@
         [disabled]="processingId() !== null"
         (click)="confirmReject()"
       >
-        Rechazar
+        @if (processingId() !== null) {
+          {{ 'admin.whitelist.rejecting' | t }}
+        } @else {
+          Rechazar
+        }
       </generic-button>
     </div>
   </generic-modal>
 
-  <generic-modal
-    size="sm"
-    title="¿Quitar de la whitelist?"
+  <generic-confirm-modal
+    destructive
+    [title]="'¿Quitar de la whitelist?'"
+    confirmLabel="Quitar"
+    cancelLabel="Cancelar"
     [open]="removeTarget() !== null"
-    (closed)="cancelRemove()"
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
   >
     <p class="dialog-text">
       <b class="break">{{ removeTarget()?.email }}</b>
       ya no va a poder registrarse. Si ya tiene una cuenta creada, sigue activa: para desactivarla,
       hacelo desde Usuarios.
     </p>
-    <div footer class="modal-actions">
-      <generic-button variant="ghost" (click)="cancelRemove()">Cancelar</generic-button>
-      <generic-button variant="danger" (click)="confirmRemove()">Quitar</generic-button>
-    </div>
-  </generic-modal>
+  </generic-confirm-modal>
 </div>

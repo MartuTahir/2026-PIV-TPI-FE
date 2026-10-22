@@ -2,8 +2,12 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { Route, Router, provideRouter } from '@angular/router';
 
+import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -32,13 +36,11 @@ describe('CourseMarketHeaderComponent', () => {
     courseName: string | null,
     inputs: Record<string, unknown> = {},
     url = '/marketplace/course/c-1',
+    routes: Route[] = [{ path: '**', component: BlankPageComponent }],
   ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseMarketHeaderComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([{ path: '**', component: BlankPageComponent }]),
-      ],
+      providers: [provideSpanishI18n(), provideRouter(routes)],
     }).compileComponents();
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(CourseMarketHeaderComponent);
@@ -50,25 +52,80 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('shows the course in the breadcrumb and what the coins are for', async () => {
-    await render('Programación IV');
+  it('puts the course and its section before the title of the screen that hangs from them', async () => {
+    await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', [
+      {
+        path: 'marketplace/course/:courseId/goals/:goalId',
+        title: 'Meta',
+        component: BlankPageComponent,
+      },
+    ]);
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Programación IV');
-    const crumbs = element().querySelector('nav.tpi-campus-breadcrumb');
-    expect(crumbs?.textContent).toContain('Mercado');
-    expect(crumbs?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
-      'Programación IV',
-    );
-    expect(element().querySelector('a.back')).toBeNull();
-    expect(element().textContent).toContain('Lo que compres acá se usa solo en este curso.');
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels.slice(-3)).toEqual(['Programación IV', 'Metas colaborativas', 'Meta']);
   });
 
-  it('no longer carries the kicker nor the "Cambiar curso" button', async () => {
-    await render('Programación IV');
+  it('uses the course selector with the real course name', async () => {
+    await render('Programaci\u00f3n IV');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe(
+      'Vitrina \u00b7 Programaci\u00f3n IV',
+    );
+    expect(element().querySelector('app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
+  });
 
-    expect(element().textContent).not.toContain('Mercado del curso');
-    expect(element().textContent).not.toContain('Cambiar curso');
-    expect(element().querySelector('generic-button')).toBeNull();
+  it('switches real courses while keeping the current market section', async () => {
+    await render(
+      'Curso uno',
+      { courses: [{ id: 'c-2', name: 'Curso dos' }] },
+      '/marketplace/course/c-1/catalog',
+    );
+    const dropdown = fixture.debugElement
+      .query(By.directive(GenericDropdown))
+      .injector.get(GenericDropdown);
+    dropdown.itemSelect.emit({ id: 'c-2', label: 'Curso dos' });
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/marketplace/course/c-2/catalog');
+  });
+
+  it('updates the accessible section when navigation changes to an offer detail', async () => {
+    await render('Curso uno', {}, '/marketplace/course/c-1/catalog');
+    await TestBed.inject(Router).navigateByUrl('/marketplace/course/c-1/offers/42');
+    fixture.detectChanges();
+
+    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('names the current course on the trigger and lists only the other courses', async () => {
+    await render(null, {
+      courses: [
+        { id: 'c-1', name: 'Curso uno' },
+        { id: 'c-2', name: 'Curso dos' },
+      ],
+    });
+    const dropdown = fixture.debugElement
+      .query(By.directive(GenericDropdown))
+      .injector.get(GenericDropdown);
+    expect(dropdown.label()).toBe('Curso uno');
+    expect(dropdown.items().map(item => item.id)).toEqual(['c-2']);
+  });
+
+  it('waits for the courses before showing the course switcher', async () => {
+    await render('Curso uno', { coursesLoading: true });
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+
+    fixture.componentRef.setInput('coursesLoading', false);
+    fixture.componentRef.setInput('courses', [
+      { id: 'c-1', name: 'Curso uno' },
+      { id: 'c-2', name: 'Curso dos' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericDropdown))).not.toBeNull();
   });
 
   it('falls back to a generic name while the course is unknown', async () => {
@@ -78,22 +135,40 @@ describe('CourseMarketHeaderComponent', () => {
   });
 
   describe('wallet chip', () => {
-    it('shows the coins of the course and links to the bank', async () => {
-      await render('Programación IV', { balance: 1240 });
+    function tooltip(): GenericTooltip {
+      return fixture.debugElement.query(By.directive(GenericTooltip)).injector.get(GenericTooltip);
+    }
+
+    it('shows the plain coins of the course, with no tooltip, when nothing is reserved', async () => {
+      await render('Programación IV', { balance: 1240, reservedBalance: 0 });
 
       const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
-      expect(wallet?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1.240 monedas');
+      expect(walletText()).toBe('1.240 monedas');
       expect(wallet?.getAttribute('href')).toBe('/accounting');
-      expect(wallet?.getAttribute('title')).toBe('Ver movimientos en el Banco');
       expect(wallet?.querySelector('generic-item-icon')).not.toBeNull();
+      expect(wallet?.querySelector('.reserved')).toBeNull();
+      expect(tooltip().disabled()).toBe(true);
     });
 
-    it('says "moneda" for a single coin and shows an empty wallet', async () => {
-      await render('Programación IV', { balance: 1 });
-      expect(walletText()).toBe('1 moneda');
+    it('splits available and reserved coins, with the tooltip, when some are reserved', async () => {
+      await render('Programación IV', { balance: 75, reservedBalance: 20 });
 
-      fixture.componentRef.setInput('balance', 0);
-      fixture.detectChanges();
+      expect(walletText()).toBe('75 disponibles 20 reservadas');
+      expect(element().querySelector('a.wallet .reserved')?.textContent).toContain('20 reservadas');
+      expect(element().querySelector('a.wallet .reserved generic-icon')).not.toBeNull();
+      expect(tooltip().disabled()).toBe(false);
+      expect(tooltip().text()).toContain('Las monedas reservadas');
+    });
+
+    it('never subtracts the reserved coins from the available ones', async () => {
+      await render('Programación IV', { balance: 100, reservedBalance: 100 });
+
+      expect(walletText()).toBe('100 disponibles 100 reservadas');
+    });
+
+    it('shows an empty wallet', async () => {
+      await render('Programación IV', { balance: 0 });
+
       expect(walletText()).toBe('0 monedas');
     });
 
@@ -113,15 +188,19 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
+        'Tienda',
         'Subastas',
         'Metas colaborativas',
+        'Cofres',
         'Mi inventario',
         'Mis compras',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
         '/marketplace/course/c-1',
+        '/marketplace/course/c-1/catalog',
         '/marketplace/course/c-1/auctions',
         '/marketplace/course/c-1/goals',
+        '/marketplace/course/c-1/chests',
         '/marketplace/course/c-1/inventory',
         '/marketplace/course/c-1/orders',
       ]);
@@ -134,7 +213,9 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
         null,
+        null,
         'page',
+        null,
         null,
         null,
         null,
@@ -150,6 +231,8 @@ describe('CourseMarketHeaderComponent', () => {
         null,
         null,
         null,
+        null,
+        null,
       ]);
     });
 
@@ -159,15 +242,17 @@ describe('CourseMarketHeaderComponent', () => {
       expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
     });
 
-    it('hides the inventory section when showInventory is false', async () => {
+    it('hides purchase history for staff', async () => {
       await render('Programación IV');
       fixture.componentRef.setInput('showInventory', false);
       fixture.detectChanges();
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
+        'Tienda',
         'Subastas',
         'Metas colaborativas',
+        'Cofres',
       ]);
     });
   });

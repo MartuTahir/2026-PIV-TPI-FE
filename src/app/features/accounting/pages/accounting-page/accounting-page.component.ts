@@ -1,22 +1,28 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCoinDelta,
   GenericEmptyState,
+  GenericItemIcon,
+  GenericSectionCard,
+  GenericSkeleton,
   GenericSpinner,
   GenericSubtitle,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -24,29 +30,40 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  isMovementResourceFilter,
+  isMovementScope,
   periodMonths,
   periodStart,
+  scopeMovements,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
   MovementPeriod,
-  MovementResource,
   MovementResourceFilter,
+  MovementScope,
+  WalletMovement,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import { toAccountingLoadError } from '../../data-access/accounting-error';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+  toAccountingLoadError,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
-import { PendingPurchasesComponent } from '../../ui/pending-purchases/pending-purchases.component';
-import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
@@ -55,6 +72,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
+/** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
+const RECENT_COUNT = 5;
+
+/** Section of Economía a route of this page shows. */
+type AccountingView = 'wallet' | 'movements' | 'inventory';
+
 /** True when the ledger holds more movements than the page received. */
 function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
   return !!page && page.totalElements > page.content.length;
@@ -62,25 +85,32 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 
 /**
  * Container page: economy of the current user. A course switcher drives the
- * lives / coins / XP strip, the wallet (movements + compact inventory) and the
- * full inventory with drag and drop. "Mercado" leads to the market of the course.
+ * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
+ * the full list of movements and the full inventory with drag and drop. "Mercado" leads to
+ * the market of the course.
  */
 @Component({
   selector: 'app-accounting-page',
   imports: [
+    BackLinkComponent,
     TPipe,
+    NgTemplateOutlet,
+    RouterLink,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCoinDelta,
     GenericEmptyState,
+    GenericItemIcon,
+    GenericSectionCard,
     AccountingLoadErrorComponent,
+    CourseSwitcherComponent,
+    GenericSkeleton,
     GenericSpinner,
     GenericSubtitle,
-    GenericTabs,
     GenericTitle,
-    EconomyBreadcrumbComponent,
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
-    EquipSummaryComponent,
-    PendingPurchasesComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -94,24 +124,63 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
 
-  private readonly viewData = toSignal(
-    this.route.data.pipe(map(data => data['view'] === 'inventory')),
-    {
-      initialValue: false,
-    },
+  /** Section of the route: the wallet, the full list of movements or the inventory. */
+  protected readonly view = toSignal(
+    this.route.data.pipe(
+      map((data): AccountingView => (data['view'] as AccountingView | undefined) ?? 'wallet'),
+    ),
+    { initialValue: 'wallet' },
+  );
+  protected readonly isInventory = computed(() => this.view() === 'inventory');
+  protected readonly isMovements = computed(() => this.view() === 'movements');
+
+  /** Movements the full list shows (`?scope=auctions` for the auctions only). */
+  protected readonly scope = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): MovementScope => {
+        const scope = params.get('scope');
+        return isMovementScope(scope) ? scope : 'all';
+      }),
+    ),
+    { initialValue: 'all' },
+  );
+  /** Resource the full list opens filtered by (`?resource=`), set by the stats shortcuts. */
+  private readonly resourceParam = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): MovementResourceFilter => {
+        const resource = params.get('resource');
+        return isMovementResourceFilter(resource) ? resource : 'all';
+      }),
+    ),
+    { initialValue: 'all' },
   );
 
-  /** Section of the route: `/accounting` is the wallet, `/accounting/inventory` the inventory. */
-  protected readonly isInventory = this.viewData;
-  protected readonly section = computed(() =>
-    this.isInventory()
-      ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
-      : { label: this.label('accounting.page.wallet'), href: '/accounting' },
-  );
+  protected readonly section = computed(() => {
+    switch (this.view()) {
+      case 'inventory':
+        return { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' };
+      case 'movements':
+        return {
+          label: this.label(
+            this.scope() === 'auctions' ? 'accounting.page.auctions' : 'accounting.page.movements',
+          ),
+          href: '/accounting/movements',
+        };
+      default:
+        return { label: this.label('accounting.page.wallet'), href: '/accounting' };
+    }
+  });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const course = this.selected()?.courseName;
+      return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
+    });
+  }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
   protected readonly rangeFrom = signal('');
@@ -135,22 +204,12 @@ export class AccountingPageComponent {
   protected readonly accounting = this.data.courseAccounting(() => this.courseId());
   protected readonly course = this.accounting.value;
 
-  /** Equipment summary of the picked course; only asked for in the inventory view. */
-  protected readonly equipSummary = this.data.equipSummary(() =>
-    this.isInventory() ? this.courseId() : undefined,
-  );
-  protected readonly equipSummaryError = computed(() => {
-    const error = this.equipSummary.error();
-    return error ? toAccountingLoadError(error) : undefined;
-  });
-
-  /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
-  protected readonly pendingPurchases = this.data.pendingPurchases(() =>
-    this.isInventory() ? undefined : this.courseId(),
-  );
-  protected readonly pendingPurchasesError = computed(() => {
-    const error = this.pendingPurchases.error();
-    return error ? toAccountingLoadError(error) : undefined;
+  /** True while the last equipment selection is being saved. */
+  protected readonly savingEquipment = signal(false);
+  /** Message key of the last save that did not go through; cleared when the course changes. */
+  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
+    source: this.courseId,
+    computation: () => null,
   });
 
   /** Why the list of courses could not be read, explained without the backend message. */
@@ -164,14 +223,21 @@ export class AccountingPageComponent {
     return error ? toAccountingLoadError(error) : undefined;
   });
 
-  /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
-  protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
-    source: this.courseId,
-    computation: () => 'all',
+  /**
+   * Narrowed by the stats shortcuts through `?resource=`; goes back to it (or "all") whenever the
+   * course changes, however it changed.
+   */
+  protected readonly resourceFilter = linkedSignal<
+    { courseId: string | undefined; resource: MovementResourceFilter },
+    MovementResourceFilter
+  >({
+    source: () => ({ courseId: this.courseId(), resource: this.resourceParam() }),
+    computation: ({ resource }) => resource,
   });
 
-  protected readonly courseTabs = computed<GenericTabItem[]>(() =>
-    this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
+  /** Courses of the picker, in the shape the shared course switcher takes. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
+    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
   );
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
@@ -211,6 +277,26 @@ export class AccountingPageComponent {
       key => this.label(key),
     ),
   );
+  /** Movements of the full list: every one, or only the auctions won. */
+  protected readonly listedMovements = computed(() =>
+    scopeMovements(this.movements(), this.scope()),
+  );
+  /** Latest movements of the wallet, newest first. */
+  protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
+  /** Latest auctions won, newest first. */
+  protected readonly recentAuctions = computed(() =>
+    scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
+  );
+  private readonly shortDate = computed(
+    () =>
+      new Intl.DateTimeFormat(this.i18n.locale(), {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
+
   /** The count received when either ledger was cut, so the list states how many were shown. */
   protected readonly truncatedAt = computed(() => {
     const coins = this.coinsResource.value();
@@ -234,6 +320,27 @@ export class AccountingPageComponent {
     return this.i18n.t(key);
   }
 
+  /** Query params of the full list of movements, keeping the course. */
+  protected movementsParams(scope: MovementScope): Record<string, string> {
+    const courseId = this.courseId();
+    return {
+      ...(courseId ? { course: courseId } : {}),
+      ...(scope === 'auctions' ? { scope } : {}),
+    };
+  }
+
+  /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
+  protected movementMeta(movement: WalletMovement): string {
+    return this.shortDate().format(movement.occurredAt);
+  }
+
+  /** Unit written after the amount of a movement, in singular or plural. */
+  protected movementUnit(movement: WalletMovement): string {
+    const one = Math.abs(movement.amount) === 1;
+    const unit = movement.resource === 'lives' ? 'life' : 'coin';
+    return this.label(`accounting.movements.units.${unit}${one ? 'One' : 'Other'}`);
+  }
+
   protected goToInventory(): void {
     const courseId = this.courseId();
     void this.router.navigate(['/accounting/inventory'], {
@@ -248,24 +355,58 @@ export class AccountingPageComponent {
     }
   }
 
-  protected onCourseChange(tab: GenericTabItem): void {
+  protected onCourseChange(courseId: string): void {
+    if (courseId === this.courseId()) {
+      return;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: tab.id },
+      queryParams: { course: courseId },
       queryParamsHandling: 'merge',
     });
   }
 
-  /** Retry of the picked course: the summary is read from the same course, so it goes too. */
   protected reloadCourse(): void {
     this.accounting.reload();
-    if (this.isInventory()) {
-      this.equipSummary.reload();
-    }
   }
 
-  protected filterBy(resource: MovementResource): void {
-    this.resourceFilter.set(resource);
+  /**
+   * Saves the whole equipment selection of the backpack. The answer says which instances are
+   * equipped now, so only the items change state, through their signals: rejected ones go back
+   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   */
+  protected saveEquipment(itemInstanceIds: string[]): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    this.savingEquipment.set(true);
+    this.equipmentError.set(null);
+    this.api
+      .replaceMyEquipment(courseId, itemInstanceIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.savingEquipment.set(false);
+          if (result.rejected.length > 0) {
+            this.equipmentError.set(equipmentRejectionKey(result.rejected));
+          }
+          this.accounting.applyEquipped(result.equipped);
+        },
+        error: (error: unknown) => {
+          this.savingEquipment.set(false);
+          this.equipmentError.set(equipmentSaveErrorKey(error));
+          this.accounting.reloadItems();
+        },
+      });
+  }
+
+  /** Shortcut of the stats strip of the wallet: opens the full list filtered by the resource. */
+  protected filterBy(resource: MovementResourceFilter): void {
+    void this.router.navigate(['/accounting/movements'], {
+      queryParams: {
+        ...this.movementsParams('all'),
+        ...(resource === 'all' ? {} : { resource }),
+      },
+    });
   }
 
   protected reloadMovements(): void {

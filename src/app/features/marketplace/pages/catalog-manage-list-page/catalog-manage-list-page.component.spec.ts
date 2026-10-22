@@ -1,8 +1,12 @@
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
+
+import { GenericSegmented } from '@2026-p4-fe/ui';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -125,14 +129,14 @@ describe('CatalogManageListPageComponent', () => {
       return (getMyCohortsResource.mock.calls[0]?.[0] as () => string)();
     }
 
-    it('starts on "Activas" at the ACTIVE route and on "Todas" at the manage route', () => {
-      expect(scopeButton('Todas')?.getAttribute('aria-pressed')).toBe('true');
+    it('starts on "Activos" at the ACTIVE route and on "Todos" at the manage route', () => {
+      expect(scopeButton('Todos')?.getAttribute('aria-pressed')).toBe('true');
 
       fixture.componentRef.setInput('status', 'ACTIVE');
       fixture.detectChanges();
 
-      expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
-      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activas');
+      expect(scopeButton('Activos')?.getAttribute('aria-pressed')).toBe('true');
+      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activos');
     });
 
     it('switches in place, asking for the other status and going back to page 0', () => {
@@ -140,7 +144,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
       fixture.componentInstance.page.set(2);
 
-      scopeButton('Todas')?.click();
+      scopeButton('Todos')?.click();
       fixture.detectChanges();
 
       expect(statusNow()).toBe('ALL');
@@ -161,7 +165,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       const empty = element().querySelector('generic-empty-state');
-      expect(empty?.textContent).toContain('No tenés cohortes activas');
+      expect(empty?.textContent).toContain('No tenés cursos activos');
       empty?.querySelector('button')?.click();
       fixture.detectChanges();
 
@@ -246,34 +250,8 @@ describe('CatalogManageListPageComponent', () => {
       expect(element().querySelector('generic-badge')).toBeNull();
     });
 
-    describe('section nav', () => {
-      function nav(): HTMLElement | null {
-        return element().querySelector('nav[aria-label="Secciones de Economía"]');
-      }
-
-      it('links the wallet, the market and the inventory, marking the market as current', () => {
-        const links = Array.from(nav()?.querySelectorAll('a') ?? []);
-
-        expect(links.map(a => a.textContent?.trim())).toEqual([
-          'Billetera',
-          'Mercado',
-          'Inventario',
-        ]);
-        expect(links.map(a => a.getAttribute('href'))).toEqual([
-          '/accounting',
-          '/marketplace',
-          '/accounting/inventory',
-        ]);
-        expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
-      });
-
-      it('uses the kit tab classes and icons hidden from assistive tech', () => {
-        expect(nav()?.classList).toContain('tpi-tabs');
-        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(3);
-        nav()
-          ?.querySelectorAll('svg')
-          .forEach(icon => expect(icon.getAttribute('aria-hidden')).toBe('true'));
-      });
+    it('does not show the Economía section nav: the market is no longer one of its tabs', () => {
+      expect(element().querySelector('nav[aria-label="Secciones de Economía"]')).toBeNull();
     });
 
     it('switches between the cards and the list view', () => {
@@ -304,7 +282,7 @@ describe('CatalogManageListPageComponent', () => {
       mockIsLoading.set(false);
       mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
       fixture.detectChanges();
-      expect(element().querySelector('nav.pagination-bar')?.textContent).toContain('(12 cursos)');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('12 cursos');
     });
 
     it('strictly filters out non-active cohorts (drafts, archived) even if returned by the backend', () => {
@@ -369,9 +347,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().textContent).toContain('No tenés cursos activos');
-      expect(
-        element().querySelector('generic-button[routerLink="/roadmap/student"]'),
-      ).not.toBeNull();
+      expect(element().querySelector('a[href="/roadmap/student"]')).not.toBeNull();
     });
   });
 
@@ -381,7 +357,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
-    expect(loadingGrid?.querySelectorAll('app-cohort-manage-card-skeleton').length).toBe(3);
+    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(3);
     expect(element().querySelector('app-shop-course-item')).toBeNull();
   });
 
@@ -390,7 +366,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     const emptyState = element().querySelector('generic-empty-state');
-    expect(emptyState?.textContent).toContain('No pudimos cargar tus cohortes');
+    expect(emptyState?.textContent).toContain('No pudimos cargar tus cursos');
 
     const retry = element().querySelector<HTMLButtonElement>('generic-empty-state button');
     retry?.click();
@@ -403,7 +379,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const emptyState = element().querySelector('generic-empty-state');
     expect(emptyState).not.toBeNull();
-    const cta = element().querySelector('generic-button[routerLink="/courses"]');
+    const cta = element().querySelector('a[href="/courses"]');
     expect(cta).not.toBeNull();
   });
 
@@ -447,6 +423,20 @@ describe('CatalogManageListPageComponent', () => {
     expect(names).toEqual(['Activa', 'Borrador', 'Archivada']);
   });
 
+  it('sets the heading in the UI font, not the pixel font', () => {
+    const h1 = element().querySelector('h1')!;
+
+    expect(getComputedStyle(h1).fontFamily).not.toContain('--font-retro');
+  });
+
+  it('gives the scope switch the small size of the kit, lighter next to the view toggle', () => {
+    const scope = fixture.debugElement
+      .query(By.directive(GenericSegmented))
+      .injector.get(GenericSegmented);
+
+    expect(scope.size()).toBe('sm');
+  });
+
   it('shows the management heading by default and the one given by the route data', () => {
     expect(element().querySelector('h1')?.textContent).toContain('Vitrinas');
 
@@ -481,11 +471,11 @@ describe('CatalogManageListPageComponent', () => {
       expect(idsArg()).toEqual(['c-1', 'c-2']);
     });
 
-    it('hides the summary while it loads', () => {
+    it('keeps the summary block empty while it loads', () => {
       summaryLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('.vit-stock')).toBeNull();
+      expect(summaryText(0).trim()).toBe('');
     });
 
     it('shows each card its own figures, and a dash for a cohort left out', () => {
@@ -505,7 +495,9 @@ describe('CatalogManageListPageComponent', () => {
 
       expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(element().querySelectorAll('app-vitrina-card generic-button button').length).toBe(2);
+      expect(
+        element().querySelectorAll('app-vitrina-card .vit-name a[aria-describedby]').length,
+      ).toBe(2);
     });
   });
 
@@ -513,7 +505,40 @@ describe('CatalogManageListPageComponent', () => {
     mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
     fixture.detectChanges();
 
-    expect(element().querySelector('nav.pagination-bar')).toBeNull();
+    expect(element().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('translates the pagination summary and accessible names when the language changes', async () => {
+    mockValue.set({ content: [cohort()], totalElements: 21, totalPages: 3 });
+    fixture.detectChanges();
+
+    const i18n = TestBed.inject(I18nPort);
+    const translate = i18n.t.bind(i18n);
+    vi.spyOn(i18n, 't').mockImplementation((key, params) => {
+      switch (key) {
+        case 'marketplace.misc.list.nounCohorts':
+          return 'cohorts';
+        case 'marketplace.misc.list.pageInfo':
+          return `Page ${params?.['page']} of ${params?.['pages']} (${params?.['total']} ${params?.['noun']})`;
+        case 'marketplace.misc.list.paginationNav':
+          return 'Pagination of';
+        case 'marketplace.misc.list.pageLabel':
+          return 'Page';
+        default:
+          return translate(key, params);
+      }
+    });
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    const pagination = element().querySelector('generic-pagination');
+    expect(pagination?.textContent).toContain('Page 1 of 3 (21 cohorts)');
+    expect(pagination?.querySelector('nav')?.getAttribute('aria-label')).toBe(
+      'Pagination of cohorts',
+    );
+    expect(pagination?.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe(
+      'Page 1',
+    );
   });
 
   it('advances and retreats the page signal within bounds via next/prev', () => {
@@ -527,16 +552,16 @@ describe('CatalogManageListPageComponent', () => {
     const pageArg = getMyCohortsResource.mock.calls[0]?.[1] as () => number;
     expect(pageArg()).toBe(0);
 
-    const nextButton = Array.from(
-      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
-    ).find(btn => btn.textContent?.includes('Siguiente'));
+    const nextButton = element().querySelector<HTMLButtonElement>(
+      'generic-pagination button[aria-label="Página siguiente"]',
+    );
     nextButton?.click();
     fixture.detectChanges();
     expect(pageArg()).toBe(1);
 
-    const prevButton = Array.from(
-      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
-    ).find(btn => btn.textContent?.includes('Anterior'));
+    const prevButton = element().querySelector<HTMLButtonElement>(
+      'generic-pagination button[aria-label="Página anterior"]',
+    );
     prevButton?.click();
     fixture.detectChanges();
     expect(pageArg()).toBe(0);

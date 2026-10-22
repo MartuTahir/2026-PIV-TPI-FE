@@ -2,6 +2,12 @@
 @import '@2026-p4-fe/ui/theme.css';
 @import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
 
+/* Only @font-face rules: the files download the first time dyslexia mode uses them. */
+@import '@fontsource/opendyslexic/400.css';
+@import '@fontsource/opendyslexic/400-italic.css';
+@import '@fontsource/opendyslexic/700.css';
+@import '@fontsource/opendyslexic/700-italic.css';
+
 *,
 *::before,
 *::after {
@@ -98,6 +104,13 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* Page titles take programmatic focus on navigation (WCAG 2.4.3). Keep the visible ring
+   but make it hug the text instead of spanning the whole content width. */
+generic-title[tabindex='-1'] {
+  width: fit-content;
+  max-width: 100%;
+}
+
 /* Baseline for elements without their own motion rules; animated components also
    switch their animations off under this query (WCAG 2.3.3). */
 @media (prefers-reduced-motion: reduce) {
@@ -174,26 +187,15 @@ a:hover {
   }
 }
 
-/* Every library tab list spans its container and keeps its tabs centred, as in the redesign mock:
+/* Every library tab list spans its container and centres tabs when they fit:
    inside a flex parent the host would shrink to its tabs, and the rule under them would stop at the
-   last tab instead of running the full width. */
+   last tab instead of running the full width. Safe alignment keeps overflowing tabs reachable. */
 generic-tabs {
   width: 100%;
 }
 
 generic-tabs .tpi-tabs {
-  justify-content: center;
-}
-
-/* Breadcrumb separators: the library draws a "/" glyph; swap it for a down chevron. */
-.tpi-campus-breadcrumb .tpi-sep {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  font-size: 0;
-  background-color: currentcolor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  justify-content: safe center;
 }
 
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets
@@ -202,4 +204,36 @@ generic-tabs .tpi-tabs {
 .tpi-rail-item[data-tooltip]::after,
 .tpi-rail-toggle[data-tooltip]::after {
   font-family: var(--font-ui);
+}
+
+/* Dyslexia mode (DyslexiaModeService): OpenDyslexic everywhere. It is independent of the color
+   blind mode (`data-vision`): one swaps fonts, the other colors, so both can be on at once.
+   The tokens cover the kit and the components that use them; the universal rule also wins over
+   form controls, which do not inherit fonts, and over the components that still hardcode a
+   family. The Monaco editor is left out: it measures its own monospace glyphs, and a
+   proportional face misplaces the cursor. */
+:root[data-dyslexia='on'] {
+  --font-dyslexic: 'OpenDyslexic', sans-serif;
+
+  /* At the same font-size OpenDyslexic draws capitals 16% taller and runs 63% wider than Inter.
+     font-size-adjust scales only its glyphs (rem/em and the layout stay untouched) to a 0.48
+     x-height, which puts its capitals at Inter's height (0.73em) and its lowercase between
+     Inter's and Chakra Petch's. */
+  --font-dyslexic-adjust: 0.48;
+  --font-retro: var(--font-dyslexic);
+  --font-display: var(--font-dyslexic);
+  --font-ui: var(--font-dyslexic);
+  --font-body: var(--font-dyslexic);
+  --font-mono: var(--font-dyslexic);
+  --font-arcade: var(--font-dyslexic);
+  --tpi-font-family: var(--font-dyslexic);
+}
+
+/* `#dyslexia-boost` never exists: inside :is() it only lifts the specificity to an id's, so the
+   rule beats every component's class-based font-family without !important. */
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *),
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::before,
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::after {
+  font-family: var(--font-dyslexic);
+  font-size-adjust: var(--font-dyslexic-adjust);
 }

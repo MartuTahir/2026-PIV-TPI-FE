@@ -64,6 +64,14 @@ describe('SectionCardComponent', () => {
     expect(compiled.querySelector('.badge-text')?.textContent).toContain('Visible');
   });
 
+  it('renders a rich description as HTML instead of showing its tags as text', () => {
+    setSection({ description: '<h3>Contenido</h3><button type="button">Acción</button>' });
+
+    expect(compiled.querySelector('.section-description h3')?.textContent).toBe('Contenido');
+    expect(compiled.querySelector('.section-description button')?.textContent).toBe('Acción');
+    expect(compiled.querySelector('.section-description')?.textContent).not.toContain('<h3>');
+  });
+
   it('describes the show/hide action based on current visibility', () => {
     setSection({ isVisible: true });
     expect(es.t(component.visibilityAction().label)).toBe('Ocultar');

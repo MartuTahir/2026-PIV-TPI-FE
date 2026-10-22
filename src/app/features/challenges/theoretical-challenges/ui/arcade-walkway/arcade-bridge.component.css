@@ -87,8 +87,13 @@
 
 .hole {
   display: grid;
+  flex: none;
   place-items: center;
-  width: var(--slot);
+
+  /* Wide enough for its word: the slot is the least, so a long word is not cut off. */
+  width: max-content;
+  min-width: var(--slot);
+  padding-inline: 1cqh;
   height: 100%;
   border-inline: 0.5cqh dashed var(--walk-gold);
 }
@@ -119,6 +124,7 @@
   text-align: center;
   color: var(--walk-gold);
   background: var(--walk-night);
+  border: 0.4cqh solid;
 }
 
 .plank-word {

@@ -1,6 +1,6 @@
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
-    <generic-title id="h-timeseries" [level]="2">
+    <generic-title id="h-timeseries" [level]="1">
       {{ 'admin.aiConsumption.timeseries.title' | t }}
     </generic-title>
     <p class="page-subtitle">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
@@ -18,14 +18,12 @@
     [domain]="domain()"
     [from]="from()"
     [to]="to()"
-    [includeNonAi]="includeNonAi()"
     [fromError]="fromError()"
     [toError]="toError()"
     (granularityChange)="setGranularity($event)"
     (domainChange)="setDomain($event)"
     (fromChange)="setFrom($event)"
     (toChange)="setTo($event)"
-    (includeNonAiChange)="setIncludeNonAi($event)"
   />
 
   <section
@@ -69,28 +67,42 @@
           <section class="block" aria-labelledby="h-chart">
             <!-- The focus lands on the heading after a page change; its hidden part says which
                  periods are on screen, so that move is the only announcement. -->
-            <generic-title #chartHeading id="h-chart" class="block-heading" [level]="3">
-              {{ chartCaption() }}
-              @if (pageRange()) {
-                <span class="tpi-sr-only">. {{ pageRange() }}</span>
-              }
-            </generic-title>
-            <app-timeseries-chart
-              labelledBy="h-chart"
-              [bars]="pageBars()"
-              [scale]="chartScale()"
-              [note]="
-                (hasClippedPeriods()
-                  ? 'admin.aiConsumption.timeseries.chartNoteClipped'
-                  : 'admin.aiConsumption.timeseries.chartNote'
-                ) | t
-              "
-              [showDetailLabel]="'admin.aiConsumption.timeseries.showDetail' | t"
-              [hideDetailLabel]="'admin.aiConsumption.timeseries.hideDetail' | t"
-            />
+            <div class="block-head">
+              <generic-title #chartHeading id="h-chart" class="block-heading" [level]="2">
+                {{ chartCaption() }}
+                @if (pageRange()) {
+                  <span class="tpi-sr-only">. {{ pageRange() }}</span>
+                }
+              </generic-title>
+              <!-- One view at a time: the table replaces the bars, so the periods are never listed
+                   twice. Both read the same page and share the pager below. -->
+              <generic-segmented
+                class="view-switch"
+                size="sm"
+                [label]="'admin.aiConsumption.timeseries.view.label' | t"
+                [options]="viewOptions()"
+                [value]="view()"
+                (valueChange)="setView($event)"
+              />
+            </div>
+            @if (view() === 'chart') {
+              <app-timeseries-chart
+                labelledBy="h-chart"
+                [bars]="pageBars()"
+                [scale]="chartScale()"
+                [note]="'admin.aiConsumption.timeseries.chartNote' | t"
+                [legend]="legendItems()"
+                [legendLabel]="'admin.aiConsumption.timeseries.legend.label' | t"
+                [showDetailLabel]="'admin.aiConsumption.timeseries.showDetail' | t"
+                [hideDetailLabel]="'admin.aiConsumption.timeseries.hideDetail' | t"
+              />
+            } @else {
+              <app-timeseries-table [rows]="tableRows()" [caption]="tableCaption()" />
+            }
             @if (hasPages()) {
               <div class="pagination">
                 <generic-pagination
+                  appAnnouncePagination
                   [page]="page()"
                   (pageChange)="goToPage($event)"
                   [pageSize]="periodsPerPage"

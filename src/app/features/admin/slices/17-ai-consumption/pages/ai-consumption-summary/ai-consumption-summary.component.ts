@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericCheckbox, GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -13,6 +14,7 @@ import {
   monthKeyOf,
   monthKeysOffered,
 } from '../../data-access/summary-month';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
@@ -24,8 +26,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  * /api/llm/admin/consumption/summary`): what the AI cost, how much of the monthly ceiling it used
  * and the balance of the providers. It is the entry screen of the tab.
  *
- * - The admin picks the month (the current one and the eleven before it) and whether courses
- *   without AI are counted; both live in signals and the query follows them.
+ * - The admin picks the month (the current one and the eleven before it); it lives in a signal and
+ *   the query follows it. Courses without AI are always left out, as in the cost over time.
  * - The month goes to the service as the dates of its first and last day in UTC, except the current
  *   month, which needs none: the service measures it up to today by its own clock.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
@@ -41,32 +43,31 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     FundsBalanceComponent,
-    GenericCheckbox,
     GenericSelect,
     GenericTitle,
+    HelpHintComponent,
     MonthMetricsComponent,
     TPipe,
   ],
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
       <header>
-        <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+        <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+        <div class="title-row">
+          <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.monthSummary" />
+        </div>
         <p class="description">{{ 'admin.aiConsumption.summary.description' | t }}</p>
       </header>
 
       <fieldset class="filters">
-        <legend class="visually-hidden">
+        <legend class="tpi-sr-only">
           {{ 'admin.aiConsumption.summary.filters.label' | t }}
         </legend>
         <generic-select
           [label]="'admin.aiConsumption.summary.filters.month' | t"
           [options]="monthOptions()"
           [(value)]="selectedMonth"
-        />
-        <generic-checkbox
-          [label]="'admin.aiConsumption.summary.filters.includeNonAi' | t"
-          [description]="'admin.aiConsumption.summary.filters.includeNonAiHint' | t"
-          [(checked)]="includeNonAi"
         />
       </fieldset>
 
@@ -94,49 +95,15 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       </app-consumption-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .summary,
-    .blocks {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-    header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .description {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 1.5rem;
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './ai-consumption-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiConsumptionSummaryComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
+
+  /** Help of the page heading; the blocks under it bring their own. */
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   /**
    * Instant the screen opened: it decides which month is the current one. It is read once, on
@@ -148,13 +115,8 @@ export class AiConsumptionSummaryComponent {
   /** Month on display; the current one when the screen opens. */
   protected readonly selectedMonth = signal<MonthKey>(monthKeyOf(this.now));
 
-  /** Whether courses without AI are counted. */
-  protected readonly includeNonAi = signal(false);
-
-  /** Filters of the request, from the month and the checkbox. */
-  private readonly filters = computed(() =>
-    filtersForMonth(this.selectedMonth(), this.includeNonAi(), this.now),
-  );
+  /** Filters of the request, from the month; courses without AI are never counted. */
+  private readonly filters = computed(() => filtersForMonth(this.selectedMonth(), false, this.now));
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
 

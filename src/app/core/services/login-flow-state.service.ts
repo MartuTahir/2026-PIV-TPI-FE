@@ -1,13 +1,20 @@
 import { Injectable, signal } from '@angular/core';
 
+import { SecondFactorMethod } from '../models/auth.model';
+
 export interface PendingChallenge {
   challengeId: string;
   email: string;
   /** Validated destination used after the second authentication step. */
   returnUrl?: string | null;
-  maskedEmail: string;
-  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  /** Null with an authenticator app: no code is mailed. */
+  maskedEmail: string | null;
+  channel: 'INSTITUTIONAL' | 'SECONDARY' | null;
   alternateAvailable: boolean;
+  /** How the code is answered. Missing means e-mail. */
+  secondFactor?: SecondFactorMethod;
+  /** Whether the code screen offers to remember this device. */
+  rememberDeviceAllowed?: boolean;
 }
 
 /** In-memory bridge between the password and verification-code login steps. */

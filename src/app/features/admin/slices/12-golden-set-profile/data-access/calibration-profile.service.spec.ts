@@ -10,7 +10,7 @@ import {
   CalibrationProfileService,
 } from './calibration-profile.service';
 
-const URL = '/api/backoffice/llm/golden-set/profile';
+const URL = '/api/llm/admin/institutional-calibration/profile';
 
 describe('CalibrationProfileService', () => {
   let service: CalibrationProfileService;
@@ -32,8 +32,8 @@ describe('CalibrationProfileService', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('names the facade endpoint of the profile', () => {
-    expect(CALIBRATION_PROFILE_ENDPOINT).toBe('/backoffice/llm/golden-set/profile');
+  it('names the llm-service endpoint of the profile', () => {
+    expect(CALIBRATION_PROFILE_ENDPOINT).toBe('/llm/admin/institutional-calibration/profile');
   });
 
   it('asks the facade for the profile at its resolved URL, skipping the case converter', async () => {
@@ -49,15 +49,19 @@ describe('CalibrationProfileService', () => {
     expect(profile.value()).toEqual({ golden_set_version_id: 'g-1', extra: { kept: true } });
   });
 
-  it('leaves the value null when T07 has no profile (204), not undefined', async () => {
+  it('reports the 409 of a missing profile as the error, for the page to show it as empty', async () => {
     const profile = TestBed.runInInjectionContext(() => service.profileResource());
     TestBed.tick();
 
-    httpTesting.expectOne(URL).flush(null, { status: 204, statusText: 'No Content' });
+    httpTesting
+      .expectOne(URL)
+      .flush(
+        { detail: 'No hay perfil institucional configurado' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await settle();
 
-    expect(profile.value()).toBeNull();
-    expect(profile.error()).toBeUndefined();
+    expect((profile.error() as HttpErrorResponse).status).toBe(409);
   });
 
   it('reports the failure of the facade as the error of the resource', async () => {

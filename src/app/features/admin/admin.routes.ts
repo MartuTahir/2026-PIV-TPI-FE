@@ -1,7 +1,10 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
 
 const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
   import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
@@ -13,15 +16,8 @@ export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
   // the shell's wildcard child would otherwise capture their paths.
   {
-    path: 'settings',
-    canMatch: [permissionGuard('editGlobalConfig')],
-    loadComponent: () =>
-      import('./pages/global-config-page/global-config-page.component').then(
-        m => m.GlobalConfigPageComponent,
-      ),
-  },
-  {
     path: 'notification-triggers',
+    title: () => inject(I18nPort).t('breadcrumb.notificationTriggers'),
     loadComponent: () =>
       import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
         m => m.TriggerCatalogPageComponent,
@@ -61,6 +57,16 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
+      // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key})
+      {
+        path: 'settings',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        canDeactivate: [unsavedSettingsGuard],
+        loadComponent: () =>
+          import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
+            m => m.SystemSettingsPageComponent,
+          ),
+      },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
       {
         path: 'audit',
@@ -79,7 +85,7 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmProvidersPageComponent,
           ),
       },
-      // 10-llm-models (ADMIN-only, as /backoffice/llm/models)
+      // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -114,6 +120,36 @@ export const ADMIN_ROUTES: Routes = [
             m => m.GoldenSetRunsPageComponent,
           ),
         data: { sectionTitle: 'Corridas del golden set' },
+      },
+      // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
+      {
+        path: 'llm/golden-set/governance',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
+            m => m.CalibrationGovernancePageComponent,
+          ),
+        data: { sectionTitle: 'Gobierno de la calibración' },
+      },
+      // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
+      // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
+      {
+        path: 'llm/golden-set/rubric-templates',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
+            m => m.RubricTemplatesPageComponent,
+          ),
+        data: { sectionTitle: 'Plantillas de rúbrica' },
+      },
+      {
+        path: 'llm/golden-set/rubric-templates/:id',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
+            m => m.RubricTemplateEditorPageComponent,
+          ),
+        data: { sectionTitle: 'Plantilla de rúbrica' },
       },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
@@ -171,7 +207,16 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Usuarios y cursos' },
       },
-      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
+      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
+      // of one source have their own path, so the breadcrumb is the way back to the overview.
+      {
+        path: 'ingestion/:team',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
+            m => m.IngestionMonitorPageComponent,
+          ),
+      },
       {
         path: 'ingestion',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -227,6 +272,17 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
         data: { sectionTitle: 'Alertas' },
+      },
+      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
+      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
+      {
+        path: 'legal/terms',
+        canMatch: [permissionGuard('manageTerms')],
+        loadComponent: () =>
+          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
+            m => m.LegalTermsPageComponent,
+          ),
+        data: { sectionTitle: 'Términos y condiciones' },
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {

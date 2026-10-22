@@ -1,8 +1,9 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { GenericBadge } from '@2026-p4-fe/ui';
 import { provideRouter, RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -107,7 +108,17 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('Programación 1');
     expect(text(fixture)).toContain(`${active?.sections} unidades`);
     expect(text(fixture)).toContain('Borrador');
-    expect(text(fixture)).toContain('Archivada');
+    expect(text(fixture)).toContain('Archivado');
+  });
+
+  it('draws the status of each course with the current badge appearance, not the deprecated solid', async () => {
+    const fixture = await create();
+
+    const badges = fixture.debugElement.queryAll(By.directive(GenericBadge));
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) {
+      expect((badge.componentInstance as GenericBadge).appearance()).not.toBe('solid');
+    }
   });
 
   it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
@@ -119,6 +130,15 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(courseLinks).toContain(`/roadmap/teacher/course/${DRAFT_COHORT_ID}`);
     expect(courseLinks.some(link => link?.includes('/teacher/map/'))).toBe(false);
     expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
+  });
+
+  it('links the progress by group of the editable courses (HU-45)', async () => {
+    const fixture = await create();
+    const courseLinks = links(fixture);
+
+    expect(courseLinks).toContain(`/roadmap/teacher/progress/${COURSE_SEED_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/teacher/progress/${ARCHIVED_COHORT_ID}`);
+    expect(text(fixture)).toContain('Avance por comisión');
   });
 
   it('lists the archived cohort read-only', async () => {
@@ -134,5 +154,33 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
 
     expect(fixture.componentInstance.courses()).toEqual([]);
     expect(text(fixture)).toContain('Aún no tenés asignaturas');
+  });
+
+  it('offers a way out of the empty state: go to the courses', async () => {
+    const fixture = await create([]);
+
+    expect(text(fixture)).toContain('Ir a mis cursos');
+    expect(links(fixture)).toContain('/courses');
+  });
+
+  it('shows skeleton cards, announced as busy, while the courses load', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TeacherHomePageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: CoursesService, useValue: { getMyCohorts: (): typeof NEVER => NEVER } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TeacherHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(
+      root.querySelector('[role="status"] .visually-hidden')?.textContent?.trim(),
+    ).toBeTruthy();
+    expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

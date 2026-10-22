@@ -1,0 +1,25 @@
+<header class="panel-header">
+  @if (view() === 'conversation') {
+    <button
+      genericIconButton
+      type="button"
+      size="sm"
+      class="panel-back"
+      [attr.aria-label]="'chat.panel.back' | t"
+      (click)="back.emit()"
+    >
+      <generic-icon class="panel-back-icon" name="chevron" [size]="16" />
+    </button>
+  }
+  <h2 class="panel-title">{{ 'chat.panel.title' | t }}</h2>
+</header>
+
+@if (view() === 'list') {
+  <div class="panel-tools">
+    <ng-content select="[chatPanelTools]" />
+  </div>
+}
+
+<div class="panel-body">
+  <ng-content />
+</div>

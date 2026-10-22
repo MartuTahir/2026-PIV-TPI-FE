@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButton,
+  GenericIcon,
   GenericItemIcon,
   GenericOfferCard,
   ViewMode,
@@ -28,6 +29,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
     NgTemplateOutlet,
     GenericBadge,
     GenericButton,
+    GenericIcon,
     GenericItemIcon,
     GenericOfferCard,
     TPipe,
@@ -63,6 +65,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               {{ lackWords().unit }}
             </span>
           }
+          <!-- ui-review: shop rows show only Comprar; the manage row's actions live in another template -->
           <generic-button
             variant="primary"
             size="sm"
@@ -95,9 +98,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
           [ariaLabel]="'marketplace.shop.editAria' | t: { name: offer().name }"
           (click)="edit.emit(offer().id)"
         >
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-          </svg>
+          <generic-icon name="edit" [size]="16" />
           {{ 'marketplace.shop.edit' | t }}
         </generic-button>
       }
@@ -145,10 +146,10 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               <dd>{{ offer().sold }}</dd>
             </div>
           }
-          @if (offer().validity; as validity) {
+          @if (offer().publicationExpiry; as expiry) {
             <div class="validity">
               <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
-              <dd>{{ validity }}</dd>
+              <dd>{{ expiry }}</dd>
             </div>
           }
         </dl>
@@ -173,194 +174,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       </generic-offer-card>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    /* The kit card fills its host (height: 100%), so the host must carry the grid row's height.
-       Its name has no break rule and the card clips its overflow: a long word breaks here
-       (inherited) so the full name stays visible. */
-    generic-offer-card {
-      height: 100%;
-      overflow-wrap: anywhere;
-    }
-
-    .icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    /* Paused or expired: the art loses its colour, like the mock's paused card. */
-    .is-paused .art generic-item-icon {
-      filter: grayscale(1);
-      opacity: 0.5;
-    }
-
-    .row {
-      --offer: var(--accent-primary-fill);
-      display: grid;
-      /* Fixed tracks: an auto one sizes to each row's own content and misaligns the columns. */
-      grid-template-columns: 3.5rem minmax(0, 1fr) 24rem 11.5rem;
-      align-items: center;
-      column-gap: 1.25rem;
-      padding: 0;
-      overflow: hidden;
-    }
-
-    /* The shop row has no sold column, and its actions also carry the "Te faltan" line. */
-    .row.is-shop {
-      grid-template-columns: 3.5rem minmax(0, 1fr) 15rem 17rem;
-    }
-
-    .row.is-shop .facts {
-      grid-template-columns: 5rem 9.5rem;
-    }
-
-    .row.tone-secondary {
-      --offer: var(--accent-secondary-fill);
-    }
-
-    .row.tone-gold {
-      --offer: var(--accent-gold-fill);
-    }
-
-    .row.tone-danger {
-      --offer: var(--accent-danger-fill);
-    }
-
-    .art {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      align-self: stretch;
-      background: color-mix(in srgb, var(--offer) 14%, var(--bg-surface-alt));
-      border-right: 1px solid var(--border-subtle);
-    }
-
-    .main {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      min-width: 0;
-      padding: 0.75rem 0;
-    }
-
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .name,
-    .effect {
-      margin: 0;
-    }
-
-    /* The row clips its overflow: a long word wraps and the row grows to show it. */
-    .name {
-      overflow-wrap: anywhere;
-    }
-
-    .effect {
-      font-size: var(--fs-small);
-      color: var(--text-primary);
-    }
-
-    .facts {
-      display: grid;
-      /* Price, stock and sold on one line; the validity wraps under them, as in the mock. */
-      grid-template-columns: 5rem 9.5rem 6.5rem;
-      align-items: center;
-      gap: 0 1rem;
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--text-muted);
-    }
-
-    .facts dd {
-      margin: 0;
-      white-space: nowrap;
-    }
-
-    .facts .validity {
-      grid-column: 1 / -1;
-      margin-top: 0.25rem;
-    }
-
-    .facts .urgent {
-      color: var(--urgent);
-      font-weight: 600;
-    }
-
-    .facts .price dd {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      font-size: var(--fs-ui);
-      font-weight: 700;
-      color: var(--accent-gold);
-    }
-
-    .lack {
-      font-size: var(--fs-small);
-      color: var(--text-muted);
-    }
-
-    .lack b {
-      color: var(--urgent);
-    }
-
-    .actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      padding-right: 1rem;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    @media (max-width: 70rem) {
-      .row {
-        grid-template-columns: 3.5rem minmax(0, 1fr);
-        row-gap: 0.5rem;
-      }
-
-      .art {
-        grid-row: span 3;
-      }
-
-      .facts {
-        grid-template-columns: repeat(auto-fit, minmax(6.5rem, max-content));
-      }
-
-      .facts,
-      .actions {
-        grid-column: 2;
-        padding: 0 1rem 0.75rem 0;
-        justify-content: flex-start;
-      }
-    }
-  `,
+  styleUrl: './catalog-offer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogOfferComponent {

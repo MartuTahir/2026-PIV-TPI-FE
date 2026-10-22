@@ -1,0 +1,230 @@
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+
+import {
+  AttendanceAlertLevel,
+  AttendanceClaim,
+  AttendanceClass,
+  AttendanceClassDetail,
+  AttendanceHistory,
+  AttendanceLive,
+  AttendanceMyHistory,
+  AttendanceRanking,
+  AttendanceNetworkZone,
+  AttendanceQrToken,
+  AttendanceRecordInput,
+  AttendanceResolveAction,
+  AttendanceSettings,
+  AttendanceStatus,
+  CreateAttendanceClassRequest,
+  CreateAttendanceStatusRequest,
+  UpdateAttendanceSettingsRequest,
+  UpdateAttendanceStatusRequest,
+} from './attendance.models';
+
+/** Data-access boundary of the attendance module. */
+@Injectable({ providedIn: 'root' })
+export class AttendanceService {
+  private readonly http = inject(HttpGenericService);
+
+  /** Settings and statuses of a cohort. The backend creates the defaults on first access. */
+  settings(cohortId: () => string | undefined): HttpResourceRef<AttendanceSettings | undefined> {
+    return this.http.resource<AttendanceSettings>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/settings` : undefined;
+    });
+  }
+
+  updateSettings(
+    cohortId: string,
+    request: UpdateAttendanceSettingsRequest,
+  ): Observable<AttendanceSettings> {
+    return this.http.put<AttendanceSettings, UpdateAttendanceSettingsRequest>(
+      `${this.cohortUrl(cohortId)}/settings`,
+      request,
+    );
+  }
+
+  createStatus(
+    cohortId: string,
+    request: CreateAttendanceStatusRequest,
+  ): Observable<AttendanceStatus> {
+    return this.http.post<AttendanceStatus, CreateAttendanceStatusRequest>(
+      `${this.cohortUrl(cohortId)}/statuses`,
+      request,
+    );
+  }
+
+  updateStatus(
+    cohortId: string,
+    statusId: string,
+    request: UpdateAttendanceStatusRequest,
+  ): Observable<AttendanceStatus> {
+    return this.http.patch<AttendanceStatus, UpdateAttendanceStatusRequest>(
+      `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}`,
+      request,
+    );
+  }
+
+  /**
+   * Deletes a status; `force` removes it even if records carry it. Without it the page asks the
+   * professor first when records carry the status, so the rejection shows no toast of its own.
+   */
+  deleteStatus(cohortId: string, statusId: string, force = false): Observable<void> {
+    return this.http.delete<void>(
+      `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}${force ? '?force=true' : ''}`,
+      force ? undefined : { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
+  }
+
+  /** Classes of a cohort on a given day (`YYYY-MM-DD`); used to detect an existing one. */
+  classesOfDay(cohortId: string, date: string): Observable<AttendanceClass[]> {
+    return this.http.get<AttendanceClass[]>(
+      `${this.cohortUrl(cohortId)}/classes?date=${encodeURIComponent(date)}`,
+    );
+  }
+
+  createClass(
+    cohortId: string,
+    request: CreateAttendanceClassRequest,
+  ): Observable<AttendanceClass> {
+    return this.http.post<AttendanceClass, CreateAttendanceClassRequest>(
+      `${this.cohortUrl(cohortId)}/classes`,
+      request,
+    );
+  }
+
+  /** A class with its roster. */
+  classDetail(
+    classId: () => string | undefined,
+  ): HttpResourceRef<AttendanceClassDetail | undefined> {
+    return this.http.resource<AttendanceClassDetail>(() => {
+      const id = classId();
+      return id ? `/course/attendance/classes/${encodeURIComponent(id)}` : undefined;
+    });
+  }
+
+  /** Overwrites the given marks and returns the class as it stays. */
+  saveRecords(
+    classId: string,
+    records: AttendanceRecordInput[],
+  ): Observable<AttendanceClassDetail> {
+    return this.http.put<AttendanceClassDetail, { records: AttendanceRecordInput[] }>(
+      `/course/attendance/classes/${encodeURIComponent(classId)}/records`,
+      { records },
+    );
+  }
+
+  /** Students by classes matrix with the metrics of the cohort. */
+  history(cohortId: () => string | undefined): HttpResourceRef<AttendanceHistory | undefined> {
+    return this.http.resource<AttendanceHistory>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/history` : undefined;
+    });
+  }
+
+  /** Classes of the cohort with the mark of the signed-in student; for students only. */
+  myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
+    return this.http.resource<AttendanceMyHistory>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/me` : undefined;
+    });
+  }
+
+  /** Students of the cohort ordered by attendance percent; for professors and students. */
+  ranking(cohortId: () => string | undefined): HttpResourceRef<AttendanceRanking | undefined> {
+    return this.http.resource<AttendanceRanking>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/ranking` : undefined;
+    });
+  }
+
+  /** Saves the general note about the absences of a student; a blank note removes it. */
+  saveStudentObservation(
+    cohortId: string,
+    studentId: string,
+    observation: string,
+  ): Observable<void> {
+    return this.http.put<void, { observation: string }>(
+      `${this.cohortUrl(cohortId)}/students/${encodeURIComponent(studentId)}/observation`,
+      { observation },
+    );
+  }
+
+  closeClass(classId: string): Observable<AttendanceClass> {
+    return this.http.post<AttendanceClass, Record<string, never>>(
+      `${this.classUrl(classId)}/close`,
+      {},
+    );
+  }
+
+  reopenClass(classId: string): Observable<AttendanceClass> {
+    return this.http.post<AttendanceClass, Record<string, never>>(
+      `${this.classUrl(classId)}/reopen`,
+      {},
+    );
+  }
+
+  /** Current QR token of an open QR class; ask again after `expiresInSeconds`. */
+  qrToken(classId: string): Observable<AttendanceQrToken> {
+    return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`);
+  }
+
+  /** Live state of a QR class; the front polls it while the class is open. */
+  live(
+    classId: string,
+    level?: AttendanceAlertLevel,
+    network?: AttendanceNetworkZone,
+  ): Observable<AttendanceLive> {
+    const params = new URLSearchParams();
+    if (level) params.set('level', level);
+    if (network) params.set('network', network);
+    const query = params.toString();
+    return this.http.get<AttendanceLive>(
+      `${this.classUrl(classId)}/live${query ? `?${query}` : ''}`,
+    );
+  }
+
+  resolveAlert(
+    classId: string,
+    alertId: string,
+    action: AttendanceResolveAction,
+    studentId?: string,
+  ): Observable<void> {
+    return this.http.post<void, { action: AttendanceResolveAction; studentId?: string }>(
+      `${this.classUrl(classId)}/alerts/${encodeURIComponent(alertId)}/resolve`,
+      { action, ...(studentId ? { studentId } : {}) },
+    );
+  }
+
+  /** Anonymous: validates the scanned code and makes the server set the ticket cookie. */
+  claim(classId: string, token: string): Observable<void> {
+    return this.http.post<void, { classId: string; token: string }>(
+      '/course/public/attendance/claims',
+      { classId, token },
+    );
+  }
+
+  /** Class of the ticket cookie, for the confirmation screen. It registers nothing. */
+  currentClaim(): Observable<AttendanceClaim> {
+    return this.http.get<AttendanceClaim>('/course/attendance/claim');
+  }
+
+  /** Registers the attendance of the signed-in student. */
+  confirm(): Observable<AttendanceClaim> {
+    return this.http.post<AttendanceClaim, Record<string, never>>('/course/attendance/confirm', {});
+  }
+
+  private classUrl(classId: string): string {
+    return `/course/attendance/classes/${encodeURIComponent(classId)}`;
+  }
+
+  private cohortUrl(cohortId: string): string {
+    return `/course/course-cohorts/${encodeURIComponent(cohortId)}/attendance`;
+  }
+}

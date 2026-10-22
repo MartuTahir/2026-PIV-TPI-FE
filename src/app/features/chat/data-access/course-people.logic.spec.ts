@@ -8,8 +8,6 @@ import {
   courseSnapshot,
   openPeopleRequest,
   rosterPerson,
-  visibleAdminPeople,
-  visibleCoursePeople,
 } from './course-people.logic';
 
 function person(
@@ -28,47 +26,46 @@ describe('course people', () => {
     expect(chatPhase('ACTIVE')).toBe('ACTIVE');
   });
 
-  it('keeps the people the directory allows and filters by name or legajo', () => {
+  it('lists the roster professors as the course teachers', () => {
     const roster = [
       person({ userId: 'me', role: 'STUDENT', firstName: 'Yo' })!,
       person({ userId: 'ana', role: 'STUDENT', firstName: 'Ana', legajo: '100' })!,
       person({ userId: 'profe', role: 'TEACHER', firstName: 'Luis' })!,
     ];
 
-    const visible = visibleCoursePeople(
-      [
-        { kind: 'STUDENT_PAIR', courseId: 'c-1', peerId: 'ana', access: 'OPEN' },
-        { kind: 'STUDENT_TEACHER', courseId: 'c-1', peerId: 'profe', access: 'CLOSED' },
-        { kind: 'STUDENT_PAIR', courseId: 'c-1', peerId: 'me', access: 'OPEN' },
-        { kind: 'STAFF', courseId: 'c-1', peerId: 'hidden', access: 'HIDDEN' },
-      ],
-      roster,
-      'me',
-      '100',
-    );
-
-    expect(visible.map(person => person.userId)).toEqual(['ana']);
     expect(courseSnapshot('c-1', 'ACTIVE', roster).teacherIds).toEqual(['profe']);
   });
 
-  it('lets two students and the course professor open a chat from the roster', () => {
+  it('lets classmates chat, and shows the professor only after they opened the room', () => {
     const roster = [
       person({ userId: 'bruno', role: 'STUDENT', firstName: 'Bruno' })!,
       person({ userId: 'sofia', role: 'STUDENT', firstName: 'Sofia' })!,
       person({ userId: 'profe', role: 'TEACHER', firstName: 'Luis' })!,
+      person({ userId: 'admin', role: 'ADMIN', firstName: 'Ada' })!,
     ];
 
-    const visible = courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '');
-
-    expect(visible.map(person => [person.userId, person.kind])).toEqual([
-      ['sofia', 'STUDENT_PAIR'],
-      ['profe', 'STUDENT_TEACHER'],
+    expect(
+      courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '').map(row => row.userId),
+    ).toEqual(['sofia']);
+    expect(
+      courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '', {
+        existingPeerIds: new Set(['profe']),
+      }).map(row => row.userId),
+    ).toEqual(['sofia', 'profe']);
+    expect(
+      courseChatPeople({ id: 'profe', role: 'PROFESSOR' }, roster, [], '').map(row => [
+        row.userId,
+        row.kind,
+      ]),
+    ).toEqual([
+      ['bruno', 'STUDENT_TEACHER'],
+      ['sofia', 'STUDENT_TEACHER'],
+      ['admin', 'ADMIN_DIRECT'],
     ]);
     expect(
-      courseChatPeople({ id: 'profe', role: 'PROFESSOR' }, roster, [], '').map(
-        person => person.userId,
-      ),
-    ).toEqual(['bruno', 'sofia']);
+      courseChatPeople({ id: 'admin', role: 'ADMIN' }, roster, [], '').map(row => row.userId),
+    ).toEqual(['profe']);
+    expect(courseChatPeople({ id: 'gestor', role: 'GESTOR' }, roster, [], '')).toEqual([]);
   });
 
   it('does not expose pending cohort memberships in the chat roster', () => {
@@ -90,30 +87,18 @@ describe('course people', () => {
     });
   });
 
-  it('lets an admin search anyone and opens that room without a course', () => {
-    const people = visibleAdminPeople(
-      [
-        { id: 'admin', firstNames: 'Ada', lastNames: 'Admin', role: 'ADMIN', legajo: '1' },
-        { id: 'stu', firstNames: 'Ana', lastNames: 'Paz', role: 'STUDENT', legajo: '55221' },
-      ],
-      'admin',
-      'paz',
-    );
-
-    expect(people).toEqual([
-      {
-        userId: 'stu',
-        name: 'Ana Paz',
-        legajo: '55221',
-        role: 'STUDENT',
-        kind: 'ADMIN_DIRECT',
-        access: 'OPEN',
-      },
-    ]);
+  it('opens an admin room without a course and with the trimmed motive', () => {
     expect(
       openPeopleRequest(
         { id: 'admin', role: 'ADMIN' },
-        people[0],
+        {
+          userId: 'stu',
+          name: 'Ana Paz',
+          legajo: '55221',
+          role: 'STUDENT',
+          kind: 'ADMIN_DIRECT',
+          access: 'OPEN',
+        },
         {
           id: 'c-1',
           phase: 'ACTIVE',

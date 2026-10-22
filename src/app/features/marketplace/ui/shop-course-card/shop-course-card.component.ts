@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -18,7 +18,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 @Component({
   selector: 'app-shop-course-card',
   standalone: true,
-  imports: [RouterLink, GenericItemIcon, TPipe],
+  imports: [RouterLink, GenericButtonStyle, GenericIcon, TPipe],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -33,11 +33,7 @@ import { ShopReach } from '../../data-access/shop-reach';
       @if (reach(); as r) {
         @if (r.kind !== 'pending') {
           <div class="vit-stock">
-            <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-              <path d="M3 6h18" />
-              <path d="M16 10a4 4 0 0 1-8 0" />
-            </svg>
+            <generic-icon class="vit-stock-icon" name="bag" [size]="16" />
             @if (r.kind === 'affordable') {
               <span>
                 {{ 'marketplace.misc.vitrina.shop.affordable' | t }}
@@ -73,31 +69,68 @@ import { ShopReach } from '../../data-access/shop-reach';
 
       @if (balance() !== undefined) {
         <p class="wallet-line">
-          <generic-item-icon kind="coin" [size]="22" />
-          @if (balanceLabel(); as label) {
-            <span>
-              <span class="num">{{ label.amount }}</span>
-              {{ ' ' }}
-              <span class="coin-unit">{{ label.unit }}</span>
-            </span>
-          } @else {
-            <span aria-hidden="true">—</span>
-            <span class="visually-hidden">
-              {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
+          <span class="wallet-part">
+            <!-- ui-kit#104: coin sprite not exported as standalone component with color variants -->
+            <!-- Kit coin sprite (ITEM_SPRITES.coin) with a 22-unit viewBox for pixel-art room. -->
+            <svg
+              class="vit-coin"
+              viewBox="0 0 22 22"
+              shape-rendering="crispEdges"
+              width="20"
+              height="20"
+              aria-hidden="true"
+            >
+              <path
+                d="M8 0h4v1H8zM6 1h2v1H6zM12 1h2v1H12zM5 2h1v1H5zM14 2h1v1H14zM4 3h1v1H4zM15 3h1v1H15zM3 4h1v2H3zM16 4h1v2H16zM2 6h1v8H2zM17 6h1v8H17zM3 14h1v2H3zM16 14h1v2H16zM4 16h1v1H4zM15 16h1v1H15zM5 17h1v1H5zM14 17h1v1H14zM6 18h2v1H6zM12 18h2v1H12zM8 19h4v1H8z"
+                fill="#762000"
+              />
+              <path
+                d="M8 1h4v1H8zM12 2h2v1H12zM14 3h1v1H14zM9 4h1v1H9zM15 4h1v2H15zM10 5h1v2H10zM6 6h2v3H6zM16 6h1v8H16zM11 7h1v2H11zM8 8h1v5H8zM7 9h1v2H7zM12 9h1v2H12zM9 10h1v5H9zM13 11h1v2H13zM10 12h1v4H10zM11 14h1v2H11zM15 14h1v2H15zM14 16h1v1H14zM13 17h1v1H13z"
+                fill="#ffffff"
+              />
+              <path
+                d="M6 2h2v1H6zM5 3h1v1H5zM8 3h4v1H8zM4 4h1v2H4zM7 4h1v1H7zM12 4h1v1H12zM6 5h1v1H6zM13 5h1v1H13zM3 6h1v8H3zM5 6h1v8H5zM14 6h1v8H14zM4 14h1v2H4zM6 14h1v1H6zM13 14h1v1H13zM7 15h1v1H7zM12 15h1v1H12zM5 16h1v1H5zM8 16h4v1H8zM6 17h2v1H6zM8 18h4v1H8z"
+                fill="#da7b0b"
+              />
+              <path
+                d="M8 2h4v1H8zM6 3h2v1H6zM12 3h2v1H12zM5 4h2v1H5zM8 4h1v4H8zM10 4h2v1H10zM13 4h2v1H13zM5 5h1v1H5zM7 5h1v1H7zM9 5h1v5H9zM11 5h2v2H11zM14 5h1v1H14zM4 6h1v8H4zM13 6h1v5H13zM15 6h1v8H15zM10 7h1v5H10zM12 7h1v2H12zM6 9h1v5H6zM11 9h1v5H11zM7 11h1v4H7zM12 11h1v4H12zM8 13h1v3H8zM13 13h1v1H13zM5 14h1v2H5zM14 14h1v2H14zM6 15h1v2H6zM9 15h1v1H9zM13 15h1v2H13zM7 16h1v1H7zM12 16h1v2H12zM8 17h4v1H8z"
+                fill="#ffc11f"
+              />
+            </svg>
+
+            @if (balanceLabel(); as label) {
+              <span>
+                <span class="num">{{ label.amount }}</span>
+                {{ ' ' }}
+                <span class="coin-unit">{{ label.unit }}</span>
+              </span>
+            } @else {
+              <span aria-hidden="true">—</span>
+              <span class="visually-hidden">
+                {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
+              </span>
+            }
+          </span>
+
+          @if (reservedLabel(); as reserved) {
+            <span class="wallet-part is-reserved">
+              <generic-icon name="lock" [size]="16" />
+              <span>
+                <span class="num">{{ reserved.amount }}</span>
+                {{ ' ' }}
+                <span class="coin-unit">{{ reserved.unit }}</span>
+              </span>
             </span>
           }
         </p>
       }
 
       <div class="vit-cta">
-        <!--
-          A native link with the kit's button classes: routerLink on generic-button adds a
-          tabindex to its host on top of its inner <button>, two tab stops for one action.
-        -->
+        <!-- A native link styled by the kit: one tab stop for the card's only way in. -->
         <a
-          class="tpi-btn tpi-btn-sm"
-          [class.tpi-btn-secondary]="hasOffers()"
-          [class.tpi-btn-ghost]="!hasOffers()"
+          genericButton
+          size="sm"
+          [variant]="hasOffers() ? 'primary' : 'ghost'"
           [routerLink]="['/marketplace/course', cohort().id]"
         >
           {{
@@ -109,6 +142,7 @@ import { ShopReach } from '../../data-access/shop-reach';
           <span class="visually-hidden">
             {{ 'marketplace.misc.vitrina.shop.ofCourse' | t: { name: displayName() } }}
           </span>
+          <!-- ui-kit#103: no arrow-right icon -->
           <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14" />
             <path d="m12 5 7 7-7 7" />
@@ -117,131 +151,7 @@ import { ShopReach } from '../../data-access/shop-reach';
       </div>
     </article>
   `,
-  styles: `
-    :host {
-      display: block;
-      /* The card fills its grid cell, so every card of a row shares the tallest height. */
-      height: 100%;
-    }
-
-    .vit-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      height: 100%;
-    }
-
-    .vit-icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .vit-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 0.75rem;
-    }
-
-    .vit-name {
-      margin: 0;
-      font-size: var(--fs-h3);
-      font-weight: 700;
-      line-height: 1.3;
-      text-wrap: balance;
-    }
-
-    .vit-stock {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.5rem;
-      padding: 0.75rem 0;
-      border-block: 1px solid var(--border-subtle);
-      font-size: var(--fs-ui);
-    }
-
-    .vit-stock .vit-icon {
-      color: var(--accent-gold);
-    }
-
-    .vit-stock b {
-      color: var(--text-primary);
-    }
-
-    .muted {
-      font-size: var(--fs-small);
-      color: var(--text-muted);
-    }
-
-    .wallet-line {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-      font-size: var(--fs-h3);
-      font-weight: 700;
-      color: var(--accent-gold);
-    }
-
-    /* Sober keeps the UI font; the arcade look uses the pixel display font, as the mock does. */
-    :host-context(:root:not([data-appearance='sober'])) .wallet-line {
-      font-family: var(--font-retro);
-      font-weight: 400;
-      font-size: var(--fs-h3-px);
-    }
-
-    .vit-cta {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: auto;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    @media (min-width: 821px) {
-      .vit-card.is-list {
-        display: grid;
-        /* Fixed tracks: content-sized ones would misalign the columns from row to row. */
-        grid-template-columns: minmax(0, 1fr) 17rem 11rem 11.5rem;
-        align-items: center;
-        column-gap: 1.75rem;
-        padding: 0.875rem 1.25rem;
-      }
-
-      .is-list .vit-stock {
-        padding: 0;
-        border: 0;
-        flex-wrap: nowrap;
-      }
-
-      .is-list .wallet-line,
-      :host-context(:root:not([data-appearance='sober'])) .is-list .wallet-line {
-        font-size: var(--fs-ui);
-      }
-
-      .is-list .vit-cta {
-        justify-self: end;
-        margin: 0;
-      }
-    }
-  `,
+  styleUrl: './shop-course-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShopCourseCardComponent {
@@ -254,6 +164,13 @@ export class ShopCourseCardComponent {
 
   /** Coins of the student in this course: hidden while `undefined`, a dash when `null`. */
   readonly balance = input<number | null | undefined>(undefined);
+
+  /**
+   * Coins held by purchases still in progress in this course: hidden unless it is a
+   * positive number. TODO: feed it from the real per-course account once the picker
+   * has that source; the zero default keeps the line out until then.
+   */
+  readonly reserved = input<number | null | undefined>(0);
 
   readonly view = input<'cards' | 'list'>('cards');
 
@@ -272,6 +189,18 @@ export class ShopCourseCardComponent {
           unit: this.i18n.t(
             `marketplace.misc.vitrina.shop.${coins === 1 ? 'coinOne' : 'coinMany'}`,
           ),
+        }
+      : null;
+  });
+
+  /** Coins held by purchases in progress: hidden unless it is a positive number. */
+  readonly reservedLabel = computed(() => {
+    this.i18n.lang();
+    const coins = this.reserved();
+    return typeof coins === 'number' && coins > 0
+      ? {
+          amount: coins.toLocaleString(this.i18n.locale()),
+          unit: this.i18n.t('marketplace.misc.vitrina.shop.reserved'),
         }
       : null;
   });

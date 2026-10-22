@@ -122,7 +122,7 @@ describe('MyAttemptsPageComponent', () => {
   it('shows loading and a distinct empty history', () => {
     loading.set(true);
     fixture.detectChanges();
-    expect(root().textContent).toContain('myAttempts.loading');
+    expect(root().querySelector('.skeletons')).not.toBeNull();
     loading.set(false);
     value.set({ ...data, data: [], pagination: { ...data.pagination, totalItems: 0 } });
     fixture.detectChanges();
@@ -137,11 +137,12 @@ describe('MyAttemptsPageComponent', () => {
       fixture.componentInstance.setMode(mode);
       fixture.detectChanges();
       expect(root().textContent).toContain('myAttempts.outOfRangeTitle');
-      expect(root().textContent).toContain('myAttempts.outOfRangeAnnouncement');
+      expect(root().textContent).toContain('myAttempts.outOfRangeBody');
       expect(root().textContent).not.toContain('myAttempts.emptyTitle');
       expect(root().textContent).not.toContain('myAttempts.filteredTitle');
       expect(root().textContent).not.toContain('myAttempts.range');
       expect(root().querySelector('generic-pagination')).toBeNull();
+      expect(root().querySelector('.result-count')).toBeNull();
     }
     root().querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
     expect(navigate).toHaveBeenCalledWith(
@@ -175,5 +176,24 @@ describe('MyAttemptsPageComponent', () => {
         queryParamsHandling: 'merge',
       }),
     );
+  });
+
+  it('updates search query through onSearchChange without triggering router navigation', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    fixture.componentInstance.onSearchChange('Recursion');
+    expect(fixture.componentInstance.searchQuery()).toBe('Recursion');
+    expect(navigate).not.toHaveBeenCalled();
+
+    fixture.componentInstance.applySearch();
+    expect(fixture.componentInstance.appliedSearchQuery()).toBe('Recursion');
+    expect(fixture.componentInstance.query().search).toBe('Recursion');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('places the contextual help button beside the attempts title and never inside the heading', () => {
+    const trigger = root().querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('core.helpHint.trigger');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
   });
 });

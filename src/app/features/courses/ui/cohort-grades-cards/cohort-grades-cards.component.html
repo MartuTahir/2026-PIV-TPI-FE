@@ -1,0 +1,81 @@
+<ul class="cards">
+  @for (card of cards(); track card.row.student.userId) {
+    <li [class.expanded]="card.open">
+      <generic-card padding="md">
+        <article class="card">
+          <header class="card-header">
+            <h3 class="name">{{ card.row.student.fullName }}</h3>
+            @if (card.row.student.studentNumber; as number) {
+              <p class="student-number">
+                {{ 'courses.grades.table.studentNumber' | t: { number } }}
+              </p>
+            }
+          </header>
+
+          <dl class="facts">
+            <div class="fact">
+              <dt>{{ 'courses.grades.table.final' | t }}</dt>
+              <dd class="final">{{ card.finalLabel ?? ('courses.grades.table.noScore' | t) }}</dd>
+            </div>
+            <div class="fact">
+              <dt>{{ 'courses.grades.table.status' | t }}</dt>
+              <dd>
+                <generic-badge [tone]="card.tone" size="sm">
+                  {{ 'courses.grades.status.' + card.row.status | t }}
+                </generic-badge>
+              </dd>
+            </div>
+          </dl>
+
+          <p class="progress">
+            {{
+              'courses.grades.card.passed'
+                | t: { passed: card.row.passedChallenges, total: challengeCount() }
+            }}
+          </p>
+          <p class="pending">
+            @if (card.row.pendingCorrections > 0) {
+              {{ 'courses.grades.card.pending' | t: { count: card.row.pendingCorrections } }}
+            } @else {
+              {{ 'courses.grades.card.noPending' | t }}
+            }
+          </p>
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            size="sm"
+            class="open"
+            [attr.aria-expanded]="card.open"
+            [attr.aria-controls]="'breakdown-' + card.row.student.userId"
+            [attr.aria-label]="
+              (card.open ? 'courses.grades.breakdown.hide' : 'courses.grades.breakdown.open')
+                | t: { name: card.row.student.fullName }
+            "
+            (click)="toggle(card.row.student.userId)"
+          >
+            <generic-icon name="eye" [size]="14" label="" />
+            {{
+              (card.open
+                ? 'courses.grades.breakdown.hideShort'
+                : 'courses.grades.breakdown.openShort'
+              ) | t
+            }}
+          </button>
+          @if (card.open) {
+            <div class="detail" [id]="'breakdown-' + card.row.student.userId">
+              <app-cohort-grade-breakdown
+                [cohortId]="cohortId()"
+                [expandedChallengeId]="expandedChallengeId()"
+                [state]="breakdownState()"
+                [breakdown]="breakdown()"
+                [columns]="columns()"
+                (retry)="retry.emit()"
+              />
+            </div>
+          }
+        </article>
+      </generic-card>
+    </li>
+  }
+</ul>

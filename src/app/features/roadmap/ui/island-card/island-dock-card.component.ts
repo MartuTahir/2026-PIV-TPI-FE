@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
@@ -18,28 +19,44 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title">{{ section().title }}</h2>
-            <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">{{ 'islandCard.complete' | t }}</generic-badge>
+              <generic-badge tone="success" size="sm">
+                {{ 'islandCard.complete' | t }}
+              </generic-badge>
             }
           </div>
           <p class="island-desc">{{ section().description || ('islandCard.noDescription' | t) }}</p>
           <div class="island-badges">
-            <generic-badge tone="cyan" size="sm">
-              {{
-                'islandCard.towers'
-                  | t
-                    : {
-                        n: section().modules.length,
-                        word:
-                          (section().modules.length === 1
-                            ? 'islandCard.towerOne'
-                            : 'islandCard.towerMany'
-                          ) | t,
-                      }
-              }}
+            <generic-badge tone="primary" size="sm">
+              @if (towerCount() > 0 || total() === 0) {
+                {{
+                  'islandCard.towers'
+                    | t
+                      : {
+                          n: towerCount(),
+                          word:
+                            (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany')
+                            | t,
+                        }
+                }}
+              }
+              @if (towerCount() > 0 && total() > 0) {
+                ·
+              }
+              @if (total() > 0) {
+                {{
+                  'islandCard.contents'
+                    | t
+                      : {
+                          n: total(),
+                          word:
+                            (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany')
+                            | t,
+                        }
+                }}
+              }
             </generic-badge>
-            <generic-badge tone="cyan" size="sm">
+            <generic-badge tone="primary" size="sm">
               {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
             </generic-badge>
           </div>
@@ -51,7 +68,7 @@ import type { Section } from '../../domain/world-gen/world-types';
 
         <generic-button
           class="island-enter"
-          variant="cyan"
+          variant="primary"
           [disabled]="docking() || !!lockedMessage()"
           [title]="(lockedMessage() ? 'islandCard.lockedTitle' : 'islandCard.enterTitle') | t"
           (click)="enter.emit()"
@@ -70,12 +87,12 @@ import type { Section } from '../../domain/world-gen/world-types';
   `,
   styles: `
     .island-lock {
-      margin: 0.5rem 0 0;
+      margin: var(--space-2) 0 0;
       padding: 0.375rem 0.625rem;
       border-radius: 0.5rem;
-      border: 1px solid rgb(250 204 21 / 0.45);
-      background: rgb(250 204 21 / 0.12);
-      color: #fde68a;
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
+      background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
+      color: var(--accent-gold);
       font-size: 0.8125rem;
       font-weight: 600;
     }
@@ -86,9 +103,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       flex-shrink: 0;
       padding: 0.375rem;
       border-radius: 0.75rem;
-      background: rgb(255 255 255 / 0.1);
-      border: 1px solid rgb(255 255 255 / 0.15);
-      box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 15%, transparent);
+      box-shadow: inset 0 2px 4px color-mix(in srgb, var(--tpi-text) 15%, transparent);
       font-size: 1.5rem;
     }
     .island-card {
@@ -101,17 +118,17 @@ import type { Section } from '../../domain/world-gen/world-types';
       padding: 0.875rem;
       border: 2px solid var(--accent-primary-fill);
       border-radius: 1rem;
-      background: rgb(0 0 0 / 0.8);
+      background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
       backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text);
       transform: translateX(-50%);
     }
     .island-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .island-emoji {
       width: 3rem;
@@ -126,7 +143,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .island-title {
       overflow: hidden;
@@ -144,13 +161,13 @@ import type { Section } from '../../domain/world-gen/world-types';
       margin-top: 0.125rem;
       overflow: hidden;
       font-size: 0.75rem;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary);
     }
     .island-badges {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
     .island-enter {
       flex-shrink: 0;
@@ -158,7 +175,7 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     @media (min-width: 640px) {
       .island-card {
-        padding: 1rem;
+        padding: var(--space-4);
       }
       .island-emoji {
         width: 3.5rem;
@@ -179,8 +196,12 @@ import type { Section } from '../../domain/world-gen/world-types';
 })
 export class IslandDockCardComponent {
   readonly section = input.required<Section>();
+
+  /** Towers of the island: the stretch of chests of a unit without challenges is not one. */
+  protected readonly towerCount = computed(
+    () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
+  );
   readonly emoji = input.required<string>();
-  readonly biomeLabel = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);

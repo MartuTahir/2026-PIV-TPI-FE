@@ -2,9 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import {
   GenericCard,
-  GenericDropdown,
   GenericEmptyState,
-  GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -23,7 +21,8 @@ import {
   RosterStudent,
   toCohortRosterPaginatedResponse,
 } from '../../../courses/data-access/roster.models';
-import { pageSizeMenuItems, pickPageSize } from '../../data-access/page-size-menu';
+import { pickPageSize } from '../../data-access/page-size-menu';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -39,8 +38,8 @@ const PAGE_SIZES = [10, 25, 50];
   selector: 'app-profile-students-panel',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericCard,
-    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -61,6 +60,7 @@ const PAGE_SIZES = [10, 25, 50];
           <generic-spinner size="sm" [label]="'profile.students.loading' | t" />
         } @else if (cohortsFailed()) {
           <generic-empty-state
+            role="status"
             [title]="'profile.students.errorTitle' | t"
             [description]="'profile.students.errorDescription' | t"
           />
@@ -103,25 +103,19 @@ const PAGE_SIZES = [10, 25, 50];
             <generic-spinner size="sm" [label]="'profile.students.loadingRoster' | t" />
           } @else if (rosterFailed()) {
             <generic-empty-state
+              role="status"
               [title]="'profile.students.errorTitle' | t"
               [description]="'profile.students.errorDescription' | t"
             />
           } @else if (students().length === 0) {
-            <p class="empty" role="status">
-              {{
-                (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
-              }}
-            </p>
-          } @else {
-            <div class="toolbar">
-              <generic-dropdown
-                [label]="'profile.students.pageSizeButton' | t: { size: pageSize() }"
-                align="right"
-                [items]="sizeItems()"
-                (itemSelect)="setPageSize($event)"
+            <div role="status">
+              <generic-empty-state
+                [description]="
+                  (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
+                "
               />
             </div>
-
+          } @else {
             @if (mode() === 'cards') {
               <ul class="cards" role="list">
                 @for (student of students(); track student.institutionalEmail) {
@@ -148,141 +142,34 @@ const PAGE_SIZES = [10, 25, 50];
             }
 
             <generic-pagination
+              appAnnouncePagination
               [total]="total()"
               [page]="page()"
               (pageChange)="page.set($event)"
               [pageSize]="pageSize()"
+              (pageSizeChange)="setPageSize($event)"
+              [pageSizeOptions]="pageSizeOptions"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [noun]="'profile.students.noun' | t"
               [showingLabel]="'profile.students.showing' | t"
               [ofLabel]="'profile.students.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         }
       </section>
     </generic-card>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .lead {
-      margin-bottom: 12px;
-      font-size: var(--fs-ui);
-      color: var(--text-muted);
-    }
-
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .search {
-      flex: 1 1 260px;
-    }
-
-    .course {
-      flex: 0 1 260px;
-    }
-
-    /* Same height as the inputs next to it, so the toggle sits on their baseline. */
-    .view {
-      display: flex;
-      align-items: center;
-      min-height: 40px;
-    }
-
-    .toolbar {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 8px;
-    }
-
-    .empty {
-      padding: 18px 0;
-      text-align: center;
-      color: var(--text-muted);
-    }
-
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 10px;
-      margin: 0 0 14px;
-      padding: 0;
-      list-style: none;
-    }
-
-    .student-card {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px;
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control);
-      background: var(--bg-surface-alt);
-    }
-
-    .student-info {
-      min-width: 0;
-    }
-
-    .student-name {
-      overflow: hidden;
-      font-size: var(--fs-small);
-      font-weight: 700;
-      color: var(--text-primary);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .student-meta {
-      overflow: hidden;
-      font-size: var(--fs-micro);
-      color: var(--text-muted);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    /*
-     * Summary on the left, page buttons in the middle of the row (the empty third column keeps
-     * them centred whatever the summary's width), a rem below the table.
-     * TODO: drop this once GenericPagination supports this alignment natively.
-     */
-    :host ::ng-deep generic-pagination .tpi-pager {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 12px 24px;
-      margin-top: 1rem;
-    }
-
-    :host ::ng-deep generic-pagination .tpi-pager-controls {
-      grid-column: 2;
-      justify-content: center;
-    }
-
-    @media (width <= 640px) {
-      :host ::ng-deep generic-pagination .tpi-pager {
-        grid-template-columns: 1fr;
-      }
-
-      :host ::ng-deep generic-pagination .tpi-pager-controls {
-        grid-column: 1;
-      }
-    }
-  `,
+  styleUrl: './profile-students-panel.component.css',
 })
 export class ProfileStudentsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
 
-  protected readonly sizeItems = computed<GenericMenuItem[]>(() =>
-    pageSizeMenuItems(this.i18n, PAGE_SIZES, this.pageSize(), 'profile.students.pageSizeOption'),
-  );
+  protected readonly pageSizeOptions = [...PAGE_SIZES];
 
   private readonly cohortsResource = this.courses.getMyCohortsResource(
     () => 'ALL',
@@ -353,8 +240,8 @@ export class ProfileStudentsPanelComponent {
     this.page.set(0);
   }
 
-  protected setPageSize(item: GenericMenuItem): void {
-    const size = pickPageSize(PAGE_SIZES, this.pageSize(), item.id);
+  protected setPageSize(requested: number): void {
+    const size = pickPageSize(PAGE_SIZES, this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);

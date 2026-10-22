@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.loading,
+.block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title-row,
+.actions,
+.corrections li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.corrections li {
+  justify-content: space-between;
+}
+
+.title-row h2,
+.block h3,
+.hint {
+  margin: 0;
+}
+
+.intro,
+.hint {
+  color: var(--tpi-text-secondary);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--tpi-text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.corrections {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recalibrate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}

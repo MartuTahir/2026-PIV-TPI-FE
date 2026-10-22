@@ -128,14 +128,12 @@ describe('CatalogManagePageComponent', () => {
     expect(element().querySelector('h1')?.textContent).toContain('Catálogo');
   });
 
-  it('links back to the vitrinas list', async () => {
+  it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
     await renderAs('PROFESSOR');
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    const back = element().querySelector<HTMLAnchorElement>('a.back');
-    expect(back?.textContent).toContain('Vitrinas');
-    expect(back?.getAttribute('href')).toBe('/marketplace');
+    expect(element().querySelector('a.back')).toBeNull();
   });
 
   const managementOffers = [
@@ -366,11 +364,10 @@ describe('CatalogManagePageComponent', () => {
       expect(status()).toBe('Ninguna oferta coincide con esos filtros.');
     });
 
-    it('groups the back link and the heading in one header block', async () => {
+    it('keeps the heading in its own header block', async () => {
       await renderOffers();
 
       const block = element().querySelector('.head-block');
-      expect(block?.querySelector('a.back')).not.toBeNull();
       expect(block?.querySelector('h1')).not.toBeNull();
     });
 
@@ -627,6 +624,15 @@ describe('CatalogManagePageComponent', () => {
 
       expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'sales']);
     });
+
+    it('opens collective goals from the head', async () => {
+      await renderOffers();
+      const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonNamed('Metas colectivas')?.click();
+
+      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    });
   });
 
   describe('read-only', () => {
@@ -711,10 +717,18 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).not.toContain('No pudimos cargar el catálogo');
     });
 
-    it('shows a spinner while loading, never an empty vitrina', async () => {
+    it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelector('generic-spinner')).not.toBeNull();
+      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+      // A busy ancestor would defer the loading announcement until loading ends.
+      expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
+      expect(
+        element().querySelector('generic-skeleton')?.closest('[aria-busy="true"]'),
+      ).not.toBeNull();
+      expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+        'Cargando ofertas...',
+      );
       expect(text()).not.toContain('Esta vitrina está vacía.');
       http.expectOne(CATALOG_URL).flush([]);
       await settle();

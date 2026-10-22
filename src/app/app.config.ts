@@ -13,11 +13,14 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { AccentService } from './core/accent/accent.service';
+import { VisionService } from './core/a11y/vision.service';
+import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
+import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { provideI18n } from './core/i18n';
@@ -38,12 +41,13 @@ export const appConfig: ApplicationConfig = {
         loggingInterceptor,
         authInterceptor,
         caseConverterInterceptor,
+        acceptLanguageInterceptor,
       ]),
     ),
     provideAnimationsAsync(),
     provideI18n(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSession())),
+    provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),
     // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and
     // apply their default theme/appearance to <html>) on every route. Without this
     // they're only created as a side effect of <generic-navbar>, which never renders
@@ -53,6 +57,8 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService);
       inject(AppearanceService);
       inject(AccentService);
+      inject(VisionService);
+      inject(DyslexiaModeService);
     }),
   ],
 };

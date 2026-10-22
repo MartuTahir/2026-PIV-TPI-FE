@@ -10,6 +10,8 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
@@ -41,6 +43,60 @@ describe('DirectConversationViewComponent', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps the full-page layout unless the host asks for the compact one', () => {
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      false,
+    );
+  });
+
+  it('adopts the compact layout when the host provides it, so it fits the chat panel', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [DirectConversationViewComponent],
+      providers: [provideSpanishI18n(), { provide: CHAT_COMPACT_LAYOUT, useValue: true }],
+    }).compileComponents();
+    const compact = TestBed.createComponent(DirectConversationViewComponent);
+    compact.componentRef.setInput('messages', [teacherMessage]);
+    compact.detectChanges();
+
+    expect((compact.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      true,
+    );
+  });
+
+  it('scrolls the feed to the newest message whenever the messages change', async () => {
+    fixture.detectChanges();
+    const feed = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="log"]')!;
+    const writes: number[] = [];
+    Object.defineProperty(feed, 'scrollHeight', { value: 480, configurable: true });
+    Object.defineProperty(feed, 'scrollTop', {
+      get: () => 0,
+      set: (value: number) => writes.push(value),
+      configurable: true,
+    });
+
+    fixture.componentRef.setInput('messages', [
+      teacherMessage,
+      { ...teacherMessage, id: '2', text: 'Otro mensaje' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(writes).toContain(480);
+  });
+
+  it('forwards report output when a message is reported', () => {
+    fixture.detectChanges();
+    const reported = vi.fn();
+    fixture.componentInstance.report.subscribe(reported);
+
+    fixture.componentInstance.report.emit(teacherMessage);
+
+    expect(reported).toHaveBeenCalledWith(teacherMessage);
+  });
+
   it('shows the peer name and the institutional badge on each teacher message', () => {
     fixture.componentRef.setInput('title', 'Ana Paz');
     fixture.componentRef.setInput('institutional', true);
@@ -66,8 +122,39 @@ describe('DirectConversationViewComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it('shows the mute control with the state of the conversation', () => {
+    fixture.componentRef.setInput('muted', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const toggle = element.querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
+    );
+
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+    expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
+      'Chat silenciado',
+    );
+  });
+
+  it('asks the container for the state the person chose', () => {
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.mutedChange.subscribe(emitted);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-chat-mute-toggle button.chat-mute')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(true);
   });
 
   it('emits the trimmed draft on submit', () => {
@@ -80,5 +167,175 @@ describe('DirectConversationViewComponent', () => {
 
     expect(emitted).toHaveBeenCalledWith('hola');
     expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────
+
+  describe('peer presence', () => {
+    function withPresence(status: PresenceStatus): HTMLElement {
+      fixture.componentRef.setInput('peerPresence', status);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function dot(element: HTMLElement): Element | null {
+      return element.querySelector('.conversation__header app-presence-dot .presence');
+    }
+
+    it('shows the dot in the header when the peer is online', () => {
+      const element = withPresence('ONLINE');
+
+      expect(dot(element)?.classList.contains('presence-online')).toBe(true);
+    });
+
+    it('states "En línea" visibly next to the name, not only a colour', () => {
+      const element = withPresence('ONLINE');
+
+      const label = element.querySelector('.conversation__header .presence-label');
+      expect(label?.textContent?.trim()).toBe('En línea');
+      expect(label?.classList.contains('presence-label-hidden')).toBe(false);
+    });
+
+    it('shows the offline state when the peer is offline', () => {
+      const element = withPresence('OFFLINE');
+
+      expect(dot(element)?.classList.contains('presence-offline')).toBe(true);
+      expect(element.textContent).toContain('Desconectado');
+    });
+
+    it('shows NO indicator when the presence is UNKNOWN', () => {
+      const element = withPresence('UNKNOWN');
+
+      expect(dot(element)).toBeNull();
+      expect(element.textContent).not.toContain('Desconectado');
+      expect(element.textContent).not.toContain('En línea');
+    });
+
+    it('shows no indicator by default, before any presence is known', () => {
+      fixture.detectChanges();
+
+      expect(dot(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it('binds maxlength of 2000 to the composer input', () => {
+      fixture.detectChanges();
+      const genericInput = (fixture.nativeElement as HTMLElement).querySelector('generic-input');
+      const nativeInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-input input',
+      );
+      const attr =
+        nativeInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('ng-reflect-maxlength');
+      expect(attr).toBe('2000');
+    });
+
+    it('allows sending when draft trimmed length is within 2000 chars even with trailing spaces', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('a'.repeat(2000) + '   ');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSend()).toBe(true);
+    });
+  });
+
+  describe('reply (HU3/22)', () => {
+    const SERVER_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    const answered = { authorName: 'Ana Paz', text: 'prueba' };
+    const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const bar = (): Element | null => element().querySelector('app-chat-reply-bar');
+
+    it('shows no bar while nothing is answered', () => {
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('shows whom the next message answers above the text field', () => {
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+
+      expect(bar()?.textContent).toContain('Respondiendo a Ana Paz');
+      expect(bar()?.textContent).toContain('prueba');
+    });
+
+    it('hands up the cancel of the bar', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+
+      element().querySelector<HTMLButtonElement>('app-chat-reply-bar button')?.click();
+
+      expect(cancelled).toBe(1);
+    });
+
+    it('gives the reply up with Escape in the text field, without closing what hosts the chat', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      const stop = vi.spyOn(escape, 'stopPropagation');
+
+      element().querySelector('form')?.dispatchEvent(escape);
+
+      expect(cancelled).toBe(1);
+      expect(stop).toHaveBeenCalled();
+    });
+
+    it('leaves Escape alone when nothing is answered', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.detectChanges();
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      const stop = vi.spyOn(escape, 'stopPropagation');
+
+      element().querySelector('form')?.dispatchEvent(escape);
+
+      expect(cancelled).toBe(0);
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('hands up the message the person picked to answer', () => {
+      const message: CourseChannelMessage = {
+        id: SERVER_ID,
+        text: 'Quedó cargada la nota',
+        from: 'them',
+        authorRole: 'PROFESSOR',
+        authorName: 'Ana Paz',
+        status: 'DELIVERED',
+      };
+      fixture.componentRef.setInput('messages', [message]);
+      fixture.detectChanges();
+      const picked: CourseChannelMessage[] = [];
+      fixture.componentInstance.reply.subscribe(item => picked.push(item));
+
+      element().querySelector<HTMLButtonElement>('.message__actions button')?.click();
+      fixture.detectChanges();
+      document.querySelector<HTMLButtonElement>('.message-menu__item')?.click();
+
+      expect(picked).toEqual([message]);
+    });
+
+    it('puts the focus in the text field when a reply starts', async () => {
+      document.body.append(element());
+      fixture.detectChanges();
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(element().querySelector('input'));
+      element().remove();
+    });
   });
 });

@@ -20,8 +20,8 @@ const CONFIDENCE_EXPLANATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
 };
 
 /** Institutional tone of a label. It is only a reinforcement, never the message (DSH-009). */
-const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neutral'>> = {
-  ATTESTED: 'green',
+const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'success' | 'gold' | 'neutral'>> = {
+  ATTESTED: 'success',
   CORROBORATED: 'gold',
   CLIENT_REPORTED: 'neutral',
 };
@@ -40,10 +40,14 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
       [attr.title]="explanationText()"
     >
       <generic-badge [tone]="tone()" appearance="outline" size="sm">
-        {{ labelText() }}
+        {{ compact() ? compactText() : labelText() }}
       </generic-badge>
-      <span class="confidence__hint" aria-hidden="true">ℹ</span>
-      <span class="confidence__explanation">{{ explanationText() }}</span>
+      @if (!compact()) {
+        <span class="confidence__hint" aria-hidden="true">ℹ</span>
+      }
+      <span class="confidence__explanation" [class.tpi-sr-only]="compact()">
+        {{ explanationText() }}
+      </span>
     </span>
   `,
   styles: `
@@ -82,7 +86,7 @@ export class ConfidenceLabelComponent {
   private readonly i18n = inject(I18nPort);
 
   /** The label to present. */
-  readonly label = input.required<ConfidenceLabel>();
+  readonly label = input.required<ConfidenceLabel | null>();
 
   /**
    * Whether the explanation rides next to the badge on one line (timeline rows)
@@ -100,7 +104,21 @@ export class ConfidenceLabelComponent {
   /** Human-readable text of the label. */
   readonly labelText = computed(() => {
     this.i18n.lang();
-    return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_LABEL_KEYS[this.label()]}`);
+    const label = this.label();
+    return this.i18n.t(
+      label
+        ? `evidencePanel.confidence.labels.${CONFIDENCE_LABEL_KEYS[label]}`
+        : 'evidencePanel.dashboard.notSigned',
+    );
+  });
+  readonly compactText = computed(() => {
+    this.i18n.lang();
+    const label = this.label();
+    return this.i18n.t(
+      label
+        ? `evidencePanel.confidence.shortLabels.${CONFIDENCE_LABEL_KEYS[label]}`
+        : 'evidencePanel.dashboard.notSigned',
+    );
   });
 
   /** What the label means and what it cannot prove. */
@@ -110,11 +128,17 @@ export class ConfidenceLabelComponent {
       return explanation;
     }
     this.i18n.lang();
+    const label = this.label();
     return this.i18n.t(
-      `evidencePanel.confidence.explanations.${CONFIDENCE_EXPLANATION_KEYS[this.label()]}`,
+      label
+        ? `evidencePanel.confidence.explanations.${CONFIDENCE_EXPLANATION_KEYS[label]}`
+        : 'evidencePanel.dashboard.notSignedHelp',
     );
   });
 
   /** Institutional tone of the label. */
-  readonly tone = computed(() => CONFIDENCE_TONES[this.label()] ?? 'neutral');
+  readonly tone = computed(() => {
+    const label = this.label();
+    return label ? CONFIDENCE_TONES[label] : 'neutral';
+  });
 }

@@ -2,22 +2,42 @@
   display: contents;
 }
 
-.brand {
-  color: var(--text-primary);
-  text-decoration: none;
+/* The kit bar lays out the breadcrumb and the actions; this only makes it the sticky shell bar. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 3.5rem;
+  padding-inline: var(--space-5);
+  background: var(--tpi-surface);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  display: flex;
+  align-items: center;
 }
 
-:host-context([data-appearance='sober']) .brand {
-  font-family: var(--font-body);
-  font-size: var(--fs-h3);
-  letter-spacing: -0.01em;
+/* The kit bar only sets a min-height: stretch it so its rows center on the whole bar height. */
+.topbar ::ng-deep .tpi-campus-breadcrumb {
+  /* The breadcrumb keeps a bottom margin for page flow; in the bar it would push it off the actions' center. */
+  margin: 0;
 }
 
-/* The brand lives in the rail on desktop. */
-@media (width > 820px) {
-  .brand {
-    visibility: hidden;
-  }
+.topbar ::ng-deep .start,
+.topbar ::ng-deep .trail {
+  /* The kit lays these out as inline text, which sits on the baseline instead of the bar's center. */
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+/* The kit sets `direction: rtl` on the start so a long trail clips on its left; that flips the
+   flex main axis, so the end of the line is the visual left. */
+.topbar ::ng-deep .start {
+  justify-content: flex-end;
+}
+
+.topbar ::ng-deep .bar {
+  flex: 1;
+  align-self: stretch;
 }
 
 .actions {
@@ -32,6 +52,7 @@
 }
 
 .me-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,6 +70,17 @@
 .me-chip:hover,
 .me-chip[aria-expanded='true'] {
   background: var(--bg-surface-alt);
+}
+
+.chip-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.item-dot {
+  margin-left: auto;
 }
 
 .me-name {
@@ -207,10 +239,6 @@
   color: var(--text-muted);
 }
 
-.pref-link .tpi-icon {
-  color: var(--tpi-primary);
-}
-
 .menu-item:hover {
   background: var(--bg-surface-alt);
 }
@@ -219,61 +247,19 @@
   color: var(--accent-primary);
 }
 
-.prefs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 6px;
-  padding: 10px;
-  border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-}
-
-.pref-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pref-label {
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.pref-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: var(--border-width) solid var(--tpi-border);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-  text-decoration: none;
-}
-
-.pref-link:hover {
-  text-decoration: underline;
-}
-
 .menu-foot {
   padding: 6px;
   border-top: 1px solid var(--border-subtle);
 }
 
-.menu-item.danger,
-.menu-item.danger .tpi-icon {
-  color: var(--urgent);
-  font-weight: 600;
+.signout {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--tpi-danger);
 }
 
-.menu-item.danger:hover {
-  background: color-mix(in srgb, var(--accent-danger) 12%, transparent);
+.signout:hover {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
 }
 
 @media (width <= 820px) {
@@ -286,4 +272,15 @@
   .menu {
     animation: none;
   }
+}
+
+.chat-panel-host {
+  height: min(640px, 70vh);
+}
+
+/* The chat trigger wears what the bell wears: the kit ghost icon button (frame, hover and press
+   animation). The popover owns the real button, so the classes go on the element it projects. The
+   unread bubble pins on the corner of that frame. */
+.chat-trigger {
+  position: relative;
 }

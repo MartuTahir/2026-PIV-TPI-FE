@@ -5,6 +5,8 @@
  * without rendering the container component and without the UI kit.
  */
 
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 import { EvaluationStatus } from './practical-challenges.models';
 
 /**
@@ -67,6 +69,9 @@ export const hasUsableStatement = (statement: string | null | undefined): boolea
  * @returns the status code, or `undefined` when it cannot be determined
  */
 export const httpStatus = (error: unknown): number | undefined => {
+  if (error instanceof ApiError) {
+    return error.problem.status;
+  }
   if (typeof error !== 'object' || error === null || !('status' in error)) {
     return undefined;
   }

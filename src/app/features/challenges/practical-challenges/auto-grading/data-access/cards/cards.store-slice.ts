@@ -1,0 +1,221 @@
+import { InjectionToken, Signal, computed, inject } from '@angular/core';
+
+import {
+  patchState,
+  signalStoreFeature,
+  withComputed,
+  withMethods,
+  withState,
+} from '@ngrx/signals';
+
+import { GradingProfile } from '../auto-grading.models';
+
+import { validateCards } from './card-validation';
+import { slugify, uniqueSlug } from './slug';
+import { TestCard, TestCardDraft, TestCardVisibility } from './test-card.model';
+
+/**
+ * Maximum number of test cards: each one is worth at least 1 of the 100 points.
+ */
+export const MAX_TEST_CARDS = 100;
+
+/**
+ * Optional factory of client-only card uids, for deterministic tests. Without a provider the
+ * slice uses `crypto.randomUUID()`.
+ */
+export const TEST_CARD_UID_FACTORY = new InjectionToken<() => string>('TEST_CARD_UID_FACTORY');
+
+/**
+ * Default uid factory.
+ * @returns a random uid
+ */
+const randomUid = (): string => crypto.randomUUID();
+
+/**
+ * Editable fields of a card. Editing `id` marks it as edited by hand.
+ */
+export type TestCardPatch = Partial<Omit<TestCard, 'uid' | 'idEdited'>>;
+
+/**
+ * Direction in which a card moves.
+ */
+export type TestCardMove = 'up' | 'down';
+
+/**
+ * State contract of the test cards slice.
+ */
+export interface TestCardsState {
+  readonly cards: TestCard[];
+}
+
+/**
+ * SignalStore feature with the test cards of the auto-grading form ("2. PRUEBAS"). It holds no
+ * translated text: callers pass the already translated default and copy names. Compose it with
+ * `withFeature(store => withTestCards(store.selectedProfile))`.
+ * @param selectedProfile profile whose card types the cards are validated against
+ * @returns the store feature
+ */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- NgRx infers the feature type
+export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
+  return signalStoreFeature(
+    withState<TestCardsState>({ cards: [] }),
+    withComputed(store => ({
+      canAddCard: computed(() => store.cards().length < MAX_TEST_CARDS),
+      cardErrors: computed(() =>
+        validateCards(
+          store.cards(),
+          (selectedProfile()?.cardTypes ?? []).map(cardType => cardType.id),
+        ),
+      ),
+    })),
+    withMethods(store => {
+      const newUid = inject(TEST_CARD_UID_FACTORY, { optional: true }) ?? randomUid;
+      const idsExcept = (uid: string | null): string[] =>
+        store
+          .cards()
+          .filter(card => card.uid !== uid)
+          .map(card => card.id);
+
+      const updateOne = (uid: string, update: (card: TestCard) => TestCard): void => {
+        patchState(store, {
+          cards: store.cards().map(card => (card.uid === uid ? update(card) : card)),
+        });
+      };
+
+      return {
+        /**
+         * Replaces every card with the ones read from `grading.yml`, giving each a new uid.
+         * @param drafts cards read from the file, in suite order
+         */
+        loadCards(drafts: readonly TestCardDraft[]): void {
+          patchState(store, { cards: drafts.map(draft => ({ ...draft, uid: newUid() })) });
+        },
+
+        /**
+         * Appends a card with the default values; refused at 100 cards.
+         * @param typeId card type id from the selected profile
+         * @param name translated default name, e.g. "Prueba 3"
+         */
+        addCard(typeId: string, name: string): void {
+          if (!store.canAddCard()) {
+            return;
+          }
+          const card: TestCard = {
+            uid: newUid(),
+            typeId,
+            name,
+            id: uniqueSlug(slugify(name), idsExcept(null)),
+            idEdited: false,
+            points: null,
+            scoring: 'proportional',
+            visibility: 'tests',
+            className: '',
+            methods: [],
+            collapsed: false,
+          };
+          patchState(store, { cards: [...store.cards(), card] });
+        },
+
+        /**
+         * Inserts a copy right after the card, with a new uid and a new unique id that follows
+         * the name; refused at 100 cards.
+         * @param uid card to copy
+         * @param copySuffix translated suffix appended to the name, e.g. " (copia)"
+         */
+        duplicateCard(uid: string, copySuffix: string): void {
+          const cards = store.cards();
+          const index = cards.findIndex(card => card.uid === uid);
+          if (index < 0 || !store.canAddCard()) {
+            return;
+          }
+          const name = `${cards[index].name}${copySuffix}`;
+          const copy: TestCard = {
+            ...cards[index],
+            uid: newUid(),
+            name,
+            id: uniqueSlug(slugify(name), idsExcept(null)),
+            idEdited: false,
+          };
+          patchState(store, {
+            cards: [...cards.slice(0, index + 1), copy, ...cards.slice(index + 1)],
+          });
+        },
+
+        /**
+         * Removes a card, without confirmation.
+         * @param uid card to remove
+         */
+        removeCard(uid: string): void {
+          patchState(store, { cards: store.cards().filter(card => card.uid !== uid) });
+        },
+
+        /**
+         * Swaps a card with its neighbour; a no-op at the matching end.
+         * @param uid card to move
+         * @param direction `up` towards the first card, `down` towards the last
+         */
+        moveCard(uid: string, direction: TestCardMove): void {
+          const cards = store.cards();
+          const index = cards.findIndex(card => card.uid === uid);
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (index < 0 || target < 0 || target >= cards.length) {
+            return;
+          }
+          const moved = [...cards];
+          [moved[index], moved[target]] = [moved[target], moved[index]];
+          patchState(store, { cards: moved });
+        },
+
+        /**
+         * Collapses or expands a card.
+         * @param uid card to toggle
+         */
+        toggleCollapsed(uid: string): void {
+          updateOne(uid, card => ({ ...card, collapsed: !card.collapsed }));
+        },
+
+        /**
+         * Sets what the student sees of a card's suite; `compileGradingYaml` writes it only when
+         * it is not `tests`.
+         * @param uid card to update
+         * @param visibility chosen visibility
+         */
+        setVisibility(uid: string, visibility: TestCardVisibility): void {
+          updateOne(uid, card => ({ ...card, visibility }));
+        },
+
+        /**
+         * Overwrites the points of every card at once, in card order (even split).
+         * @param points points of each card; a card without a value keeps its points
+         */
+        setPoints(points: readonly number[]): void {
+          patchState(store, {
+            cards: store.cards().map((card, index) => ({
+              ...card,
+              points: points[index] ?? card.points,
+            })),
+          });
+        },
+
+        /**
+         * Updates the fields of a card. While the id was not edited by hand it follows the name
+         * (as a unique slug); patching a different `id` marks it as edited, so it stops following.
+         * @param uid card to update
+         * @param patch fields to change
+         */
+        updateCard(uid: string, patch: TestCardPatch): void {
+          updateOne(uid, card => {
+            const next: TestCard = { ...card, ...patch };
+            if (patch.id !== undefined && patch.id !== card.id) {
+              return { ...next, idEdited: true };
+            }
+            if (patch.name !== undefined && !card.idEdited) {
+              return { ...next, id: uniqueSlug(slugify(patch.name), idsExcept(uid)) };
+            }
+            return next;
+          });
+        },
+      };
+    }),
+  );
+}

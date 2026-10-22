@@ -1,16 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { formatDate } from '@angular/common';
 
 import en from '../../../../../../../assets/i18n/en.json';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import {
-  AUDIT_TIMESTAMP_FORMAT,
-  MISSING_VALUE,
-  resourceOf,
-} from '../../data-access/audit-entry.view';
-import { AdminAuditTableComponent, traceOf } from './admin-audit-table.component';
+import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
+import { AdminAuditTableComponent } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
   eventId: 'evt-1',
@@ -32,6 +28,14 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
   );
 }
 
+/** Text of every `.cell-title` of the table (the user and the resource), whitespace collapsed. */
+function titles(fixture: ComponentFixture<AdminAuditTableComponent>): (string | undefined)[] {
+  const element = fixture.nativeElement as HTMLElement;
+  return Array.from(element.querySelectorAll('.cell-title'), title =>
+    title.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+}
+
 /** Text of every `.cell-sub` of the table, whitespace collapsed. */
 function subLines(fixture: ComponentFixture<AdminAuditTableComponent>): (string | undefined)[] {
   const element = fixture.nativeElement as HTMLElement;
@@ -47,7 +51,7 @@ describe('AdminAuditTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditTableComponent);
     component = fixture.componentInstance;
@@ -60,21 +64,71 @@ describe('AdminAuditTableComponent', () => {
     // WHEN
     fixture.detectChanges();
 
-    // THEN: the rows hold what the ADMIN reads, so sorting a column follows the visible text
+    // THEN: the rows hold what the ADMIN reads
     expect(component.rows()).toEqual([
       {
-        occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
+        eventId: 'evt-1',
+        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAt: '26/09/2026 12:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Cambio de parámetro',
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
+        resourceKey: '',
         source: 'Backoffice',
-        correlationId: 'corr-1',
-        trace: 'corr-1…',
+        change: '',
+        hasChange: false,
       },
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
+  });
+
+  describe('people are never shown as an id', () => {
+    const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    const uuidEntry: AuditEntry = { ...entry, actorId: ACTOR_UUID };
+
+    function text(): string {
+      return ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+    }
+
+    it('actor_uuidWithName_showsTheName', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.componentRef.setInput('names', new Map([[ACTOR_UUID, 'Ana Pérez']]));
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('Ana Pérez');
+      expect(text()).toContain('Ana Pérez');
+      expect(text()).not.toContain(ACTOR_UUID);
+    });
+
+    it('actor_uuidWithoutName_saysUnnamedInsteadOfTheUuid', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('Usuario sin nombre');
+      expect(text()).not.toContain(ACTOR_UUID);
+    });
+
+    it('actor_uuidWhileNamesAreBeingRead_waitsInsteadOfSayingUnnamed', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.componentRef.setInput('resolving', true);
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('…');
+    });
+
+    it('resource_uuid_isNamedLikeAnActor', () => {
+      const resourceUuid = '22222222-2222-4222-8222-222222222222';
+      fixture.componentRef.setInput('entries', [
+        { ...entry, payload: { targetKey: resourceUuid } },
+      ]);
+      fixture.componentRef.setInput('names', new Map([[resourceUuid, 'Beto Gómez']]));
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['resource']).toBe('Beto Gómez');
+      expect(text()).not.toContain(resourceUuid);
+    });
   });
 
   it('rows_missingOptionalFields_showsPlaceholders', () => {
@@ -95,7 +149,6 @@ describe('AdminAuditTableComponent', () => {
     expect(row['role']).toBe(MISSING_VALUE);
     expect(row['resource']).toBe(MISSING_VALUE);
     expect(row['source']).toBe(MISSING_VALUE);
-    expect(row['trace']).toBe(MISSING_VALUE);
   });
 
   it('rows_blankRoleAndSource_showsPlaceholders', () => {
@@ -133,7 +186,8 @@ describe('AdminAuditTableComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Cambio de parámetro');
     expect(text).not.toContain('PARAMETER_CHANGED');
-    expect(subLines(fixture)).toEqual(['usr-admin-1 · Administrador', 'Backoffice']);
+    expect(titles(fixture)).toEqual(['usr-admin-1', 'PAR-13']);
+    expect(subLines(fixture)).toEqual(['Administrador', 'Backoffice']);
   });
 
   it('template_serviceRoleAndSystemActor_showsServiceAndSystem', () => {
@@ -144,7 +198,8 @@ describe('AdminAuditTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(subLines(fixture)[0]).toBe('Sistema · Servicio');
+    expect(titles(fixture)[0]).toBe('Sistema');
+    expect(subLines(fixture)[0]).toBe('Servicio');
   });
 
   it('template_unknownCodes_showsThemAsTheyCame', () => {
@@ -163,12 +218,7 @@ describe('AdminAuditTableComponent', () => {
       badge.textContent?.trim(),
     );
     expect(badges).toEqual(['PARAMETER_REVERTED', 'PARAMETER_ARCHIVED']);
-    expect(subLines(fixture)).toEqual([
-      'usr-admin-1 · AUDITOR',
-      'chat-service',
-      'usr-admin-1 · Administrador',
-      'quiz-service',
-    ]);
+    expect(subLines(fixture)).toEqual(['AUDITOR', 'chat-service', 'Administrador', 'quiz-service']);
   });
 
   it('columns_spanish_namesEveryHeader', () => {
@@ -178,23 +228,30 @@ describe('AdminAuditTableComponent', () => {
     // THEN
     expect(component.columns().map(column => column.header)).toEqual([
       'Cuándo',
+      'Usuario',
       'Evento',
       'Recurso y detalle',
-      'Traza',
     ]);
   });
 
-  it('template_copyButton_isNamedWithTheTraceItCopies', () => {
+  it('columns_onePageOfTheServer_noColumnIsSortable', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // THEN: sorting in memory would only reorder the visible page
+    expect(component.columns().some(column => column.sortable)).toBe(false);
+  });
+
+  it('template_anyEntry_leavesTheTraceOutOfTheGrid', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN
-    const button = (fixture.nativeElement as HTMLElement).querySelector('.copy-btn');
-    expect(button?.getAttribute('aria-label')).toBe('Copiar traza corr-1');
-    expect(button?.getAttribute('title')).toBe('Copiar traza');
+    // THEN: the trace is read in the row's detail, not in the grid
+    expect(component.columns().map(column => column.key)).not.toContain('trace');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('corr-1');
   });
 
   it('template_noEntries_showsEmptyState', () => {
@@ -213,12 +270,214 @@ describe('AdminAuditTableComponent', () => {
   });
 });
 
+describe('AdminAuditTableComponent before/after (S3-15)', () => {
+  let fixture: ComponentFixture<AdminAuditTableComponent>;
+  const change: AuditEntry = {
+    ...entry,
+    entityKey: 'PAR-13',
+    summaryLabel: 'Intentos por desafío',
+    oldValue: 3,
+    newValue: 5,
+  };
+
+  const render = (entries: AuditEntry[]): HTMLElement => {
+    fixture.componentRef.setInput('entries', entries);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AdminAuditTableComponent);
+  });
+
+  it('plainChange_showsTheCurrentNameAndBeforeArrowAfter', () => {
+    // GIVEN a parameter that went from 3 to 5
+
+    // WHEN
+    const element = render([change]);
+
+    // THEN
+    const [row] = fixture.componentInstance.rows();
+    expect(row['resource']).toBe('Intentos por desafío');
+    expect(row['change']).toBe('3 → 5');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('3 → 5');
+  });
+
+  it('creation_showsOnlyTheNewValue', () => {
+    // GIVEN
+    const created: AuditEntry = { ...change, oldValue: null, newValue: 'dd/MM/yyyy' };
+
+    // WHEN
+    render([created]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo: dd/MM/yyyy');
+  });
+
+  it('definitionCreated_saysNewRecordInsteadOfChangedFields', () => {
+    // GIVEN the new_value of PARAMETER_DEFINITION_CREATED (BE #225): nine fields, no before
+    const created: AuditEntry = {
+      ...change,
+      eventType: 'PARAMETER_DEFINITION_CREATED',
+      oldValue: null,
+      newValue: {
+        param_key: 'PAR-25',
+        name: 'Intentos por desafío',
+        description: null,
+        owner_microservice: 'challenges',
+        parameter_type: 'GLOBAL',
+        value_type: 'INTEGER',
+        validation_rules: { min: 1, max: 10 },
+        default_value: 3,
+        status: 'ACTIVE',
+      },
+    };
+
+    // WHEN
+    const element = render([created]);
+
+    // THEN: nothing existed to change, so the row does not count changed fields
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos del nuevo registro: 9');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe(
+      'Campos del nuevo registro: 9',
+    );
+  });
+
+  it('removal_namesTheRemovalInsteadOfAnEmptyArrow', () => {
+    // GIVEN a value that was there and is gone
+    const removed: AuditEntry = { ...change, oldValue: 3, newValue: null };
+
+    // WHEN
+    const element = render([removed]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Quitado: 3');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Quitado: 3');
+  });
+
+  it('objectChange_countsTheFieldsThatChanged', () => {
+    // GIVEN
+    const objectChange: AuditEntry = {
+      ...change,
+      oldValue: { initialLives: 3, maxLives: 3 },
+      newValue: { initialLives: 3, maxLives: 5 },
+    };
+
+    // WHEN
+    render([objectChange]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos que cambiaron: 1');
+  });
+
+  it('removedObject_countsItsRemovedFieldsInsteadOfOneChange', () => {
+    // GIVEN an object value that was there and is gone
+    const removed: AuditEntry = {
+      ...change,
+      oldValue: { initialLives: 3, maxLives: 5 },
+      newValue: null,
+    };
+
+    // WHEN
+    const element = render([removed]);
+
+    // THEN
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Campos quitados: 2');
+  });
+
+  it('entryTitledByItsName_showsItsKeyBesideTheName', () => {
+    // GIVEN an entry with a name (summaryLabel) and a key (entityKey)
+    const named: AuditEntry = { ...change };
+
+    // WHEN
+    const element = render([named]);
+
+    // THEN: the key the "Recurso" filter and the CSV use is on screen too
+    expect(fixture.componentInstance.rows()[0]['resourceKey']).toBe('PAR-13');
+    const titles = [...element.querySelectorAll('.cell-title')].map(title =>
+      title.textContent?.trim(),
+    );
+    expect(titles).toContain('Intentos por desafío');
+    expect(subLines(fixture)).toContain('PAR-13');
+  });
+
+  it('entryWithoutAMoment_showsTheMissingValueInsteadOfAnEmptyCell', () => {
+    // GIVEN an entry the backend sent without occurred_at
+    const undated: AuditEntry = { ...entry, occurredAt: '' };
+
+    // WHEN
+    render([undated]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['occurredAt']).toBe(MISSING_VALUE);
+  });
+
+  it('nullFieldPresenceChange_countsOneChangedFieldInEitherDirection', () => {
+    // GIVEN a key whose stored null value is added or removed
+    const removed: AuditEntry = { ...change, oldValue: { a: null }, newValue: {} };
+    const added: AuditEntry = { ...change, eventId: 'evt-2', oldValue: {}, newValue: { a: null } };
+
+    // WHEN
+    const element = render([removed, added]);
+
+    // THEN
+    expect(fixture.componentInstance.rows().map(row => row['change'])).toEqual([
+      'Campos que cambiaron: 1',
+      'Campos que cambiaron: 1',
+    ]);
+    expect([...element.querySelectorAll('.change')].map(cell => cell.textContent?.trim())).toEqual([
+      'Campos que cambiaron: 1',
+      'Campos que cambiaron: 1',
+    ]);
+  });
+
+  it('viewChangeButton_click_emitsTheEventIdOfTheEntry', () => {
+    // GIVEN
+    const requested: string[] = [];
+    fixture.componentInstance.changeRequested.subscribe(id => requested.push(id));
+    const element = render([change]);
+
+    // WHEN
+    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    button?.click();
+
+    // THEN
+    expect(button?.textContent?.trim()).toBe('Ver cambio');
+    expect(button?.getAttribute('aria-label')).toBe('Ver cambio de Intentos por desafío');
+    expect(requested).toEqual(['evt-1']);
+  });
+
+  it('entryWithoutValues_offersItsDetailAndShowsTheSource', () => {
+    // GIVEN an entry of an older backend, without before/after: its trace is still in the detail
+    const requested: string[] = [];
+    fixture.componentInstance.changeRequested.subscribe(id => requested.push(id));
+
+    // WHEN
+    const element = render([entry]);
+    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    button?.click();
+
+    // THEN
+    expect(button?.textContent?.trim()).toBe('Ver detalle');
+    expect(button?.getAttribute('aria-label')).toBe('Ver detalle de PAR-13');
+    expect(requested).toEqual(['evt-1']);
+    expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
+  });
+});
+
 describe('AdminAuditTableComponent in English', () => {
   it('rowsAndColumns_englishActive_followTheLanguage', async () => {
     // GIVEN
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
-      providers: [{ provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) }],
+      providers: [
+        { provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) },
+        provideSystemSettingsTesting(),
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(AdminAuditTableComponent);
     fixture.componentRef.setInput('entries', [{ ...entry, role: 'MS', actorId: 'SYSTEM' }]);
@@ -230,9 +489,9 @@ describe('AdminAuditTableComponent in English', () => {
     const component = fixture.componentInstance;
     expect(component.columns().map(column => column.header)).toEqual([
       'When',
+      'User',
       'Event',
       'Resource and detail',
-      'Trace',
     ]);
     const [row] = component.rows();
     expect(row['action']).toBe('Parameter change');
@@ -243,6 +502,19 @@ describe('AdminAuditTableComponent in English', () => {
 });
 
 describe('resourceOf', () => {
+  it('resourceOf_entityKey_winsOverThePayload', () => {
+    // GIVEN / WHEN / THEN
+    expect(resourceOf({ ...entry, entityKey: 'PAR-12', payload: { resource: 'other' } })).toBe(
+      'PAR-12',
+    );
+  });
+
+  it('resourceOf_snakeCasePayloadKeys_areReadAsStored', () => {
+    // GIVEN / WHEN / THEN
+    expect(resourceOf({ ...entry, payload: { param_key: 'PAR-03' } })).toBe('PAR-03');
+    expect(resourceOf({ ...entry, payload: { target_key: 'cred-7' } })).toBe('cred-7');
+  });
+
   it('resourceOf_targetKeyOnly_usesTargetKey', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { targetKey: 'cred-42' } })).toBe('cred-42');
@@ -252,8 +524,5 @@ describe('resourceOf', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { resource: '  ', targetKey: 7 } })).toBe(MISSING_VALUE);
     expect(resourceOf({ ...entry, payload: null })).toBe(MISSING_VALUE);
-  });
-  it('traceOf_traceparent_dropsTheVersionPrefix', () => {
-    expect(traceOf({ ...entry, correlationId: '00-abcdef0123456789-01' })).toBe('abcdef01…');
   });
 });

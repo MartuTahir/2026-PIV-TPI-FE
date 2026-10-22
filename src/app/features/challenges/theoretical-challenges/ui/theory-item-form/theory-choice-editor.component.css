@@ -23,16 +23,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.field-error-banner {
-  background: rgb(239 68 68 / 15%);
-  border-left: 4px solid var(--accent-danger);
-  color: var(--accent-danger);
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
 .scoring-row {
   display: flex;
   flex-wrap: wrap;
@@ -110,11 +100,12 @@
   color: #000;
 }
 
+/* Label, weight and the automatic/fixed toggle; wrong options leave the toggle column empty. */
 .weight-input-wrapper {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 5rem 4.75rem;
   align-items: center;
   gap: 0.5rem;
-  width: 140px;
 }
 
 .weight-label {

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
-  GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
@@ -14,16 +14,18 @@ import {
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
+import { TPipe } from '../../../../../../core/i18n';
+
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
-import {
-  DIMENSION_LABELS,
-  METRIC_LABELS,
-  rowsLabel,
-} from '../../data-access/report-builder.models';
+import { DIMENSION_LABELS, METRIC_LABELS } from '../../data-access/report-builder.models';
 import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
+
+/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
+const UNNAMED_COURSE = 'Curso sin nombre';
 
 /**
  * Presentational result of a report run (15-T8): one page of rows, the data
@@ -32,7 +34,14 @@ export const MISSING_VALUE = '—';
  */
 @Component({
   selector: 'app-report-results',
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericTable],
+  imports: [
+    AnnouncePaginationDirective,
+    GenericCallout,
+    GenericEmptyState,
+    GenericPagination,
+    GenericTable,
+    TPipe,
+  ],
   templateUrl: './report-results.component.html',
   styleUrl: './report-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,8 +50,11 @@ export class ReportResultsComponent {
   /** One page of the run, as the backend returned it. */
   readonly response = input.required<ReportRunResponse>();
 
-  /** True while another page is loading. */
+  /** True while another page is loading; marks the results busy for assistive technology. */
   readonly loading = input(false);
+
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Emitted with the zero-based page the user asks for. */
   readonly pageRequested = output<number>();
@@ -62,10 +74,11 @@ export class ReportResultsComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const { groupBy, metrics, rows } = this.response();
+    const courseNames = this.courseNames();
     return rows.map(row => {
       const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension]);
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], courseNames);
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -91,35 +104,43 @@ export class ReportResultsComponent {
     Math.max(1, Math.ceil(this.response().totalElements / this.response().size)),
   );
 
-  readonly totalRowsLabel = computed(() => rowsLabel(this.response().totalElements));
-
-  readonly hasPrevious = computed(() => this.response().page > 0);
-
-  readonly hasNext = computed(() => this.response().page + 1 < this.totalPages());
-
-  previous(): void {
-    if (this.hasPrevious() && !this.loading()) {
-      this.pageRequested.emit(this.response().page - 1);
+  /**
+   * Asks the backend for another page; ignored for the page on screen and for a page out of
+   * range. A click while a page is loading is still honored: the kit pager has already moved
+   * to that page, and the run resource keeps only the latest request, so the rows end up
+   * matching the page the pager shows.
+   */
+  requestPage(page: number): void {
+    const current = this.response().page;
+    if (page === current || page < 0 || page >= this.totalPages()) {
+      return;
     }
-  }
-
-  next(): void {
-    if (this.hasNext() && !this.loading()) {
-      this.pageRequested.emit(this.response().page + 1);
-    }
+    this.pageRequested.emit(page);
   }
 }
 
 /**
  * Text of a dimension cell: a risk level shows the same words as the teacher
- * panel ("Riesgo alto"), any other dimension its raw value (week, challenge, course).
+ * panel ("Riesgo alto"), a course shows its resolved name (or short id until
+ * resolved), and any other dimension its raw value (week, challenge).
  */
-function dimensionCell(dimension: ReportDimension, value: string | undefined): string {
-  if (value === undefined) {
+function dimensionCell(
+  dimension: ReportDimension,
+  value: string | null | undefined,
+  courseNames: ReadonlyMap<string, string>,
+): string {
+  if (value == null || value.trim() === '') {
     return MISSING_VALUE;
   }
-  if (dimension === 'RISK_LEVEL' && value in RISK_LEVEL_LABELS) {
-    return RISK_LEVEL_LABELS[value as RiskLevel];
+  const trimmed = value.trim();
+  if (dimension === 'RISK_LEVEL' && trimmed in RISK_LEVEL_LABELS) {
+    return RISK_LEVEL_LABELS[trimmed as RiskLevel];
   }
-  return value;
+  if (dimension === 'COURSE') {
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'Todos los cursos';
+    }
+    return courseNames.get(trimmed) ?? UNNAMED_COURSE;
+  }
+  return trimmed;
 }

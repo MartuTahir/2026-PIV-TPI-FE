@@ -1,0 +1,179 @@
+import { I18nPort } from '../../../../core/i18n/i18n.port';
+import es from '../../../../../assets/i18n/es.json';
+
+import { TimelineItem } from './evidence-panel.models';
+
+/** Shared with the telemetry API; wire and signed codes never change. */
+export const EVIDENCE_CATALOG_VERSION = '1';
+export const EVIDENCE_GROUPS = ['connection', 'workspace', 'execution', 'ai', 'quality'] as const;
+export type EvidenceGroup = (typeof EVIDENCE_GROUPS)[number];
+
+/** Shared classification for chart colors, grouped legends and query filters. */
+export function evidenceEventGroup(type: string): EvidenceGroup {
+  return Object.hasOwn(EVIDENCE_EVENT_CATALOG, type)
+    ? EVIDENCE_EVENT_CATALOG[type].group
+    : 'quality';
+}
+
+/** Current producers plus supported historical evidence types. */
+export const EVIDENCE_EVENT_CATALOG: Readonly<
+  Record<string, { key: string; group: EvidenceGroup }>
+> = {
+  CLIENT_LOGOUT: { key: 'clientLogout', group: 'connection' },
+  APP_FOCUS_LOST: { key: 'appFocusLost', group: 'workspace' },
+  APP_FOCUS_GAINED: { key: 'appFocusGained', group: 'workspace' },
+  HEARTBEAT: { key: 'heartbeat', group: 'connection' },
+  ENV_REPORTED: { key: 'envReported', group: 'workspace' },
+  FILE_CHANGED: { key: 'fileChanged', group: 'workspace' },
+  FILE_SNAPSHOT: { key: 'fileSnapshot', group: 'workspace' },
+  PTY_COMMAND: { key: 'ptyCommand', group: 'workspace' },
+  PTY_OUTPUT: { key: 'ptyOutput', group: 'workspace' },
+  RUN_STARTED: { key: 'runStarted', group: 'execution' },
+  RUN_FINISHED: { key: 'runFinished', group: 'execution' },
+  EGRESS_BLOCKED: { key: 'egressBlocked', group: 'quality' },
+  REDACTION_APPLIED: { key: 'redactionApplied', group: 'quality' },
+  BUFFER_RESUMED: { key: 'bufferResumed', group: 'quality' },
+  CAPTURE_INTERRUPTED: { key: 'captureInterrupted', group: 'quality' },
+  CAPTURE_RESUMED: { key: 'captureResumed', group: 'quality' },
+  EDITOR_COPY: { key: 'editorCopy', group: 'workspace' },
+  EDITOR_PASTE: { key: 'editorPaste', group: 'workspace' },
+  SESSION_STARTED: { key: 'sessionStarted', group: 'connection' },
+  SESSION_SUPERSEDED: { key: 'sessionSuperseded', group: 'connection' },
+  SESSION_REVOKED: { key: 'sessionRevoked', group: 'connection' },
+  SESSION_ENDED: { key: 'sessionEnded', group: 'connection' },
+  SESSION_STATE_CHANGED: { key: 'sessionStateChanged', group: 'connection' },
+  SESSION_CONSENT_RECORDED: { key: 'sessionConsentRecorded', group: 'quality' },
+  GIT_PUSH_ACCEPTED: { key: 'gitPushAccepted', group: 'execution' },
+  GIT_PUSH_REJECTED: { key: 'gitPushRejected', group: 'quality' },
+  AI_REQUEST: { key: 'aiRequest', group: 'ai' },
+  AI_RESPONSE: { key: 'aiResponse', group: 'ai' },
+  AI_REJECTED: { key: 'aiRejected', group: 'quality' },
+  ATTEMPT_FROZEN: { key: 'attemptFrozen', group: 'execution' },
+  BATCH_REJECTED: { key: 'batchRejected', group: 'quality' },
+  PAYLOAD_ERASED: { key: 'payloadErased', group: 'quality' },
+  ANCHOR_PUBLISHED: { key: 'anchorPublished', group: 'quality' },
+  CHAIN_VERDICT: { key: 'chainVerdict', group: 'quality' },
+  GAP_VERDICT: { key: 'gapVerdict', group: 'quality' },
+  RUN_OBSERVED: { key: 'runObserved', group: 'execution' },
+  PUSH_ACCEPTED: { key: 'pushAccepted', group: 'execution' },
+  TUTOR_INTERACTION: { key: 'tutorInteraction', group: 'ai' },
+  INGESTION_REJECTED: { key: 'ingestionRejected', group: 'quality' },
+};
+
+/** Never render a missing translation key or an unknown wire code as a label. */
+export function evidenceText(i18n: I18nPort, key: string): string {
+  i18n.lang();
+  return i18n.has(key)
+    ? i18n.t(key)
+    : i18n.t('evidencePanel.catalog.unknown.name') === 'evidencePanel.catalog.unknown.name'
+      ? es.evidencePanel.catalog.unknown.name
+      : i18n.t('evidencePanel.catalog.unknown.name');
+}
+
+export function evidenceEventText(
+  i18n: I18nPort,
+  type: string,
+  part: 'name' | 'help' = 'name',
+): string {
+  const entry = Object.hasOwn(EVIDENCE_EVENT_CATALOG, type)
+    ? EVIDENCE_EVENT_CATALOG[type]
+    : undefined;
+  const key = `evidencePanel.catalog.events.${entry?.key}.${part}`;
+  if (entry && i18n.has(key)) return evidenceText(i18n, key);
+  const fallback = `evidencePanel.catalog.unknown.${part}`;
+  return i18n.has(fallback) ? i18n.t(fallback) : es.evidencePanel.catalog.unknown[part];
+}
+
+/** Structured envelope only: no parsing or replacement of backend English prose. */
+export function evidenceEventSummary(i18n: I18nPort, item: TimelineItem): string {
+  return evidenceValueText(i18n, 'source', item.source);
+}
+
+/**
+ * The detail code of a preview, localized: a file operation or a run kind. An unknown
+ * code renders verbatim, like every other unknown code of the catalog.
+ */
+const PREVIEW_DETAIL_KEYS: Readonly<Record<string, string>> = {
+  CREATE: 'values.op.create',
+  MODIFY: 'values.op.modify',
+  DELETE: 'values.op.delete',
+  RENAME: 'values.op.rename',
+  BUILD: 'values.runKind.build',
+  RUN: 'values.runKind.run',
+  TEST: 'values.runKind.test',
+};
+
+export function evidencePreviewDetailText(i18n: I18nPort, code: string): string {
+  i18n.lang();
+  const suffix = Object.hasOwn(PREVIEW_DETAIL_KEYS, code) ? PREVIEW_DETAIL_KEYS[code] : undefined;
+  const key = suffix === undefined ? '' : `evidencePanel.detail.${suffix}`;
+  return key !== '' && i18n.has(key) ? i18n.t(key) : code;
+}
+
+const VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  source: {
+    APP: 'app',
+    AGENT: 'agent',
+    IDE: 'ide',
+    RUNNER: 'runner',
+    SERVER: 'server',
+    GIT_PROXY: 'gitProxy',
+    TUTOR: 'tutor',
+    AI_PROXY: 'aiProxy',
+    RUN_OBSERVER: 'runObserver',
+    EVENTS: 'events',
+    BATCHES: 'batches',
+    GAPS: 'gaps',
+    GAP_RECONCILIATIONS: 'gapReconciliations',
+    SESSIONS: 'sessions',
+    EVIDENCE_STORE: 'evidenceStore',
+  },
+  chain: { OK: 'ok', BREAK: 'break', UNKNOWN: 'unknown' },
+  anchor: { VERIFIED: 'verified', MISMATCH: 'mismatch', UNANCHORED: 'unanchored' },
+  session: {
+    ACTIVE: 'active',
+    ENDED: 'ended',
+    EXPIRED: 'expired',
+    REVOKED: 'revoked',
+    SUPERSEDED: 'superseded',
+  },
+  capture: { ACTIVE: 'active', INTERRUPTED: 'interrupted' },
+  component: {
+    AGENT: 'agent',
+    IDE: 'editor',
+    FS: 'files',
+    FILE_WATCHER: 'files',
+    FILESYSTEM: 'files',
+    PTY: 'terminal',
+    EDITOR: 'editor',
+    CLIPBOARD: 'clipboard',
+    RUNNER: 'runner',
+    TERMINAL: 'terminal',
+    BUFFER: 'buffer',
+  },
+  reason: {
+    BACKPRESSURE: 'backpressure',
+    DISK_FULL: 'diskFull',
+    IO_ERROR: 'ioError',
+    PERMISSION_DENIED: 'permissionDenied',
+    PROCESS_EXITED: 'processExited',
+    BUFFER_OVERFLOW: 'bufferOverflow',
+    NETWORK_UNAVAILABLE: 'networkUnavailable',
+  },
+  severity: {
+    INFO: 'info',
+    REVIEW: 'review',
+    LOW: 'low',
+    MEDIUM: 'medium',
+    HIGH: 'high',
+    WARNING: 'warning',
+    CRITICAL: 'critical',
+  },
+  gap: { RECONCILED: 'reconciled', UNEXPLAINED: 'unexplained' },
+};
+
+export function evidenceValueText(i18n: I18nPort, family: string, code: string): string {
+  const values = Object.hasOwn(VALUE_KEYS, family) ? VALUE_KEYS[family] : undefined;
+  const suffix = values && Object.hasOwn(values, code) ? values[code] : undefined;
+  return evidenceText(i18n, `evidencePanel.catalog.values.${family}.${suffix ?? 'unknown'}`);
+}

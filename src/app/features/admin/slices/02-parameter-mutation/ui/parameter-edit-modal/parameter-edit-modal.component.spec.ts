@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ParameterToEdit,
   UpdateParameterPayload,
@@ -28,6 +29,7 @@ describe('ParameterEditModalComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ParameterEditModalComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterEditModalComponent);
     fixture.componentRef.setInput('parameter', sampleParameter);
@@ -172,13 +174,23 @@ describe('ParameterEditModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
-  it('shows the minimum-length error when the reason is too short', () => {
+  it('allows submitting with an empty reason and emits empty string', () => {
+    typeInto(scalarField(), '4');
+
+    submitForm();
+
+    expect(renderedErrors()).toEqual([]);
+    expect(confirmed).toEqual([{ value: 4, reason: '' }]);
+  });
+
+  it('allows submitting with a short reason without minLength error', () => {
+    typeInto(scalarField(), '4');
     typeInto(reasonField(), 'short');
 
     submitForm();
 
-    expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
-    expect(confirmed).toEqual([]);
+    expect(renderedErrors()).toEqual([]);
+    expect(confirmed).toEqual([{ value: 4, reason: 'short' }]);
   });
 
   it('shows the range error when the value breaks the rule of its key (PAR-18)', () => {
@@ -194,7 +206,7 @@ describe('ParameterEditModalComponent', () => {
 
   it('emits the chosen option of PAR-15 as plain text', () => {
     openParameter({ key: 'PAR-15', value: 'mensual', version: 1 });
-    const select = host.querySelector<HTMLSelectElement>('#par15-select');
+    const select = host.querySelector<HTMLSelectElement>('generic-select select');
     if (!select) throw new Error('PAR-15 select not rendered');
     select.value = 'anual';
     select.dispatchEvent(new Event('change'));
@@ -215,25 +227,25 @@ describe('ParameterEditModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
-  it('keeps Guardar cambio disabled until the reason has the minimum length', () => {
+  it('keeps Guardar cambio disabled on open until a value or reason is edited', () => {
     expect(buttonWithText('Guardar cambio').disabled).toBe(true);
 
-    typeInto(reasonField(), 'x'.repeat(9));
-    expect(buttonWithText('Guardar cambio').disabled).toBe(true);
-
-    typeInto(reasonField(), 'x'.repeat(10));
+    typeInto(scalarField(), '4');
     expect(buttonWithText('Guardar cambio').disabled).toBe(false);
   });
 
-  it('does not count surrounding spaces toward the minimum reason length', () => {
-    typeInto(reasonField(), `  ${'x'.repeat(9)}  `);
+  it('disables Guardar cambio and shows error when reason exceeds 500 characters', () => {
+    typeInto(scalarField(), '4');
+    expect(buttonWithText('Guardar cambio').disabled).toBe(false);
 
+    typeInto(reasonField(), 'a'.repeat(501));
     expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+    expect(renderedErrors()).toContain('El motivo no puede superar los 500 caracteres.');
   });
 
-  it('marks the reason as required', () => {
-    expect(host.querySelector('.tpi-req')?.textContent?.trim()).toBe('Motivo del cambio');
-    expect(reasonField().required).toBe(true);
+  it('marks the reason as optional without required attribute', () => {
+    expect(host.querySelector('.tpi-req')).toBeNull();
+    expect(reasonField().required).toBe(false);
   });
 
   it('emits cancelled when the admin clicks the Cancelar button', () => {
@@ -243,7 +255,7 @@ describe('ParameterEditModalComponent', () => {
   });
 
   it('starts over when the same modal instance receives another parameter', () => {
-    typeInto(reasonField(), 'short');
+    typeInto(scalarField(), '');
     submitForm();
     expect(renderedErrors()).not.toEqual([]);
 
@@ -311,7 +323,7 @@ describe('ParameterEditModalComponent', () => {
     it('removes an added option before saving', () => {
       openParameter(difficulties);
       addOption();
-      host.querySelector<HTMLButtonElement>('button[aria-label^="Quitar"]')?.click();
+      host.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')?.click();
       fixture.detectChanges();
       typeInto(reasonField(), validReason);
 
@@ -323,14 +335,14 @@ describe('ParameterEditModalComponent', () => {
 
     it('does not let base difficulties be removed in PAR-01 and PAR-02', () => {
       openParameter(difficulties);
-      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
+      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
 
       openParameter({
         key: 'PAR-02',
         value: { low: 10, medium: 20, high: 30 },
         version: 1,
       });
-      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
+      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
     });
 
     it('allows removing an existing custom difficulty in PAR-01', () => {
@@ -341,13 +353,13 @@ describe('ParameterEditModalComponent', () => {
       });
 
       const removeBtn = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Quitar Muy facil"]',
+        'button[aria-label="Eliminar Muy facil"]',
       );
       expect(removeBtn).not.toBeNull();
       removeBtn?.click();
       fixture.detectChanges();
 
-      expect(host.querySelector('button[aria-label="Quitar Muy facil"]')).toBeNull();
+      expect(host.querySelector('button[aria-label="Eliminar Muy facil"]')).toBeNull();
       expect(host.querySelector('#field-muy_facil')).toBeNull();
 
       typeInto(reasonField(), validReason);
@@ -458,12 +470,12 @@ describe('ParameterEditModalComponent', () => {
 
       it('does not ask while the form still has errors', () => {
         addUltraWith('50');
-        typeInto(reasonField(), 'short');
+        typeInto(newOptionName(), '');
 
         submitForm();
 
         expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-        expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
+        expect(renderedErrors()).toContain('Poné un nombre a cada opción nueva.');
       });
 
       it('compares PAR-02 with its own lowest difficulty', () => {
@@ -573,160 +585,6 @@ describe('ParameterEditModalComponent', () => {
         )[0];
         expect(document.activeElement).toBe(ultraXp);
       });
-
-      it('ignores an Escape that something else already used', () => {
-        askAboutUltra();
-        buttonWithText('Revisar el valor').click();
-        fixture.detectChanges();
-
-        const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
-        used.preventDefault();
-        document.dispatchEvent(used);
-        fixture.detectChanges();
-
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-        expect(cancelledCount).toBe(0);
-      });
-    });
-
-    describe('when the page wants to replace the parameter in the panel', () => {
-      const withTest: ParameterToEdit = {
-        key: 'PAR-01',
-        value: { easy: 100, medium: 250, hard: 500, test: 11111 },
-        version: 1,
-      };
-      let ran: number;
-
-      function removeTest(): void {
-        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
-        fixture.detectChanges();
-      }
-
-      function leave(): void {
-        fixture.componentInstance.requestLeave(() => ran++);
-        fixture.detectChanges();
-      }
-
-      beforeEach(() => {
-        ran = 0;
-        openParameter(withTest);
-      });
-
-      it('lets it go at once when nothing was changed', () => {
-        leave();
-
-        expect(ran).toBe(1);
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-      });
-
-      it('asks first when something was changed, and runs only after discarding', () => {
-        removeTest();
-
-        leave();
-        expect(ran).toBe(0);
-        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
-
-        buttonWithText('Salir sin guardar').click();
-        fixture.detectChanges();
-
-        expect(ran).toBe(1);
-        expect(cancelledCount).toBe(0);
-      });
-
-      it('does not run it when the admin keeps editing', () => {
-        removeTest();
-        leave();
-
-        buttonWithText('Seguir editando').click();
-        fixture.detectChanges();
-
-        expect(ran).toBe(0);
-        expect(host.querySelector('#field-test')).toBeNull();
-      });
-
-      it('does nothing while the change is being saved', () => {
-        removeTest();
-        fixture.componentRef.setInput('submitting', true);
-        fixture.detectChanges();
-
-        leave();
-
-        expect(ran).toBe(0);
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-      });
-
-      it('turns the click into the discard question while the low-XP question is open', () => {
-        fixture.componentInstance.dialog.set({
-          kind: 'low-xp',
-          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
-        });
-        fixture.detectChanges();
-        expect(host.textContent).toContain('XP menor que otras dificultades');
-
-        leave();
-
-        expect(ran).toBe(0);
-        expect(host.textContent).toContain('Hay cambios sin guardar');
-        expect(host.textContent).not.toContain('XP menor que otras dificultades');
-
-        buttonWithText('Salir sin guardar').click();
-        fixture.detectChanges();
-
-        expect(ran).toBe(1);
-        expect(cancelledCount).toBe(0);
-      });
-
-      it('goes back to the form, without the low-XP question, when the admin keeps editing', () => {
-        fixture.componentInstance.dialog.set({
-          kind: 'low-xp',
-          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
-        });
-        fixture.detectChanges();
-        leave();
-
-        buttonWithText('Seguir editando').click();
-        fixture.detectChanges();
-
-        expect(ran).toBe(0);
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-        expect(host.querySelector('.form-body')?.hasAttribute('inert')).toBe(false);
-      });
-
-      it('keeps the latest click when the admin clicks again while the question is open', () => {
-        removeTest();
-        let second = 0;
-        leave();
-
-        fixture.componentInstance.requestLeave(() => second++);
-        buttonWithText('Salir sin guardar').click();
-        fixture.detectChanges();
-
-        expect(ran).toBe(0);
-        expect(second).toBe(1);
-      });
-
-      it('sends the focus to the reason when the admin keeps editing', () => {
-        removeTest();
-        leave();
-
-        buttonWithText('Seguir editando').click();
-        fixture.detectChanges();
-        TestBed.flushEffects();
-
-        expect(document.activeElement).toBe(reasonField());
-      });
-
-      it('describes the question with its own message for a screen reader', () => {
-        removeTest();
-        leave();
-
-        const question = host.querySelector('[role="alertdialog"]');
-        const describedBy = question?.getAttribute('aria-describedby') ?? '';
-
-        expect(document.getElementById(describedBy)?.textContent).toContain(
-          'se perderán los cambios',
-        );
-      });
     });
 
     describe('closing the panel with changes that were not saved', () => {
@@ -739,14 +597,12 @@ describe('ParameterEditModalComponent', () => {
       const discard = 'Salir sin guardar';
 
       function removeTest(): void {
-        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
+        host.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Test"]')?.click();
         fixture.detectChanges();
       }
 
       function closeWithX(): void {
-        host
-          .querySelector<HTMLButtonElement>('button[aria-label="Cerrar panel de edición"]')
-          ?.click();
+        host.querySelector<HTMLButtonElement>('button[aria-label="Cerrar edición"]')?.click();
         fixture.detectChanges();
       }
 
@@ -759,23 +615,48 @@ describe('ParameterEditModalComponent', () => {
         return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
-      it('reminds the admin of the reason while a removal is pending, before closing', () => {
+      it('sends the focus to the reason when the admin keeps editing', () => {
         openParameter(withTest);
-        expect(host.textContent).not.toContain('Cambio sin guardar');
-
         removeTest();
+        closeWithX();
 
-        expect(host.textContent).toContain('Cambio sin guardar');
-        expect(host.textContent).toContain('Indicá el motivo');
+        buttonWithText(keepEditing).click();
+        fixture.detectChanges();
+        TestBed.flushEffects();
+
+        expect(document.activeElement).toBe(reasonField());
       });
 
-      it('stops reminding once the reason is long enough', () => {
+      it('describes the question with its own message for a screen reader', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+
+        const question = host.querySelector('[role="alertdialog"]');
+        const describedBy = question?.getAttribute('aria-describedby') ?? '';
+
+        expect(document.getElementById(describedBy)?.textContent).toContain(
+          'se perderán los cambios',
+        );
+      });
+
+      it('enables saving immediately after removing an option without needing a reason', () => {
+        openParameter(withTest);
+        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+
+        removeTest();
+
+        expect(buttonWithText('Guardar cambio').disabled).toBe(false);
+      });
+
+      it('submits successfully after removing an option with no reason', () => {
         openParameter(withTest);
         removeTest();
 
-        typeInto(reasonField(), validReason);
+        submitForm();
 
-        expect(host.textContent).not.toContain('Cambio sin guardar');
+        expect(confirmed.length).toBe(1);
+        expect(confirmed[0].reason).toBe('');
       });
 
       it('asks before closing with Cancelar after removing an option', () => {
@@ -787,7 +668,7 @@ describe('ParameterEditModalComponent', () => {
 
         expect(cancelledCount).toBe(0);
         expect(dialogText()).toContain('Guardar cambio');
-        expect(dialogText()).toContain('motivo');
+        expect(dialogText()).not.toContain('indicá el motivo');
       });
 
       it('asks before closing with the X button and with Escape', () => {
@@ -801,6 +682,20 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
         expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+        // The drawer closes itself on Esc and on its X; it must stay open while it asks.
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+      });
+
+      it('asks before closing with a click outside the drawer', () => {
+        openParameter(withTest);
+        removeTest();
+
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -875,6 +770,59 @@ describe('ParameterEditModalComponent', () => {
         expect(cancelledCount).toBe(2);
       });
 
+      it('hides the X and ignores the backdrop while the change is being saved', () => {
+        openParameter(withTest);
+        removeTest();
+        fixture.componentRef.setInput('submitting', true);
+        fixture.detectChanges();
+
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('button[aria-label="Cerrar edición"]')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('keeps the X while the discard question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('button[aria-label="Cerrar edición"]')).not.toBeNull();
+      });
+
+      it('treats the X and the backdrop as "Seguir editando" while the question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+        closeWithX();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('#field-test')).toBeNull();
+
+        closeWithX();
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('leaves only through "Salir sin guardar" once the question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+
+        buttonWithText(discard).click();
+        fixture.detectChanges();
+
+        expect(cancelledCount).toBe(1);
+      });
+
       it('does not close or ask while the change is being saved', () => {
         openParameter(withTest);
         removeTest();
@@ -896,7 +844,7 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label^="Quitar"]',
+        'button[aria-label^="Eliminar"]',
       );
       expect(deleteButtons.length).toBe(10);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
@@ -944,7 +892,7 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label^="Quitar"]',
+        'button[aria-label^="Eliminar"]',
       );
       expect(deleteButtons.length).toBe(11);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(false));
@@ -959,7 +907,7 @@ describe('ParameterEditModalComponent', () => {
 
       // Remove Nivel 3 (key level_3, xp 3000)
       const removeLevel3 = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Quitar Nivel 3"]',
+        'button[aria-label="Eliminar Nivel 3"]',
       );
       expect(removeLevel3).not.toBeNull();
       removeLevel3?.click();

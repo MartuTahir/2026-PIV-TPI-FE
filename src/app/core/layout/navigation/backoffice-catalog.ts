@@ -61,6 +61,18 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/parameters',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'settings',
+        labelKey: `${NAV}.settings`,
+        route: '/admin/settings',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'legal-terms',
+        labelKey: `${NAV}.legalTerms`,
+        route: '/admin/legal/terms',
+        capability: 'manageTerms',
+      },
     ],
   },
   {
@@ -140,6 +152,15 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'editGlobalConfig',
       },
       {
+        // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the
+        // group lit on the calibration screen of a course.
+        id: 'ia-governance',
+        labelKey: `${NAV}.iaGovernance`,
+        route: '/admin/ia-governance/alerts',
+        match: '/admin/ia-governance',
+        capability: 'viewIaGovernanceAlerts',
+      },
+      {
         id: 'ingestion',
         labelKey: `${NAV}.ingestion`,
         route: '/admin/ingestion',
@@ -196,6 +217,8 @@ export const SUB_SCREENS: readonly {
   sectionId: string;
   labelKey: string;
   paramLabelPrefix?: string;
+  /** The value is a course id: the screen receives the name of that course, never the id. */
+  paramIsCourse?: boolean;
 }[] = [
   {
     segments: ['admin', 'parameters', ':key', 'history'],
@@ -213,6 +236,21 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.editor.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'governance'],
+    sectionId: 'calibration',
+    labelKey: 'admin.backoffice.screens.goldenSetGovernance',
+  },
+  {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
     sectionId: 'ai-domains',
     labelKey: 'admin.backoffice.screens.aiDomain',
@@ -222,6 +260,7 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'reports', 'teacher', ':courseId'],
     sectionId: 'teacher-panel',
     labelKey: 'admin.backoffice.screens.course',
+    paramIsCourse: true,
   },
   {
     segments: ['admin', 'users', 'new'],

@@ -20,7 +20,7 @@ export type GapKind = 'SEQ_GAP' | 'HEARTBEAT_GAP';
 /** CON-108. Reconciled is information, not a flag. */
 export type GapStatus = 'RECONCILED' | 'UNEXPLAINED';
 
-/** CON-501 lists nine codes, but an unknown code must render verbatim. */
+/** Known flag codes; presentation uses a human fallback for future codes. */
 export type KnownFlagCode =
   | 'CHAIN_BREAK'
   | 'UNEXPLAINED_GAP'
@@ -42,6 +42,9 @@ export type FlagCode = KnownFlagCode | (string & {});
 /** The summary of an attempt (CON-502). */
 export interface EvidenceSummary {
   readonly attemptId: string;
+  /** Authorized attempt identity; never substitute navigation query parameters. */
+  readonly studentId?: string | null;
+  readonly courseCohortId?: string | null;
   readonly sessions: readonly EvidenceSession[];
   readonly chainVerdict: string;
   readonly gaps: readonly EvidenceGap[];
@@ -94,12 +97,15 @@ export interface EvidenceCapturerHealth {
 
 /** One timeline item (CON-502). */
 export interface TimelineItem {
+  /** A tutor-store row is not a signed event; its content uses the separate authorized reader. */
+  readonly recordKind?: 'TUTOR_INTERACTION';
+  readonly outcome?: string;
   readonly eventId: string;
   readonly sessionId: string;
   readonly type: string;
   readonly serverTs: string;
   readonly clientTs: string | null;
-  readonly confidence: ConfidenceLabel;
+  readonly confidence: ConfidenceLabel | null;
   readonly confidenceExplanation: string;
   readonly confidenceReferences: readonly string[];
   readonly source: string;
@@ -107,6 +113,26 @@ export interface TimelineItem {
   readonly payloadAvailable: boolean;
   readonly payloadErased: boolean;
   readonly flagCodes: readonly FlagCode[];
+  /** The bounded identity of the fact, when the type has one worth showing. */
+  readonly preview?: TimelinePreview | null;
+}
+
+/**
+ * The bounded identity of one fact: the subject it refers to and the few counts that
+ * tell two facts of the same type apart. It never carries the stored content, which
+ * stays in the authorized, lazy payload read.
+ */
+export interface TimelinePreview {
+  /** The file path, command, ref or platform the fact refers to. */
+  readonly subject: string | null;
+  /** A catalog code that qualifies the subject: a file op, a run kind, a version. */
+  readonly detail: string | null;
+  readonly addedLines: number | null;
+  readonly removedLines: number | null;
+  readonly lines: number | null;
+  readonly characters: number | null;
+  readonly bytes: number | null;
+  readonly applied: boolean | null;
 }
 
 /** A page of the timeline. */

@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -13,11 +14,10 @@ import { Router } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericCellName,
   GenericEmptyState,
   GenericDrawer,
   GenericPagination,
@@ -38,6 +38,9 @@ import { challengeErrorStatus } from '../../data-access/challenge-error-message'
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { debouncedText } from '../../utils/debounced-text.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
@@ -50,13 +53,14 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
+    AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericCellName,
     GenericEmptyState,
     GenericDrawer,
     GenericPagination,
@@ -80,23 +84,24 @@ export class ChallengeLibraryPageComponent {
     read: ElementRef,
   });
   readonly pageSize = 8;
-  readonly page = signal(0);
+  /** Text typed in the search field. */
   readonly query = signal('');
+  /** Title search Motor applies, once typing pauses. */
+  readonly appliedQuery = debouncedText(() => this.query());
+  /** Zero-based page; a new search always starts again from the first one. */
+  readonly page = linkedSignal<string, number>({ source: this.appliedQuery, computation: () => 0 });
   /** Cards by default; the teacher's last choice survives later visits. */
-  readonly viewMode = signal<ViewMode>(readLibraryViewMode());
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(LIBRARY_VIEW_KEY, 'cards'));
   readonly selected = signal<Challenge | null>(null);
   readonly resource = this.service.getChallengesResource(() => ({
     status: 'PUBLISHED',
     page: this.page(),
     size: this.pageSize,
+    search: this.appliedQuery(),
   }));
   readonly snapshot = signal<ChallengeResponse | undefined>(undefined);
-  readonly rows = computed(() => {
-    const query = this.query().trim().toLocaleLowerCase();
-    return (this.snapshot()?.content ?? []).filter(item =>
-      item.title.toLocaleLowerCase().includes(query),
-    );
-  });
+  /** Challenges of the page Motor returned for the applied search. */
+  readonly rows = computed(() => this.snapshot()?.content ?? []);
   readonly tableRows = computed<GenericTableRow[]>(() =>
     this.rows().map(item => ({ id: item.id })),
   );
@@ -107,13 +112,6 @@ export class ChallengeLibraryPageComponent {
       key,
       header: this.i18n.t('challengeLibrary.columns.' + key),
     }));
-  });
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
-      { id: 'library', label: this.i18n.t('challengeLibrary.breadcrumb') },
-    ];
   });
   /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
@@ -151,11 +149,7 @@ export class ChallengeLibraryPageComponent {
   setViewMode(mode: ViewMode): void {
     if (mode !== 'cards' && mode !== 'list') return;
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(LIBRARY_VIEW_KEY, mode);
-    } catch {
-      // The layout still works when browser storage is unavailable.
-    }
+    persistViewMode(LIBRARY_VIEW_KEY, mode);
   }
 
   openPreview(item: Challenge): void {
@@ -177,19 +171,6 @@ export class ChallengeLibraryPageComponent {
     )
       return;
     this.selected.set(null);
-    this.query.set('');
     this.page.set(page);
-  }
-
-  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
-  }
-}
-
-function readLibraryViewMode(): ViewMode {
-  try {
-    return localStorage.getItem(LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
   }
 }

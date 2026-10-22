@@ -14,6 +14,13 @@ export interface PairingCode {
    * backend has no image configured.
    */
   readonly desktopImageRef?: string | null;
+  /**
+   * One-line PowerShell command that pulls the pinned image and starts the app detached; absent
+   * unless the backend has a launch script base URL configured.
+   */
+  readonly windowsLaunchCommand?: string | null;
+  /** One-line `curl | sh` equivalent for Linux; absent under the same condition. */
+  readonly unixLaunchCommand?: string | null;
 }
 
 /** Newest session of the attempt (SES-008). */
@@ -24,6 +31,12 @@ export type AssessmentConnection = 'ONLINE' | 'OFFLINE';
 
 /** Why the attempt closed. */
 export type AttemptCloseReason = 'SUBMIT' | 'EXPIRED';
+
+/**
+ * State of the student repository while it is created in the background. A missing value means the
+ * repository is ready (legacy attempts or a backend that does not report it).
+ */
+export type WorkspaceStatus = 'PROVISIONING' | 'READY' | 'FAILED';
 
 /**
  * What the web shows about the desktop session of an attempt (SWF-005). Every field but
@@ -42,4 +55,6 @@ export interface AssessmentSessionStatus {
   readonly closeReason?: AttemptCloseReason | null;
   /** Until when pending activity is still accepted after the close. */
   readonly acceptingPendingActivityUntil?: string | null;
+  /** Repository state; absent or `null` when the backend does not report it (no chip then). */
+  readonly workspaceStatus?: WorkspaceStatus | null;
 }

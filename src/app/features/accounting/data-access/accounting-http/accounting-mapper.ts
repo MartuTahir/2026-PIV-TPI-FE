@@ -1,35 +1,18 @@
-import type { GenericIconName } from '@2026-p4-fe/ui';
-
 import {
   AccountingItem,
   CourseAccounting,
   CourseRef,
-  EquipSummary,
   ITEM_SCOPE_SECTIONS,
   ItemScope,
-  PendingPurchase,
 } from '../accounting.models';
+import { itemArt } from '../item-art';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
-  BackendActiveCoinHolds,
-  BackendEquipSummary,
   BackendEquipSummaryItem,
   BackendInventoryItem,
   BackendItemStatus,
 } from './backend-accounting.dto';
-
-/** Icon drawn for each known Accounting `itemType`; unknown types fall back to a scroll. */
-const ITEM_TYPE_ICONS: Readonly<Record<string, GenericIconName>> = {
-  SHIELD: 'lock',
-  LIFE: 'heart',
-  BOOST_XP: 'star',
-  BOOST_COINS: 'coin',
-  STREAK_FREEZE: 'clock',
-  LOOT_CHEST: 'chest',
-};
-
-const DEFAULT_ITEM_ICON: GenericIconName = 'scroll';
 
 /** Scopes Accounting may send; `OTHER` is only this screen's name for the rest. */
 const KNOWN_SCOPES: ReadonlySet<string> = new Set(
@@ -77,7 +60,7 @@ export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]):
     grouped.set(id, {
       id,
       name: instance.itemName,
-      icon: ITEM_TYPE_ICONS[instance.itemType] ?? DEFAULT_ITEM_ICON,
+      art: itemArt(instance.itemType, instance.maxCharges),
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
       scope: scopeOf(instance.applicableChallengeScope),
@@ -121,27 +104,4 @@ export function toCourseAccounting(
     equippedItems: equipped,
     reservedItems: reserved,
   };
-}
-
-/** Equipment summary of the student: lives at stake and the equipped and reserved items. */
-export function toEquipSummary(summary: BackendEquipSummary): EquipSummary {
-  const { equipped, reserved } = itemsByStatus(summary.items);
-  return {
-    currentLives: summary.currentLives,
-    reservedLives: summary.reservedLives,
-    equipped,
-    reserved,
-  };
-}
-
-/** Purchases in progress, soonest expiration first, from the student's PENDING coin holds. */
-export function toPendingPurchases(response: BackendActiveCoinHolds): PendingPurchase[] {
-  return response.activeHolds
-    .map(hold => ({
-      holdId: hold.holdId,
-      kind: hold.orderType,
-      amount: hold.amount,
-      expiresAt: new Date(hold.expiresAt),
-    }))
-    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
 }

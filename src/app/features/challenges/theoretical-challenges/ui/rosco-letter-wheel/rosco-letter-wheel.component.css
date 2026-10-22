@@ -84,22 +84,22 @@
   }
 
   &.selected {
-    border-color: #fbbf24;
+    border-color: var(--accent-gold);
     background: #27272a;
-    box-shadow: 0 0 10px rgb(251 191 36 / 60%);
-    color: #fbbf24;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-gold) 60%, transparent);
+    color: var(--accent-gold);
     transform: translate(-50%, -50%) scale(1.22);
     z-index: 10;
   }
 
   &.complete {
-    border-color: #10b981;
-    background: #064e3b;
-    color: #a7f3d0;
+    border-color: var(--accent-success-fill);
+    background: color-mix(in srgb, var(--accent-success) 35%, black);
+    color: color-mix(in srgb, var(--accent-success) 30%, white);
 
     &.selected {
-      border-color: #fbbf24;
-      box-shadow: 0 0 12px rgb(16 185 129 / 60%);
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--accent-success-fill) 60%, transparent);
       transform: translate(-50%, -50%) scale(1.22);
     }
   }
@@ -113,7 +113,7 @@
 
     &.selected {
       opacity: 0.7;
-      border-color: #fbbf24;
+      border-color: var(--accent-gold);
     }
   }
 }
@@ -138,13 +138,13 @@
 }
 
 .node-badge-ok {
-  color: #34d399;
-  background: #064e3b;
+  color: color-mix(in srgb, var(--accent-success) 60%, white);
+  background: color-mix(in srgb, var(--accent-success) 35%, black);
 }
 
 .node-badge-off {
-  color: #f87171;
-  background: #450a0a;
+  color: color-mix(in srgb, var(--accent-danger) 60%, white);
+  background: color-mix(in srgb, var(--accent-danger) 35%, black);
 }
 
 .wheel-center-hub {
@@ -179,11 +179,11 @@
   color: var(--tpi-text-secondary, #9ca3af);
 
   &.status-ready {
-    color: #34d399;
+    color: color-mix(in srgb, var(--accent-success) 60%, white);
   }
 
   &.status-disabled {
-    color: #f87171;
+    color: color-mix(in srgb, var(--accent-danger) 60%, white);
   }
 }
 
@@ -205,8 +205,16 @@
   height: 10px;
   border-radius: 50%;
 
+  /* Same check the ready letters carry, so the legend does not rely on the green alone. */
   &.swatch-complete {
-    background: #10b981;
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    background: var(--accent-success-fill);
+    color: var(--tpi-bg);
+    font-size: var(--fs-micro);
+    line-height: 1;
   }
 
   &.swatch-pending {

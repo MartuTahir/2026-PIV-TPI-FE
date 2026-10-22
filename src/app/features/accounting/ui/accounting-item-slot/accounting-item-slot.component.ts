@@ -1,58 +1,55 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
 import { AccountingItem } from '../../data-access/accounting.models';
+import { tileScope } from '../../data-access/item-art';
 import { I18nPort } from '../../../../core/i18n';
 
 /**
- * Square accounting slot. Renders an item as a library card (icon + tooltip, units and
- * the charges left of a multi-use item) or, when `item` is null, an empty dashed tile.
- * Shared by every inventory view so all of them look exactly the same.
+ * One item of the inventory: the kit item tile with the pixel-art sprite of the item, its scope
+ * marker and the units. The charges left of a multi-use item go in its accessible name, not on
+ * the tile, so they are not read as units. Pressing it picks the item so the view can explain it.
+ * Shared by every inventory view so all of them look the same.
  */
 @Component({
   selector: 'app-accounting-item-slot',
-  imports: [GenericBadge, GenericCard, GenericIcon, GenericTooltip],
+  imports: [GenericItemIcon, GenericItemTile],
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
-  host: {
-    '[class.size-sm]': "size() === 'sm'",
-    '[class.size-md]': "size() === 'md'",
-  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountingItemSlotComponent {
-  readonly item = input<AccountingItem | null>(null);
-  readonly size = input<'sm' | 'md'>('md');
-  /** Accessible label of an empty slot; a translated default when not set. */
-  readonly emptyLabel = input<string>();
-  /** Units to show as a badge; hidden when it is 1 or less. */
+  readonly item = input.required<AccountingItem>();
+  /** Units on the tile; the kit hides the badge when it is 1. */
   readonly quantity = input(1);
+  /** Marks the tile as the item the view is explaining. */
+  readonly selected = input(false);
+
+  /** Emitted when the tile is pressed. */
+  readonly picked = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
-  protected readonly emptyText = computed(() => {
+  protected readonly scope = computed(() => tileScope(this.item().scope));
+
+  protected readonly unitsLabel = computed(() => {
     this.i18n.lang();
-    return this.emptyLabel() ?? this.i18n.t('accounting.slot.empty');
+    return this.i18n.t('accounting.slot.units');
   });
-
-  readonly iconPx = computed(() => (this.size() === 'sm' ? 20 : 28));
-
-  readonly showQuantity = computed(() => this.quantity() > 1);
 
   /** Charges left of a multi-use item, e.g. `1/2`; `null` for single-use items. */
   readonly charges = computed(() => {
     const current = this.item();
-    return current && (current.maxCharges ?? 1) > 1 && current.remainingUses !== undefined
+    return (current.maxCharges ?? 1) > 1 && current.remainingUses !== undefined
       ? `${current.remainingUses}/${current.maxCharges}`
       : null;
   });
 
   /** Name, description and, for multi-use items, the charges left. */
-  readonly tooltipText = computed(() => {
+  readonly label = computed(() => {
     const current = this.item();
     this.i18n.lang();
-    if (!current) return '';
     const parts = [current.description ? `${current.name}: ${current.description}` : current.name];
     const left = this.charges();
     if (left) {

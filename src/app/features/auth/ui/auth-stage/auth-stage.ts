@@ -15,17 +15,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
-import {
-  AppearanceName,
-  AppearanceService,
-  GenericSegmented,
-  GenericSegmentedOption,
-  ThemeName,
-  ThemeService,
-} from '@2026-p4-fe/ui';
-
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { AuthMascot, AuthMascotMood } from '../auth-mascot/auth-mascot';
+import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';
 
 /**
@@ -36,7 +27,7 @@ import { AuthStageController } from './auth-stage.controller';
 @Component({
   selector: 'app-auth-stage',
   standalone: true,
-  imports: [RouterOutlet, GenericSegmented, AuthMascot, TPipe],
+  imports: [RouterOutlet, AuthPrefs, MascotComponent],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,9 +36,6 @@ import { AuthStageController } from './auth-stage.controller';
 })
 export class AuthStage {
   protected readonly controller = inject(AuthStageController);
-  private readonly themeService = inject(ThemeService);
-  private readonly appearanceService = inject(AppearanceService);
-  private readonly i18n = inject(I18nPort);
 
   private readonly router = inject(Router);
   private readonly url = toSignal(
@@ -62,36 +50,17 @@ export class AuthStage {
     () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
   );
 
-  private readonly mascot = viewChild(AuthMascot);
+  private readonly mascot = viewChild(MascotComponent);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   /** True while a revealed password (or its show/hide button) has the focus. */
   private readonly coveringEyes = signal(false);
   private readonly injector = inject(Injector);
 
-  protected readonly theme = this.themeService.theme;
-  protected readonly appearance = this.appearanceService.appearance;
-
-  protected readonly mood = computed<AuthMascotMood>(() => {
+  protected readonly mood = computed<MascotMood>(() => {
     const reaction = this.controller.reaction();
     if (reaction !== 'none') return reaction;
     return this.coveringEyes() ? 'shy' : 'idle';
-  });
-
-  protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'dark', label: this.i18n.t('auth.stage.dark') },
-      { value: 'light', label: this.i18n.t('auth.stage.light') },
-    ];
-  });
-
-  protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
-      { value: 'sober', label: this.i18n.t('auth.stage.fabio') },
-    ];
   });
 
   constructor() {
@@ -102,14 +71,6 @@ export class AuthStage {
       if (wasSpinning && !spinning) untracked(() => this.focusFirstField());
       wasSpinning = spinning;
     });
-  }
-
-  protected setTheme(theme: string): void {
-    this.themeService.set(theme as ThemeName);
-  }
-
-  protected setAppearance(appearance: string): void {
-    this.appearanceService.set(appearance as AppearanceName);
   }
 
   protected onFocusIn(event: FocusEvent): void {

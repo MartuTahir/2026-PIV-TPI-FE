@@ -10,9 +10,8 @@
                 variant="quiet"
                 type="button"
                 class="title-toggle"
-                [class.is-selected]="item.id === selectedChallengeId()"
                 [attr.aria-expanded]="item.id === selectedChallengeId()"
-                [attr.aria-controls]="panelId()"
+                aria-controls="challenge-side-panel"
                 [attr.data-challenge-trigger]="item.id"
                 (click)="selectChallenge.emit(item)"
               >
@@ -20,7 +19,9 @@
               </button>
             </h3>
             <div class="table-actions">
-              <app-row-actions-menu
+              <generic-dropdown
+                iconOnly
+                align="right"
                 [label]="'teacherCatalog.columns.actions' | t"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
@@ -28,6 +29,9 @@
             </div>
           </div>
           <div class="card-badges">
+            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'success' : 'primary'" size="sm">
+              {{ 'teacherCatalog.types.' + item.type | t }}
+            </generic-badge>
             <ng-container
               [ngTemplateOutlet]="statusBadge"
               [ngTemplateOutletContext]="{ $implicit: item }"
@@ -42,10 +46,6 @@
             </span>
           </div>
           <dl class="card-facts">
-            <div>
-              <dt>{{ 'teacherCatalog.columns.type' | t }}</dt>
-              <dd>{{ 'teacherCatalog.types.' + item.type | t }}</dd>
-            </div>
             <div>
               <dt>{{ 'teacherCatalog.columns.difficulty' | t }}</dt>
               <dd>
@@ -85,13 +85,17 @@
     tabindex="0"
   >
     <generic-table
+      [caption]="'teacherCatalog.title' | t"
       [columns]="columns()"
       [rows]="rows()"
+      rowKey="id"
+      [selectedRowKey]="selectedChallengeId()"
       [searchable]="false"
       [pageSize]="challenges().length || 1"
       [emptyMessage]="'teacherCatalog.noResults' | t"
     >
       <ng-template genericTableCell="title" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="cell-stack">
           <div class="table-identity">
@@ -102,7 +106,7 @@
               class="title-toggle"
               [class.is-selected]="item.id === selectedChallengeId()"
               [attr.aria-expanded]="item.id === selectedChallengeId()"
-              [attr.aria-controls]="panelId()"
+              aria-controls="challenge-side-panel"
               [attr.data-challenge-trigger]="item.id"
               (click)="selectChallenge.emit(item)"
             >
@@ -121,7 +125,12 @@
       </ng-template>
 
       <ng-template genericTableCell="type" let-row>
-        {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+        <generic-badge
+          [tone]="rowFor(row).type === 'THEORETICAL' ? 'success' : 'primary'"
+          size="sm"
+        >
+          {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+        </generic-badge>
       </ng-template>
 
       <ng-template genericTableCell="difficulty" let-row>
@@ -132,6 +141,7 @@
       </ng-template>
 
       <ng-template genericTableCell="dueDate" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let dueItem = rowFor(row);
         @if (dueItem.dueDate) {
           <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
@@ -142,6 +152,7 @@
       </ng-template>
 
       <ng-template genericTableCell="rules" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let rulesItem = rowFor(row);
         <div class="cell-stack">
           <span>{{ rulesItem.approvalThreshold }} / {{ scoreScale(rulesItem) }}</span>
@@ -152,6 +163,7 @@
       </ng-template>
 
       <ng-template genericTableCell="rewards" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let rewardsItem = rowFor(row);
         @let rowRewards = rewardFacts(rewardsItem);
         <div class="cell-stack">
@@ -174,10 +186,14 @@
         />
       </ng-template>
 
+      <!-- ui-review: per-row dynamic actions depending on challenge status and authoring permissions -->
       <ng-template genericTableCell="actions" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="table-actions">
-          <app-row-actions-menu
+          <generic-dropdown
+            iconOnly
+            align="right"
             [label]="'teacherCatalog.columns.actions' | t"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"

@@ -22,21 +22,7 @@ const DEFAULT_SECTION_TITLE = 'Sección en construcción';
       />
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
-
-      .admin-route-placeholder {
-        display: grid;
-        place-items: center;
-        min-height: 240px;
-        text-align: center;
-      }
-    `,
-  ],
+  styleUrl: './admin-route-placeholder.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminRoutePlaceholderComponent {

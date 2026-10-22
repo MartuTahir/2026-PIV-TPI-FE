@@ -24,12 +24,12 @@ export const TYPE_KINDS: Record<ItemType, ItemKind> = {
 };
 
 /** Everything a catalog offer needs to draw itself, resolved from the manage offer. */
-export interface CatalogOfferView {
+export interface CatalogOfferView<Price extends number | null = number> {
   readonly id: number;
   readonly name: string;
   readonly typeLabel: string;
   readonly effect: string;
-  readonly price: number;
+  readonly price: Price;
   readonly tone: Tone;
   readonly kind: ItemKind;
   readonly tier: number;
@@ -39,8 +39,9 @@ export interface CatalogOfferView {
   readonly paused: boolean;
   readonly stock: { readonly text: string; readonly urgent: boolean };
   readonly sold: string;
-  readonly validity: string | null;
-  /** Stock, sold and validity as the kit's offer card takes them. */
+  /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
+  readonly publicationExpiry: string | null;
+  /** Stock, sold and publication expiry as the kit's offer card takes them. */
   readonly facts: GenericOfferFact[];
 }
 
@@ -77,7 +78,7 @@ export function spriteTier(config: CatalogOfferConfiguration): number {
 
 function stockOf(
   i18n: I18nPort,
-  offer: CourseCatalogManageOffer,
+  offer: Pick<CourseCatalogManageOffer, 'totalStock' | 'availableStock' | 'unitsSold'>,
 ): { text: string; urgent: boolean } {
   if (offer.totalStock === undefined) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
@@ -91,15 +92,6 @@ function stockOf(
       };
 }
 
-function validityOf(i18n: I18nPort, days: number | undefined): string | null {
-  if (!days) {
-    return null;
-  }
-  return days === 1
-    ? i18n.t('marketplace.shop.validityOne')
-    : i18n.t('marketplace.shop.validityMany', { days });
-}
-
 /**
  * Resolves a manage offer, at the given publication state, into what the catalog draws.
  * @param i18n translation port, read in the active language
@@ -107,14 +99,13 @@ function validityOf(i18n: I18nPort, days: number | undefined): string | null {
  * @param state its publication state
  * @returns the view the catalog draws
  */
-export function toCatalogOfferView(
+export function toCatalogOfferView<Price extends number | null>(
   i18n: I18nPort,
-  offer: CourseCatalogManageOffer,
+  offer: Omit<CourseCatalogManageOffer, 'coinPrice'> & { readonly coinPrice: Price },
   state: OfferPublicationState,
-): CatalogOfferView {
+): CatalogOfferView<Price> {
   const stock = stockOf(i18n, offer);
   const sold = i18n.t('marketplace.shop.sold', { n: offer.unitsSold });
-  const validity = validityOf(i18n, offer.itemValidityDays);
   return {
     id: offer.id,
     name: offer.customName,
@@ -129,7 +120,7 @@ export function toCatalogOfferView(
     paused: state !== 'ACTIVE',
     stock,
     sold,
-    validity,
-    facts: [stock, sold, ...(validity ? [validity] : [])],
+    publicationExpiry: null,
+    facts: [stock, sold],
   };
 }

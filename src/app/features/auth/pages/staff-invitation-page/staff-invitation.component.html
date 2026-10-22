@@ -12,9 +12,11 @@
     {{ 'auth.staffInvitation.continue' | t }}
   </generic-button>
 } @else if (state() === 'loading') {
-  <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
-    {{ 'auth.staffInvitation.loading' | t }}
-  </app-auth-card-head>
+  <generic-page-loading
+    [level]="1"
+    [title]="'auth.staffInvitation.title' | t"
+    [description]="'auth.staffInvitation.loading' | t"
+  />
 } @else if (state() === 'register') {
   <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
     {{ 'auth.staffInvitation.subtitle' | t }}
@@ -67,6 +69,14 @@
       (focusout)="form.controls.password.markAsTouched()"
       [error]="fieldError('password')"
     />
+    <app-password-strength
+      [password]="form.controls.password.value"
+      [userInputs]="[
+        form.controls.firstNames.value,
+        form.controls.lastNames.value,
+        invitation()?.email ?? '',
+      ]"
+    />
     <generic-input
       [label]="'auth.staffInvitation.confirmPassword' | t"
       type="password"
@@ -78,22 +88,11 @@
       (focusout)="form.controls.passwordConfirmation.markAsTouched()"
       [error]="confirmError()"
     />
-    @if (terms(); as currentTerms) {
-      <section class="terms" tabindex="0" aria-labelledby="staff-terms-title">
-        <h2 id="staff-terms-title" class="terms-title">
-          {{ 'auth.staffInvitation.termsTitle' | t: { version: currentTerms.version } }}
-        </h2>
-        <p class="terms-text">{{ currentTerms.texto }}</p>
-      </section>
-    } @else if (termsFailed()) {
-      <generic-callout tone="danger">
-        {{ 'auth.staffInvitation.errors.termsUnavailable' | t }}
-      </generic-callout>
-    }
-    <generic-checkbox
-      [label]="'auth.staffInvitation.acceptTerms' | t"
+    <app-terms-acceptance
+      [role]="invitation()?.role ?? 'PROFESSOR'"
       [checked]="acceptedTerms.value"
       (checkedChange)="acceptedTerms.setValue($event)"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         acceptedTerms.invalid && acceptedTerms.touched
           ? ('auth.staffInvitation.errors.acceptTerms' | t)
@@ -110,7 +109,9 @@
 
   <p class="foot">
     {{ 'auth.staffInvitation.existingAccount' | t }}
-    <a class="link" routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
+    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      {{ 'auth.staffInvitation.signIn' | t }}
+    </a>
   </p>
 } @else if (state() === 'otp') {
   <app-auth-card-head titleId="otp-title" [title]="'auth.staffInvitation.otp.title' | t">
@@ -141,7 +142,15 @@
     <generic-button type="submit" variant="primary" [block]="true" [disabled]="busy()">
       {{ 'auth.staffInvitation.otp.verify' | t }}
     </generic-button>
-    <button type="button" class="link" [disabled]="busy()" (click)="resendOtp()">
+    <button
+      type="button"
+      genericButton
+      variant="link"
+      size="sm"
+      class="link"
+      [disabled]="busy()"
+      (click)="resendOtp()"
+    >
       {{ 'auth.staffInvitation.otp.resend' | t }}
     </button>
   </form>
@@ -149,9 +158,9 @@
   <app-auth-card-head titleId="signin-title" [title]="'auth.staffInvitation.existing.title' | t">
     {{ 'auth.staffInvitation.existing.description' | t }}
   </app-auth-card-head>
-  <generic-button variant="primary" [block]="true" routerLink="/login">
+  <a genericButton variant="primary" block routerLink="/login">
     {{ 'auth.staffInvitation.existing.action' | t }}
-  </generic-button>
+  </a>
 } @else if (state() === 'login') {
   <app-auth-card-head titleId="login-title" [title]="'auth.staffInvitation.login.title' | t">
     {{ 'auth.staffInvitation.login.description' | t }}
@@ -164,6 +173,8 @@
     {{ message() }}
   </app-auth-card-head>
   <p class="foot">
-    <a class="link" routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
+    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      {{ 'auth.staffInvitation.signIn' | t }}
+    </a>
   </p>
 }

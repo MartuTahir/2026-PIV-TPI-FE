@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+
+  /*
+   * Lets the course switcher shrink and scroll instead of pushing the header off a phone; when
+   * it and the wallet chip do not fit side by side, the chip goes to the next line instead of
+   * squeezing the switcher.
+   */
+  min-width: 0;
+}
+
+.wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--accent-gold);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Reserved coins: muted, after a divider, so the available amount stays the headline. */
+.reserved {
+  padding-left: var(--space-2);
+  border-left: var(--border-width) solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.wallet:hover {
+  border-color: var(--border-highlight);
+}
+
+.tpi-tabs {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
+/* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
+.tpi-tab[aria-current='page'] {
+  border-color: var(--accent-primary-fill);
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+@media (width <= 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
+}

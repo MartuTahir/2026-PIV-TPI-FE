@@ -1,0 +1,65 @@
+<form class="execution-limits-form" novalidate>
+  <generic-select
+    [formField]="executionForm.profileId"
+    [options]="profileOptions()"
+    [label]="'autoGrading.profile' | t"
+    [placeholder]="'autoGrading.profilePlaceholder' | t"
+    [error]="profileError()"
+    (valueChange)="onProfileChange($event)"
+  />
+
+  @if (targetOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
+      <generic-segmented
+        data-testid="target-segmented"
+        [options]="targetOptions()"
+        [value]="selectedTarget()"
+        [label]="'autoGrading.target.label' | t"
+        (valueChange)="targetChange.emit($event)"
+      />
+      @if (targetLockedReason(); as reason) {
+        <p class="execution-limits-form-hint" data-testid="target-locked">{{ reason }}</p>
+      }
+      @if (targetError(); as error) {
+        <p class="execution-limits-form-error" data-testid="target-error">{{ error }}</p>
+      }
+    </div>
+  }
+
+  @if (timeoutSegmentOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
+      <generic-segmented
+        data-testid="timeout-segmented"
+        [formField]="executionForm.timeoutSec"
+        [label]="'autoGrading.timeout' | t"
+        [options]="timeoutSegmentOptions()"
+        (valueChange)="onTimeoutChange($event)"
+      />
+      @if (timeoutServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="timeout-server-error">
+          {{ serverError }}
+        </p>
+      }
+    </div>
+  }
+
+  @if (memorySegmentOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
+      <generic-segmented
+        data-testid="memory-segmented"
+        [formField]="executionForm.memoryMb"
+        [label]="'autoGrading.memory' | t"
+        [options]="memorySegmentOptions()"
+        (valueChange)="onMemoryChange($event)"
+      />
+      @if (memoryServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="memory-server-error">
+          {{ serverError }}
+        </p>
+      }
+    </div>
+  }
+</form>

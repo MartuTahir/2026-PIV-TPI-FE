@@ -24,6 +24,9 @@ const PARCHMENT = 0xfaf0d7;
 const COVER = 0x6b3f20;
 const BONE = 0xe8e2d0;
 const SOCKET = 0x1c1917;
+const SACK = 0xc2884f;
+const NAVY = 0x1e3a8a;
+const FOREST = 0x166534;
 
 /** Camera position the picker renders from (icon-3d.component.ts) — single source of truth. */
 export const ICON_CAMERA_POSITION = new THREE.Vector3(0.85, 0.72, 1.05);
@@ -327,4 +330,101 @@ const BUILDERS: Record<IconKey, () => THREE.Object3D> = {
 /** Builds the 3D object for a catalog icon key, in its neutral pose — a fresh instance every call. */
 export function buildIconObject(iconKey: IconKey): THREE.Object3D {
   return BUILDERS[iconKey]();
+}
+
+// ── Place icons ──────────────────────────────────────────────────────────────────────────────
+// Floating icons of the world's places (market and library), built like the challenge icons
+// above the towers so the whole skyline reads as one set. They are not part of the catalog a
+// teacher picks from (IconKey).
+
+/** Places of the world that float an icon over their building. */
+export type PlaceIcon = 'market' | 'library';
+
+/** Flat gold coin, standing up, used by the market bag. */
+function coin(material: THREE.Material): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 20), material);
+  mesh.rotation.x = Math.PI / 2;
+  return mesh;
+}
+
+/** Money bag tied with a gold cord, with two coins at its foot: the market. */
+function moneyBag(): THREE.Group {
+  const group = new THREE.Group();
+  const sackMat = new THREE.MeshStandardMaterial({ color: SACK, roughness: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.6, roughness: 0.25 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), sackMat);
+  body.scale.set(1, 0.9, 0.95);
+  body.position.y = -0.08;
+  group.add(body);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 0.12, 12), sackMat);
+  neck.position.y = 0.22;
+  group.add(neck);
+
+  const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.12, 12), sackMat);
+  tuft.rotation.x = Math.PI;
+  tuft.position.y = 0.33;
+  group.add(tuft);
+
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 20), goldMat);
+  cord.rotation.x = Math.PI / 2;
+  cord.position.y = 0.22;
+  group.add(cord);
+
+  const front = coin(goldMat);
+  front.position.set(0.22, -0.28, 0.2);
+  front.rotation.z = 0.35;
+  group.add(front);
+
+  const back = coin(goldMat);
+  back.position.set(-0.24, -0.3, 0.14);
+  back.rotation.z = -0.5;
+  group.add(back);
+
+  return group;
+}
+
+/** One closed book lying flat: cover on every face but the page edges (+x, -z, +z). */
+function flatBook(coverColor: number, width: number): THREE.Mesh {
+  const coverMat = new THREE.MeshStandardMaterial({ color: coverColor, roughness: 0.55 });
+  const pageMat = new THREE.MeshStandardMaterial({ color: PARCHMENT, roughness: 0.85 });
+  // BoxGeometry face material order: [+x, -x, +y, -y, +z, -z]; the spine is -x.
+  const materials = [pageMat, coverMat, coverMat, coverMat, pageMat, pageMat];
+  return new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, 0.34), materials);
+}
+
+/** Stack of three books in different covers, slightly out of line: the library. */
+function bookStack(): THREE.Group {
+  const group = new THREE.Group();
+  const books: [number, number, number, number][] = [
+    // cover, width, x offset, turn
+    [COVER, 0.58, 0, 0],
+    [NAVY, 0.52, 0.03, 0.18],
+    [FOREST, 0.46, -0.02, -0.12],
+  ];
+  books.forEach(([color, width, dx, turn], index) => {
+    const book = flatBook(color, width);
+    book.position.set(dx, -0.14 + index * 0.13, 0);
+    book.rotation.y = turn;
+    group.add(book);
+  });
+
+  const trimMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.5, roughness: 0.3 });
+  const bookmark = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.012), trimMat);
+  bookmark.position.set(0.12, 0.08, 0.175);
+  group.add(bookmark);
+
+  group.rotation.x = 0.12;
+  return group;
+}
+
+const PLACE_BUILDERS: Record<PlaceIcon, () => THREE.Object3D> = {
+  market: moneyBag,
+  library: bookStack,
+};
+
+/** Builds the floating 3D icon of a world place — a fresh instance every call. */
+export function buildPlaceIconObject(place: PlaceIcon): THREE.Object3D {
+  return PLACE_BUILDERS[place]();
 }

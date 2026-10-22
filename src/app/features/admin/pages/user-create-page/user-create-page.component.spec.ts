@@ -97,6 +97,20 @@ describe('UserCreatePageComponent', () => {
     expect(internals().role()).toBe('GESTOR');
   });
 
+  it('asks for the role with a named group of radios, the current one checked', () => {
+    setup();
+    const host = fixture.nativeElement as HTMLElement;
+    const radios = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+
+    expect(host.querySelector('generic-radio-group legend')).not.toBeNull();
+    expect(radios.map(radio => radio.value)).toEqual(['ADMIN', 'GESTOR', 'PROFESSOR']);
+    expect(radios.find(radio => radio.checked)?.value).toBe('ADMIN');
+
+    radios[2].click();
+    fixture.detectChanges();
+    expect(internals().role()).toBe('PROFESSOR');
+  });
+
   it('ignores a role the user may not assign', () => {
     canCreateUsers = false;
     setup();
@@ -217,9 +231,9 @@ describe('UserCreatePageComponent', () => {
       expect(text()).not.toContain('administradores');
     });
 
-    it('shows the back link outside the embedded mode', () => {
+    it('has no back link outside the embedded mode: the breadcrumb goes up to Usuarios', () => {
       setup(false);
-      expect(text()).toContain('Volver a usuarios');
+      expect(text()).not.toContain('Volver a usuarios');
     });
   });
 

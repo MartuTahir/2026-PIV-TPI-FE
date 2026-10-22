@@ -1,0 +1,144 @@
+import { DOCUMENT } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+
+import {
+  GenericAvatar,
+  GenericButtonStyle,
+  GenericDropdown,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-status.component';
+
+// The test result moved to the models; it stays importable from here for the screens that used it.
+export type { ProviderTestState } from '../../data-access/llm-provider.models';
+
+/** Menu actions of a provider card. */
+export type ProviderCardAction = 'detail' | 'edit' | 'rotate' | 'test' | 'remove';
+
+/**
+ * One configured provider, reduced to what tells it apart: name, protocol and destination, status
+ * and how many functions use it, with the actions in its ⋮ menu. The rest (key, dates, models and
+ * who uses each one) lives in the detail drawer.
+ *
+ * The provider name is the card's primary action: a real button that opens the detail, whose hit
+ * area covers the whole card, so a click anywhere on it opens the detail too. The ⋮ menu sits
+ * above that area and keeps its own clicks. "Ver detalle" in the menu is the same action.
+ * `layout="row"` is the dense variant of the list view.
+ */
+@Component({
+  selector: 'app-llm-provider-card',
+  imports: [GenericAvatar, GenericButtonStyle, GenericDropdown, LlmProviderStatusComponent, TPipe],
+  templateUrl: './llm-provider-card.component.html',
+  styleUrl: './llm-provider-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LlmProviderCardComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+
+  readonly card = input.required<ProviderCard>();
+  /** Protocol display name ("OpenAI compatible", "Anthropic"...). */
+  readonly protocolName = input.required<string>();
+  /** Host the provider calls, or a note when it runs inside llm-service. */
+  readonly destination = input.required<string>();
+  readonly needsKey = input(true);
+  /** Built-in providers (ONNX local) cannot be edited or removed. */
+  readonly builtin = input(false);
+  /** With the Vault down, rotating is blocked. */
+  readonly vaultDown = input(false);
+  readonly test = input<ProviderTestState | null>(null);
+  readonly layout = input<'card' | 'row'>('card');
+  /** Whether the detail of this provider is open: the drawer then announces the test result. */
+  readonly detailOpen = input(false);
+
+  readonly action = output<ProviderCardAction>();
+
+  private readonly openButton = viewChild.required<ElementRef<HTMLButtonElement>>('openButton');
+
+  /** "Usado por 2 funciones", or "Sin uso" when no function uses the provider. */
+  readonly usageText = computed(() => {
+    const count = this.card().usage?.length ?? 0;
+    if (count === 0) {
+      return this.i18n.t('admin.llm.providers.card.notInUse');
+    }
+    return this.i18n.t(
+      count === 1 ? 'admin.llm.providers.card.inUseOne' : 'admin.llm.providers.card.inUseMany',
+      { count },
+    );
+  });
+
+  readonly menuItems = computed<GenericMenuItem[]>(() => {
+    const items: GenericMenuItem[] = [
+      { id: 'detail', label: this.i18n.t('admin.llm.providers.card.detail') },
+    ];
+    if (!this.builtin()) {
+      items.push({ id: 'edit', label: this.i18n.t('admin.llm.providers.card.edit') });
+    }
+    if (this.needsKey()) {
+      items.push({
+        id: 'rotate',
+        label: this.i18n.t('admin.llm.providers.card.rotate'),
+        disabled: this.vaultDown(),
+      });
+    }
+    items.push({ id: 'test', label: this.i18n.t('admin.llm.providers.card.test') });
+    if (!this.builtin()) {
+      items.push({
+        id: 'remove',
+        label: this.i18n.t('admin.llm.providers.card.remove'),
+        danger: true,
+      });
+    }
+    return items;
+  });
+
+  constructor() {
+    // When the detail closes, focus comes back to the provider name, the card's own way into it,
+    // whether the detail was opened from the name, the card or the ⋮ menu (whose entry is gone).
+    let wasOpen = false;
+    effect(() => {
+      const open = this.detailOpen();
+      if (wasOpen && !open) {
+        untracked(() =>
+          afterNextRender(() => this.openButton().nativeElement.focus(), {
+            injector: this.injector,
+          }),
+        );
+      }
+      wasOpen = open;
+    });
+  }
+
+  /** @param item the picked menu entry */
+  pick(item: GenericMenuItem): void {
+    this.action.emit(item.id as ProviderCardAction);
+  }
+
+  /**
+   * The provider name, or a click anywhere on the card, opens the detail. A click that ends a
+   * text selection does not: the admin was copying, not opening.
+   */
+  openDetail(): void {
+    if (this.document.getSelection()?.toString()) {
+      return;
+    }
+    this.action.emit('detail');
+  }
+}

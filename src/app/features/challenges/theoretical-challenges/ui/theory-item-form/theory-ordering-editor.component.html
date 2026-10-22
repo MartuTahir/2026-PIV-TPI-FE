@@ -3,9 +3,9 @@
   <p class="section-desc">{{ 'theoryForm.orderingHelp' | t }}</p>
 
   @if (error('payload.items') || error('payload') || error('criterion.order')) {
-    <div class="field-error-banner">
-      {{ error('payload.items') || error('payload') || error('criterion.order') }}
-    </div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.items') || error('payload') || error('criterion.order') }}</p>
+    </generic-callout>
   }
 
   <div class="ordering-list">
@@ -20,33 +20,34 @@
           />
         </div>
         <div class="reorder-buttons">
-          <button
-            type="button"
-            class="move-btn"
+          <generic-button
+            variant="ghost"
+            size="sm"
             [disabled]="$index === 0"
+            [ariaLabel]="'theoryForm.moveUp' | t: { n: $index + 1 }"
             (click)="moveUp.emit($index)"
-            [title]="'theoryForm.moveUp' | t"
           >
-            ▲
-          </button>
-          <button
-            type="button"
-            class="move-btn"
+            {{ 'common.actions.moveUp' | t }}
+          </generic-button>
+          <generic-button
+            variant="ghost"
+            size="sm"
             [disabled]="$index === items().length - 1"
+            [ariaLabel]="'theoryForm.moveDown' | t: { n: $index + 1 }"
             (click)="moveDown.emit($index)"
-            [title]="'theoryForm.moveDown' | t"
           >
-            ▼
-          </button>
+            {{ 'common.actions.moveDown' | t }}
+          </generic-button>
         </div>
         @if (items().length > 2) {
           <generic-button
             variant="ghost"
+            destructive
             size="sm"
+            [ariaLabel]="'theoryForm.removeItem' | t: { n: $index + 1 }"
             (click)="removeItem.emit($index)"
-            [title]="'theoryForm.removeItem' | t"
           >
-            ✕
+            {{ 'common.actions.delete' | t }}
           </generic-button>
         }
       </div>
@@ -54,7 +55,7 @@
   </div>
 
   <div class="section-actions">
-    <generic-button variant="cyan" size="sm" (click)="addItem.emit()">
+    <generic-button variant="secondary" size="sm" (click)="addItem.emit()">
       {{ 'theoryForm.addItem' | t }}
     </generic-button>
   </div>

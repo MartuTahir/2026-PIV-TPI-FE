@@ -11,6 +11,7 @@ import {
   CohortParticipant,
   CohortParticipantPageResponse,
   CreateCohortGroupRequest,
+  UpdateCohortGroupRequest,
 } from './cohort-groups.models';
 
 /** Participants requested per page; the groups page hands it to the pager. */
@@ -77,6 +78,23 @@ export class CohortGroupsService {
     return this.httpService.post<CohortGroup, CreateCohortGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups`,
       request,
+    );
+  }
+
+  updateGroup(
+    cohortId: string,
+    groupId: string,
+    request: UpdateCohortGroupRequest,
+  ): Observable<CohortGroup> {
+    return this.httpService.put<CohortGroup, UpdateCohortGroupRequest>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups/${encodeURIComponent(groupId)}`,
+      request,
+    );
+  }
+
+  deleteGroup(cohortId: string, groupId: string): Observable<void> {
+    return this.httpService.delete<void>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups/${encodeURIComponent(groupId)}`,
     );
   }
 

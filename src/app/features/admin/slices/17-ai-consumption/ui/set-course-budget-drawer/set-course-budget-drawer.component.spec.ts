@@ -55,9 +55,24 @@ describe('SetCourseBudgetDrawerComponent', () => {
   it('renders the drawer open with the course and the estimated note', () => {
     // THEN
     expect(host().querySelector('generic-drawer')).not.toBeNull();
-    expect(text()).toContain('34f19b88\u2026');
+    expect(text()).toContain('Curso sin nombre');
+    expect(text()).not.toContain('34f19b88');
     expect(text()).toContain('Total del curso');
     expect(text()).toContain('Motivo');
+  });
+
+  it('shows the resolved course name when courseNames has it', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput(
+      'courseNames',
+      new Map([['34f19b88-1065-4f46-813c-74cf47113115', 'Programación IV']]),
+    );
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
+      'Programación IV',
+    );
   });
 
   it('emits the payload with the amount as an exact string when both fields are valid', () => {

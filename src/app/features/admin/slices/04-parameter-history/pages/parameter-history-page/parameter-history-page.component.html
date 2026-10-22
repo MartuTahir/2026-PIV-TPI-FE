@@ -1,9 +1,4 @@
 <section class="history-page">
-  <a class="tpi-back" routerLink="/admin/parameters">
-    <span aria-hidden="true">←</span>
-    Parámetros globales
-  </a>
-
   <header class="page-head">
     <generic-title [level]="2">
       <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
@@ -12,19 +7,20 @@
     <p class="context">{{ subtitle() }}</p>
   </header>
 
-  @if (historyResource.isLoading()) {
-    <div class="loading-state">
-      <generic-spinner size="lg" label="Cargando historial de versiones..." />
+  @if (historyResource.isLoading() && !historyResource.hasValue()) {
+    <div class="loading-state" role="status" aria-busy="true">
+      <span class="tpi-sr-only">Cargando historial de versiones...</span>
+      <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
     </div>
   } @else if (errorMessage()) {
-    <generic-callout tone="danger" title="Error">
+    <generic-callout tone="danger" [title]="'Error'">
       {{ errorMessage() }}
       <div class="retry-btn">
         <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
       </div>
     </generic-callout>
   } @else if (versions().length === 0) {
-    <generic-callout tone="info" title="Sin historial">
+    <generic-callout tone="info" [title]="'Sin historial'">
       No se registran cambios históricos adicionales para el parámetro {{ key() }}.
     </generic-callout>
   } @else {

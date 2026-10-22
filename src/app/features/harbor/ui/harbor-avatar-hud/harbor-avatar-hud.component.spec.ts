@@ -1,0 +1,139 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { describe, expect, it, beforeEach } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
+import { applyArchetype, applyHead, HarborAvatarHudComponent } from './harbor-avatar-hud.component';
+
+describe('applyArchetype', () => {
+  it('syncs head/top/pants/shoes to the archetype', () => {
+    const next = applyArchetype(sanitizeModularConfig(null), 'Mage');
+    expect(next.characterClass).toBe('Mage');
+    expect(next.headStyle).toBe('Mage');
+    expect(next.topStyle).toBe('Mage');
+  });
+
+  it('keeps accessories, pet, hands and colors', () => {
+    const base: AvatarModularConfig = {
+      ...sanitizeModularConfig(null),
+      backItem: 'guitar',
+      pet: 'fox',
+      rightHandItem: 'sword_1handed.gltf',
+      hairColor: '#6b4226',
+    };
+    const next = applyArchetype(base, 'Ranger');
+    expect(next.backItem).toBe('guitar');
+    expect(next.pet).toBe('fox');
+    expect(next.rightHandItem).toBe('sword_1handed.gltf');
+    expect(next.hairColor).toBe('#6b4226');
+    expect(next.pantsStyle).toBe('Ranger');
+    expect(next.shoesStyle).toBe('Ranger');
+  });
+
+  it('sets the beard per class but keeps the mask', () => {
+    expect(applyArchetype(sanitizeModularConfig(null), 'Barbarian').beardStyle).toBe('long');
+    expect(applyArchetype(sanitizeModularConfig(null), 'Ranger').beardStyle).toBe('short');
+    expect(applyArchetype(sanitizeModularConfig(null), 'Mage').beardStyle).toBe('none');
+    const masked: AvatarModularConfig = { ...sanitizeModularConfig(null), beardStyle: 'mask' };
+    expect(applyArchetype(masked, 'Barbarian').beardStyle).toBe('mask');
+  });
+});
+
+describe('applyHead', () => {
+  it('swaps the head, resets hair and sets the beard per head', () => {
+    const next = applyHead({ ...sanitizeModularConfig(null), hairStyle: 'mage' }, 'Barbarian');
+    expect(next.headStyle).toBe('Barbarian');
+    expect(next.hairStyle).toBe('default');
+    expect(next.beardStyle).toBe('long');
+    expect(applyHead(sanitizeModularConfig(null), 'Ranger').beardStyle).toBe('short');
+  });
+});
+
+describe('HarborAvatarHudComponent', () => {
+  let fixture: ComponentFixture<HarborAvatarHudComponent>;
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const railTabs = (): HTMLButtonElement[] =>
+    [...root().querySelectorAll('.hud-rail-tab')] as HTMLButtonElement[];
+  const cards = (): HTMLButtonElement[] =>
+    [...root().querySelectorAll('.hud-item-card')] as HTMLButtonElement[];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HarborAvatarHudComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(HarborAvatarHudComponent);
+    fixture.componentRef.setInput('config', sanitizeModularConfig(null));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('renders the five translated category tabs with pressed state', () => {
+    expect(railTabs()).toHaveLength(5);
+    expect(
+      railTabs()
+        .map(tab => tab.textContent)
+        .join(' '),
+    ).toContain('Cabeza');
+    expect(railTabs()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(railTabs()[1].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('emits categoryFocus and swaps subtabs when switching category', () => {
+    const seen: string[] = [];
+    fixture.componentInstance.categoryFocus.subscribe(category => seen.push(category));
+
+    railTabs()[1].click();
+    fixture.detectChanges();
+
+    expect(seen).toEqual(['body']);
+    expect(railTabs()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(root().textContent).toContain('Arquetipo');
+  });
+
+  it('emits the archetype config when picking a class card', () => {
+    const seen: AvatarModularConfig[] = [];
+    fixture.componentInstance.configChange.subscribe(config => seen.push(config));
+
+    railTabs()[1].click();
+    fixture.detectChanges();
+    expect(
+      [...root().querySelectorAll('.hud-item-label')].map(label => label.textContent?.trim()),
+    ).toContain('Caballero');
+    cards()
+      .find(card => card.textContent?.includes('Mago'))!
+      .click();
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.characterClass).toBe('Mage');
+    expect(seen[0]?.topStyle).toBe('Mage');
+  });
+
+  it('emits closed from the ready button', () => {
+    let closed = 0;
+    fixture.componentInstance.closed.subscribe(() => closed++);
+
+    root().querySelector<HTMLButtonElement>('.hud-ready')!.click();
+
+    expect(closed).toBe(1);
+  });
+
+  it('shows hair color swatches with translated names', () => {
+    [...root().querySelectorAll('.hud-chip')]
+      .find(chip => chip.textContent?.includes('Cabello'))!
+      .dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    const swatches = [...root().querySelectorAll('.hud-swatch')] as HTMLButtonElement[];
+    expect(swatches.length).toBeGreaterThan(0);
+    expect(swatches[0].getAttribute('aria-label')).toContain('Original');
+  });
+
+  it('labels the carousel arrows for assistive tech', () => {
+    const arrows = [...root().querySelectorAll('.hud-carousel-arrow')] as HTMLButtonElement[];
+    expect(arrows).toHaveLength(2);
+    expect(arrows[0].getAttribute('aria-label')).toContain('anteriores');
+    expect(arrows[1].getAttribute('aria-label')).toContain('siguientes');
+  });
+});

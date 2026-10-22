@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import {
-  InviteProfessorRequest,
+  MultiInviteProfessorRequest,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -54,7 +54,7 @@ describe('ProfessorAssignmentModalComponent', () => {
   });
 
   it('lists already assigned candidates first and blocks their selection', () => {
-    let emitted: InviteProfessorRequest | undefined;
+    let emitted: MultiInviteProfessorRequest | undefined;
     component.submitted.subscribe(value => (emitted = value));
     fixture.componentRef.setInput('assignedIds', ['stu-001']);
     fixture.detectChanges();
@@ -102,36 +102,50 @@ describe('ProfessorAssignmentModalComponent', () => {
 
     expect(emitted).toBe(false);
     expect(component.selectionError()).toBe('Debés seleccionar un usuario.');
+    fixture.detectChanges();
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('p.selected.error');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.textContent?.trim()).toBe('Debés seleccionar un usuario.');
   });
 
   it('emits a write professor assignment for the selected user', () => {
-    let payload: InviteProfessorRequest | undefined;
+    let payload: MultiInviteProfessorRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
     component.onCandidateRowClick(component.candidateRows()[0]);
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR' });
+    expect(payload).toEqual({ professorIds: ['prof-001'], rol: 'PROFESSOR' });
   });
 
   it('emits a read-only assignment when the rol changes', () => {
-    let payload: InviteProfessorRequest | undefined;
+    let payload: MultiInviteProfessorRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
     component.onCandidateRowClick(component.candidateRows()[0]);
     component.onRolChange('PROFESSOR_READ_ONLY');
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
+    expect(payload).toEqual({ professorIds: ['prof-001'], rol: 'PROFESSOR_READ_ONLY' });
   });
 
-  it('allows assigning a student as professor (teachers and students are candidates)', () => {
-    let payload: InviteProfessorRequest | undefined;
+  it('allows assigning multiple candidates simultaneously', () => {
+    let payload: MultiInviteProfessorRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
+    component.onCandidateRowClick(component.candidateRows()[0]);
     component.onCandidateRowClick(component.candidateRows()[1]);
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'stu-001', rol: 'PROFESSOR' });
+    expect(payload).toEqual({ professorIds: ['prof-001', 'stu-001'], rol: 'PROFESSOR' });
+  });
+
+  it('initializes selection from selectedIds input for safe retry workflows', () => {
+    fixture.componentRef.setInput('selectedIds', ['stu-001']);
+    fixture.detectChanges();
+
+    expect(component.selectedUserIds().has('stu-001')).toBe(true);
+    expect(component.selectedCount()).toBe(1);
+    expect(component.selectedUserName()).toBe('Sofía López');
   });
 });

@@ -4,6 +4,9 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
+/** Maximum character length allowed for a chat message payload. */
+export const CHAT_MESSAGE_MAX_LENGTH = 2000;
+
 /**
  * Channel returned by `GET /api/notifications/chat/channels`.
  * The HTTP interceptor turns the snake_case wire into these camelCase fields.
@@ -35,6 +38,12 @@ export interface ArchiveFlags {
   readonly pendingModerationKept: boolean;
 }
 
+/** One participant of a conversation, with the role they hold in that room. */
+export interface ConversationMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
 /** One room returned by `GET /api/notifications/chat/conversations`. */
 export interface Conversation {
   readonly id: string;
@@ -44,6 +53,23 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /**
+   * Participants with their role. Absent on older payloads: the ids stay in
+   * `memberIds` and the role is resolved from the roster.
+   */
+  readonly members?: readonly ConversationMember[];
+  /** Whether the signed-in person silenced the notices of this room (HU3/17). */
+  readonly muted: boolean;
+}
+
+/**
+ * Answer of `PUT /api/notifications/chat/channels/{channelId}/mute`.
+ * The case converter reads the `channel_id` wire key as camelCase. The call is
+ * idempotent: asking for the state a channel already has answers the same way.
+ */
+export interface ChannelMuteState {
+  readonly channelId: string;
+  readonly muted: boolean;
 }
 
 /** One person the caller already knows and offers to chat. */
@@ -86,20 +112,16 @@ export interface OpenConversationRequest {
   readonly reason?: string | null;
 }
 
-/** Spanish label for a room kind. */
-export function conversationKindLabel(kind: ConversationKind): string {
-  switch (kind) {
-    case 'STUDENT_PAIR':
-      return 'Compañeros';
-    case 'STUDENT_TEACHER':
-      return 'Alumno y docente';
-    case 'STAFF':
-      return 'Equipo docente';
-    case 'ADMIN_DIRECT':
-      return 'Administración';
-    case 'GROUP':
-      return 'Sala grupal';
-  }
+/**
+ * The message a message answers (HU3/22): who wrote it and its first words, so the quote can be
+ * drawn without loading it. When it is not available (hidden, gone) the author and the text are null.
+ */
+export interface ChatReplyReference {
+  readonly messageId: string;
+  readonly type: 'QUOTE' | 'THREAD_REPLY';
+  readonly authorId: string | null;
+  readonly content: string | null;
+  readonly available: boolean;
 }
 
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
@@ -109,6 +131,10 @@ export interface ChannelMessage {
   readonly authorRole: string;
   readonly content: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16); absent on older backends and plain messages. */
+  readonly mentions?: readonly string[];
+  /** The message it answers (HU3/22); absent or null when it answers nothing. */
+  readonly replyTo?: ChatReplyReference | null;
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -124,6 +150,10 @@ export interface ChatLiveMessage {
   readonly authorId: string;
   readonly body: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16), when there are any. */
+  readonly mentions?: readonly string[];
+  /** The message it answers (HU3/22); absent or null when it answers nothing. */
+  readonly replyTo?: ChatReplyReference | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -148,6 +178,65 @@ export interface CourseChannel {
   readonly type: ChannelType;
   readonly status: CourseChannelStatus;
   readonly members: readonly CourseChannelMember[];
+}
+
+/**
+ * Reads a course group channel whether the backend names its id `id` or `channel_id`.
+ * An empty id means the payload is not a room yet.
+ */
+export function normalizeCourseChannel(value: unknown): CourseChannel {
+  const raw = channelRecord(value);
+  const id = firstText(raw['id'], raw['channelId'], raw['conversationId']);
+  const courseId = firstText(raw['courseId']);
+  const status = raw['status'];
+  const members = readMembers(raw);
+  return {
+    id,
+    courseId,
+    type: 'COURSE_GROUP',
+    status: status === 'DRAFT' || status === 'READ_ONLY' || status === 'ACTIVE' ? status : 'ACTIVE',
+    members,
+  };
+}
+
+/** A channel sometimes arrives nested (`channel`, `data`) instead of at the root. */
+function channelRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  if (firstText(raw['id'], raw['channelId'], raw['conversationId'])) return raw;
+  for (const key of ['channel', 'data']) {
+    const nested = raw[key];
+    if (!nested || typeof nested !== 'object' || Array.isArray(nested)) continue;
+    const inner = nested as Record<string, unknown>;
+    if (firstText(inner['id'], inner['channelId'], inner['conversationId'])) return inner;
+  }
+  return raw;
+}
+
+function firstText(...values: readonly unknown[]): string {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+function readMembers(raw: Record<string, unknown>): CourseChannelMember[] {
+  if (Array.isArray(raw['members'])) {
+    return raw['members'].flatMap(member => {
+      if (!member || typeof member !== 'object') return [];
+      const row = member as Record<string, unknown>;
+      const userId = firstText(row['userId'], row['id']);
+      if (!userId) return [];
+      return [{ userId, role: firstText(row['role']) || 'STUDENT' }];
+    });
+  }
+  if (!Array.isArray(raw['memberIds'])) return [];
+  return raw['memberIds'].flatMap(memberId => {
+    const userId = firstText(memberId);
+    // Ids alone do not say who teaches. An empty role is resolved later from the
+    // roster, instead of labelling every author as a student.
+    return userId ? [{ userId, role: '' }] : [];
+  });
 }
 
 /**
@@ -217,11 +306,13 @@ export interface MessageBlockedFeedback {
  * Finite delivery state of a local chat message.
  *
  * - `SENDING`: Optimistic state while in flight over the wire.
+ * - `PENDING_REVIEW`: Under deferred asynchronous evaluation by Capa 2 LLM moderation (F1).
  * - `DELIVERED`: Acknowledged or broadcasted to the channel.
  * - `BLOCKED`: Rejected by backend moderation rules (HU 4/4 / RF-CHT-12).
  * - `FAILED`: Network or transport failure unrelated to moderation.
  */
-export type LocalMessageDeliveryStatus = 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+export type LocalMessageDeliveryStatus =
+  'SENDING' | 'PENDING_REVIEW' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
 
 /**
  * Rich local chat message entity stored in the channel state manager.
@@ -240,6 +331,10 @@ export interface LocalChatMessage {
   readonly text: string;
   /** Finite delivery status in the client session. */
   readonly status: LocalMessageDeliveryStatus;
+  /** Normalized moderation status conforming to frontend integration guide. */
+  readonly moderationStatus?: 'ALLOWED' | 'PENDING_REVIEW' | 'BLOCKED';
+  /** Flag marking optimistic local status before broadcast confirmation. */
+  readonly isPendingLocal?: boolean;
   /** Bubble orientation: 'me' for current user, 'them' for incoming messages. */
   readonly from: 'me' | 'them';
   /** ISO timestamp when the message was initiated on the client. */
@@ -253,6 +348,10 @@ export interface LocalChatMessage {
   readonly blockedAt?: string;
   /** Error detail if network transport failed. */
   readonly errorMessage?: string;
+  /** People this message mentions, kept so a retry sends them again. */
+  readonly mentions?: readonly string[];
+  /** The message it answers, kept so a retry sends the same parent again. */
+  readonly replyTo?: ChatReplyReference;
 }
 
 /**
@@ -265,6 +364,12 @@ export interface SendStompChatMessagePayload {
   readonly content: string;
   /** Client correlation id. Wire key: `client_message_id`. */
   readonly clientMessageId: string;
+  /** People the message mentions (HU3/16), absent when it mentions nobody. Wire key: `mentions`. */
+  readonly mentions?: readonly string[];
+  /** Message this one answers (HU3/22), absent for a plain message. Wire key: `parent_message_id`. */
+  readonly parentMessageId?: string;
+  /** How it relates to the parent; only a quote is sent. Wire key: `reply_type`. */
+  readonly replyType?: 'QUOTE';
 }
 
 /**
@@ -325,4 +430,24 @@ export interface StompSubscriptionHandle {
   readonly destination: string;
   /** Method to unsubscribe and release listeners. */
   readonly unsubscribe: () => void;
+}
+
+/** Unread count of one channel, from `GET /api/notifications/chat/unread`. */
+export interface ChatUnreadChannel {
+  /** Channel or conversation identifier. */
+  readonly channelId: string;
+  /** Messages the caller has not read in that channel. */
+  readonly count: number;
+}
+
+/**
+ * Per-channel unread counts for the signed-in person.
+ * `GET /api/notifications/chat/unread`. The case converter reads the snake_case wire,
+ * so `channel_id` and the `channels` collection arrive camelCase.
+ */
+export interface ChatUnreadBreakdown {
+  /** Total unread messages across every channel. */
+  readonly total: number;
+  /** One entry per channel with unread messages. */
+  readonly channels: readonly ChatUnreadChannel[];
 }

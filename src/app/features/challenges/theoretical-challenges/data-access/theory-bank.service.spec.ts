@@ -1,4 +1,4 @@
-import { HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -6,6 +6,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { HttpGenericService } from '../../../../core/http';
 
 import { isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
@@ -155,11 +156,31 @@ describe('TheoryBankService', () => {
     service.getItem(42).subscribe();
     expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42');
 
-    service.createItem(request).subscribe();
-    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request);
+    service.createItem(request, 'course-1').subscribe();
+    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request, {
+      params: { cohortId: 'course-1' },
+    });
 
     service.updateItem(42, request).subscribe();
-    expect(httpStub.put).toHaveBeenCalledWith('/theoretical-challenge/items/42', request);
+    expect(httpStub.put).toHaveBeenCalledWith(
+      '/theoretical-challenge/items/42',
+      request,
+      expect.anything(),
+    );
+    // HU51: the page explains the failure, so the global toast must not repeat it.
+    const putOptions = httpStub.put.mock.calls.at(-1)?.[2] as { context: HttpContext };
+    expect(putOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.previewImpact(42, request).subscribe();
+    expect(httpStub.post).toHaveBeenCalledWith(
+      '/theoretical-challenge/items/42/impact',
+      request,
+      expect.anything(),
+    );
+    // Each request carries its own context: a 503 retry mark on one must not reach the next.
+    const previewOptions = httpStub.post.mock.calls.at(-1)?.[2] as { context: HttpContext };
+    expect(previewOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(previewOptions.context).not.toBe(putOptions.context);
 
     service.deleteItem(42).subscribe();
     expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');

@@ -1,4 +1,5 @@
 import { CatalogOfferUpdateRequest, CourseCatalogManageOffer } from './catalog-manage.models';
+import { isLegacyOfferPrice } from './offer-price';
 
 /**
  * What the PATCH needs to flip `active` and leave everything else of the offer as it is.
@@ -12,7 +13,7 @@ export function togglePayload(
   return {
     customName: offer.customName,
     customDescription: offer.customDescription,
-    coinPrice: offer.coinPrice,
+    ...(isLegacyOfferPrice(offer.coinPrice) ? {} : { coinPrice: offer.coinPrice }),
     active,
   };
 }

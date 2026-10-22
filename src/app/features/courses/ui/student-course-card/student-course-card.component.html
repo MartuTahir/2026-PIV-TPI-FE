@@ -1,0 +1,5 @@
+<a class="course-link" [href]="courseHref()" (click)="openCourse($event)">
+  <generic-card padding="md">
+    <h3 class="course-name" [title]="course().name">{{ course().name }}</h3>
+  </generic-card>
+</a>

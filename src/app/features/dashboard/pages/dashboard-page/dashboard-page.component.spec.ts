@@ -1,20 +1,36 @@
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import {
+  CourseCohortItem,
+  CourseCohortPageResponse,
+} from '../../../courses/data-access/course-cohort.models';
 import { DashboardService } from '../../data-access/dashboard.service';
+import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
+import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
 import { DashboardPageComponent } from './dashboard-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+@Component({ selector: 'app-student-home', template: 'Resumen del alumno' })
+class StudentHomeStub {
+  readonly cohorts = input.required<readonly CourseCohortItem[]>();
+}
+
+@Component({ selector: 'app-professor-home', template: 'Resumen del profesor' })
+class ProfessorHomeStub {
+  readonly cohorts = input.required<readonly CourseCohortItem[]>();
+  readonly totalCourses = input.required<number>();
+}
 
 const PAGE: CourseCohortPageResponse = {
   content: [
     {
-      id: 'cohort-prog4',
+      id: 'course-1',
       courseBaseName: 'Programación IV',
       status: 'ACTIVE',
       startDate: '2026-03-02',
@@ -31,7 +47,7 @@ const PAGE: CourseCohortPageResponse = {
 describe('DashboardPageComponent', () => {
   let fixture: ComponentFixture<DashboardPageComponent>;
   let enabled: () => boolean;
-  const value = signal<CourseCohortPageResponse | undefined>(undefined);
+  const value = signal<CourseCohortPageResponse | undefined>(PAGE);
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
 
@@ -45,12 +61,7 @@ describe('DashboardPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        {
-          provide: TokenStoreService,
-          useValue: {
-            hasAnyRole: (allowed: Role[]): boolean => roles.some(r => allowed.includes(r)),
-          },
-        },
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => roles } },
         {
           provide: AuthService,
           useValue: {
@@ -71,6 +82,10 @@ describe('DashboardPageComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(DashboardPageComponent, {
+      remove: { imports: [StudentHomeComponent, ProfessorHomeComponent] },
+      add: { imports: [StudentHomeStub, ProfessorHomeStub] },
+    });
     fixture = TestBed.createComponent(DashboardPageComponent);
     fixture.detectChanges();
   }
@@ -81,47 +96,35 @@ describe('DashboardPageComponent', () => {
     error.set(undefined);
   });
 
-  it('shows a student their real cohorts and an empty timeline', () => {
+  it('shows the student summary only for a student', () => {
     create(['STUDENT']);
-
     expect(enabled()).toBe(true);
-    expect(element().textContent).toContain('Programación IV');
-    expect(element().textContent).not.toContain('mar 2026 – jul 2026');
-    expect(element().textContent).toContain('Sin vencimientos');
-    expect(element().querySelector('.timeline-list')).toBeNull();
+    expect(element().querySelector('app-student-home')).not.toBeNull();
+    expect(element().querySelector('app-professor-home')).toBeNull();
   });
 
-  it('opens the course of the clicked cohort', () => {
-    create(['STUDENT']);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    element().querySelector<HTMLElement>('.recent-card button')?.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-prog4', 'general']);
+  it('shows the professor summary only for a professor', () => {
+    create(['PROFESSOR']);
+    expect(enabled()).toBe(true);
+    expect(element().querySelector('app-professor-home')).not.toBeNull();
+    expect(element().querySelector('app-student-home')).toBeNull();
   });
 
-  it('shows the loading and error states', () => {
-    create(['STUDENT']);
+  it('does not load cohorts for an admin or gestor', () => {
+    create(['GESTOR']);
+    expect(enabled()).toBe(false);
+    expect(element().querySelector('app-student-home')).toBeNull();
+    expect(element().querySelector('app-professor-home')).toBeNull();
+  });
 
+  it('shows a skeleton and then a local error state', () => {
+    create(['STUDENT']);
     isLoading.set(true);
     fixture.detectChanges();
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
-
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     isLoading.set(false);
     error.set(new Error('boom'));
     fixture.detectChanges();
     expect(element().querySelector('generic-callout')).not.toBeNull();
-    expect(element().querySelector('app-recent-courses')).toBeNull();
   });
-
-  for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] satisfies Role[]) {
-    it(`gives ${role} no student content and sends no cohorts request`, () => {
-      create([role]);
-
-      expect(enabled()).toBe(false);
-      expect(element().querySelector('app-recent-courses')).toBeNull();
-      expect(element().querySelector('app-home-timeline')).toBeNull();
-      expect(element().textContent).toContain('Tu inicio todavía no tiene resumen');
-    });
-  }
 });

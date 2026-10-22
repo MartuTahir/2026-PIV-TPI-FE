@@ -1,0 +1,30 @@
+:host {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+}
+
+.dashboard-summary {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.requests {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding-inline: 12px;
+  font-size: var(--fs-small);
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.summary-actions a {
+  flex: 1 1 9rem;
+}

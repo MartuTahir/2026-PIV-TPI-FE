@@ -1,16 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
-  GenericTabItem,
-  GenericTabs,
-} from '@2026-p4-fe/ui';
+import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import {
   BackofficeGroup,
   BackofficeSection,
@@ -22,6 +21,7 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 
+import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
 
@@ -30,66 +30,57 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   sections: BackofficeSection[];
 }
 
-/** Prefix of the ids that link each tab to the panel it controls. */
-const TABS_ID_PREFIX = 'backoffice-tabs';
-
-/** Where the breadcrumb takes the user back to: the overview of the Backoffice. */
-const HOME_ROUTE = '/admin';
-
 /**
- * Layout for the Backoffice (Tema 12) admin routes: the sections of the active group as tabs above
- * the routed screen (the groups themselves live in the shell rail), with the ErrorApi notifications
- * captured by `adminErrorInterceptor` above whichever is active.
+ * Layout for the Backoffice (Tema 12) admin routes: the sections of the active group as navigation
+ * tabs above the routed screen (the groups themselves live in the shell rail), with the ErrorApi
+ * notifications captured by `adminErrorInterceptor` above whichever is active. Each tab is a real
+ * link (`GenericNavTabs`), since choosing one changes the URL.
  */
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [GenericBreadcrumb, GenericTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
-  providers: [BackofficeStatusService],
+  imports: [
+    GenericNavTabLink,
+    GenericNavTabs,
+    RouterLink,
+    RouterOutlet,
+    TPipe,
+    AdminNotificationCenterComponent,
+  ],
+  providers: [BackofficeStatusService, CourseLookupService],
   template: `
     @if (activeGroup()) {
       <header class="section-header">
-        <generic-breadcrumb
-          [items]="breadcrumb()"
-          [showHome]="true"
-          [homeLabel]="'admin.backoffice.title' | t"
-          [navLabel]="'admin.backoffice.nav.location' | t"
-          (homeClick)="goTo(homeRoute)"
-          (itemClick)="goTo($event.id)"
-        />
-        <generic-tabs
-          [idPrefix]="tabsIdPrefix"
-          [tabs]="tabs()"
-          [activeId]="activeRoute()"
-          (tabChange)="goTo($event.id)"
-        />
+        <!-- One section left to choose from is no choice: the top bar breadcrumb already says where it is.
+             A screen that hangs from a section has no tabs either: its crumb is the way back. -->
+        @if (tabs().length > 1 && !onDetail()) {
+          <generic-nav-tabs
+            [items]="tabs()"
+            [activeId]="activeRoute()"
+            align="center"
+            [navLabel]="'admin.backoffice.nav.sections' | t"
+          >
+            <!-- The kit asks the link template for its own tab class and aria-current. -->
+            <ng-template genericNavTabLink let-item let-active="active">
+              <a
+                class="tpi-tab"
+                [routerLink]="item.href"
+                [attr.aria-current]="active ? 'page' : null"
+              >
+                {{ item.label }}
+                @if (item.count !== undefined) {
+                  <span class="tpi-count">{{ item.count }}</span>
+                }
+              </a>
+            </ng-template>
+          </generic-nav-tabs>
+        }
       </header>
     }
     <app-admin-notification-center />
-    <div
-      [attr.role]="panelId() ? 'tabpanel' : null"
-      [attr.id]="panelId()"
-      [attr.aria-labelledby]="tabId()"
-    >
-      <router-outlet />
-    </div>
+    <router-outlet />
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .section-header {
-      margin-bottom: 0.75rem;
-    }
-    generic-tabs {
-      display: block;
-      overflow-x: auto;
-    }
-    generic-breadcrumb {
-      display: block;
-      margin-bottom: 0.25rem;
-    }
-  `,
+  styleUrl: './backoffice-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BackofficeShellComponent {
@@ -97,10 +88,7 @@ export class BackofficeShellComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly status = inject(BackofficeStatusService);
   private readonly i18n = inject(I18nPort);
-  private readonly tabsRef = viewChild(GenericTabs);
-
-  protected readonly homeRoute = HOME_ROUTE;
-  protected readonly tabsIdPrefix = TABS_ID_PREFIX;
+  private readonly courses = inject(CourseLookupService);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -110,6 +98,29 @@ export class BackofficeShellComponent {
     ),
     { initialValue: this.router.url },
   );
+
+  /** The course the screen on display is about, when its path carries one; null otherwise. */
+  private readonly courseOnScreen = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    for (const screen of SUB_SCREENS) {
+      const param = screen.paramIsCourse ? matchScreen(path, screen.segments) : null;
+      if (param) {
+        return param;
+      }
+    }
+    return null;
+  });
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(this.pageCrumbs);
+    // The breadcrumb names that course: ask for its name as soon as the path has it.
+    effect(() => {
+      const course = this.courseOnScreen();
+      if (course) {
+        this.courses.request([course]);
+      }
+    });
+  }
 
   /** The section whose route is the longest prefix of the current URL ("/admin" only matches itself). */
   protected readonly activeId = computed(() => {
@@ -121,7 +132,21 @@ export class BackofficeShellComponent {
     return match?.id ?? '';
   });
 
-  /** Route of the active section; the id of its tab. */
+  /**
+   * Whether the screen on display hangs from a section (a record, a form, a run): it keeps the
+   * group of its section but not the tabs, so the page title is the one thing to read first.
+   */
+  protected readonly onDetail = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    const section = SECTIONS.find(candidate => candidate.id === this.activeId());
+    return (
+      SUB_SCREENS.some(screen => matchScreen(path, screen.segments) !== null) ||
+      (section !== undefined && path.startsWith(`${section.route}/`))
+    );
+  });
+
+  /** Route of the active section; the id of its tab, so a guard that holds the navigation back
+   *  keeps the current section marked. */
   protected readonly activeRoute = computed(
     () => SECTIONS.find(section => section.id === this.activeId())?.route ?? '',
   );
@@ -150,34 +175,25 @@ export class BackofficeShellComponent {
   );
 
   /** Sections of the active group, as tabs. A counter shows only when there is something to attend to. */
-  protected readonly tabs = computed<GenericTabItem[]>(() => {
+  protected readonly tabs = computed<GenericNavTabItem[]>(() => {
     this.i18n.lang();
     return (this.activeGroup()?.sections ?? []).map(section => {
       const count = this.countOf(section.id);
       return {
         id: section.route,
+        href: section.route,
         label: this.i18n.t(section.labelKey),
         ...(count > 0 ? { count } : {}),
       };
     });
   });
 
-  /** Ids that link the routed screen to the tab that opened it; null where there are no tabs. */
-  protected readonly panelId = computed(() => {
-    const tabs = this.tabsRef();
-    return tabs && this.activeGroup() ? tabs.panelId(this.activeRoute()) : null;
-  });
-  protected readonly tabId = computed(() => {
-    const tabs = this.tabsRef();
-    return tabs && this.activeGroup() ? tabs.tabId(this.activeRoute()) : null;
-  });
-
   /**
-   * Trail from the Backoffice to the current screen: the group, the section the tabs mark and, on a
-   * screen that hangs from a section, that screen. Empty on the overview and outside any group.
-   * Each item carries the route it leads to as its id; a group leads to its first section.
+   * Crumbs after the group, which the top bar already derives from the rail: the section the tabs
+   * mark and, on a screen that hangs from a section, that screen. Empty on the overview and outside
+   * any group.
    */
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
+  private readonly pageCrumbs = computed<PageCrumb[]>(() => {
     this.i18n.lang();
     const group = this.activeGroup();
     const section = SECTIONS.find(candidate => candidate.id === this.activeId());
@@ -185,17 +201,16 @@ export class BackofficeShellComponent {
       return [];
     }
     const path = this.url().split(/[?#]/)[0];
-    const trail: GenericBreadcrumbItem[] = [
-      { id: group.sections[0].route, label: this.i18n.t(group.labelKey) },
-      { id: section.route, label: this.i18n.t(section.labelKey) },
-    ];
+    const trail: PageCrumb[] = [{ label: this.i18n.t(section.labelKey), path: section.route }];
     for (const screen of SUB_SCREENS) {
       const param = matchScreen(path, screen.segments);
       if (param !== null && screen.sectionId === section.id) {
         const name = screen.paramLabelPrefix
           ? this.nameOfCode(screen.paramLabelPrefix, param)
-          : param;
-        trail.push({ id: path, label: this.i18n.t(screen.labelKey, { name }) });
+          : screen.paramIsCourse
+            ? this.courses.label(param)
+            : param;
+        trail.push({ label: this.i18n.t(screen.labelKey, { name }) });
         break;
       }
     }
@@ -212,14 +227,5 @@ export class BackofficeShellComponent {
   private nameOfCode(prefix: string, code: string): string {
     const key = `${prefix}.${snakeToCamel(code)}`;
     return this.i18n.has(key) ? this.i18n.t(key) : code;
-  }
-
-  /**
-   * Goes to a route of the Backoffice from a tab or the breadcrumb.
-   *
-   * @param route route to navigate to.
-   */
-  protected goTo(route: string): void {
-    void this.router.navigateByUrl(route);
   }
 }

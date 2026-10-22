@@ -125,4 +125,82 @@ describe('MonthMetricsComponent', () => {
     expect(statNamed('Proyección de cierre')).toBeUndefined();
     expect(stats().length).toBe(5);
   });
+
+  describe('columns by the width of the block', () => {
+    /**
+     * The rules of one container query of the component's stylesheet. jsdom does not evaluate
+     * container queries, so the layout is checked where it is written: in the style the component
+     * ships.
+     *
+     * @param maxWidth the `max-width` of the container query.
+     * @returns the text between the braces of that query.
+     */
+    function containerRules(maxWidth: string): string {
+      const css = Array.from(document.head.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .find(text => text.includes('.stats.closed'));
+      const opening = `@container (max-width: ${maxWidth})`;
+      const start = css?.indexOf(opening) ?? -1;
+      if (!css || start < 0) {
+        throw new Error(`The stylesheet has no "${opening}" query`);
+      }
+      let depth = 0;
+      for (let at = css.indexOf('{', start); at < css.length; at++) {
+        depth += css[at] === '{' ? 1 : css[at] === '}' ? -1 : 0;
+        if (depth === 0) {
+          return css.slice(css.indexOf('{', start) + 1, at);
+        }
+      }
+      throw new Error(`The "${opening}" query is not closed`);
+    }
+
+    /**
+     * The `grid-template-columns` a selector gets inside a block of rules.
+     *
+     * @param rules the text of a container query.
+     * @param selector the selector, as written in the stylesheet.
+     * @returns the columns, or `undefined` when the selector has no rule there.
+     */
+    function columnsOf(rules: string, selector: string): string | undefined {
+      const escaped = selector.replace(/\./g, '\\.');
+      const rule = new RegExp(`${escaped}(?:\\[[^\\]]*\\])*\\s*\\{([^}]*)\\}`).exec(rules);
+      return /grid-template-columns:\s*([^;]+)/.exec(rule?.[1] ?? '')?.[1].trim();
+    }
+
+    it('stacks the five figures of a closed month at 30 rem, where two columns leave one alone', () => {
+      // GIVEN a closed month, which draws five figures
+      render({ ...MONTH, isPartial: false, projectedCloseUsd: MONTH.costUsd });
+
+      // WHEN the block is 30 rem wide or less
+      const rules = containerRules('30rem');
+
+      // THEN the closed month takes one column, and the open one keeps two columns of three rows
+      expect(element().querySelector('ul.stats')?.classList.contains('closed')).toBe(true);
+      expect(columnsOf(rules, '.stats.closed')).toBe('minmax(0, 1fr)');
+      expect(columnsOf(rules, '.stats')).toBe('repeat(2, minmax(0, 1fr))');
+    });
+
+    it('keeps one column for every figure at 16 rem, closed month included', () => {
+      // GIVEN the narrowest block
+      render({ ...MONTH, isPartial: false, projectedCloseUsd: MONTH.costUsd });
+
+      // WHEN
+      const rules = containerRules('16rem');
+
+      // THEN
+      expect(columnsOf(rules, '.stats')).toBe('minmax(0, 1fr)');
+    });
+  });
+
+  it('has its help beside the heading, out of the heading itself', () => {
+    // GIVEN / WHEN
+    render();
+
+    // THEN
+    const button = element().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Datos del mes');
+    expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
+  });
 });

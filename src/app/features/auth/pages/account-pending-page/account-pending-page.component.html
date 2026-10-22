@@ -1,6 +1,6 @@
 <div class="account-pending">
-  <div class="account-pending__card">
-    <div class="account-pending__emoji" aria-hidden="true">
+  <div class="account-pending-card">
+    <div class="account-pending-emoji" aria-hidden="true">
       @if (isPendingEmail()) {
         📧
       } @else {
@@ -8,7 +8,7 @@
       }
     </div>
 
-    <generic-title [level]="1" class="account-pending__title">
+    <generic-title [level]="1" class="account-pending-title">
       @if (isPendingEmail()) {
         Verificá tu email
       } @else {
@@ -16,7 +16,7 @@
       }
     </generic-title>
 
-    <p class="account-pending__subtitle">
+    <p class="account-pending-subtitle">
       @if (isPendingEmail()) {
         Tu cuenta ya fue registrada
       } @else {
@@ -24,7 +24,7 @@
       }
     </p>
 
-    <p class="account-pending__copy">
+    <p class="account-pending-copy">
       @if (isPendingEmail()) {
         Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y
         tu email está en la lista habilitada, después de verificarlo tu cuenta quedará activa sin
@@ -38,7 +38,7 @@
 
     @switch (checkState()) {
       @case ('still-pending') {
-        <div class="account-pending__alert account-pending__alert--warning">
+        <div class="account-pending-alert account-pending-alert-warning">
           @if (isPendingEmail()) {
             Tu email todavía no fue verificado.
           } @else {
@@ -47,7 +47,7 @@
         </div>
       }
       @case ('now-active') {
-        <div class="account-pending__alert account-pending__alert--success">
+        <div class="account-pending-alert account-pending-alert-success">
           ¡Tu cuenta ya está activa! Iniciá sesión de nuevo para que se actualice.
         </div>
       }
@@ -55,18 +55,18 @@
 
     @if (checkState() === 'now-active') {
       <generic-button
-        variant="magenta"
+        variant="secondary"
         size="lg"
-        class="account-pending__action"
+        class="account-pending-action"
         (click)="reLogin()"
       >
         Iniciar sesión de nuevo
       </generic-button>
     } @else {
       <generic-button
-        variant="cyan"
+        variant="primary"
         size="lg"
-        class="account-pending__action"
+        class="account-pending-action"
         [disabled]="checkState() === 'checking'"
         (click)="checkStatus()"
       >
@@ -79,7 +79,7 @@
       <generic-button
         variant="ghost"
         size="md"
-        class="account-pending__action"
+        class="account-pending-action"
         (click)="requestLogout()"
       >
         Cerrar sesión
@@ -87,13 +87,13 @@
     }
   </div>
 
-  <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" size="sm">
-    <p>¿Estás seguro que querés cerrar sesión?</p>
-    <div footer class="confirm-actions">
-      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">Cancelar</generic-button>
-      <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
-        Cerrar sesión
-      </generic-button>
-    </div>
-  </generic-modal>
+  <generic-confirm-modal
+    [(open)]="logoutConfirmOpen"
+    [title]="'auth.accountPending.logoutConfirm.title' | t"
+    [message]="'auth.accountPending.logoutConfirm.text' | t"
+    [confirmLabel]="'auth.accountPending.logoutConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="confirmLogout()"
+  />
 </div>

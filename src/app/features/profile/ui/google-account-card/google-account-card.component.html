@@ -1,13 +1,23 @@
 <generic-card>
   <div class="stack">
-    <generic-title [level]="2">{{ 'profile.googleAccount.title' | t }}</generic-title>
+    <div class="title-row">
+      <h2>{{ 'profile.googleAccount.title' | t }}</h2>
+      <app-help-hint [topic]="help.google" />
+    </div>
 
     @if (linked()) {
       <p class="address">{{ email() }}</p>
-      <generic-badge tone="green">{{ 'profile.googleAccount.linked' | t }}</generic-badge>
-      <generic-text size="sm">{{ 'profile.googleAccount.linkedHint' | t }}</generic-text>
+      <generic-badge tone="success">{{ 'profile.googleAccount.linked' | t }}</generic-badge>
+      <generic-text size="md">{{ 'profile.googleAccount.linkedHint' | t }}</generic-text>
       <div class="actions">
-        <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="askUnlink()">
+        <generic-button
+          [block]="true"
+          variant="secondary"
+          size="md"
+          [disabled]="busy()"
+          (click)="askUnlink()"
+        >
+          <generic-icon name="link" [size]="16" />
           {{ 'profile.googleAccount.unlink' | t }}
         </generic-button>
       </div>
@@ -23,22 +33,30 @@
         (valueChange)="code.set($event)"
       />
       <div class="actions">
-        <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-          {{ 'profile.googleAccount.confirm' | t }}
+        <generic-button
+          [block]="true"
+          variant="primary"
+          size="md"
+          [disabled]="busy()"
+          (click)="submitCode()"
+        >
+          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
         </generic-button>
-        <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="codeCancel.emit()">
+        <generic-button
+          [block]="true"
+          variant="ghost"
+          size="md"
+          [disabled]="busy()"
+          (click)="codeCancel.emit()"
+        >
           {{ 'profile.googleAccount.cancel' | t }}
         </generic-button>
       </div>
     } @else {
-      <generic-text size="sm">
-        <strong>{{ 'profile.googleAccount.emptyTitle' | t }}.</strong>
-        {{ 'profile.googleAccount.emptyDescription' | t }}
-      </generic-text>
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"
-        [block]="false"
+        [block]="true"
         [busy]="busy()"
         (credential)="credential.emit($event)"
         (unavailable)="unavailable.emit()"
@@ -47,36 +65,23 @@
   </div>
 </generic-card>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="replacementShown"
   [title]="'profile.googleAccount.replaceTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.googleAccount.cancel' | t"
->
-  <p>{{ 'profile.googleAccount.replaceText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="replacementCancel.emit()">
-      {{ 'profile.googleAccount.cancel' | t }}
-    </generic-button>
-    <generic-button variant="primary" size="sm" (click)="replacementAccept.emit()">
-      {{ 'profile.googleAccount.replaceAccept' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.googleAccount.replaceText' | t"
+  [confirmLabel]="'profile.googleAccount.replaceAccept' | t"
+  [cancelLabel]="'profile.googleAccount.cancel' | t"
+  destructive
+  (confirmed)="replacementAccept.emit()"
+  (cancelled)="replacementCancel.emit()"
+/>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="unlinkOpen"
   [title]="'profile.googleAccount.unlinkTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.googleAccount.cancel' | t"
->
-  <p>{{ 'profile.googleAccount.unlinkText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="unlinkOpen.set(false)">
-      {{ 'profile.googleAccount.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirmUnlink()">
-      {{ 'profile.googleAccount.unlink' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.googleAccount.unlinkText' | t"
+  [confirmLabel]="'profile.googleAccount.unlink' | t"
+  [cancelLabel]="'profile.googleAccount.cancel' | t"
+  destructive
+  (confirmed)="confirmUnlink()"
+/>

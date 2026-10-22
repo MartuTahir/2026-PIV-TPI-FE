@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
-import { TheoryItemFormComponent } from './theory-item-form.component';
+import { TheoryItemFormComponent, rebalanceWeights } from './theory-item-form.component';
 
 describe('TheoryItemFormComponent', () => {
   beforeEach(() => {
@@ -438,6 +438,119 @@ describe('TheoryItemFormComponent', () => {
     });
   });
 
+  describe('weights per option, automatic or fixed', () => {
+    const weightedItem = (weights: number[]): TheoryItem => ({
+      itemId: 5,
+      itemVersionId: 50,
+      versionNumber: 1,
+      statement: '¿Cuáles son principios SOLID?',
+      type: 'MULTIPLE_CHOICE',
+      authorId: 'teacher-1',
+      totalVersions: 1,
+      createdAt: '2026-10-01T10:00:00Z',
+      payload: { options: ['A', 'B', 'C', 'D'], multipleAnswers: true },
+      criterion: { weights, scoring: { mode: 'WEIGHTED', floor: 0 } },
+    });
+
+    it('splits what the fixed correct options leave among the automatic ones', () => {
+      expect(rebalanceWeights([0, 0, 0, -20], [])).toEqual([0, 0, 0, -20]);
+      expect(rebalanceWeights([1, 1, 1, -20], [])).toEqual([34, 33, 33, -20]);
+      expect(rebalanceWeights([50, 1, 1, 0], [0])).toEqual([50, 25, 25, 0]);
+      expect(rebalanceWeights([60, 1, 1, 0], [0])).toEqual([60, 20, 20, 0]);
+      expect(rebalanceWeights([70, 30, 1, 0], [0, 1])).toEqual([70, 30, 1, 0]);
+    });
+
+    it('leaves the automatic ones as they are when the fixed ones take the whole 100 %', () => {
+      expect(rebalanceWeights([100, 33, 33, 0], [0])).toEqual([100, 33, 33, 0]);
+    });
+
+    it('fixes a typed weight and splits the rest of the correct options', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+      component.toggleMcCorrectOption(2);
+      expect(component.mcWeights().slice(0, 3)).toEqual([34, 33, 33]);
+
+      component.updateMcWeight(0, 50);
+
+      expect(component.mcWeights().slice(0, 3)).toEqual([50, 25, 25]);
+      expect(component.mcWeightLocks()).toEqual([0]);
+      expect(component.mcWeightsValid()).toBe(true);
+    });
+
+    it('gives a fixed weight back to the automatic split', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+      component.updateMcWeight(0, 70);
+      expect(component.mcWeights().slice(0, 2)).toEqual([70, 30]);
+
+      component.toggleMcWeightLock(0);
+
+      expect(component.mcWeightLocks()).toEqual([]);
+      expect(component.mcWeights().slice(0, 2)).toEqual([50, 50]);
+    });
+
+    it('keeps a wrong option out of the 100 % and out of the fixed ones', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+
+      component.updateMcWeight(2, -25);
+
+      expect(component.mcWeights().slice(0, 3)).toEqual([50, 50, -25]);
+      expect(component.mcWeightLocks()).toEqual([]);
+    });
+
+    it('splits evenly again and drops every fixed weight', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+      component.updateMcWeight(0, 80);
+
+      component.splitMcWeightsEvenly();
+
+      expect(component.mcWeightLocks()).toEqual([]);
+      expect(component.mcWeights().slice(0, 2)).toEqual([50, 50]);
+    });
+
+    it('opens a saved question with uneven weights fixed, so they do not move', () => {
+      const { component } = render('MULTIPLE_CHOICE', weightedItem([60, 40, 0, -10]));
+
+      expect(component.mcWeightLocks()).toEqual([0, 1]);
+      component.toggleMcCorrectOption(2);
+
+      expect(component.mcWeights()).toEqual([60, 40, 1, -10]);
+      expect(component.mcWeightsValid()).toBe(false);
+    });
+
+    it('opens a saved question with an even split all automatic', () => {
+      const { component } = render('MULTIPLE_CHOICE', weightedItem([50, 50, 0, 0]));
+
+      expect(component.mcWeightLocks()).toEqual([]);
+      component.toggleMcCorrectOption(2);
+
+      expect(component.mcWeights()).toEqual([34, 33, 33, 0]);
+    });
+
+    it('shows the automatic or fixed toggle only next to the correct options', () => {
+      const { fixture, component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+      component.updateMcWeight(0, 70);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      const toggles = Array.from(el.querySelectorAll('.weight-lock'));
+      expect(toggles.map(toggle => toggle.textContent?.trim())).toEqual(['Fijo', 'Auto']);
+      expect(toggles[0].getAttribute('aria-pressed')).toBe('true');
+      // The kit forwards ariaLabel to its own button, so the name lives there.
+      expect(toggles[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Devolver la opción 1 al reparto automático',
+      );
+    });
+  });
+
   describe('code the student reads to answer', () => {
     const codeItem: TheoryItem = {
       itemId: 9,
@@ -457,23 +570,18 @@ describe('TheoryItemFormComponent', () => {
         button.textContent?.includes(text),
       );
 
-    it('offers to add code under the statement, without a code field until asked', () => {
-      const { fixture, component } = render('NUMERIC');
+    it('does not offer code for a new question: code belongs to the practical challenges', () => {
+      const { fixture, component } = render('SHORT_ANSWER');
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('.statement-code')).toBeNull();
-      buttons(el, 'Agregar código')[0].click();
-      fixture.detectChanges();
-
-      expect(component.hasCode()).toBe(true);
-      expect(el.querySelector('.statement-code textarea')).not.toBeNull();
-      expect(el.querySelector('.statement-code generic-select')).not.toBeNull();
+      expect(buttons(el, 'Agregar código')).toEqual([]);
+      expect(component.hasCode()).toBe(false);
     });
 
     it('sends the code inside the statement, as a fence the backend stores as text', () => {
-      const { component } = render('NUMERIC');
+      const { component } = render('NUMERIC', codeItem);
       component.statement.set('¿Qué imprime?');
-      component.addCode();
       component.codeLanguage.set('python');
       component.codeSource.set('print(2 * 3)');
 
@@ -516,6 +624,35 @@ describe('TheoryItemFormComponent', () => {
 
       const lead = (fixture.nativeElement as HTMLElement).querySelector('.item-form-lead');
       expect(lead?.querySelector('.statement-code')).not.toBeNull();
+    });
+  });
+
+  describe('icon-only buttons', () => {
+    const namesOf = (el: HTMLElement): string[] =>
+      Array.from(el.querySelectorAll('.ordering-item-row button')).map(
+        button => button.getAttribute('aria-label') ?? '',
+      );
+
+    it('names the move and remove buttons of each ordering row by its position', () => {
+      const { fixture, component } = render('ORDERING');
+      component.addOrderingItem();
+      fixture.detectChanges();
+
+      const names = namesOf(fixture.nativeElement as HTMLElement);
+      expect(names).toContain('Subir el elemento 2');
+      expect(names).toContain('Bajar el elemento 1');
+      expect(names).toContain('Eliminar el elemento 3');
+      expect(names.every(name => name !== '')).toBe(true);
+    });
+
+    it('draws no character as the icon of a remove button', () => {
+      const { fixture, component } = render('SHORT_ANSWER');
+      component.addSaAnswer();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).not.toContain('✕');
+      expect(el.querySelector('[aria-label="Eliminar la respuesta 2"]')).not.toBeNull();
     });
   });
 });

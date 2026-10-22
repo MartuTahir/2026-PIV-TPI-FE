@@ -1,0 +1,97 @@
+<section class="test-cards-section" [attr.aria-labelledby]="titleId">
+  <div class="title-row">
+    <generic-title [id]="titleId" tabindex="-1" [level]="2">
+      {{ 'autoGrading.cards.sectionTitle' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.tests" />
+  </div>
+
+  @if (store.suitesUnsupported()) {
+    <generic-callout tone="warning" [title]="'autoGrading.cards.unsupportedTitle' | t">
+      <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>
+    </generic-callout>
+  } @else {
+    <app-test-totals
+      [cards]="store.cards()"
+      [validationStatus]="store.validation().status"
+      [validationErrorKind]="store.validation().errorKind"
+      [serverErrors]="totalsServerErrors()"
+      [overlapCount]="overlapCount()"
+      [errorCount]="store.validation().errorCount"
+      (split)="onSplit($event)"
+      (validate)="onValidate()"
+    />
+  }
+
+  @if (generalServerErrors().length > 0 || hiddenErrorCount() > 0) {
+    <div data-testid="general-server-errors">
+      <generic-callout tone="danger" [title]="'autoGrading.validation.generalTitle' | t">
+        <app-validation-errors [errors]="generalServerErrors()" [showField]="true" />
+        @if (hiddenErrorCount() > 0) {
+          <generic-text size="sm">{{ hiddenErrorsText() }}</generic-text>
+        }
+      </generic-callout>
+    </div>
+  }
+
+  <div class="test-cards-section-toolbar">
+    @if (store.cards().length === 0 && !store.suitesUnsupported()) {
+      <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
+    }
+    <div class="test-cards-section-add">
+      @if (store.suitesUnsupported()) {
+        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+      } @else if (addDisabledReason(); as reason) {
+        <!-- ui-review: UI-035; the add buttons are exclusive @if branches, only one primary renders -->
+        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+        <generic-text size="sm">{{ reason }}</generic-text>
+      } @else if (cardTypes().length === 1) {
+        <generic-button data-testid="add-card" variant="primary" (click)="onAddSingle()">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+      } @else {
+        <generic-dropdown
+          [label]="'autoGrading.cards.add' | t"
+          [items]="addItems()"
+          (itemSelect)="onAdd($event)"
+        />
+      }
+    </div>
+  </div>
+
+  @if (store.cards().length > 0) {
+    <ol class="test-cards-section-list">
+      @for (card of store.cards(); track card.uid; let index = $index) {
+        <li>
+          <app-test-card
+            [card]="card"
+            [position]="index + 1"
+            [total]="store.cards().length"
+            [typeLabel]="typeLabels().get(card.typeId) ?? ''"
+            [errors]="store.cardErrors()[card.uid] ?? {}"
+            [canDuplicate]="store.canAddCard()"
+            [treeStatus]="treeStatus()"
+            [classes]="treeClasses()"
+            [serverErrors]="cardServerErrors().get(card.uid) ?? []"
+            [allTouched]="store.allTouched()"
+            (patch)="onPatch(card.uid, $event)"
+            (visibilityChange)="onVisibilityChange(card.uid, $event)"
+            (move)="onMove(card.uid, $event, index + 1)"
+            (duplicate)="onDuplicate(card.uid)"
+            (remove)="onRemove(card.uid)"
+            (toggleCollapsed)="store.toggleCollapsed(card.uid)"
+          />
+        </li>
+      }
+    </ol>
+  }
+  <p class="test-cards-section-status" role="status" aria-live="polite">
+    @for (announcement of moveAnnouncement(); track announcement.id) {
+      <span>{{ announcement.text }}</span>
+    }
+  </p>
+</section>

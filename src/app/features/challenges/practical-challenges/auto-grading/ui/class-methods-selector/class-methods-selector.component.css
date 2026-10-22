@@ -1,0 +1,52 @@
+.class-methods-selector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.class-methods-selector-methods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.class-methods-selector-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  margin-bottom: var(--space-1, 0.25rem);
+  padding: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+.class-methods-selector-count {
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+.class-methods-selector-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
+/*
+ * The help button sits on the label line, at the end of its field, over the field box, so the
+ * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
+ * the label line; the kit has no smaller spacing token.
+ */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: calc(var(--space-1) / -2);
+  right: 0;
+}

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { formatDate, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -14,9 +13,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDataItem,
+  GenericDataList,
+  GenericDisclosure,
+  GenericDrawer,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -24,6 +26,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
   DimensionError,
@@ -31,8 +36,9 @@ import {
   readRunDate,
   readRunId,
   readRunMae,
+  readRunNumber,
+  readRunText,
   readRunVerdict,
-  readScalarFields,
   toCalibrationRuns,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
@@ -44,43 +50,29 @@ const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 /** Score format: one to two decimals. */
 const SCORE_FORMAT = '1.0-2';
 
-/** Run fields already rendered in the card, hidden from the generic detail list. */
-const RENDERED_RUN_KEYS = [
-  'id',
-  'runId',
-  'run_id',
-  'state',
-  'verdict',
-  'status',
-  'mae',
-  'maeFinal',
-  'mae_final',
-  'errorsByDimension',
-  'errors_by_dimension',
-  'errors',
-  'createdAt',
-  'created_at',
-];
-
 /**
- * Golden set runs page (S13, HU06): the ADMIN starts an institutional
- * calibration and sees the runs and their per-dimension errors. T07 owns the
- * calibration; the Backoffice only forwards its answer, so the fields shown may
- * vary while the T07 schema is open.
+ * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
+ * calibration of the evaluator candidate and sees the runs and their
+ * per-dimension errors. llm-service (T07) runs the calibration.
  */
+// UI-070/071: runs are compared, not browsed, and a page takes the whole shell width (standards §1, §2).
+// ui-review: UI-070 and UI-071 are justified in the line above.
 @Component({
   selector: 'app-golden-set-runs-page',
-  standalone: true,
   imports: [
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDataList,
+    GenericDisclosure,
+    GenericDrawer,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
+    OverlayFocusDirective,
+    TPipe,
   ],
   templateUrl: './golden-set-runs-page.component.html',
   styleUrl: './golden-set-runs-page.component.css',
@@ -90,6 +82,7 @@ export class GoldenSetRunsPageComponent {
   private readonly service = inject(CalibrationRunsService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
 
   /** Sequence of the last detail request, to drop out-of-order responses. */
   private detailRequestId = 0;
@@ -98,25 +91,13 @@ export class GoldenSetRunsPageComponent {
   readonly runs = this.service.runsResource();
 
   /** Columns of the runs table. */
-  readonly runColumns: GenericTableColumn[] = [
-    { key: 'verdict', header: 'Estado' },
-    { key: 'mae', header: 'MAE' },
-    { key: 'date', header: 'Fecha' },
-    { key: 'id', header: 'Id' },
-    { key: 'actions', header: '' },
-  ];
-
-  /** Columns of the per-dimension errors table. */
-  readonly dimensionColumns: GenericTableColumn[] = [
-    { key: 'dimension', header: 'Dimensión' },
-    { key: 'value', header: 'Error' },
-  ];
-
-  /** Columns of the other-fields table. */
-  readonly fieldColumns: GenericTableColumn[] = [
-    { key: 'key', header: 'Campo' },
-    { key: 'value', header: 'Valor' },
-  ];
+  readonly runColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'verdict', header: this.column('state') },
+    { key: 'mae', header: this.column('mae') },
+    { key: 'date', header: this.column('date') },
+    // ui-review: UI-044; one action is a ghost sm button in its cell (standards.md §2), named per run.
+    { key: 'actions', header: this.column('actions'), align: 'right' },
+  ]);
 
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
@@ -128,7 +109,6 @@ export class GoldenSetRunsPageComponent {
       verdict: this.verdictOf(run),
       mae: this.maeOf(run),
       date: this.dateOf(run),
-      id: this.idOf(run),
     })),
   );
 
@@ -156,27 +136,39 @@ export class GoldenSetRunsPageComponent {
     return run ? readDimensionErrors(run) : [];
   });
 
-  /** Rows of the per-dimension errors table. */
-  readonly dimensionRows = computed<GenericTableRow[]>(() =>
+  /** Label–value pairs of the per-dimension errors of the selected run. */
+  readonly dimensionItems = computed<GenericDataItem[]>(() =>
     this.selectedDimensionErrors().map(error => ({
-      dimension: error.dimension,
+      label: error.dimension,
       value: this.formatValue(error.value),
     })),
   );
 
-  /** Rows of the other-fields table. */
-  readonly fieldRows = computed<GenericTableRow[]>(() =>
-    this.selectedOtherFields().map(field => ({ key: field.key, value: field.value })),
-  );
-
-  /** Scalar fields of the selected run not already shown in the card. */
-  readonly selectedOtherFields = computed<{ key: string; value: string }[]>(() => {
+  /** Label–value pairs with the key facts of the selected run. */
+  readonly facts = computed<GenericDataItem[]>(() => {
     const run = this.selectedRun();
-    return run ? readScalarFields(run, RENDERED_RUN_KEYS) : [];
+    if (!run) {
+      return [];
+    }
+    const maxError = readRunNumber(run, 'maxIndividualError', 'max_individual_error');
+    const finished = readRunText(run, 'finishedAt', 'finished_at');
+    return [
+      { label: this.fact('mae'), value: this.maeOf(run) },
+      {
+        label: this.fact('maxError'),
+        value: maxError === undefined ? null : formatNumber(maxError, this.locale, SCORE_FORMAT),
+      },
+      { label: this.fact('started'), value: this.dateOf(run) },
+      {
+        label: this.fact('finished'),
+        value: finished ? formatDate(finished, RUN_DATE_FORMAT, this.locale) : null,
+      },
+    ];
   });
 
   /**
-   * Starts an institutional calibration. No fields: T07 chooses the target model.
+   * Starts an institutional calibration. No fields: T07 calibrates the evaluator
+   * candidate with the institutional profile.
    */
   startCalibration(): void {
     this.errorMessage.set(null);
@@ -189,7 +181,7 @@ export class GoldenSetRunsPageComponent {
         next: () => {
           this.isStarting.set(false);
           this.runs.reload();
-          this.successMessage.set('Calibración iniciada. T07 la está ejecutando.');
+          this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
         error: error => {
           this.isStarting.set(false);
@@ -212,7 +204,10 @@ export class GoldenSetRunsPageComponent {
    * @param index position of the run in `runRows`.
    */
   showDetailAt(index: unknown): void {
-    const run = this.runRows()[Number(index)];
+    if (typeof index !== 'number') {
+      return;
+    }
+    const run = this.runRows()[index];
     if (run) {
       this.showDetail(run);
     }
@@ -227,7 +222,7 @@ export class GoldenSetRunsPageComponent {
   showDetail(run: CalibrationRun): void {
     const runId = readRunId(run);
     if (!runId) {
-      this.errorMessage.set('La corrida no trae identificador; no se puede ver el detalle.');
+      this.errorMessage.set(this.i18n.t('admin.calibration.errors.noRunId'));
       return;
     }
     const requestId = ++this.detailRequestId;
@@ -250,14 +245,49 @@ export class GoldenSetRunsPageComponent {
       });
   }
 
+  /** Closes the detail drawer; a response still in flight is dropped. */
+  closeDetail(): void {
+    this.detailRequestId++;
+    this.selectedRun.set(null);
+  }
+
   /**
-   * Verdict to render for a run, with a stable fallback for the open schema.
+   * Verdict to render for a run, with a stable fallback for the open schema. A
+   * run that FAILED and carries an explicit failure detail did not get
+   * judged, so it reads `ERROR` ("Con error") instead of "Desaprobado", which would
+   * blame the model. A missing MAE alone never reclassifies a run.
    *
    * @param run the run.
-   * @returns the verdict, or a Spanish fallback.
+   * @returns the verdict, or a translated fallback.
    */
   verdictOf(run: CalibrationRun): string {
-    return readRunVerdict(run) ?? 'Sin estado';
+    const verdict = readRunVerdict(run);
+    if (verdict === 'FAILED' && this.failureOf(run)) {
+      return 'ERROR';
+    }
+    return verdict ?? this.i18n.t('admin.calibration.runs.noState');
+  }
+
+  /**
+   * Plain-language explanation of what a verdict means for the ADMIN.
+   *
+   * @param run the run.
+   * @returns the explanation, or an empty string when the state has none.
+   */
+  verdictHelp(run: CalibrationRun): string {
+    const key = `admin.calibration.runs.help.${this.verdictOf(run)}`;
+    const text = this.i18n.t(key);
+    return text === key ? '' : text;
+  }
+
+  /**
+   * Why a run did not finish, as llm-service reports it.
+   *
+   * @param run the run.
+   * @returns the failure text, or undefined when the run did not fail.
+   */
+  failureOf(run: CalibrationRun): string | undefined {
+    return readRunText(run, 'failureDetail', 'failure_detail');
   }
 
   /**
@@ -305,27 +335,34 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Extracts a readable message from an unknown error, mapping the facade's
-   * upstream states (503 T07 down, 502 T07 rejected the credentials) to clear
-   * Spanish messages.
+   * Label of a detail fact in the active language.
+   *
+   * @param key fact key under `admin.calibration.runs.facts`.
+   * @returns the label.
+   */
+  private fact(key: string): string {
+    return this.i18n.t(`admin.calibration.runs.facts.${key}`);
+  }
+
+  /**
+   * Header of a table column in the active language.
+   *
+   * @param key column key under `admin.calibration.runs.columns`.
+   * @returns the header.
+   */
+  private column(key: string): string {
+    return this.i18n.t(`admin.calibration.runs.columns.${key}`);
+  }
+
+  /**
+   * Readable message of an unknown error, with the detail llm-service sent when it
+   * adds something.
    *
    * @param error the thrown value.
    * @returns the message.
    */
   private messageOf(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 503) {
-        return 'El servicio de evaluación (T07) no está disponible. Reintentá en unos minutos.';
-      }
-      if (error.status === 502) {
-        return 'T07 rechazó las credenciales del Backoffice; avisá al equipo.';
-      }
-      const body = error.error as { message?: string; detail?: string } | null;
-      return body?.detail ?? body?.message ?? `La solicitud falló (${error.status}).`;
-    }
-    if (error instanceof Error) {
-      return error.message;
-    }
-    return 'La solicitud falló.';
+    const notice = describeCalibrationError(error, this.i18n);
+    return notice.detail ? `${notice.message} ${notice.detail}` : notice.message;
   }
 }

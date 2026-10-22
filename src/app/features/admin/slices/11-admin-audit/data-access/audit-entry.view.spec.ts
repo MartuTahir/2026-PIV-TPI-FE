@@ -1,11 +1,18 @@
-import { formatDate } from '@angular/common';
+import { formatDate, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 
 import { AuditEntry } from './admin-audit.models';
 import {
   AUDIT_CSV_COLUMNS,
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
+  csvSafe,
   formatAuditTimestamp,
+  isUuid,
+  personIdsOf,
+  personLabel,
+  resourceKeyOf,
+  resourceOf,
   toAuditExportRow,
 } from './audit-entry.view';
 
@@ -20,6 +27,8 @@ const entry: AuditEntry = {
   payload: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
 };
 
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
 describe('toAuditExportRow', () => {
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
@@ -29,13 +38,34 @@ describe('toAuditExportRow', () => {
     expect(row).toEqual({
       occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
       actor: 'usr-admin-1',
+      actorId: 'usr-admin-1',
       role: 'ADMIN',
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
       source: 'backoffice-service',
       trace: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      before: null,
+      after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
     });
+  });
+
+  it('toAuditExportRow_entryWithBeforeAndAfter_exportsBothValuesAsStored', () => {
+    // GIVEN
+    const change: AuditEntry = {
+      ...entry,
+      oldValue: { initialLives: 3, max_lives: 3 },
+      newValue: { initialLives: 3, max_lives: 5 },
+    };
+
+    // WHEN
+    const row = toAuditExportRow(change, 'en-US');
+
+    // THEN
+    expect(row.before).toEqual({ initialLives: 3, max_lives: 3 });
+    expect(row.after).toEqual({ initialLives: 3, max_lives: 5 });
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Antes');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Después');
   });
 
   it('toAuditExportRow_minimalEntry_usesPlaceholdersAndNullDetail', () => {
@@ -59,6 +89,106 @@ describe('toAuditExportRow', () => {
   });
 });
 
+const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+
+describe('isUuid', () => {
+  it('isUuid_uuidInAnyCase_isTrue', () => {
+    expect(isUuid(ACTOR_UUID)).toBe(true);
+    expect(isUuid(ACTOR_UUID.toUpperCase())).toBe(true);
+  });
+
+  it('isUuid_otherValues_isFalse', () => {
+    expect(isUuid('PAR-13')).toBe(false);
+    expect(isUuid('usr-admin-1')).toBe(false);
+    expect(isUuid(null)).toBe(false);
+    expect(isUuid(undefined)).toBe(false);
+  });
+});
+
+describe('personLabel', () => {
+  const names = new Map([[ACTOR_UUID, 'Ana Pérez']]);
+
+  it('personLabel_resolvedUuid_returnsTheName', () => {
+    expect(
+      personLabel(ACTOR_UUID, names, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('Ana Pérez');
+  });
+
+  it('personLabel_unresolvedUuid_neverReturnsTheUuid', () => {
+    const other = '11111111-2222-4333-8444-555555555555';
+
+    expect(personLabel(other, names, { unnamed: 'Usuario sin nombre', resolving: false })).toBe(
+      'Usuario sin nombre',
+    );
+    expect(personLabel(other, names, { unnamed: 'Usuario sin nombre', resolving: true })).toBe('…');
+  });
+
+  it('personLabel_blankName_fallsBackInsteadOfShowingAnEmptyCell', () => {
+    const blank = new Map([[ACTOR_UUID, '   ']]);
+
+    expect(
+      personLabel(ACTOR_UUID, blank, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('Usuario sin nombre');
+  });
+
+  it('personLabel_codeThatIsNotAUuid_isKeptAsItCame', () => {
+    expect(
+      personLabel('usr-admin-1', names, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('usr-admin-1');
+  });
+
+  it('personLabel_missing_isThePlaceholder', () => {
+    expect(personLabel(null, names, { unnamed: 'Usuario sin nombre', resolving: false })).toBe(
+      MISSING_VALUE,
+    );
+  });
+});
+
+describe('personIdsOf', () => {
+  it('personIdsOf_entries_collectsActorUuidsAndUuidResourcesOnce', () => {
+    const entries: AuditEntry[] = [
+      { ...entry, actorId: ACTOR_UUID, payload: { resource: 'PAR-13' } },
+      {
+        ...entry,
+        eventId: 'evt-2',
+        actorId: ACTOR_UUID,
+        payload: { targetKey: '22222222-2222-4222-8222-222222222222' },
+      },
+      { ...entry, eventId: 'evt-3', actorId: 'usr-admin-1' },
+    ];
+
+    expect(personIdsOf(entries)).toEqual([ACTOR_UUID, '22222222-2222-4222-8222-222222222222']);
+  });
+});
+
+describe('resourceOf', () => {
+  it('resourceOf_parameterChange_usesTheParamKey', () => {
+    expect(resourceOf({ ...entry, payload: { paramKey: 'PAR-01', newValue: '5' } })).toBe('PAR-01');
+  });
+});
+
+describe('toAuditExportRow with names', () => {
+  it('toAuditExportRow_uuidActor_namesThemAndKeepsTheIdInItsOwnColumn', () => {
+    const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
+      names: new Map([[ACTOR_UUID, 'Ana Pérez']]),
+      unnamed: 'Usuario sin nombre',
+    });
+
+    expect(row.actor).toBe('Ana Pérez');
+    expect(row.actorId).toBe(ACTOR_UUID);
+  });
+
+  it('toAuditExportRow_unresolvedUuidActor_isUnnamedInTheActorColumn', () => {
+    const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
+      names: new Map(),
+      unnamed: 'Usuario sin nombre',
+    });
+
+    expect(row.actor).toBe('Usuario sin nombre');
+    expect(row.actorId).toBe(ACTOR_UUID);
+  });
+});
+
 describe('formatAuditTimestamp', () => {
   it('formatAuditTimestamp_unparseableValue_returnsItAsIs', () => {
     // GIVEN / WHEN
@@ -78,12 +208,62 @@ describe('AUDIT_CSV_COLUMNS', () => {
     expect(headers).toEqual([
       'Fecha',
       'Actor',
+      'Id del actor',
       'Rol',
       'Acción',
       'Recurso',
       'Origen',
       'Traza',
+      'Antes',
+      'Después',
       'Detalle',
     ]);
+  });
+});
+
+describe('review of Damián (#878)', () => {
+  it('formatAuditTimestamp_withTheSys02Zone_showsTheHourOfThatZone', () => {
+    // GIVEN 15:30 UTC
+    const value = '2026-10-06T15:30:00Z';
+
+    // WHEN
+    const cordoba = formatAuditTimestamp(value, 'es-AR', 'America/Argentina/Cordoba');
+    const utc = formatAuditTimestamp(value, 'es-AR', 'UTC');
+
+    // THEN: the CSV shows the hour the table shows, whatever the browser zone is
+    expect(cordoba).toBe('2026-10-06 12:30:00');
+    expect(utc).toBe('2026-10-06 15:30:00');
+  });
+
+  it('toAuditExportRow_textThatStartsAFormula_isMadeLiteral', () => {
+    // GIVEN texts an ADMIN can type, one of them a spreadsheet formula
+    const change: AuditEntry = { ...entry, oldValue: '=HYPERLINK("http://x")', newValue: '-3' };
+
+    // WHEN
+    const row = toAuditExportRow(change, 'en-US');
+
+    // THEN: the formula is text in the file; a plain negative number stays a number
+    expect(row.before).toBe(`'=HYPERLINK("http://x")`);
+    expect(row.after).toBe('-3');
+  });
+
+  it('csvSafe_anyValue_onlyChangesTextsThatStartAFormula', () => {
+    // GIVEN / WHEN / THEN
+    expect(csvSafe('+1 al total')).toBe("'+1 al total");
+    expect(csvSafe('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvSafe('Intentos')).toBe('Intentos');
+    expect(csvSafe('+5')).toBe('+5');
+    expect(csvSafe(5)).toBe(5);
+    expect(csvSafe(null)).toBeNull();
+  });
+
+  it('resourceKeyOf_entryTitledByItsName_answersItsKey', () => {
+    // GIVEN
+    const named: AuditEntry = { ...entry, entityKey: 'PAR-13', summaryLabel: 'Intentos' };
+
+    // WHEN / THEN: the key only when the title is not the key already
+    expect(resourceKeyOf(named)).toBe('PAR-13');
+    expect(resourceKeyOf({ ...named, summaryLabel: null })).toBe('');
+    expect(resourceKeyOf({ ...named, summaryLabel: 'PAR-13' })).toBe('');
   });
 });

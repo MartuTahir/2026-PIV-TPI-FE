@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+/* grid so the kit card body stretches to the row height, like the function cards */
+.function {
+  display: grid;
+  height: 100%;
+}
+
+section {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+
+.head p {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.providers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.provider {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.provider.off {
+  color: var(--tpi-text-secondary);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.muted,
+.hint {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.muted {
+  margin: 0;
+}
+
+.foot {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}

@@ -13,7 +13,6 @@ describe('IslandDockCardComponent', () => {
     const fixture = TestBed.createComponent(IslandDockCardComponent);
     fixture.componentRef.setInput('section', SECTION);
     fixture.componentRef.setInput('emoji', '🌿');
-    fixture.componentRef.setInput('biomeLabel', 'Pradera');
     fixture.componentRef.setInput('label', 'Entrar');
     fixture.componentRef.setInput('lockedMessage', lockedMessage);
     fixture.detectChanges();
@@ -26,6 +25,59 @@ describe('IslandDockCardComponent', () => {
     expect(root.textContent).toContain('Para entrar completá la unidad: Unidad 1');
     expect(root.textContent).toContain('Bloqueada');
     expect(root.querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(true);
+  });
+
+  describe('what the unit holds', () => {
+    const moduleOf = (id: string, chests: number): Section['modules'][number] => ({
+      id,
+      title: id,
+      description: '',
+      order: 0,
+      iconKey: 'generic_book',
+      attachments: Array.from({ length: chests }, (_, i) => ({
+        id: `${id}-c${i}`,
+        title: `C${i}`,
+        type: 'document',
+      })),
+    });
+
+    function mountWith(modules: Section['modules'], chests: number): string {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      const fixture = TestBed.createComponent(IslandDockCardComponent);
+      fixture.componentRef.setInput('section', { ...SECTION, modules });
+      fixture.componentRef.setInput('emoji', '🌿');
+      fixture.componentRef.setInput('label', 'Entrar');
+      fixture.componentRef.setInput('total', chests);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement)
+        .querySelector('.island-badges')!
+        .textContent.replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    it('says the towers and the contents when it has both', () => {
+      expect(mountWith([moduleOf('d1', 3), moduleOf('d2', 0)], 3)).toContain(
+        '2 torres · 3 contenidos',
+      );
+    });
+
+    it('says the singular of each', () => {
+      expect(mountWith([moduleOf('d1', 1)], 1)).toContain('1 torre · 1 contenido');
+    });
+
+    it('says only the contents of a unit without challenges, not "0 torres"', () => {
+      const text = mountWith([moduleOf('__content_u2', 1)], 1);
+
+      expect(text).toContain('1 contenido');
+      expect(text).not.toContain('torre');
+    });
+
+    it('says only the towers of a unit with no contents', () => {
+      const text = mountWith([moduleOf('d1', 0)], 0);
+
+      expect(text).toContain('1 torre');
+      expect(text).not.toContain('contenido');
+    });
   });
 
   it('lets the student enter an open unit', () => {

@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -44,10 +46,25 @@ describe('WhitelistRequestPageComponent', () => {
   }
 
   function submit(): void {
-    const button = (fixture.nativeElement as HTMLElement).querySelector('button');
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
     button?.click();
     fixture.detectChanges();
   }
+
+  it('goes back without sending anything when the user cancels', () => {
+    const back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+    fill('ana@utn.edu.ar', 'cátedra');
+
+    const cancel = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Cancelar');
+    cancel?.click();
+
+    expect(back).toHaveBeenCalledTimes(1);
+    http.expectNone('/api/users/whitelist/requests');
+  });
 
   it('says the email is already registered', () => {
     fill('ana@utn.edu.ar', 'cátedra');
@@ -63,7 +80,9 @@ describe('WhitelistRequestPageComponent', () => {
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-callout[tone="danger"]',
+    );
     expect(dialog?.textContent).toContain('Ese correo ya está registrado.');
     expect(dialog?.textContent).toContain('No se pudo enviar la solicitud');
   });
@@ -83,7 +102,9 @@ describe('WhitelistRequestPageComponent', () => {
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-callout[tone="danger"]',
+    );
     expect(dialog?.textContent).toContain(
       'Ese correo ya está registrado como Gestor. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
     );

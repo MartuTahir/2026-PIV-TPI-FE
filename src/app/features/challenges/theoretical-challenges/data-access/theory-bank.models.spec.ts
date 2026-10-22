@@ -1,4 +1,5 @@
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
@@ -6,8 +7,11 @@ import { describe, expect, it } from 'vitest';
 import {
   countClozeBlanks,
   ERROR_CODES,
+  needsConfirmation,
   parseBackendError,
   splitClozeText,
+  summarizeImpacts,
+  TheoryItemImpact,
 } from './theory-bank.models';
 
 /**
@@ -77,6 +81,11 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.payload.drag_and_drop_image.image_url_invalid',
   'item.edit.option_id_reused',
   'item.edit.teacher_review_in_immediate_content',
+  'item.edit.course_archived',
+  'item.edit.recalculation_confirmation_required',
+  'item.reason.too_long',
+  'content.course_cohort.not_member',
+  'content.course_cohort.mismatch',
   'item.payload.colliding_keys',
   'item.criterion.colliding_keys',
   'item.payload.option_ids.must_be_text',
@@ -126,6 +135,13 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  // HU110: the categories of the bank.
+  'item.category.name.required',
+  'item.category.name.too_long',
+  'item.category.name_taken',
+  'item.category.limit_reached',
+  'item.category.too_many',
+  'item.category_ids.required',
 ];
 
 const i18n = spanishI18n();
@@ -137,9 +153,9 @@ describe('ERROR_CODES', () => {
     }
   });
 
-  it('uses snake_case for every wizard quiz error code segment (HU52)', () => {
+  it('uses snake_case for every wizard quiz (HU52) and course cohort (HU51) error code segment', () => {
     for (const key of [...ERROR_CODES].filter(key => key.startsWith('content.'))) {
-      expect(key).toMatch(/^content\.wizard(\.[a-z0-9_]+)+$/);
+      expect(key).toMatch(/^content\.(wizard|course_cohort)(\.[a-z0-9_]+)+$/);
     }
   });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
@@ -185,6 +201,34 @@ describe('parseBackendError', () => {
       parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
     ).toEqual({
       payload: 'item.payload.unknown',
+    });
+  });
+
+  describe('wrapped ApiError', () => {
+    const wrapped = (detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'https://errors.example/validation',
+          title: 'Validation',
+          status: 400,
+          detail,
+          instance: '/x',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('falls back to the translated server validation text for a generic placeholder', () => {
+      expect(parseBackendError(i18n, wrapped('The request is invalid.'))).toEqual({
+        fieldErrors: {},
+        generalError: i18n.t('theoryBank.serverValidation'),
+      });
+    });
+
+    it('keeps a meaningful problem detail', () => {
+      expect(parseBackendError(i18n, wrapped('statement: item.statement.required'))).toEqual({
+        fieldErrors: { statement: 'El enunciado no puede estar vacío' },
+      });
     });
   });
 
@@ -298,5 +342,40 @@ describe('parseBackendError of a CLOZE blank', () => {
         'El nombre de la variable no es válido: letras, números o guion bajo, sin empezar por número',
       'criterion.formula': 'La fórmula no es válida: revisá los operadores y los paréntesis',
     });
+  });
+});
+
+describe('summarizeImpacts (HU51)', () => {
+  const impact = (
+    classification: TheoryItemImpact['editClassification'],
+    contents: TheoryItemImpact['affectedContents'],
+  ): TheoryItemImpact => ({
+    editClassification: classification,
+    estimatedSubmissions: contents.reduce((total, content) => total + content.submissions, 0),
+    requeuedAnswers: 0,
+    affectedContents: contents,
+  });
+
+  it('only a recalculation needs the confirmation', () => {
+    expect(needsConfirmation(impact('RECALCULATION', []))).toBe(true);
+    expect(needsConfirmation(impact('ERRATUM', []))).toBe(false);
+  });
+
+  it('adds up the recalculating edits, merges each content and lists the most affected first', () => {
+    const summary = summarizeImpacts([
+      impact('RECALCULATION', [
+        { contentId: 'a', courseCohortId: 'cohort-a', submissions: 2 },
+        { contentId: 'b', courseCohortId: null, submissions: 1 },
+      ]),
+      impact('RECALCULATION', [{ contentId: 'b', courseCohortId: null, submissions: 4 }]),
+      impact('ERRATUM', [{ contentId: 'c', courseCohortId: null, submissions: 9 }]),
+    ]);
+
+    expect(summary.submissions).toBe(7);
+    expect(summary.questions.map(question => question.submissions)).toEqual([3, 4]);
+    expect(summary.contents).toEqual([
+      { contentId: 'b', courseCohortId: null, submissions: 5 },
+      { contentId: 'a', courseCohortId: 'cohort-a', submissions: 2 },
+    ]);
   });
 });

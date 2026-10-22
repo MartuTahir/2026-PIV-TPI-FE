@@ -3,13 +3,18 @@ import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { TeacherPanelResponse } from '../../../data-access/reports.models';
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
   Alert,
+  AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
+  MANUAL_ALERTS_ENDPOINT,
+  ManualAlert,
+  ManualAlertRequest,
 } from './alerts.models';
 
 /**
@@ -98,18 +103,49 @@ export class AlertsService {
   }
 
   /**
-   * Triggers immediate threshold evaluation across all enabled indicators.
+   * Dispatches manual notification to students affected by an active alert (HU23 / S3-28 / S3-30).
+   *
+   * @param id alert unique identifier.
+   * @param request optional notification request with target student IDs and custom reason.
    */
-  evaluateThresholds(): Observable<Alert[]> {
-    return this.http.post<Alert[], Record<string, never>>(`${ALERTS_ENDPOINT}/evaluate`, {});
+  notifyAlert(id: string, request?: AlertNotificationRequest): Observable<Alert> {
+    return this.http.post<Alert, AlertNotificationRequest>(
+      `${ALERTS_ENDPOINT}/${id}/notify`,
+      request ?? {},
+    );
   }
 
   /**
-   * Manually resolves an active alert.
+   * Creates a manual alert and sends one notice per recipient (#11865). The same key on a retry
+   * makes the backend return the stored alert instead of sending the notices again.
    *
-   * @param id alert unique identifier.
+   * @param request course, title, message and recipients.
+   * @param idempotencyKey one key per drawer session.
    */
-  resolveAlert(id: string): Observable<Alert> {
-    return this.http.post<Alert, Record<string, never>>(`${ALERTS_ENDPOINT}/${id}/resolve`, {});
+  createManualAlert(request: ManualAlertRequest, idempotencyKey: string): Observable<ManualAlert> {
+    return this.http.post<ManualAlert, ManualAlertRequest>(MANUAL_ALERTS_ENDPOINT, request, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
+  }
+
+  /** Every manual alert the admin can see, newest first (#11865). */
+  manualAlertsResource(): HttpResourceRef<ManualAlert[] | undefined> {
+    return this.http.resource<ManualAlert[]>(() => MANUAL_ALERTS_ENDPOINT);
+  }
+
+  /**
+   * Students of the chosen course, from its teacher panel; nothing is read while no course is set.
+   *
+   * @param courseId signal with the course picked in the manual alert drawer.
+   */
+  courseStudentsResource(
+    courseId: Signal<string>,
+  ): HttpResourceRef<TeacherPanelResponse | undefined> {
+    return this.http.resource<TeacherPanelResponse>(() => {
+      const course = courseId();
+      return course
+        ? `/backoffice/reports/courses/${encodeURIComponent(course)}/teacher`
+        : undefined;
+    });
   }
 }

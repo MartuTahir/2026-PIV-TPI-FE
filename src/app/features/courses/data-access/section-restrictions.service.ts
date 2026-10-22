@@ -1,8 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { ApiResponse } from '../../../core/models/api-response.model';
 
 import {
   CourseSectionPageResponse,
@@ -36,9 +37,11 @@ export class SectionRestrictionsService {
 
   /** Retrieves the persisted restrictions for one section as an imperative request. */
   getRestrictions(sectionId: string): Observable<SectionRestrictionConfiguration> {
-    return this.http.get<SectionRestrictionConfiguration>(
-      `/course/course-sections/${encodeURIComponent(sectionId)}/restrictions`,
-    );
+    return this.http
+      .get<SectionRestrictionConfiguration | ApiResponse<SectionRestrictionConfiguration>>(
+        `/course/course-sections/${encodeURIComponent(sectionId)}/restrictions`,
+      )
+      .pipe(map(response => ('data' in response ? response.data : response)));
   }
 
   /** Atomically replaces the selected section's complete restriction set. */

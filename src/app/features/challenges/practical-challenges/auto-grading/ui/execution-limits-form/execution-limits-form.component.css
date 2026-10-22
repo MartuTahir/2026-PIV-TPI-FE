@@ -1,0 +1,44 @@
+/* Profile and target on the first line, time and memory on the next; it wraps when narrow. */
+.execution-limits-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4, 1rem) var(--space-6, 1.5rem);
+  width: 100%;
+}
+
+/* The profile select keeps a readable width so the target fits beside it. */
+.execution-limits-form > generic-select {
+  flex: 0 1 24rem;
+}
+
+.execution-limits-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.execution-limits-form-label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.execution-limits-form-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
+.execution-limits-form-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

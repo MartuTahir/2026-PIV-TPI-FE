@@ -41,6 +41,24 @@ describe('SectionRestrictionEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the restrictions and their conditions next to each heading, not inside it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    ).map(button => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Ayuda: Restricciones de acceso', 'Ayuda: Condiciones']);
+    expect(host.querySelector('h2 app-help-hint, h3 app-help-hint')).toBeNull();
+  });
+
+  it('calls the group condition a group, the same word the Groups tab and its help use', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.textContent ?? '';
+
+    expect(text).toContain('+ Grupo');
+    expect(text).not.toContain('Comisión');
+  });
+
   it('validates that a date condition has at least one boundary', () => {
     const component = fixture.componentInstance;
     component.addCondition('DATE');
@@ -121,7 +139,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activo y pertenecer a este curso');
   });
 
   it('keeps a persisted inactive group restriction when saving unrelated changes', () => {
@@ -129,7 +147,7 @@ describe('SectionRestrictionEditorComponent', () => {
     const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
     fixture.componentInstance.saved.subscribe(saved);
     fixture.componentRef.setInput('availableGroups', []);
-    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar las comisiones.');
+    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar los grupos.');
     fixture.componentRef.setInput('configuration', {
       operator: 'ALL',
       onUnmet: 'LOCKED',
@@ -163,7 +181,7 @@ describe('SectionRestrictionEditorComponent', () => {
     );
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activo y pertenecer a este curso');
   });
 
   it('emits a completed-section prerequisite selected from the current cohort', () => {
@@ -198,7 +216,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activa y pertenecer a este curso');
   });
 
   describe('persisted configuration hydration', () => {
@@ -218,12 +236,20 @@ describe('SectionRestrictionEditorComponent', () => {
       return field?.querySelector('select')?.value;
     }
 
+    function radioDomValue(label: string): string | undefined {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const group = Array.from(compiled.querySelectorAll<HTMLElement>('generic-radio-group')).find(
+        candidate => candidate.textContent?.includes(label),
+      );
+      return group?.querySelector<HTMLInputElement>('input:checked')?.value;
+    }
+
     it('displays the persisted values once the selects are rendered', () => {
       fixture.componentRef.setInput('configuration', savedConfiguration);
       TestBed.tick();
 
-      expect(selectDomValue('Cómo combinar las condiciones')).toBe('ANY');
-      expect(selectDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
+      expect(radioDomValue('Cómo combinar las condiciones')).toBe('ANY');
+      expect(radioDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
       expect(selectDomValue('Sección que debe completar primero')).toBe(
         '7aa28d82-c436-48e1-8181-c530ec214f89',
       );
@@ -257,5 +283,17 @@ describe('SectionRestrictionEditorComponent', () => {
         '7aa28d82-c436-48e1-8181-c530ec214f89',
       );
     });
+  });
+
+  it('says both field errors in one polite region, not one alert per field', () => {
+    fixture.componentRef.setInput('groupsError', 'Elegí al menos un grupo.');
+    fixture.componentRef.setInput('sectionsError', 'Elegí al menos una unidad.');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('Elegí al menos un grupo.');
+    expect(summary?.textContent).toContain('Elegí al menos una unidad.');
   });
 });

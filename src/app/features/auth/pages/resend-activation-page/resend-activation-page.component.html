@@ -4,9 +4,7 @@
       <div class="notice-icon">📨</div>
       <p>Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.</p>
     </div>
-    <generic-button variant="ghost" class="submit" routerLink="/login">
-      Volver a iniciar sesión
-    </generic-button>
+    <a genericButton variant="ghost" class="submit" routerLink="/login">Volver a iniciar sesión</a>
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
       <generic-input
@@ -23,10 +21,16 @@
       />
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div role="alert" class="alert alert-danger">{{ errorMessage() }}</div>
       }
 
-      <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
+      <generic-button
+        type="submit"
+        variant="primary"
+        size="lg"
+        [disabled]="loading()"
+        class="submit"
+      >
         {{ loading() ? 'Enviando...' : 'Reenviar enlace' }}
       </generic-button>
     </form>

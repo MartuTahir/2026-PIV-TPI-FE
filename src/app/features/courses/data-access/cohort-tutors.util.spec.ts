@@ -1,4 +1,11 @@
-import { extractTutorsList, isTutorCurrentUser } from './cohort-tutors.util';
+import { CohortParticipant } from './cohort-participant.models';
+import {
+  cohortTeachingTeam,
+  extractTutorsList,
+  isTutorCurrentUser,
+  mergeTutorEntries,
+  participantToTutorEntry,
+} from './cohort-tutors.util';
 
 describe('cohort-tutors.util', () => {
   const currentUser = {
@@ -75,6 +82,106 @@ describe('cohort-tutors.util', () => {
         { id: 'Ana Gomez', name: 'Ana Gomez', isCurrentUser: true },
         { id: 'Profesor X', name: 'Profesor X', isCurrentUser: false },
       ]);
+    });
+  });
+
+  describe('participantToTutorEntry', () => {
+    const participant: CohortParticipant = {
+      id: 'part-1',
+      userId: 'prof-1',
+      firstName: 'Carla',
+      lastName: 'Ruiz',
+      email: 'carla@frc.utn.edu.ar',
+      role: 'PROFESSOR',
+      status: 'ACTIVE',
+    };
+
+    it('uses the user id, the composed name and the email', () => {
+      expect(participantToTutorEntry(participant)).toEqual({
+        id: 'prof-1',
+        name: 'Carla Ruiz',
+        email: 'carla@frc.utn.edu.ar',
+        role: 'PROFESSOR',
+      });
+    });
+
+    it('prefers the full name and falls back to the email without a name', () => {
+      expect(participantToTutorEntry({ ...participant, fullName: 'Dra. Carla Ruiz' }).name).toBe(
+        'Dra. Carla Ruiz',
+      );
+      expect(
+        participantToTutorEntry({ ...participant, firstName: undefined, lastName: undefined }).name,
+      ).toBe('carla@frc.utn.edu.ar');
+    });
+
+    it('leaves out a blank email', () => {
+      expect('email' in participantToTutorEntry({ ...participant, email: '' })).toBe(false);
+    });
+  });
+
+  describe('mergeTutorEntries', () => {
+    const saved = [{ id: 'prof-1', name: 'Prof. Original', role: 'Profesor' }];
+
+    it('appends the professors assigned after the creation', () => {
+      const merged = mergeTutorEntries(saved, {
+        active: [{ id: 'prof-2', name: 'Prof. Nueva', role: 'PROFESSOR_READ_ONLY' }],
+        withdrawn: [],
+      });
+
+      expect(merged.map(tutor => tutor.name)).toEqual(['Prof. Original', 'Prof. Nueva']);
+    });
+
+    it('lists a professor in both sources once, with the current data', () => {
+      const merged = mergeTutorEntries(saved, {
+        active: [{ id: 'prof-1', name: 'Prof. Original', role: 'PROFESSOR' }],
+        withdrawn: [],
+      });
+
+      expect(merged).toEqual([{ id: 'prof-1', name: 'Prof. Original', role: 'PROFESSOR' }]);
+    });
+
+    it('matches by email ignoring case when an entry has no id', () => {
+      const merged = mergeTutorEntries([{ name: 'Ana', email: 'ANA@frc.utn.edu.ar' }], {
+        active: [{ id: 'prof-3', name: 'Ana Gomez', email: 'ana@frc.utn.edu.ar' }],
+        withdrawn: [],
+      });
+
+      expect(merged).toEqual([{ id: 'prof-3', name: 'Ana Gomez', email: 'ana@frc.utn.edu.ar' }]);
+    });
+
+    it('drops a saved professor that was withdrawn', () => {
+      const merged = mergeTutorEntries(saved, {
+        active: [],
+        withdrawn: [{ id: 'prof-1', name: 'Prof. Original' }],
+      });
+
+      expect(merged).toEqual([]);
+    });
+
+    it('keeps the saved professors when there is no staff to compare', () => {
+      expect(mergeTutorEntries(saved, { active: [], withdrawn: [] })).toEqual(saved);
+      expect(mergeTutorEntries([], { active: [], withdrawn: [] })).toEqual([]);
+    });
+  });
+
+  describe('cohortTeachingTeam', () => {
+    it('completes the settings professors with the current staff', () => {
+      const team = cohortTeachingTeam(
+        { professors: [{ professorId: 'prof-1', name: 'Prof. Original' }] },
+        { active: [{ id: 'prof-2', name: 'Prof. Nueva' }], withdrawn: [] },
+      );
+
+      expect(team.map(tutor => tutor.id)).toEqual(['prof-1', 'prof-2']);
+      expect('isCurrentUser' in team[0]).toBe(false);
+    });
+
+    it('builds the team from the staff when the settings have none', () => {
+      expect(
+        cohortTeachingTeam(undefined, {
+          active: [{ id: 'prof-2', name: 'Prof. Nueva' }],
+          withdrawn: [],
+        }),
+      ).toEqual([{ id: 'prof-2', name: 'Prof. Nueva' }]);
     });
   });
 });

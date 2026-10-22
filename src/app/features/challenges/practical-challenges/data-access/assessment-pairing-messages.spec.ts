@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { describePairingFailure, describeSessionStatus } from './assessment-pairing-messages';
 import { AssessmentPairingError } from './assessment-pairing.service';
 
 const i18n = spanishI18n();
+
+it.each(['unsupported-language', 'workspace-not-configured'])(
+  'maps the backend %s problem slug',
+  slug => {
+    const view = describePairingFailure(i18n, failure(slug, 503));
+    expect(view.canRequestCode).toBe(false);
+    expect(view.message).toContain('equipo docente');
+  },
+);
 
 const failure = (slug: string, status: number, retryAfter?: string): AssessmentPairingError =>
   new AssessmentPairingError(status, 'backend text', {
@@ -64,7 +74,7 @@ describe('describeSessionStatus (SWF-005)', () => {
   it('shows a linked and connected app', () => {
     expect(describeSessionStatus(i18n, { session: 'ACTIVE', connection: 'ONLINE' })).toEqual({
       label: 'La app está vinculada y conectada.',
-      tone: 'green',
+      tone: 'success',
       closed: false,
     });
   });
@@ -117,6 +127,22 @@ describe('describeSessionStatus (SWF-005)', () => {
     'invites to pair again for a %s session',
     session => {
       expect(describeSessionStatus(i18n, { session }).closed).toBe(false);
+    },
+  );
+  it.each(['PRACTICAL_LANGUAGE_UNSUPPORTED', 'PRACTICAL_WORKSPACE_NOT_CONFIGURED'])(
+    'maps %s to translated recovery copy',
+    code => {
+      const error = new AssessmentPairingError(503, 'raw backend message', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+      const view = describePairingFailure(i18n, error);
+      expect(view.canRequestCode).toBe(false);
+      expect(view.message).toContain('equipo docente');
+      expect(view.message).not.toContain('raw backend');
     },
   );
 });

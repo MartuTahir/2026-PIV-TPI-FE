@@ -1,0 +1,84 @@
+import { TestBed } from '@angular/core/testing';
+
+import { RubricWeightSliderComponent } from './rubric-weight-slider.component';
+
+describe('RubricWeightSliderComponent', () => {
+  interface Rendered {
+    slider: RubricWeightSliderComponent;
+    emitted: number[];
+    root: HTMLElement;
+  }
+
+  const create = (value: number, disabled = false): Rendered => {
+    const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+    fixture.componentRef.setInput('label', 'Correctness');
+    fixture.componentRef.setInput('description', 'How much passing the tests weighs.');
+    fixture.componentRef.setInput('value', value);
+    fixture.componentRef.setInput('disabled', disabled);
+    const emitted: number[] = [];
+    fixture.componentInstance.valueChange.subscribe(next => emitted.push(next));
+    fixture.detectChanges();
+    return {
+      slider: fixture.componentInstance,
+      emitted,
+      root: fixture.nativeElement as HTMLElement,
+    };
+  };
+  const key = (name: string): KeyboardEvent =>
+    new KeyboardEvent('keydown', { key: name, cancelable: true });
+
+  it('exposes the weight as an accessible slider with the name shown once', () => {
+    const { root } = create(50);
+    const track = root.querySelector('[role="slider"]');
+
+    expect(track?.getAttribute('aria-valuenow')).toBe('50');
+    expect(track?.getAttribute('aria-valuemin')).toBe('0');
+    expect(track?.getAttribute('aria-valuemax')).toBe('100');
+    expect(track?.getAttribute('tabindex')).toBe('0');
+    expect(root.textContent).toContain('50%');
+    expect(root.textContent?.match(/Correctness/g)?.length).toBe(1);
+  });
+
+  it('moves in steps of 5 with the arrow keys and jumps with Home and End', () => {
+    const { slider, emitted } = create(50);
+
+    slider.onKeydown(key('ArrowRight'));
+    slider.onKeydown(key('ArrowLeft'));
+    slider.onKeydown(key('Home'));
+    slider.onKeydown(key('End'));
+
+    expect(emitted).toEqual([55, 45, 0, 100]);
+  });
+
+  it('rounds an off-step value to the next step in the arrow direction', () => {
+    const { slider, emitted } = create(34);
+
+    slider.onKeydown(key('ArrowRight'));
+    slider.onKeydown(key('ArrowLeft'));
+
+    expect(emitted).toEqual([35, 30]);
+  });
+
+  it('does not emit past the ends or while read-only', () => {
+    const atEnd = create(100);
+    atEnd.slider.onKeydown(key('ArrowRight'));
+    const readOnly = create(25, true);
+    readOnly.slider.onKeydown(key('ArrowRight'));
+
+    expect(atEnd.emitted).toEqual([]);
+    expect(readOnly.emitted).toEqual([]);
+    expect(readOnly.root.querySelector('[role="slider"]')?.getAttribute('tabindex')).toBeNull();
+  });
+
+  it('announces the read-only state with aria-readonly only while locked', () => {
+    const editable = create(25);
+    const locked = create(25, true);
+
+    const editableTrack = editable.root.querySelector('[role="slider"]');
+    const lockedTrack = locked.root.querySelector('[role="slider"]');
+
+    expect(editableTrack?.getAttribute('aria-readonly')).toBeNull();
+    expect(lockedTrack?.getAttribute('aria-readonly')).toBe('true');
+    expect(lockedTrack?.getAttribute('aria-disabled')).toBe('true');
+  });
+});

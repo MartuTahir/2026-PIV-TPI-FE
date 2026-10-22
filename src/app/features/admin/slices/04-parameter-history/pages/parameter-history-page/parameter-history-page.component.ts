@@ -1,12 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -25,11 +24,10 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     ParameterHistoryListComponent,
   ],

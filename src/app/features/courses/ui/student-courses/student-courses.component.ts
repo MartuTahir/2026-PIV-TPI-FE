@@ -8,20 +8,25 @@ import {
   signal,
 } from '@angular/core';
 
+import { Router } from '@angular/router';
+
 import {
-  GenericBreadcrumb,
   GenericEmptyState,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   GenericText,
   GenericTitle,
-  GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
+import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
   StudentCourse,
   StudentCourseSort,
@@ -43,26 +48,18 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   selector: 'app-student-courses',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
+    GenericSwitch,
     GenericTabs,
     GenericText,
     GenericTitle,
-    GenericViewToggle,
+    GenericSegmented,
     StudentCourseCardComponent,
     TPipe,
   ],
   template: `
-    <generic-breadcrumb
-      [items]="trail()"
-      [showHome]="true"
-      [homeLabel]="'courses.common.home' | t"
-      [navLabel]="'courses.common.breadcrumb' | t"
-      (homeClick)="goHome()"
-    />
-
     <div class="page-head">
       <div>
         <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
@@ -83,22 +80,29 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
+        <div class="toolbar-sort">
           <generic-select
+            [ariaLabel]="'courses.list.sortAria' | t"
             [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"
           />
         </div>
       </div>
-      <generic-view-toggle
-        [groupLabel]="'courses.list.view.group' | t"
-        [cardsLabel]="'courses.list.view.cards' | t"
-        [cardsTitle]="'courses.list.view.cardsTitle' | t"
-        [listLabel]="'courses.list.view.list' | t"
-        [listTitle]="'courses.list.view.listTitle' | t"
-        [(mode)]="view"
-      />
+      <div class="toolbar-actions">
+        <generic-switch
+          [label]="'courses.student.cardMode.label' | t"
+          [checked]="opensAdventure()"
+          (checkedChange)="onOpensAdventureChange($event)"
+        />
+        <generic-segmented
+          size="sm"
+          [label]="'courses.list.view.group' | t"
+          [options]="viewOptions()"
+          [value]="view()"
+          (valueChange)="onViewChange($event)"
+        />
+      </div>
     </div>
 
     @if (visible().length === 0) {
@@ -111,10 +115,9 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
+            [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
+            (openRoadmap)="openRoadmap.emit($event)"
           />
         }
       </div>
@@ -123,10 +126,9 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
+            [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
+            (openRoadmap)="openRoadmap.emit($event)"
           />
         }
       </div>
@@ -181,6 +183,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       flex: 0 1 15rem;
     }
 
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
     /* The cards are square: auto-fill keeps empty tracks, so few courses never stretch them. */
     .courses-grid {
       display: grid;
@@ -197,22 +206,42 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
 })
 export class StudentCoursesComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
 
   readonly courses = input.required<readonly StudentCourse[]>();
-  readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
-  readonly homeClicked = output<void>();
+  /** The student opens a course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
+  readonly opensAdventure = signal(loadOpensAdventure());
 
-  readonly trail = computed(() => {
+  onOpensAdventureChange(value: boolean): void {
+    this.opensAdventure.set(value);
+    saveOpensAdventure(value);
+  }
+
+  readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [{ id: 'courses', label: this.i18n.t('courses.list.title') }];
+    return [
+      { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
+      { value: 'list', label: this.i18n.t('courses.list.view.list') },
+      { value: '3d', label: this.i18n.t('courses.list.view.threeD') },
+    ];
   });
+
+  onViewChange(value: string): void {
+    if (value === '3d') {
+      void this.router.navigate(['/harbor']);
+      return;
+    }
+    if (value === 'cards' || value === 'list') {
+      this.view.set(value);
+    }
+  }
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();
@@ -231,7 +260,13 @@ export class StudentCoursesComponent {
   });
 
   readonly visible = computed(() =>
-    filterStudentCourses(this.courses(), this.tab(), this.sort(), this.search()),
+    filterStudentCourses(
+      this.courses(),
+      this.tab(),
+      this.sort(),
+      this.search(),
+      getCourseAccessTimestamps(),
+    ),
   );
 
   onTabChange(value: string): void {
@@ -244,9 +279,5 @@ export class StudentCoursesComponent {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
     }
-  }
-
-  goHome(): void {
-    this.homeClicked.emit();
   }
 }

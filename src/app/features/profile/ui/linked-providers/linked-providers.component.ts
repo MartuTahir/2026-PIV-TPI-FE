@@ -1,13 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { catchError, of } from 'rxjs';
-import {
-  GenericButton,
-  GenericCard,
-  GenericModal,
-  GenericSpinner,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -21,7 +15,7 @@ import {
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -31,23 +25,23 @@ interface ProviderRow {
 const PROVIDERS: ProviderRow[] = [
   { id: 'GITHUB', label: 'GitHub' },
   { id: 'BITBUCKET', label: 'Bitbucket' },
+  { id: 'GITLAB', label: 'GitLab' },
 ];
 
 /**
- * GitHub and Bitbucket rows for the profile and the onboarding step.
- * Both providers are always shown, in that order (DEC-BB-10).
+ * GitHub, Bitbucket and GitLab rows for the profile and the onboarding step.
+ * All providers are always shown, in that order (DEC-BB-10).
  */
 @Component({
   selector: 'app-linked-providers',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     NgTemplateOutlet,
     GenericCard,
     GenericButton,
-    GenericModal,
+    GenericConfirmModal,
     GenericSpinner,
-    GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pageshow)': 'onPageShow($event)' },

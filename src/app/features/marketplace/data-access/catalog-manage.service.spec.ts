@@ -10,6 +10,7 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import { CourseCatalogManageOffer } from './catalog-manage.models';
+import { togglePayload } from './catalog-manage-update';
 import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
 describe('mapOffer', () => {
@@ -51,6 +52,18 @@ describe('mapOffer', () => {
     expect(offer.availableStock).toBe(7);
   });
 
+  it('maps own duration, balance and explicit cohort expiry', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      publicationDurationMinutes: 90,
+      publicationRemainingMinutes: 45,
+      publicationExpiredAt: '2026-12-01T03:00:00',
+    });
+    expect(offer.publicationDurationMinutes).toBe(90);
+    expect(offer.publicationRemainingMinutes).toBe(45);
+    expect(offer.publicationExpiredAt).toBe('2026-12-01T03:00:00');
+  });
+
   it('passes through the backend-computed effectSummary instead of recomputing it', () => {
     const offer = mapOffer(rawBase);
 
@@ -74,7 +87,7 @@ describe('mapOffer', () => {
     expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
   });
 
-  it('maps a null publication deadline to undefined (never expires)', () => {
+  it('maps a null publication deadline to undefined for an inactive or legacy offer', () => {
     expect(
       mapOffer({ ...rawBase, publicationExpiresAt: null }).publicationExpiresAt,
     ).toBeUndefined();
@@ -250,7 +263,6 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
         limited_stock: true,
         active: true,
         publication_expires_at: '2026-10-11T18:30:00',
-        item_validity_days: 30,
         configuration: {
           charges: 2,
           applicable_challenges: 'ALL',
@@ -274,7 +286,6 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
       limitedStock: true,
       active: true,
       publicationExpiresAt: '2026-10-11T18:30:00',
-      itemValidityDays: 30,
       configuration: { charges: 2, applicableChallenges: 'ALL', effectSummary: 'Absorbs 2 hits' },
       updatedAt: '2026-10-04T10:00:00',
     });
@@ -298,6 +309,36 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
   });
 
   afterEach(() => http.verify());
+
+  it('sends inactive duration and restart on the wire with no retired fields', () => {
+    service
+      .publish('C1', {
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        customName: 'Shield',
+        coinPrice: 10,
+        active: false,
+        publicationDurationMinutes: 90,
+        configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      })
+      .subscribe();
+    const publish = http.expectOne(CATALOG_URL);
+    const body = publish.request.body as Record<string, unknown>;
+    expect(body['active']).toBe(false);
+    expect(body['publication_duration_minutes']).toBe(90);
+    expect(body['publication_ttl_minutes']).toBeUndefined();
+    expect(body['publication_expires_at']).toBeUndefined();
+    publish.flush({ id: 7, item_type: 'SHIELD', configuration: {} });
+    service
+      .update('C1', 7, { publicationDurationMinutes: 90, restartPublication: true })
+      .subscribe();
+    const update = http.expectOne(CATALOG_URL + '/7');
+    expect(update.request.body).toEqual({
+      publication_duration_minutes: 90,
+      restart_publication: true,
+    });
+    update.flush({ id: 7, item_type: 'SHIELD', configuration: {} });
+  });
 
   it('sends snake_case keys and maps the snake_case response back to the FE model', () => {
     let offer: CourseCatalogManageOffer | undefined;
@@ -340,6 +381,25 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.coinPrice).toBe(350);
     expect(offer?.unitsSold).toBe(0);
     expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+  });
+
+  it('omits the intact legacy price from the actual PATCH body when toggling its status', () => {
+    const offer: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'C1',
+      templateId: 'shield',
+      itemType: 'SHIELD',
+      customName: 'Legacy',
+      coinPrice: 1234567,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+    service.update('C1', 7, togglePayload(offer, false)).subscribe();
+    const request = http.expectOne(`${CATALOG_URL}/7`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ custom_name: 'Legacy', active: false });
+    request.flush({ ...offer, active: false });
   });
 
   it('sends the PATCH body in snake_case and maps the snake_case response back', () => {

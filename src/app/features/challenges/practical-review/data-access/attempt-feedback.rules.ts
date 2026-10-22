@@ -1,0 +1,366 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { MyAttempt } from '../../data-access/my-attempts.models';
+import {
+  AttemptHistoryRow,
+  ChallengeAttempt,
+  ChallengeAttemptList,
+  Correction,
+  CorrectionRubric,
+  DIMENSION_TYPES,
+  DimensionEvidence,
+  DimensionResult,
+  FEEDBACK_SEVERITIES,
+  FeedbackItem,
+  FeedbackSeverity,
+  MotorAttemptResult,
+} from './attempt-feedback.models';
+
+/** The only place the back button goes to: never a URL taken from the address bar. */
+export const REVIEW_BACK_URL = '/attempts';
+
+/** Dimension of a finding that does not belong to any of the four. */
+export const GENERAL_DIMENSION = 'GENERAL';
+
+/** Reads a number the back may send as a number or as a decimal string. */
+export function toNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/**
+ * Whether Motor lets the student see the academic result of the attempt.
+ * - `visible`: corrected, with score and verdict.
+ * - `notCorrected`: the attempt is not in a corrected state (in progress or waiting).
+ * - `hidden`: corrected but Motor returns no score or verdict, as happens while the visibility
+ *   policy is `AFTER_CLOSE` and the challenge has not closed.
+ */
+export type ResultGate = 'visible' | 'notCorrected' | 'hidden';
+
+/**
+ * Decides if the technical feedback of Practical may be requested.
+ * This is a protection of the interface, not a security control: Practical enforces its own
+ * access rules, and the screen only avoids showing technical detail while Motor hides the grade.
+ */
+export function resultGate(result: MotorAttemptResult | undefined): ResultGate {
+  if (result?.status !== 'COMPLETED') return 'notCorrected';
+  return result.score === null || result.verdict === null ? 'hidden' : 'visible';
+}
+
+/** How the engine ended, which decides what the technical block can promise. */
+export type TechnicalState = 'completed' | 'noCompile' | 'error' | 'pending' | 'unknown';
+
+export function technicalState(correction: Correction): TechnicalState {
+  switch (correction.status) {
+    case 'COMPLETED':
+      return 'completed';
+    case 'NO_COMPILE':
+      return 'noCompile';
+    case 'ERROR':
+      return 'error';
+    case 'PARTIAL_PENDING':
+      return 'pending';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Technical quality 0-100, or null while it is not graded. Zero is a real score. */
+export function qualityOf(correction: Correction): number | null {
+  return toNumber(correction.quality);
+}
+
+/** What the feedback block can show: structured findings, legacy text, or nothing. */
+export type FeedbackKind = 'items' | 'legacy' | 'none';
+
+export function feedbackKind(correction: Correction): FeedbackKind {
+  if (allFindings(correction).length > 0) return 'items';
+  return legacyFeedback(correction).length > 0 ? 'legacy' : 'none';
+}
+
+/** Plain-text feedback of corrections stored before findings were structured. Shown as is. */
+export function legacyFeedback(correction: Correction): string[] {
+  return (correction.feedback ?? []).filter(line => line.trim() !== '');
+}
+
+function severityOf(item: FeedbackItem): FeedbackSeverity {
+  const value = (item.severity ?? '').toUpperCase();
+  return (FEEDBACK_SEVERITIES as readonly string[]).includes(value)
+    ? (value as FeedbackSeverity)
+    : 'INFO';
+}
+
+function identityOf(item: FeedbackItem): string {
+  return JSON.stringify([
+    item.source,
+    item.category,
+    item.dimension,
+    item.file,
+    item.method,
+    item.line,
+    item.column,
+    item.caseName,
+    item.messageKey,
+    item.messageArgs,
+    item.messageKey ? null : item.message,
+  ]);
+}
+
+/** Findings of the correction plus the ones only present as dimension evidence, without repeats. */
+export function allFindings(correction: Correction): FeedbackItem[] {
+  const seen = new Set<string>();
+  const result: FeedbackItem[] = [];
+  const evidenceItems = (correction.dimensions ?? []).flatMap(row => row.evidence?.issues ?? []);
+  for (const item of [...(correction.feedbackItems ?? []), ...evidenceItems]) {
+    const key = identityOf(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+
+export interface SeverityBucket {
+  severity: FeedbackSeverity;
+  items: FeedbackItem[];
+}
+
+export interface FindingGroup {
+  dimension: string;
+  buckets: SeverityBucket[];
+  total: number;
+}
+
+/** Findings grouped by dimension, then by severity (errors first). */
+export function groupFindings(correction: Correction): FindingGroup[] {
+  const byDimension = new Map<string, FeedbackItem[]>();
+  for (const item of allFindings(correction)) {
+    const declared = item.dimension ?? '';
+    const dimension = (DIMENSION_TYPES as readonly string[]).includes(declared)
+      ? declared
+      : GENERAL_DIMENSION;
+    byDimension.set(dimension, [...(byDimension.get(dimension) ?? []), item]);
+  }
+  return [...DIMENSION_TYPES, GENERAL_DIMENSION]
+    .filter(dimension => byDimension.has(dimension))
+    .map(dimension => {
+      const items = byDimension.get(dimension) ?? [];
+      return {
+        dimension,
+        total: items.length,
+        buckets: FEEDBACK_SEVERITIES.map(severity => ({
+          severity,
+          items: items.filter(item => severityOf(item) === severity),
+        })).filter(bucket => bucket.items.length > 0),
+      };
+    });
+}
+
+export interface DimensionRow {
+  dimension: string;
+  state: string;
+  subScore: number | null;
+  weight: number | null;
+  contribution: number | null;
+}
+
+/** The four dimensions in canonical order, with the numbers the engine used. */
+export function dimensionRows(correction: Correction): DimensionRow[] {
+  const rows = new Map((correction.dimensions ?? []).map(row => [row.dimension, row]));
+  return DIMENSION_TYPES.flatMap(dimension => {
+    const row: DimensionResult | undefined = rows.get(dimension);
+    return row
+      ? [
+          {
+            dimension,
+            state: row.state,
+            subScore: toNumber(row.subScore),
+            weight: toNumber(row.weight),
+            contribution: toNumber(row.contribution),
+          },
+        ]
+      : [];
+  });
+}
+
+export interface Telemetry {
+  testsPassed: number | null;
+  testsTotal: number | null;
+  failedCases: string[];
+  avgExecutionTimeMs: number | null;
+  avgRamKb: number | null;
+  timedOutCount: number | null;
+}
+
+function evidenceOf(correction: Correction, dimension: string): DimensionEvidence | null {
+  return correction.dimensions?.find(row => row.dimension === dimension)?.evidence ?? null;
+}
+
+/**
+ * Measurements of the run. `testsPassed` and `testsTotal` are informative and never feed a
+ * grade. Returns null when the engine reported none of them.
+ */
+export function telemetryOf(correction: Correction): Telemetry | null {
+  const correctness = evidenceOf(correction, 'CORRECTNESS');
+  const performance = evidenceOf(correction, 'PERFORMANCE');
+  const telemetry: Telemetry = {
+    testsPassed: toNumber(correctness?.testsPassed),
+    testsTotal: toNumber(correctness?.testsTotal),
+    failedCases: correctness?.failedCases ?? [],
+    avgExecutionTimeMs: toNumber(performance?.avgExecutionTimeMs),
+    avgRamKb: toNumber(performance?.avgRamKb),
+    timedOutCount: toNumber(performance?.timedOutCount),
+  };
+  const empty =
+    telemetry.testsPassed === null &&
+    telemetry.testsTotal === null &&
+    telemetry.failedCases.length === 0 &&
+    telemetry.avgExecutionTimeMs === null &&
+    telemetry.avgRamKb === null &&
+    telemetry.timedOutCount === null;
+  return empty ? null : telemetry;
+}
+
+export interface RubricView {
+  mode: 'preset' | 'custom';
+  presetName: string | null;
+  presetVersion: number | null;
+  profileName: string | null;
+  profileVersion: number | null;
+  correctnessThreshold: number | null;
+  weights: { dimension: string; weight: number }[];
+  styleChecks: string[] | null;
+}
+
+/** Normalizes the rubric snapshot; null when the correction predates it. */
+export function rubricView(rubric: CorrectionRubric | null | undefined): RubricView | null {
+  if (!rubric) return null;
+  const weights = rubric.weights
+    ? DIMENSION_TYPES.map(dimension => ({
+        dimension,
+        weight: rubric.weights?.[dimension.toLowerCase() as 'style'] ?? 0,
+      }))
+    : [];
+  return {
+    mode: rubric.mode === 'custom' ? 'custom' : 'preset',
+    presetName: rubric.presetName ?? null,
+    presetVersion: rubric.presetVersion ?? null,
+    profileName: rubric.profileName ?? null,
+    profileVersion: rubric.profileVersion ?? null,
+    correctnessThreshold: toNumber(rubric.correctnessThreshold),
+    weights,
+    styleChecks: rubric.styleChecks ?? null,
+  };
+}
+
+/** Why a read failed, in the terms the screen distinguishes. */
+export type ReadFailure = 'unavailable' | 'conflict' | 'tooLarge' | 'serviceDown' | 'generic';
+
+/**
+ * Maps a failed read. 404 (not yours or unknown) and 403 look the same on purpose: the screen
+ * must not reveal whether an attempt exists.
+ */
+export function readFailure(error: unknown): ReadFailure {
+  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  if (status === 404 || status === 403) return 'unavailable';
+  if (status === 409) return 'conflict';
+  if (status === 413) return 'tooLarge';
+  if (status === 503) return 'serviceDown';
+  return 'generic';
+}
+
+function toChallengeAttempt(attempt: MyAttempt): ChallengeAttempt {
+  const detail = attempt.detail;
+  return {
+    attemptId: detail.attemptId,
+    attemptNumber: detail.attemptNumber,
+    status: detail.status,
+    startedAt: detail.startedAt,
+    completedAt: detail.completedAt,
+    score: detail.score,
+    effectiveScore: detail.effectiveScore,
+    verdict: detail.verdict,
+    closureReason: detail.closureReason,
+    late: detail.late,
+  };
+}
+
+function byAttemptOrder(a: ChallengeAttempt, b: ChallengeAttempt): number {
+  const left = a.attemptNumber ?? Number.MAX_SAFE_INTEGER;
+  const right = b.attemptNumber ?? Number.MAX_SAFE_INTEGER;
+  if (left !== right) return left - right;
+  return (a.startedAt ?? '').localeCompare(b.startedAt ?? '');
+}
+
+/**
+ * Practical attempts of one challenge in one course, in attempt order, out of the student's own
+ * list. The same challenge can be taken in several courses, so both ids filter the list.
+ */
+export function attemptsOfChallenge(
+  all: readonly MyAttempt[],
+  challengeId: string,
+  courseId: string,
+): ChallengeAttemptList | null {
+  const own = all.filter(
+    attempt => attempt.challengeId === challengeId && attempt.courseId === courseId,
+  );
+  if (own.length === 0) return null;
+  return {
+    courseId,
+    title: own.find(attempt => attempt.title)?.title ?? null,
+    attempts: own.map(toChallengeAttempt).sort(byAttemptOrder),
+  };
+}
+
+/**
+ * Attempts of one challenge from Motor's history of one student, in attempt order. Motor already
+ * filters by challenge, course and student, so this only maps the rows. `null` when there are none.
+ */
+export function historyOfChallenge(
+  rows: readonly AttemptHistoryRow[],
+  courseId: string,
+): ChallengeAttemptList | null {
+  if (rows.length === 0) return null;
+  return {
+    courseId,
+    title: null,
+    attempts: rows.map(toHistoryAttempt).sort(byAttemptOrder),
+  };
+}
+
+function toHistoryAttempt(row: AttemptHistoryRow): ChallengeAttempt {
+  return {
+    attemptId: row.attemptId,
+    attemptNumber: row.attemptNumber,
+    status: row.status,
+    startedAt: row.startedAt,
+    completedAt: row.completedAt,
+    score: row.score,
+    effectiveScore: row.effectiveScore,
+    verdict: row.verdict,
+    closureReason: row.closureReason,
+    late: row.late === true,
+  };
+}
+
+/** Splits milliseconds into whole hours, minutes and seconds. */
+export function splitDuration(ms: number): { hours: number; minutes: number; seconds: number } {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return {
+    hours: Math.floor(total / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60,
+  };
+}
+
+/** `1 h 05 min 09 s`, dropping the empty leading units. */
+export function formatDuration(ms: number): string {
+  const { hours, minutes, seconds } = splitDuration(ms);
+  if (hours > 0) return `${hours} h ${String(minutes).padStart(2, '0')} min`;
+  if (minutes > 0) return `${minutes} min ${String(seconds).padStart(2, '0')} s`;
+  return `${seconds} s`;
+}

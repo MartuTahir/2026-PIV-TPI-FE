@@ -1,0 +1,30 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+generic-search-field {
+  flex: 1 1 16rem;
+}
+
+.pagination {
+  display: block;
+  width: 100%;
+  margin-block: var(--space-4);
+}
+
+/* Inline-size containment removes the kit host's intrinsic width inside a flex row. */
+.pagination > generic-pagination {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}

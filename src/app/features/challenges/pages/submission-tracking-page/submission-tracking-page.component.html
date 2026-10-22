@@ -1,15 +1,6 @@
 <section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="resource.isLoading()">
   <div class="breadcrumb">
-    <generic-back-link
-      [href]="backUrl()"
-      [label]="'submissionTracking.back' | t"
-      (click)="navigateBack($event)"
-    />
-    <generic-breadcrumb
-      [items]="breadcrumbs()"
-      [navLabel]="'submissionTracking.navigation' | t"
-      (itemClick)="navigateBreadcrumb($event)"
-    />
+    <app-back-link [to]="backTree()" [label]="'submissionTracking.back' | t" />
   </div>
   <header>
     <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">
@@ -25,8 +16,11 @@
           {{ 'submissionTracking.types.' + data.challenge.type | t }}
         </generic-badge>
       </div>
-      <p class="cohort" [attr.title]="data.context.cohortId">
-        {{ 'submissionTracking.cohort' | t }}: {{ data.cohort.courseBaseName }}
+      <p class="cohort">
+        {{ 'submissionTracking.cohort' | t }}:
+        <generic-tooltip [text]="data.context.cohortId">
+          <span>{{ data.cohort.courseBaseName }}</span>
+        </generic-tooltip>
       </p>
     }
   </header>
@@ -35,7 +29,7 @@
       {{ 'submissionTracking.missingContext' | t }}
     </generic-callout>
   } @else if (resource.isLoading()) {
-    <generic-spinner [label]="'submissionTracking.loading' | t" />
+    <generic-skeleton variant="card" />
   } @else if (resource.error()) {
     <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
       <p>{{ errorKey() | t }}</p>
@@ -95,6 +89,7 @@
           [attr.aria-label]="'submissionTracking.title' | t"
         >
           <generic-table
+            [caption]="'submissionTracking.title' | t"
             [columns]="columns()"
             [rows]="tableRows()"
             [searchable]="false"
@@ -102,10 +97,16 @@
             [emptyMessage]="'submissionTracking.empty' | t"
           >
             <ng-template genericTableCell="student" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
-              <span class="student-name" [attr.title]="row.studentId">
-                {{ studentLabel(row) }}
-              </span>
+              <!-- ui-review: preserving [attr.title] for raw identifier accessibility while tooltip provides visual overlay -->
+              <generic-tooltip [text]="row.studentId">
+                <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
+                  <span class="student-name" [attr.title]="row.studentId">
+                    {{ studentLabel(row) }}
+                  </span>
+                </app-user-mini-profile>
+              </generic-tooltip>
               <span class="student-detail">
                 {{ 'submissionTracking.studentNumber' | t }}:
                 {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
@@ -122,6 +123,7 @@
             </ng-template>
             <ng-template genericTableCell="state" let-value>
               <div class="attempt-state">
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let row = rowFor(value);
                 <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
                   {{ stateLabel(row) }}
@@ -132,6 +134,7 @@
               <span class="numeric">{{ startedLabel(rowFor(value)) }}</span>
             </ng-template>
             <ng-template genericTableCell="score" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               <span class="numeric">{{ scoreLabel(row) }}</span>
               @if (rawScoreLabel(row); as raw) {
@@ -142,13 +145,19 @@
               }
             </ng-template>
             <ng-template genericTableCell="action" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               @if (showsEvidence()) {
-                @if (row.attempt; as attempt) {
-                  <app-evidence-entry-link
-                    [intentoId]="attempt.attemptId"
-                    [label]="studentLabel(row)"
-                  />
+                <!-- Without a challenge the review cannot read the attempt, so there is no button. -->
+                @if (context(); as tracked) {
+                  @if (row.attempt; as attempt) {
+                    <app-evidence-entry-link
+                      [intentoId]="attempt.attemptId"
+                      [challengeId]="tracked.challengeId"
+                      [cohortId]="tracked.cohortId"
+                      [label]="studentLabel(row)"
+                    />
+                  }
                 }
               }
               @if (annullable(row)) {
@@ -176,10 +185,11 @@
   }
 </section>
 @if (selected(); as row) {
+  <!-- Kept as GenericModal (not GenericConfirmModal): the annulment needs a mandatory reason. -->
   <generic-modal
     [open]="true"
-    [title]="'submissionTracking.annul' | t"
-    [subtitle]="studentLabel(row)"
+    size="md"
+    [title]="'submissionTracking.annulConfirmTitle' | t: { name: studentLabel(row) }"
     [dismissable]="!submitting()"
     [closeLabel]="'submissionTracking.close' | t"
     (closed)="closeAnnulment()"
@@ -200,9 +210,15 @@
         [disabled]="submitting()"
       />
       <div class="actions">
-        <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
+        <generic-button
+          variant="ghost"
+          cdkFocusInitial
+          [disabled]="submitting()"
+          (click)="closeAnnulment()"
+        >
           {{ 'submissionTracking.cancel' | t }}
         </generic-button>
+        <!-- ui-review: annulling an attempt is a destructive moderation action -->
         <generic-button type="submit" variant="danger" [disabled]="submitting()">
           {{ (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t }}
         </generic-button>

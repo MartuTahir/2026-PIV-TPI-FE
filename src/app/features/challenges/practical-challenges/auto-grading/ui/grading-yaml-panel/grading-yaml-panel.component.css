@@ -1,0 +1,40 @@
+.grading-yaml-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+  width: 100%;
+}
+
+.grading-yaml-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+/*
+ * The wrapper carries a concrete height so the editor's inner `height: 100%`
+ * resolves against it. A percentage does not resolve against a parent that only
+ * carries `min-height`, which is what collapsed Monaco to a single line.
+ */
+.grading-yaml-panel-diff {
+  display: block;
+  height: 24rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  overflow: hidden;
+}
+
+app-monaco-diff-editor.grading-yaml-panel-editor {
+  display: block;
+  height: 100%;
+}
+
+.grading-yaml-panel-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.grading-yaml-panel-notice {
+  margin: 0;
+}

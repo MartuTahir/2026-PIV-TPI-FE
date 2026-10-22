@@ -7,8 +7,9 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 
 const mockChallenge: Challenge = {
   id: 'challenge-1',
@@ -64,7 +65,7 @@ describe('ChallengeSidePanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeSidePanelComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideFakeAuthoringParameters(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeSidePanelComponent);
@@ -119,7 +120,7 @@ describe('ChallengeSidePanelComponent', () => {
     component.openFull.subscribe(item => (opened = item.id));
 
     const button = [...element.querySelectorAll('generic-button')].find(
-      el => el.textContent?.trim() === 'Abrir completo',
+      el => el.textContent?.trim() === 'Agrandar',
     )!;
     button.querySelector('button')!.click();
 
@@ -141,7 +142,7 @@ describe('ChallengeSidePanelComponent', () => {
     fixture.componentRef.setInput('currentUserId', 'someone-else');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).toContain('Agrandar');
     expect(element.textContent).not.toContain('Editar');
   });
 
@@ -275,7 +276,7 @@ describe('ChallengeSidePanelComponent', () => {
     component.startEdit();
     await fixture.whenStable();
 
-    component.settings.update(current => ({ ...current, maxScore: 5000 }));
+    component.settings.update(current => ({ ...current, timeLimitMinutes: 99999 }));
     await fixture.whenStable();
     component.submitEdit();
     expect(payload).toBeUndefined();
@@ -350,7 +351,7 @@ describe('ChallengeSidePanelComponent', () => {
     expect(component.titleError()).not.toBe('');
   });
 
-  it('keeps Save disabled until the quick edit has a due date', async () => {
+  it('saves the quick edit without a due date and sends the entered one once it has', async () => {
     let payload: UpdateChallengeRequest | undefined;
     component.save.subscribe(value => (payload = value));
     fixture.componentRef.setInput('challenge', { ...mockChallenge, dueDate: null });
@@ -359,15 +360,15 @@ describe('ChallengeSidePanelComponent', () => {
     const save = (): HTMLButtonElement | null =>
       element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
 
-    expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
-    expect(save()?.disabled).toBe(true);
-    expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
+    // The quick edit no longer waits for a due date (G09-HU39).
+    expect(component.deadlineError()).toBe('');
+    expect(save()?.disabled).toBe(false);
+    expect(element.querySelector('#quick-edit-form .save-blocked')).toBeNull();
     component.submitEdit();
-    expect(payload).toBeUndefined();
+    expect(payload?.dueDate).toBeNull();
 
     component.deadline.set('2099-03-01T12:00');
     await fixture.whenStable();
-    expect(save()?.disabled).toBe(false);
     component.submitEdit();
     expect(payload?.dueDate).toBe('2099-03-01T12:00');
   });
@@ -413,7 +414,7 @@ describe('ChallengeSidePanelComponent', () => {
       await showTrackingEntry();
 
       expect(element.textContent).toContain('Seguimiento de intentos');
-      expect(element.textContent).toContain('Elegí una cohorte');
+      expect(element.textContent).toContain('Elegí un curso');
     });
 
     it('hides the tracking entry on a draft reached through ordinary details', async () => {
@@ -481,7 +482,7 @@ describe('ChallengeSidePanelComponent', () => {
       let retried = 0;
       component.retryTracking.subscribe(() => retried++);
 
-      expect(element.textContent).toContain('No se pudieron cargar tus cohortes');
+      expect(element.textContent).toContain('No se pudieron cargar tus cursos');
       element.querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
       expect(retried).toBe(1);
     });
@@ -489,14 +490,14 @@ describe('ChallengeSidePanelComponent', () => {
     it('shows the empty state when the professor has no cohort', async () => {
       await showTrackingEntry({ options: { courses: [], cohorts: [] } });
 
-      expect(element.textContent).toContain('No tenés cohortes disponibles');
+      expect(element.textContent).toContain('No tenés cursos disponibles');
     });
 
     it('shows the loading state while the cohorts are fetched', async () => {
       await showTrackingEntry({ loading: true });
 
       expect(element.querySelector('generic-spinner')).not.toBeNull();
-      expect(element.querySelector('generic-select')).toBeNull();
+      expect(element.querySelector('.tracking-section generic-select')).toBeNull();
     });
   });
 });

@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
@@ -145,10 +146,7 @@ describe('CohortInvitationsPageComponent', () => {
   interface SetupResult {
     fixture: ComponentFixture<CohortInvitationsPageComponent>;
     host: HTMLElement;
-    component: {
-      onStatusChange(value: string): void;
-      reload(): void;
-    };
+    component: CohortInvitationsPageComponent;
   }
 
   function setup(canWrite = true): SetupResult {
@@ -360,7 +358,7 @@ describe('CohortInvitationsPageComponent', () => {
       type: 'https://tpi.utn.edu.ar/errors/route-not-found',
       title: 'route-not-found',
       status: 404,
-      detail: 'La cohorte no existe',
+      detail: 'El curso no existe',
       instance: '',
       requestId: 'req-1',
     };
@@ -414,5 +412,45 @@ describe('CohortInvitationsPageComponent', () => {
     const { host } = setup();
     expect(vi.isMockFunction(service.exportInvitationReportCsv)).toBe(false);
     expect(buttonByText(host, 'Exportar no entregadas')?.disabled).toBe(false);
+  });
+
+  it('renders generic-pagination when totalPages > 1 and updates page on change', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set({
+      ...roster(),
+      totalPages: 3,
+      totalElements: 50,
+    });
+    fixture.detectChanges();
+
+    const pagination = host.querySelector('generic-pagination');
+    expect(pagination).not.toBeNull();
+
+    const paginationDebug = fixture.debugElement.query(By.css('generic-pagination'));
+    expect(paginationDebug).not.toBeNull();
+
+    paginationDebug.triggerEventHandler('pageChange', 1);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+    expect(service.requestFns.page?.()).toBe(1);
+  });
+
+  it('renders generic-search-field with showLabel and custom clearLabel', () => {
+    const { fixture } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+
+    const searchFieldDebug = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(searchFieldDebug).not.toBeNull();
+
+    const searchFieldInstance = searchFieldDebug.componentInstance as {
+      showLabel(): boolean;
+      clearLabel(): string;
+      label(): string;
+    };
+    expect(searchFieldInstance.showLabel()).toBe(true);
+    expect(searchFieldInstance.clearLabel()).toBe('Limpiar búsqueda');
+    expect(searchFieldInstance.label()).toBe('Buscar');
   });
 });

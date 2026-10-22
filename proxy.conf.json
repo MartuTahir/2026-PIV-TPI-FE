@@ -75,14 +75,14 @@
     }
   },
   "/api/theoretical-challenge": {
-    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores)",
+    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores). X-User-Id es un UUID porque el banco (HU111) rechaza con 403 cualquier otro valor, y es el mismo docente que /api/llm, así el que pide las preguntas es el que las importa. Tiene que ser docente de la cohorte en Cursos local.",
     "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
     "headers": {
       "X-Principal-Type": "user",
-      "X-User-Id": "dev-professor-1",
+      "X-User-Id": "3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11",
       "X-User-Roles": "PROFESSOR"
     }
   },
@@ -109,6 +109,18 @@
     "logLevel": "debug"
   },
 
+  "/api/sandbox": {
+    "_tema": "Tema 08 - Sandbox (Autograding y Validación de Configuración Docente)",
+    "target": "http://localhost:8092",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "docente-1",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
   "/api/v1/sandbox": {
     "_tema": "Tema 06 - Sandbox / Runtime (Ejecución Aislada de Código)",
     "target": "http://localhost:8006",
@@ -130,6 +142,18 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+  "/api/llm": {
+    "_tema": "Tema 07 - Evaluación LLM (Generador de preguntas teóricas, pedidos y borradores). Identidad fija de docente de desarrollo: el generador exige PROFESSOR y un UUID en X-User-Id.",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11",
+      "X-User-Roles": "PROFESSOR"
+    }
   },
 
   "/api/v1/bank": {
@@ -174,7 +198,7 @@
   },
 
   "/api/roadmap": {
-    "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
+    "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva PROFESSOR,ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), PROFESSOR queda disponible para las rutas de docente y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
     "target": "http://localhost:8010",
     "secure": false,
     "changeOrigin": true,
@@ -182,17 +206,9 @@
     "headers": {
       "X-Principal-Type": "user",
       "X-User-Id": "30000000-0000-4000-8000-000000000099",
-      "X-User-Roles": "ADMIN,STUDENT"
+      "X-User-Roles": "PROFESSOR,ADMIN,STUDENT"
     }
   },
-  "/api/v1/ranking": {
-    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10). Todavía no existe ningún controller de ranking en tpi-roadmap (solo el mock InMemoryRankingAdapter del front) y esta entrada no la usa nadie hoy. Cuando se implemente: mismo servicio Eureka (roadmap-service) = mismo prefijo real de gateway que arriba, así que va a tener que vivir bajo /api/roadmap/... (p. ej. /api/roadmap/ranking/...), no un prefijo propio ni /v1/.",
-    "target": "http://localhost:8010",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-
   "/api/notifications": {
     "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",

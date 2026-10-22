@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -74,6 +74,9 @@ const PROMPT_CEILING = 46;
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
 
+/** How long a machine stays open after taking an answer, so the "sent" mark is seen over it. */
+export const MACHINE_CLOSE_MS = 1000;
+
 /** The machine a spot opens, or null for a spot that is no machine. */
 const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null =>
   spot?.kind === 'typewriter'
@@ -108,6 +111,7 @@ import {
 } from './arcade-question-sign.component';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeHudComponent } from './arcade-hud.component';
+import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
 import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
 import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
@@ -265,8 +269,8 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
  * In the arcade mode walking is the answer for the questions that
  * fit (see `stationOf`): a true or false or a single answer multiple choice
  * puts one door per option after its character, and going through one answers
- * it; a missing word lays its planks on the floor before a drop, and its holes
- * side by side over it as a bridge: an empty hole stops the player at its edge,
+ * it; a missing word lays its planks on the floor before a drop, one short bridge per gap
+ * with a single hole: an empty hole stops the player at its edge,
  * and a plank the player carries there fills it; an ordering lays its elements as scrolls, and the order in
  * which the player picks them up is the answer (the ones left go after, as
  * they lie), with an altar to start over; a matching puts its left elements
@@ -285,7 +289,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   imports: [
     StatementTextPipe,
     StatementViewComponent,
-    CdkTrapFocus,
+    GenericConfirmModal,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
@@ -306,6 +310,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   ],
   templateUrl: './arcade-walkway.component.html',
   styleUrl: './arcade-walkway.component.css',
+  host: { '(document:keydown)': 'onDocumentKeyDown($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeWalkwayComponent {
@@ -320,7 +325,6 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
-  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
   private readonly calculatorPad = viewChild(CalculatorPadComponent);
   private readonly typewriterPad = viewChild(TypewriterPadComponent);
   private readonly parchmentPad = viewChild(ParchmentPadComponent);
@@ -412,6 +416,15 @@ export class ArcadeWalkwayComponent {
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
 
+  /**
+   * The question the walkway opens at, from 0: the one the student was on in the other view, so
+   * switching views keeps the place. Read once, when the scene is laid out.
+   */
+  readonly startIndex = input(0);
+
+  /** The question the player has reached, from 0: the last character they walked up to. */
+  readonly current = output<number>();
+
   /** The scrolls picked up here for each order question, in order (see `collectedOf`). */
   private readonly collected = signal<Record<number, readonly string[]>>({});
 
@@ -441,6 +454,11 @@ export class ArcadeWalkwayComponent {
 
   /** The question whose typewriter or calculator is open in front of the scene, or null. */
   readonly machineIndex = signal<number | null>(null);
+
+  /** Whether the machine that just took an answer is about to close, so a second send is ignored. */
+  private readonly machineClosing = signal(false);
+
+  private machineTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
   readonly machineSpot = signal<number | null>(null);
@@ -474,7 +492,7 @@ export class ArcadeWalkwayComponent {
     const question = index === null ? undefined : this.questions().at(index);
     const spotIndex = this.machineSpot();
     const spot = index === null ? undefined : this.stations()[index]?.spots[spotIndex ?? -1];
-    const mechanic = machineMechanic(spot);
+    const mechanic = machineMechanic(spot) ?? (index === null ? null : this.wholeMachine(index));
     if (index === null || !question || mechanic === null) {
       return null;
     }
@@ -725,11 +743,6 @@ export class ArcadeWalkwayComponent {
     return { finale, left: this.doorX() - finale.helmAt * this.finalePx(), dock, deckFrom };
   });
 
-  /** The picture of the exit: the finale's helm or picture, else the door, else null (a wooden door is drawn). */
-  readonly exitPortrait = computed(
-    () => this.art().finale?.helm ?? this.art().finale?.image ?? this.art().door,
-  );
-
   /** What fills the drops of the scene, or null for the dark gradient. */
   readonly pitArt = computed(() => this.art().terrain?.pit ?? null);
 
@@ -779,6 +792,18 @@ export class ArcadeWalkwayComponent {
   readonly nearbySpot = computed<{ question: number; spot: number } | null>(() =>
     nearbySpotAt(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
   );
+
+  /** The last character the player walked up to, from 0: the question they are on. */
+  private readonly reachedQuestion = computed(() => {
+    const x = this.playerX();
+    let reached = 0;
+    this.questions().forEach((_question, i) => {
+      if (this.npcX(i) - TALK_RANGE <= x) {
+        reached = i;
+      }
+    });
+    return reached;
+  });
 
   /** The gap of the plank or hole the player stands at, to light it on the sign. */
   readonly nearbyGap = computed(() => {
@@ -880,7 +905,9 @@ export class ArcadeWalkwayComponent {
             before: segment.textBefore,
             gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
             near: this.nearbyGap() === gapIndex,
+            color: gapColor(gapIndex + 1),
           })),
+          options: this.plankOptions(index),
         },
       };
     }
@@ -1045,6 +1072,7 @@ export class ArcadeWalkwayComponent {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       clearTimeout(this.sentTimer);
+      clearTimeout(this.machineTimer);
       this.stopWalking();
       this.stopTour();
     });
@@ -1061,12 +1089,30 @@ export class ArcadeWalkwayComponent {
         untracked(() => this.startTour());
       }
     });
+    // Tells the page where the player is, so the classic view can open on the same question.
+    effect(() => {
+      const index = this.reachedQuestion();
+      untracked(() => this.current.emit(index));
+    });
     afterNextRender(() => {
       const element = this.scene()?.nativeElement;
-      if (!element || typeof ResizeObserver === 'undefined') {
+      if (!element) {
         return;
       }
-      this.measure(element.clientWidth, element.clientHeight);
+      if (typeof ResizeObserver !== 'undefined') {
+        this.measure(element.clientWidth, element.clientHeight);
+      }
+      const start = this.startIndex();
+      if (start > 0 && start < this.questions().length) {
+        this.placeOnGround(this.npcX(start) - TALK_RANGE / 2);
+      }
+      // The keys work as soon as the scene shows: nobody has to click it first.
+      if (this.interactive()) {
+        element.focus({ preventScroll: true });
+      }
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
       const observer = new ResizeObserver(([entry]) =>
         this.measure(entry.contentRect.width, entry.contentRect.height),
       );
@@ -1174,6 +1220,21 @@ export class ArcadeWalkwayComponent {
   nearBlank(index: number, gap: number): boolean {
     const near = this.nearbySpot();
     return near?.question === index && blankOf(this.stations()[index]?.spots[near.spot]) === gap;
+  }
+
+  /**
+   * The words each hole of a bridge can take, hole by hole.
+   * @param index the question, from 0
+   * @returns the holes (from 1) with their words, in the order they lie on the floor
+   */
+  private plankOptions(index: number): { gap: number; color: string; words: string[] }[] {
+    const byGap = new Map<number, string[]>();
+    for (const spot of this.stations()[index]?.spots ?? []) {
+      if (spot.kind === 'plank') {
+        byGap.set(spot.gap + 1, [...(byGap.get(spot.gap + 1) ?? []), spot.label]);
+      }
+    }
+    return [...byGap].map(([gap, words]) => ({ gap, color: gapColor(gap), words }));
   }
 
   /**
@@ -1306,12 +1367,45 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * Keys pressed while nothing has the focus (the shell moves it to the page content after a
+   * navigation, which takes it from the scene): the scene takes it back and plays the key, so the
+   * student never has to click the game first.
+   * @param event the key pressed anywhere on the page
+   */
+  onDocumentKeyDown(event: KeyboardEvent): void {
+    // A key held at the door repeats into the confirmation that just opened: it must neither
+    // press its focused button nor, closing it, reach the door again and loop the question.
+    if (this.confirmingExit() && event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      return;
+    }
+    const scene = this.scene()?.nativeElement;
+    const active = document.activeElement;
+    const nothingFocused = active === null || active === document.body || active.id === 'main';
+    if (!scene || !this.interactive() || !nothingFocused || event.defaultPrevented) {
+      return;
+    }
+    scene.focus({ preventScroll: true });
+    this.onKeyDown(event);
+  }
+
+  /**
+   * Whether a key came from the control the page puts over the scene.
+   * @param event the key
+   * @returns true when it is not the player's
+   */
+  private fromSceneCorner(event: KeyboardEvent): boolean {
+    return event.target instanceof Element && event.target.closest('.scene-corner') !== null;
+  }
+
+  /**
    * Walks, talks and closes the dialog from the keyboard. While a dialog is
    * open, every key belongs to the question except Escape.
    * @param event the key pressed on the scene
    */
   onKeyDown(event: KeyboardEvent): void {
-    if (!this.interactive()) {
+    // The keys of the page's own control over the scene (the view switch) are not the player's.
+    if (!this.interactive() || this.fromSceneCorner(event)) {
       return;
     }
     if (this.busy()) {
@@ -1416,11 +1510,26 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * Puts the scene back at its origin when the browser scrolls it. The camera moves the world, not
+   * the scene, but focusing something far along the walkway (a machine's pad) makes the browser
+   * scroll the hidden overflow, and the dialogs, which lie over the scene, would slide out of sight.
+   * @param event the scroll of the scene
+   */
+  keepUnscrolled(event: Event): void {
+    const scene = event.currentTarget as HTMLElement;
+    scene.scrollLeft = 0;
+    scene.scrollTop = 0;
+  }
+
+  /**
    * Stops walking when the key of the current direction is released, and stops
    * climbing when the key of the current climb is released.
    * @param event the key released
    */
   onKeyUp(event: KeyboardEvent): void {
+    if (this.fromSceneCorner(event)) {
+      return;
+    }
     const releasedLeft = LEFT_KEYS.has(event.key) && this.direction() === -1;
     const releasedRight = RIGHT_KEYS.has(event.key) && this.direction() === 1;
     if (releasedLeft || releasedRight) {
@@ -1454,9 +1563,24 @@ export class ArcadeWalkwayComponent {
       this.useSpot(at.question, at.spot);
       return;
     }
-    if (near !== null && !this.isLocked(near)) {
+    if (near !== null && (!this.isLocked(near) || this.wholeMachine(near) !== null)) {
       this.talkOrShowSign(near);
     }
+  }
+
+  /**
+   * The machine that answers the whole question of a character, when it has one: a typewriter, a
+   * calculator or a lectern, opened by talking to the character instead of walking to a desk.
+   * @param index the question, from 0
+   * @returns the machine, or null when the question is answered another way
+   */
+  private wholeMachine(index: number): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null {
+    const station = this.stations()[index];
+    const mechanic = station?.mechanic;
+    return station?.spots.length === 0 &&
+      (mechanic === 'TYPEWRITER' || mechanic === 'CALCULATOR' || mechanic === 'LECTERN')
+      ? mechanic
+      : null;
   }
 
   /**
@@ -1477,7 +1601,12 @@ export class ArcadeWalkwayComponent {
    * @param index the question, from 0
    */
   private talkOrShowSign(index: number): void {
-    if (this.stations()[index]) {
+    if (this.wholeMachine(index) !== null) {
+      // A machine for the whole question opens from its character, with no desk to walk to.
+      // Frozen when it is locked, so the answer can still be read.
+      this.machineIndex.set(index);
+      this.machineSpot.set(null);
+    } else if (this.stations()[index]) {
       this.signIndex.set(index);
     } else {
       this.openDialog(index);
@@ -1835,35 +1964,18 @@ export class ArcadeWalkwayComponent {
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
+    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando".
     this.confirmingExit.set(true);
-    afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** "Sí": the page submits. */
+  /** "Entregar": the page submits. */
   confirmExit(): void {
     this.confirmingExit.set(false);
     this.exit.emit();
     this.scene()?.nativeElement.focus();
   }
 
-  /**
-   * Enter on the box says "Sí", so the student does not need the mouse. On a focused button
-   * Enter already presses that button, and "No" must stay "No". A held key that opened the
-   * box repeats, and a repeat must not submit by itself. The scene must not get the same
-   * Enter after the box closes: at the door it would ask again.
-   * @param event the Enter that reached the box
-   */
-  confirmExitWithEnter(event: Event): void {
-    const held = event instanceof KeyboardEvent && event.repeat;
-    if (held || event.target instanceof HTMLButtonElement) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    this.confirmExit();
-  }
-
-  /** "No": back to the walkway, in front of the door. */
+  /** "Seguir jugando" or Esc: back to the walkway, in front of the door. */
   cancelExit(): void {
     this.confirmingExit.set(false);
     this.scene()?.nativeElement.focus();
@@ -1896,12 +2008,23 @@ export class ArcadeWalkwayComponent {
     if (index === null || this.machineLocked(index)) {
       return;
     }
+    if (this.machineClosing()) {
+      return;
+    }
     const spotIndex = this.machineSpot();
     this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
-    this.closeMachine();
-    if (response !== undefined) {
-      this.showSentMark();
+    if (response === undefined) {
+      this.closeMachine();
+      return;
     }
+    // The answer is in: the machine stays for a moment, with the "sent" mark over it, and then it
+    // and the character's sign go away by themselves, so nothing is left to dismiss.
+    this.showSentMark();
+    this.machineClosing.set(true);
+    this.machineTimer = setTimeout(() => {
+      this.closeMachine();
+      this.closeSign();
+    }, MACHINE_CLOSE_MS);
   }
 
   /** Shows the "sent" mark over the scene for a moment, so the student knows the answer left. */
@@ -1950,8 +2073,13 @@ export class ArcadeWalkwayComponent {
     this.answerMachine(text.trim() === '' ? undefined : { answer: text });
   }
 
-  /** Closes the machine without answering: the question stays as it was. */
+  /**
+   * Closes the machine without answering: the question stays as it was. E opens it with no sign
+   * first, so a stray Escape must not lock the question in `FORWARD_ONLY`.
+   */
   closeMachine(): void {
+    clearTimeout(this.machineTimer);
+    this.machineClosing.set(false);
     this.machineIndex.set(null);
     this.machineSpot.set(null);
     this.scene()?.nativeElement.focus();

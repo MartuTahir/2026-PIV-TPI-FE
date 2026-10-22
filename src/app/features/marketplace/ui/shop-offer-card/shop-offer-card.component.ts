@@ -1,0 +1,231 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
+  GenericItemIcon,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view';
+
+/**
+ * Offer of the student's shop. The compact card (cards view) is a dense tile: a wide art column,
+ * two-line name, two-line effect, a notes line (close deadline or limited stock, coins missing),
+ * then a price and buy action aligned on the same row. The cards keep enough width for long
+ * amounts without changing their typography. The `list` view draws one row with fixed columns.
+ * Presentational: the purchase itself is the page's.
+ */
+@Component({
+  selector: 'app-shop-offer-card',
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericItemIcon,
+    TPipe,
+  ],
+  template: `
+    <article
+      [class]="'tpi-card tpi-studs tpi-offer-card card tone-' + offer().tone"
+      [class.is-deal]="discount()"
+      [class.is-row]="view() === 'list'"
+      [class.is-compact]="isCompact()"
+    >
+      <!-- The object leads the card; a discount is a label on its corner. -->
+      <div class="tpi-offer-art art">
+        <generic-item-icon
+          [kind]="offer().kind"
+          [tier]="offer().tier"
+          [size]="isCompact() ? 64 : 44"
+        />
+        @if (discount()) {
+          <generic-badge class="art-deal" size="md" tone="danger">-{{ percent() }}%</generic-badge>
+        }
+      </div>
+      <div class="tpi-offer-body">
+        @if (isCompact()) {
+          <span class="tpi-sr-only">{{ offer().typeLabel }}</span>
+        } @else {
+          <div class="tpi-offer-meta">
+            <generic-badge size="md" appearance="soft" [tone]="offer().tone">
+              {{ offer().typeLabel }}
+            </generic-badge>
+            @if (discount()) {
+              <generic-badge size="md" tone="gold">
+                {{ 'marketplace.shop.dealLabel' | t }}
+              </generic-badge>
+            }
+          </div>
+        }
+        <!-- The name is the way to the offer's detail page: it adds no line to the dense card. -->
+        <h3 class="tpi-offer-name" [title]="offer().name">
+          @if (detailLink(); as link) {
+            <a genericButton variant="link" [routerLink]="link">
+              {{ offer().name }}
+            </a>
+          } @else {
+            {{ offer().name }}
+          }
+        </h3>
+        <p class="tpi-offer-effect" [title]="offer().effect">{{ offer().effect }}</p>
+
+        <div class="bottom">
+          <!-- With a discount: old price struck through, then the new price. -->
+          <dl class="prices">
+            @if (discount(); as deal) {
+              <div>
+                <dt class="tpi-sr-only">{{ 'marketplace.shop.dealWasTerm' | t }}</dt>
+                <dd>
+                  <del class="was tpi-num">{{ wasText() }}</del>
+                </dd>
+              </div>
+            }
+            <div>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+              <dd class="tpi-offer-price">
+                <generic-item-icon kind="coin" [size]="18" />
+                <span class="tpi-num">{{ priceText() }}</span>
+              </dd>
+            </div>
+          </dl>
+
+          <!-- Always takes its line, so a card without it keeps the button where the others have it.
+               The compact card says it in the notes instead. -->
+          @if (!isCompact()) {
+            <p class="info lack">
+              @if (missing() > 0) {
+                {{ lackText().verb }}
+                <b class="tpi-num">{{ missingText() }}</b>
+                {{ lackText().unit }}
+              }
+            </p>
+          }
+
+          <!-- Notes above price and action: a close deadline, else limited stock (unlimited has no
+               text), else the publication expiry; plus, in the compact card, the coins missing. -->
+          <div class="notes">
+            @if (urgentDeal(); as deal) {
+              <p class="info ends">
+                <generic-icon name="clock" [size]="16" />
+                {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
+              </p>
+            } @else if (offer().stock.text && !soldOut()) {
+              <p class="info">{{ offer().stock.text }}</p>
+            } @else if (offer().publicationExpiry) {
+              <p class="info">{{ offer().publicationExpiry }}</p>
+            }
+            @if (isCompact() && missing() > 0) {
+              <p class="info lack-short">
+                {{ lackText().verb }}
+                <b class="tpi-num">{{ missingText() }}</b>
+                {{ lackText().unit }}
+              </p>
+            }
+          </div>
+
+          <div class="tpi-offer-cta">
+            <generic-button
+              variant="primary"
+              [disabled]="!!blocked() || missing() > 0"
+              [ariaLabel]="buyLabel()"
+              (click)="onBuy()"
+            >
+              {{ (blocked() ? 'marketplace.shop.' + blocked() : 'marketplace.shop.buy') | t }}
+            </generic-button>
+          </div>
+        </div>
+      </div>
+    </article>
+  `,
+  styleUrl: './shop-offer-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ShopOfferCardComponent {
+  private readonly i18n = inject(I18nPort);
+
+  readonly offer = input.required<CatalogOfferView>();
+  /** 'list' draws one row with fixed columns: text, price, info, coins missing, action. */
+  readonly view = input<ViewMode>('cards');
+  /**
+   * Cards view only: one-line name and effect, the notes line above the price, and the coins
+   * missing beside it instead of in their own row.
+   */
+  readonly compact = input(false);
+  /**
+   * Old price and hours left of a deal. The UI is ready for it, but the backend carries no
+   * discount yet, so the real shop never passes it.
+   */
+  readonly discount = input<{ readonly was: number; readonly endsInHours: number }>();
+  /** Coins the student still needs; 0 when the offer is affordable or the balance is unknown. */
+  readonly lack = input(0);
+  /** Nothing is left to buy. */
+  readonly soldOut = input(false);
+  /** In stock but not on sale. */
+  readonly unavailable = input(false);
+  /** The course is archived, so nothing can be bought. */
+  readonly courseClosed = input(false);
+  /** Route of the offer's detail page; without it the name is plain text. */
+  readonly detailLink = input<readonly (string | number)[] | null>(null);
+  readonly buy = output();
+
+  protected readonly isCompact = computed(() => this.compact() && this.view() === 'cards');
+  /** Why the offer cannot be bought, named by its `marketplace.shop` label key. */
+  protected readonly blocked = computed(() => {
+    if (this.courseClosed()) return 'courseClosed';
+    if (this.soldOut()) return 'soldOut';
+    return this.unavailable() ? 'notAvailable' : null;
+  });
+  /** Coins missing only count while the offer could be bought. */
+  protected readonly missing = computed(() => (this.blocked() ? 0 : this.lack()));
+  protected readonly percent = computed(() => {
+    const deal = this.discount();
+    return deal ? Math.round((1 - this.offer().price / deal.was) * 100) : 0;
+  });
+  /** A deal deadline earns a line only when it is within a day. */
+  protected readonly urgentDeal = computed(() => {
+    const deal = this.discount();
+    return deal && deal.endsInHours <= 24 ? deal : undefined;
+  });
+  protected readonly lackText = computed(() => {
+    this.i18n.lang();
+    return lackWords(this.i18n, this.missing());
+  });
+  /** Amounts grouped by thousands in the active language ("2.000.000"), like the header's balance. */
+  private readonly amountFormat = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+  protected readonly priceText = computed(() => this.amountFormat().format(this.offer().price));
+  protected readonly wasText = computed(() => {
+    const deal = this.discount();
+    return deal ? this.amountFormat().format(deal.was) : '';
+  });
+  protected readonly missingText = computed(() => this.amountFormat().format(this.missing()));
+  /**
+   * Names the buy button after its offer and, while disabled for lack of coins, says why: the
+   * kit button takes no `aria-describedby`, so the reason goes in its name.
+   */
+  protected readonly buyLabel = computed(() => {
+    this.i18n.lang();
+    if (this.blocked()) return undefined;
+    const name = this.offer().name;
+    const { verb, unit } = this.lackText();
+    return this.missing() > 0
+      ? this.i18n.t('marketplace.shop.buyAriaLack', {
+          name,
+          verb: verb.toLowerCase(),
+          n: this.missing(),
+          unit,
+        })
+      : this.i18n.t('marketplace.shop.buyAria', { name });
+  });
+
+  protected onBuy(): void {
+    if (this.blocked() || this.missing() > 0) return;
+    this.buy.emit();
+  }
+}

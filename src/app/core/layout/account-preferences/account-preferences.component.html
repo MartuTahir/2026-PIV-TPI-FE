@@ -1,0 +1,40 @@
+<div class="prefs">
+  <div class="pref-row">
+    <span class="pref-label" aria-hidden="true">
+      {{ 'navbar.account.experience' | t }}
+    </span>
+    <generic-segmented
+      size="sm"
+      [label]="'navbar.account.experience' | t"
+      [options]="appearanceOptions()"
+      [value]="appearance()"
+      (valueChange)="setAppearance($event)"
+    />
+  </div>
+  <generic-switch
+    [label]="'navbar.account.colorblind' | t"
+    [checked]="colorblind()"
+    (checkedChange)="setColorblind($event)"
+  />
+  <generic-switch
+    class="dyslexia-switch"
+    [label]="'navbar.account.dyslexia' | t"
+    [checked]="dyslexia()"
+    (checkedChange)="setDyslexia($event)"
+  />
+  <div class="pref-row">
+    <span class="pref-label" aria-hidden="true">{{ 'navbar.language' | t }}</span>
+    <app-language-switcher />
+  </div>
+  <a
+    class="pref-link"
+    routerLink="/profile"
+    [queryParams]="{ tab: 'appearance' }"
+    (click)="navigated.emit()"
+  >
+    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+      <use href="#nav-palette" />
+    </svg>
+    {{ 'navbar.account.customizePalette' | t }}
+  </a>
+</div>

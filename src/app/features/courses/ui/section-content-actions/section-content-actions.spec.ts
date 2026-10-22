@@ -12,7 +12,7 @@ describe('contentActionItems', () => {
     ]);
   });
 
-  it('offers a challenge, after the resource, only where the roadmap of the section is edited', () => {
+  it('offers one challenge entry, after the resource, only where the roadmap is edited', () => {
     expect(contentActionItems(true, translate, true)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
       { id: 'add-challenge', label: 'Desafío' },
@@ -21,6 +21,13 @@ describe('contentActionItems', () => {
     expect(contentActionItems(true, translate).some(item => item.id === 'add-challenge')).toBe(
       false,
     );
+  });
+
+  it('offers the challenge entry inside a subsection, without another subsection', () => {
+    expect(contentActionItems(false, translate, true).map(item => item.id)).toEqual([
+      'add-resource',
+      'add-challenge',
+    ]);
   });
 
   it('never offers a subsection inside a subsection', () => {

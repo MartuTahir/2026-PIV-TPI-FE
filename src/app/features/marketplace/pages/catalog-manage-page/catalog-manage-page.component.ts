@@ -10,18 +10,19 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -41,6 +42,7 @@ import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.comp
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 6;
@@ -72,15 +74,16 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
   selector: 'app-catalog-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTabs,
     GenericViewToggle,
     TPipe,
@@ -94,25 +97,21 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
     } @else {
       <section class="catalog">
         <div class="head-block">
-          <a class="back" routerLink="/marketplace">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.manage.backToShowcases' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1>{{ heading() }}</h1>
               <p class="subtitle">{{ subtitle() }}</p>
             </div>
             <div class="head-tools">
+              <generic-button variant="secondary" (click)="goToGoals()">
+                {{ 'marketplace.goals.manage.navButton' | t }}
+              </generic-button>
               <generic-button variant="secondary" (click)="goToSales()">
                 {{ 'salesSummary.open' | t }}
               </generic-button>
               @if (!readOnly()) {
                 <generic-button variant="primary" (click)="goToPublish()">
+                  <!-- ui-kit#103: no plus icon -->
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 12h14" />
                     <path d="M12 5v14" />
@@ -129,9 +128,14 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
         }
 
         @if (loadingFirstTime()) {
-          <div class="loading-box">
-            <generic-spinner [label]="'marketplace.manage.loadingOffers' | t" />
+          <div aria-busy="true">
+            <div class="loading-cards" aria-hidden="true">
+              @for (placeholder of loadingPlaceholders; track placeholder) {
+                <generic-skeleton variant="card" />
+              }
+            </div>
           </div>
+          <p class="tpi-sr-only" role="status">{{ 'marketplace.manage.loadingOffers' | t }}</p>
         } @else if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
             <p>{{ message }}</p>
@@ -146,7 +150,8 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
           >
             <generic-item-icon icon kind="chest" [size]="56" />
             @if (!readOnly()) {
-              <generic-button action variant="primary" size="sm" (click)="goToPublish()">
+              <generic-button action variant="secondary" size="sm" (click)="goToPublish()">
+                <!-- ui-kit#103: no plus icon -->
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M5 12h14" />
                   <path d="M12 5v14" />
@@ -160,43 +165,28 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
           <dl class="stats tpi-stat-strip">
             <div>
               <dt class="tpi-k">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                  <path d="M3 6h18" />
-                  <path d="M16 10a4 4 0 0 1-8 0" />
-                </svg>
+                <generic-icon name="bag" [size]="14" />
                 {{ 'marketplace.manage.statOffers' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ offers().length }}</dd>
             </div>
             <div>
               <dt class="tpi-k">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                <generic-icon name="check" [size]="14" />
                 {{ 'marketplace.manage.statActive' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ activeOffersCount() }}</dd>
             </div>
             <div>
               <dt class="tpi-k">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
+                <generic-icon name="users" [size]="14" />
                 {{ 'marketplace.manage.statSold' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ totalUnitsSold() }}</dd>
             </div>
             <div>
               <dt class="tpi-k">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v10" />
-                  <path
-                    d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
-                  />
-                </svg>
+                <generic-icon name="coin" [size]="14" />
                 {{ 'marketplace.manage.statCoins' | t }}
               </dt>
               <dd class="tpi-v tpi-num tpi-coin">{{ coinsSpentLabel() }}</dd>
@@ -208,6 +198,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
           <div class="tools">
             <generic-search-field
               class="search"
+              [label]="'marketplace.manage.searchLabel' | t"
               [placeholder]="'marketplace.manage.searchPlaceholder' | t"
               [(value)]="searchQuery"
             />
@@ -246,6 +237,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
 
           @if (displayedOffers().length > pageSize) {
             <generic-pagination
+              appAnnouncePagination
               [noun]="'marketplace.manage.noun' | t"
               [total]="displayedOffers().length"
               [pageSize]="pageSize"
@@ -365,6 +357,9 @@ export class CatalogManagePageComponent {
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
   readonly pageSize = PAGE_SIZE;
 
+  /** One card skeleton per offer of the first page while the catalog loads. */
+  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+
   readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
   /** `ALL` or a publication state; a plain string because the segmented control binds one. */
@@ -471,6 +466,10 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
+  }
+
+  goToGoals(): void {
+    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
   }
 
   goToSales(): void {

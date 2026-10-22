@@ -26,13 +26,11 @@ describe('shell navigation', () => {
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses',
-      '/attempts',
       '/ranking',
       '/accounting',
+      '/marketplace',
     ]);
-    // The student entry is labeled like the section: `/challenges` is the authoring catalog.
-    const challenges = NAVIGATION_BY_ROLE.STUDENT.primary.find(item => item.path === '/attempts');
-    expect(challenges?.labelKey).toBe('navbar.items.challenges');
+    // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
@@ -40,7 +38,6 @@ describe('shell navigation', () => {
     expect(primaryPaths('PROFESSOR')).toEqual([
       '/dashboard',
       '/courses',
-      '/challenges',
       '/ranking',
       '/marketplace',
     ]);
@@ -57,10 +54,7 @@ describe('shell navigation', () => {
       '/admin/alerts',
       '/admin/reports/builder',
     ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
-      '/courses',
-      '/challenges',
-    ]);
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
   });
 
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {
@@ -110,7 +104,6 @@ describe('isNavItemActive', () => {
   });
 
   it('keeps the overview active on admin screens without a group of their own', () => {
-    expect(isNavItemActive(overview, '/admin/settings')).toBe(true);
     expect(isNavItemActive(overview, '/admin/notification-triggers')).toBe(true);
   });
 
@@ -122,5 +115,26 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
+  });
+
+  it('lights Monitoreo on the AI governance console, only for who can open it', () => {
+    const monitoring = (can: (capability: string) => boolean): NavItem | undefined =>
+      backofficeNavigation(can as never).primary.find(
+        item => item.labelKey === 'admin.backoffice.groups.monitoring',
+      );
+    const url = '/admin/ia-governance/calibration/c1';
+
+    expect(
+      isNavItemActive(
+        monitoring(() => true)!,
+        url,
+      ),
+    ).toBe(true);
+    expect(
+      isNavItemActive(
+        monitoring(capability => capability !== 'viewIaGovernanceAlerts')!,
+        url,
+      ),
+    ).toBe(false);
   });
 });

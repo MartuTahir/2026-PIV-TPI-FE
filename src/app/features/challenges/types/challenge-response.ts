@@ -35,6 +35,7 @@ export interface Challenge {
   retries: number;
   approvalThreshold: number; // within the score scale of the version (settings.maxScore)
   dueDate?: string | null; // submission deadline (LocalDateTime, no time zone)
+  opensAt?: string | null; // opening date (LocalDateTime); null opens as soon as it is published
   contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
@@ -76,6 +77,12 @@ export interface ChallengeQueryFilters {
   type?: string;
   difficulty?: string;
   includeArchived?: boolean;
+  /** Text matched, ignoring case, against the current title and description. */
+  search?: string;
+  /** Only mandatory challenges. */
+  mandatoryOnly?: boolean;
+  /** `true` lists challenges with confirmed content, `false` those without. */
+  hasContent?: boolean;
 }
 
 /**
@@ -86,11 +93,12 @@ export interface CreateChallengeRequest {
   description: string;
   type: ChallengeType;
   difficulty: ChallengeDifficulty;
-  mandatory: boolean;
   retries: number;
   approvalThreshold: number;
-  /** Required submission deadline (`YYYY-MM-DDTHH:mm`, no zone); the engine refuses a past one. */
-  dueDate: string;
+  /** Optional submission deadline (`YYYY-MM-DDTHH:mm`, no zone); null clears it. */
+  dueDate?: string | null;
+  /** Optional opening date (`YYYY-MM-DDTHH:mm`, no zone); before it nobody can start the challenge. */
+  opensAt?: string | null;
   settings?: ChallengeSettings;
 }
 
@@ -99,6 +107,16 @@ export interface CreateChallengeRequest {
  */
 export interface UpdateChallengeStatusRequest {
   status: ChallengeStatus;
+  /** Only when publishing a challenge with a future opening date: open it now or keep the date. */
+  opening?: ChallengeOpeningMode;
+}
+
+/** What publishing does with a future opening date. */
+export type ChallengeOpeningMode = 'NOW' | 'SCHEDULED';
+
+/** Opening date of a challenge, as the author reads it (`GET /challenges/{id}/opening`). */
+export interface ChallengeOpening {
+  opensAt: string | null;
 }
 
 export type ChallengeFieldChange =
@@ -164,10 +182,30 @@ export interface UpdateChallengeRequest {
   title: string;
   description: string;
   difficulty: ChallengeDifficulty;
-  mandatory: boolean;
   retries: number;
   approvalThreshold: number;
   dueDate?: string | null;
+  /** The edit replaces the opening date: null clears it, so it must always carry the loaded one. */
+  opensAt?: string | null;
   settings?: ChallengeSettings;
   baseVersion: number;
+}
+
+/**
+ * Backoffice parameters the engine applies to what a professor configures
+ * (GET /api/engine-challenge/challenges/authoring-parameters).
+ */
+export interface AuthoringParameters {
+  /** PAR-13: highest retries a challenge may allow. */
+  maxRetries: number;
+  /** PAR-01: base experience by difficulty (easy, medium, hard). */
+  xpByDifficulty: Record<string, number>;
+  /** PAR-02: experience of a personalized challenge by complexity (low, medium, high). */
+  xpByComplexity: Record<string, number>;
+  /** PAR-04: quality and resolution-time variation, in percent. */
+  qualityVariationPercent: number;
+  /** PAR-05: bonus or penalty for the use of AI, in percent. */
+  aiAdjustmentPercent: number;
+  /** Revision of every parameter, keyed by its PAR code. */
+  versions: Record<string, number>;
 }

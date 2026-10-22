@@ -25,7 +25,7 @@ import {
 import { WhitelistAdminPageComponent } from './whitelist-admin-page.component';
 
 /** Rows per backend page, as the page requests them. */
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 function pageResponse(page: number, totalElements = 21): WhitelistPageResponse {
   return {
@@ -186,7 +186,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
   /** The dialog buttons, apart from the row buttons that share their labels. */
   function dialogButton(label: string): HTMLButtonElement {
     const result = Array.from(
-      compiled.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+      compiled.querySelectorAll<HTMLButtonElement>(
+        'generic-modal button, generic-confirm-modal button',
+      ),
     ).find(item => item.textContent?.trim() === label);
     expect(result).toBeDefined();
     return result!;
@@ -198,18 +200,34 @@ describe('WhitelistAdminPageComponent pagination', () => {
   }
 
   const status = (): string => normalize(compiled.querySelector('.page-status')?.textContent);
-  const summary = (): string => normalize(compiled.querySelector('.pager-summary')?.textContent);
+  const summary = (): string =>
+    normalize(compiled.querySelector('.tpi-pager-summary')?.textContent);
 
   it('requests page zero with the page size and renders only its content and totals', () => {
     loadPage(0);
     show('Habilitados');
     expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
     expect(compiled.textContent).toContain('professor-0@example.com');
-    expect(compiled.textContent).not.toContain('professor-8@example.com');
-    expect(summary()).toBe('Mostrando 1–8 de 21 emails');
+    expect(compiled.textContent).not.toContain('professor-10@example.com');
+    expect(summary()).toBe('Mostrando 1–10 de 21 emails');
     expect(status()).toBe('Página 1 de 3 · 21 emails');
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(pagerButton('Página siguiente')!.disabled).toBe(false);
+  });
+
+  it('hides the pager when exactly one page of emails is enabled', () => {
+    loadPage(0, PAGE_SIZE);
+    show('Habilitados');
+    expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(status()).toBe('Página 1 de 1 · 10 emails');
+  });
+
+  it('shows the pager once there is one email more than a page holds', () => {
+    loadPage(0, PAGE_SIZE + 1);
+    show('Habilitados');
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    expect(summary()).toBe('Mostrando 1–10 de 11 emails');
   });
 
   it('counts each view next to its name', () => {
@@ -226,7 +244,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     goNext();
     loadPage(1);
     expect(status()).toBe('Página 2 de 3 · 21 emails');
-    expect(compiled.textContent).toContain('professor-8@example.com');
+    expect(compiled.textContent).toContain('professor-10@example.com');
     goPrevious();
     loadPage(0);
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
@@ -432,10 +450,10 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(1, PAGE_SIZE + 1);
     click('Quitar');
     confirmRemove();
-    http.expectOne(`${API.whitelist}/entry-8`).flush(null);
+    http.expectOne(`${API.whitelist}/entry-10`).flush(null);
     loadPage(0, PAGE_SIZE);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
-    expect(status()).toBe('Página 1 de 1 · 8 emails');
+    expect(status()).toBe('Página 1 de 1 · 10 emails');
   });
 
   it('stays on the current page after deleting one of several rows', () => {
@@ -445,9 +463,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(1);
     click('Quitar');
     confirmRemove();
-    http.expectOne(`${API.whitelist}/entry-8`).flush(null);
+    http.expectOne(`${API.whitelist}/entry-10`).flush(null);
     loadPage(1, 20);
-    expect(status()).toBe('Página 2 de 3 · 20 emails');
+    expect(status()).toBe('Página 2 de 2 · 20 emails');
   });
 
   it('keeps page zero valid after deleting the final entry', () => {
@@ -466,7 +484,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       show('Habilitados');
       click('Quitar');
       const dialog = normalize(
-        Array.from(compiled.querySelectorAll('generic-modal'))
+        Array.from(compiled.querySelectorAll('generic-modal, generic-confirm-modal'))
           .map(item => item.textContent)
           .join(' '),
       );
@@ -482,7 +500,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       click('Quitar');
       dialogButton('Cancelar').click();
       fixture.detectChanges();
-      expect(compiled.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(compiled.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
       http.expectNone(`${API.whitelist}/entry-0`);
     });
   });
@@ -689,7 +707,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     click('Quitar');
     confirmRemove();
     http
-      .expectOne(`${API.whitelist}/entry-8`)
+      .expectOne(`${API.whitelist}/entry-10`)
       .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);

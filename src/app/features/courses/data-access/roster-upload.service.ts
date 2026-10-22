@@ -138,7 +138,7 @@ export class RosterUploadService {
     payload: ManualEnrollmentRequest,
   ): Observable<ManualEnrollmentResult> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = MANUAL_ENROLLMENT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     return this.httpService
@@ -174,7 +174,7 @@ export class RosterUploadService {
    */
   importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();

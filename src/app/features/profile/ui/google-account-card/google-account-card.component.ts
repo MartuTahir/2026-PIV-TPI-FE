@@ -1,32 +1,33 @@
 import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
 
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericConfirmModal,
   GenericInput,
-  GenericModal,
   GenericText,
-  GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Presentational Google account card. It does not call the backend. */
 @Component({
   selector: 'app-google-account-card',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
+    HelpHintComponent,
+    GenericIcon,
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericConfirmModal,
     GenericInput,
-    GenericModal,
     GenericText,
-    GenericTitle,
     GoogleButtonComponent,
     TPipe,
   ],
@@ -35,6 +36,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   styleUrl: './google-account-card.component.css',
 })
 export class GoogleAccountCardComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
   /** Whether a Google account is linked. */
   readonly linked = input(false);
   /** The address Google reported. Shown only while linked. */

@@ -5,7 +5,9 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
   BackendCourseMaterials,
   BackendNodeDetail,
@@ -21,6 +23,8 @@ import type {
   CourseMaterials,
   NodeDetail,
   Progress,
+  RuleGroup,
+  Section,
   StudentLevel,
 } from '../roadmap/roadmap.models';
 
@@ -63,6 +67,8 @@ const PROGRESS: BackendStudentProgress = {
   courseId: 'c-1',
   xpTotal: 120,
   currentLives: 2,
+  currentStreak: 3,
+  maxStreak: 5,
   nodes: [
     { nodeId: 'n-1', status: 'completed' },
     { nodeId: 'n-2', status: 'enabled' },
@@ -124,10 +130,12 @@ class HttpGenericServiceStub {
   materialsHandler: (endpoint: string) => Observable<unknown> = () => of(wrap(MATERIALS));
   getHandler: ((endpoint: string) => Observable<unknown>) | undefined;
   readonly getEndpoints: string[] = [];
+  readonly getOptions: (RequestOptions | undefined)[] = [];
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.getEndpoints.push(endpoint);
+    this.getOptions.push(options);
     if (this.getHandler) {
       return this.getHandler(endpoint) as Observable<T>;
     }
@@ -239,6 +247,41 @@ describe('HttpRoadmapAdapter', () => {
     expect(biome).toBe('Space');
   });
 
+  it('reads the rule of each unit from the roadmap, with its min_xp, next to the flat fields', () => {
+    const withRules: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        ROADMAP.sections[0],
+        {
+          id: 's-2',
+          name: 'Unit 2',
+          sortOrder: 2,
+          nodes: [],
+          rule: { op: 'AND', operands: [{ elementId: 's-1' }], minXp: 500 },
+        },
+        {
+          id: 's-3',
+          name: 'Unit 3',
+          sortOrder: 3,
+          nodes: [],
+          rule: { op: 'OR', operands: [{ elementId: 's-1' }, { elementId: 's-2' }] },
+        },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(withRules) as T);
+    let sections: Section[] = [];
+    adapter.getRoadmap('c-1').subscribe(roadmap => (sections = roadmap.sections));
+
+    expect(sections[0].rule).toBeUndefined();
+    expect(sections[1].rule).toEqual({ op: 'AND', operands: [{ elementId: 's-1' }], minXp: 500 });
+    expect(sections[1].prerequisiteSectionIds).toEqual(['s-1']);
+    expect(sections[2].rule).toBeUndefined();
+    expect(sections[2]).toMatchObject({
+      prerequisiteMode: 'OR',
+      prerequisiteSectionIds: ['s-1', 's-2'],
+    });
+  });
+
   it('reads each section biome from the roadmap (none = meadow)', () => {
     const withBiome: BackendRoadmapResponse = {
       ...ROADMAP,
@@ -310,6 +353,29 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
+  it('carries the backend trace_id of a rejected sync, to correlate it with support', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              title: 'Invalid catalog',
+              detail:
+                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+              traceId: '9f5c0b7527da15548cc678675730acd1',
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.traceId).toBe('9f5c0b7527da15548cc678675730acd1');
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+  });
+
   it('saves rules through PATCH /rules with mode and ids', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
@@ -319,6 +385,99 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('saves a rule with groups through PATCH /rules with { rule } and reads the tree back', () => {
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'n-1' },
+        { op: 'OR', operands: [{ elementId: 'n-3' }, { elementId: 'n-4' }] },
+      ],
+    };
+    httpService.patchHandler = (): Observable<never> =>
+      of(
+        wrap({ nodeId: 'n-5', mode: 'AND', prerequisiteNodeIds: ['n-1', 'n-3', 'n-4'], rule }),
+      ) as Observable<never>;
+    let saved: unknown;
+    adapter.updateRuleTree('c-1', 'n-5', rule).subscribe(rules => (saved = rules));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-5/rules');
+    expect(httpService.lastBody).toEqual({ rule });
+    expect(saved).toEqual({
+      nodeId: 'n-5',
+      mode: 'AND',
+      prerequisiteNodeIds: ['n-1', 'n-3', 'n-4'],
+      rule,
+    });
+  });
+
+  it('surfaces the 400 of a rule tree the backend rejects', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'https://tpi.utn.frc/errors/node.rule-invalid',
+              title: 'Invalid rule',
+              detail: 'Empty group',
+              status: 400,
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .updateRuleTree('c-1', 'n-5', { op: 'AND', operands: [{ op: 'OR', operands: [] }] })
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('node.rule-invalid');
+  });
+
+  it('does not rewrite the groups of a node when an edge is added or removed', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of(
+        wrap({
+          ...ROADMAP,
+          sections: [
+            {
+              ...ROADMAP.sections[0],
+              nodes: [
+                ...ROADMAP.sections[0].nodes,
+                {
+                  id: 'n-3',
+                  type: 'EXAM',
+                  name: 'Combined',
+                  sortOrder: 3,
+                  mandatory: true,
+                  prerequisiteNodeIds: ['n-1', 'n-2'],
+                  rule: {
+                    op: 'AND',
+                    operands: [
+                      { elementId: 'n-1' },
+                      { op: 'OR', operands: [{ elementId: 'n-2' }, { elementId: 'n-1' }] },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    const failures: RoadmapApiError[] = [];
+    adapter
+      .addConnection('c-1', 'n-2', 'n-3')
+      .subscribe({ error: (error: RoadmapApiError) => failures.push(error) });
+    adapter
+      .removeConnection('c-1', 'n-1->n-3')
+      .subscribe({ error: (error: RoadmapApiError) => failures.push(error) });
+
+    expect(failures.map(failure => [failure.status, failure.code])).toEqual([
+      [409, 'node.rule-combined'],
+      [409, 'node.rule-combined'],
+    ]);
+    expect(httpService.patchEndpoints).toEqual([]);
+  });
+
   it('saves unit rules through PATCH /sections/{id}/rules with mode and unit ids', () => {
     let done = false;
     adapter.updateSectionRules('c-1', 's-2', 'AND', ['s-1']).subscribe(() => (done = true));
@@ -326,6 +485,39 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-2/rules');
     expect(httpService.lastBody).toEqual({ mode: 'AND', prerequisiteSectionIds: ['s-1'] });
     expect(done).toBe(true);
+  });
+
+  it('saves a unit rule with a minimum XP as { rule } on the same PATCH, with min_xp on the group', () => {
+    const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 's-2' }], minXp: 500 };
+    let done = false;
+    adapter.updateSectionRuleTree('c-1', 's-4', rule).subscribe(() => (done = true));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-4/rules');
+    expect(httpService.lastBody).toEqual({ rule });
+    expect(done).toBe(true);
+  });
+
+  it('surfaces the 400 of a unit rule the backend rejects, such as a minimum XP it does not enforce yet', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'https://tpi.utn.frc/errors/rule.min-xp-not-enforced',
+              title: 'Not enforced',
+              detail: 'min_xp is not enforced yet',
+              status: 400,
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .updateSectionRuleTree('c-1', 's-4', { op: 'AND', operands: [], minXp: 100 })
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('rule.min-xp-not-enforced');
   });
 
   it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
@@ -543,6 +735,18 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ sortOrder: 1 });
   });
 
+  it('reorders a node before/after another by their own sortOrder', () => {
+    // n-1 is sortOrder 1 and n-2 is 2: dropping n-2 before n-1 targets order 1.
+    adapter.reorderActivity('c-1', 's-1', 'n-2', 'n-1', true).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+
+    // Dropping n-1 after n-2 targets order 2.
+    adapter.reorderActivity('c-1', 's-1', 'n-1', 'n-2', false).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1');
+    expect(httpService.lastBody).toEqual({ sortOrder: 2 });
+  });
+
   it('rejects moving the first activity up without calling the backend', () => {
     let failure: RoadmapApiError | undefined;
     adapter.moveActivity('c-1', 's-1', 'n-1', 'up').subscribe({
@@ -552,6 +756,42 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
     // Only the roadmap read happens; no PATCH reaches the backend.
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
+  });
+
+  it('moves a node one step inside its own unit, even with gaps in sortOrder', () => {
+    // The node to move lives in the second unit, and the orders have gaps (5, 9). Resolving it in a
+    // global list would target the index of another unit (order 3); it must use its own unit.
+    httpService.getHandler = (): Observable<unknown> =>
+      of(
+        wrap<BackendRoadmapResponse>({
+          ...ROADMAP,
+          sections: [
+            {
+              id: 's-1',
+              name: 'Unit',
+              sortOrder: 1,
+              nodes: [
+                { id: 'a-1', type: 'CONTENT', name: 'A1', sortOrder: 1, mandatory: false },
+                { id: 'a-2', type: 'CONTENT', name: 'A2', sortOrder: 2, mandatory: false },
+              ],
+            },
+            {
+              id: 's-2',
+              name: 'Next',
+              sortOrder: 2,
+              nodes: [
+                { id: 'b-1', type: 'CONTENT', name: 'B1', sortOrder: 5, mandatory: false },
+                { id: 'b-2', type: 'CONTENT', name: 'B2', sortOrder: 9, mandatory: false },
+              ],
+            },
+          ],
+        }),
+      );
+
+    adapter.moveActivity('c-1', 's-2', 'b-2', 'up').subscribe();
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/b-2');
+    expect(httpService.lastBody).toEqual({ sortOrder: 5 });
   });
 
   it('reads my level from the backend and maps it (HU-38)', () => {
@@ -658,6 +898,30 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('access-denied');
   });
 
+  it('reads the service code when the problem+json carries no gateway type', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'about:blank',
+              title: 'Bad Request',
+              detail: 'Courses devolvió una posición inválida o duplicada (1).',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', []).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+  });
+
   it('removes connections by replacing the destination rules', () => {
     let completed = false;
     adapter.removeConnection('c-1', 'n-1->n-2').subscribe(() => {
@@ -715,6 +979,8 @@ describe('HttpRoadmapAdapter', () => {
       courseCohortId: 'c-1',
       xpTotal: 120,
       currentLives: 2,
+      currentStreak: 3,
+      maxStreak: 5,
       nodes: [
         { nodeId: 'n-1', status: 'completed' },
         { nodeId: 'n-2', status: 'enabled' },
@@ -818,5 +1084,88 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
     expect(progress?.xpTotal).toBe(120);
+  });
+  describe('group of the student (HU-44, T-33.1)', () => {
+    const GROUPS = [
+      { id: 'g-1', name: '2W1' },
+      { id: 'g-2', name: '2W2' },
+    ];
+
+    it('asks the roadmap and the progress with the chosen group', () => {
+      adapter.getRoadmap('c-1', 'g-2').subscribe();
+      adapter.getProgress('stu-1', 'c-1', 'g-2').subscribe();
+
+      const [roadmapOptions, progressOptions] = httpService.getOptions;
+      expect(roadmapOptions).toEqual({ params: { group_id: 'g-2' } });
+      expect(progressOptions?.params).toEqual({ group_id: 'g-2' });
+    });
+
+    it('sends no group when none was chosen', () => {
+      adapter.getRoadmap('c-1').subscribe();
+
+      expect(httpService.getOptions).toEqual([undefined]);
+    });
+
+    it('skips the global error toast for quiet roadmap reads and for the progress', () => {
+      adapter.getRoadmap('c-1').subscribe();
+      adapter.getRoadmap('c-1', undefined, { quiet: true }).subscribe();
+      adapter.getProgress('stu-1', 'c-1').subscribe();
+
+      const [teacherRead, studentRead, progress] = httpService.getOptions;
+      // A student asked to pick a group already sees the picker: a red toast would contradict it.
+      expect(teacherRead).toBeUndefined();
+      expect(studentRead?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(progress?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps the groups of the student and the one the roadmap was read with', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        of(
+          wrap({ ...ROADMAP, groupSelection: { availableGroups: GROUPS, selectedGroupId: 'g-1' } }),
+        );
+      let selection: unknown;
+
+      adapter.getRoadmap('c-1').subscribe(roadmap => (selection = roadmap.groupSelection));
+
+      expect(selection).toEqual({ availableGroups: GROUPS, selectedGroupId: 'g-1' });
+    });
+
+    it('reads the groups also when the global interceptor already turned the 400 into ApiError', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Bad Request',
+                status: 400,
+                availableGroups: GROUPS,
+              } as unknown as ProblemDetails,
+              null,
+            ),
+        );
+      let error: unknown;
+
+      adapter.getRoadmap('c-1').subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
+    });
+
+    it('reads the groups to pick from in the 400 that asks the student to choose', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { type: 'about:blank', title: 'Bad Request', available_groups: GROUPS },
+            }),
+        );
+      let error: unknown;
+
+      adapter.getRoadmap('c-1').subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toBeInstanceOf(RoadmapApiError);
+      expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
+    });
   });
 });

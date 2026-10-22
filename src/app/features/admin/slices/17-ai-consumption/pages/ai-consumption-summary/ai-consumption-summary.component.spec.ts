@@ -10,10 +10,17 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericCheckbox, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericSelect } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+
+import {
+  CEILING_CRITICAL_PCT,
+  CEILING_EXCEEDED_PCT,
+  CEILING_WARNING_PCT,
+} from '../../data-access/ceiling-level';
+import { MONTHS_OFFERED } from '../../data-access/summary-month';
 
 import { AiConsumptionSummaryComponent } from './ai-consumption-summary.component';
 
@@ -87,8 +94,6 @@ describe('AiConsumptionSummaryComponent', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const select = (): GenericSelect =>
     fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect;
-  const includeCheckbox = (): GenericCheckbox =>
-    fixture.debugElement.query(By.directive(GenericCheckbox)).componentInstance as GenericCheckbox;
   const busy = (): string | null =>
     element().querySelector('section.summary')?.getAttribute('aria-busy') ?? null;
 
@@ -103,6 +108,155 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(request.request.params.has('from')).toBe(false);
     expect(request.request.params.has('to')).toBe(false);
     request.flush(wireSummary());
+  });
+
+  it('explains the page and each block with one help beside its heading', async () => {
+    // GIVEN
+    // WHEN the page shows the month
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN
+    const buttons = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Resumen del mes',
+      'Ayuda: Datos del mes',
+      'Ayuda: Uso del techo mensual',
+      'Ayuda: Saldo total de proveedores',
+    ]);
+    for (const button of buttons) {
+      expect(button.closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    }
+  });
+
+  describe('help texts', () => {
+    /** Opens the help of a button and reads its three steps; the last click closes it. */
+    async function readSteps(label: string): Promise<string[]> {
+      const button = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      ).find(candidate => candidate.getAttribute('aria-label') === label);
+      expect(button).toBeDefined();
+      button?.click();
+      await settle();
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        navigation[navigation.length - 1]?.click();
+        await settle();
+      }
+      return steps;
+    }
+
+    async function showMonth(): Promise<void> {
+      open();
+      expectSummary().flush(wireSummary());
+      await settle();
+    }
+
+    it('reads in Spanish the three steps of each help', async () => {
+      // GIVEN the month on screen
+      await showMonth();
+
+      // WHEN each help is opened and read to the end
+      const month = await readSteps('Ayuda: Resumen del mes');
+      const metrics = await readSteps('Ayuda: Datos del mes');
+      const ceiling = await readSteps('Ayuda: Uso del techo mensual');
+      const balance = await readSteps('Ayuda: Saldo total de proveedores');
+
+      // THEN
+      expect(month).toEqual([
+        'Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.',
+        'El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.',
+        'No se cuentan los cursos con la IA desactivada.',
+      ]);
+      expect(metrics).toEqual([
+        'Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.',
+        'Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.',
+        'La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso.',
+      ]);
+      expect(ceiling).toEqual([
+        'El techo mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.',
+        'Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.',
+        'La barra se llena como máximo hasta 100 %, aunque el uso sea mayor.',
+      ]);
+      expect(balance).toEqual([
+        'Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.',
+        'Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.',
+        'Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee "Sin fondos aportados".',
+      ]);
+    });
+
+    it('keeps the thresholds and the months of the help in line with the code', async () => {
+      // GIVEN the month on screen
+      await showMonth();
+
+      // WHEN the help of the ceiling and the one of the month are read
+      const ceiling = await readSteps('Ayuda: Uso del techo mensual');
+      const month = await readSteps('Ayuda: Resumen del mes');
+
+      // THEN the numbers of the text are the ones the screen applies
+      expect(ceiling[1]).toContain(`por debajo de ${CEILING_WARNING_PCT} %`);
+      expect(ceiling[1]).toContain(`Atención, desde ${CEILING_WARNING_PCT} %`);
+      expect(ceiling[1]).toContain(`Crítico, desde ${CEILING_CRITICAL_PCT} %`);
+      expect(ceiling[1]).toContain(`desde ${CEILING_EXCEEDED_PCT} %`);
+      expect(ceiling[2]).toContain(`hasta ${CEILING_EXCEEDED_PCT} %`);
+      expect(MONTHS_OFFERED - 1).toBe(11);
+      expect(month[0]).toContain('once anteriores');
+    });
+
+    describe('in English', () => {
+      beforeEach(() => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          imports: [AiConsumptionSummaryComponent],
+          providers: [
+            provideEnglishI18n(),
+            provideHttpClient(withInterceptors([caseConverterInterceptor])),
+            provideHttpClientTesting(),
+          ],
+        });
+        controller = TestBed.inject(HttpTestingController);
+      });
+
+      it('reads in English the three steps of each help', async () => {
+        // GIVEN the month on screen
+        await showMonth();
+
+        // WHEN each help is opened and read to the end
+        const month = await readSteps('Help: Month summary');
+        const metrics = await readSteps('Help: Month data');
+        const ceiling = await readSteps('Help: Monthly ceiling usage');
+        const balance = await readSteps('Help: Total balance of the providers');
+
+        // THEN
+        expect(month).toEqual([
+          'You can pick the current month or any of the eleven before it. Months are measured in UTC.',
+          'The current month is partial: it counts from day 1 up to today. A closed month counts all its days.',
+          'Courses with AI turned off are not counted.',
+        ]);
+        expect(metrics).toEqual([
+          'Cost of the month is the estimated AI spending and Calls, the number of times it was used.',
+          'Input tokens are what is sent to the model; output tokens, what it answers.',
+          'The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month.',
+        ]);
+        expect(ceiling).toEqual([
+          'The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.',
+          'Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.',
+          'The bar fills up to 100% at most, even if usage is higher.',
+        ]);
+        expect(balance).toEqual([
+          'It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.',
+          'They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.',
+          'If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads "No funds provided".',
+        ]);
+      });
+    });
   });
 
   it('opens with its own title and groups the filters in a fieldset with a legend', async () => {
@@ -121,6 +275,19 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(select().label()).toBe('Mes');
   });
 
+  it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
+    // GIVEN
+    // WHEN
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN the legend is hidden on screen with the kit class, not a local copy, and still named
+    const legend = element().querySelector('fieldset.filters legend');
+    expect(legend?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(legend?.classList.contains('visually-hidden')).toBe(false);
+  });
+
   it('has a single first-level heading and skips no level, since the shell brings none', async () => {
     // GIVEN the month on screen
     open();
@@ -136,20 +303,20 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(levels).toEqual([1, 2, 2, 2]);
   });
 
-  it('marks the screen as busy while the summary loads and says so with a spinner', async () => {
+  it('marks the screen as busy while the summary loads and shows a skeleton of it', async () => {
     // GIVEN a request still in flight
     open();
 
     // WHEN it is not answered yet
     // THEN
     expect(busy()).toBe('true');
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
 
     // AND once it is answered
     expectSummary().flush(wireSummary());
     await settle();
     expect(busy()).toBe('false');
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('shows the cost of the month, the usage of the ceiling and the balance of the providers', async () => {
@@ -194,6 +361,19 @@ describe('AiConsumptionSummaryComponent', () => {
     // THEN
     expect(element().textContent).toContain('Sin consumo en este mes');
     expect(element().querySelector('app-month-metrics')).toBeNull();
+  });
+
+  it('only suggests another month when the month had no calls, since the checkbox is gone', async () => {
+    // GIVEN
+    open();
+
+    // WHEN the service answers a month without calls
+    expectSummary().flush(wireSummary(0));
+    await settle();
+
+    // THEN it does not point to a way of counting the courses without AI that no longer exists
+    expect(element().textContent).toContain('Probá con otro mes');
+    expect(element().textContent).not.toContain('cursos sin IA');
   });
 
   it('shows the failure of the service and offers a retry that asks again', async () => {
@@ -249,34 +429,16 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
-  it('offers the courses without AI as a checkbox, unchecked until the admin asks for them', async () => {
+  it('offers no checkbox for the courses without AI, which it always leaves out', async () => {
     // GIVEN
     // WHEN
     open();
     expectSummary().flush(wireSummary());
     await settle();
 
-    // THEN it is a checkbox, as the design asks, and not a switch
-    expect(includeCheckbox().label()).toBe('Incluir cursos sin IA');
-    expect(includeCheckbox().description()).not.toBe('');
-    expect(includeCheckbox().checked()).toBe(false);
-    expect(element().querySelector('generic-checkbox input[type="checkbox"]')).not.toBeNull();
-    expect(element().querySelector('generic-switch')).toBeNull();
-  });
-
-  it('counts the courses without AI when the admin checks the box', async () => {
-    // GIVEN the current month already on screen
-    open();
-    expectSummary().flush(wireSummary());
-    await settle();
-
-    // WHEN the admin checks the box
-    element().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')?.click();
-    TestBed.tick();
-
-    // THEN
-    const request = expectSummary();
-    expect(request.request.params.get('include_non_ai')).toBe('true');
-    request.flush(wireSummary());
+    // THEN the month is the only filter, and nothing asks to count the courses without AI
+    expect(element().querySelector('generic-checkbox')).toBeNull();
+    expect(element().querySelector('input[type="checkbox"]')).toBeNull();
+    expect(element().textContent).not.toContain('Incluir cursos sin IA');
   });
 });

@@ -20,6 +20,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
@@ -27,6 +28,7 @@ import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Container page to consult the official roster of a cohort.
@@ -38,6 +40,7 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
   selector: 'app-cohort-roster-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -164,6 +167,7 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
 
           @if (totalPages() > 1) {
             <generic-pagination
+              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
@@ -297,6 +301,7 @@ export class CohortRosterPageComponent {
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /**
    * Cohort identifier taken from the route parameter. The cohort layout nests
@@ -421,25 +426,28 @@ export class CohortRosterPageComponent {
    * request would only cost the professor a loading flash.
    */
   onUploadCompleted(outcome: RosterUploadOutcome): void {
+    this.closeUploadModal();
     const addedCount = outcome.result.addedCount;
     if (addedCount > 0) {
       this.rosterReloadCount.update(count => count + 1);
-      this.uploadNotice.set(
+      const msg =
         outcome.channel === 'CSV'
           ? this.i18n.t('courses.roster.addedCsv', { count: addedCount })
-          : this.i18n.t('courses.roster.addedManual', { email: outcome.email }),
-      );
+          : this.i18n.t('courses.roster.addedManual', { email: outcome.email });
+      this.uploadNotice.set(msg);
+      this.toast.success(msg);
       this.facade.reload();
       return;
     }
     // Both channels report 0 additions for the same reason: the email was
     // already held by the cohort, so nothing was written and the listing is
     // still accurate.
-    this.uploadNotice.set(
+    const noneMsg =
       outcome.channel === 'CSV'
         ? this.i18n.t('courses.roster.noneAddedCsv')
-        : this.i18n.t('courses.roster.noneAddedManual', { email: outcome.email }),
-    );
+        : this.i18n.t('courses.roster.noneAddedManual', { email: outcome.email });
+    this.uploadNotice.set(noneMsg);
+    this.toast.info(noneMsg);
   }
 
   /** Closes the upload modal. */

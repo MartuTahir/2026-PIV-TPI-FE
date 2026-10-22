@@ -1,0 +1,59 @@
+import { Conversation } from './chat.models';
+import { ChatPanelTab, ChatPanelTarget } from './chat-panel.models';
+
+// `/chat/direct/:id` and the bare `/chat/:id` (the one chat notifications carry) are both a
+// direct conversation: the full-page chat routes the two to the same page.
+const CHAT_URL = /^\/chat(?:\/|$)/i;
+const COURSE_CHAT_URL = /^\/courses\/[0-9a-f-]{36}\/chat(?:\/|$)/i;
+const DIRECT_URL = /^\/chat\/(?:direct\/)?([0-9a-f-]{36})$/i;
+const COURSE_URL = /^\/chat\/courses\/([0-9a-f-]{36})$/i;
+const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
+
+/** Where the chat panel has to land to show a notification target. */
+export interface ResolvedPanelTarget {
+  readonly courseId: string;
+  readonly tab: ChatPanelTab;
+  readonly target: ChatPanelTarget;
+}
+
+/** True when the url is a chat route. Those routes no longer open a screen of their own. */
+export function isChatUrl(url: string | null): boolean {
+  const path = (url ?? '').split(/[?#]/)[0];
+  return CHAT_URL.test(path) || COURSE_CHAT_URL.test(path);
+}
+
+/**
+ * Conversation a chat notification points at, read from its `targetUrl`, or `null` when the
+ * url is not a direct conversation or a course room.
+ * A course room keeps the `?message=` a mention points at; a malformed one is dropped.
+ */
+export function chatTargetFromUrl(url: string | null): ChatPanelTarget | null {
+  const [path, query = ''] = (url ?? '').split('#', 1)[0].split('?', 2);
+  const direct = DIRECT_URL.exec(path);
+  if (direct) {
+    return { kind: 'direct', conversationId: direct[1] };
+  }
+  const course = COURSE_URL.exec(path);
+  if (!course) {
+    return null;
+  }
+  const messageId = new URLSearchParams(query).get('message');
+  return messageId && MESSAGE_ID.test(messageId)
+    ? { kind: 'course', courseId: course[1], messageId }
+    : { kind: 'course', courseId: course[1] };
+}
+
+/**
+ * Course and tab where a target lives. A course room carries its course; a direct
+ * conversation takes it from the loaded conversations and is `null` when it is not there yet.
+ */
+export function resolvePendingTarget(
+  target: ChatPanelTarget,
+  conversations: readonly Conversation[],
+): ResolvedPanelTarget | null {
+  if (target.kind === 'course') {
+    return { courseId: target.courseId, tab: 'group', target };
+  }
+  const courseId = conversations.find(item => item.id === target.conversationId)?.courseId;
+  return courseId ? { courseId, tab: 'individual', target } : null;
+}

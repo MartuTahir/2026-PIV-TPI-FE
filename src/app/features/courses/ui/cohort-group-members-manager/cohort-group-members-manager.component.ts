@@ -8,17 +8,14 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCheckbox,
   GenericEmptyState,
-  GenericInput,
   GenericPagination,
-  GenericSelect,
-  GenericSelectOption,
+  GenericSearchField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -27,8 +24,10 @@ import {
   CohortParticipant,
   cohortParticipantEmail,
   cohortParticipantName,
+  isParticipantActive,
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 interface ParticipantOption {
   value: string;
@@ -37,24 +36,18 @@ interface ParticipantOption {
   disabled?: boolean;
 }
 
-export interface MoveParticipantsRequest {
-  participantIds: readonly string[];
-  cohortGroupId: string;
-}
-
-/** Transfer-style editor for the students of one cohort group. */
+/** Transfer-style shuttle editor for the students of one cohort group (Moodle style). */
 @Component({
   selector: 'app-cohort-group-members-manager',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCheckbox,
     GenericEmptyState,
-    GenericInput,
     GenericPagination,
-    GenericSelect,
-    FormsModule,
+    GenericSearchField,
     TPipe,
   ],
   template: `
@@ -70,27 +63,23 @@ export interface MoveParticipantsRequest {
       </header>
 
       <div class="search-row">
-        <generic-input
+        <generic-search-field
+          class="search-field"
           [label]="'courses.groupMembers.search' | t"
           [placeholder]="'courses.groupMembers.searchPlaceholder' | t"
+          [clearLabel]="'courses.groupMembers.searchClear' | t"
           [value]="searchDraft()"
-          (valueChange)="searchDraft.set($event)"
+          (valueChange)="onSearchInput($event)"
         />
-        <div class="search-actions">
-          <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="applySearch()">
-            {{ 'courses.groupMembers.searchAction' | t }}
-          </generic-button>
-          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="clearSearch()">
-            {{ 'courses.groupMembers.clear' | t }}
-          </generic-button>
-        </div>
       </div>
 
       <div class="transfer-grid">
         <section class="participant-panel" aria-labelledby="current-members-title">
           <div class="panel-heading">
-            <h3 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h3>
-            <span>{{ memberOptions().length }}</span>
+            <div class="heading-title-group">
+              <h3 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h3>
+              <generic-badge tone="neutral" size="sm">{{ memberOptions().length }}</generic-badge>
+            </div>
           </div>
           @if (memberOptions().length > 0) {
             <div class="participant-options">
@@ -104,26 +93,6 @@ export interface MoveParticipantsRequest {
                 />
               }
             </div>
-            @if (canWrite() && movableGroupOptions().length > 0) {
-              <form class="move-form" (ngSubmit)="moveSelected()">
-                <generic-select
-                  [label]="'courses.groupMembers.moveTo' | t"
-                  [placeholder]="'courses.groupMembers.moveToPlaceholder' | t"
-                  [options]="movableGroupOptions()"
-                  [value]="selectedMoveGroupId()"
-                  [disabled]="busy() || selectedMemberIds().size === 0"
-                  (valueChange)="selectedMoveGroupId.set($event)"
-                />
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                  [disabled]="busy() || selectedMemberIds().size === 0 || !selectedMoveGroupId()"
-                >
-                  {{ 'courses.groupMembers.changeGroup' | t: { count: selectedMemberIds().size } }}
-                </generic-button>
-              </form>
-            }
           } @else {
             <generic-empty-state
               [title]="'courses.groupMembers.emptyMembersTitle' | t"
@@ -153,8 +122,12 @@ export interface MoveParticipantsRequest {
 
         <section class="participant-panel" aria-labelledby="available-students-title">
           <div class="panel-heading">
-            <h3 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h3>
-            <span>{{ candidateOptions().length }}</span>
+            <div class="heading-title-group">
+              <h3 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h3>
+              <generic-badge tone="neutral" size="sm">
+                {{ candidateOptions().length }}
+              </generic-badge>
+            </div>
           </div>
           @if (candidateOptions().length > 0) {
             <div class="participant-options">
@@ -181,6 +154,7 @@ export interface MoveParticipantsRequest {
         <!-- A disabled fieldset disables the pager buttons while a membership change is in flight. -->
         <fieldset class="pagination" [disabled]="busy()">
           <generic-pagination
+            appAnnouncePagination
             [page]="page()"
             (pageChange)="pageChange.emit($event)"
             [pageSize]="pageSize()"
@@ -225,14 +199,15 @@ export interface MoveParticipantsRequest {
       text-transform: uppercase;
     }
 
-    .search-row generic-input {
-      flex: 1;
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
     }
 
-    .search-actions,
-    .transfer-actions {
-      display: flex;
-      gap: 0.5rem;
+    .search-field {
+      width: 100%;
     }
 
     .transfer-grid {
@@ -256,17 +231,10 @@ export interface MoveParticipantsRequest {
       gap: 0.5rem;
     }
 
-    .move-form {
+    .heading-title-group {
       display: flex;
-      align-items: flex-end;
-      gap: 0.75rem;
-      margin-top: 1rem;
-      padding-top: 1rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-
-    .move-form generic-select {
-      flex: 1;
+      align-items: center;
+      gap: 0.5rem;
     }
 
     .panel-heading {
@@ -285,8 +253,10 @@ export interface MoveParticipantsRequest {
     }
 
     .transfer-actions {
+      display: flex;
       flex-direction: column;
       justify-content: center;
+      gap: 0.5rem;
     }
 
     .pagination {
@@ -313,11 +283,6 @@ export interface MoveParticipantsRequest {
         justify-content: center;
       }
 
-      .move-form {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
       .participant-panel {
         min-height: 12rem;
       }
@@ -340,7 +305,6 @@ export class CohortGroupMembersManagerComponent {
   readonly searchChange = output<string>();
   readonly addParticipants = output<readonly string[]>();
   readonly removeParticipants = output<readonly string[]>();
-  readonly moveParticipants = output<MoveParticipantsRequest>();
   /** Emits the zero-based index of the page the user picked. */
   readonly pageChange = output<number>();
 
@@ -349,7 +313,6 @@ export class CohortGroupMembersManagerComponent {
   readonly searchDraft = signal('');
   readonly selectedMemberIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCandidateIds = signal<ReadonlySet<string>>(new Set());
-  readonly selectedMoveGroupId = signal('');
 
   readonly memberOptions = computed<ParticipantOption[]>(() =>
     this.participants()
@@ -358,13 +321,12 @@ export class CohortGroupMembersManagerComponent {
   );
   readonly candidateOptions = computed<ParticipantOption[]>(() =>
     this.participants()
-      .filter(participant => !participantBelongsToGroup(participant, this.group().id))
-      .flatMap(participant => this.toOption(participant, participant.status !== 'VALIDATED')),
-  );
-  readonly movableGroupOptions = computed<GenericSelectOption[]>(() =>
-    this.availableGroups()
-      .filter(group => group.id !== this.group().id)
-      .map(group => ({ value: group.id, label: group.name })),
+      .filter(
+        participant =>
+          !participantBelongsToGroup(participant, this.group().id) &&
+          isParticipantActive(participant),
+      )
+      .flatMap(participant => this.toOption(participant, false)),
   );
 
   constructor() {
@@ -374,7 +336,6 @@ export class CohortGroupMembersManagerComponent {
       if (selectionContext) {
         this.selectedMemberIds.set(new Set());
         this.selectedCandidateIds.set(new Set());
-        this.selectedMoveGroupId.set('');
       }
     });
     effect(() => {
@@ -391,16 +352,11 @@ export class CohortGroupMembersManagerComponent {
         this.selectedCandidateIds.set(new Set());
       }
     });
-    effect(() => {
-      const groupId = this.selectedMoveGroupId();
-      if (groupId && !this.movableGroupOptions().some(option => option.value === groupId)) {
-        this.selectedMoveGroupId.set('');
-      }
-    });
   }
 
-  applySearch(): void {
-    this.searchChange.emit(this.searchDraft().trim());
+  onSearchInput(value: string): void {
+    this.searchDraft.set(value);
+    this.searchChange.emit(value.trim());
   }
 
   clearSearch(): void {
@@ -430,13 +386,6 @@ export class CohortGroupMembersManagerComponent {
     if (participantIds.length > 0 && !this.busy()) this.removeParticipants.emit(participantIds);
   }
 
-  moveSelected(): void {
-    const participantIds = [...this.selectedMemberIds()];
-    const cohortGroupId = this.selectedMoveGroupId();
-    if (participantIds.length === 0 || !cohortGroupId || this.busy()) return;
-    this.moveParticipants.emit({ participantIds, cohortGroupId });
-  }
-
   private toggleSelection(
     selectedIds: ReadonlySet<string>,
     participantId: string,
@@ -450,12 +399,17 @@ export class CohortGroupMembersManagerComponent {
 
   private toOption(participant: CohortParticipant, disabled = false): ParticipantOption[] {
     if (!participant.id) return [];
+    const email =
+      cohortParticipantEmail(participant) ?? this.i18n.t('courses.groupMembers.noEmail');
+    const groupNames = (participant.groups ?? []).map(g => g.name).filter(Boolean);
+    const groupInfo =
+      groupNames.length > 0 ? groupNames.join(', ') : this.i18n.t('courses.groupMembers.noGroup');
+
     return [
       {
         value: participant.id,
         label: cohortParticipantName(participant),
-        description:
-          cohortParticipantEmail(participant) ?? this.i18n.t('courses.groupMembers.noEmail'),
+        description: `${email} • ${groupInfo}`,
         disabled,
       },
     ];

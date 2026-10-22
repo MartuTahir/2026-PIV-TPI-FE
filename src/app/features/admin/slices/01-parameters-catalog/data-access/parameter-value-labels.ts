@@ -72,7 +72,6 @@ export const PARAMETER_VALUE_DISPLAY: Readonly<Record<string, ParameterValueDisp
   'PAR-18': { unit: 'respuestas' },
   'PAR-19': { unit: '%' },
   'PAR-20': { unit: 'h' },
-  'PAR-21': { unit: 'apelaciones' },
   'PAR-22': { unit: 'desafíos/día' },
   'PAR-23': { unit: 'min' },
   'PAR-24': { unit: 'min' },

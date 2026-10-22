@@ -3,10 +3,11 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import type {
-  AppealQueueItem,
-  AppealResolutionPayload,
-  AppealResolutionResult,
+import {
+  type AppealQueueItem,
+  type AppealResolutionPayload,
+  type AppealResolutionResult,
+  readAppealQueue,
 } from './appeals.models';
 
 const APPEALS_API = '/notifications/chat/professor';
@@ -29,15 +30,18 @@ export class AppealsService {
     courseId: Signal<string | null>,
     status: Signal<string> = signal('PENDING'),
   ): HttpResourceRef<AppealQueueItem[] | undefined> {
-    return this.http.resource<AppealQueueItem[]>(() => {
-      const id = courseId();
-      if (!id) {
-        return undefined;
-      }
-      return {
-        url: `${APPEALS_API}/courses/${id}/appeals?status=${status()}`,
-      };
-    });
+    return this.http.resource<AppealQueueItem[]>(
+      () => {
+        const id = courseId();
+        if (!id) {
+          return undefined;
+        }
+        return {
+          url: `${APPEALS_API}/courses/${id}/appeals?status=${status()}`,
+        };
+      },
+      { parse: readAppealQueue },
+    );
   }
 
   /**

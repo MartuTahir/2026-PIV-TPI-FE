@@ -22,6 +22,7 @@ describe('authoring draft store', () => {
       savedAt: '2026-01-01T00:00:00Z',
       files: [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
       originalPaths: ['template/starter/Main.java'],
+      originalFiles: [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
     });
 
     expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
@@ -47,6 +48,7 @@ describe('authoring draft store', () => {
         savedAt: '',
         files: [],
         originalPaths: [],
+        originalFiles: [],
       }),
     );
 
@@ -64,6 +66,10 @@ describe('authoring draft store', () => {
           { path: 42, content: 'nope' },
         ],
         originalPaths: ['template/starter/Main.java', 7],
+        originalFiles: [
+          { path: 'template/starter/Main.java', content: 'class Main {}' },
+          { path: 42, content: 'nope' },
+        ],
       }),
     );
 
@@ -71,6 +77,41 @@ describe('authoring draft store', () => {
       { path: 'template/starter/Main.java', content: 'class Main {}' },
     ]);
     expect(parsed?.originalPaths).toEqual(['template/starter/Main.java']);
+    expect(parsed?.originalFiles).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+    ]);
+  });
+
+  it('round-trips the conflict paths persisted with a draft', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-01-01T00:00:00Z',
+      files: [{ path: 'template/starter/Main.java', content: 'local edit' }],
+      originalPaths: ['template/starter/Main.java'],
+      originalFiles: [{ path: 'template/starter/Main.java', content: 'repository version' }],
+      conflictPaths: ['template/starter/Main.java'],
+    });
+
+    expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([
+      'template/starter/Main.java',
+    ]);
+  });
+
+  it('drops malformed conflict paths while parsing', () => {
+    const parsed = parseAuthoringDraft(
+      JSON.stringify({
+        version: AUTHORING_DRAFT_VERSION,
+        challengeId: 'challenge-1',
+        savedAt: '2026-01-01T00:00:00Z',
+        files: [],
+        originalPaths: [],
+        originalFiles: [],
+        conflictPaths: ['template/starter/Main.java', 7],
+      }),
+    );
+
+    expect(parsed?.conflictPaths).toEqual(['template/starter/Main.java']);
   });
 
   it('returns null for an empty or unparseable payload', () => {

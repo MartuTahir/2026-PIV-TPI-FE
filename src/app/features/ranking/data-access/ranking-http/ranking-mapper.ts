@@ -3,6 +3,15 @@ import { placeholderAvatar } from '../placeholder-avatar';
 import { RankingAnonRow, RankingRow, RankingView, TiebreakCriterion } from '../ranking.models';
 import { BackendRankingRow, BackendRankingView, BackendTiebreak } from './backend-ranking.dto';
 
+/** Name and file number of a student, as Courses lists the cohort (staff view only). */
+export interface StudentIdentity {
+  name: string;
+  lastName: string;
+  fileNumber: string;
+  /** Profile photo from Users; null when the student has none. */
+  photoUrl?: string | null;
+}
+
 /** What the session knows about the logged-in user, to complete their own row. */
 export interface SelfProfile {
   id: string | null;
@@ -10,11 +19,14 @@ export interface SelfProfile {
   lastName: string;
   fileNumber: string;
   avatar: AvatarConfig;
+  /** Profile photo of the session user. */
+  photoUrl?: string | null;
 }
 
 /**
- * Name shown for an identified row of somebody else. The ranking endpoint only returns the
- * student id; names, file numbers and avatars come from Users (T-24.3, not available yet).
+ * Name shown for an identified row of somebody else when Courses did not list them. The ranking
+ * endpoint only returns the student id; the staff view completes names and file numbers with the
+ * cohort participants of Courses (`people`).
  */
 const UNKNOWN_NAME = 'Estudiante';
 
@@ -25,6 +37,7 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   badges: 'badges',
   lost_lives: 'lostLives',
   completed_exercises: 'completedExercises',
+  reached_first: 'reachedFirst',
   shared: 'shared',
 };
 
@@ -42,19 +55,31 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     coins: null,
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises,
+    xpReachedAt: row.stats.xpReachedAt ?? null,
     mandatoryPassedPct: row.stats.mandatoryPassedPct,
+    mandatoryPassed: row.stats.mandatoryPassed ?? null,
+    mandatoryTotal: row.stats.mandatoryTotal ?? null,
+    avgScore:
+      typeof row.stats.avgScore === 'number' ? Math.round(row.stats.avgScore * 10) / 10 : null,
     tiebreak: row.stats.tiebreak ? TIEBREAKS[row.stats.tiebreak] : null,
   };
 }
 
-function toIdentified(row: BackendRankingRow, studentId: string, self: SelfProfile): RankingRow {
+function toIdentified(
+  row: BackendRankingRow,
+  studentId: string,
+  self: SelfProfile,
+  people?: ReadonlyMap<string, StudentIdentity>,
+): RankingRow {
   const mine = studentId === self.id;
+  const known = mine ? null : people?.get(studentId);
   return {
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
-    name: mine ? self.name : UNKNOWN_NAME,
-    lastName: mine ? self.lastName : studentId.slice(0, SHORT_ID_LENGTH),
-    fileNumber: mine ? self.fileNumber : '',
+    name: mine ? self.name : (known?.name ?? UNKNOWN_NAME),
+    lastName: mine ? self.lastName : (known?.lastName ?? studentId.slice(0, SHORT_ID_LENGTH)),
+    fileNumber: mine ? self.fileNumber : (known?.fileNumber ?? ''),
+    photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? null),
   };
 }
 
@@ -71,13 +96,23 @@ function toRow(row: BackendRankingRow, self: SelfProfile): RankingRow | RankingA
  * Backend ranking to the front model. The server already trimmed it by role: this only renames
  * fields and fills what the endpoint does not bring (avatars and identity).
  */
-export function toRankingView(view: BackendRankingView, self: SelfProfile): RankingView {
+export function toRankingView(
+  view: BackendRankingView,
+  self: SelfProfile,
+  people?: ReadonlyMap<string, StudentIdentity>,
+): RankingView {
+  const availableGroups = (view.availableGroups ?? []).map(g => ({ id: g.id, name: g.name }));
   if (view.role === 'STAFF') {
     return {
       role: 'TEACHER',
-      rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self)),
+      rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self, people)),
       cutoffs: view.cutoffs,
       totalEnrolled: view.totalEnrolled,
+      dataStatus: view.dataStatus,
+      generatedAt: view.generatedAt,
+      availableGroups,
+      rankingOrder: view.rankingOrder ?? 'XP',
+      roadmapId: view.roadmapId,
     };
   }
   // In the student view the only identified row is the caller's own one.
@@ -92,5 +127,10 @@ export function toRankingView(view: BackendRankingView, self: SelfProfile): Rank
       : null,
     list: view.list.map(row => toRow(row, own)),
     totalEnrolled: view.totalEnrolled,
+    dataStatus: view.dataStatus,
+    generatedAt: view.generatedAt,
+    availableGroups,
+    rankingOrder: view.rankingOrder ?? 'XP',
+    roadmapId: view.roadmapId,
   };
 }

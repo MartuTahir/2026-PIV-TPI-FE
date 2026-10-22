@@ -62,7 +62,7 @@ import {
       <header class="question-header">
         <app-statement-view class="question-statement" [statement]="statement()" />
         <div class="question-meta">
-          <generic-badge tone="cyan" appearance="outline" size="sm">
+          <generic-badge tone="primary" appearance="outline" size="sm">
             {{ typeLabel() }}
           </generic-badge>
           @if (pointsLabel(); as label) {
@@ -84,7 +84,12 @@ import {
           />
         }
         @case ('TRUE_FALSE') {
-          <generic-radio-group name="true-false" [options]="trueFalseOptions()" />
+          <generic-radio-group
+            class="named-choice"
+            name="true-false"
+            [label]="statement() | statementText"
+            [options]="trueFalseOptions()"
+          />
         }
         @case ('SHORT_ANSWER') {
           <generic-input [placeholder]="'theoryQuestion.viewShort' | t" [disabled]="true" />
@@ -143,10 +148,14 @@ import {
         }
         @case ('MISSING_WORD') {
           <p class="missing-word-text">
-            @for (segment of missingWordSegments(); track $index) {
+            @for (segment of missingWordSegments(); track $index; let gapIndex = $index) {
               {{ segment.textBefore }}
               @if (segment.gap; as gap) {
-                <generic-select [options]="gapOptions(gap)" [disabled]="true" />
+                <generic-select
+                  [ariaLabel]="'theoryQuestion.gap' | t: { n: gapIndex + 1 }"
+                  [options]="gapOptions(gap)"
+                  [disabled]="true"
+                />
               }
             }
           </p>
@@ -160,7 +169,7 @@ import {
                   @case ('MULTIPLE_CHOICE') {
                     <generic-select
                       class="cloze-blank"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       [options]="clozeChoiceOptions(segment)"
                       [disabled]="true"
                     />
@@ -168,7 +177,7 @@ import {
                   @case ('TRUE_FALSE') {
                     <generic-select
                       class="cloze-blank"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       [options]="trueFalseSelectOptions()"
                       [disabled]="true"
                     />
@@ -204,7 +213,7 @@ import {
         @if (calculatedValues().length > 0) {
           <div class="calculated-values">
             @for (value of calculatedValues(); track value.name) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">
+              <generic-badge tone="primary" appearance="outline" size="sm">
                 {{ value.name }} = {{ value.text }}
               </generic-badge>
             }
@@ -212,7 +221,9 @@ import {
         } @else if (calculatedRanges().length > 0) {
           <div class="calculated-values">
             @for (range of calculatedRanges(); track range) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">{{ range }}</generic-badge>
+              <generic-badge tone="primary" appearance="outline" size="sm">
+                {{ range }}
+              </generic-badge>
             }
           </div>
         }
@@ -255,7 +266,8 @@ import {
       }
 
       /* The statement only names the group for assistive technology: the header shows it. */
-      .named-choice ::ng-deep .question {
+      .named-choice ::ng-deep .question,
+      .named-choice ::ng-deep legend {
         position: absolute;
         width: 1px;
         height: 1px;

@@ -1,5 +1,5 @@
 <div class="page">
-  <generic-card tone="cyan" padding="md">
+  <generic-card padding="md">
     <generic-title [level]="2">Solicitar lista blanca</generic-title>
     <p class="lead">Pedí que se habilite un email para que un profesor pueda registrarse.</p>
 
@@ -30,24 +30,20 @@
         "
       />
 
-      <generic-button variant="cyan" type="submit" [disabled]="loading()" class="submit">
-        {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
-      </generic-button>
+      @if (errorMessage(); as message) {
+        <generic-callout tone="danger" [title]="'profile.whitelistRequest.errorTitle' | t">
+          {{ message }}
+        </generic-callout>
+      }
+
+      <div class="actions">
+        <generic-button variant="ghost" type="button" [disabled]="loading()" (click)="cancel()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
+        </generic-button>
+      </div>
     </form>
   </generic-card>
-
-  <generic-modal
-    [open]="noticeMessage() !== null"
-    [title]="noticeTitle()"
-    size="sm"
-    (closed)="closeNotice()"
-    (openChange)="onNoticeOpen($event)"
-  >
-    <p>{{ noticeMessage() }}</p>
-    <div footer>
-      <generic-button variant="cyan" (click)="closeNotice()">
-        {{ 'profile.whitelistRequest.dismiss' | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
 </div>

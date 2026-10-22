@@ -6,13 +6,71 @@
       <table class="participants-table">
         <thead>
           <tr>
-            <th scope="col" class="name-col">{{ 'courses.participantsTable.name' | t }}</th>
-            <th scope="col" class="email-col">{{ 'courses.participantsTable.email' | t }}</th>
-            <th scope="col" class="role-col">{{ 'courses.participantsTable.role' | t }}</th>
-            <th scope="col" class="group-col">{{ 'courses.participantsTable.group' | t }}</th>
-            <th scope="col" class="status-col">{{ 'courses.participantsTable.status' | t }}</th>
-            <th scope="col" class="connection-col">
-              {{ 'courses.participantsTable.lastConnection' | t }}
+            <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
+                {{ 'courses.participantsTable.name' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="email-col tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
+                {{ 'courses.participantsTable.email' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="role-col tpi-sortable-th" [attr.aria-sort]="ariaSort('role')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
+                {{ 'courses.participantsTable.role' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="group-col tpi-sortable-th" [attr.aria-sort]="ariaSort('group')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('group')">
+                {{ 'courses.participantsTable.group' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th
+              scope="col"
+              class="status-col tpi-sortable-th"
+              [attr.aria-sort]="ariaSort('status')"
+            >
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
+                {{ 'courses.participantsTable.status' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th
+              scope="col"
+              class="connection-col tpi-sortable-th"
+              [attr.aria-sort]="ariaSort('lastConnection')"
+            >
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button
+                type="button"
+                class="tpi-th-content sort"
+                (click)="toggleSort('lastConnection')"
+              >
+                {{ 'courses.participantsTable.lastConnection' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
             </th>
             @if (canEdit()) {
               <th scope="col" class="actions-col">{{ 'courses.participantsTable.actions' | t }}</th>
@@ -27,7 +85,16 @@
               [class.inactive-row]="isInactive(participant)"
             >
               <td class="name-cell">
-                <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                @if (participant.userId) {
+                  <app-user-mini-profile
+                    [userId]="participant.userId"
+                    [name]="getDisplayName(participant)"
+                  >
+                    <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                  </app-user-mini-profile>
+                } @else {
+                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                }
               </td>
               <td class="email-cell">
                 <span class="email-text">{{ participant.email }}</span>
@@ -154,42 +221,12 @@
                           tabindex="-1"
                           aria-hidden="true"
                         ></div>
-                        <div
-                          class="inline-dropdown-menu multi-group-menu"
-                          role="menu"
-                          [ngStyle]="dropdownStyle()"
-                        >
-                          <div class="menu-header-hint">
-                            {{ 'courses.participantsTable.cohortGroups' | t }}
-                          </div>
-                          @if (availableGroups().length === 0) {
-                            <div class="menu-empty-hint">
-                              {{ 'courses.participantsTable.noGroups' | t }}
-                            </div>
-                          } @else {
-                            @for (grp of availableGroups(); track grp.id) {
-                              <button
-                                type="button"
-                                class="dropdown-menu-item checkbox-item"
-                                role="menuitemcheckbox"
-                                [attr.aria-checked]="isParticipantInGroup(participant, grp.id)"
-                                (click)="toggleGroupOption(participant, grp)"
-                              >
-                                <span class="checkbox-label">
-                                  <span
-                                    class="custom-checkbox-indicator"
-                                    [class.checked]="isParticipantInGroup(participant, grp.id)"
-                                  >
-                                    @if (isParticipantInGroup(participant, grp.id)) {
-                                      ✓
-                                    }
-                                  </span>
-                                  {{ grp.name }}
-                                </span>
-                              </button>
-                            }
-                          }
-                        </div>
+                        <app-participant-groups-menu
+                          [groups]="availableGroups()"
+                          [memberOf]="getParticipantGroups(participant)"
+                          [menuStyle]="dropdownStyle()"
+                          (groupToggle)="toggleGroupOption(participant, $event)"
+                        />
                       }
                     </div>
                   } @else {
@@ -219,87 +256,15 @@
               </td>
               @if (canEdit()) {
                 <td class="actions-cell">
-                  <div class="actions-cell-content">
-                    @if (isInactive(participant)) {
-                      <span
-                        class="no-actions-indicator"
-                        [title]="'courses.participantsTable.withdrawn' | t"
-                      >
-                        —
-                      </span>
-                    } @else {
-                      <button
-                        type="button"
-                        class="edit-action-btn edit-row-btn"
-                        [class.active]="activeEditId() === participant.id"
-                        [attr.aria-label]="
-                          'courses.participantsTable.editAria'
-                            | t: { name: getDisplayName(participant) }
-                        "
-                        [title]="
-                          (activeEditId() === participant.id
-                            ? 'courses.participantsTable.closeEdit'
-                            : 'courses.participantsTable.editParticipant'
-                          ) | t
-                        "
-                        (click)="toggleEditRow(participant)"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          width="15"
-                          height="15"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                          <path d="m15 5 4 4" />
-                        </svg>
-                      </button>
-
-                      @if (activeEditId() === participant.id) {
-                        <button
-                          type="button"
-                          class="status-action-btn delete-action-btn"
-                          [disabled]="!canManage(participant)"
-                          [attr.aria-label]="
-                            'courses.participantsTable.withdrawAria'
-                              | t: { name: getDisplayName(participant) }
-                          "
-                          [title]="
-                            (canManage(participant)
-                              ? 'courses.participantsTable.withdraw'
-                              : 'courses.participantsTable.withdrawForbidden'
-                            ) | t
-                          "
-                          (click)="onDeactivateClick(participant)"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            width="15"
-                            height="15"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M3 6h18" />
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                            <line x1="10" x2="10" y1="11" y2="17" />
-                            <line x1="14" x2="14" y1="11" y2="17" />
-                          </svg>
-                        </button>
-                      }
-                    }
-                  </div>
+                  <app-participant-row-actions
+                    [name]="getDisplayName(participant)"
+                    [editing]="activeEditId() === participant.id"
+                    [inactive]="isInactive(participant)"
+                    [canWithdraw]="canManage(participant)"
+                    (toggleEdit)="toggleEditRow(participant)"
+                    (withdraw)="onDeactivateClick(participant)"
+                    (reactivate)="onReactivateClick(participant)"
+                  />
                 </td>
               }
             </tr>
@@ -311,6 +276,7 @@
     @if (totalPages() > 1) {
       <div class="table-pagination">
         <generic-pagination
+          appAnnouncePagination
           [page]="page()"
           [pageSize]="pageSize()"
           [total]="total()"

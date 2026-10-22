@@ -8,8 +8,8 @@
  * Existing debt lives in .harness/ui-kit-baseline.json (ratchet, same model as check-tokens):
  * a file keeps its current count but never exceeds it; new files start at zero.
  *
- * A native <button> or <a> carrying the kit's `genericButton` directive (GenericButtonStyle) is the
- * library's own pattern for links and host-controlled buttons, so it is not flagged.
+ * A native <button> or <a> carrying the kit's `genericButton` directive (GenericButtonStyle), or a
+ * native <button> carrying `genericIconButton` (GenericIconButton), is a kit control, not a raw one.
  *
  * Accepted exception: a reference to a UI-kit issue on the same or previous line, e.g.
  *   <!-- ui-kit#123: GenericXxx does not exist yet -->   or   // TODO(ui-kit#123): replace with GenericXxx
@@ -37,7 +37,7 @@ const SUGGESTIONS = {
   progress: 'GenericProgress / GenericXpBar',
 };
 const NATIVE_TAG = new RegExp(`<(${Object.keys(SUGGESTIONS).join('|')})(?=[\\s>/])`, 'g');
-const STYLED_BY_KIT = /(^|\s)genericButton(?=[\s=>/]|$)/;
+const STYLED_BY_KIT = /(^|\s)(genericButton|genericIconButton)(?=[\s=>/]|$)/;
 
 /** Text of the start tag that begins at `lines[index]`, column `column`; it may span lines. */
 function startTag(lines, index, column) {

@@ -2,25 +2,28 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
-  HostListener,
   inject,
   input,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
+import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
+
 import {
-  FormControl,
-  FormGroup,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericInput,
+  GenericModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
-
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   CreateNotificationTriggerRequest,
   NotificationChannel,
@@ -35,6 +38,9 @@ const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
 /** Non-whitespace character pattern */
 const NON_WHITESPACE_REGEX = /.*\S.*/;
 
+/** Channels a trigger can notify through; only the in-app one exists today. */
+const CHANNEL_OPTIONS: GenericSelectOption[] = [{ value: 'IN_APP', label: 'En la app' }];
+
 interface TriggerForm {
   triggerId: FormControl<string>;
   triggerName: FormControl<string>;
@@ -47,234 +53,145 @@ interface TriggerForm {
 /**
  * Reusable modal form component supporting CREATE and EDIT modes for notification triggers.
  * Enforces client-side validation, immutable trigger identifiers during edit,
- * mandatory audit modification reasons, resilient backend error handling,
- * and comprehensive accessibility (WCAG / a11y) navigation (T17, T18, T19).
+ * mandatory audit modification reasons and resilient backend error handling (T17, T18, T19).
+ * Built on `GenericModal` and the kit fields: focus in, trap, Esc and focus return come from the
+ * kit and `OverlayFocusDirective`; the reactive form keeps owning the values and validation.
  */
 @Component({
   selector: 'app-trigger-form-modal',
   standalone: true,
-  imports: [ReactiveFormsModule, GenericButton, GenericCallout],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericInput,
+    GenericModal,
+    GenericSelect,
+    GenericTextarea,
+    OverlayFocusDirective,
+  ],
   template: `
-    <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
-    <div
-      #modalDialog
-      class="modal-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="form-dialog-title"
-      [attr.aria-describedby]="errorMessage() ? 'form-server-error' : null"
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="mode() === 'create' ? 'Nuevo Disparador de Notificación' : 'Editar Disparador'"
+      closeLabel="Cerrar formulario modal"
+      [dismissable]="!isSubmitting()"
+      (closed)="onCancel()"
     >
-      <header class="modal-header">
-        <h2 id="form-dialog-title" class="modal-title">
-          {{ mode() === 'create' ? 'Nuevo Disparador de Notificación' : 'Editar Disparador' }}
-        </h2>
-        <button
-          type="button"
-          class="close-button"
-          (click)="onCancel()"
-          aria-label="Cerrar formulario modal"
-          [disabled]="isSubmitting()"
-        >
-          &times;
-        </button>
-      </header>
-
-      <div class="modal-body">
+      <form
+        id="trigger-form"
+        class="trigger-form"
+        novalidate
+        (submit)="$event.preventDefault(); onSubmit()"
+      >
         @if (errorMessage()) {
-          <div id="form-server-error" class="error-banner" role="alert" aria-live="assertive">
-            <generic-callout tone="red" title="Error en la operación">
-              <p>{{ errorMessage() }}</p>
-            </generic-callout>
-          </div>
+          <generic-callout
+            id="form-server-error"
+            class="error-banner"
+            tone="danger"
+            [title]="'Error en la operación'"
+          >
+            {{ errorMessage() }}
+          </generic-callout>
         }
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="trigger-form" id="trigger-form">
-          <!-- Trigger ID -->
-          <div class="form-field">
-            <label for="triggerId" class="field-label">
-              Identificador (Trigger ID)
-              <span class="required-indicator" aria-hidden="true">*</span>
-            </label>
-            <input
-              #triggerIdInput
-              id="triggerId"
-              type="text"
-              formControlName="triggerId"
-              class="field-input"
-              [class.input-error]="isFieldInvalid('triggerId')"
-              placeholder="EJ: NUEVO_DESAFIO_PUBLICADO"
-              aria-required="true"
-              [attr.aria-invalid]="isFieldInvalid('triggerId') ? 'true' : 'false'"
-              [attr.aria-describedby]="
-                isFieldInvalid('triggerId')
-                  ? 'triggerId-error'
-                  : mode() === 'edit'
-                    ? 'triggerId-help'
-                    : null
-              "
-            />
-            @if (isFieldInvalid('triggerId')) {
-              <span id="triggerId-error" class="error-message" role="alert" aria-live="polite">
-                @if (form.controls.triggerId.errors?.['required']) {
-                  El identificador del disparador es obligatorio.
-                } @else if (form.controls.triggerId.errors?.['pattern']) {
-                  Debe respetar el formato UPPER_SNAKE_CASE (ej: NUEVO_DESAFIO).
-                }
-              </span>
-            }
-            @if (mode() === 'edit') {
-              <span id="triggerId-help" class="help-text">
-                El identificador no puede modificarse una vez creado.
-              </span>
-            }
-          </div>
+        <generic-input
+          class="field-trigger-id"
+          label="Identificador (Trigger ID)"
+          placeholder="EJ: NUEVO_DESAFIO_PUBLICADO"
+          [required]="true"
+          [value]="form.controls.triggerId.value"
+          [disabled]="form.controls.triggerId.disabled"
+          [hint]="mode() === 'edit' ? 'El identificador no puede modificarse una vez creado.' : ''"
+          [error]="triggerIdError()"
+          (valueChange)="onFieldChange('triggerId', $event)"
+        />
 
-          <!-- Trigger Name -->
-          <div class="form-field">
-            <label for="triggerName" class="field-label">
-              Nombre Descriptivo
-              <span class="required-indicator" aria-hidden="true">*</span>
-            </label>
-            <input
-              #triggerNameInput
-              id="triggerName"
-              type="text"
-              formControlName="triggerName"
-              class="field-input"
-              [class.input-error]="isFieldInvalid('triggerName')"
-              placeholder="Ej: Aviso de nuevo desafío disponible"
-              aria-required="true"
-              [attr.aria-invalid]="isFieldInvalid('triggerName') ? 'true' : 'false'"
-              [attr.aria-describedby]="isFieldInvalid('triggerName') ? 'triggerName-error' : null"
-            />
-            @if (isFieldInvalid('triggerName')) {
-              <span id="triggerName-error" class="error-message" role="alert" aria-live="polite">
-                El nombre del disparador es obligatorio.
-              </span>
-            }
-          </div>
+        <generic-input
+          class="field-trigger-name"
+          label="Nombre Descriptivo"
+          placeholder="Ej: Aviso de nuevo desafío disponible"
+          [required]="true"
+          [value]="form.controls.triggerName.value"
+          [error]="isFieldInvalid('triggerName') ? 'El nombre del disparador es obligatorio.' : ''"
+          (valueChange)="onFieldChange('triggerName', $event)"
+        />
 
-          <!-- Template ID -->
-          <div class="form-field">
-            <label for="templateId" class="field-label">
-              {{
-                mode() === 'edit'
-                  ? 'Reasignar Plantilla (Template ID)'
-                  : 'Plantilla Asignada (Template ID)'
-              }}
-              <span class="required-indicator" aria-hidden="true">*</span>
-            </label>
-            @if (mode() === 'edit' && trigger()?.templateId) {
-              <div
-                class="current-template-box"
-                role="region"
-                aria-label="Información de plantilla actualmente asignada"
-              >
-                <span class="current-template-label">Plantilla actual:</span>
-                <code class="current-template-value">{{ trigger()?.templateId }}</code>
-              </div>
-            }
-            <input
-              id="templateId"
-              type="text"
-              formControlName="templateId"
-              class="field-input"
-              [class.input-error]="isFieldInvalid('templateId')"
-              placeholder="Ej: TPL_DESAFIO_PUBLICADO"
-              aria-required="true"
-              [attr.aria-invalid]="isFieldInvalid('templateId') ? 'true' : 'false'"
-              [attr.aria-describedby]="isFieldInvalid('templateId') ? 'templateId-error' : null"
-            />
-            @if (isFieldInvalid('templateId')) {
-              <span id="templateId-error" class="error-message" role="alert" aria-live="polite">
-                La plantilla asociada es obligatoria.
-              </span>
-            }
-          </div>
+        <div class="template-field">
+          @if (mode() === 'edit' && trigger()?.templateId) {
+            <p class="current-template-box">
+              <span class="current-template-label">Plantilla actual:</span>
+              <code class="current-template-value">{{ trigger()?.templateId }}</code>
+            </p>
+          }
+          <generic-input
+            class="field-template-id"
+            [label]="
+              mode() === 'edit'
+                ? 'Reasignar Plantilla (Template ID)'
+                : 'Plantilla Asignada (Template ID)'
+            "
+            placeholder="Ej: TPL_DESAFIO_PUBLICADO"
+            [required]="true"
+            [value]="form.controls.templateId.value"
+            [error]="isFieldInvalid('templateId') ? 'La plantilla asociada es obligatoria.' : ''"
+            (valueChange)="onFieldChange('templateId', $event)"
+          />
+        </div>
 
-          <!-- Status & Channel row -->
-          <div class="form-row">
-            <div class="form-field">
-              <label for="status" class="field-label">
-                Estado
-                <span class="required-indicator" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="status"
-                formControlName="status"
-                class="field-select"
-                aria-required="true"
-                [attr.aria-describedby]="trigger()?.systemRequired ? 'system-status-warning' : null"
-              >
-                <option value="ACTIVO">ACTIVO</option>
-                <option value="INACTIVO" [disabled]="trigger()?.systemRequired">
-                  INACTIVO {{ trigger()?.systemRequired ? '(Bloqueado por sistema)' : '' }}
-                </option>
-              </select>
-              @if (trigger()?.systemRequired) {
-                <span id="system-status-warning" class="system-warning" role="note">
-                  Disparador obligatorio del sistema: no puede desactivarse.
-                </span>
-              }
-            </div>
+        <div class="form-row">
+          <generic-select
+            class="field-status"
+            label="Estado"
+            [required]="true"
+            [options]="statusOptions()"
+            [value]="form.controls.status.value"
+            [hint]="
+              trigger()?.systemRequired
+                ? 'Disparador obligatorio del sistema: no puede desactivarse.'
+                : ''
+            "
+            (valueChange)="onFieldChange('status', $event)"
+          />
 
-            <div class="form-field">
-              <label for="channel" class="field-label">
-                Canal
-                <span class="required-indicator" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="channel"
-                formControlName="channel"
-                class="field-select"
-                aria-required="true"
-              >
-                <option value="IN_APP">En la app</option>
-              </select>
-            </div>
-          </div>
+          <generic-select
+            class="field-channel"
+            label="Canal"
+            [required]="true"
+            [options]="channelOptions"
+            [value]="form.controls.channel.value"
+            (valueChange)="onFieldChange('channel', $event)"
+          />
+        </div>
 
-          <!-- Modification Reason (Auditing) -->
-          <div class="form-field">
-            <label for="modificationReason" class="field-label">
-              Motivo de la Operación (Auditoría)
-              <span class="required-indicator" aria-hidden="true">*</span>
-            </label>
-            <textarea
-              id="modificationReason"
-              formControlName="modificationReason"
-              rows="3"
-              class="field-textarea"
-              [class.input-error]="isFieldInvalid('modificationReason')"
-              placeholder="Describa el motivo por el cual se da de alta o modifica este disparador..."
-              aria-required="true"
-              [attr.aria-invalid]="isFieldInvalid('modificationReason') ? 'true' : 'false'"
-              [attr.aria-describedby]="isFieldInvalid('modificationReason') ? 'reason-error' : null"
-            ></textarea>
-            @if (isFieldInvalid('modificationReason')) {
-              <span id="reason-error" class="error-message" role="alert" aria-live="polite">
-                El motivo de la operación es obligatorio para auditoría.
-              </span>
-            }
-          </div>
-        </form>
-      </div>
+        <generic-textarea
+          class="field-reason"
+          label="Motivo de la Operación (Auditoría)"
+          placeholder="Describa el motivo por el cual se da de alta o modifica este disparador..."
+          [required]="true"
+          [rows]="3"
+          [value]="form.controls.modificationReason.value"
+          [error]="
+            isFieldInvalid('modificationReason')
+              ? 'El motivo de la operación es obligatorio para auditoría.'
+              : ''
+          "
+          (valueChange)="onFieldChange('modificationReason', $event)"
+        />
+      </form>
 
-      <footer class="modal-footer">
-        <generic-button
-          variant="ghost"
-          size="md"
-          (click)="onCancel()"
-          [disabled]="isSubmitting()"
-          aria-label="Cancelar y cerrar modal"
-        >
+      <div footer class="modal-footer">
+        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
           Cancelar
         </generic-button>
-        <generic-button
-          variant="primary"
-          size="md"
+        <!-- The footer slot sits outside the <form>: a native submit button tied to it with
+             form="trigger-form" keeps Enter in any field submitting the form. -->
+        <button
+          genericButton
           type="submit"
           form="trigger-form"
+          variant="primary"
           [disabled]="isSubmitting()"
           [attr.aria-label]="
             mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'
@@ -285,189 +202,51 @@ interface TriggerForm {
           } @else {
             {{ mode() === 'create' ? 'Crear Disparador' : 'Guardar Cambios' }}
           }
-        </generic-button>
-      </footer>
-    </div>
+        </button>
+      </div>
+    </generic-modal>
   `,
   styles: [
     `
-      .modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(17, 24, 39, 0.6);
-        backdrop-filter: blur(2px);
-        z-index: 100;
-      }
-
-      .modal-dialog {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: 90%;
-        max-width: 540px;
-        max-height: 90vh;
-        overflow-y: auto;
-        background: var(--tpi-surface, #ffffff);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-lg);
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        z-index: 101;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .modal-header {
-        padding: 1.25rem 1.5rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-
-      .modal-title {
-        font-size: 1.25rem;
-        font-weight: 700;
-        margin: 0;
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button {
-        background: none;
-        border: none;
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        transition: color 0.15s ease-in-out;
-      }
-
-      .close-button:hover:not(:disabled) {
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 2px;
-      }
-
-      .modal-body {
-        padding: 1.5rem;
-        flex: 1;
-      }
-
-      .error-banner {
-        margin-bottom: 1.25rem;
-      }
-
       .trigger-form {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--space-4);
+      }
+
+      .template-field {
+        display: grid;
+        gap: var(--space-2);
       }
 
       .form-row {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-      }
-
-      .form-field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.375rem;
-      }
-
-      .field-label {
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: var(--tpi-text, #374151);
-      }
-
-      .required-indicator {
-        color: var(--tpi-danger, #ef4444);
-        margin-left: 0.125rem;
-      }
-
-      .field-input,
-      .field-select,
-      .field-textarea {
-        padding: 0.625rem 0.75rem;
-        border: 1px solid var(--tpi-border, #d1d5db);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
-        color: var(--tpi-text, #111827);
-        font-size: 0.875rem;
-        transition: border-color 0.15s ease-in-out;
-      }
-
-      .field-input:focus-visible,
-      .field-select:focus-visible,
-      .field-textarea:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 1px;
-        border-color: var(--tpi-primary, #2563eb);
-      }
-
-      .field-input:disabled {
-        background: var(--tpi-surface-alt);
-        color: var(--tpi-text-secondary, #6b7280);
-        cursor: not-allowed;
+        grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+        gap: var(--space-4);
       }
 
       .current-template-box {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem;
-        background: var(--tpi-surface-alt);
-        padding: 0.375rem 0.625rem;
-        border-radius: var(--tpi-radius-md);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        margin-bottom: 0.25rem;
+        gap: var(--space-2);
+        margin: 0;
+        font-size: var(--fs-small);
       }
 
       .current-template-label {
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary, #6b7280);
+        color: var(--tpi-text-secondary);
       }
 
       .current-template-value {
-        font-family: monospace;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--tpi-text, #111827);
-      }
-
-      .system-warning {
-        font-size: 0.75rem;
-        color: var(--tpi-warning, #d97706);
-        margin-top: 0.25rem;
-      }
-
-      .input-error {
-        border-color: var(--tpi-danger, #ef4444);
-      }
-
-      .error-message {
-        font-size: 0.75rem;
-        color: var(--tpi-danger, #ef4444);
-      }
-
-      .help-text {
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary, #6b7280);
+        font-family: var(--font-mono);
+        color: var(--tpi-text);
       }
 
       .modal-footer {
-        padding: 1rem 1.5rem;
-        border-top: 1px solid var(--tpi-border, #e5e7eb);
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
-        gap: 0.75rem;
-        background: var(--tpi-surface-alt);
-        border-bottom-left-radius: var(--tpi-radius-lg);
-        border-bottom-right-radius: var(--tpi-radius-lg);
+        gap: var(--space-3);
       }
     `,
   ],
@@ -495,14 +274,23 @@ export class TriggerFormModalComponent implements AfterViewInit {
   /** Server error message banner */
   readonly errorMessage = signal<string | null>(null);
 
-  /** Reference to modal dialog container for focus trapping */
-  readonly modalDialog = viewChild<ElementRef<HTMLElement>>('modalDialog');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Reference to triggerId input for create mode initial focus */
-  readonly triggerIdInput = viewChild<ElementRef<HTMLInputElement>>('triggerIdInput');
+  /** Options of the channel select. */
+  readonly channelOptions = CHANNEL_OPTIONS;
 
-  /** Reference to triggerName input for edit mode initial focus */
-  readonly triggerNameInput = viewChild<ElementRef<HTMLInputElement>>('triggerNameInput');
+  /** Options of the status select: a mandatory trigger cannot be paused. */
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    const locked = this.trigger()?.systemRequired ?? false;
+    return [
+      { value: 'ACTIVO', label: 'ACTIVO' },
+      {
+        value: 'INACTIVO',
+        label: locked ? 'INACTIVO (Bloqueado por sistema)' : 'INACTIVO',
+        disabled: locked,
+      },
+    ];
+  });
 
   /** Reactive form definition */
   readonly form: FormGroup<TriggerForm> = this.fb.group({
@@ -535,64 +323,29 @@ export class TriggerFormModalComponent implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    // Move focus into the modal upon opening (A11Y-13)
+    // Move focus to the first editable field (A11Y-13). Runs after the overlay's own initial
+    // focus, which would otherwise land on the close button.
     setTimeout(() => {
-      if (this.mode() === 'create') {
-        this.triggerIdInput()?.nativeElement.focus();
-      } else {
-        this.triggerNameInput()?.nativeElement.focus();
-      }
+      const field = this.mode() === 'create' ? '.field-trigger-id' : '.field-trigger-name';
+      this.host.nativeElement.querySelector<HTMLElement>(`${field} input`)?.focus();
     });
   }
 
-  /**
-   * Dismisses modal when Escape key is pressed (A11Y-04).
-   */
-  @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: Event): void {
-    if (!this.isSubmitting()) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.onCancel();
-    }
+  /** Writes a value typed in a kit field into the form, which owns validation. */
+  onFieldChange(field: keyof TriggerForm, value: string): void {
+    const control = this.form.get(field);
+    control?.setValue(value);
+    control?.markAsDirty();
   }
 
-  /**
-   * Traps Tab focus inside the active modal dialog (A11Y-01, A11Y-13).
-   */
-  @HostListener('keydown', ['$event'])
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Tab') {
-      return;
+  /** Error text of the trigger id field, empty while it is valid or untouched. */
+  triggerIdError(): string {
+    if (!this.isFieldInvalid('triggerId')) {
+      return '';
     }
-
-    const dialog = this.modalDialog()?.nativeElement;
-    if (!dialog) {
-      return;
-    }
-
-    const focusables = dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-
-    if (focusables.length === 0) {
-      return;
-    }
-
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-
-    if (event.shiftKey) {
-      if (document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else {
-      if (document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
+    return this.form.controls.triggerId.errors?.['required']
+      ? 'El identificador del disparador es obligatorio.'
+      : 'Debe respetar el formato UPPER_SNAKE_CASE (ej: NUEVO_DESAFIO).';
   }
 
   /**

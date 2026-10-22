@@ -1,3 +1,5 @@
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 import {
   EvaluationStateInput,
   hasUsableStatement,
@@ -60,6 +62,22 @@ describe('Attempt workspace state', () => {
   });
 
   describe('httpStatus', () => {
+    it('extracts the status from an intercepted API problem', () => {
+      const error = new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+
+      expect(httpStatus(error)).toBe(404);
+    });
+
     it('extracts a numeric status from an error-like value', () => {
       expect(httpStatus({ status: 404 })).toBe(404);
       expect(httpStatus({ status: 'oops' })).toBeUndefined();

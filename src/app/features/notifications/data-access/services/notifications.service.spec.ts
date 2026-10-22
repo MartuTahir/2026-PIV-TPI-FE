@@ -10,11 +10,14 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import type {
+  NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
   UserNotificationsPage,
 } from '../models/notification.model';
+import { EMPTY_NOTIFICATION_FILTERS } from '../notification-filters';
 import {
   NOTIFICATION_EVENT_SOURCE_FACTORY,
   NotificationsService,
@@ -32,6 +35,7 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   closed = false;
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onopen: (() => void) | null = null;
   private readonly listeners = new Map<string, EventListener[]>();
 
   constructor(
@@ -69,11 +73,15 @@ class HttpStub {
   failPost = false;
   pages = new Map<number, UserNotificationsPage>();
   unread: UnreadCountResponse = { count: 2 };
+  categories: NotificationCategoriesResponse = { categories: [] };
 
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'GET', endpoint, options });
     if (endpoint.endsWith('/unread-count')) {
       return of(this.unread as T);
+    }
+    if (endpoint.endsWith('/categories')) {
+      return of(this.categories as T);
     }
     const page = pageOf(options);
     const body = this.pages.get(page);
@@ -274,6 +282,47 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(0);
   });
 
+  it('counts every time the stream connects, so a reconnection can be told apart', () => {
+    service.connectStream();
+    expect(service.streamOpens()).toBe(0);
+
+    FakeEventSource.last?.onopen?.();
+    FakeEventSource.last?.onopen?.();
+
+    expect(service.streamOpens()).toBe(2);
+  });
+
+  it('counts the terms notices that arrive on the stream, and only those', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Llegó',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/profile',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.termsNotices()).toBe(0);
+
+    arrive('n-1', 'TERMS_VERSION_SCHEDULED');
+    arrive('n-2', 'TERMS_VERSION_SCHEDULE_CANCELLED');
+    arrive('n-3', 'CHALLENGE_PUBLISHED');
+
+    expect(service.termsNotices()).toBe(2);
+  });
+
   it('reads a snake_case stream event as camelCase', () => {
     service.connectStream();
     FakeEventSource.last?.emit(
@@ -394,7 +443,7 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
+    expect(toast.info).not.toHaveBeenCalled();
     expect(service.unreadCount()).toBe(1);
     expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
@@ -420,10 +469,78 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith(
-      'Ana Paz te envió un mensaje',
-      'Te escribieron en la sala',
-    );
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  describe('appeal verdicts', () => {
+    function receiveVerdict(extra: Partial<UserNotification>): void {
+      service.connectStream();
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurredAt: '2026-09-29T12:00:00.000Z',
+          unreadCount: 1,
+          notification: {
+            ...notification('verdict-1'),
+            title: 'chat:direct:reviewer-1',
+            body: 'Dejó el mensaje bloqueado.',
+            targetUrl: '/chat/channel-101',
+            notificationType: 'APPEAL_RESOLUTION',
+            ...extra,
+          },
+        }),
+      );
+    }
+
+    it('removes only the message the rejected appeal was about', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+      reviews.markPending('m-2');
+
+      receiveVerdict({ messageId: 'm-1', appealId: 'a-1', resolutionStatus: 'REJECTED' });
+
+      expect(reviews.isRemoved('m-1')).toBe(true);
+      expect(reviews.isRemoved('m-2')).toBe(false);
+      expect(reviews.isPending('m-2')).toBe(true);
+    });
+
+    it('does not remove the message when the teacher wrote "bloqueado" in an accepted verdict', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({
+        messageId: 'm-1',
+        resolutionStatus: 'ACCEPTED',
+        body: 'Dejó el mensaje en el chat. No debería haber sido bloqueado.',
+      });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+      expect(reviews.isPending('m-1')).toBe(false);
+    });
+
+    it('touches no message when the notice does not say which one it is about', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({ resolutionStatus: 'REJECTED' });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+      expect(reviews.isPending('m-1')).toBe(true);
+    });
+
+    it('ignores the verdict fields of a notice that is not an appeal resolution', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({
+        notificationType: 'CHAT_MESSAGE',
+        messageId: 'm-1',
+        resolutionStatus: 'REJECTED',
+      });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+    });
   });
 
   it('closes the stream', () => {
@@ -470,5 +587,185 @@ describe('NotificationsService', () => {
     } finally {
       remote.close();
     }
+  });
+  describe('filters and categories', () => {
+    function lastListParams(): Record<string, unknown> {
+      const call = [...http.calls].reverse().find(entry => entry.endpoint === '/api/notifications');
+      return (call?.options?.params ?? {}) as Record<string, unknown>;
+    }
+
+    it('sends only the filters in use, with categories as a repeated parameter', () => {
+      http.pages.set(0, page(0, [notification('a')], false));
+
+      service.setFilters(
+        {
+          ...EMPTY_NOTIFICATION_FILTERS,
+          categories: ['CHAT', 'MARKET'],
+          unreadOnly: true,
+          q: ' parcial ',
+        },
+        20,
+      );
+
+      expect(lastListParams()).toEqual({
+        page: 0,
+        size: 20,
+        categories: ['CHAT', 'MARKET'],
+        unreadOnly: true,
+        q: 'parcial',
+      });
+      expect(service.filters().categories).toEqual(['CHAT', 'MARKET']);
+    });
+
+    it('keeps the filters when loading the next page', () => {
+      http.pages.set(0, page(0, [notification('a')], true));
+      http.pages.set(1, page(1, [notification('b')], false));
+      service.setFilters(
+        { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: '2026-10-15' },
+        10,
+      );
+
+      service.fetchNotifications(1, 10);
+
+      expect(lastListParams()).toEqual({ page: 1, size: 10, from: '2026-10-01', to: '2026-10-15' });
+      expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    });
+
+    it('gives the history page its own filters, independent from the bell', () => {
+      http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+      service.fetchNotifications(0, 10);
+      const feed = service.createFeed();
+
+      feed.setFilters({ ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true }, 10);
+
+      expect(feed.filters().unreadOnly).toBe(true);
+      expect(service.filters().unreadOnly).toBe(false);
+      expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    });
+
+    it('applies a read to every live feed and stops after the feed is released', () => {
+      http.pages.set(0, page(0, [notification('a')], false));
+      service.fetchNotifications(0, 10);
+      const feed = service.createFeed();
+      feed.fetch(0, 10);
+
+      service.markAsRead('a');
+      expect(feed.items()[0]?.isRead).toBe(true);
+      expect(service.notifications()[0]?.isRead).toBe(true);
+
+      service.releaseFeed(feed);
+      feed.restore([notification('a')]);
+      service.markAllAsRead();
+      expect(feed.items()[0]?.isRead).toBe(false);
+    });
+
+    it('loads categories in filter order', () => {
+      http.categories = {
+        categories: [
+          { code: 'MARKET', defaultLabel: 'Mercado', sortOrder: 20, total: 3, unread: 1 },
+          { code: 'CHAT', defaultLabel: 'Chat', sortOrder: 10, total: 5, unread: 2 },
+        ],
+      };
+
+      service.fetchCategories();
+
+      expect(service.categories().map(category => category.code)).toEqual(['CHAT', 'MARKET']);
+      expect(service.categoriesLoaded()).toBe(true);
+    });
+
+    it('discounts a read from its category and zeroes every category on read-all', () => {
+      http.categories = {
+        categories: [
+          { code: 'CHAT', defaultLabel: 'Chat', sortOrder: 10, total: 5, unread: 2 },
+          { code: 'MARKET', defaultLabel: 'Mercado', sortOrder: 20, total: 3, unread: 1 },
+        ],
+      };
+      service.fetchCategories();
+      http.pages.set(0, page(0, [{ ...notification('a'), category: 'CHAT' }], false));
+      service.fetchNotifications(0, 10);
+
+      service.markAsRead('a');
+      expect(service.categories().find(category => category.code === 'CHAT')?.unread).toBe(1);
+
+      service.markAllAsRead();
+      expect(service.categories().every(category => category.unread === 0)).toBe(true);
+    });
+
+    it('adds a live arrival only to feeds whose filters accept it, and counts it once', () => {
+      http.categories = {
+        categories: [{ code: 'CHAT', defaultLabel: 'Chat', sortOrder: 10, total: 1, unread: 0 }],
+      };
+      service.fetchCategories();
+      const marketOnly = service.createFeed();
+      marketOnly.setFilters({ ...EMPTY_NOTIFICATION_FILTERS, categories: ['MARKET'] }, 10);
+      http.pages.set(0, page(0, [], false));
+      service.fetchNotifications(0, 10);
+      service.connectStream();
+
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-10-16T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id: 'live-chat',
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Nuevo mensaje',
+            is_read: false,
+            created_at: '2026-10-16T12:00:00.000Z',
+            target_url: '/courses',
+            category: 'CHAT',
+          },
+        }),
+      );
+
+      expect(service.notifications().map(item => item.id)).toEqual(['live-chat']);
+      expect(marketOnly.items()).toEqual([]);
+      const chat = service.categories()[0];
+      expect([chat?.code, chat?.total, chat?.unread]).toEqual(['CHAT', 2, 1]);
+    });
+
+    it('reloads the categories when a live arrival brings a category it does not know', () => {
+      service.fetchCategories();
+      service.connectStream();
+      const before = http.calls.filter(call => call.endpoint.endsWith('/categories')).length;
+
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-10-16T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id: 'live-new',
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Nuevo',
+            is_read: false,
+            created_at: '2026-10-16T12:00:00.000Z',
+            target_url: '/courses',
+            category: 'BRAND_NEW',
+          },
+        }),
+      );
+
+      expect(http.calls.filter(call => call.endpoint.endsWith('/categories')).length).toBe(
+        before + 1,
+      );
+    });
+  });
+
+  describe('executeAction', () => {
+    it('calls POST /api/notifications/{id}/execute-action', () => {
+      service.executeAction('notif-123').subscribe();
+
+      const call = http.calls.find(
+        c => c.endpoint === '/api/notifications/notif-123/execute-action',
+      );
+      expect(call).toBeDefined();
+      expect(call?.method).toBe('POST');
+    });
   });
 });

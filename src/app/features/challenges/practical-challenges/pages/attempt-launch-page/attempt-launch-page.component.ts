@@ -3,6 +3,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -10,9 +13,13 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
+  AppearanceService,
+  ThemeService,
+  PaletteService,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -20,7 +27,10 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { AccentService } from '../../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
   PairingFailureView,
@@ -31,11 +41,8 @@ import { AssessmentPairingService } from '../../data-access/assessment-pairing.s
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
-import {
-  Difficulty,
-  PROGRAMMING_LANGUAGE_LABELS,
-} from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   RunCommandResult,
   RunCommandShell,
@@ -43,25 +50,25 @@ import {
   buildRunCommand,
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
+import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
 import {
   AttemptLaunchBriefComponent,
   LaunchBriefChip,
+  challengeBriefChips,
 } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 
-/** How often the desktop session status is read while the page is open (SWF-005). */
+/**
+ * How often the desktop session status is read while the page is open (SWF-005). While the
+ * repository is still being created the page reads it faster (see `sessionPollIntervalMs`).
+ */
 export const SESSION_STATUS_POLL_MS = 10_000;
 
 /** Shells the page offers (Windows only for now). */
 export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
-
-const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
-  [Difficulty.Basic]: 'success',
-  [Difficulty.Medium]: 'gold',
-  [Difficulty.Advanced]: 'danger',
-};
 
 /**
  * Launch page of a practical attempt (G05-HU-57, SWF-003 to SWF-008). Coding is done in the
@@ -87,12 +94,12 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
     LaunchFlowComponent,
     LaunchHelpComponent,
     TPipe,
+    WorkspaceChipComponent,
   ],
   template: `
     <section class="launch">
-      <header class="launch__head">
-        <p class="launch__eyebrow">{{ 'attemptLaunch.eyebrow' | t }}</p>
-        <h1 class="launch__title">
+      <header class="launch-head">
+        <h1 class="launch-title">
           @if (titleLoading()) {
             <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
             <generic-skeleton variant="title" />
@@ -100,6 +107,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
             {{ title() }}
           }
         </h1>
+        <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
       </header>
 
       @if (roadmapLink) {
@@ -111,7 +119,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt()) {
-        <generic-callout tone="red" [title]="'attemptLaunch.notOpenTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
@@ -124,49 +132,92 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
           [chipsLoading]="chipsLoading()"
         />
 
-        <div class="launch__cols">
-          <div class="launch__flow">
+        @if (firstLanguageDownload()) {
+          <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
+        }
+        <div class="launch-cols">
+          <div class="launch-flow">
             @if (failure(); as fail) {
-              <generic-callout tone="red" [title]="'attemptLaunch.requestFailedTitle' | t">
+              <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
                 <p>{{ fail.message }}</p>
               </generic-callout>
             }
 
-            <app-launch-flow
-              [state]="launchState()"
-              [shell]="shell()"
-              [shells]="shells()"
-              [pullCommand]="pullCommand()"
-              [runCommand]="runCommand()"
-              [code]="visibleCode()"
-              [canRequest]="canRequest()"
-              (requestCode)="requestCode()"
-              (shellChange)="shell.set($event)"
-              (codeExpired)="timerExpired.set(true)"
-            />
+            @if (workspaceFailed()) {
+              <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
+                <p>{{ 'workspaceStatus.failedBody' | t }}</p>
+                <generic-button
+                  #startAgainButton
+                  action
+                  variant="primary"
+                  size="sm"
+                  (click)="startAgain()"
+                  data-testid="workspace-start-again"
+                >
+                  {{ 'workspaceStatus.failedAction' | t }}
+                </generic-button>
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="checkingWorkspace()"
+                  (click)="recheckWorkspace()"
+                  data-testid="workspace-recheck"
+                >
+                  {{
+                    (checkingWorkspace()
+                      ? 'workspaceStatus.failedChecking'
+                      : 'workspaceStatus.failedRecheck'
+                    ) | t
+                  }}
+                </generic-button>
+              </generic-callout>
+            }
+
+            <!--
+              A failed repository is final for this attempt (C3): there is nothing to launch, so
+              the flow gives way to the callout above instead of inviting a code that cannot work.
+            -->
+            @if (!workspaceFailed()) {
+              <app-launch-flow
+                [state]="launchState()"
+                [shell]="shell()"
+                [shells]="shells()"
+                [pullCommand]="pullCommand()"
+                [runCommand]="runCommand()"
+                [code]="visibleCode()"
+                [canRequest]="canRequest()"
+                (requestCode)="requestCode()"
+                (shellChange)="shell.set($event)"
+                (codeExpired)="timerExpired.set(true)"
+              />
+            }
 
             <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
           </div>
 
-          <aside class="launch__aside" aria-labelledby="launch-how-title">
+          <aside class="launch-aside" aria-labelledby="launch-how-title">
             <generic-card>
               <div class="how">
-                <h2 id="launch-how-title" class="how__title">{{ 'attemptLaunch.howTitle' | t }}</h2>
-                <p class="how__text">{{ 'attemptLaunch.howBody' | t }}</p>
+                <h2 id="launch-how-title" class="how-title">{{ 'attemptLaunch.howTitle' | t }}</h2>
+                <p class="how-text">{{ 'attemptLaunch.howBody' | t }}</p>
                 <!--
                   Only the status sentence goes in the live region: the last signal time and the
                   deadline change on their own and must never be announced.
                 -->
-                <div class="how__status">
-                  <p class="how__label">{{ 'attemptLaunch.statusTitle' | t }}</p>
+                <div class="how-status">
+                  <p class="how-label">{{ 'attemptLaunch.statusTitle' | t }}</p>
                   <div aria-live="polite">
                     <generic-badge [tone]="statusView().tone" data-testid="session-status">
                       {{ statusView().label }}
                     </generic-badge>
                   </div>
+                  @if (workspaceStatus(); as workspace) {
+                    <app-workspace-chip [status]="workspace" />
+                  }
                   <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
                   @if (lastSignalText(); as lastSignal) {
-                    <p class="how__signal" data-testid="last-signal">
+                    <p class="how-signal" data-testid="last-signal">
                       {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
                     </p>
                   }
@@ -178,132 +229,27 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .launch {
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
-        container-type: inline-size;
-        max-width: 70rem;
-        margin: 0 auto;
-        padding: 1.5rem 1rem;
-      }
-
-      .launch__head {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .launch__eyebrow {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
-      }
-
-      .launch__title {
-        margin: 0;
-        font-size: 1.625rem;
-        line-height: 1.2;
-        text-wrap: balance;
-      }
-
-      .launch__cols {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 1.25rem;
-        align-items: start;
-      }
-
-      .launch__flow {
-        display: flex;
-        flex-direction: column;
-        gap: 1.125rem;
-        min-width: 0;
-      }
-
-      .how {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-
-      .how__title {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-
-      .how__text {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .how__status {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.5rem;
-        padding-top: 0.875rem;
-        border-top: 1px solid var(--tpi-border);
-      }
-
-      .how__signal {
-        margin: 0;
-        font-size: 0.875rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
-      .how__label {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
-      }
-
-      @container (min-width: 56rem) {
-        .launch__cols {
-          grid-template-columns: minmax(0, 1fr) 21.25rem;
-        }
-
-        .launch__aside {
-          position: sticky;
-          top: 1rem;
-        }
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-    `,
-  ],
+  styleUrl: './attempt-launch-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptLaunchPageComponent {
+  private readonly theme = inject(ThemeService);
+  private readonly appearance = inject(AppearanceService);
+  private readonly palette = inject(PaletteService);
+  private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
+  private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly startAgainButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
+    'startAgainButton',
+    { read: ElementRef },
+  );
+  private workspaceWatched = false;
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -316,6 +262,24 @@ export class AttemptLaunchPageComponent {
     const courseId = this.route.snapshot.queryParamMap.get('courseId');
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /**
+   * A failed repository consumed nothing, so the way to retry is a new attempt opened from the
+   * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
+   */
+  startAgain(): void {
+    void this.router.navigate(this.roadmapLink ?? ['/courses']);
+  }
+
+  /**
+   * Reads the session status again by the student's request. The contract has no attempt-level
+   * retry for students (C3: retry is professor-only, at the challenge), so a failed repository is
+   * final: this only confirms what the backend says and lets the page catch a state change it no
+   * longer polls for. The way to really retry is `startAgain()`.
+   */
+  recheckWorkspace(): void {
+    this.statusResource.reload();
   }
 
   /** Returns to the unit (roadmap world) the challenge was opened from. */
@@ -442,35 +406,49 @@ export class AttemptLaunchPageComponent {
   readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
   readonly statement = computed(() => this.attemptDetail()?.statement ?? null);
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly firstLanguageDownload = computed(() => {
+    const language = this.challengeDetail()?.language;
+    return !!language && language !== 'JAVA';
+  });
   readonly chips = computed((): readonly LaunchBriefChip[] => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
-    if (!challenge) {
-      return [];
-    }
-    const chips: LaunchBriefChip[] = [
-      {
-        label: PROGRAMMING_LANGUAGE_LABELS[challenge.language] ?? challenge.language,
-        tone: 'neutral',
-      },
-    ];
-    if (challenge.difficulty) {
-      chips.push({
-        label: this.i18n.t('attemptLaunch.difficultyChip', {
-          level: this.labelOrKey(
-            `practicalLabels.difficulty.${challenge.difficulty}`,
-            challenge.difficulty,
-          ),
-        }),
-        tone: DIFFICULTY_TONES[challenge.difficulty] ?? 'neutral',
-      });
-    }
-    chips.push({
-      label: this.labelOrKey(`practicalLabels.modality.${challenge.type}`, challenge.type),
-      tone: 'neutral',
-    });
-    return chips;
+    return challenge
+      ? challengeBriefChips(
+          this.i18n,
+          challenge,
+          this.languageCatalog.definition(challenge.language).label,
+        )
+      : [];
   });
+
+  /** State of the repository when the backend reports one; null (no chip) otherwise. */
+  readonly workspaceStatus = computed(() => knownWorkspaceStatus(this.status()));
+  /**
+   * The repository failed for good: this attempt has no workspace, so the page offers no launch and
+   * stops reading the status on its own (the student can still re-read it by hand).
+   */
+  readonly workspaceFailed = computed(() => this.workspaceStatus() === 'FAILED');
+  /** True while the page is reading the status again because the student asked for it. */
+  readonly checkingWorkspace = computed(() => this.statusResource.isLoading());
+  /** Time between status reads: faster while the repository is being created. */
+  private readonly pollMs = computed(() =>
+    sessionPollIntervalMs(this.status(), SESSION_STATUS_POLL_MS),
+  );
+  /**
+   * Whether the page reads the session status again on its own (SWF-005). Both ends are final for
+   * this attempt: a closed session never reopens and a failed repository is never rebuilt, so the
+   * page stops asking instead of reading forever.
+   */
+  private readonly pollActive = computed(
+    () =>
+      this.validAttempt() &&
+      this.attemptId() !== undefined &&
+      this.isDesktop() &&
+      !this.statusView().closed &&
+      !this.workspaceFailed(),
+  );
 
   readonly statusView = computed(() => {
     this.i18n.lang();
@@ -508,8 +486,10 @@ export class AttemptLaunchPageComponent {
   });
   /** A code is on screen and still valid, so the clock must keep ticking. */
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
-  /** The current code, hidden once the attempt is closed: a closed attempt offers no launch. */
-  readonly visibleCode = computed(() => (this.statusView().closed ? null : this.code()));
+  /** The current code, hidden once the attempt is closed or its repository failed. */
+  readonly visibleCode = computed(() =>
+    this.statusView().closed || this.workspaceFailed() ? null : this.code(),
+  );
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() =>
     deriveLaunchState({
@@ -529,7 +509,11 @@ export class AttemptLaunchPageComponent {
       return null;
     }
     const command = buildRunCommand(
-      { imageRef: current.desktopImageRef, pairingCode: current.code },
+      {
+        imageRef: current.desktopImageRef,
+        pairingCode: current.code,
+        appearance: `${this.theme.theme()}:${this.appearance.appearance()}:${this.palette.palette()}:${this.accent.accent()?.slice(1) ?? 'default'}`,
+      },
       this.shell(),
     );
     return command.ok ? { ok: true, value: command.value.singleLine } : command;
@@ -542,6 +526,7 @@ export class AttemptLaunchPageComponent {
   readonly canRequest = computed(
     () =>
       !this.requesting() &&
+      !this.workspaceFailed() &&
       !this.statusView().closed &&
       this.failure()?.canRequestCode !== false &&
       Date.now() >= this.waitUntilMs(),
@@ -550,15 +535,16 @@ export class AttemptLaunchPageComponent {
   constructor() {
     // Reads the desktop session status again every few seconds while the page is open, so the
     // student sees the app connect without reloading (SWF-005). The resource reads it the first
-    // time, and each reload cancels a read still in flight.
+    // time, and each reload cancels a read still in flight. A closed attempt and a failed
+    // repository stop the clock: nothing the backend says afterwards can change the page.
     effect(onCleanup => {
-      if (!this.validAttempt() || this.attemptId() === undefined || !this.isDesktop()) {
+      if (!this.pollActive()) {
         return;
       }
       const timer = setInterval(() => {
         this.nowMs.set(Date.now());
         this.statusResource.reload();
-      }, SESSION_STATUS_POLL_MS);
+      }, this.pollMs());
       onCleanup(() => clearInterval(timer));
     });
     // A live code expires by the clock of the page, whatever the kit countdown does.
@@ -578,6 +564,48 @@ export class AttemptLaunchPageComponent {
     effect(onCleanup => {
       this.attemptId();
       onCleanup(() => this.clearWait());
+    });
+    // Coming from the preparing screen the student has already asked to start: the code is
+    // requested once, without another click. A reload or a direct visit never does it. A late
+    // attempt is armed only once the router confirms its navigation, which may happen after this
+    // page is created: watching the armed attempt keeps that lifecycle without spending a request
+    // for a navigation that is still pending or that ends up failing.
+    effect(() => {
+      const attemptId = this.attemptId();
+      const armedAttemptId = this.handoff.codeRequestAttemptId();
+      if (
+        !this.validAttempt() ||
+        attemptId === undefined ||
+        !this.isDesktop() ||
+        armedAttemptId !== attemptId
+      ) {
+        return;
+      }
+      untracked(() => {
+        if (this.handoff.consumeCodeRequest(attemptId)) {
+          this.requestCode();
+        }
+      });
+    });
+    // The failure replaces the launch flow under the student's hands. The callout announces it
+    // (it is a live region) and focus moves to its main action, but only on that transition: a
+    // page opened already failed, or a recovery to READY, never moves the focus.
+    effect(() => {
+      const status = this.workspaceStatus();
+      untracked(() => {
+        // Only a state the student was watching (preparing or ready) can turn into the failure.
+        const swapped = status === 'FAILED' && this.workspaceWatched;
+        this.workspaceWatched = status !== null && status !== 'FAILED';
+        if (swapped) {
+          afterNextRender(
+            () =>
+              this.startAgainButton()
+                ?.nativeElement.querySelector<HTMLButtonElement>('button')
+                ?.focus(),
+            { injector: this.injector },
+          );
+        }
+      });
     });
     // Once the old connection drops the confirmation may come back for the next one.
     effect(() => {
@@ -618,10 +646,6 @@ export class AttemptLaunchPageComponent {
         }
       },
     });
-  }
-
-  private labelOrKey(key: string, fallback: string): string {
-    return this.i18n.has(key) ? this.i18n.t(key) : fallback;
   }
 
   private waitFor(seconds: number): void {

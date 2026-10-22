@@ -3,16 +3,16 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 /**
- * Base of the golden set facade of the Backoffice (HU06): the institutional calibration
- * profile and the calibration runs hang from it. T07 owns what they answer.
+ * Base of the institutional calibration of llm-service (T07), through the Gateway: the
+ * calibration profile and the calibration runs hang from it (HU06).
  */
-export const GOLDEN_SET_API_BASE = '/backoffice/llm/golden-set';
+export const GOLDEN_SET_API_BASE = '/llm/admin/institutional-calibration';
 
-/** Status the Backoffice answers while the T07 client is off or T07 does not respond. */
-const STATUS_T07_UNAVAILABLE = 503;
+/** Status llm-service answers when the calibration cannot run now (budget or provider). */
+const STATUS_UNAVAILABLE = 503;
 
-/** Status the Backoffice answers when T07 refuses it or answers something it cannot read. */
-const STATUS_T07_REJECTED = 502;
+/** Status llm-service answers to the profile query while no profile is configured. */
+const STATUS_NO_PROFILE = 409;
 
 /** Status of a request that got no answer at all (no network, CORS, aborted). */
 const STATUS_NO_ANSWER = 0;
@@ -50,72 +50,89 @@ export function flattenFreeObject(value: unknown): FieldEntry[] {
   return isPlainObject(value) ? flatten(value, '') : [];
 }
 
+/** The part of the translation port the calibration texts need. */
+export interface CalibrationTranslator {
+  t(key: string, params?: Record<string, string | number>): string;
+}
+
+/**
+ * Whether the profile query failed only because there is no profile yet: llm-service
+ * answers 409 for it, and the page shows it as an empty state, not as a failure.
+ *
+ * @param error the error of the profile query.
+ * @returns true when it is the "no profile configured" answer.
+ */
+export function isMissingProfile(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === STATUS_NO_PROFILE;
+}
+
 /** What to tell the ADMIN when a call of the golden set facade fails. */
 export interface CalibrationNotice {
   /** Short text that says what happened. */
   message: string;
 
-  /** Text the Backoffice sent with the failure, when it adds something; null otherwise. */
+  /** Text llm-service sent with the failure, when it adds something; null otherwise. */
   detail: string | null;
 
   /**
-   * True when the failure is a state that is normal today (the T07 client is off, so the
-   * Backoffice answers 503): it is shown as a notice, not as a red failure.
+   * True when the failure is a state the ADMIN can expect (llm-service answers 503 while the
+   * evaluator budget policy is missing or the provider does not respond): it is shown as a
+   * notice, not as a red failure.
    */
   expected: boolean;
 }
 
 /**
- * Turns a failure of the golden set facade into the text the screens show, so the profile
- * and the runs say the same thing. The Backoffice answers 503 while the T07 client is off
- * (the state in every environment today) or T07 does not respond, and 502 when T07 refuses
- * the Backoffice, answers something unreadable or fails unexpectedly.
+ * Turns a failure of the calibration calls into the text the screens show, so the profile
+ * and the runs say the same thing. llm-service answers RFC 7807 problems: their `detail`
+ * is shown when it adds something.
  *
  * @param error the thrown value of the request.
+ * @param i18n translation port.
  * @returns the text to show.
  */
-export function describeCalibrationError(error: unknown): CalibrationNotice {
+export function describeCalibrationError(
+  error: unknown,
+  i18n: CalibrationTranslator,
+): CalibrationNotice {
   if (error instanceof HttpErrorResponse) {
-    return describeHttpError(error);
+    return describeHttpError(error, i18n);
   }
   if (error instanceof Error) {
     return { message: error.message, detail: null, expected: false };
   }
-  return { message: 'La solicitud falló.', detail: null, expected: false };
+  return { message: i18n.t('admin.calibration.errors.generic'), detail: null, expected: false };
 }
 
 /**
  * Describes a failure that came with an HTTP status.
  *
  * @param error the failed response.
+ * @param i18n translation port.
  * @returns the text to show.
  */
-function describeHttpError(error: HttpErrorResponse): CalibrationNotice {
+function describeHttpError(
+  error: HttpErrorResponse,
+  i18n: CalibrationTranslator,
+): CalibrationNotice {
   const body = isPlainObject(error.error) ? error.error : {};
-  const sent = textOf(body['message']);
-  if (error.status === STATUS_T07_UNAVAILABLE) {
+  const sent = textOf(body['detail']) ?? textOf(body['message']);
+  if (error.status === STATUS_UNAVAILABLE) {
     return {
-      message: 'La integración con T07 no está activa o T07 no responde.',
+      message: i18n.t('admin.calibration.errors.unavailable'),
       detail: sent,
       expected: true,
     };
   }
-  if (error.status === STATUS_T07_REJECTED) {
-    return {
-      message: 'T07 rechazó al Backoffice o respondió algo inesperado.',
-      detail: sent,
-      expected: false,
-    };
-  }
   if (error.status === STATUS_NO_ANSWER) {
     return {
-      message: 'No hay conexión con el Backoffice. Revisá tu red e intentá de nuevo.',
+      message: i18n.t('admin.calibration.errors.noConnection'),
       detail: null,
       expected: false,
     };
   }
   return {
-    message: textOf(body['detail']) ?? sent ?? `La solicitud falló (${error.status}).`,
+    message: sent ?? i18n.t('admin.calibration.errors.failed', { status: error.status }),
     detail: null,
     expected: false,
   };
@@ -165,7 +182,7 @@ function renderList(list: unknown[]): string {
 }
 
 /**
- * Reads a text the Backoffice sent, ignoring a blank one.
+ * Reads a text llm-service sent, ignoring a blank one.
  *
  * @param value the value of the body.
  * @returns the trimmed text, or null when it is not a text or is blank.

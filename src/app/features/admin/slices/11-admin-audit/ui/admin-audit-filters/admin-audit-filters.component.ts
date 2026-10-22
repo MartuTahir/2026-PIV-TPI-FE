@@ -31,6 +31,21 @@ export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
 /** i18n key shown when a custom range date is in the future: the history has nothing there yet. */
 export const FUTURE_DATE_KEY = `${FILTER_KEYS}.futureDate`;
 
+/** Interface for entity / theme options in the filter bar. */
+export interface EntityOption {
+  value: string;
+  labelKey: string;
+}
+
+/** Entity / Theme options of the filter, derived from GROUPED_EVENT_CATEGORIES with an 'all' option. */
+export const ENTITY_OPTIONS: readonly EntityOption[] = [
+  { value: 'all', labelKey: `${FILTER_KEYS}.allEntities` },
+  ...GROUPED_EVENT_CATEGORIES.map(category => ({
+    value: category.groupKey,
+    labelKey: category.nameKey,
+  })),
+] as const;
+
 /** Periods of the date filter, by value and the i18n key of their name. */
 export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
   { value: '7d', labelKey: `${FILTER_KEYS}.periods.last7Days` },
@@ -62,6 +77,13 @@ export class AdminAuditFiltersComponent {
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
+  readonly entity = signal('all');
+
+  readonly entityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ENTITY_OPTIONS.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+  });
+
   readonly periodOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return PERIOD_OPTIONS.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
@@ -79,6 +101,14 @@ export class AdminAuditFiltersComponent {
 
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
+  readonly visibleCategories = computed(() => {
+    const selected = this.entity();
+    if (!selected || selected === 'all') {
+      return this.groupedCategories;
+    }
+    return this.groupedCategories.filter(category => category.groupKey === selected);
+  });
+
   readonly eventTriggerLabel = computed(() => {
     this.i18n.lang();
     const count = this.selectedEvents().length;
@@ -91,7 +121,7 @@ export class AdminAuditFiltersComponent {
   });
 
   readonly isAllEventsSelected = computed(() => {
-    const all = this.groupedCategories.flatMap(g => g.events.map(e => e.value));
+    const all = this.visibleCategories().flatMap(g => g.events.map(e => e.value));
     return all.length > 0 && all.every(v => this.selectedEvents().includes(v));
   });
 
@@ -118,10 +148,11 @@ export class AdminAuditFiltersComponent {
 
   readonly hasFilters = computed(() => {
     const hasSearch = this.search().trim() !== '';
+    const hasEntity = this.entity() !== 'all' && this.entity() !== '';
     const hasEvents = this.selectedEvents().length > 0;
     const hasNonDefaultPeriod = this.period() !== '7d' && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
-    return hasSearch || hasEvents || hasNonDefaultPeriod || hasCustomDates;
+    return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
   });
 
   @HostListener('document:click', ['$event'])
@@ -142,6 +173,19 @@ export class AdminAuditFiltersComponent {
     this.isEventMenuOpen.update(open => !open);
   }
 
+  setEntity(value: string): void {
+    const isAllowed = ENTITY_OPTIONS.some(option => option.value === value);
+    if (!isAllowed) {
+      return;
+    }
+    this.entity.set(value);
+    if (value !== 'all' && value !== '') {
+      const category = this.groupedCategories.find(g => g.groupKey === value);
+      const allowed = category ? category.events.map(e => e.value) : [];
+      this.selectedEvents.update(prev => prev.filter(t => allowed.includes(t)));
+    }
+  }
+
   toggleEvent(value: string): void {
     this.selectedEvents.update(prev =>
       prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value],
@@ -149,11 +193,11 @@ export class AdminAuditFiltersComponent {
   }
 
   toggleAllEvents(): void {
+    const visible = this.visibleCategories().flatMap(g => g.events.map(e => e.value));
     if (this.isAllEventsSelected()) {
-      this.selectedEvents.set([]);
+      this.selectedEvents.update(prev => prev.filter(v => !visible.includes(v)));
     } else {
-      const all = this.groupedCategories.flatMap(g => g.events.map(e => e.value));
-      this.selectedEvents.set(all);
+      this.selectedEvents.update(prev => Array.from(new Set([...prev, ...visible])));
     }
   }
 
@@ -178,10 +222,20 @@ export class AdminAuditFiltersComponent {
     const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
 
+    const entityVal = this.entity() === 'all' ? '' : this.entity();
+    let eventsVal = this.selectedEvents().join(',');
+    if (!eventsVal && entityVal) {
+      const group = this.groupedCategories.find(g => g.groupKey === entityVal);
+      if (group) {
+        eventsVal = group.events.map(e => e.value).join(',');
+      }
+    }
+
     this.filtersApplied.emit({
       resource: isActor ? '' : rawSearch,
       actorId: isActor ? rawSearch : '',
-      eventType: this.selectedEvents().join(','),
+      eventType: eventsVal,
+      entity: entityVal,
       from,
       to,
     });
@@ -189,6 +243,7 @@ export class AdminAuditFiltersComponent {
 
   clear(): void {
     this.search.set('');
+    this.entity.set('all');
     this.selectedEvents.set([]);
     this.period.set('');
     this.customFrom.set('');

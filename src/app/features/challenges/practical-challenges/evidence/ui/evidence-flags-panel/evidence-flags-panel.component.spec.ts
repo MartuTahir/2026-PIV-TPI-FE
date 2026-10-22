@@ -6,8 +6,7 @@ import { EvidenceFlagsPanelComponent } from './evidence-flags-panel.component';
 
 /**
  * The flags panel of DSH-005: it states once that flags prompt review and are
- * never findings, and an unknown code (CON-501) renders verbatim instead of
- * being dropped.
+ * never findings, and an unknown code receives a human fallback.
  */
 describe('EvidenceFlagsPanelComponent', () => {
   let fixture: ComponentFixture<EvidenceFlagsPanelComponent>;
@@ -44,21 +43,22 @@ describe('EvidenceFlagsPanelComponent', () => {
     ] satisfies EvidenceFlag[]);
     fixture.detectChanges();
 
-    expect(text()).toContain('CHAIN_BREAK');
+    expect(text()).not.toContain('CHAIN_BREAK');
     expect(text()).toContain('La cadena de eventos no cierra');
   });
 
-  it('renders an unknown flag code verbatim (CON-501)', () => {
+  it('renders an unknown flag using the safe translated fallback', () => {
     fixture.componentRef.setInput('flags', [
       { code: 'SOME_FUTURE_FLAG', severity: 'REVIEW', evidenceEventIds: [], detail: null },
     ] satisfies EvidenceFlag[]);
     fixture.detectChanges();
 
-    expect(text()).toContain('SOME_FUTURE_FLAG');
+    expect(text()).not.toContain('SOME_FUTURE_FLAG');
+    expect(text()).toContain('Información no clasificada');
   });
 
-  it('falls back to the code itself for an unknown flag', () => {
-    expect(component.label('SOME_FUTURE_FLAG')).toBe('SOME_FUTURE_FLAG');
+  it('never exposes an unknown flag code as a label', () => {
+    expect(component.label('SOME_FUTURE_FLAG')).toBe('Información no clasificada');
   });
 
   it('emits the clicked flag', () => {

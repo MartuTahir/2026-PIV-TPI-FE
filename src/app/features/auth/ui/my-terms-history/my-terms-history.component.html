@@ -1,0 +1,65 @@
+<div class="with-hint">
+  <generic-disclosure [title]="'myTermsHistory.title' | t">
+    @if (historyResource.isLoading()) {
+      <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
+    } @else if (historyResource.error()) {
+      <generic-callout tone="danger">{{ 'myTermsHistory.loadError' | t }}</generic-callout>
+    } @else if (historyResource.value(); as historyPage) {
+      @if (historyPage.content.length === 0) {
+        <generic-empty-state [description]="'myTermsHistory.empty' | t" />
+      } @else {
+        <ul class="events">
+          @for (event of historyPage.content; track event.versionCode + event.occurredAt) {
+            <li class="event">
+              <generic-badge class="kind" [tone]="tone(event.eventType)" size="sm">
+                {{ 'myTermsHistory.events.' + event.eventType | t }}
+              </generic-badge>
+              <span class="version">
+                {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
+              </span>
+              <time class="when" [attr.datetime]="event.occurredAt">
+                {{ event.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+              </time>
+            </li>
+          }
+        </ul>
+        <!-- The pager only shows once there is more than a page: until then, just the count. -->
+        @if (historyPage.totalElements > pageSize) {
+          <generic-pagination
+            appAnnouncePagination
+            [page]="page()"
+            (pageChange)="page.set($event)"
+            [total]="historyPage.totalElements"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [noun]="'myTermsHistory.noun' | t"
+            [summaryText]="
+              'myTermsHistory.showingRange'
+                | t
+                  : {
+                      from: rangeFrom(),
+                      to: rangeTo(historyPage.totalElements),
+                      total: historyPage.totalElements,
+                    }
+            "
+          />
+        } @else {
+          <p class="count">
+            {{
+              (historyPage.totalElements === 1
+                ? 'myTermsHistory.showingOne'
+                : 'myTermsHistory.showingAll'
+              ) | t: { count: historyPage.totalElements }
+            }}
+          </p>
+        }
+      }
+    }
+  </generic-disclosure>
+  <app-help-hint
+    class="hint"
+    appHelpHintBesideTitle
+    [title]="'myTermsHistory.help.title' | t"
+    [steps]="['myTermsHistory.help.step1' | t]"
+  />
+</div>

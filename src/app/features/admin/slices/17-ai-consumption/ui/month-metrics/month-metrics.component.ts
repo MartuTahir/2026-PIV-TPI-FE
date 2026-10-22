@@ -3,10 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericStat, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { MonthConsumption } from '../../data-access/ai-consumption.models';
 import { DecimalUsd, formatUsd } from '../../data-access/decimal-usd';
 import { formatMonth } from '../../data-access/summary-month';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 const MONTH = 'admin.aiConsumption.summary.month';
 
@@ -18,35 +20,38 @@ const MONTH = 'admin.aiConsumption.summary.month';
 @Component({
   selector: 'app-month-metrics',
   standalone: true,
-  imports: [GenericBadge, GenericStat, GenericTitle, TPipe],
+  imports: [GenericBadge, GenericStat, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="metrics" aria-labelledby="month-metrics-title">
       <header>
-        <generic-title id="month-metrics-title" [level]="2">
-          {{ monthKeys + '.measured' | t: { month: monthLabel() } }}
-        </generic-title>
+        <div class="title-row">
+          <generic-title id="month-metrics-title" [level]="2">
+            {{ monthKeys + '.measured' | t: { month: monthLabel() } }}
+          </generic-title>
+          <app-help-hint [topic]="help.monthMetrics" />
+        </div>
         <generic-badge [tone]="month().isPartial ? 'gold' : 'neutral'">
           {{ (month().isPartial ? monthKeys + '.partial' : monthKeys + '.closed') | t }}
         </generic-badge>
       </header>
-      <ul class="stats" role="list">
-        <li>
+      <ul class="stats" role="list" [class.closed]="!month().isPartial">
+        <li class="item">
           <generic-stat [label]="monthKeys + '.cost' | t" [value]="usd(month().costUsd)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.calls' | t" [value]="count(month().calls)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.tokensIn' | t" [value]="count(month().tokensIn)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.tokensOut' | t" [value]="count(month().tokensOut)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.ceiling' | t" [value]="usd(month().ceilingUsd)" />
         </li>
         @if (month().isPartial) {
-          <li>
+          <li class="item">
             <generic-stat
               [label]="monthKeys + '.projected' | t"
               [value]="usd(month().projectedCloseUsd)"
@@ -57,30 +62,7 @@ const MONTH = 'admin.aiConsumption.summary.month';
       </ul>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .metrics {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-  `,
+  styleUrl: './month-metrics.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonthMetricsComponent {
@@ -90,6 +72,7 @@ export class MonthMetricsComponent {
   readonly month = input.required<MonthConsumption>();
 
   protected readonly monthKeys = MONTH;
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   protected readonly monthLabel = computed(() =>
     formatMonth(this.month().month, this.i18n.locale()),

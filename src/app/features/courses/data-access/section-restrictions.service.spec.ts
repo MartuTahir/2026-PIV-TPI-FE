@@ -56,6 +56,25 @@ describe('SectionRestrictionsService', () => {
     expect(http.get).toHaveBeenCalledWith('/course/course-sections/section-1/restrictions');
   });
 
+  it('unwraps the standard API response envelope when reading restrictions', () => {
+    http.get.mockReturnValue(
+      of({
+        success: true,
+        timestamp: '2026-10-14T00:00:00Z',
+        data: {
+          operator: 'ALL',
+          onUnmet: 'LOCKED',
+          conditions: [{ type: 'SECTION_COMPLETED', requiredSectionId: 'section-1' }],
+        },
+      }),
+    );
+
+    let result: SectionRestrictionConfiguration | undefined;
+    service.getRestrictions('section-1').subscribe(configuration => (result = configuration));
+
+    expect(result?.conditions[0]?.requiredSectionId).toBe('section-1');
+  });
+
   it('sends the restriction configuration as an object for the interceptor to convert', () => {
     const configuration: SectionRestrictionConfiguration = {
       operator: 'ANY',

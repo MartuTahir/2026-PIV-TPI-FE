@@ -18,14 +18,6 @@ export interface ParameterToEdit {
 export interface UpdateParameterPayload {
   /** New value. Free JSON; it cannot be null. */
   value: unknown;
-  /** Reason for the change. Mandatory, at least REASON_MIN_LENGTH characters. */
+  /** Reason for the change. Optional; empty string if omitted. */
   reason: string;
 }
-
-/**
- * Minimum length of the change reason.
- * Mirrors `UpdateParameterRequestDto.REASON_MIN_LENGTH` in the backend
- * (feature/us-01-parametros). Still marked provisional there — confirm
- * with Damian (US-01 T1/T2 owner) before relying on this value long term.
- */
-export const REASON_MIN_LENGTH = 10;

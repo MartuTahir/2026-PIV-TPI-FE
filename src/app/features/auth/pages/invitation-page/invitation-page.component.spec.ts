@@ -293,6 +293,13 @@ describe('InvitationPageComponent', () => {
 
     buttonByText(host, 'Cerrar sesión y continuar')?.click();
     fixture.detectChanges();
+    expect(auth.logoutCalls).toBe(0);
+
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]');
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Cerrar sesión y continuar')
+      ?.click();
+    fixture.detectChanges();
 
     expect(auth.logoutCalls).toBe(1);
     expect(host.textContent).not.toContain('Estás logueado como');

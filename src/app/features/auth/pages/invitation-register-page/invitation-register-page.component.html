@@ -1,4 +1,4 @@
-<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()" [maxWidth]="560">
+<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()">
   <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
     <div class="field">
       <generic-input
@@ -61,7 +61,10 @@
             : ''
         "
       />
-      <app-password-strength [password]="form.controls.password.value" />
+      <app-password-strength
+        [password]="form.controls.password.value"
+        [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
+      />
       <p class="hint">{{ 'invitation.register.passwordHint' | t }}</p>
     </div>
 
@@ -86,31 +89,22 @@
           [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
           [src]="photoPreview() ?? undefined"
           size="lg"
-          ring="cyan"
+          ring="primary"
         />
         <div class="photo-actions">
-          <input
-            #photoInput
-            class="photo-input"
-            type="file"
+          <generic-import-button
             accept="image/jpeg,image/png,image/webp"
-            [attr.aria-label]="'invitation.register.choosePhoto' | t"
-            (change)="onPhotoSelected($event)"
-          />
-          <generic-button
-            type="button"
             variant="ghost"
             size="sm"
             [disabled]="uploadingPhoto()"
-            (click)="photoInput.click()"
-          >
-            {{
+            [label]="
               (uploadingPhoto()
                 ? 'invitation.register.uploadingPhoto'
                 : 'invitation.register.choosePhoto'
               ) | t
-            }}
-          </generic-button>
+            "
+            (filesSelected)="onPhotoSelected($event)"
+          />
           @if (avatarKey()) {
             <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
               {{ 'invitation.register.removePhoto' | t }}
@@ -124,32 +118,18 @@
       }
     </fieldset>
 
-    <generic-checkbox
-      [label]="'invitation.register.acceptTerms' | t"
+    <app-terms-acceptance
+      role="STUDENT"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
-      (focusout)="form.controls.acceptTerms.markAsTouched()"
+      (checkboxBlur)="form.controls.acceptTerms.markAsTouched()"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched
           ? ('invitation.register.termsRequired' | t)
           : ''
       "
     />
-    <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
-      {{ 'invitation.register.viewTerms' | t }}
-      @if (terms(); as currentTerms) {
-        {{ 'invitation.register.termsVersion' | t: { version: currentTerms.version } }}
-      }
-    </button>
-    @if (showTerms()) {
-      <div class="terms-box">
-        @if (terms(); as currentTerms) {
-          <p class="terms-text">{{ currentTerms.texto }}</p>
-        } @else {
-          {{ 'invitation.register.termsLoadFailed' | t }}
-        }
-      </div>
-    }
 
     @if (errorMessage()) {
       <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
@@ -162,11 +142,10 @@
       class="submit"
       [disabled]="loading() || uploadingPhoto()"
     >
-      @if (loading()) {
-        <generic-spinner size="sm" [label]="'invitation.register.creatingAccount' | t" />
-      } @else {
-        {{ 'invitation.register.createAccount' | t }}
-      }
+      {{
+        (loading() ? 'invitation.register.creatingAccount' : 'invitation.register.createAccount')
+          | t
+      }}
     </generic-button>
   </form>
 </app-auth-shell>

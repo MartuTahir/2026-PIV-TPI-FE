@@ -1,54 +1,14 @@
 // Business rules of the ranking (02-modelo-de-datos.md §7 "Reglas del ranking").
-// Pure functions, without Angular or rxjs: tested directly with Vitest. Consumed by the
-// `InMemoryRankingAdapter` today and reused by the `HttpRankingAdapter` / backend in Phase 3.
+// Pure functions, without Angular or rxjs: tested directly with Vitest. The backend sorts the
+// cohort and assigns positions and zones; the page only reads them with these rules.
 
-import { RankingRow, Zone } from '../data-access/ranking.models';
-
-/** Help text for the percentile (P / Pctl) wherever the ranking shows it. */
-export const PERCENTILE_HELP =
-  'Percentil: P92 significa que tenés un XP igual o mayor que el 92% de la cohorte, contándote a vos. Con 10 o más inscriptos se activan las zonas: P90 o más es candidato a promoción (además requiere 0 vidas perdidas y 100% de lo obligatorio) y P10 o menos es riesgo (si tenés obligatorios pendientes).';
+import { RankingOrder, RankingRow } from '../data-access/ranking.models';
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
 
 export function activeCutoffs(totalEnrolled: number): boolean {
   return totalEnrolled >= MIN_ENROLLED_PERCENTILES;
-}
-
-/**
- * Sorts the cohort and reassigns `position` (1..n).
- * Order: total XP desc and, on a tie, the RF-RNK-11 tiebreak cascade:
- *   1° more badges · 2° fewer historical lost lives · 3° more completed exercises.
- * Returns a new array; does not mutate the input.
- */
-export function sortCohort<T extends RankingRow>(rows: readonly T[]): T[] {
-  return [...rows]
-    .sort(
-      (a, b) =>
-        b.xpTotal - a.xpTotal ||
-        b.badges - a.badges ||
-        (a.lostLives ?? 0) - (b.lostLives ?? 0) ||
-        b.completedExercises - a.completedExercises,
-    )
-    .map((row, i) => ({ ...row, position: i + 1 }));
-}
-
-/** Real percentile of a position (P100 = 1st, decreasing towards the last). */
-export function percentileOf(position: number, totalEnrolled: number): number {
-  if (totalEnrolled <= 0) return 0;
-  return Math.round(((totalEnrolled - position + 1) / totalEnrolled) * 100);
-}
-
-/**
- * Zone of a position: P90 = top decile, P10 = bottom decile.
- * `none` whenever the cohort does not reach the minimum number of enrolled (RF-RNK-09).
- */
-export function zoneOf(position: number, totalEnrolled: number): Zone {
-  if (!activeCutoffs(totalEnrolled)) return 'none';
-  const decile = Math.max(1, Math.floor(totalEnrolled * 0.1));
-  if (position <= decile) return 'p90';
-  if (position > totalEnrolled - decile) return 'p10';
-  return 'none';
 }
 
 // Both rules are also evaluated over the student's ANONYMOUS rows (`RankingAnonRow`),
@@ -72,4 +32,72 @@ export function isCandidatePromotion(row: PromotionData): boolean {
  */
 export function inRiskRegularity(row: RiskData): boolean {
   return row.zone === 'p10' && row.mandatoryPassedPct < 100;
+}
+
+/** XP or Score between a row and the position right above it (the next one to reach). */
+export type PositionGap =
+  | { kind: 'top' }
+  | { kind: 'tied'; position: number }
+  | { kind: 'behind'; position: number; xp?: number; score?: number };
+
+/**
+ * How far a row is from the position above it, read from the same list the ranking shows.
+ * `top` for the first place; `tied` when the row above has the same primary metric (the tiebreak decides).
+ * Null when the row above is not in the list (it cannot happen with a full cohort).
+ */
+export function positionGap(
+  row: Pick<RankingRow, 'position' | 'xpTotal'> & Partial<Pick<RankingRow, 'avgScore'>>,
+  rows: readonly (Pick<RankingRow, 'position' | 'xpTotal'> &
+    Partial<Pick<RankingRow, 'avgScore'>>)[],
+  order: RankingOrder = 'XP',
+): PositionGap | null {
+  if (row.position <= 1) return { kind: 'top' };
+  const above = rows.find(r => r.position === row.position - 1);
+  if (!above) return null;
+
+  if (order === 'SCORE') {
+    if (above.avgScore == null && row.avgScore == null) {
+      return { kind: 'tied', position: above.position };
+    }
+    if (above.avgScore != null && row.avgScore != null) {
+      const diff = Math.round((above.avgScore - row.avgScore) * 10) / 10;
+      if (diff <= 0) {
+        return { kind: 'tied', position: above.position };
+      }
+      return { kind: 'behind', position: above.position, score: diff };
+    }
+    if (above.avgScore != null && row.avgScore == null) {
+      return { kind: 'behind', position: above.position, score: above.avgScore };
+    }
+    return { kind: 'tied', position: above.position };
+  }
+
+  const xp = above.xpTotal - row.xpTotal;
+  return xp <= 0
+    ? { kind: 'tied', position: above.position }
+    : { kind: 'behind', position: above.position, xp };
+}
+
+/** One condition of the promotion (RF-RNK-05): met, not met, or unknown (no data). */
+export type CheckState = 'ok' | 'pending' | 'unknown';
+
+export interface PromotionChecklist {
+  /** In the P90 zone; `unknown` while the zones are off (fewer than 10 enrolled, RF-RNK-09). */
+  zone: CheckState;
+  /** Never lost a life; `unknown` when the source did not bring lost lives. */
+  lostLives: CheckState;
+  /** 100 % of the mandatory items passed. */
+  mandatory: CheckState;
+}
+
+/**
+ * The three conditions of {@link isCandidatePromotion}, one by one, so the student sees which
+ * ones they already meet and which are missing instead of a bare percentile.
+ */
+export function promotionChecklist(row: PromotionData, totalEnrolled: number): PromotionChecklist {
+  return {
+    zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
+    lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'pending',
+    mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
+  };
 }

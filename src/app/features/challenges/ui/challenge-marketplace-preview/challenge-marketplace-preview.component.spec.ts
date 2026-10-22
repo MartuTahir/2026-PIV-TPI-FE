@@ -57,17 +57,41 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     fixture.componentRef.setInput('preview', preview);
     fixture.componentRef.setInput('difficultyLabel', 'Medio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
+    fixture.componentRef.setInput('authorName', 'Ana Paz');
     fixture.detectChanges();
     root = fixture.nativeElement as HTMLElement;
   });
 
   it('shows publication data, settings and student-visible question content', () => {
-    expect(root.textContent).toContain('teacher-1');
+    expect(root.textContent).toContain('Ana Paz');
     expect(root.textContent).toContain('Corrección inmediata');
     expect(root.textContent).toContain('Opción múltiple');
     expect(root.textContent).toContain('¿Qué es la recursión?');
     expect(root.textContent).toContain('Una función que se llama a sí misma');
     expect(root.textContent).toContain('10 puntos');
+  });
+
+  it('shows the author name in the publication data instead of the raw id', () => {
+    const author = root.querySelector('.publication-meta dd.author')!;
+    expect(author.previousElementSibling?.textContent?.trim()).toBe('Autor');
+    expect(author.textContent?.trim()).toBe('Ana Paz');
+    expect(root.textContent).not.toContain('teacher-1');
+  });
+
+  it('shows the unidentified text the page resolved for an unknown author', () => {
+    fixture.componentRef.setInput('authorName', 'Profesor no identificado');
+    fixture.detectChanges();
+
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Profesor no identificado');
+  });
+
+  it('places the contextual help button beside the questions title and never inside the heading', () => {
+    const trigger = root.querySelector<HTMLButtonElement>(
+      '.questions .title-row app-help-hint button',
+    );
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Preguntas');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
   });
 
   it('warns when the current descriptor revision differs from the publication', () => {

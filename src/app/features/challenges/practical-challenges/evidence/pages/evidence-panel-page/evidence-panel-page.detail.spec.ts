@@ -12,9 +12,14 @@ import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
+import { EvidencePanelService } from '../../evidence-panel.service';
+import { TimelinePage } from '../../evidence-panel.models';
+import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
+import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
+import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 
 /**
  * The detail opening of the panel (#6437): the container resolves the detail
@@ -73,6 +78,7 @@ describe('EvidencePanelPageComponent detail wiring', () => {
   const payloadError = signal<unknown>(undefined);
   const auditValue = signal<unknown>(undefined);
   const auditError = signal<unknown>(undefined);
+  let snapshot: EvidenceTimelineSnapshotStub;
 
   const serviceStub = {
     get summaryValue(): unknown {
@@ -92,6 +98,7 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     },
     set timelinePageValue(value: unknown) {
       timelinePageValue.set(value);
+      if (value) snapshot.append(value as TimelinePage);
     },
     get timelinePageError(): unknown {
       return timelinePageError();
@@ -155,9 +162,22 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     payloadError.set(undefined);
     auditValue.set(undefined);
     auditError.set(undefined);
+    snapshot = new EvidenceTimelineSnapshotStub();
+    TestBed.overrideComponent(EvidencePanelPageComponent, {
+      set: {
+        providers: [
+          { provide: EvidenceTimelineSnapshot, useValue: snapshot },
+          EvidenceAttemptInfoService,
+        ],
+      },
+    });
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
-      providers: [{ provide: EvidencePanelService, useValue: serviceStub }, provideSpanishI18n()],
+      providers: [
+        { provide: EvidencePanelService, useValue: serviceStub },
+        provideSpanishI18n(),
+        { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
+      ],
     });
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     component = fixture.componentInstance;
@@ -175,7 +195,7 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     expect(serviceStub.selectDetailEvent).toHaveBeenCalledTimes(1);
     expect(serviceStub.selectDetailEvent).toHaveBeenCalledWith('intento-1', 'evt-1');
     // The detail opens beside the list, naming the fact by its type.
-    expect(nativeText()).toContain('FILE_CHANGED');
+    expect(nativeText()).toContain('Cambio de archivo capturado');
 
     // The payload arrives: the drawer switches to the structured view.
     payloadValue.set({ path: 'src/Main.java', op: 'MODIFY' });
@@ -279,14 +299,7 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     fixture.detectChanges();
 
     expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
-    expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(2);
-    const lastQuery = serviceStub.setTimelineQuery.mock.calls.at(-1);
-    expect(lastQuery?.[0]).toEqual({
-      cursor: 'c1',
-      limit: EVIDENCE_DEFAULT_LIMIT,
-      type: null,
-      confidence: null,
-    });
+    expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
   });
 });
 
@@ -342,33 +355,33 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
   const payloadRequest = (): TestRequest =>
     http.expectOne(req => req.url.endsWith('/evidence/events/evt-1/payload'));
 
-  /** Requests and flushes the second timeline page through the real service. */
-  const loadNextPageThroughService = async (): Promise<void> => {
-    component.loadNextPage();
-    fixture.detectChanges();
-    TestBed.tick();
+  /** Flushes one authorized metadata page from the route-scoped snapshot. */
+  const flushMetadataPage = async (
+    items: readonly Record<string, unknown>[],
+    nextCursor: string | null,
+  ): Promise<void> => {
     http
       .expectOne(req => req.url.endsWith('/evidence/timeline'))
-      .flush({ items: [timelineItem('evt-2')], next_cursor: null });
+      .flush({ items, next_cursor: nextCursor });
     await settle();
     fixture.detectChanges();
     TestBed.tick();
   };
 
-  /** Loads the panel through the real service: summary and first timeline page. */
-  const openPanel = async (): Promise<void> => {
+  /** Loads authorized metadata; hydration continues independently of rendering. */
+  const openPanel = async (secondPage = true): Promise<void> => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summaryBody);
     await settle();
     fixture.detectChanges();
     TestBed.tick();
-    http
-      .expectOne(req => req.url.endsWith('/evidence/timeline'))
-      .flush({ items: [timelineItem('evt-1')], next_cursor: 'c1' });
-    await settle();
-    fixture.detectChanges();
-    TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/review-marks')).flush([]);
+    http.expectNone('/api/practical-challenge/attempts/intento-1');
+    http.expectNone('/api/practical-challenge/attempts/intento-1/correction');
+    http.expectNone('/api/practical-challenge/attempts/intento-1/submission');
+    await flushMetadataPage([timelineItem('evt-1')], secondPage ? 'c1' : null);
+    if (secondPage) await flushMetadataPage([timelineItem('evt-2')], null);
   };
 
   const requestDetail = (): void => {
@@ -381,6 +394,7 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
       providers: [
+        { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -393,17 +407,15 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
   });
 
   afterEach(() => {
-    http.verify();
-    TestBed.resetTestingModule();
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   it('issues no payload read on page load or while paging (#6438, #6440)', async () => {
     await openPanel();
-
-    expect(component.items().length).toBe(1);
-    http.expectNone(req => req.url.includes('/payload'));
-
-    await loadNextPageThroughService();
 
     expect(component.items().length).toBe(2);
     http.expectNone(req => req.url.includes('/payload'));

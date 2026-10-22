@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { NodeMaterial } from '../data-access/roadmap/roadmap.models';
 import {
   MATERIAL_URL_EXPIRY_MARGIN_MS,
+  embeddedViewerOf,
   isMaterialUrlExpired,
   isOpenableMaterialUrl,
+  isSameOriginUrl,
   openableUrlOf,
+  probeMaterialDisposition,
+  type FetchLike,
 } from './material-access';
 
 describe('material-access', () => {
@@ -38,11 +42,25 @@ describe('material-access', () => {
   });
 
   describe('isOpenableMaterialUrl', () => {
-    it('accepts https only', () => {
+    it('accepts absolute https and http URLs', () => {
       expect(isOpenableMaterialUrl('https://files.example/a?sig=1')).toBe(true);
+      // The platform's object storage signs plain http over the tailnet, and a local front
+      // rewrites it to its own http://localhost origin
+      expect(
+        isOpenableMaterialUrl(
+          'http://tpi-plataforma.tail767776.ts.net:3900/course/a.pdf?X-Amz-Signature=1',
+        ),
+      ).toBe(true);
+      expect(
+        isOpenableMaterialUrl('http://localhost:4300/_s3/course/a.pdf?X-Amz-Signature=1'),
+      ).toBe(true);
+    });
+
+    it('discards any other scheme, relative paths and empty values', () => {
       for (const url of [
-        'http://files.example/a',
+        'ftp://files.example/a',
         'javascript:alert(1)',
+        'JavaScript:alert(1)',
         'data:text/html,<p>x</p>',
         '/mock/materials/1',
         'not a url',
@@ -63,12 +81,102 @@ describe('material-access', () => {
 
     it('gives the URL of a published material', () => {
       expect(openableUrlOf(published)).toBe('https://files.example/a');
+      expect(openableUrlOf({ ...published, accessUrl: 'http://files.example/a' })).toBe(
+        'http://files.example/a',
+      );
     });
 
     it('gives nothing for other statuses, bad schemes or no material', () => {
       expect(openableUrlOf({ ...published, status: 'draft' })).toBeUndefined();
-      expect(openableUrlOf({ ...published, accessUrl: 'http://files.example/a' })).toBeUndefined();
+      expect(openableUrlOf({ ...published, accessUrl: 'javascript:alert(1)' })).toBeUndefined();
       expect(openableUrlOf(undefined)).toBeUndefined();
+    });
+  });
+
+  describe('embeddedViewerOf', () => {
+    const APP = 'http://localhost:8000';
+    const signed = (file: string, origin = APP): string =>
+      `${origin}/_s3/course/${file}?X-Amz-Signature=abc`;
+
+    it.each([
+      ['guia.pdf', 'pdf'],
+      ['Guia.PDF', 'pdf'],
+      ['clase.mp4', 'video'],
+      ['clase.webm', 'video'],
+      ['diagrama.png', 'image'],
+      ['foto.jpeg', 'image'],
+    ])('shows %s from the app origin in the %s viewer', (file, viewer) => {
+      expect(embeddedViewerOf(signed(file), APP)).toBe(viewer);
+    });
+
+    it('keeps the new tab for a URL on another origin, even a PDF', () => {
+      expect(
+        embeddedViewerOf(signed('guia.pdf', 'http://tpi-plataforma.tail767776.ts.net:3900'), APP),
+      ).toBeUndefined();
+    });
+
+    it.each(['pagina.html', 'notas.txt', 'sin-extension', 'apunte.pdf.html'])(
+      'never frames %s, so an uploaded page cannot run with the app session',
+      file => {
+        expect(embeddedViewerOf(signed(file), APP)).toBeUndefined();
+      },
+    );
+
+    it('frames nothing that is not an openable URL', () => {
+      expect(embeddedViewerOf('javascript:alert(1)', APP)).toBeUndefined();
+      expect(embeddedViewerOf(undefined, APP)).toBeUndefined();
+    });
+  });
+
+  describe('isSameOriginUrl', () => {
+    const APP = 'http://localhost:8000';
+
+    it('is true only for an openable URL on the app origin', () => {
+      expect(isSameOriginUrl(`${APP}/_s3p/course/a.pdf?sig=1`, APP)).toBe(true);
+      expect(isSameOriginUrl('https://uvs.frc.utn.edu.ar/a.pdf', APP)).toBe(false);
+      expect(isSameOriginUrl('javascript:alert(1)', APP)).toBe(false);
+      expect(isSameOriginUrl(undefined, APP)).toBe(false);
+    });
+  });
+
+  describe('probeMaterialDisposition', () => {
+    const URL_ = 'http://localhost:8000/_s3p/course/a.pdf?sig=1';
+    const answer =
+      (status: number, disposition?: string): FetchLike =>
+      () =>
+        Promise.resolve(
+          new Response(null, {
+            status,
+            headers: disposition ? { 'Content-Disposition': disposition } : {},
+          }),
+        );
+
+    it('asks for a single byte with GET (the URL is signed for GET) and no cookies', async () => {
+      const fetchFn = vi.fn(answer(206, 'inline'));
+
+      await probeMaterialDisposition(URL_, fetchFn);
+
+      expect(fetchFn).toHaveBeenCalledWith(URL_, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-0' },
+        credentials: 'omit',
+      });
+    });
+
+    it.each([
+      ['inline', 'inline; filename="a.pdf"'],
+      ['attachment', 'attachment; filename="a.pdf"'],
+      ['attachment', 'ATTACHMENT'],
+      ['inline', undefined],
+    ] as const)('reads %s from "%s"', async (expected, header) => {
+      expect(await probeMaterialDisposition(URL_, answer(206, header))).toBe(expected);
+    });
+
+    it('is unknown when the storage refuses or does not answer', async () => {
+      expect(await probeMaterialDisposition(URL_, answer(403))).toBe('unknown');
+      expect(await probeMaterialDisposition(URL_, () => Promise.reject(new Error('down')))).toBe(
+        'unknown',
+      );
     });
   });
 });

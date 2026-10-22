@@ -1,33 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { TPipe } from '../../i18n';
+
 /** Section of the Economía hub. */
-export type EconomySection = 'wallet' | 'market' | 'inventory';
+export type EconomySection = 'wallet' | 'inventory';
 
 /**
- * Tab nav shared by every Economía screen (wallet, market, inventory), so the
- * three sections look and behave the same wherever the student lands. With a `course`, the wallet
- * and inventory links carry it, so switching section keeps the course the student was looking at.
+ * Tab nav shared by the Economía screens (wallet, inventory), so both sections look and behave
+ * the same wherever the student lands. With a `course`, the links carry it, so switching section
+ * keeps the course the student was looking at.
  */
 @Component({
   selector: 'app-economy-nav',
-  imports: [RouterLink],
+  imports: [RouterLink, TPipe],
   template: `
-    <nav class="tpi-tabs" aria-label="Secciones de Economía">
+    <nav class="tpi-tabs" [attr.aria-label]="'accounting.nav.label' | t">
       <a
         class="tpi-tab"
         routerLink="/accounting"
         [queryParams]="params()"
         [attr.aria-current]="current() === 'wallet' ? 'page' : null"
       >
-        Billetera
-      </a>
-      <a
-        class="tpi-tab"
-        routerLink="/marketplace"
-        [attr.aria-current]="current() === 'market' ? 'page' : null"
-      >
-        Mercado
+        {{ 'accounting.nav.wallet' | t }}
       </a>
       <a
         class="tpi-tab"
@@ -35,7 +30,7 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         [queryParams]="params()"
         [attr.aria-current]="current() === 'inventory' ? 'page' : null"
       >
-        Inventario
+        {{ 'accounting.nav.inventory' | t }}
       </a>
     </nav>
   `,

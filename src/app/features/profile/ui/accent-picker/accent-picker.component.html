@@ -74,31 +74,14 @@
       />
 
       <div class="actions">
-        <div class="chip">
-          <span class="active-swatch" [style.background]="current()"></span>
-          <label class="hex-field" [class.invalid]="!hexValid()">
-            <span class="hex-prefix">#</span>
-            <input
-              type="text"
-              maxlength="6"
-              spellcheck="false"
-              autocomplete="off"
-              placeholder="FFFFFF"
-              [value]="hexDraft()"
-              [attr.aria-label]="'profile.appearance.hex' | t"
-              [attr.aria-invalid]="!hexValid()"
-              (input)="onHexInput($event)"
-            />
-          </label>
-          <input
-            type="color"
-            class="native"
-            [value]="current()"
-            [title]="'profile.appearance.eyedropper' | t"
-            [attr.aria-label]="'profile.appearance.eyedropper' | t"
-            (input)="onNativePicker($event)"
-          />
-        </div>
+        <generic-color-field
+          class="color-field"
+          [label]="'profile.appearance.hex' | t"
+          [swatchLabel]="'profile.appearance.eyedropper' | t"
+          [value]="'#' + hexDraft()"
+          [error]="hexValid() ? '' : ('profile.appearance.hexInvalid' | t)"
+          (valueChange)="onHexText($event)"
+        />
         <div class="buttons">
           <generic-button variant="ghost" size="sm" (click)="reset()">
             {{ 'profile.appearance.reset' | t }}

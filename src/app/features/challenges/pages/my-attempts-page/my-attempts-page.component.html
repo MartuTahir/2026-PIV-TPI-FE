@@ -1,7 +1,10 @@
 <section class="attempts" aria-labelledby="attempts-heading">
-  <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
-    {{ 'myAttempts.title' | t }}
-  </generic-title>
+  <div class="title-row">
+    <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
+      {{ 'myAttempts.title' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.myAttempts" />
+  </div>
 
   <div class="toolbar">
     <div class="search">
@@ -11,8 +14,9 @@
         [label]="'myAttempts.search' | t"
         [placeholder]="'myAttempts.searchPlaceholder' | t"
         [clearLabel]="'myAttempts.clearSearch' | t"
-        [value]="query().search"
-        (valueChange)="setFilter('search', $event)"
+        [value]="searchQuery()"
+        (valueChange)="onSearchChange($event)"
+        (keydown.enter)="applySearch()"
       />
     </div>
     <generic-select
@@ -38,7 +42,6 @@
     />
   </div>
 
-  <p class="result-count" role="status">{{ announcement() }}</p>
   <div class="results" [attr.aria-busy]="resource.isLoading()">
     @if (resource.isLoading()) {
       <div class="skeletons" aria-hidden="true">
@@ -48,6 +51,7 @@
       </div>
     } @else if (resource.error()) {
       <generic-empty-state
+        role="status"
         [title]="'myAttempts.errorTitle' | t"
         [description]="'myAttempts.errorBody' | t"
       >
@@ -87,6 +91,7 @@
         tabindex="0"
       >
         <generic-table
+          [caption]="'myAttempts.title' | t"
           [columns]="columns()"
           [rows]="rows()"
           [pageSize]="query().size"
@@ -109,6 +114,9 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
+                [queryParams]="
+                  row.actionChallengeId ? { challengeId: row.actionChallengeId } : null
+                "
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -160,6 +168,9 @@
                   <a
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
+                    [queryParams]="
+                      row['actionChallengeId'] ? { challengeId: row['actionChallengeId'] } : null
+                    "
                     variant="secondary"
                     size="sm"
                     [attr.aria-label]="row['actionLabel']"
@@ -177,11 +188,13 @@
   @if (!resource.isLoading() && !resource.error() && !outOfRange() && total() > 0) {
     <div class="pagination">
       <generic-pagination
+        appAnnouncePagination
+        class="pager"
         [page]="query().page"
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
-        [pageSizeOptions]="[12, 24, 48]"
+        [pageSizeOptions]="[10, 12, 20]"
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

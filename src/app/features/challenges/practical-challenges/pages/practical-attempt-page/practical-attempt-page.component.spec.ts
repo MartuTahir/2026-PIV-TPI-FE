@@ -1,0 +1,696 @@
+import { Component, input } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { elementOf, textOf } from '../../../../../testing/dom.testing';
+import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
+import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
+import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+
+import {
+  AUTOSAVE_DELAY_MS,
+  MAX_RESULT_POLLS,
+  RESULT_POLL_INTERVAL_MS,
+  PracticalAttemptPageComponent,
+} from './practical-attempt-page.component';
+
+const ATTEMPT = 'attempt-1';
+const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
+
+@Component({ selector: 'app-attempt-entry', template: 'launch page' })
+class EntryStub {
+  readonly attemptId = input<string>();
+}
+
+@Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
+class SqlStub {
+  readonly attemptId = input<string>();
+}
+
+const bugHunting = (overrides: Partial<InlineAttemptViewWire> = {}): InlineAttemptViewWire => ({
+  attempt_id: ATTEMPT,
+  challenge_id: 'challenge-1',
+  challenge_type: ChallengeType.BugHunting,
+  title: 'Encontrá el error',
+  statement: 'La suma no incluye el último elemento.',
+  source: 'int total = 0;\nfor (int i = 0; i < n - 1; i++) {\n  total += a[i];\n}\n',
+  line_count: 4,
+  blanks: [],
+  answer: { bug_ranges: [], blanks: {} },
+  revision: 0,
+  saved_at: null,
+  status: 'IN_PROGRESS',
+  deadline: null,
+  submitted_at: null,
+  ...overrides,
+});
+
+describe('PracticalAttemptPageComponent', () => {
+  let fixture: ComponentFixture<PracticalAttemptPageComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [PracticalAttemptPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+      ],
+    });
+    TestBed.overrideComponent(PracticalAttemptPageComponent, {
+      remove: { imports: [AttemptEntryComponent, SqlAttemptComponent] },
+      add: { imports: [EntryStub, SqlStub] },
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PracticalAttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  const load = async (view: InlineAttemptViewWire): Promise<void> => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
+    http.expectOne(`${BASE}/inline`).flush(view);
+    await settle();
+  };
+
+  const attemptDetail = (
+    mode: ResolutionMode = ResolutionMode.Inline,
+    attemptId = ATTEMPT,
+  ): Record<string, string> => ({
+    id: attemptId,
+    practical_challenge_id: 'challenge-1',
+    challenge_title: 'Encontrá el error',
+    statement: 'La suma no incluye el último elemento.',
+    status: 'IN_PROGRESS',
+    resolution_mode: mode,
+    creation_datetime: '2026-10-14T12:00:00Z',
+  });
+
+  const settle = async (): Promise<void> => {
+    for (let round = 0; round < 4; round++) {
+      fixture.detectChanges();
+      await Promise.resolve();
+    }
+    fixture.detectChanges();
+  };
+
+  const lineButtons = (): HTMLButtonElement[] =>
+    Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('app-code-line-picker button'),
+    );
+
+  const buttonWithText = (text: string): HTMLElement => {
+    const button = Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('button')).find(
+      element => element.textContent?.includes(text),
+    );
+    if (!button) throw new Error(`No button with text ${text}`);
+    return button;
+  };
+
+  it('opens the attempt entry for a workspace attempt, without probing the inline endpoint', async () => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Workspace));
+    await settle();
+
+    expect(textOf(fixture)).toContain('launch page');
+    http.expectNone(`${BASE}/inline`);
+  });
+
+  it('still opens the attempt entry if an inline attempt answers not-inline', async () => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
+    http
+      .expectOne(`${BASE}/inline`)
+      .flush(
+        { type: 'https://tpi.utn.frc/errors/not-inline-attempt', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await settle();
+
+    expect(textOf(fixture)).toContain('launch page');
+  });
+
+  it('opens the SQL workspace for an SQL attempt, which reads its own result', async () => {
+    await load(bugHunting({ challenge_type: ChallengeType.SqlQuery, status: 'SUBMITTED' }));
+
+    expect(textOf(fixture)).toContain('sql workspace');
+    expect(textOf(fixture)).not.toContain('Encontrá el error');
+    http.expectNone(`${BASE}/inline/result`);
+  });
+
+  it('says SQL challenges are switched off when the inline read answers it', async () => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
+    http.expectOne(`${BASE}/inline`).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/unsupported-language',
+        status: 422,
+        params: { language: 'SQL' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await settle();
+
+    expect(textOf(fixture)).toContain('Los desafíos SQL no están habilitados');
+  });
+
+  it('marks a bug range with two picks and autosaves it', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    lineButtons()[1].click();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Empezaste un rango en la línea 2');
+    lineButtons()[2].click();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
+
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [{ from: 2, to: 3 }],
+      blanks: {},
+    });
+    save.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Respuesta guardada.');
+  });
+
+  it('asks for confirmation, submits and shows the grade', async () => {
+    await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
+
+    buttonWithText('Entregar').click();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Después no vas a poder cambiarla');
+    buttonWithText('Sí, entregar').click();
+    http.expectOne(`${BASE}/answer/submit`).flush({
+      attempt_id: ATTEMPT,
+      status: 'GRADED',
+      quality: 100,
+      submitted_at: '2026-10-14T12:00:00Z',
+      items: [{ item_id: 'bugs', correct: true }],
+    });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(textOf(fixture)).toContain('Encontraste exactamente los bugs.');
+    expect(lineButtons().every(button => button.disabled)).toBe(true);
+  });
+
+  it('reports a save made from another tab', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    lineButtons()[0].click();
+    lineButtons()[0].click();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http
+      .expectOne(`${BASE}/answer`)
+      .flush(
+        { type: 'https://tpi.utn.frc/errors/stale-answer', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Hay una versión más nueva');
+  });
+
+  it('loads the grade of an attempt that was already submitted', async () => {
+    await load(bugHunting({ status: 'SUBMITTED', submitted_at: '2026-10-14T12:00:00Z' }));
+
+    http.expectOne(`${BASE}/inline/result`).flush({
+      attempt_id: ATTEMPT,
+      status: 'GRADED',
+      quality: 0,
+      items: [{ item_id: 'bugs', correct: false }],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
+  });
+
+  it('answers the blanks of a code completion with the options of each one', async () => {
+    await load(
+      bugHunting({
+        challenge_type: ChallengeType.CodeCompletion,
+        source: 'if ([[1]]) { max = a[i]; }',
+        line_count: 1,
+        blanks: [{ blank_id: 'cond', number: 1, options: ['a[i] > max', 'a[i] < max'] }],
+      }),
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    expect(textOf(fixture)).toContain('Elegí la opción de cada hueco directamente en el código.');
+    const code = elementOf(fixture).querySelector('pre.code-fill');
+    expect(code?.textContent).toContain('if (');
+    expect(code?.textContent).not.toContain('[[1]]');
+    const select = code?.querySelector<HTMLSelectElement>('generic-select select');
+    if (!select) throw new Error('No blank select in the code');
+    expect(select.labels?.[0]?.textContent).toContain('Hueco 1');
+    select.value = 'a[i] > max';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
+      revision: 0,
+      bug_ranges: [],
+      blanks: { cond: 'a[i] > max' },
+    });
+  });
+
+  it('lets the student write the blanks of a challenge without options', async () => {
+    await load(
+      bugHunting({
+        challenge_type: ChallengeType.CodeCompletion,
+        source: 'if ([[1]]) { max = a[i]; }',
+        line_count: 1,
+        blanks: [{ blank_id: 'cond', number: 1, kind: 'FREE_TEXT', options: [] }],
+      }),
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    expect(textOf(fixture)).toContain('Escribí directamente en cada hueco del código.');
+    expect(elementOf(fixture).querySelector('generic-select')).toBeNull();
+    const code = elementOf(fixture).querySelector('pre.code-fill');
+    expect(code?.textContent).toContain('if (');
+    expect(code?.textContent).toContain(') { max = a[i]; }');
+    expect(code?.textContent).not.toContain('[[1]]');
+    const input = code?.querySelector<HTMLInputElement>('generic-input input');
+    if (!input) throw new Error('No blank input in the code');
+    expect(input.maxLength).toBe(500);
+    expect(input.labels?.[0]?.textContent).toContain('Hueco 1');
+    const field = input.closest<HTMLElement>('generic-input');
+    expect(field?.style.width).toBe('10ch');
+    input.value = 'a[i] > max && a[i] > 0';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(field?.style.width).toBe('24ch');
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
+      revision: 0,
+      bug_ranges: [],
+      blanks: { cond: 'a[i] > max && a[i] > 0' },
+    });
+  });
+
+  it.each([0, 500])(
+    'keeps the latest answer and retries saving before delivery after HTTP %s',
+    async status => {
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const page = fixture.componentInstance;
+      page.pickLine(2);
+      page.pickLine(3);
+      page.askSubmit();
+      page.submit();
+      http.expectOne(`${BASE}/answer`).flush({}, { status, statusText: 'Save failed' });
+      http.expectNone(`${BASE}/answer/submit`);
+      fixture.detectChanges();
+      expect(page.answer().bugRanges).toEqual([{ from: 2, to: 3 }]);
+      expect(page.submitting()).toBe(false);
+      expect(textOf(fixture)).toContain('Conservamos tus cambios');
+      page.submit();
+      const retry = http.expectOne(`${BASE}/answer`);
+      expect(retry.request.body).toEqual({
+        revision: 0,
+        bug_ranges: [{ from: 2, to: 3 }],
+        blanks: {},
+      });
+      http.expectNone(`${BASE}/answer/submit`);
+      retry.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+      http
+        .expectOne(`${BASE}/answer/submit`)
+        .flush({ attempt_id: ATTEMPT, status: 'GRADED', quality: 100, items: [] });
+    },
+  );
+
+  it('retries an autosave that failed before the student asked to submit', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectOne(`${BASE}/answer`).flush({}, { status: 500, statusText: 'Save failed' });
+    page.submit();
+    http.expectNone(`${BASE}/answer/submit`);
+    http.expectOne(`${BASE}/answer`).flush({ revision: 1 });
+    http
+      .expectOne(`${BASE}/answer/submit`)
+      .flush({ attempt_id: ATTEMPT, status: 'GRADED', items: [] });
+  });
+
+  it.each(['deadline-passed', 'attempt-frozen'])(
+    'still delivers the stored answer when saving reports %s',
+    async slug => {
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const page = fixture.componentInstance;
+      page.pickLine(1);
+      page.pickLine(1);
+      page.submit();
+      http
+        .expectOne(`${BASE}/answer`)
+        .flush({ type: '/problems/' + slug, status: 409 }, { status: 409, statusText: 'Closed' });
+      http
+        .expectOne(`${BASE}/answer/submit`)
+        .flush({ attempt_id: ATTEMPT, status: 'GRADED', items: [] });
+    },
+  );
+
+  it('does not deliver or overwrite an answer with a stale revision', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    page.submit();
+    http
+      .expectOne(`${BASE}/answer`)
+      .flush(
+        { type: '/problems/stale-answer', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    page.submit();
+    page.pickLine(2);
+    page.pickLine(2);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone(`${BASE}/answer/submit`);
+    expect(page.answer().bugRanges).toEqual([{ from: 1, to: 1 }]);
+  });
+  const graded = (attemptId = ATTEMPT): InlineResultWire => ({
+    attempt_id: attemptId,
+    status: 'GRADED',
+    quality: 100,
+    items: [],
+  });
+
+  it('resets the grade and expired/confirmation state when the same page opens another attempt', async () => {
+    await load(bugHunting());
+    const page = fixture.componentInstance;
+    page.askSubmit();
+    page.submit();
+    http.expectOne(`${BASE}/answer/submit`).flush(graded());
+    page.onTimeUp();
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.result()).toBeUndefined();
+    expect(page.timeUp()).toBe(false);
+    expect(page.confirmingSubmit()).toBe(false);
+    expect(page.locked()).toBe(false);
+    expect(textOf(fixture)).not.toContain('Nota:');
+  });
+
+  it('cancels the old autosave and does not carry its revision or pending delivery to the next attempt', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    page.submit();
+    const oldSave = http.expectOne(`${BASE}/answer`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2', revision: 7 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(oldSave.cancelled).toBe(true);
+    expect(page.revision()).toBe(7);
+    expect(page.submitting()).toBe(false);
+    page.pickLine(2);
+    page.pickLine(2);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    const nextSave = http.expectOne('/api/practical-challenge/attempts/attempt-2/answer');
+    expect(nextSave.request.body).toEqual({
+      revision: 7,
+      bug_ranges: [{ from: 2, to: 2 }],
+      blanks: {},
+    });
+    nextSave.flush({ revision: 8 });
+    http.expectNone(`${BASE}/answer/submit`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/answer/submit');
+  });
+
+  it('discards a pending autosave timer when the attempt changes', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/answer');
+  });
+
+  it('cancels an old grade request when another attempt opens', async () => {
+    await load(bugHunting({ status: 'SUBMITTED' }));
+    const oldResult = http.expectOne(`${BASE}/inline/result`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(oldResult.cancelled).toBe(true);
+    expect(fixture.componentInstance.result()).toBeUndefined();
+    expect(fixture.componentInstance.locked()).toBe(false);
+  });
+
+  it('cancels a pending submission response when another attempt opens', async () => {
+    await load(bugHunting());
+    fixture.componentInstance.submit();
+    const oldSubmit = http.expectOne(`${BASE}/answer/submit`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(oldSubmit.cancelled).toBe(true);
+    fixture.componentInstance.submit();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/answer/submit')
+      .flush(graded('attempt-2'));
+    expect(fixture.componentInstance.result()?.attemptId).toBe('attempt-2');
+  });
+
+  it('flushes pending edits before the client countdown locks the attempt', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [{ from: 2, to: 2 }],
+      blanks: {},
+    });
+    expect(fixture.componentInstance.locked()).toBe(true);
+    save.flush({ revision: 1, saved_at: new Date().toISOString() });
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone(`${BASE}/answer/submit`);
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('polls for the server deadline freeze and displays the grade without reloading the page', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.locked()).toBe(true);
+    http
+      .expectOne(`${BASE}/inline/result`)
+      .flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS', items: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    http.expectNone(`${BASE}/answer/submit`);
+  });
+
+  it('offers a visible retry when reading a submitted result fails', async () => {
+    await load(bugHunting({ status: 'SUBMITTED' }));
+    http.expectOne(`${BASE}/inline/result`).flush({}, { status: 500, statusText: 'Offline' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+    expect(elementOf(fixture).querySelector('[role="alert"]')).not.toBeNull();
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('stops automatic polling after an intermediate error and allows manual recovery', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.resultUnavailable()).toBe(true);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS * MAX_RESULT_POLLS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(fixture.componentInstance.resultUnavailable()).toBe(false);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+  });
+
+  it('bounds result polling and lets the student retry after the backend takes longer', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    for (let poll = 0; poll < MAX_RESULT_POLLS; poll++) {
+      vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+      fixture.detectChanges();
+      http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+  it('reads the result immediately when an already-expired attempt opens', async () => {
+    await load(bugHunting({ deadline: new Date(Date.now() - 1000).toISOString() }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.timeUp()).toBe(true);
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('cancels an expired attempt poll timer when another attempt opens', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/inline/result');
+    expect(fixture.componentInstance.locked()).toBe(false);
+  });
+});

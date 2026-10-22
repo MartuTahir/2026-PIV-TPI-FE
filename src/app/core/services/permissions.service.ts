@@ -17,13 +17,26 @@ import { TokenStoreService } from './token-store.service';
  */
 const RULES = {
   requestWhitelist: ['PROFESSOR'],
+  /**
+   * "Mis keys de IA": the personal API keys of a teacher (llm-service `/me/provider-credentials`
+   * answers a teacher role or GESTOR, never an ADMIN).
+   */
+  managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
+  /**
+   * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
+   * the theoretical and practical payload services reject them, so the flow could not finish.
+   */
   authorChallenges: ['PROFESSOR'],
+  /** Correcting attempts stays with the professor even when staff may author challenges. */
+  correctAttempts: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   manageUsers: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
+  manageTerms: ['ADMIN'],
   /** The AI-governance console: the course professor and ADMIN both receive its alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /** The teacher panel of a course. ADMIN only until T02 membership lets a PROFESSOR in (C3). */
@@ -41,8 +54,18 @@ const RULES = {
    * does not honour them yet; add them here once it does.
    */
   viewAttemptEvidence: ['PROFESSOR'],
+  /**
+   * Automatic grading step configuration of a practical challenge (HU-8.1-T7).
+   *
+   * Only PROFESSOR: matches the Sandbox teacher gate (`app.security.roles.teacher`,
+   * default PROFESSOR) of `GET /api/sandbox/grading/profiles` exactly. ADMIN is
+   * not included because the Sandbox endpoint answers 403 to an ADMIN (O1).
+   */
+  configureAutoGrading: ['PROFESSOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /** Attempts by student per course/challenge: visible only to professors and admins. */
+  viewCourseAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * The course of the teacher panel picked from a list: T02 `/course-cohorts/me` answers these
    * roles, and lists every non-deleted cohort to an ADMIN (`listCohortsForAdmin`).

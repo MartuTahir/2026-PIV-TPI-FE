@@ -1,3 +1,4 @@
+import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { signal } from '@angular/core';
@@ -7,9 +8,8 @@ import { vi } from 'vitest';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendInventory } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
-import { UserAccounting } from '../../../accounting/data-access/accounting.models';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { CourseWallet } from '../../data-access/market-header-data.service';
 import { CourseInventoryPageComponent } from './course-inventory-page.component';
 
 const contextStub: Pick<CourseMarketContextService, 'courseName' | 'canSeeOwnInventory'> = {
@@ -24,7 +24,7 @@ describe('CourseInventoryPageComponent', () => {
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
-  const accountingValue = signal<UserAccounting | undefined>(undefined);
+  const accountingValue = signal<CourseWallet | null | undefined>(undefined);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -46,19 +46,11 @@ describe('CourseInventoryPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseInventoryPageComponent],
       providers: [
+        provideMarketHeaderTesting(accountingValue),
         provideSpanishI18n(),
         provideRouter([]),
         { provide: AccountingApiService, useValue: { myItemsResource } },
         { provide: CourseMarketContextService, useValue: contextStub },
-        {
-          provide: AccountingService,
-          useValue: {
-            userAccounting: {
-              value: accountingValue.asReadonly(),
-              error: signal<unknown>(undefined),
-            },
-          },
-        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseInventoryPageComponent);
@@ -74,10 +66,7 @@ describe('CourseInventoryPageComponent', () => {
   it('shows the wallet chip of the course once the balance is known, and hides it before', () => {
     expect(element().querySelector('a.wallet')).toBeNull();
 
-    accountingValue.set({
-      userId: 'u-1',
-      courses: [{ courseId: 'c-1', coins: 1240 }],
-    } as unknown as UserAccounting);
+    accountingValue.set({ available: 1240, reserved: 0 });
     fixture.detectChanges();
 
     expect(element().querySelector('a.wallet')?.textContent).toContain('1.240');
@@ -113,7 +102,7 @@ describe('CourseInventoryPageComponent', () => {
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Todavía no tenés ítems en este curso');
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
   });
@@ -127,12 +116,11 @@ describe('CourseInventoryPageComponent', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the spinner while loading inventory', () => {
+  it('shows a skeleton while loading inventory', () => {
     isLoading.set(true);
     fixture.detectChanges();
 
-    const spinner = element().querySelector('generic-spinner');
-    expect(spinner).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     const busy = element().querySelector('.state[aria-busy="true"]');
     expect(busy).not.toBeNull();
     expect(element().querySelector('.item-list')).toBeNull();
@@ -146,10 +134,10 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().textContent).toContain(
       'Esta sección es exclusiva para alumnos inscriptos en el curso.',
     );
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
-    expect(element().querySelector('button')?.textContent).not.toContain('Reintentar');
+    expect(element().textContent).not.toContain('Reintentar');
   });
 
   const unavailableErrors: [string, unknown][] = [
@@ -185,7 +173,7 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().textContent).toContain(
       'Esta sección es exclusiva para alumnos inscriptos en el curso.',
     );
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
     (contextStub.canSeeOwnInventory as import('@angular/core').WritableSignal<boolean>).set(true);

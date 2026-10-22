@@ -24,14 +24,14 @@
 .picker-subtitle {
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--tpi-text, #fff);
+  color: var(--tpi-text);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .picker-subtitle.small {
   font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
   margin-top: 0.5rem;
 }
 
@@ -48,9 +48,9 @@
   padding: 0.4rem 0.5rem;
   min-width: 0;
   font: inherit;
-  color: var(--tpi-text, #fff);
-  background: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+  color: var(--tpi-text);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 8px;
   cursor: pointer;
   transition:
@@ -59,18 +59,18 @@
 }
 
 .palette-btn:hover {
-  border-color: var(--tpi-primary, #0284c7);
+  border-color: var(--tpi-primary);
 }
 
 .palette-btn:focus-visible {
-  outline: 2px solid var(--tpi-primary, #0284c7);
+  outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
 
 .palette-btn[aria-pressed='true'] {
-  border-color: var(--tpi-primary, #0284c7);
-  background: color-mix(in srgb, var(--tpi-primary, #0284c7) 18%, var(--tpi-surface, #1e293b));
-  box-shadow: 0 0 0 1px var(--tpi-primary, #0284c7);
+  border-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 18%, var(--tpi-surface));
+  box-shadow: 0 0 0 1px var(--tpi-primary);
 }
 
 .swatch {
@@ -88,107 +88,14 @@
   text-overflow: ellipsis;
 }
 
-/* Mockup preview */
-.card-mockup {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.85rem 1rem;
-  background: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
-  border-radius: 10px;
-  overflow: hidden;
-  transition: all 0.2s ease;
-}
-
-.card-mockup.has-custom-color {
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--cohort-color) 22%, var(--tpi-surface, #1e293b)) 0%,
-    color-mix(in srgb, var(--cohort-color) 8%, var(--tpi-surface, #1e293b)) 100%
-  );
-  border-color: color-mix(
-    in srgb,
-    var(--cohort-color) 55%,
-    var(--tpi-border, rgb(255 255 255 / 10%))
-  );
-}
-
-.mockup-accent-bar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--tpi-border, rgb(255 255 255 / 20%));
-}
-
-.has-custom-color .mockup-accent-bar {
-  background: var(--cohort-color);
-}
-
-.mockup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.mockup-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--tpi-text, #fff);
-}
-
-.mockup-color-dot {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.mockup-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: rgb(16 185 129 / 20%);
-  color: #10b981;
-  border: 1px solid rgb(16 185 129 / 40%);
-}
-
-.mockup-desc {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #94a3b8);
-  line-height: 1.4;
-}
-
-.mockup-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 0.4rem;
-  border-top: 1px dashed var(--tpi-border, rgb(255 255 255 / 10%));
-}
-
-.hex-badge {
-  font-family: monospace;
-  font-size: 0.72rem;
-  color: var(--tpi-text-secondary, #94a3b8);
-}
-
 /* Spectrum card & 2D picker */
 .spectrum-card {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
   padding: 0.75rem;
-  background: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 10px;
 }
 
@@ -205,7 +112,7 @@
 }
 
 .spectrum:focus-visible {
-  outline: 2px solid var(--tpi-primary, #0284c7);
+  outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
 
@@ -237,6 +144,11 @@
     #f00 100%
   );
   cursor: pointer;
+}
+
+.hue-slider:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .hue-slider::-webkit-slider-thumb {
@@ -272,8 +184,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: var(--tpi-bg, #0f172a);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
   padding: 0.25rem 0.5rem;
   border-radius: 8px;
 }
@@ -291,11 +203,11 @@
   align-items: center;
   font-family: monospace;
   font-size: 0.8125rem;
-  color: var(--tpi-text, #fff);
+  color: var(--tpi-text);
 }
 
 .hex-prefix {
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
   font-weight: 700;
   margin-right: 0.15rem;
 }
@@ -313,7 +225,24 @@
 }
 
 .hex-input-label.is-invalid input {
-  color: var(--tpi-danger, #ef4444);
+  color: var(--tpi-danger);
+}
+
+.hex-chip:focus-within {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Says why the field is invalid, so the state does not rely on the red text alone. */
+.hex-error {
+  display: flex;
+  flex-basis: 100%;
+  order: 1;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-danger);
 }
 
 .native-picker {

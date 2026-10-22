@@ -1,56 +1,36 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericCheckbox,
-  GenericInput,
-  GenericSegmented,
-  GenericSegmentedOption,
-  GenericSelect,
-  GenericSelectOption,
-} from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
+
+import { dateBounds } from '../../data-access/timeseries-range';
 
 /**
- * Filters of the evolution screen: granularity, domain, date range and the courses without AI.
- * Presentational: the page owns the values and validates the range; this only shows them and
- * reports each change.
+ * Filters of the evolution screen, in reading order: the range first (from, to), then how it is
+ * grouped and the domain. Presentational: the page owns the values and validates the range; this
+ * shows them, reports each change and keeps the date pickers within what the server accepts, so
+ * they never offer a reversed range, one longer than 12 months or a year outside 2000-2100.
  */
 @Component({
   selector: 'app-timeseries-filters',
   standalone: true,
-  imports: [GenericCheckbox, GenericInput, GenericSegmented, GenericSelect, TPipe],
+  imports: [GenericInput, GenericSelect, SearchableSelectComponent, TPipe],
   template: `
     <div
       class="filters"
       role="group"
       [attr.aria-label]="'admin.aiConsumption.timeseries.filters.label' | t"
     >
-      <!-- GenericSegmented only names its group for screen readers; the visible label, styled like
-           the other fields (kit .tpi-field), keeps the four filters aligned on one row. -->
-      <div class="tpi-field granularity">
-        <span aria-hidden="true">
-          {{ 'admin.aiConsumption.timeseries.filters.granularity' | t }}
-        </span>
-        <generic-segmented
-          [label]="'admin.aiConsumption.timeseries.filters.granularity' | t"
-          [options]="granularityOptions()"
-          [value]="granularity()"
-          (valueChange)="granularityChange.emit($event)"
-        />
-      </div>
-      <generic-select
-        class="domain"
-        [label]="'admin.aiConsumption.timeseries.filters.domain' | t"
-        [options]="domainOptions()"
-        [value]="domain()"
-        (valueChange)="domainChange.emit($event)"
-      />
+      <!-- Both dates carry the same hint, so the four fields keep one height. -->
       <generic-input
         class="date"
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.from' | t"
-        [hint]="'admin.aiConsumption.timeseries.filters.fromHint' | t"
+        [hint]="'admin.aiConsumption.timeseries.filters.rangeHint' | t"
+        [min]="bounds().fromMin"
+        [max]="bounds().fromMax"
         [value]="from()"
         [error]="fromError()"
         (valueChange)="fromChange.emit($event)"
@@ -60,43 +40,40 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.to' | t"
         [hint]="'admin.aiConsumption.timeseries.filters.rangeHint' | t"
+        [min]="bounds().toMin"
+        [max]="bounds().toMax"
         [value]="to()"
         [error]="toError()"
         (valueChange)="toChange.emit($event)"
       />
-      <generic-checkbox
-        class="non-ai"
-        [label]="'admin.aiConsumption.timeseries.filters.includeNonAi' | t"
-        [description]="'admin.aiConsumption.timeseries.filters.includeNonAiHint' | t"
-        [checked]="includeNonAi()"
-        (checkedChange)="includeNonAiChange.emit($event)"
+      <!-- A select like the domain one, not GenericSegmented: the segmented buttons are shorter
+           than the form controls, so the four filters would not share one height. -->
+      <generic-select
+        class="granularity"
+        [label]="'admin.aiConsumption.timeseries.filters.granularity' | t"
+        [options]="granularityOptions()"
+        [value]="granularity()"
+        (valueChange)="granularityChange.emit($event)"
+      />
+      <!-- The same searchable picker as the course filter of the Backoffice (shared until the kit
+           ships its own, ui-kit#162): a list that opens on click and narrows as the admin types. -->
+      <app-searchable-select
+        class="domain"
+        [label]="'admin.aiConsumption.timeseries.filters.domain' | t"
+        [placeholder]="'admin.aiConsumption.timeseries.filters.domainSearch' | t"
+        [noResultsLabel]="'admin.aiConsumption.timeseries.filters.domainNoResults' | t"
+        [options]="domainOptions()"
+        [value]="domain()"
+        (valueChange)="domainChange.emit($event)"
       />
     </div>
   `,
-  styles: `
-    /* Granularity, domain, from and to share one row; the checkbox goes below. */
-    .filters {
-      display: grid;
-      grid-template-columns: auto repeat(3, minmax(10rem, 1fr));
-      gap: 1rem;
-      align-items: start;
-    }
-
-    .non-ai {
-      grid-column: 1 / -1;
-    }
-
-    @media (max-width: 56rem) {
-      .filters {
-        grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-      }
-    }
-  `,
+  styleUrl: './timeseries-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesFiltersComponent {
-  /** Options of the granularity switch, already translated. */
-  readonly granularityOptions = input.required<GenericSegmentedOption[]>();
+  /** Options of the granularity select, already translated. */
+  readonly granularityOptions = input.required<GenericSelectOption[]>();
 
   /** Options of the domain select, already translated; the empty value means every domain. */
   readonly domainOptions = input.required<GenericSelectOption[]>();
@@ -108,7 +85,6 @@ export class TimeseriesFiltersComponent {
 
   readonly from = input.required<string>();
   readonly to = input.required<string>();
-  readonly includeNonAi = input.required<boolean>();
 
   /** Range problem shown on "Desde", already translated; empty when it is not about that date. */
   readonly fromError = input('');
@@ -120,5 +96,7 @@ export class TimeseriesFiltersComponent {
   readonly domainChange = output<string>();
   readonly fromChange = output<string>();
   readonly toChange = output<string>();
-  readonly includeNonAiChange = output<boolean>();
+
+  /** What each date picker may offer, given the other date. */
+  protected readonly bounds = computed(() => dateBounds(this.from(), this.to()));
 }

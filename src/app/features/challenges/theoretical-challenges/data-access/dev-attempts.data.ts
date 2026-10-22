@@ -16,7 +16,6 @@ import {
   DEV_SNOW_ATTEMPT_ID,
   DEV_LAVA_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
-  DEV_WILD_WEST_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
   DEV_JAPAN_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
@@ -421,8 +420,8 @@ const PIRATE_QUESTIONS = pickQuestions([401, 104, 303, 202, 102]);
 
 /**
  * The questions of the machines: a number on a calculator, a text on a typewriter, an
- * open answer written on a lectern (no corrector reads it, so it scores 0 here, and it
- * stays pending of manual correction), and a true or false door. 25 points each.
+ * open answer written on a lectern (a professor grades it, so the whole quiz stays pending
+ * of manual correction), and a true or false door. 25 points each.
  */
 const MACHINE_QUESTIONS: DevQuestion[] = [
   {
@@ -566,7 +565,7 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_CASTLE_ATTEMPT_ID]: {
     questions: CASTLE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'MEDIEVAL',
+    world: 'MEADOW',
   },
   [DEV_CEMETERY_ATTEMPT_ID]: {
     questions: CASTLE_QUESTIONS,
@@ -588,11 +587,6 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
     presentationMode: 'ARCADE',
     world: 'SPACE',
   },
-  [DEV_WILD_WEST_ATTEMPT_ID]: {
-    questions: CYBERPUNK_QUESTIONS,
-    presentationMode: 'ARCADE',
-    world: 'WILD_WEST',
-  },
   [DEV_PIRATE_ISLAND_ATTEMPT_ID]: {
     questions: PIRATE_QUESTIONS,
     presentationMode: 'ARCADE',
@@ -606,12 +600,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_ZOMBIE_ATTEMPT_ID]: {
     questions: CYBERPUNK_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'ZOMBIE_APOCALYPSE',
+    world: 'ZOMBIE',
   },
   [DEV_PYRAMIDS_ATTEMPT_ID]: {
     questions: FOREST_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PYRAMIDS',
+    world: 'DESERT',
   },
   [DEV_CYBERPUNK_ATTEMPT_ID]: {
     questions: CYBERPUNK_QUESTIONS,
@@ -621,12 +615,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_CLIFFS_ATTEMPT_ID]: {
     questions: CLIFFS_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PLATFORM',
+    world: 'MEADOW',
   },
   [DEV_DOORS_ATTEMPT_ID]: {
     questions: DOORS_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'MEDIEVAL',
+    world: 'MEADOW',
   },
   [DEV_MATCH_ATTEMPT_ID]: {
     questions: MATCH_QUESTIONS,
@@ -641,12 +635,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_BRIDGE_ATTEMPT_ID]: {
     questions: BRIDGE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PLATFORM',
+    world: 'MEADOW',
   },
   [DEV_MACHINES_ATTEMPT_ID]: {
     questions: MACHINE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'WILD_WEST',
+    world: 'DESERT',
   },
   [DEV_MACHINES_SPACE_ATTEMPT_ID]: {
     questions: MACHINE_QUESTIONS,
@@ -670,14 +664,56 @@ export const DEV_QUIZ_IDS: readonly string[] = Object.keys(DEV_QUIZZES);
  * @param attemptId one of the test attempts
  * @returns the content to solve, with no draft
  */
-export const devContent = (attemptId: string): StudentContent => {
+export const devContent = (attemptId: string, now: Date = new Date()): StudentContent => {
   const quiz = DEV_QUIZZES[attemptId];
   return {
     contentId: 'dev-content',
     questions: quiz.questions.map(({ question }) => question),
     draft: null,
     presentationMode: quiz.presentationMode,
+    closesAt: devDeadline(attemptId, now),
+    serverTime: now.toISOString(),
   };
+};
+
+/** How long a test attempt lasts, so the timer can be seen counting. */
+export const DEV_TIME_LIMIT_MS = 15 * 60_000;
+
+/** The session key where the deadline of one test attempt is kept. */
+const devDeadlineKey = (attemptId: string): string => `tc.dev-deadline.${attemptId}`;
+
+/**
+ * The deadline of a test attempt: 15 minutes from the first time it opens in this tab. It is
+ * kept in the session, as the backend keeps a real one, so a reload does not start it over.
+ * Without storage it starts over on each load.
+ * @param attemptId one of the test attempts
+ * @param now       when it opens
+ * @returns the deadline, ISO-8601 UTC
+ */
+const devDeadline = (attemptId: string, now: Date): string => {
+  const fresh = new Date(now.getTime() + DEV_TIME_LIMIT_MS).toISOString();
+  try {
+    const kept = sessionStorage.getItem(devDeadlineKey(attemptId));
+    if (kept && Date.parse(kept) > now.getTime()) {
+      return kept;
+    }
+    sessionStorage.setItem(devDeadlineKey(attemptId), fresh);
+  } catch {
+    // Without storage the deadline restarts on every load.
+  }
+  return fresh;
+};
+
+/**
+ * Forgets the deadline of a test attempt, so "Empezar de nuevo" gets a whole time limit again.
+ * @param attemptId one of the test attempts
+ */
+export const resetDevDeadline = (attemptId: string): void => {
+  try {
+    sessionStorage.removeItem(devDeadlineKey(attemptId));
+  } catch {
+    // Without storage there is nothing saved.
+  }
 };
 
 /**
@@ -782,33 +818,37 @@ export const devScore = (key: DevKey, response: unknown): number => {
 };
 
 /**
- * Grades a test attempt the way the backend would with immediate correction.
+ * Grades a test attempt the way the backend would. As there (CI-73), a single open answer
+ * makes the whole quiz wait for a professor: it stays `UNDER_REVIEW`, with no grade and the
+ * open answers without points; any other quiz is graded at once.
  * @param attemptId one of the test attempts
  * @param answers   the student's answers, by question version
  * @param now       when it was submitted
- * @returns the graded attempt, with the points of each question and the grade over 100
+ * @returns the graded or pending attempt, with the points of each question and the grade over 100
  */
 export const gradeDevAttempt = (
   attemptId: string,
   answers: Readonly<Record<number, unknown>>,
   now: Date = new Date(),
 ): AttemptResult => {
-  const items: AttemptResultItem[] = DEV_QUIZZES[attemptId].questions.map(({ question, key }) => ({
+  const questions = DEV_QUIZZES[attemptId].questions;
+  const deferred = questions.some(({ question }) => question.type === 'OPEN_ANSWER');
+  const items: AttemptResultItem[] = questions.map(({ question, key }) => ({
     itemVersionId: question.itemVersionId,
     pointsObtained:
-      Math.round(devScore(key, answers[question.itemVersionId]) * question.points * 100) / 100,
+      question.type === 'OPEN_ANSWER'
+        ? null
+        : Math.round(devScore(key, answers[question.itemVersionId]) * question.points * 100) / 100,
     pointsPossible: question.points,
   }));
-  const answered = DEV_QUIZZES[attemptId].questions.some(
-    ({ question }) => answers[question.itemVersionId] !== undefined,
-  );
+  const answered = questions.some(({ question }) => answers[question.itemVersionId] !== undefined);
   const grade = items.reduce((sum, item) => sum + (item.pointsObtained ?? 0), 0);
   return {
     attemptId,
-    status: answered ? 'GRADED' : 'NO_ANSWERS',
+    status: !answered ? 'NO_ANSWERS' : deferred ? 'UNDER_REVIEW' : 'GRADED',
     submitted: true,
-    grade: answered ? Math.round(grade * 100) / 100 : null,
-    correction: 'IMMEDIATE',
+    grade: answered && !deferred ? Math.round(grade * 100) / 100 : null,
+    correction: deferred ? 'DEFERRED' : 'IMMEDIATE',
     submittedAt: now.toISOString(),
     items: answered ? items : [],
   };

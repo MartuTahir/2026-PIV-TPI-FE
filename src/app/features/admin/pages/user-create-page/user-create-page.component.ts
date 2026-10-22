@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -19,10 +19,11 @@ import { WhitelistableRole } from '../../data-access/admin-users.model';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import {
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -37,11 +38,11 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     NgTemplateOutlet,
     ReactiveFormsModule,
     SidePanelComponent,
-    RouterLink,
     GenericButton,
+    GenericCallout,
     GenericCard,
     GenericInput,
-    GenericSelect,
+    GenericRadioGroup,
     GenericTitle,
     TPipe,
   ],
@@ -66,7 +67,7 @@ export class UserCreatePageComponent {
     email: ['', [Validators.required, Validators.email]],
   });
 
-  protected readonly roleOptions = computed<GenericSelectOption[]>(() => {
+  protected readonly roleOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return ROLE_ORDER.filter(role => role !== 'ADMIN' || this.permissions.can('createUsers')).map(
       role => ({ value: role, label: this.i18n.t(`admin.userCreate.roles.${role}`) }),

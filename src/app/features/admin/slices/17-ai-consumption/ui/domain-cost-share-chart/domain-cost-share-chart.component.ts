@@ -21,7 +21,8 @@ interface DomainShareItem extends GenericTableRow {
   readonly label: string;
   readonly costUsd: string;
   readonly costFormatted: string;
-  readonly percentNumber: number;
+  /** Unrounded share, so the donut total adds up to exactly 100 instead of 99.99… or 100.01. */
+  readonly percentExact: number;
   readonly percentFormatted: string;
 }
 
@@ -35,9 +36,9 @@ interface DomainShareItem extends GenericTableRow {
   imports: [GenericChart, GenericTable, GenericTableCell, TPipe],
   template: `
     <section class="share-chart-section" aria-labelledby="share-chart-heading">
-      <h3 id="share-chart-heading" class="sr-only">
+      <h2 id="share-chart-heading" class="tpi-sr-only">
         {{ 'admin.aiConsumption.domainsRanking.shareChart' | t }}
-      </h3>
+      </h2>
 
       @if (hasCost()) {
         <div class="chart-layout">
@@ -46,6 +47,7 @@ interface DomainShareItem extends GenericTableRow {
               type="donut"
               [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
               [data]="chartPoints()"
+              [valueFormat]="formatShare"
             />
           </div>
 
@@ -59,6 +61,7 @@ interface DomainShareItem extends GenericTableRow {
               [rows]="shares()"
               [searchable]="false"
               [pageSize]="shares().length"
+              [caption]="'admin.aiConsumption.domainsRanking.shareList' | t"
             >
               <ng-template genericTableCell="domain" let-row>
                 <span>{{ row.label }}</span>
@@ -79,62 +82,7 @@ interface DomainShareItem extends GenericTableRow {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      margin-bottom: 1.5rem;
-    }
-    .share-chart-section {
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      padding: 1.25rem;
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    .chart-layout {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
-      align-items: center;
-    }
-    @media (min-width: 48rem) {
-      .chart-layout {
-        grid-template-columns: minmax(240px, 320px) 1fr;
-      }
-    }
-    .chart-container {
-      display: flex;
-      justify-content: center;
-    }
-    .table-container {
-      min-width: 0;
-    }
-    .num-cell {
-      display: block;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .share-pct {
-      font-weight: 600;
-    }
-    .empty-notice {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-style: italic;
-      text-align: center;
-      margin: 0;
-    }
-  `,
+  styleUrl: './domain-cost-share-chart.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainCostShareChartComponent {
@@ -169,7 +117,7 @@ export class DomainCostShareChartComponent {
         label: this.i18n.t(domainLabelKey(item.domain)),
         costUsd: item.costUsd,
         costFormatted: formatUsd(item.costUsd, locale),
-        percentNumber: Math.round(pct * 100) / 100,
+        percentExact: pct,
         percentFormatted: formatPercent(pct, locale),
       };
     });
@@ -181,10 +129,13 @@ export class DomainCostShareChartComponent {
 
   protected readonly chartPoints = computed<GenericChartPoint[]>(() => {
     return this.shares()
-      .filter(item => item.percentNumber > 0)
+      .filter(item => item.percentExact > 0)
       .map(item => ({
         label: item.label,
-        value: item.percentNumber,
+        value: item.percentExact,
       }));
   });
+
+  protected readonly formatShare = (value: number): string =>
+    formatPercent(value, this.i18n.locale());
 }

@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
@@ -44,6 +47,13 @@ describe('UsersListPageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rows = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('tbody tr'));
+  /** Entries of the open row menu, which the kit renders in a CDK overlay outside the page. */
+  const menuItems = (): HTMLButtonElement[] =>
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
   const firstCells = (): string[] =>
     rows().map(row => row.querySelector('.user-name')?.textContent?.trim() ?? '');
 
@@ -95,10 +105,22 @@ describe('UsersListPageComponent', () => {
     expect(host().querySelector('.toolbar-new')).not.toBeNull();
   });
 
-  it('renders one page of 8 rows out of 25 users', async () => {
+  it('renders one page of 10 rows out of 25 users', async () => {
     await load(buildUsers(25));
-    expect(rows().length).toBe(8);
+    expect(rows().length).toBe(10);
     expect(host().textContent).toContain('25 usuarios');
+  });
+
+  it('hides the pager when exactly 10 users fit in one page', async () => {
+    await load(buildUsers(10));
+    expect(rows().length).toBe(10);
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('shows the pager once there are 11 users', async () => {
+    await load(buildUsers(11));
+    expect(rows().length).toBe(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('filters by role', async () => {
@@ -115,8 +137,26 @@ describe('UsersListPageComponent', () => {
     expect(rows().length).toBe(5);
     fixture.componentRef.setInput('role', 'ADMIN,STUDENT');
     await fixture.whenStable();
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
+  });
+
+  it('sizes the filter controls and buttons alike: kit fields and md buttons', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+
+    expect(
+      Array.from(host().querySelectorAll('.toolbar .dropdown-trigger')).every(trigger =>
+        trigger.classList.contains('tpi-control'),
+      ),
+    ).toBe(true);
+    const sizes = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(button => (button.nativeElement as HTMLElement).closest('.toolbar'))
+      .map(button => (button.componentInstance as GenericButton).size());
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
   it('ignores unknown role values from the URL', async () => {
@@ -124,8 +164,8 @@ describe('UsersListPageComponent', () => {
     fixture.componentRef.setInput('role', 'FOO,ADMIN');
     await fixture.whenStable();
     expect(rows().length).toBe(5);
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–5 de 5 usuarios');
+    // Five results fit in one page, so there is nothing to paginate.
+    expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
   it('ignores unknown status values from the URL', async () => {
@@ -166,21 +206,21 @@ describe('UsersListPageComponent', () => {
 
   it('says which rows are on screen, left of the page numbers', async () => {
     await load(buildUsers(25));
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
-  it('does not offer a page size selector: the row count is fixed at 8', async () => {
+  it('does not offer a page size selector: the row count is fixed at 10', async () => {
     await load(buildUsers(25));
     expect(host().querySelector('.page-size')).toBeNull();
-    expect(rows().length).toBe(8);
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    expect(rows().length).toBe(10);
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
   it('names the actions button of each row after its user', async () => {
     await load(buildUsers(25));
-    const button = rows()[0].querySelector('app-row-actions-menu button');
+    const button = rows()[0].querySelector('generic-dropdown button');
     expect(button?.getAttribute('aria-label')).toContain('Acciones para Nombre24 Apellido');
   });
 
@@ -194,29 +234,25 @@ describe('UsersListPageComponent', () => {
   it('offers only the profile in the menu of a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    const items = Array.from(
-      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
-    ).map(item => item.textContent?.trim());
+    const items = menuItems().map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    const items = Array.from(
-      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
-    ).map(item => item.textContent?.trim());
+    const items = menuItems().map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
   });
 
   it('opens the delete confirmation as a modal over the list', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Eliminar')
       ?.click();
     fixture.detectChanges();
@@ -238,9 +274,9 @@ describe('UsersListPageComponent', () => {
       'Enviar invitación',
     );
 
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Cambiar rol')
       ?.click();
     fixture.detectChanges();
@@ -250,19 +286,21 @@ describe('UsersListPageComponent', () => {
 
   it('opens the role panel beside the table with the current role preselected', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Cambiar rol')
       ?.click();
     fixture.detectChanges();
 
     const panel = host().querySelector('aside.side-panel-area');
     expect(panel?.textContent).toContain('Nombre4 Apellido');
-    expect(panel?.querySelector('[role="radio"][aria-checked="true"]')).not.toBeNull();
+    expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
     expect(rows()[0].classList.contains('is-editing')).toBe(true);
 
-    panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]')?.click();
+    const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]');
+    expect(close?.textContent?.trim()).toBe('Cerrar');
+    close?.click();
     fixture.detectChanges();
     expect(host().querySelector('aside.side-panel-area')).toBeNull();
   });
@@ -387,13 +425,13 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('page', '2');
       await fixture.whenStable();
       vi.useFakeTimers();
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
 
       // WHEN: the ADMIN types a query broad enough to fill page one
       type('Nombre1');
 
       // THEN: the page resets locally before the debounce, so page one is shown at once
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
       expect(firstCells()[0]).toContain('Nombre19');
     });
 
@@ -407,7 +445,7 @@ describe('UsersListPageComponent', () => {
 
       expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
       expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
     });
 
     it('drops the pending search when the ADMIN clears the filters before the debounce', async () => {
@@ -429,7 +467,7 @@ describe('UsersListPageComponent', () => {
         page: null,
       });
       expect(searchInput().value).toBe('');
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
     });
 
     it('does not navigate when the typed query is unchanged', async () => {

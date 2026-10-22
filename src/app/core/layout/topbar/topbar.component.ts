@@ -3,28 +3,41 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import {
-  AppearanceName,
-  AppearanceService,
-  GenericIconButton,
-  GenericSegmented,
-  GenericSegmentedOption,
-  ThemeService,
+  GenericBadge,
+  GenericBreadcrumb,
+  GenericButtonStyle,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericPopover,
+  GenericTopbar,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../i18n';
+import { environment } from '../../../../environments/environment';
+import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
-import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
+import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
+import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
+import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
+import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
+import { PermissionsService } from '../../services/permissions.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -37,7 +50,7 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: brand (only where the rail is hidden), notifications and the
+ * Top bar of the shell: the breadcrumb from `BreadcrumbService`, notifications and the
  * account menu with the appearance switches, language and sign out.
  */
 @Component({
@@ -45,10 +58,19 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
-    GenericIconButton,
-    GenericSegmented,
-    LanguageSwitcherComponent,
+    ChatPanelPageComponent,
+    CountBubbleDirective,
+    GenericBadge,
+    GenericBreadcrumb,
+    GenericButtonStyle,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericPopover,
+    GenericTopbar,
+    AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
+    OrganizationBrandComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,12 +82,14 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  private readonly themeService = inject(ThemeService);
-  private readonly appearanceService = inject(AppearanceService);
-  private readonly i18n = inject(I18nPort);
+  protected readonly breadcrumb = inject(BreadcrumbService);
+  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();
@@ -73,15 +97,53 @@ export class TopbarComponent {
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
+  protected readonly chatPanel = inject(ChatPanelStateService);
+  private readonly chatPolling = inject(ChatUnreadPollingService);
+  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
+  protected readonly unreadTotal = this.chatPolling.total;
+  protected readonly unreadLabel = computed(() => {
+    const total = this.unreadTotal();
+    return total > 99 ? '99+' : String(total);
+  });
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
     return role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
 
+  constructor() {
+    // The unread badge needs fresh counts only for the roles that have the chat, and only
+    // those roles may have a chat notification opened in the panel.
+    effect(() => {
+      const hasChat = this.hasChat();
+      this.chatPanel.setAvailable(hasChat);
+      if (hasChat) {
+        this.chatPolling.start();
+      } else {
+        this.chatPolling.stop();
+      }
+    });
+
+    // The full chat page replaces the floating panel, so the panel gets out of its way.
+    effect(() => {
+      const url = this.currentUrl();
+      if (url === '/chat' || url.startsWith('/chat/') || url.startsWith('/chat?')) {
+        this.chatPanel.close();
+      }
+    });
+  }
+
   protected readonly menuOpen = signal(false);
-  protected readonly theme = this.themeService.theme;
-  protected readonly appearance = this.appearanceService.appearance;
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
 
   protected readonly fullName = computed(() => {
     const user = this.user();
@@ -113,17 +175,15 @@ export class TopbarComponent {
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
 
+  /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
+  protected readonly managesAiKeys = computed(() => {
+    this.user();
+    return this.permissions.can('managePersonalAiKeys');
+  });
+
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 
   protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
-
-  protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
-      { value: 'sober', label: this.i18n.t('navbar.account.sober') },
-    ];
-  });
 
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
@@ -140,12 +200,8 @@ export class TopbarComponent {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
   }
 
-  protected toggleTheme(): void {
-    this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
-  }
-
-  protected setAppearance(appearance: string): void {
-    this.appearanceService.set(appearance as AppearanceName);
+  protected goHome(): void {
+    void this.router.navigateByUrl(this.homePath());
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */
@@ -160,8 +216,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }

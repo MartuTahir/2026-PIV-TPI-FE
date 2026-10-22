@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from './cohort-context.facade';
+import { CohortFacade } from './cohort.facade';
 import { CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
@@ -40,11 +41,28 @@ class CoursesServiceStub {
     this.regenerateCalls++;
     return this.regenerateResponse;
   }
+
+  setCodeResponse: Observable<CourseCohortResponse> = of({} as CourseCohortResponse);
+  setCodeCalls: { cohortId: string; code: string }[] = [];
+
+  setInvitationCode(cohortId: string, code: string): Observable<CourseCohortResponse> {
+    this.setCodeCalls.push({ cohortId, code });
+    return this.setCodeResponse;
+  }
+}
+
+class CohortFacadeStub {
+  updates: { cohortId: string; code: string }[] = [];
+
+  updateInvitationCode(cohortId: string, code: string): void {
+    this.updates.push({ cohortId, code });
+  }
 }
 
 describe('CohortContextFacade', () => {
   let facade: CohortContextFacade;
   let coursesService: CoursesServiceStub;
+  let cohortFacade: CohortFacadeStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-100',
@@ -59,12 +77,14 @@ describe('CohortContextFacade', () => {
 
   beforeEach(() => {
     coursesService = new CoursesServiceStub();
+    cohortFacade = new CohortFacadeStub();
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: coursesService },
+        { provide: CohortFacade, useValue: cohortFacade },
       ],
     });
 
@@ -138,7 +158,7 @@ describe('CohortContextFacade', () => {
     });
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
-    expect(es.t(facade.roleLabel())).toBe('Profesor Solo Lectura');
+    expect(es.t(facade.roleLabel())).toBe('Profesor de solo lectura');
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
@@ -223,6 +243,21 @@ describe('CohortContextFacade', () => {
     expect(facade.regenerateCodeError()).toBe('');
   });
 
+  it('does not merge a code returned after switching to another cohort', () => {
+    facade.setCohort(mockCohort);
+    const response = new Subject<CourseCohortResponse>();
+    coursesService.regenerateResponse = response;
+
+    facade.regenerateInvitationCode();
+    facade.setCohort({ ...mockCohort, id: 'cohort-200', invitationCode: 'INV-200' });
+    response.next({ id: 'cohort-100', invitationCode: 'NEW-CODE' } as CourseCohortResponse);
+    response.complete();
+
+    expect(facade.cohort()?.id).toBe('cohort-200');
+    expect(facade.cohort()?.invitationCode).toBe('INV-200');
+    expect(cohortFacade.updates).toEqual([{ cohortId: 'cohort-100', code: 'NEW-CODE' }]);
+  });
+
   it('does not request a new invitation code for an archived cohort', () => {
     facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
 
@@ -252,5 +287,196 @@ describe('CohortContextFacade', () => {
     expect(facade.regenerateCodeError()).toBe('El código no se puede regenerar.');
     expect(facade.isRegeneratingCode()).toBe(false);
     expect(facade.cohort()?.invitationCode).toBe('INV-100');
+  });
+
+  describe('custom invitation code', () => {
+    // --- Camino feliz ---
+
+    it('saves the code, merges it keeping the loaded detail and syncs the cohort list', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = of({
+        id: 'cohort-100',
+        invitationCode: 'MI-CODIGO',
+      } as CourseCohortResponse);
+      let saved = false;
+
+      facade.setInvitationCode('MI-CODIGO', () => (saved = true));
+
+      expect(coursesService.setCodeCalls).toEqual([{ cohortId: 'cohort-100', code: 'MI-CODIGO' }]);
+      expect(facade.cohort()?.invitationCode).toBe('MI-CODIGO');
+      expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+      expect(facade.cohort()?.courseBaseName).toBe('Programación IV');
+      expect(cohortFacade.updates).toEqual([{ cohortId: 'cohort-100', code: 'MI-CODIGO' }]);
+      expect(saved).toBe(true);
+      expect(facade.isSavingCode()).toBe(false);
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    // --- Casos inversos ---
+
+    it('does not save a code for an archived cohort', () => {
+      facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+
+      facade.setInvitationCode('MI-CODIGO');
+
+      expect(coursesService.setCodeCalls.length).toBe(0);
+      expect(facade.cohort()?.invitationCode).toBe('INV-100');
+    });
+
+    it('does not save a code for a read-only professor', () => {
+      facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
+
+      facade.setInvitationCode('MI-CODIGO');
+
+      expect(coursesService.setCodeCalls.length).toBe(0);
+    });
+
+    it('does nothing when no cohort is loaded', () => {
+      facade.setInvitationCode('MI-CODIGO');
+
+      expect(coursesService.setCodeCalls.length).toBe(0);
+    });
+
+    it('surfaces the backend detail of a conflict and keeps the previous code', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(
+        () =>
+          new ApiError(
+            {
+              ...problemDetail('The invitation code is already in use by another Course Cohort'),
+              status: 409,
+            },
+            'validation',
+          ),
+      );
+      let saved = false;
+
+      facade.setInvitationCode('OCUPADO', () => (saved = true));
+
+      expect(facade.saveCodeError()).toBe(
+        'The invitation code is already in use by another Course Cohort',
+      );
+      expect(saved).toBe(false);
+      expect(facade.cohort()?.invitationCode).toBe('INV-100');
+      expect(cohortFacade.updates.length).toBe(0);
+    });
+
+    it('falls back to a generic message for an unexpected error', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(() => new Error('network down'));
+
+      facade.setInvitationCode('MI-CODIGO');
+
+      expect(facade.saveCodeError()).toBe(es.t('courses.layout.setCodeError'));
+    });
+
+    // --- Casos borde ---
+
+    it('ignores a second save while one is in flight', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+
+      facade.setInvitationCode('PRIMERO');
+      facade.setInvitationCode('SEGUNDO');
+
+      expect(coursesService.setCodeCalls.length).toBe(1);
+      expect(facade.isSavingCode()).toBe(true);
+
+      pending.next({ id: 'cohort-100', invitationCode: 'PRIMERO' } as CourseCohortResponse);
+      pending.complete();
+
+      expect(facade.isSavingCode()).toBe(false);
+    });
+
+    it('resets the saving flag after a failure', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(() => new Error('boom'));
+
+      facade.setInvitationCode('MI-CODIGO');
+
+      expect(facade.isSavingCode()).toBe(false);
+    });
+
+    it('clears a previous error when asked and before a new attempt', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(() => new Error('boom'));
+      facade.setInvitationCode('MI-CODIGO');
+      expect(facade.saveCodeError()).not.toBe('');
+
+      facade.clearSaveCodeError();
+      expect(facade.saveCodeError()).toBe('');
+
+      coursesService.setCodeResponse = throwError(() => new Error('boom'));
+      facade.setInvitationCode('OTRO');
+      coursesService.setCodeResponse = of({
+        id: 'cohort-100',
+        invitationCode: 'OK',
+      } as CourseCohortResponse);
+      facade.setInvitationCode('OK');
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    it('does not run onSaved nor show the error once the user moved to another cohort', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      let saved = false;
+      facade.setInvitationCode('MI-CODIGO', () => (saved = true));
+
+      facade.setCohort({ ...mockCohort, id: 'cohort-200' });
+      pending.next({ id: 'cohort-100', invitationCode: 'MI-CODIGO' } as CourseCohortResponse);
+      pending.complete();
+
+      expect(saved).toBe(false);
+      expect(facade.cohort()?.invitationCode).toBe('INV-100');
+
+      const failing = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = failing.asObservable();
+      facade.setInvitationCode('OTRO');
+      facade.setCohort(mockCohort);
+      failing.error(new Error('boom'));
+
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    it('clears the save error together with the cohort context', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(() => new Error('boom'));
+      facade.setInvitationCode('MI-CODIGO');
+
+      facade.clear();
+
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    it('clears the saving flag together with the cohort context', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      facade.setInvitationCode('MI-CODIGO');
+      expect(facade.isSavingCode()).toBe(true);
+
+      facade.clear();
+
+      expect(facade.isSavingCode()).toBe(false);
+      pending.complete();
+    });
+
+    it('does not regenerate and save a custom code at the same time', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      facade.setInvitationCode('MI-CODIGO');
+
+      facade.regenerateInvitationCode();
+      expect(coursesService.regenerateCalls).toBe(0);
+
+      pending.complete();
+      coursesService.regenerateResponse = new Subject<CourseCohortResponse>().asObservable();
+      facade.regenerateInvitationCode();
+      facade.setInvitationCode('OTRO');
+      expect(coursesService.setCodeCalls.length).toBe(1);
+    });
   });
 });

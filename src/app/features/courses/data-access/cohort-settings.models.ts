@@ -3,8 +3,11 @@ import { CohortModality } from './course-cohort.models';
 /** Maximum length accepted by the backend for the cohort display name. */
 export const DISPLAY_NAME_MAX_LENGTH = 100;
 
-/** Maximum length accepted by the backend for the cohort description. */
-export const DESCRIPTION_MAX_LENGTH = 500;
+/** Maximum length of the short description, shared by Course Bases and cohorts. */
+export const SHORT_DESCRIPTION_MAX_LENGTH = 150;
+
+/** Maximum length of the long description, shared by Course Bases and cohorts. */
+export const LONG_DESCRIPTION_MAX_LENGTH = 1500;
 
 /** Maximum length accepted by the backend for the classroom. */
 export const CLASSROOM_MAX_LENGTH = 200;
@@ -14,10 +17,10 @@ export const MAX_STUDENTS_LIMIT = 350;
 
 /**
  * Hours an invitation link stays valid when the cohort configures none.
- * 168 h is the default agreed in the shared contract: the Courses backend
- * must resolve missing settings to this same value.
+ * 72 h is the default of the Courses backend (CohortInvitationRules), which
+ * resolves missing settings to this same value.
  */
-export const DEFAULT_INVITATION_LINK_TTL_HOURS = 168;
+export const DEFAULT_INVITATION_LINK_TTL_HOURS = 72;
 
 /** Lowest link lifetime a cohort may configure, per the Courses rules. */
 export const MIN_INVITATION_LINK_TTL_HOURS = 1;
@@ -61,7 +64,7 @@ export interface CohortSettings {
   maxStudents: number | null;
   tags: string[];
   visibility: 'PUBLIC' | 'PRIVATE';
-  /** Hours an invitation link stays valid (1–720, default 168). */
+  /** Hours an invitation link stays valid (1–720, default 72). */
   invitationLinkTtlHours: number | null;
   /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
   registrationAlertDays: number | null;
@@ -177,13 +180,13 @@ export function readCohortSettings(
       }))
       .filter(l => l.name.trim().length > 0 || l.url.trim().length > 0);
   }
-  const rawDesc =
-    text('shortDescription', 'short_description') ||
-    text('description') ||
-    text('longDescription', 'long_description');
-  const description = rawDesc;
-  const shortDescription = text('shortDescription', 'short_description') || description;
-  const longDescription = text('longDescription', 'long_description') || description;
+  const storedShortDescription = text('shortDescription', 'short_description');
+  const longDescription = text('longDescription', 'long_description');
+  const legacyDescription = text('description');
+  const description = storedShortDescription || legacyDescription || longDescription;
+  // Cohorts saved before the short/long split only have `description`: read it as the short one.
+  // The long description never falls back to the short one, so it can be left empty.
+  const shortDescription = storedShortDescription || (longDescription ? '' : legacyDescription);
   const displayName =
     text('displayName', 'display_name') || text('name', 'cohortName') || text('cohort_name');
   return {

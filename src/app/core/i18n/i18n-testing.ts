@@ -2,6 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { Provider, Signal, computed, signal } from '@angular/core';
 
+import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
@@ -54,13 +55,31 @@ export function provideFakeI18n(dictionary: Record<string, string> = {}): Provid
   return { provide: I18nPort, useValue: new FakeI18nPort(dictionary) };
 }
 
-/** Flattens a nested dictionary into dot-separated keys, e.g. `navbar.items.chat`. */
-function flatten(node: unknown, prefix = ''): Record<string, string> {
-  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
-  return Object.entries(node).reduce<Record<string, string>>(
-    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
-    {},
-  );
+/**
+ * Flattens a nested dictionary into dot-separated keys, e.g. `navbar.items.chat`. It writes into
+ * one object instead of spreading per key, which made it quadratic on the whole dictionary.
+ */
+function flatten(
+  node: unknown,
+  prefix = '',
+  into: Record<string, string> = {},
+): Record<string, string> {
+  if (typeof node !== 'object' || node === null) {
+    into[prefix] = String(node);
+    return into;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    flatten(value, prefix ? `${prefix}.${key}` : key, into);
+  }
+  return into;
+}
+
+/** The Spanish dictionary flattened once: specs ask for it many times per run. */
+let flatSpanish: Readonly<Record<string, string>> | null = null;
+
+function spanishEntries(): Readonly<Record<string, string>> {
+  flatSpanish ??= flatten(es);
+  return flatSpanish;
 }
 
 /**
@@ -71,7 +90,7 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
  */
 export function spanishSubset(...prefixes: string[]): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(flatten(es)).filter(([key]) =>
+    Object.entries(spanishEntries()).filter(([key]) =>
       prefixes.some(prefix => key.startsWith(`${prefix}.`)),
     ),
   );
@@ -83,10 +102,41 @@ export function spanishSubset(...prefixes: string[]): Record<string, string> {
  */
 export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
   registerLocaleData(localeEsAr, 'es-AR');
-  return new FakeI18nPort({ ...flatten(es), ...extra });
+  return new FakeI18nPort({ ...spanishEntries(), ...extra });
 }
 
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
 export function provideSpanishI18n(extra: Record<string, string> = {}): Provider {
   return { provide: I18nPort, useValue: spanishI18n(extra) };
+}
+
+/** The English dictionary flattened once, like the Spanish one. */
+let flatEnglish: Readonly<Record<string, string>> | null = null;
+
+/** `FakeI18nPort` backed by the real English dictionary, with `lang()` set to `'en'`. */
+export function englishI18n(extra: Record<string, string> = {}): FakeI18nPort {
+  flatEnglish ??= flatten(en);
+  const port = new FakeI18nPort({ ...flatEnglish, ...extra });
+  void port.setLang('en');
+  return port;
+}
+
+/** Provides `FakeI18nPort` backed by the real English dictionary, for specs that check the English copy. */
+export function provideEnglishI18n(extra: Record<string, string> = {}): Provider {
+  return { provide: I18nPort, useValue: englishI18n(extra) };
+}
+
+/**
+ * Provides a port that answers from the real Spanish or English dictionary by its current `lang()`,
+ * for specs that switch the language at runtime with `setLang()`. It starts in Spanish.
+ */
+export function provideSwitchableI18n(): Provider {
+  const es = spanishI18n();
+  const en = englishI18n();
+  class SwitchablePort extends FakeI18nPort {
+    override t(key: string, params?: I18nParams): string {
+      return (this.lang() === 'en' ? en : es).t(key, params);
+    }
+  }
+  return { provide: I18nPort, useValue: new SwitchablePort() };
 }

@@ -1,0 +1,22 @@
+<div
+  class="card-mockup"
+  [class.has-custom-color]="!!color()"
+  [style.--cohort-color]="color() || null"
+>
+  <div class="mockup-accent-bar" aria-hidden="true"></div>
+  <div class="mockup-header">
+    <div class="mockup-title">
+      @if (color()) {
+        <span class="mockup-color-dot" [style.background]="color()" aria-hidden="true"></span>
+      }
+      <span>{{ courseName() || ('courses.colorPicker.previewName' | t) }}</span>
+    </div>
+    <span class="mockup-badge">{{ 'courses.colorPicker.previewBadge' | t }}</span>
+  </div>
+  <p class="mockup-desc">{{ 'courses.colorPicker.previewDesc' | t }}</p>
+  <div class="mockup-footer">
+    <span class="hex-badge">
+      {{ color() ? color().toUpperCase() : ('courses.colorPicker.noCustomColor' | t) }}
+    </span>
+  </div>
+</div>

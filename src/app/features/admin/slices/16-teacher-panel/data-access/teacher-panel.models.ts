@@ -11,6 +11,9 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
+/** Endpoint to post manual pedagogical notices (S3-31 / S3-33). */
+export const NOTICES_ENDPOINT = '/backoffice/reports/notices';
+
 /**
  * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
  * not fill it yet, so it can arrive null even though the shared contract types it as present.
@@ -271,4 +274,22 @@ export function toFreshnessStats(freshness: DataFreshness | null): SourceIngesti
     minutesSinceLastEvent: source.minutesSinceLastEvent,
     thresholdMinutes: freshness.thresholdMinutes,
   }));
+}
+
+/** Result of a manual notice after passing through caseConverterInterceptor. */
+export interface ManualNoticeResult {
+  noticeId: string;
+  eventId: string;
+  createdAt: string;
+  replayed: boolean;
+}
+
+/** Chronological action performed by a student (Taiga #11597). */
+export interface StudentActionItem {
+  id: string;
+  action: string;
+  category: 'challenge' | 'gamification' | 'notice' | 'session';
+  badgeTone: 'primary' | 'success' | 'danger' | 'gold' | 'neutral';
+  timestamp?: string | null;
+  detail?: string;
 }

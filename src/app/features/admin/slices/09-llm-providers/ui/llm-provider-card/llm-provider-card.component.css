@@ -1,0 +1,150 @@
+/* The host is a grid so the card fills whatever cell the list gives it (equal-height cards). */
+:host {
+  display: grid;
+  min-width: 0;
+}
+
+/*
+ * One structure for every card: who it is and its status with the ⋮ menu on the first row, how
+ * many functions use it on the second. The second row takes the spare height, so a card stretched
+ * by the grid keeps its content at the top.
+ */
+.provider {
+  position: relative;
+  display: grid;
+  grid-template:
+    'identity side' auto
+    'usage usage' 1fr / minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+/*
+ * The provider name is a real button, and its hit area stretches over the whole card, so a click
+ * anywhere opens the detail through that button (and focus can come back to it). The border
+ * follows that area: it lights up on hover and on keyboard focus, not over the ⋮ menu.
+ */
+.provider:has(.open:hover),
+.provider:has(.open:focus-visible) {
+  border-color: var(--tpi-primary);
+}
+
+.provider:has(.open:focus-visible) {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.open {
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+/* The card draws the focus ring, so the button does not draw a second one inside it. */
+.open:focus-visible {
+  outline: none;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+/* The menu and the destination stay above the button's area: the menu keeps its own clicks and
+   the destination can be selected and copied. */
+.side,
+.meta {
+  position: relative;
+  z-index: 1;
+}
+
+.identity-row {
+  display: flex;
+  grid-area: identity;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.logo {
+  flex: none;
+}
+
+.identity {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.meta,
+.usage {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.meta {
+  justify-self: start;
+}
+
+.usage {
+  grid-area: usage;
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: side;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+}
+
+/* List view: one dense line (identity, usage, status). */
+.row {
+  grid-template: 'identity usage side' auto / minmax(0, 1fr) auto auto;
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+@media (width <= 40rem) {
+  .provider,
+  .row {
+    grid-template:
+      'identity' auto
+      'side' auto
+      'usage' auto / minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .side {
+    justify-content: flex-start;
+    justify-self: start;
+  }
+}

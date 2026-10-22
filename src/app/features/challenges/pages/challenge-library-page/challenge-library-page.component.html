@@ -1,9 +1,4 @@
 <section class="library" aria-labelledby="library-heading">
-  <generic-breadcrumb
-    [items]="breadcrumbs()"
-    [navLabel]="'challengeLibrary.navigation' | t"
-    (itemClick)="onBreadcrumbClick($event)"
-  />
   <header>
     <generic-title id="library-heading" #heading tabindex="-1" [level]="1">
       {{ 'challengeLibrary.title' | t }}
@@ -21,6 +16,7 @@
       />
       <generic-view-toggle
         class="view-toggle"
+        size="control"
         [mode]="viewMode()"
         (modeChange)="setViewMode($event)"
         [groupLabel]="'challengeLibrary.view.label' | t"
@@ -29,14 +25,13 @@
         [listLabel]="'challengeLibrary.view.list' | t"
         [listTitle]="'challengeLibrary.view.list' | t"
       />
-      <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
-      <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
-      <div class="refresh-status" aria-hidden="true">
-        @if (resource.isLoading() && snapshot()) {
-          <generic-spinner size="sm" [label]="'challengeLibrary.loading' | t" />
-        }
-      </div>
     </div>
+    <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
+    @if (resource.isLoading() && snapshot()) {
+      <div class="refresh-status" aria-hidden="true">
+        <generic-spinner size="sm" />
+      </div>
+    }
     <div class="announcement" role="status" aria-live="polite">
       @if (resource.isLoading()) {
         {{ 'challengeLibrary.loading' | t }}
@@ -99,22 +94,25 @@
             [attr.aria-label]="'challengeLibrary.tableLabel' | t"
           >
             <generic-table
+              [caption]="'challengeLibrary.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
             >
               <ng-template genericTableCell="challenge" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
-                <div class="challenge-title">{{ item.title }}</div>
+                <generic-cell-name [name]="item.title" [sub]="difficultyLabel(item)" />
                 <div class="challenge-meta">
                   <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
                     {{ typeLabel(item) }}
                   </generic-badge>
-                  <span>{{ difficultyLabel(item) }}</span>
                 </div>
               </ng-template>
+              <!-- ui-review: single row preview action does not need a full kebab menu -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
                 <div class="row-actions">
                   <generic-button
@@ -132,13 +130,13 @@
         }
       } @else {
         <generic-empty-state
-          [title]="(query().trim() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
+          [title]="(appliedQuery() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
           [description]="
-            (query().trim() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
+            (appliedQuery() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
               | t
           "
         />
-        @if (query().trim()) {
+        @if (appliedQuery()) {
           <div class="feedback">
             <generic-button variant="ghost" (click)="query.set('')">
               {{ 'challengeLibrary.clearSearch' | t }}
@@ -155,6 +153,7 @@
       @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
+            appAnnouncePagination
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"

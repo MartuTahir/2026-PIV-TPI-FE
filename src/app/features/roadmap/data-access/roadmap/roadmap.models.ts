@@ -14,8 +14,24 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+/** Runtime values of {@link NodeType}, for validating untrusted data. */
+export const NODE_TYPES = [
+  'theory',
+  'theoretical-challenge',
+  'practical-challenge',
+  'boss',
+  'milestone',
+] as const satisfies readonly NodeType[];
+
 // Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+/** Runtime values of {@link LivesPolicy}, for validating untrusted data. */
+export const LIVES_POLICIES = [
+  'STANDARD',
+  'RECOVERY',
+  'LLM',
+] as const satisfies readonly LivesPolicy[];
 
 // Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
 // (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
@@ -30,6 +46,18 @@ export type IconKey =
   | 'generic_key'
   | 'generic_skull';
 
+/** Runtime values of {@link IconKey}, for validating untrusted data. */
+export const ICON_KEYS = [
+  'generic_star',
+  'generic_gem',
+  'generic_sword',
+  'generic_book',
+  'generic_lightning',
+  'generic_medal',
+  'generic_key',
+  'generic_skull',
+] as const satisfies readonly IconKey[];
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -37,6 +65,12 @@ export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
 
 // PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
 export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+/** Runtime values of {@link Difficulty}, for validating untrusted data. */
+export const DIFFICULTIES = [
+  'BASIC',
+  'MEDIUM',
+  'ADVANCED',
+] as const satisfies readonly Difficulty[];
 // Single source of truth for XP by difficulty — used both by the editor (to show the
 // teacher how much the challenge will be worth) and by the student's map (to actually award it).
 export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
@@ -100,14 +134,23 @@ export interface Activity {
   // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
   positionX: number;
   positionY: number;
+  // Order of the node inside its unit as the backend keeps it (1-based, may have gaps after a
+  // delete). Absent on sections saved before this field: read it through `sortOrderOf()`.
+  sortOrder?: number;
   // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
+  // The same rule as a tree (HU-59), as the backend reads it: a flat rule comes as a one-level
+  // group. Absent when the node has no rules.
+  rule?: RuleGroup;
   // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
+  // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
+  challengeUnavailable?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -174,11 +217,34 @@ export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): Pr
   return node.prerequisiteMode ?? 'AND';
 }
 
+/** Order of a node: its `sortOrder` when known, else its 1-based position in the list. */
+export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): number {
+  return node.sortOrder ?? index + 1;
+}
+
+/** A node a rule requires: a leaf of the rule tree (HU-59). */
+export interface RuleLeaf {
+  elementId: string;
+}
+
+/** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
+export interface RuleGroup {
+  op: PrerequisiteMode;
+  operands: RuleNode[];
+  /** Experience the student also needs (HU-58), only in the root group of a unit rule. */
+  minXp?: number;
+}
+
+/** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
+export type RuleNode = RuleLeaf | RuleGroup;
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+  /** The rule as a tree; absent when the backend did not send it. */
+  rule?: RuleGroup;
 }
 
 /** A course-cohort that has a roadmap, as listed for the teacher and the student. */
@@ -228,6 +294,9 @@ export interface Section {
   xpThreshold: number;
   order: number;
   activities: Activity[];
+  // Hidden for the student (mirror of Courses). Absent means visible; false keeps the
+  // unit and its nodes in the editor, marked as hidden, instead of reading as given up.
+  visible?: boolean;
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;
@@ -235,6 +304,9 @@ export interface Section {
   // before entering this one. Absent or empty means open; absent mode is 'AND'.
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteSectionIds?: string[];
+  // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
+  // Absent for no rule or a flat one, which is read from the two fields above.
+  rule?: RuleGroup;
 }
 
 export interface Roadmap {
@@ -246,12 +318,32 @@ export interface Roadmap {
   connections: Connection[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
+  /**
+   * Groups of the student and the one this roadmap was read with (HU-44, T-33.1). Only present
+   * when the backend filters the roadmap by group; absent for staff and with the filter off.
+   */
+  groupSelection?: GroupSelection;
+}
+
+/** A group (commission) of the student in the course. */
+export interface GroupOption {
+  id: string;
+  name: string;
+}
+
+/** Groups the student can see the roadmap with, and the one the response used. */
+export interface GroupSelection {
+  availableGroups: GroupOption[];
+  /** null when the student has no group. */
+  selectedGroupId: string | null;
 }
 
 export interface NewSection {
   name: string;
   xpThreshold: number;
   biome?: Biome;
+  /** Visible description of the unit; the backend does not store it yet (kept in the form). */
+  description?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */
@@ -273,13 +365,45 @@ export type NodeBlockReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
+  // Accounting or Courses did not answer and there is no fresh data (HT-31, T-31.1).
+  | 'origin_unavailable'
+  // The Motor archived the node's challenge (HT-32, T-32.1).
+  | 'challenge_unavailable'
+  // Courses date restriction window is not met (T-49.12).
+  | 'date_restricted'
+  | 'exam_date_restricted'
+  // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
+  | 'group_restricted'
   | 'unknown';
+
+/**
+ * What the student still lacks of a combined rule (HU-59 CA4), as the backend evaluates it: only the
+ * parts that are not met. A met leaf or group is simply absent, so it is read against the full rule.
+ */
+export interface MissingRule {
+  /** How the missing elements combine: all of them (AND) or any one (OR). */
+  op: PrerequisiteMode;
+  /** XP still needed to reach the group's minimum; 0 when it has none or it is reached. */
+  missingXp: number;
+  /** Nodes (or units) of the group not passed yet. */
+  missingElements: string[];
+  /** Child groups that are not met. */
+  missingGroups: MissingRule[];
+}
 
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean;
+  /** What is left of the node's own rule; only with `prerequisite_pending`, absent on an older backend (T-59.5). */
+  missing?: MissingRule;
+  /** What is left of the rule of the node's unit; only with `unit_prerequisite_pending` (T-59.5). */
+  unitMissing?: MissingRule;
 }
 
 export interface Progress {
@@ -287,6 +411,10 @@ export interface Progress {
   courseCohortId: string;
   xpTotal: number;
   currentLives: number; // PAR-12: max 3
+  /** Current streak of consecutive days with activity (HU-73, T-73.2). */
+  currentStreak: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
+  maxStreak: number;
   nodes: NodeProgress[];
   /** Append-only movements of the mock to mark theory content as read. */
   readingsContent?: ReadingContent[];

@@ -1,0 +1,475 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { GradingProfile } from '../../data-access/auto-grading.models';
+import { ExecutionLimitsFormComponent } from './execution-limits-form.component';
+
+const MOCK_PROFILES: readonly GradingProfile[] = [
+  {
+    id: 'java21-junit',
+    displayName: 'Java 21 + JUnit 5',
+    desktopToolchainImage: null,
+    cardTypes: [],
+    limits: {
+      defaultTimeoutSec: 120,
+      maxTimeoutSec: 120,
+      timeoutOptionsSec: [30, 60, 120],
+      defaultMemoryMb: 1024,
+      maxMemoryMb: 1024,
+      memoryOptionsMb: [256, 512, 1024],
+    },
+  },
+  {
+    id: 'python3-pytest',
+    displayName: 'Python 3.12 + PyTest',
+    desktopToolchainImage: null,
+    cardTypes: [],
+    limits: {
+      defaultTimeoutSec: 60,
+      maxTimeoutSec: 60,
+      timeoutOptionsSec: [15, 30, 60],
+      defaultMemoryMb: 512,
+      maxMemoryMb: 512,
+      memoryOptionsMb: [128, 256, 512],
+    },
+  },
+];
+
+describe('ExecutionLimitsFormComponent', () => {
+  let fixture: ComponentFixture<ExecutionLimitsFormComponent>;
+  let component: ExecutionLimitsFormComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ExecutionLimitsFormComponent],
+      providers: [
+        provideFakeI18n({
+          'autoGrading.profile': 'Perfil de ejecución',
+          'autoGrading.profilePlaceholder': 'Seleccionar un perfil',
+          'autoGrading.image': 'Imagen base',
+          'autoGrading.timeout': 'Límite de tiempo',
+          'autoGrading.timeoutUnit': '{{ n }} s',
+          'autoGrading.memory': 'Límite de memoria',
+          'autoGrading.memoryUnit': '{{ n }} MB',
+          'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
+          'autoGrading.target.label': 'Destino de ejecución',
+        }),
+      ],
+    });
+
+    fixture = TestBed.createComponent(ExecutionLimitsFormComponent);
+    component = fixture.componentInstance;
+  });
+
+  describe('T2: profile selector', () => {
+    it('renders the GenericSelect with options mapped from profiles input', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl).not.toBeNull();
+
+      const options = Array.from(selectEl?.options ?? []);
+      // options include placeholder plus mapped profiles
+      const profileOptions = options.filter(opt => opt.value !== '');
+      expect(profileOptions.map(opt => opt.value)).toEqual(['java21-junit', 'python3-pytest']);
+      expect(profileOptions.map(opt => opt.text.trim())).toEqual([
+        'Java 21 + JUnit 5',
+        'Python 3.12 + PyTest',
+      ]);
+    });
+
+    it('sets the select value to selectedProfileId', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'python3-pytest');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl?.value).toBe('python3-pytest');
+    });
+
+    it('emits profileChange when a new profile is selected', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.detectChanges();
+
+      let emittedId: string | null = null;
+      component.profileChange.subscribe((id: string) => {
+        emittedId = id;
+      });
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl).not.toBeNull();
+      if (selectEl) {
+        selectEl.value = 'python3-pytest';
+        selectEl.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      expect(emittedId).toBe('python3-pytest');
+    });
+  });
+
+  describe('T4: time and memory GenericSegmented limits', () => {
+    it('renders timeout options in GenericSegmented with mapped string labels', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      expect(timeoutSegmented).not.toBeNull();
+
+      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
+      expect(buttons.map(b => b.textContent?.trim())).toEqual(['30 s', '60 s', '120 s']);
+
+      const selectedButton = timeoutSegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('60 s');
+    });
+
+    it('renders memory options in GenericSegmented with mapped string labels', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      expect(memorySegmented).not.toBeNull();
+
+      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
+      expect(buttons.map(b => b.textContent?.trim())).toEqual(['256 MB', '512 MB', '1024 MB']);
+
+      const selectedButton = memorySegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('512 MB');
+    });
+
+    it('emits timeoutChange with number when a timeout option is clicked', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 30);
+      fixture.detectChanges();
+
+      let emittedTimeout: number | null = null;
+      component.timeoutChange.subscribe((sec: number) => {
+        emittedTimeout = sec;
+      });
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
+      const option120 = buttons.find(b => b.textContent?.trim() === '120 s');
+      expect(option120).toBeDefined();
+
+      option120?.click();
+      fixture.detectChanges();
+
+      expect(emittedTimeout).toBe(120);
+    });
+
+    it('emits memoryChange with number when a memory option is clicked', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 256);
+      fixture.detectChanges();
+
+      let emittedMemory: number | null = null;
+      component.memoryChange.subscribe((mb: number) => {
+        emittedMemory = mb;
+      });
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
+      const option1024 = buttons.find(b => b.textContent?.trim() === '1024 MB');
+      expect(option1024).toBeDefined();
+
+      option1024?.click();
+      fixture.detectChanges();
+
+      expect(emittedMemory).toBe(1024);
+    });
+
+    it('updates displayed timeout when timeoutSec input changes', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 30);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const selectedButton = timeoutSegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('60 s');
+    });
+
+    it('updates displayed memory when memoryMb input changes', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 256);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      const selectedButton = memorySegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('512 MB');
+    });
+
+    it('updates displayed profile when selectedProfileId input changes', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('selectedProfileId', 'python3-pytest');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl?.value).toBe('python3-pytest');
+    });
+  });
+
+  describe('T6: bridged disabled and error states', () => {
+    it('bridges disabled state to GenericSelect and GenericSegmented options', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl?.disabled).toBe(true);
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
+      expect(segmentedButtons.length).toBeGreaterThan(0);
+      for (const btn of Array.from(segmentedButtons)) {
+        expect(btn.disabled).toBe(true);
+      }
+    });
+
+    it('bridges profile error to GenericSelect [error]', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      // When profileId is empty, profileError returns the translated validation message
+      const errorEl = host.querySelector('generic-select .tpi-err');
+      expect(errorEl?.textContent).toContain('Debe seleccionar un perfil');
+    });
+  });
+
+  describe('HU-8.3-T9: Sandbox errors', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+    });
+
+    it('shows the Sandbox profile error under the profile select', () => {
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-select .tpi-err')?.textContent).toContain(
+        'El perfil no está disponible.',
+      );
+    });
+
+    it('keeps the local profile error when the profile also has a Sandbox error', () => {
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const error = host.querySelector('generic-select .tpi-err')?.textContent ?? '';
+      expect(error).toContain('Debe seleccionar un perfil');
+      expect(error).not.toContain('El perfil no está disponible.');
+    });
+
+    it('shows the time and memory Sandbox errors as text under their controls', () => {
+      fixture.componentRef.setInput('timeoutServerError', 'Supera el máximo de 60.');
+      fixture.componentRef.setInput('memoryServerError', 'Tiene que ser al menos 1.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')?.textContent).toContain(
+        'Supera el máximo de 60.',
+      );
+      expect(host.querySelector('[data-testid="memory-server-error"]')?.textContent).toContain(
+        'Tiene que ser al menos 1.',
+      );
+    });
+
+    it('shows no Sandbox error text when there is none', () => {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="memory-server-error"]')).toBeNull();
+    });
+  });
+
+  describe('T8: accessibility and keyboard navigation', () => {
+    it('uses label input on generic-segmented without conflicting aria-labelledby on host (point 8c)', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+
+      expect(timeoutSegmented?.hasAttribute('aria-labelledby')).toBe(false);
+      expect(memorySegmented?.hasAttribute('aria-labelledby')).toBe(false);
+
+      const timeoutGroup = timeoutSegmented?.querySelector('[role="group"]');
+      const memoryGroup = memorySegmented?.querySelector('[role="group"]');
+      expect(timeoutGroup?.getAttribute('aria-label')).toBe('Límite de tiempo');
+      expect(memoryGroup?.getAttribute('aria-label')).toBe('Límite de memoria');
+    });
+  });
+
+  describe('Signal Forms integration', () => {
+    it('initializes executionForm with formModel derived from inputs', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+
+      expect(component.formModel()).toEqual({
+        profileId: 'java21-junit',
+        timeoutSec: '60',
+        memoryMb: '512',
+      });
+      expect(component.executionForm.profileId().value()).toBe('java21-junit');
+      expect(component.executionForm.timeoutSec().value()).toBe('60');
+      expect(component.executionForm.memoryMb().value()).toBe('512');
+      expect(component.executionForm.profileId().valid()).toBe(true);
+    });
+
+    it('marks profileId as invalid with required error when profileId is empty', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.detectChanges();
+
+      expect(component.executionForm.profileId().valid()).toBe(false);
+      expect(component.executionForm.profileId().errors().length).toBeGreaterThan(0);
+      expect(component.profileError()).toBe('Debe seleccionar un perfil');
+    });
+
+    it('disables executionForm fields when disabled input is true', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      expect(component.executionForm.profileId().disabled()).toBe(true);
+      expect(component.executionForm.timeoutSec().disabled()).toBe(true);
+      expect(component.executionForm.memoryMb().disabled()).toBe(true);
+    });
+  });
+
+  describe('execution target', () => {
+    const KINDS = [
+      { value: 'JENKINS', label: 'Jenkins' },
+      { value: 'GITHUB_ACTIONS', label: 'GitHub Actions', disabled: true },
+    ];
+    const segmented = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-segmented"]');
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(segmented()?.querySelectorAll('button') ?? []);
+
+    it('hidesTheFieldUntilThereAreTargets', () => {
+      fixture.detectChanges();
+
+      expect(segmented()).toBeNull();
+    });
+
+    it('showsOneButtonPerCiAndMarksTheChosenOne', () => {
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      expect(buttons().map(b => b.textContent?.trim())).toEqual(['Jenkins', 'GitHub Actions']);
+      expect(segmented()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe(
+        'Jenkins',
+      );
+    });
+
+    it('emitsTheChosenCi', () => {
+      let chosen: string | null = null;
+      component.targetChange.subscribe(value => (chosen = value));
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      buttons()
+        .find(b => b.textContent?.trim() === 'GitHub Actions')
+        ?.click();
+
+      expect(chosen).toBe('GITHUB_ACTIONS');
+    });
+
+    it('disablesTheCiWithoutAnActiveTarget', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.detectChanges();
+
+      expect(buttons().find(b => b.textContent?.trim() === 'GitHub Actions')?.disabled).toBe(true);
+    });
+
+    it('explainsWhyTheTargetCannotChangeWhenItIsLocked', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-locked"]')
+          ?.textContent,
+      ).toContain('Ya hay entregas de alumnos.');
+    });
+
+    it('showsTheErrorOfAFailedAssignment', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetError', 'No se pudo guardar el destino.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-error"]')
+          ?.textContent,
+      ).toContain('No se pudo guardar el destino.');
+    });
+  });
+});

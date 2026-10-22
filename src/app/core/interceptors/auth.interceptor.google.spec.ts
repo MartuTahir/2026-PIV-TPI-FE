@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../auth/auth.service';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { authInterceptor } from './auth.interceptor';
 
@@ -43,6 +44,7 @@ describe('authInterceptor with the Google types', () => {
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: router },
         { provide: ToastService, useValue: toast },
+        provideFakeI18n(),
       ],
     });
     http = TestBed.inject(HttpClient);

@@ -1,15 +1,20 @@
 import { HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 
+import { COHORT_PARAM } from './course-bank';
+import { categoryFilterParams } from './item-category.models';
 import {
   BANK_LIST_PAGE_SIZE,
+  BANK_MAX_PAGE_SIZE,
   BANK_SEARCH_MAX_LENGTH,
   BankPage,
   BankSort,
   TheoryItem,
+  TheoryItemImpact,
   TheoryItemRequest,
   TheoryItemSummary,
   TheoryItemType,
@@ -37,6 +42,10 @@ export interface BankPageQuery {
   q?: string;
   /** Order of the listing, or undefined for the backend default (newest first). */
   sort?: BankSort;
+  /** HU111: the course whose bank is listed, or undefined for the whole bank of the professor. */
+  cohortId?: string;
+  /** HU110: a category id, `NONE` for the questions without one, or undefined for every question. */
+  category?: string;
 }
 
 /**
@@ -44,7 +53,7 @@ export interface BankPageQuery {
  * paginates, filters, searches and orders; newest questions first by default.
  * The search is trimmed and cut to the length the backend accepts, and only
  * the parameters in use are sent.
- * @param query the page, its size and the optional type, search and order
+ * @param query the page, its size and the optional type, search, order, course and category
  * @returns the bank listing request
  */
 export const bankPageRequest = ({
@@ -53,8 +62,13 @@ export const bankPageRequest = ({
   size,
   q,
   sort,
+  cohortId,
+  category,
 }: BankPageQuery): HttpResourceRequest => {
-  const params: Record<string, string | number> = { page, size };
+  const params: Record<string, string | number> = { page, size, ...categoryFilterParams(category) };
+  if (cohortId) {
+    params[COHORT_PARAM] = cohortId;
+  }
   if (type) {
     params['type'] = type;
   }
@@ -83,6 +97,8 @@ export class TheoryBankService {
   private readonly pageIndex = signal(0);
   private readonly searchText = signal('');
   private readonly sortOrder = signal<BankSort | undefined>(undefined);
+  private readonly course = signal<string | undefined>(undefined);
+  private readonly categoryFilter = signal<string | undefined>(undefined);
 
   /** Question type currently used to filter the bank, if any. */
   readonly selectedType = this.typeFilter.asReadonly();
@@ -96,6 +112,12 @@ export class TheoryBankService {
   /** Order currently applied, or undefined for the backend default. */
   readonly sort = this.sortOrder.asReadonly();
 
+  /** HU111: the course whose bank is listed and loaded, or undefined outside a course. */
+  readonly cohortId = this.course.asReadonly();
+
+  /** HU110: the category filter applied: a category id, `NONE`, or undefined for every question. */
+  readonly selectedCategory = this.categoryFilter.asReadonly();
+
   /** One page of the professor's bank with the current version of each question. */
   readonly items = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
     bankPageRequest({
@@ -104,8 +126,22 @@ export class TheoryBankService {
       size: BANK_LIST_PAGE_SIZE,
       q: this.searchText(),
       sort: this.sortOrder(),
+      cohortId: this.course(),
+      category: this.categoryFilter(),
     }),
   );
+
+  /**
+   * HU111: works on the bank of a course. Changing course starts again from the
+   * first page, since the other course has other questions.
+   * @param cohortId the course, or undefined for the whole bank outside a course
+   */
+  useCourse(cohortId: string | undefined): void {
+    if (cohortId !== this.course()) {
+      this.course.set(cohortId);
+      this.pageIndex.set(0);
+    }
+  }
 
   /**
    * Searches the statements of the bank, starting again from the first page.
@@ -135,6 +171,15 @@ export class TheoryBankService {
   }
 
   /**
+   * HU110: filters the bank by category, starting again from the first page.
+   * @param category a category id, `NONE` for the questions without one, or undefined for all
+   */
+  filterByCategory(category: string | undefined): void {
+    this.categoryFilter.set(category);
+    this.pageIndex.set(0);
+  }
+
+  /**
    * Lists another page of the bank.
    * @param page zero-based page number; negative values are ignored
    */
@@ -149,6 +194,7 @@ export class TheoryBankService {
    */
   resetFilters(): void {
     this.typeFilter.set(undefined);
+    this.categoryFilter.set(undefined);
     this.pageIndex.set(0);
     this.searchText.set('');
     this.sortOrder.set(undefined);
@@ -162,6 +208,30 @@ export class TheoryBankService {
   }
 
   /**
+   * HU110: every question of a filter, across all its pages, for "add all of this category". It
+   * asks for the largest page the backend serves and then for the rest of the pages at once.
+   * @param query the filter; page and size are chosen here
+   * @returns the questions, in the order of the listing
+   */
+  fetchAll(query: Omit<BankPageQuery, 'page' | 'size'>): Observable<TheoryItemSummary[]> {
+    const page = (index: number): Observable<BankPage<TheoryItemSummary>> => {
+      const { url, params } = bankPageRequest({ ...query, page: index, size: BANK_MAX_PAGE_SIZE });
+      return this.httpService.get<BankPage<TheoryItemSummary>>(url, {
+        params: params as Record<string, string | number>,
+      });
+    };
+    return page(0).pipe(
+      switchMap(first =>
+        first.totalPages <= 1
+          ? of(first.content)
+          : forkJoin(
+              Array.from({ length: first.totalPages - 1 }, (_, index) => page(index + 1)),
+            ).pipe(map(rest => [first, ...rest].flatMap(bankPage => bankPage.content))),
+      ),
+    );
+  }
+
+  /**
    * Fetches an individual question by its itemId.
    * @param itemId the ID of the item
    * @returns observable with the question details
@@ -171,13 +241,17 @@ export class TheoryBankService {
   }
 
   /**
-   * Creates a new question in the theory bank.
+   * Creates a new question in the bank of a course (HU111: the backend creates
+   * no question of the bank outside a course).
    * @param request the question creation payload
+   * @param cohortId the course the question belongs to
    * @returns observable with the created question
    */
-  createItem(request: TheoryItemRequest): Observable<TheoryItem> {
+  createItem(request: TheoryItemRequest, cohortId: string): Observable<TheoryItem> {
     return this.httpService
-      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request)
+      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
+        params: { [COHORT_PARAM]: cohortId },
+      })
       .pipe(tap(() => this.reload()));
   }
 
@@ -189,8 +263,27 @@ export class TheoryBankService {
    */
   updateItem(itemId: number, request: TheoryItemRequest): Observable<TheoryItem> {
     return this.httpService
-      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request)
+      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request, {
+        // HU51: the editor and the composer explain every failure on the page, so the global toast
+        // would only repeat it with the raw backend key. A new context per request (see inlineErrors).
+        context: inlineErrors(),
+      })
       .pipe(tap(() => this.reload()));
+  }
+
+  /**
+   * HU51 (CA1): what an edit would change if saved — its classification, the submissions it would
+   * recalculate and the contents they belong to. The backend saves nothing.
+   * @param itemId the question being edited
+   * @param request the proposed edit, the same body the PUT would send
+   * @returns observable with the impact
+   */
+  previewImpact(itemId: number, request: TheoryItemRequest): Observable<TheoryItemImpact> {
+    return this.httpService.post<TheoryItemImpact>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}/impact`,
+      request,
+      { context: inlineErrors() },
+    );
   }
 
   /**

@@ -1,13 +1,17 @@
 <fieldset class="form-section">
   <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
   @if (error('payload')) {
-    <div class="field-error-banner">{{ error('payload') }}</div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload') }}</p>
+    </generic-callout>
   }
   <div class="matching-columns-grid">
     <div class="matching-col">
       <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
       @if (error('payload.left')) {
-        <div class="field-error-banner">{{ error('payload.left') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ error('payload.left') }}</p>
+        </generic-callout>
       }
       <div class="col-items-list">
         @for (item of left(); track $index) {
@@ -23,24 +27,27 @@
             @if (left().length > 1) {
               <generic-button
                 variant="ghost"
+                destructive
                 size="sm"
+                [ariaLabel]="'theoryForm.removeConcept' | t: { n: $index + 1 }"
                 (click)="removeLeft.emit($index)"
-                [title]="'theoryForm.remove' | t"
               >
-                ✕
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>
         }
       </div>
-      <generic-button variant="cyan" size="sm" (click)="addLeft.emit()">
+      <generic-button variant="secondary" size="sm" (click)="addLeft.emit()">
         {{ 'theoryForm.addConcept' | t }}
       </generic-button>
     </div>
     <div class="matching-col">
       <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
       @if (error('payload.right')) {
-        <div class="field-error-banner">{{ error('payload.right') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ error('payload.right') }}</p>
+        </generic-callout>
       }
       <div class="col-items-list">
         @for (item of right(); track $index) {
@@ -56,17 +63,18 @@
             @if (right().length > 1) {
               <generic-button
                 variant="ghost"
+                destructive
                 size="sm"
+                [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
                 (click)="removeRight.emit($index)"
-                [title]="'theoryForm.remove' | t"
               >
-                ✕
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>
         }
       </div>
-      <generic-button variant="cyan" size="sm" (click)="addRight.emit()">
+      <generic-button variant="secondary" size="sm" (click)="addRight.emit()">
         {{ 'theoryForm.addOption' | t }}
       </generic-button>
     </div>
@@ -74,7 +82,9 @@
   <div class="pairs-definition-section">
     <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
     @if (error('criterion.pairs') || error('criterion')) {
-      <div class="field-error-banner">{{ error('criterion.pairs') || error('criterion') }}</div>
+      <generic-callout class="field-error-banner" tone="danger" density="compact">
+        <p>{{ error('criterion.pairs') || error('criterion') }}</p>
+      </generic-callout>
     }
     <div class="pairs-list">
       @for (leftItem of left(); track $index) {

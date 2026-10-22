@@ -1,0 +1,139 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.goals-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.head-block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.head-text {
+  min-width: 0;
+}
+
+.head-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-retro);
+  font-size: var(--fs-h1-px);
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+}
+
+:host-context([data-appearance='sober']) h1 {
+  font-size: var(--fs-h1);
+  line-height: 1.15;
+}
+
+.subtitle {
+  max-width: 64ch;
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+}
+
+.goals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-item {
+  display: grid;
+  min-width: 0;
+}
+
+.results:focus {
+  outline: none;
+}
+
+.results:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+/* Same list as the offers grid view: one row per line. */
+.goals-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals-list > li {
+  min-width: 0;
+}
+
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The tabs scroll inside their own box instead of stretching the page. */
+.toolbar-row generic-tabs {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Stays at the end of the toolbar even when the tabs wrap. */
+.view-toggle {
+  margin-left: auto;
+}
+
+/* generic-pagination is size-contained: it needs the full row width to lay out on one line. */
+.pagination-wrapper {
+  display: block;
+  margin-top: var(--space-4);
+}
+
+.pagination-wrapper generic-pagination {
+  width: 100%;
+}

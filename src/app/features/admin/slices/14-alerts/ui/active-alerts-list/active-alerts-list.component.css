@@ -2,47 +2,101 @@
   display: block;
 }
 
+.alerts-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.filter-search {
+  flex: 1 1 280px;
+}
+
+.filter-course {
+  flex: 1 1 200px;
+}
+
+.filter-status,
+.filter-view {
+  flex: 0 0 auto;
+}
+
 .alerts-container {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+/* Each item holds one card, which fills the height of its grid row. */
+.alert-item {
+  display: flex;
+}
+
+/* The card stretches to the height of its row, and the kit's inner card stretches with it. The
+   colored edge is drawn on that inner card, not on the host element, so it follows the card's
+   shape and never grows past it. */
 .alert-card {
-  display: block;
-  border-left: 4px solid var(--tpi-danger);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.alert-card.alert-resolved {
-  border-left-color: var(--tpi-success);
+.alert-card ::ng-deep .tpi-card {
+  flex: 1 1 auto;
+  border-left: 4px solid var(--tpi-success);
+}
+
+.alert-card.alert-inactive ::ng-deep .tpi-card {
+  border-left-color: var(--tpi-text-secondary);
 }
 
 .alert-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
+  min-height: 2.25rem;
 }
 
 .alert-title-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  flex: 1 1 auto;
 }
 
 .indicator-title {
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
+  line-height: 1.25;
+}
+
+.alert-status-badge {
+  flex-shrink: 0;
 }
 
 .alert-body {
-  display: grid;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
 
-.metric-row {
+.metric-row,
+.duration-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -54,30 +108,64 @@
   color: var(--tpi-text-secondary);
 }
 
-.metric-value {
+.metric-value,
+.duration-value {
   font-family: ui-monospace, monospace;
   font-weight: 600;
 }
 
 .alert-details {
-  margin: 0;
+  margin: 0.25rem 0;
   font-size: 0.875rem;
   color: var(--tpi-text-secondary);
   line-height: 1.4;
+  overflow-wrap: break-word;
 }
 
 .timestamps-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
   font-size: 0.8125rem;
   color: var(--tpi-text-secondary);
 }
 
 .alert-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--tpi-border);
+  min-height: 2.5rem;
+}
+
+.notify-button {
+  flex-shrink: 0;
+}
+
+.notified-button {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.global-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.cell-muted {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
 }

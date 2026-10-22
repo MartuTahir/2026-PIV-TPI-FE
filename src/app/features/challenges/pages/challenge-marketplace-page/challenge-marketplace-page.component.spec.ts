@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,6 +48,27 @@ function wireItem(id: string, title: string, difficulty = 'MEDIUM'): WireItem {
 
 const recursion = wireItem('c1', 'Recursión básica');
 const sorting = wireItem('c2', 'Ordenamiento', 'ADVANCED');
+
+/** users-service profile path; every author lookup is one GET of it (G09-HU41). */
+const PROFILE_URL = '/api/users/profile/';
+
+/** Names users-service knows for the test authors, keyed by author id. */
+const AUTHOR_NAMES: Record<string, [string, string]> = {
+  'teacher-c1': ['Ana', 'Paz'],
+  'teacher-c2': ['Luis', 'Soria'],
+  'teacher-c3': ['María José', 'Gómez'],
+};
+
+/** A profile as users-service sends it on the wire (snake_case). */
+function wireProfile(id: string): object {
+  const [firstNames, lastNames] = AUTHOR_NAMES[id] ?? ['Sin', 'Nombre'];
+  return { id, first_names: firstNames, last_names: lastNames, email: null, legajo: null };
+}
+
+/** Author id behind a profile lookup URL. */
+function profileId(url: string): string {
+  return decodeURIComponent(url.slice(PROFILE_URL.length));
+}
 
 const wirePreview = {
   id: 'c1',
@@ -105,6 +126,8 @@ describe('ChallengeMarketplacePageComponent', () => {
 
   afterEach(() => {
     try {
+      // Author lookups are a side effect of every loaded page: answer what is left.
+      drainAuthorLookups();
       http.verify({ ignoreCancelled: true });
     } finally {
       vi.restoreAllMocks();
@@ -148,6 +171,51 @@ describe('ChallengeMarketplacePageComponent', () => {
     fixture.detectChanges();
   }
 
+  /** Author lookups waiting for an answer right now. */
+  function openAuthorLookups(): TestRequest[] {
+    return http.match(req => req.url.startsWith(PROFILE_URL));
+  }
+
+  /** Answers every open author lookup, including the queued ones they release. */
+  function drainAuthorLookups(): void {
+    for (let open = openAuthorLookups(); open.length > 0; open = openAuthorLookups()) {
+      for (const lookup of open) {
+        lookup.flush(wireProfile(profileId(lookup.request.url)));
+      }
+    }
+  }
+
+  /** Answers the given author lookups with the profiles users-service knows. */
+  function answer(lookups: TestRequest[]): void {
+    for (const lookup of lookups) {
+      lookup.flush(wireProfile(profileId(lookup.request.url)));
+    }
+  }
+
+  /** Answers the open author lookups and renders the names. */
+  async function answerAuthors(): Promise<void> {
+    TestBed.tick();
+    drainAuthorLookups();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** Text of every author value currently on screen, in document order. */
+  function shownAuthors(): string[] {
+    return Array.from(root.querySelectorAll('.author')).map(
+      author => author.textContent?.trim() ?? '',
+    );
+  }
+
+  it('no longer shows the note about authors shown by identifier', async () => {
+    await respond();
+
+    expect(root.querySelector('.note')).toBeNull();
+    expect(root.textContent).not.toContain('El autor se muestra por su identificador');
+    expect(root.querySelector('.refresh-status')).toBeNull();
+    expect(root.querySelector<HTMLElement>('.copy-status')?.hidden).toBe(true);
+  });
+
   describe('loading the catalog', () => {
     it('requests the first page with the page size and no filters', () => {
       const params = request().request.params;
@@ -169,6 +237,17 @@ describe('ChallengeMarketplacePageComponent', () => {
       await respond();
 
       expect(document.activeElement).toBe(root.querySelector('#marketplace-heading'));
+    });
+
+    it('places the contextual help button beside the marketplace title and never inside the heading', async () => {
+      await respond();
+
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'header .title-row app-help-hint button',
+      );
+      expect(trigger).not.toBeNull();
+      expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Catálogo compartido');
+      expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
     });
 
     it('announces how many challenges the server has', async () => {
@@ -197,9 +276,12 @@ describe('ChallengeMarketplacePageComponent', () => {
       fixture.detectChanges();
 
       expect(root.querySelector('app-challenge-marketplace-card')).toBeNull();
+      await answerAuthors();
+
       const table = root.querySelector('generic-table')!;
       expect(table.textContent).toContain('Recursión básica');
-      expect(table.textContent).toContain('teacher-c2');
+      expect(table.textContent).toContain('Luis Soria');
+      expect(table.textContent).not.toContain('teacher-c2');
     });
 
     it('offers the same preview action in the cards and table presentations', async () => {
@@ -248,6 +330,245 @@ describe('ChallengeMarketplacePageComponent', () => {
 
       http.expectNone(req => req.url === endpoint);
       expect(component.snapshot()?.page).toBe(1);
+    });
+  });
+
+  describe('author names (G09-HU41)', () => {
+    /** A second challenge of the same author as `recursion`. */
+    const sameAuthor: WireItem = { ...wireItem('c3', 'Pilas y colas'), author_id: 'teacher-c1' };
+
+    it('asks users-service for the profile of each author of the page', async () => {
+      await respond();
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      const ids = lookups.map(lookup => profileId(lookup.request.url));
+      expect(ids.sort()).toEqual(['teacher-c1', 'teacher-c2']);
+      answer(lookups);
+    });
+
+    it('asks only once for an author with several shared challenges', async () => {
+      await respond([recursion, sameAuthor, sorting]);
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      const ids = lookups.map(lookup => profileId(lookup.request.url));
+      expect(ids.filter(id => id === 'teacher-c1').length).toBe(1);
+      expect(ids.length).toBe(2);
+      answer(lookups);
+    });
+
+    it('reads each profile with a GET and never downloads the users directory', async () => {
+      await respond([recursion]);
+      TestBed.tick();
+
+      const [lookup] = openAuthorLookups();
+      expect(lookup.request.method).toBe('GET');
+      http.expectNone(req => req.url === '/api/users');
+      answer([lookup]);
+    });
+
+    it('shows the loading text on the cards until the names arrive', async () => {
+      await respond();
+
+      expect(shownAuthors()).toEqual(['Cargando autor…', 'Cargando autor…']);
+    });
+
+    it('shows each author by name on the cards once users-service answers', async () => {
+      await respond();
+      await answerAuthors();
+
+      expect(shownAuthors()).toEqual(['Ana Paz', 'Luis Soria']);
+    });
+
+    it('never shows the raw author id on the cards', async () => {
+      await respond();
+      await answerAuthors();
+
+      const cards = root.querySelector('.cards')!;
+      expect(cards.textContent).not.toContain('teacher-c1');
+      expect(cards.textContent).not.toContain('teacher-c2');
+    });
+
+    it('keeps compound names whole', async () => {
+      await respond([{ ...wireItem('c4', 'Grafos'), author_id: 'teacher-c3' }]);
+      await answerAuthors();
+
+      expect(shownAuthors()).toEqual(['María José Gómez']);
+    });
+
+    it('shows the same name on every card of the same author', async () => {
+      await respond([recursion, sameAuthor]);
+      await answerAuthors();
+
+      expect(shownAuthors()).toEqual(['Ana Paz', 'Ana Paz']);
+    });
+
+    it('shows the unidentified text when users-service has no such account', async () => {
+      await respond([recursion]);
+      TestBed.tick();
+      openAuthorLookups()[0].flush({}, { status: 404, statusText: 'Not Found' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(shownAuthors()).toEqual(['Profesor no identificado']);
+    });
+
+    it('shows the unavailable text when the lookup fails, without an error callout', async () => {
+      await respond([recursion]);
+      TestBed.tick();
+      openAuthorLookups()[0].flush({}, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(shownAuthors()).toEqual(['Autor no disponible por ahora']);
+      expect(root.querySelector('generic-callout[tone="danger"]')).toBeNull();
+      expect(root.querySelectorAll('app-challenge-marketplace-card').length).toBe(1);
+    });
+
+    it('asks again for an author whose lookup failed when the next page loads', async () => {
+      await respond([recursion], 0, 30);
+      TestBed.tick();
+      openAuthorLookups()[0].flush({}, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+
+      component.changePage(1);
+      await respond([sameAuthor], 1, 30);
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      expect(lookups.map(lookup => profileId(lookup.request.url))).toEqual(['teacher-c1']);
+      answer(lookups);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(shownAuthors()).toEqual(['Ana Paz']);
+    });
+
+    it('shows the unidentified text for an account without a name', async () => {
+      await respond([recursion]);
+      TestBed.tick();
+      openAuthorLookups()[0].flush({ id: 'teacher-c1', first_names: ' ', last_names: '' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(shownAuthors()).toEqual(['Profesor no identificado']);
+    });
+
+    it('keeps the other names when one author lookup fails', async () => {
+      await respond();
+      TestBed.tick();
+      for (const lookup of openAuthorLookups()) {
+        const id = profileId(lookup.request.url);
+        if (id === 'teacher-c1') {
+          lookup.flush({}, { status: 500, statusText: 'Error' });
+        } else {
+          lookup.flush(wireProfile(id));
+        }
+      }
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(shownAuthors()).toEqual(['Autor no disponible por ahora', 'Luis Soria']);
+    });
+
+    it('shows the names in the author column of the list view', async () => {
+      await respond();
+      component.setViewMode('list');
+      fixture.detectChanges();
+      await answerAuthors();
+
+      const table = root.querySelector('generic-table')!;
+      expect(table.textContent).toContain('Ana Paz');
+      expect(table.textContent).toContain('Luis Soria');
+      expect(table.textContent).not.toContain('teacher-c1');
+    });
+
+    it('shows the loading text in the list view until the names arrive', async () => {
+      await respond([recursion]);
+      component.setViewMode('list');
+      fixture.detectChanges();
+
+      expect(root.querySelector('generic-table .author')?.textContent?.trim()).toBe(
+        'Cargando autor…',
+      );
+    });
+
+    it('asks only for the new authors when moving to another page', async () => {
+      await respond([recursion], 0, 30);
+      await answerAuthors();
+
+      component.changePage(1);
+      await respond([sameAuthor, sorting], 1, 30);
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      const ids = lookups.map(lookup => profileId(lookup.request.url));
+      expect(ids).toEqual(['teacher-c2']);
+      answer(lookups);
+    });
+
+    it('reuses a name already resolved on another page', async () => {
+      await respond([recursion], 0, 30);
+      await answerAuthors();
+
+      component.changePage(1);
+      await respond([sameAuthor], 1, 30);
+
+      expect(openAuthorLookups().length).toBe(0);
+      expect(shownAuthors()).toEqual(['Ana Paz']);
+    });
+
+    it('resolves the author through the page helper without exposing the id', async () => {
+      await respond([recursion]);
+      expect(component.authorFor('teacher-c1')).toEqual({ status: 'loading' });
+
+      await answerAuthors();
+
+      expect(component.authorFor('teacher-c1')).toEqual({ status: 'resolved', name: 'Ana Paz' });
+      expect(component.authorName('teacher-c1')).toBe('Ana Paz');
+    });
+
+    it('treats a blank author id as unidentified and never asks for it', async () => {
+      await respond([{ ...wireItem('c5', 'Colas'), author_id: '' }]);
+      TestBed.tick();
+
+      expect(openAuthorLookups().length).toBe(0);
+      expect(shownAuthors()).toEqual(['Profesor no identificado']);
+    });
+
+    it('shows the author name in the preview drawer', async () => {
+      await respond([recursion]);
+      await answerAuthors();
+      root
+        .querySelector<HTMLButtonElement>('button[aria-label="Vista previa de Recursión básica"]')!
+        .click();
+      fixture.detectChanges();
+      await respondToPreview();
+
+      const drawer = root.querySelector<HTMLElement>('generic-drawer [role="dialog"]')!;
+      expect(drawer.querySelector('.author')?.textContent?.trim()).toBe('Ana Paz');
+      expect(drawer.textContent).not.toContain('teacher-c1');
+    });
+
+    it('asks for the preview author when it is not on the page', async () => {
+      await respond([recursion]);
+      await answerAuthors();
+      root
+        .querySelector<HTMLButtonElement>('button[aria-label="Vista previa de Recursión básica"]')!
+        .click();
+      fixture.detectChanges();
+      await respondToPreview(200, { ...wirePreview, author_id: 'teacher-c3' });
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      const ids = lookups.map(lookup => profileId(lookup.request.url));
+      expect(ids).toEqual(['teacher-c3']);
+      answer(lookups);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const drawer = root.querySelector<HTMLElement>('generic-drawer [role="dialog"]')!;
+      expect(drawer.querySelector('.author')?.textContent?.trim()).toBe('María José Gómez');
     });
   });
 
@@ -553,17 +874,20 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.page()).toBe(0);
     });
 
-    it('keeps the current cards while the next page loads', async () => {
+    it('keeps the current cards while the next page loads and sets inert', async () => {
       await respond([recursion], 0, 30);
       component.changePage(1);
       fixture.detectChanges();
 
       expect(root.querySelectorAll('app-challenge-marketplace-card').length).toBe(1);
-      expect(root.querySelector('generic-skeleton')).toBeNull();
+      const cards = root.querySelector<HTMLElement & { inert?: boolean }>('.cards')!;
+      expect(cards.inert || cards.hasAttribute('inert')).toBeTruthy();
       await respond([sorting], 1, 30);
+      fixture.detectChanges();
       expect(root.querySelector('app-challenge-marketplace-card')?.textContent).toContain(
         'Ordenamiento',
       );
+      expect(cards?.inert || cards?.hasAttribute('inert')).toBeFalsy();
     });
   });
 
@@ -761,14 +1085,6 @@ describe('ChallengeMarketplacePageComponent', () => {
   it('formats the publication date in the active language and tolerates bad values', () => {
     expect(component.sharedAtText('2026-10-11T15:00:00Z')).toMatch(/\d{2}\/10\/2026/);
     expect(component.sharedAtText('not-a-date')).toBe('—');
-    request().flush({ content: [] });
-  });
-
-  it('goes back to the challenge catalog from the breadcrumb', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.onBreadcrumbClick({ id: 'catalog', label: 'Catálogo de desafíos' });
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
     request().flush({ content: [] });
   });
 });

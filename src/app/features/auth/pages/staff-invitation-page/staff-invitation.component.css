@@ -1,14 +1,17 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
 .step {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  animation: step-in 0.28s var(--ease-out) both;
+  gap: var(--space-3);
+
+  /* `backwards`, not `both`: holding the end keyframe would leave a transform on the form, and the
+     terms drawer (position: fixed) would anchor to it instead of the viewport. */
+  animation: step-in 0.28s var(--ease-out) backwards;
 }
 
 @keyframes step-in {
@@ -24,54 +27,6 @@
   font-size: var(--fs-ui);
 }
 
-.terms {
-  max-height: 12rem;
-  padding: 0.75rem 1rem;
-  overflow-y: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.5rem;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.terms:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.terms-title {
-  margin: 0 0 0.5rem;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.terms-text {
-  margin: 0;
-  white-space: pre-line;
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-  cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-thickness: 2px;
-}
-
-.link:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .foot {
   text-align: center;
   font-size: var(--fs-small);
@@ -82,4 +37,13 @@
   .step {
     animation: none;
   }
+}
+
+.link {
+  font-size: var(--fs-small);
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.6;
 }

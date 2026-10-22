@@ -8,10 +8,10 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingRow } from '../../data-access/ranking.models';
-import { avatarConfigMock, CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
+import { placeholderAvatar } from '../../data-access/placeholder-avatar';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
-import { RankingDetailComponent } from './ranking-detail.component';
+import { RankingDetailComponent, type StreakInput } from './ranking-detail.component';
 
 interface RankingDetailInternals {
   earnedBadges: () => StudentBadge[];
@@ -46,7 +46,7 @@ describe('RankingDetailComponent', () => {
     fileNumber: '12345',
     position: 1,
     xpTotal: 1450,
-    avatar: avatarConfigMock('student-1'),
+    avatar: placeholderAvatar('student-1'),
     badges: 1,
     lives: 3,
     coins: 120,
@@ -132,36 +132,222 @@ describe('RankingDetailComponent', () => {
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
   });
 
-  it('fetches badges when row matches CURRENT_STUDENT_ID even if auth has no current user (mock/seed fallback)', () => {
-    currentUserSignal.set(null);
+  it('renders the streak HUD with the current and best streak handed down by the page, on the own row', () => {
+    const ownFixture = TestBed.createComponent(RankingDetailComponent);
+    ownFixture.componentRef.setInput('row', MOCK_ROW);
+    ownFixture.componentRef.setInput('total', 30);
+    ownFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    ownFixture.detectChanges();
+
+    const compiled = ownFixture.nativeElement as HTMLElement;
+    const streak = compiled.querySelector('app-streak generic-streak-flame');
+
+    expect(streak).toBeTruthy();
+    expect(streak?.getAttribute('aria-label')).toBe('4 días de racha. Racha máxima: 9 días');
+  });
+
+  it('does not render the streak block on another student row: the streak is the student’s own (HU-73)', () => {
+    const otherFixture = TestBed.createComponent(RankingDetailComponent);
+    otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
+    otherFixture.componentRef.setInput('total', 30);
+    otherFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    otherFixture.detectChanges();
+
+    const compiled = otherFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.rk-detail-streak')).toBeNull();
+    expect(compiled.querySelector('app-streak')).toBeNull();
+    expect(compiled.textContent).not.toContain('Racha no disponible');
+  });
+
+  it('does not render the streak block for staff, even with a value, since the streak is private to the student', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
+
+    const staffFixture = TestBed.createComponent(RankingDetailComponent);
+    staffFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-07' });
+    staffFixture.componentRef.setInput('total', 30);
+    staffFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    staffFixture.detectChanges();
+
+    const compiled = staffFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.rk-detail-streak')).toBeNull();
+    expect(compiled.querySelector('app-streak')).toBeNull();
+  });
+
+  it('does not render the streak block on an anonymous row', () => {
+    const anonFixture = TestBed.createComponent(RankingDetailComponent);
+    anonFixture.componentRef.setInput('row', {
+      pseudonym: 'Águila Veloz',
+      position: 5,
+      xpTotal: 500,
+      avatar: null,
+      badges: 2,
+      lives: null,
+      coins: null,
+      completedExercises: 4,
+      lostLives: null,
+      percentile: null,
+      nodeLevel: 3,
+      zone: 'none',
+      mandatoryPassedPct: 50,
+    });
+    anonFixture.componentRef.setInput('total', 30);
+    anonFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    anonFixture.detectChanges();
+
+    expect(
+      (anonFixture.nativeElement as HTMLElement).querySelector('.rk-detail-streak'),
+    ).toBeNull();
+  });
+
+  it('shows "streak unavailable" on the own row when the page could not read it, instead of a false no-streak', () => {
+    const failingFixture = TestBed.createComponent(RankingDetailComponent);
+    failingFixture.componentRef.setInput('row', MOCK_ROW);
+    failingFixture.componentRef.setInput('total', 30);
+    failingFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: true,
+      data: null,
+    } satisfies StreakInput);
+    failingFixture.detectChanges();
+
+    const compiled = failingFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeNull();
+    expect(compiled.textContent).toContain('Racha no disponible');
+  });
+
+  it('shows the loading state on the own row while the streak is in flight, before the flame appears', () => {
+    const loadingFixture = TestBed.createComponent(RankingDetailComponent);
+    loadingFixture.componentRef.setInput('row', MOCK_ROW);
+    loadingFixture.componentRef.setInput('total', 30);
+    loadingFixture.componentRef.setInput('streak', {
+      loading: true,
+      error: false,
+      data: null,
+    } satisfies StreakInput);
+    loadingFixture.detectChanges();
+
+    const compiled = loadingFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeNull();
+    expect(compiled.textContent).toContain('Cargando racha');
+
+    loadingFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 6, max: 10 },
+    } satisfies StreakInput);
+    loadingFixture.detectChanges();
+
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeTruthy();
+    expect(compiled.textContent).not.toContain('Cargando racha');
+  });
+
+  it('hands the real current streak to the institutional flame, lit and with its days', () => {
+    const ownFixture = TestBed.createComponent(RankingDetailComponent);
+    ownFixture.componentRef.setInput('row', MOCK_ROW);
+    ownFixture.componentRef.setInput('total', 30);
+    ownFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    ownFixture.detectChanges();
+
+    const flame = (ownFixture.nativeElement as HTMLElement).querySelector('generic-streak-flame');
+
+    expect(flame).toBeTruthy();
+    expect(flame?.classList.contains('inactive')).toBe(false);
+    expect(flame?.textContent).toContain('4');
+    expect(flame?.textContent).toContain('días');
+  });
+
+  it('shows the best streak as a counter next to the flame, and hides it when there is none', () => {
+    const ownFixture = TestBed.createComponent(RankingDetailComponent);
+    ownFixture.componentRef.setInput('row', MOCK_ROW);
+    ownFixture.componentRef.setInput('total', 30);
+    ownFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 4, max: 9 },
+    } satisfies StreakInput);
+    ownFixture.detectChanges();
+
+    expect(
+      (ownFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')
+        ?.textContent,
+    ).toBe('9');
+
+    // Own row whose best streak is zero: the flame shows but the counter is omitted.
+    const zeroFixture = TestBed.createComponent(RankingDetailComponent);
+    zeroFixture.componentRef.setInput('row', MOCK_ROW);
+    zeroFixture.componentRef.setInput('total', 30);
+    zeroFixture.componentRef.setInput('streak', {
+      loading: false,
+      error: false,
+      data: { current: 0, max: 0 },
+    } satisfies StreakInput);
+    zeroFixture.detectChanges();
+
+    expect(
+      (zeroFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+    ).toBeNull();
+  });
+
+  it('identifies the logged-in student and fetches their badges, and not those of the row of another student (T-14.3)', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'student-logged-in', role: 'student' });
     badgesDataMock.getStudentBadges.mockClear();
 
-    const mockSeedRow: RankingRow = {
+    const otherRow: RankingRow = {
       ...MOCK_ROW,
-      studentId: CURRENT_STUDENT_ID,
+      studentId: 'another-student',
     };
 
     const newFixture = TestBed.createComponent(RankingDetailComponent);
-    newFixture.componentRef.setInput('row', mockSeedRow);
-    newFixture.componentRef.setInput('total', 30);
-    newFixture.detectChanges();
-
-    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, CURRENT_STUDENT_ID);
-  });
-
-  it('does NOT fetch badges when a teacher opens the mock CURRENT_STUDENT_ID row (would 403)', () => {
-    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
-    badgesDataMock.getStudentBadges.mockClear();
-
-    const newFixture = TestBed.createComponent(RankingDetailComponent);
-    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: CURRENT_STUDENT_ID });
+    newFixture.componentRef.setInput('row', otherRow);
     newFixture.componentRef.setInput('total', 30);
     newFixture.detectChanges();
 
     expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+
+    const loggedInRow: RankingRow = {
+      ...MOCK_ROW,
+      studentId: 'student-logged-in',
+    };
+    newFixture.componentRef.setInput('row', loggedInRow);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-logged-in');
   });
 
-  it('does NOT fetch badges or send mock student IDs for other students (e.g. stu-07)', () => {
+  it('fetches the badges of the student a teacher opens, by the id of that row', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
+    badgesDataMock.getStudentBadges.mockClear();
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-07' });
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'stu-07');
+    expect((newFixture.nativeElement as HTMLElement).textContent).toContain('Insignias obtenidas');
+  });
+
+  it('does NOT fetch the badges of another student for a student session (e.g. stu-07)', () => {
     badgesDataMock.getStudentBadges.mockClear();
 
     const otherRow: RankingRow = {
@@ -187,6 +373,27 @@ describe('RankingDetailComponent', () => {
     expect(compiled.textContent).toContain('—');
   });
 
+  it('an earned badge says why it was earned, not only when', () => {
+    badgesDataMock.getStudentBadges.mockReturnValue(
+      of({
+        earned: [
+          {
+            ...MOCK_STUDENT_BADGES.earned[0],
+            criterion: 'SECTION_NO_LIVES_LOST',
+            grantedIn: '2026-10-12T15:00:00Z',
+          },
+        ],
+        pending: [],
+      }),
+    );
+    fixture.componentRef.setInput('row', { ...fixture.componentInstance.row() });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Sección completada sin perder vidas · Obtenida el 12/10/2026',
+    );
+  });
+
   it('displays GenericEmptyState with retry button when getStudentBadges fails (e.g. 403 or 500)', () => {
     badgesDataMock.getStudentBadges = vi.fn(() =>
       throwError(() => new Error('500 Internal Server Error')),
@@ -208,7 +415,7 @@ describe('RankingDetailComponent', () => {
 
     // Clicking retry attempts to fetch again
     badgesDataMock.getStudentBadges = vi.fn(() => of(MOCK_STUDENT_BADGES));
-    const retryBtn = compiled.querySelector<HTMLButtonElement>('generic-button button, button');
+    const retryBtn = compiled.querySelector<HTMLButtonElement>('generic-empty-state button');
     expect(retryBtn).toBeTruthy();
     retryBtn?.click();
     newFixture.detectChanges();
@@ -322,5 +529,36 @@ describe('RankingDetailComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Abrí el ranking desde uno de tus cursos',
     );
+  });
+
+  describe('in SCORE mode (T-45.11)', () => {
+    it('shows average score stat card when score is available', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: 92.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('92.5');
+    });
+
+    it('shows "Sin nota" placeholder when avgScore is null', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: null });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('Sin nota');
+    });
+
+    it('displays score gap in SCORE mode', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('gap', { kind: 'behind', position: 1, score: 3.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('3.5 puntos de nota');
+    });
   });
 });

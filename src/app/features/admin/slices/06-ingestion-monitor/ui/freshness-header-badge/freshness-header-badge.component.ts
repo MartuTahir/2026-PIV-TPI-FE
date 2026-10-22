@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
-import { ArcadeTone, GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericTooltip, Tone } from '@2026-p4-fe/ui';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { sourceLabel } from '../../data-access/ingestion-labels';
@@ -13,7 +13,7 @@ export const MAX_LISTED_SOURCES = 3;
 
 /** Overall freshness shown in a report header; the label always carries text, never color alone. */
 export interface FreshnessHeaderStatus {
-  tone: ArcadeTone;
+  tone: Tone;
   label: string;
   /** Detail shown in the tooltip: which sources are behind and the threshold. */
   detail: string;
@@ -60,7 +60,7 @@ function summarizeStats(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
   const staleSources = stats.filter(source => source.stale);
   if (staleSources.length === 0) {
     return {
-      tone: 'green',
+      tone: 'success',
       label: '✓ Datos sincronizados',
       detail: `Todas las fuentes recibieron eventos en los últimos ${thresholdMinutes} min.`,
     };
@@ -102,7 +102,7 @@ function describeDelay(source: SourceIngestionStats): string {
  * date, yellow with the delay when any of them is stale, neutral when the
  * latest reload failed.
  *
- * The badge sits in a plain button so it is focusable on keyboard and touch;
+ * The badge sits in a quiet kit button so it is focusable on keyboard and touch;
  * its visible text is the accessible name and the detail is its description.
  * The tooltip opens on hover or focus and Escape dismisses it (WCAG 1.4.13)
  * until the pointer or the focus comes back.
@@ -110,7 +110,7 @@ function describeDelay(source: SourceIngestionStats): string {
 @Component({
   selector: 'app-freshness-header-badge',
   standalone: true,
-  imports: [GenericBadge, GenericTooltip],
+  imports: [GenericBadge, GenericButtonStyle, GenericTooltip],
   template: `
     <generic-tooltip
       [text]="status().detail"
@@ -120,6 +120,9 @@ function describeDelay(source: SourceIngestionStats): string {
       (focusin)="dismissed.set(false)"
     >
       <button
+        genericButton
+        variant="quiet"
+        size="sm"
         type="button"
         class="trigger"
         [attr.aria-describedby]="detailId"
@@ -128,40 +131,9 @@ function describeDelay(source: SourceIngestionStats): string {
         <generic-badge [tone]="status().tone">{{ status().label }}</generic-badge>
       </button>
     </generic-tooltip>
-    <span class="visually-hidden" [id]="detailId">{{ status().detail }}</span>
+    <span class="tpi-sr-only" [id]="detailId">{{ status().detail }}</span>
   `,
-  styles: [
-    `
-      :host {
-        display: inline-block;
-      }
-
-      .trigger {
-        display: inline-block;
-        padding: 0;
-        border: 0;
-        border-radius: 2px;
-        background: none;
-        font: inherit;
-        color: inherit;
-        cursor: default;
-      }
-
-      .trigger:focus-visible {
-        outline: 2px solid var(--accent-secondary);
-        outline-offset: 2px;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    `,
-  ],
+  styleUrl: './freshness-header-badge.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FreshnessHeaderBadgeComponent {

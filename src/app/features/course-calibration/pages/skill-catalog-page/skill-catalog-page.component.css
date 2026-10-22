@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.header h2,
+.skill h3,
+.skill p {
+  margin: 0;
+}
+
+.intro,
+.meta {
+  color: var(--tpi-text-secondary);
+}
+
+.skills,
+.tags {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.skill-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.instruction {
+  white-space: pre-wrap;
+}

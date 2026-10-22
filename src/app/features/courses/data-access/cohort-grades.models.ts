@@ -1,0 +1,225 @@
+/**
+ * Gradebook of a course cohort ("Calificaciones" tab).
+ *
+ * Motor (engine-challenge) computes every grade; Courses only shows it. Motor does not know which
+ * challenges belong to a cohort nor its roster, so the columns come from the Roadmap nodes and the
+ * rows from the cohort participants. Motor DTOs below are the camelCase shape left by the
+ * case-converter interceptor.
+ */
+
+/** Motor grades every challenge and the course on a 0-100 scale. */
+export const GRADE_SCALE_MAX = 100;
+
+/** Course-level outcome of a student, as resolved by Motor. */
+export type CourseGradeStatus = 'APPROVED' | 'FAILED' | 'IN_PROGRESS' | 'NOT_STARTED';
+
+/** Aggregation rule Motor applied to compute the final score. */
+export type CourseGradeRule = 'AVERAGE_MANDATORY' | 'AVERAGE_ALL';
+
+/** Progress of a student in one challenge. */
+export type ChallengeProgressStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+
+/** Academic verdict of a graded attempt or challenge. */
+export type GradeVerdict = 'PASSED' | 'FAILED' | 'PENDING';
+
+/** Content type of a challenge. */
+export type GradeContentType = 'THEORETICAL' | 'PRACTICAL';
+
+/** Origin of an attempt: only NORMAL attempts define the grade. */
+export type AttemptCategory = 'NORMAL' | 'RECOVERY' | 'LLM';
+
+/** Lifecycle status of an attempt. */
+export type GradeAttemptStatus =
+  | 'PROVISIONING'
+  | 'STARTED'
+  | 'SUBMITTED'
+  | 'EVALUATING'
+  | 'PENDING_MANUAL'
+  | 'COMPLETED'
+  | 'FAILED';
+
+/** Reason that closed an attempt without a grade. */
+export type GradeClosureReason = 'EXPIRED' | 'CANCELLED' | 'ABANDONED';
+
+/** Column header of Motor's grade matrix. */
+export interface CourseGradeMatrixChallenge {
+  challengeId: string;
+  title: string | null;
+  contentType: GradeContentType | null;
+  /** Null when neither the caller nor any attempt reported whether it is mandatory. */
+  mandatory: boolean | null;
+  weight: number | null;
+  approvalThreshold: number | null;
+}
+
+/** Grade of one student in one challenge of the matrix. */
+export interface CourseGradeMatrixCell {
+  challengeId: string;
+  countedScore: number | null;
+  countedAttemptId: string | null;
+  verdict: GradeVerdict | null;
+  status: ChallengeProgressStatus;
+  attemptsUsed: number | null;
+  pendingCorrection: boolean | null;
+}
+
+/** One student of Motor's grade matrix. */
+export interface CourseGradeMatrixRow {
+  studentId: string;
+  finalScore: number | null;
+  status: CourseGradeStatus;
+  cells: CourseGradeMatrixCell[];
+}
+
+/** `GET /engine-challenge/courses/{courseId}/grades/matrix` response. */
+export interface CourseGradeMatrix {
+  courseId: string;
+  calculatedAt: string | null;
+  rule: CourseGradeRule;
+  approvalThreshold: number;
+  challenges: CourseGradeMatrixChallenge[];
+  rows: CourseGradeMatrixRow[];
+}
+
+/** One attempt of the grade breakdown. */
+export interface CourseGradeAttempt {
+  attemptId: string;
+  attemptNumber: number | null;
+  category: AttemptCategory | null;
+  status: GradeAttemptStatus;
+  score: number | null;
+  verdict: GradeVerdict | null;
+  late: boolean | null;
+  closureReason: GradeClosureReason | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  evaluatedAt: string | null;
+  durationMinutes: number | null;
+  resolutionDurationSeconds: number | null;
+}
+
+/** One challenge of the grade breakdown: which attempt counts and every attempt behind it. */
+export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
+  bestScore: number | null;
+  countedScore: number | null;
+  countedAttemptId: string | null;
+  verdict: GradeVerdict | null;
+  status: ChallengeProgressStatus;
+  attemptsUsed: number | null;
+  attemptsLeft: number | null;
+  pendingCorrection: boolean | null;
+  attempts: CourseGradeAttempt[];
+}
+
+/** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */
+export interface CourseGradeBreakdown {
+  studentId: string;
+  finalScore: number | null;
+  status: CourseGradeStatus;
+  rule: CourseGradeRule;
+  approvalThreshold: number;
+  calculatedAt: string | null;
+  challenges: CourseGradeChallenge[];
+}
+
+/** Roadmap node fields the gradebook needs; the rest of the editor contract is ignored. */
+export interface GradebookRoadmapNodeDto {
+  name?: string | null;
+  sortOrder?: number | null;
+  mandatory?: boolean | null;
+  challengeId?: string | null;
+}
+
+/** Roadmap section fields the gradebook needs. */
+export interface GradebookRoadmapSectionDto {
+  id: string;
+  name?: string | null;
+  sortOrder?: number | null;
+  nodes?: GradebookRoadmapNodeDto[] | null;
+}
+
+/** `GET /roadmap/courses/{courseId}` payload, inside an `ApiResponse`. */
+export interface GradebookRoadmapDto {
+  sections?: GradebookRoadmapSectionDto[] | null;
+}
+
+/** A challenge column of the gradebook, in roadmap order. */
+export interface GradebookColumn {
+  challengeId: string;
+  /** Motor's title, falling back to the roadmap node name. */
+  title: string;
+  sectionId: string;
+  sectionName: string;
+  mandatory: boolean;
+  approvalThreshold: number | null;
+}
+
+/** A student row source: a validated student of the cohort. */
+export interface GradebookStudent {
+  userId: string;
+  fullName: string;
+  studentNumber: string | null;
+  groupIds: string[];
+}
+
+/** Everything the gradebook page renders, loaded together. */
+export interface GradebookSnapshot {
+  columns: GradebookColumn[];
+  students: GradebookStudent[];
+  /** Null when the cohort has no graded challenge, so Motor was not asked. */
+  matrix: CourseGradeMatrix | null;
+}
+
+/** What a gradebook cell tells the professor, independent of how it is drawn. */
+export type GradeCellState =
+  'notStarted' | 'inProgress' | 'pendingCorrection' | 'passed' | 'failed';
+
+/** One cell of the rendered gradebook. */
+export interface GradebookCell {
+  challengeId: string;
+  score: number | null;
+  state: GradeCellState;
+}
+
+/** One rendered row: a student with a cell per column and the course outcome. */
+export interface GradebookRow {
+  student: GradebookStudent;
+  finalScore: number | null;
+  status: CourseGradeStatus;
+  cells: GradebookCell[];
+  passedChallenges: number;
+  pendingCorrections: number;
+}
+
+/** Gradebook filters; every one narrows the visible rows only. */
+export interface GradebookFilters {
+  /** Free text matched against the student name and file number. */
+  search: string;
+  groupId: string | null;
+  status: CourseGradeStatus | null;
+}
+
+/** Filters that show every student. */
+export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
+  search: '',
+  groupId: null,
+  status: null,
+};
+
+/** Inputs of the gradebook load. */
+export interface GradebookContext {
+  cohortId: string;
+}
+
+/** Inputs of one student's breakdown. */
+export interface GradeBreakdownContext {
+  cohortId: string;
+  studentId: string;
+  columns: GradebookColumn[];
+}
+
+export const GRADEBOOK_ROADMAP_ENDPOINT = '/roadmap/courses/{cohortId}';
+export const GRADEBOOK_MATRIX_ENDPOINT = '/engine-challenge/courses/{cohortId}/grades/matrix';
+export const GRADEBOOK_BREAKDOWN_ENDPOINT =
+  '/engine-challenge/courses/{cohortId}/students/{studentId}/grade/breakdown';

@@ -1,11 +1,13 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
+  afterNextRender,
   ApplicationRef,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   Injector,
   input,
@@ -14,31 +16,59 @@ import {
   TemplateRef,
   untracked,
   viewChild,
+  viewChildren,
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { filter, take } from 'rxjs';
+import { Router } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericIcon,
   type GenericIconName,
+  type GenericMenuItem,
+  GenericModal,
   GenericSelect,
   type GenericSelectOption,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import {
+  CREATED_CHALLENGE_STATE_KEY,
+  type CreatedChallengeForNode,
+} from '../../../challenges/utils/challenge-authoring-context.util';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   LivesPolicy,
   NewActivity,
   NodeType,
   PrerequisiteMode,
+  RuleGroup,
+  RuleNode,
+  Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  combinedRuleOf,
+  describeRuleTree,
+  isNestedRule,
+  isRuleGroup,
+} from '../../domain/rule-tree';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -54,15 +84,24 @@ import {
 import {
   EntityEditorDialogComponent,
   type EditorResult,
+  type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import {
+  type DependencyLink,
+  dependencyPath,
+  NodeDependencyLinksComponent,
+  type RowBox,
+} from '../../ui/node-dependency-links/node-dependency-links.component';
 import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
+  describeUnitRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
@@ -79,11 +118,17 @@ interface Editing {
   nodeType: NodeType;
   url: string;
   challengeId?: string;
+  /** Motor title of a just-created challenge, until the pool lists it. */
+  challengeTitle?: string;
   isMandatory?: boolean;
   livesPolicy?: LivesPolicy;
   available?: boolean;
+  challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
+  /** Coming back from creating the challenge or resource: the dialog links it once listed. */
+  pendingLink?: PendingLink;
 }
 
 /**
@@ -95,21 +140,64 @@ type NodeRow =
   | { readonly kind: 'node'; readonly node: Activity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
+/** A prerequisite of the node in focus, in course order, with the unit it lives in. */
+interface Prerequisite {
+  readonly id: string;
+  readonly name: string;
+  /** Name of its unit when it is another one than the list's; null when it is in this list. */
+  readonly otherUnit: string | null;
+  /** Mode of the group it is in: all of them (AND) or any one (OR). */
+  readonly mode: PrerequisiteMode;
+}
+
+/** Where a node of the course lives, for the prerequisite lookups. */
+interface ActivityEntry {
+  readonly activity: Activity;
+  readonly sectionId: string;
+  readonly sectionName: string;
+  /** Position in the whole course, so prerequisites keep the course order. */
+  readonly order: number;
+}
+
+/** Lookups built once per change of the roadmap, shared by every node of the list. */
+interface DependencyIndex {
+  readonly activities: ReadonlyMap<string, ActivityEntry>;
+  /** Origins of the edges that point to each node. */
+  readonly prerequisites: ReadonlyMap<string, readonly string[]>;
+}
+
+/** What a node needs before it opens, ready to show. */
+interface Dependencies {
+  readonly nodeId: string;
+  readonly prerequisites: readonly Prerequisite[];
+  readonly ids: ReadonlySet<string>;
+  /** «Requiere: …» (or «Abierto al entrar a la unidad»), the same words as the rules dialog. */
+  readonly rule: string;
+  /** i18n key of how they combine; null with fewer than two prerequisites. */
+  readonly modeKey: string | null;
+  /** Whether the rule has groups, so the list alone does not say how they combine. */
+  readonly combined: boolean;
+}
+
+/** Pause before the focus clears when the pointer leaves a row, so crossing a gap does not flicker. */
+const FOCUS_LEAVE_DELAY_MS = 120;
+
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
 
+/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
 const NODE_ICON: Record<NodeType, GenericIconName> = {
   theory: 'book',
   'theoretical-challenge': 'quiz',
   'practical-challenge': 'swords',
-  boss: 'trophy',
+  boss: 'survey',
   milestone: 'star',
 };
 
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
  * Its resources are its reading nodes: they are listed together with the challenges, all with the
- * look of a Courses resource and the same actions (move, edit, rules, remove). The section is the
+ * look of a Courses resource and the same actions (reorder, edit, rules, remove). The section is the
  * roadmap unit named after it (HU-36); the `RoadmapStore` must already be open on the cohort,
  * which `RoadmapCourseStatusComponent` does once for the whole page.
  */
@@ -119,357 +207,56 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    NodeDependencyLinksComponent,
+    OverlayFocusDirective,
     RulesWizardComponent,
+    GenericBadge,
     GenericButton,
+    GenericDropdown,
     GenericIcon,
+    GenericModal,
     GenericSelect,
+    GenericTitle,
     TPipe,
   ],
-  template: `
-    <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
-      @let un = unit();
-      @if (un) {
-        <div class="unit-head">
-          <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
-          <generic-select
-            class="biome-select"
-            [label]="'roadmapNodes.biome' | t"
-            [options]="biomeOptions()"
-            [value]="un.biome ?? defaultBiome"
-            (valueChange)="changeBiome($event)"
-          />
-          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. -->
-          <div class="unit-rule">
-            <span class="unit-rule-text">{{ unitRuleText() }}</span>
-            <generic-button
-              variant="cyan"
-              size="sm"
-              [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
-              (click)="openUnitRules()"
-            >
-              {{ 'roadmapNodes.unitRules' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <h4>{{ 'roadmapNodes.heading' | t }}</h4>
-
-      @if (!un) {
-        <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
-      }
-
-      <ul>
-        @for (row of rows(); track rowKey(row); let first = $first; let last = $last) {
-          @let node = row.kind === 'node' ? row.node : null;
-          @let resource = row.resource;
-          <li [class.pending]="!node">
-            <span class="node-icon" aria-hidden="true">
-              <generic-icon [name]="iconOf(row)" [size]="20" />
-            </span>
-            <span class="node-copy">
-              @if (resource?.kind === 'FILE' && resource) {
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  [ariaLabel]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                  (click)="openResource.emit(resource.id)"
-                >
-                  {{ node?.name ?? resource.title }}
-                </generic-button>
-              } @else if (resource?.url; as url) {
-                <a class="node-title-link" [href]="url" target="_blank" rel="noopener noreferrer">
-                  {{ node?.name ?? resource?.title }}
-                  <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
-                </a>
-              } @else {
-                <span class="node-title">{{ node?.name }}</span>
-              }
-              <span class="node-details">{{ detailsOf(row) }}</span>
-            </span>
-            <span class="node-actions">
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveUp' | t"
-                [disabled]="!node || !un || first"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveDown' | t"
-                [disabled]="!node || !un || last || nextIsPending(row)"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
-              >
-                ↓
-              </button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
-                (click)="rules(row)"
-              >
-                {{ 'courseBuilder.rules' | t }}
-              </generic-button>
-              <generic-button
-                variant="magenta"
-                size="sm"
-                [disabled]="!node || !un"
-                [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removePendingAria')
-                    | t: { name: titleOf(row) }
-                "
-                (click)="node && un && store.removeActivity(un.id, node.id)"
-              >
-                ✕
-              </generic-button>
-            </span>
-          </li>
-        } @empty {
-          <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
-        }
-      </ul>
-
-      @if (un) {
-        <!-- Readings come from the resources of the section; challenges from «Añadir contenido». -->
-        <div class="add-actions">
-          <generic-button variant="cyan" size="sm" (click)="openWizard(un.id)">
-            {{ 'courseBuilder.wizard' | t }}
-          </generic-button>
-        </div>
-      }
-    </section>
-
-    <!--
-      Dialogs are rendered at the end of the body while one is open (see attachDialogs): inside the
-      section card, its stacking context would leave them under the app header.
-    -->
-    <ng-template #dialogs>
-      @if (editing(); as e) {
-        <app-entity-editor-dialog
-          kind="node"
-          [heading]="e.heading | t"
-          [initialTitle]="e.title"
-          [initialDescription]="e.description"
-          [initialBiome]="e.biome"
-          [initialNodeType]="e.nodeType"
-          [initialUrl]="e.url"
-          [initialChallengeId]="e.challengeId ?? ''"
-          [initialIsMandatory]="e.isMandatory ?? true"
-          [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
-          [initialAvailable]="e.available ?? true"
-          [initialIconKey]="e.iconKey"
-          [initialContentId]="e.contentId"
-          [materials]="store.materialChoicesOf(e.sectionId)"
-          [challengePool]="challengePoolStore.catalog()"
-          [isNew]="e.isNew"
-          [retriesFromMotor]="retriesFromMotor()"
-          (cancelled)="cancelEditing()"
-          (retryMaterials)="store.loadMaterials()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (saveResult)="onSave($event)"
-        />
-      }
-
-      @if (wizardSectionId(); as sectionId) {
-        <app-node-creation-wizard
-          [sections]="store.sections()"
-          [initialSectionId]="sectionId"
-          [challengePool]="challengePoolStore.catalog()"
-          (cancelled)="closeWizard()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (completed)="onWizardSave($event)"
-        />
-      }
-
-      @if (rulesNodeId(); as nodeId) {
-        <app-rules-wizard
-          kind="node"
-          [subject]="nodeNameOf(nodeId)"
-          [candidates]="nodeCandidates(nodeId)"
-          [selected]="savedPrerequisitesOf(nodeId)"
-          [mode]="savedModeOf(nodeId)"
-          (cancelled)="closeRules()"
-          (completed)="onRulesSave(nodeId, $event)"
-        />
-      }
-
-      @if (unitRulesOpen() && unit(); as un) {
-        <app-rules-wizard
-          kind="unit"
-          [subject]="un.name"
-          [candidates]="unitCandidates(un.id)"
-          [selected]="un.prerequisiteSectionIds ?? []"
-          [mode]="un.prerequisiteMode ?? 'AND'"
-          (cancelled)="unitRulesOpen.set(false)"
-          (completed)="onUnitRulesSave(un.id, $event)"
-        />
-      }
-    </ng-template>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .nodes {
-      margin-top: 1rem;
-    }
-    h4 {
-      margin: 0 0 0.6rem;
-      color: var(--tpi-text);
-      font-size: 0.9rem;
-    }
-    .unit-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0.75rem 1.25rem;
-      margin-bottom: 0.75rem;
-    }
-    .biome-select {
-      display: block;
-      flex: 0 1 16rem;
-    }
-    .unit-rule {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .unit-rule-text {
-      color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
-    }
-    .nodes-hint {
-      margin: 0 0 0.6rem;
-      color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
-    }
-    ul {
-      display: grid;
-      gap: 0.5rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    li {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.65rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    li.pending {
-      border-style: dashed;
-    }
-    li.empty {
-      display: block;
-      color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
-    }
-    .node-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-    }
-    .node-copy {
-      display: grid;
-      min-width: 0;
-      gap: 0.15rem;
-    }
-    .node-title,
-    .node-title-link {
-      overflow: hidden;
-      color: var(--tpi-text);
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .node-title-link {
-      display: inline-flex;
-      max-width: 100%;
-      color: var(--tpi-primary);
-      text-decoration: underline;
-    }
-    .node-details {
-      color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
-    }
-    .node-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.375rem;
-    }
-    .icon-btn {
-      padding: 0.125rem 0.5rem;
-      border: 0;
-      border-radius: 0.25rem;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-    .icon-btn:hover:not(:disabled) {
-      background: var(--tpi-surface-alt, var(--bg-surface-alt));
-    }
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .icon-btn:disabled {
-      opacity: 0.3;
-      cursor: default;
-    }
-    .add-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-    }
-    @media (max-width: 560px) {
-      li {
-        grid-template-columns: auto minmax(0, 1fr);
-      }
-      .node-actions {
-        grid-column: 1 / -1;
-        justify-content: flex-start;
-      }
-    }
-  `,
+  // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
+  // `mouseover` is added by hand in the constructor (see `onPointerOver`).
+  host: {
+    '(keydown)': 'onKeydown($event)',
+    '(mouseleave)': 'onPointerLeave()',
+    '(focusin)': 'onFocusIn($event)',
+    '(focusout)': 'scheduleFocusClear()',
+  },
+  templateUrl: './roadmap-section-nodes.component.html',
+  styleUrl: './roadmap-section-nodes.component.css',
 })
 export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
-  /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
+  private readonly permissions = inject(PermissionsService);
+  private readonly feedback = inject(SaveFeedbackService);
+  /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly drafts = inject(NodeDraftStorage);
+  private readonly toast = inject(ToastService);
+
+  /**
+   * Whether the page can take the teacher to upload the resource of a new reading and bring them
+   * back: only then does the dialog offer it.
+   */
+  readonly canLeaveToCreate = input(false);
+  /** Courses section these nodes belong to, so the page reopens it on the way back. */
+  readonly courseSectionId = input('');
+  /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
+  readonly addResource = output<void>();
+
+  /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
+  readonly canWrite = input(true);
+  /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
+  /** Emitted when a challenge node is clicked (typically by a student). */
+  readonly openChallenge = output<Activity>();
 
   /** Title of the Courses section: the roadmap unit is the one named after it. */
   readonly sectionTitle = input.required<string>();
@@ -478,18 +265,28 @@ export class RoadmapSectionNodesComponent {
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
 
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
+    this.store.materialChoicesOf(sectionId);
+
+  /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
+  readonly removeResource = output<string>();
+
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
   /** Biome of a unit that never chose one, as the worlds draw it. */
   protected readonly defaultBiome: Biome = 'Forest';
 
-  /** Every biome the roadmap draws, with its icon and name. */
+  /** Name of each node type, written under the node's name in its row. */
+  protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+
+  /** Every biome the roadmap draws, with its name. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
       value: biome,
-      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
     }));
   });
 
@@ -528,21 +325,33 @@ export class RoadmapSectionNodesComponent {
 
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
 
-  /** Whether the node dialog, the assistant or the rules are open. */
+  /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
+  readonly pendingRemoval = signal<NodeRow | null>(null);
+
+  /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId() || this.unitRulesOpen(),
+      !!this.editing() ||
+      !!this.wizardSectionId() ||
+      !!this.rulesNodeId() ||
+      !!this.pendingRemoval() ||
+      this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private dialogOutlet: DomPortalOutlet | null = null;
 
   constructor() {
@@ -550,7 +359,39 @@ export class RoadmapSectionNodesComponent {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
     });
-    inject(DestroyRef).onDestroy(() => this.dialogOutlet?.dispose());
+    // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
+    // again with the state it had, and a created challenge arrives selected.
+    effect(() => {
+      const unit = this.unit();
+      if (!unit) return;
+      untracked(() => {
+        this.resumeDraft(unit.id);
+        this.assignCreatedChallenge(unit.id);
+      });
+    });
+    effect(() => {
+      this.rows();
+      untracked(() => this.restoreFocus());
+    });
+    // The links follow the rows: measured once they are drawn, and again when the list resizes.
+    effect(() => {
+      this.dependencyFocus();
+      this.rows();
+      untracked(() => {
+        // Links of the node in focus before are wrong for the new one: none until measured.
+        if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+        afterNextRender(() => this.measureLinks(), { injector: this.injector });
+      });
+    });
+    afterNextRender(() => this.observeListSize());
+    const hostElement = this.host.nativeElement;
+    hostElement.addEventListener('mouseover', this.onPointerOver);
+    inject(DestroyRef).onDestroy(() => {
+      hostElement.removeEventListener('mouseover', this.onPointerOver);
+      this.dialogOutlet?.dispose();
+      this.resizeObserver?.disconnect();
+      clearTimeout(this.focusClearTimer);
+    });
   }
 
   /**
@@ -585,10 +426,499 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
   }
 
-  /** Whether the row below is a resource without node: a node cannot move past it. */
-  nextIsPending(row: NodeRow): boolean {
-    const rows = this.rows();
-    return rows[rows.indexOf(row) + 1]?.kind === 'resource';
+  /** Rows that are nodes, in order: the keyboard moves a node only among these. */
+  private nodeRows(): NodeRow[] {
+    return this.rows().filter(r => r.kind === 'node');
+  }
+
+  /** Position of a node row among the node rows (-1 when it is not a node). */
+  private nodePosition(row: NodeRow): number {
+    const key = this.rowKey(row);
+    return this.nodeRows().findIndex(r => this.rowKey(r) === key);
+  }
+
+  /** Row being dragged (a node or a material), for the drop cue and the move. */
+  readonly dragRow = signal<NodeRow | null>(null);
+  /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
+  readonly dropKey = signal<string | null>(null);
+  readonly dropBefore = signal(true);
+  readonly isDropping = signal(false);
+
+  onRowDragStart(event: DragEvent, row: NodeRow): void {
+    this.focusedNodeId.set(null);
+    // The row is draggable, so a press that starts on the action buttons (edit, remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
+    if (this.pressedOnActions || this.isDropping()) {
+      event.preventDefault();
+      return;
+    }
+    this.dragRow.set(row);
+  }
+
+  /** Whether the press that may start a drag began on the row's action buttons. */
+  private pressedOnActions = false;
+  onRowMouseDown(event: MouseEvent): void {
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
+  }
+
+  /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
+  onRowDragOver(event: DragEvent, row: NodeRow): void {
+    const dragged = this.dragRow();
+    if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
+    event.preventDefault();
+    const el = event.currentTarget as HTMLElement | null;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
+    }
+    this.dropKey.set(this.rowKey(row));
+  }
+
+  onRowDragEnd(): void {
+    this.dragRow.set(null);
+    this.dropKey.set(null);
+  }
+
+  /**
+   * Drops the dragged row next to the target one, before or after it. A node moves in the unit's
+   * order; a material without a node yet creates its reading node at that position, so a reading
+   * can sit between two challenges instead of always landing at the end of the unit.
+   */
+  onRowDrop(sectionId: string, target: NodeRow): void {
+    const dragged = this.dragRow();
+    const before = this.dropBefore();
+    this.onRowDragEnd();
+    const unit = this.unit();
+    if (!dragged || unit?.id !== sectionId) return;
+    if (this.rowKey(dragged) === this.rowKey(target)) return;
+    if (this.isDropping()) return;
+
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
+
+    // Node ids in order, to resolve where a material lands.
+    const nodeIds: string[] = [];
+    for (const row of this.rows()) if (row.kind === 'node') nodeIds.push(row.node.id);
+
+    if (dragged.kind === 'node') {
+      if (target.kind === 'node') {
+        // Before/after the target node, by its own order (works with sort_order gaps).
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
+      } else {
+        // Dropped onto a material row: send it to the end of the unit.
+        const last = nodeIds[nodeIds.length - 1];
+        if (last) {
+          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
+        } else {
+          reset();
+        }
+      }
+      return;
+    }
+
+    // A material without a node yet: create its reading node next to the target node.
+    if (target.kind === 'node') {
+      const index = nodeIds.indexOf(target.node.id);
+      const afterId = before ? nodeIds[index - 1] : target.node.id;
+      this.store.addActivityAt(
+        sectionId,
+        readingNodeOf(dragged.resource),
+        afterId ?? '__start',
+        reset,
+        reset,
+      );
+      return;
+    }
+    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end', reset, reset);
+  }
+
+  /** Row of the list an event happened in, read from the `data-row-key` of its item. */
+  private rowFromEvent(event: Event): NodeRow | undefined {
+    return this.rowOf(event.target);
+  }
+
+  /** Row of the list an element is in, if any. */
+  private rowOf(target: EventTarget | null): NodeRow | undefined {
+    const element = target instanceof Element ? target : null;
+    if (!element || !this.host.nativeElement.contains(element)) return undefined;
+    const key = element.closest<HTMLElement>('li[data-row-key]')?.dataset['rowKey'];
+    return key === undefined ? undefined : this.rows().find(row => this.rowKey(row) === key);
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.focusedNodeId()) {
+      // WCAG 1.4.13: what appears on hover or focus can be dismissed without moving.
+      this.dismissedNodeId = this.focusedNodeId();
+      this.focusedNodeId.set(null);
+      return;
+    }
+    const row = this.rowFromEvent(event);
+    if (row) this.onRowKeydown(event, row);
+  }
+
+  /**
+   * Keyboard alternative to dragging (WCAG 2.1.1): Alt+ArrowUp / Alt+ArrowDown, from any control
+   * of a node row, moves the node one place among the nodes of the unit. The new position is
+   * announced and the focus stays on the control that had it.
+   */
+  onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    if (!this.canWrite() || !this.unit() || row.kind !== 'node') return;
+    // The actions menu trigger handles its own arrows, and the menu already holds the moves.
+    if (event.target instanceof Element && event.target.closest('.move-menu')) return;
+    event.preventDefault();
+    const focused = event.target instanceof HTMLElement ? event.target : null;
+    this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
+  }
+
+  /**
+   * Single-pointer alternative to dragging (WCAG 2.5.7): the «Subir» / «Bajar» entries of a node's
+   * actions menu. The focus goes back to the menu trigger of the row once it is redrawn.
+   */
+  onMoveMenuPick(item: GenericMenuItem, row: NodeRow): void {
+    if (item.id !== 'up' && item.id !== 'down') return;
+    const key = this.rowKey(row);
+    this.moveRow(row, item.id, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(
+        `li[data-row-key="${CSS.escape(key)}"] .move-menu button`,
+      ),
+    );
+  }
+
+  /** «Subir» and «Bajar» of each node row, disabled at the ends of the unit and while moving. */
+  readonly moveMenus = computed(() => {
+    this.i18n.lang();
+    const nodes = this.nodeRows();
+    const dropping = this.isDropping();
+    const menus = new Map<string, GenericMenuItem[]>();
+    nodes.forEach((row, index) => {
+      menus.set(this.rowKey(row), [
+        {
+          id: 'up',
+          label: this.i18n.t('common.actions.moveUp'),
+          disabled: dropping || index === 0,
+        },
+        {
+          id: 'down',
+          label: this.i18n.t('common.actions.moveDown'),
+          disabled: dropping || index === nodes.length - 1,
+        },
+      ]);
+    });
+    return menus;
+  });
+
+  /**
+   * Moves a node one place among the nodes of the unit, announces its new position and, once the
+   * row is redrawn, gives the focus back to the control `focusTarget` returns.
+   */
+  private moveRow(
+    row: NodeRow,
+    direction: 'up' | 'down',
+    focusTarget: () => HTMLElement | null,
+  ): void {
+    const unit = this.unit();
+    if (!this.canWrite() || !unit || row.kind !== 'node') return;
+    const position = this.nodePosition(row);
+    const total = this.nodeRows().length;
+    const target = direction === 'up' ? position - 1 : position + 1;
+    if (position < 0 || target < 0 || target >= total) return;
+    this.moveNode(unit.id, row.node.id, direction, () => {
+      this.moveAnnouncement.set(
+        this.i18n.t('roadmapNodes.movedTo', {
+          name: row.node.name,
+          position: target + 1,
+          total,
+        }),
+      );
+      const focused = focusTarget();
+      if (focused) {
+        this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
+        this.restoreFocus();
+      }
+    });
+  }
+
+  /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
+  readonly focusedNodeId = signal<string | null>(null);
+  /** Node whose panel was closed with Escape: it stays closed until another row takes the focus. */
+  private dismissedNodeId: string | null = null;
+  private focusClearTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Key of the row under the pointer (null between rows), so only a change of row does work. */
+  private hoveredRowKey: string | null = null;
+
+  /**
+   * Pointer over the list. Registered with `addEventListener` and not as a host listener: a host
+   * listener runs change detection for every child the pointer crosses, while this one only
+   * writes state (and so only renders) when the pointer moves to another row.
+   */
+  private readonly onPointerOver = (event: MouseEvent): void => {
+    const target = event.target instanceof Element ? event.target : null;
+    const key = target?.closest<HTMLElement>('li[data-row-key]')?.dataset['rowKey'] ?? null;
+    if (key === this.hoveredRowKey) return;
+    this.hoveredRowKey = key;
+    const row = key === null ? undefined : this.rowOf(target);
+    if (row?.kind === 'node') this.focusNode(row.node.id);
+    else this.scheduleFocusClear();
+  };
+
+  onPointerLeave(): void {
+    this.hoveredRowKey = null;
+    this.scheduleFocusClear();
+  }
+
+  onFocusIn(event: FocusEvent): void {
+    const row = this.rowFromEvent(event);
+    if (row?.kind === 'node') this.focusNode(row.node.id);
+    else this.scheduleFocusClear();
+  }
+
+  private focusNode(nodeId: string): void {
+    clearTimeout(this.focusClearTimer);
+    if (this.dragRow() || nodeId === this.dismissedNodeId) return;
+    this.dismissedNodeId = null;
+    this.focusedNodeId.set(nodeId);
+  }
+
+  /**
+   * Clears the focus a moment after the pointer or the keyboard leaves a row; entering another row
+   * meanwhile cancels it. A node row that still holds the keyboard focus keeps it.
+   */
+  scheduleFocusClear(): void {
+    clearTimeout(this.focusClearTimer);
+    this.focusClearTimer = setTimeout(() => {
+      const row = this.rowOf(this.document.activeElement);
+      const nodeId = row?.kind === 'node' ? row.node.id : null;
+      if (nodeId !== this.dismissedNodeId) this.dismissedNodeId = null;
+      this.focusedNodeId.set(nodeId === this.dismissedNodeId ? null : nodeId);
+    }, FOCUS_LEAVE_DELAY_MS);
+  }
+
+  /**
+   * Every node of the course with its unit, and the prerequisites of each node, built in one pass
+   * over the sections and the edges, so describing every row stays linear in the course size.
+   */
+  private readonly dependencyIndex = computed<DependencyIndex>(() => {
+    const activities = new Map<string, ActivityEntry>();
+    let order = 0;
+    for (const section of this.store.sections()) {
+      for (const activity of section.activities) {
+        activities.set(activity.id, {
+          activity,
+          sectionId: section.id,
+          sectionName: section.name,
+          order: order++,
+        });
+      }
+    }
+    const prerequisites = new Map<string, string[]>();
+    for (const connection of this.store.connections()) {
+      const origins = prerequisites.get(connection.nodeDestinationId);
+      if (origins) origins.push(connection.nodeOriginId);
+      else prerequisites.set(connection.nodeDestinationId, [connection.nodeOriginId]);
+    }
+    return { activities, prerequisites };
+  });
+
+  /** Prerequisites of the node in focus; null at rest, when nothing is highlighted. */
+  readonly dependencyFocus = computed<Dependencies | null>(() => {
+    const nodeId = this.focusedNodeId();
+    return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
+  });
+
+  /** What each node of the list requires, in words, for screen readers (the panel is visual). */
+  readonly dependencyTexts = computed(() => {
+    const texts = new Map<string, string>();
+    const index = this.dependencyIndex();
+    for (const node of this.unit()?.activities ?? []) {
+      const deps = this.dependenciesOf(node.id, index);
+      if (!deps) continue;
+      const others = deps.prerequisites
+        .filter(p => p.otherUnit !== null)
+        .map(p =>
+          this.i18n.t('roadmapNodes.dependency.inUnit', { name: p.name, unit: p.otherUnit ?? '' }),
+        );
+      texts.set(
+        node.id,
+        others.length
+          ? `${deps.rule}. ${this.i18n.t('roadmapNodes.dependency.otherUnits', { list: others.join(', ') })}`
+          : deps.rule,
+      );
+    }
+    return texts;
+  });
+
+  /** Dependency state of a row while a node is in focus: the node, one it needs, or neither. */
+  dependencyRoleOf(row: NodeRow): 'focus' | 'prerequisite' | 'dimmed' | null {
+    const focus = this.dependencyFocus();
+    if (!focus) return null;
+    if (row.kind !== 'node') return 'dimmed';
+    if (row.node.id === focus.nodeId) return 'focus';
+    return focus.ids.has(row.node.id) ? 'prerequisite' : 'dimmed';
+  }
+
+  /**
+   * Prerequisites of a node from the edges of the roadmap and, for a combined rule, every node its
+   * tree names, each with the mode of the group it is in.
+   */
+  private dependenciesOf(nodeId: string, index: DependencyIndex): Dependencies | null {
+    this.i18n.lang();
+    const node = index.activities.get(nodeId)?.activity;
+    if (!node) return null;
+    const mode = prerequisiteModeOf(node);
+    const combined = combinedRuleOf(node);
+    const modes = new Map<string, PrerequisiteMode>(combined ? leafModes(combined) : []);
+    for (const id of index.prerequisites.get(nodeId) ?? []) {
+      if (!modes.has(id)) modes.set(id, mode);
+    }
+    const unitId = this.unit()?.id;
+    const prerequisites: Prerequisite[] = [];
+    const entries: ActivityEntry[] = [];
+    for (const id of modes.keys()) {
+      const entry = index.activities.get(id);
+      if (entry) entries.push(entry);
+    }
+    entries.sort((a, b) => a.order - b.order);
+    for (const { activity, sectionId, sectionName } of entries) {
+      prerequisites.push({
+        id: activity.id,
+        name: activity.name,
+        otherUnit: sectionId === unitId ? null : sectionName,
+        mode: modes.get(activity.id) ?? mode,
+      });
+    }
+    let rule: string;
+    if (combined) {
+      const names = new Map(prerequisites.map(p => [p.id, p.name]));
+      rule = describeRuleTree(
+        combined,
+        id => names.get(id) ?? id,
+        (key, params) => this.i18n.t(key, params),
+      );
+    } else {
+      const flat = describeRule(
+        prerequisites.map(p => p.name),
+        mode,
+      );
+      rule = this.i18n.t(flat.key, flat.params);
+    }
+    let modeKey: string | null = null;
+    if (combined) modeKey = 'roadmapNodes.dependency.modeCombined';
+    else if (prerequisites.length > 1) {
+      modeKey =
+        mode === 'OR' ? 'roadmapNodes.dependency.modeAny' : 'roadmapNodes.dependency.modeAll';
+    }
+    return {
+      nodeId,
+      prerequisites,
+      ids: new Set(modes.keys()),
+      rule,
+      modeKey,
+      combined: !!combined,
+    };
+  }
+
+  /** Links from the prerequisites in this list to the node in focus, in list coordinates. */
+  readonly dependencyLinks = signal<readonly DependencyLink[]>([]);
+  private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
+  private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
+  private resizeObserver: ResizeObserver | null = null;
+
+  /** Reads where the rows are drawn and lays the links over them. */
+  private measureLinks(): void {
+    const focus = this.dependencyFocus();
+    const list = this.nodeList()?.nativeElement;
+    if (!focus || !list) {
+      if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+      return;
+    }
+    const origin = list.getBoundingClientRect();
+    const boxes = new Map<string, RowBox>();
+    for (const { nativeElement: item } of this.rowItems()) {
+      const key = item.dataset['rowKey'];
+      if (!key) continue;
+      const rect = item.getBoundingClientRect();
+      boxes.set(key, {
+        top: rect.top - origin.top,
+        left: rect.left - origin.left,
+        height: rect.height,
+      });
+    }
+    const target = boxes.get(focus.nodeId);
+    const links: DependencyLink[] = [];
+    if (target) {
+      const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
+      local.forEach((p, index) => {
+        const from = boxes.get(p.id);
+        if (from) {
+          links.push({
+            id: p.id,
+            mode: p.mode,
+            d: dependencyPath(from, target, index, local.length),
+          });
+        }
+      });
+    }
+    this.dependencyLinks.set(links);
+  }
+
+  /** Measures the links again when the list changes size while a node is in focus. */
+  private observeListSize(): void {
+    const list = this.nodeList()?.nativeElement;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.focusedNodeId()) this.measureLinks();
+    });
+    this.resizeObserver.observe(list);
+  }
+
+  /** Polite announcement of the last keyboard move, read by screen readers. */
+  readonly moveAnnouncement = signal('');
+
+  /** Control to focus again once its node row shows at its new position after a keyboard move. */
+  private pendingFocus: { element: HTMLElement; nodeId: string; position: number } | null = null;
+
+  /**
+   * Gives the focus back to the control once its row has been redrawn in its new place: moving a
+   * row in the DOM drops the focus of what is inside it. Runs again whenever the rows change,
+   * since the store reloads the order after confirming the move.
+   */
+  private restoreFocus(): void {
+    const pending = this.pendingFocus;
+    if (!pending) return;
+    const position = this.nodeRows().findIndex(
+      r => r.kind === 'node' && r.node.id === pending.nodeId,
+    );
+    if (position !== pending.position) return;
+    this.pendingFocus = null;
+    afterNextRender(
+      () => {
+        const { element } = pending;
+        if (element.isConnected && this.document.activeElement !== element) element.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private moveNode(
+    sectionId: string,
+    nodeId: string,
+    direction: 'up' | 'down',
+    onOk: () => void,
+  ): void {
+    if (this.isDropping()) return;
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
+    this.store.moveActivity(
+      sectionId,
+      nodeId,
+      direction,
+      () => {
+        reset();
+        onOk();
+      },
+      reset,
+    );
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
@@ -618,11 +948,32 @@ export class RoadmapSectionNodesComponent {
         }),
       );
     }
-    const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
-    parts.push(this.i18n.t(rule.key, rule.params));
+    const combined = combinedRuleOf(node);
+    if (combined) {
+      const names = new Map(
+        this.store
+          .sections()
+          .flatMap(s => s.activities)
+          .map(a => [a.id, a.name]),
+      );
+      parts.push(
+        describeRuleTree(
+          combined,
+          id => names.get(id) ?? id,
+          (key, params) => this.i18n.t(key, params),
+        ),
+      );
+    } else {
+      const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
+      parts.push(this.i18n.t(rule.key, rule.params));
+    }
     parts.push(
       this.i18n.t(
-        node.available === false ? 'courseBuilder.unavailable' : 'courseBuilder.available',
+        node.challengeUnavailable
+          ? 'courseBuilder.challengeUnavailable'
+          : node.available === false
+            ? 'courseBuilder.unavailable'
+            : 'courseBuilder.available',
       ),
     );
     return parts.join(' · ');
@@ -655,7 +1006,51 @@ export class RoadmapSectionNodesComponent {
       .map(activity => activity.name);
   }
 
-  /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
+  /**
+   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
+   */
+  removeRow(row: NodeRow): void {
+    if (row.kind === 'node' && !this.unit()) return;
+    this.pendingRemoval.set(row);
+  }
+
+  /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
+  removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
+    return row.kind === 'node'
+      ? {
+          title: 'roadmapNodes.removeConfirmTitle',
+          lead: 'roadmapNodes.removeConfirmLead',
+          aria: 'roadmapNodes.removeConfirmAria',
+          confirm: 'roadmapNodes.removeConfirm',
+        }
+      : {
+          title: 'roadmapNodes.removeResourceConfirmTitle',
+          lead: 'roadmapNodes.removeResourceConfirmLead',
+          aria: 'roadmapNodes.removeResourceConfirmAria',
+          confirm: 'roadmapNodes.removeResourceConfirm',
+        };
+  }
+
+  /** Closes the removal confirmation without touching anything. */
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /** Removes the node or deletes the material the confirmation was about. */
+  confirmRemoval(): void {
+    const row = this.pendingRemoval();
+    this.pendingRemoval.set(null);
+    if (!row) return;
+    if (row.kind === 'resource') {
+      this.removeResource.emit(row.resource.id);
+      return;
+    }
+    const unit = this.unit();
+    if (unit) this.store.removeActivity(unit.id, row.node.id);
+  }
+
   edit(row: NodeRow): void {
     const unit = this.unit();
     if (!unit) return;
@@ -696,14 +1091,168 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
+  /** A click is waiting for the Courses sync: further clicks are dropped instead of queued. */
+  private readonly ensuringUnit = signal(false);
+
   /**
-   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it offers, for a
-   * new node of the unit (a theoretical challenge to start with). Nothing to do until the section
-   * is a unit of the roadmap.
+   * Runs `onReady` with the unit of the section. A section that is not a unit yet waits for the
+   * Courses sync to mirror it: units only come from Courses, never from here, so a subsection or a
+   * name shared by two units never gets a unit of its own. Still missing after the sync, an error.
+   */
+  private ensureUnit(onReady: (unit: Section) => void): void {
+    const unit = this.unit();
+    if (unit) {
+      onReady(unit);
+      return;
+    }
+    if (this.ensuringUnit()) return;
+    this.ensuringUnit.set(true);
+    this.store.syncSections({ quiet: true });
+    // The sync is one HTTP call: it always settles, so the flag is always released.
+    toObservable(this.store.sectionSync, { injector: this.injector })
+      .pipe(
+        filter(s => s.status !== 'syncing'),
+        take(1),
+      )
+      .subscribe(sync => {
+        this.ensuringUnit.set(false);
+        const synced = this.unit();
+        if (synced) onReady(synced);
+        // A failed sync says why; a sync that went through just has no unit with this name.
+        else
+          this.feedback.error(
+            sync.status === 'error' ? sync.message : this.i18n.t('roadmapNodes.unitMissing'),
+          );
+      });
+  }
+
+  /**
+   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it
+   * offers, for a new node of the unit (a theoretical challenge to start with).
    */
   addChallenge(): void {
+    this.ensureUnit(unit =>
+      this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading'),
+    );
+  }
+
+  /**
+   * Opens the challenge creation form filled with what the node editor holds. The dialog state is
+   * kept in a draft, so the form comes back to this page with it and the created challenge
+   * selected; the node is only created when the teacher saves.
+   */
+  onCreateChallenge(sectionId: string, r: EditorResult): void {
+    if (!this.canAuthorChallenges()) return;
+    const e = this.editing();
+    if (e?.isNew) {
+      this.drafts.save({
+        unitId: e.sectionId,
+        courseSectionId: this.courseSectionId(),
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          heading: e.heading,
+          title: r.title,
+          description: r.description,
+          url: r.url ?? '',
+          isMandatory: r.isMandatory ?? true,
+          nodeType: r.nodeType ?? e.nodeType,
+          challengeId: r.challengeId,
+          difficulty: r.difficulty,
+          livesPolicy: r.livesPolicy,
+          available: r.available,
+          iconKey: r.iconKey,
+        },
+      });
+    }
+    const returnUrl = this.router.url;
+    this.cancelEditing();
+    void this.router.navigate(['/challenges', 'new'], {
+      queryParams: {
+        title: r.title || null,
+        description: r.description || null,
+        difficulty: r.difficulty ?? null,
+        origin: 'course',
+        ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
+        ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
+        nodeUnitId: sectionId,
+        // The node already chose the modality, so the authoring form starts locked to it.
+        type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+        returnUrl,
+      },
+    });
+  }
+
+  /**
+   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
+   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
+   * before (its resources page).
+   */
+  addContent(): boolean {
     const unit = this.unit();
-    if (unit) this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+    if (!unit) return false;
+    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    return true;
+  }
+
+  /**
+   * The dialog sends the teacher to upload the resource of a new reading: keep what was typed,
+   * with the files listed now so the uploaded one can be told apart, and let the page go.
+   */
+  leaveToAddResource(r: EditorResult): void {
+    const e = this.editing();
+    if (!e?.isNew) return;
+    this.drafts.save({
+      unitId: e.sectionId,
+      courseSectionId: this.courseSectionId(),
+      intent: 'resource',
+      knownIds: this.store.materialChoicesOf(e.sectionId).materials.map(m => m.contentId),
+      savedAt: Date.now(),
+      form: {
+        heading: e.heading,
+        title: r.title,
+        description: r.description,
+        url: r.url ?? '',
+        isMandatory: r.isMandatory ?? true,
+        nodeType: e.nodeType,
+      },
+    });
+    this.cancelEditing();
+    this.addResource.emit();
+  }
+
+  /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
+  confirmMaterialLinked(): void {
+    this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
+  }
+
+  /**
+   * Opens the dialog again on the reading waiting for this unit, if any, and reads the unit's files
+   * again so the resource uploaded meanwhile shows up and gets linked.
+   */
+  private resumeDraft(unitId: string): void {
+    const draft: NodeDraft | null = this.drafts.take(unitId);
+    if (!draft) return;
+    if (draft.intent === 'resource') this.store.loadMaterials();
+    this.retriesFromMotor.set(null);
+    this.editing.set({
+      isNew: true,
+      sectionId: unitId,
+      heading: draft.form.heading,
+      title: draft.form.title,
+      description: draft.form.description,
+      biome: 'meadow',
+      nodeType: draft.form.nodeType,
+      url: draft.form.url,
+      isMandatory: draft.form.isMandatory,
+      challengeId: draft.form.challengeId,
+      difficulty: draft.form.difficulty,
+      livesPolicy: draft.form.livesPolicy,
+      available: draft.form.available,
+      iconKey: draft.form.iconKey,
+      pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
+    });
   }
 
   newNode(
@@ -739,8 +1288,10 @@ export class RoadmapSectionNodesComponent {
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
       available: node.available,
+      challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      difficulty: node.difficulty,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
@@ -773,6 +1324,46 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
+  /**
+   * The challenge authored from this unit's editor comes back in the history state. The node
+   * dialog is already open with the state the teacher left; this selects the new challenge on it.
+   * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
+   * the node unavailable: students cannot start it until the professor turns it on.
+   */
+  private assignCreatedChallenge(unitId: string): void {
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
+    if (!state || created?.nodeUnitId !== unitId) return;
+    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state;
+    this.location.replaceState(this.location.path(true), '', rest);
+    const missing = (): void =>
+      this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page => {
+        const challenge = page.content.find(c => c.id === created.challengeId);
+        if (!challenge || challenge.status === 'ARCHIVED') {
+          missing();
+          return;
+        }
+        const type =
+          challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
+        if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
+        const current = this.editing();
+        if (!current) return;
+        this.challengePoolStore.reload();
+        this.editing.set({
+          ...current,
+          nodeType: type,
+          challengeId: challenge.id,
+          challengeTitle: challenge.title,
+          difficulty: challenge.difficulty,
+          available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+        });
+      },
+      error: missing,
+    });
+  }
+
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
     this.editing.set(null);
@@ -787,11 +1378,33 @@ export class RoadmapSectionNodesComponent {
   /** Closes the assistant without saving. */
   closeWizard(): void {
     this.wizardSectionId.set(null);
+    this.wizardSaving.set(false);
   }
 
-  /** Saves the assistant node; only closes once the store confirms. */
+  /** Saves the assistant node once, at the chosen position; a second click is ignored. */
   onWizardSave(result: NodeWizardResult): void {
-    this.store.addActivityAfterPrevious(result.sectionId, result.node, () => this.closeWizard());
+    if (this.wizardSaving()) return;
+    this.wizardSaving.set(true);
+    this.store.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeWizard(),
+      () => this.wizardSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onWizardSectionSave(result: SectionWizardResult): void {
+    this.store.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeWizard();
+        return;
+      }
+      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeWizard(),
+      );
+    });
   }
 
   /** Opens the rules assistant with the node preselected. */
@@ -806,7 +1419,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Saves the rules of a node; on error the editor stays open with the choice. */
   onRulesSave(nodeId: string, choice: RulesChoice): void {
-    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () => this.closeRules());
+    this.store.saveRules(nodeId, choice, () => this.closeRules());
   }
 
   /** Name of a node of the roadmap, for the title of its rules. */
@@ -828,6 +1441,15 @@ export class RoadmapSectionNodesComponent {
     return prerequisitesOf(this.store.connections(), nodeId);
   }
 
+  /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
+  savedRuleOf(nodeId: string): RuleGroup | undefined {
+    const node = this.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(candidate => candidate.id === nodeId);
+    return node ? combinedRuleOf(node) : undefined;
+  }
+
   savedModeOf(nodeId: string): PrerequisiteMode {
     const node = this.store
       .sections()
@@ -844,16 +1466,31 @@ export class RoadmapSectionNodesComponent {
     this.i18n.lang();
     const unit = this.unit();
     if (!unit) return '';
+    if (unit.rule && isNestedRule(unit.rule)) {
+      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
+      return describeRuleTree(
+        unit.rule,
+        id => unitNames.get(id) ?? id,
+        (key, params) => this.i18n.t(key, params),
+        'unit',
+      );
+    }
     const required = new Set(unit.prerequisiteSectionIds ?? []);
     const names = this.store
       .sections()
       .filter(section => required.has(section.id))
       .map(section => section.name);
-    const rule = describeRule(names, unit.prerequisiteMode ?? 'AND', 'unit');
-    return this.i18n.t(rule.key, rule.params);
+    return describeUnitRule(
+      names,
+      unit.prerequisiteMode ?? 'AND',
+      unit.rule?.minXp,
+      (key, params) => this.i18n.t(key, params),
+    );
   });
 
+  /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {
+    if (!this.unit()) return;
     this.unitRulesOpen.set(true);
   }
 
@@ -864,9 +1501,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Saves the rules of the unit; on error the editor stays open with the choice. */
   onUnitRulesSave(sectionId: string, choice: RulesChoice): void {
-    this.store.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, () =>
-      this.unitRulesOpen.set(false),
-    );
+    this.store.saveUnitRules(sectionId, choice, () => this.unitRulesOpen.set(false));
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
@@ -886,11 +1521,19 @@ export class RoadmapSectionNodesComponent {
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
+      // The rule (edited in the same dialog) travels last, on its own endpoint too.
+      const saveRules = (): void => {
+        if (r.ruleIds === undefined) {
+          close();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], close);
+      };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, close);
+          this.store.updateAvailability(nodeId, r.available, saveRules);
         } else {
-          close();
+          saveRules();
         }
       };
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
@@ -915,4 +1558,15 @@ function readingNodeOf(resource: SectionResource): NewActivity {
     resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
     contentId: resource.kind === 'FILE' ? resource.id : undefined,
   };
+}
+
+/** Mode of the group each node of a rule tree sits in, the innermost one when it is nested. */
+function leafModes(rule: RuleGroup): [string, PrerequisiteMode][] {
+  const found = new Map<string, PrerequisiteMode>();
+  const visit = (node: RuleNode, op: PrerequisiteMode): void => {
+    if (isRuleGroup(node)) node.operands.forEach(operand => visit(operand, node.op));
+    else if (!found.has(node.elementId)) found.set(node.elementId, op);
+  };
+  visit(rule, rule.op);
+  return [...found];
 }

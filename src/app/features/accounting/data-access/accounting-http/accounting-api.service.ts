@@ -1,15 +1,16 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
 import {
   BackendAccountState,
-  BackendActiveCoinHolds,
   BackendCoinsMovement,
-  BackendEquipSummary,
+  BackendEquipSelection,
+  BackendEquipSelectionRequest,
   BackendHistoryPage,
   BackendInventory,
   BackendItemHistoryEntry,
@@ -58,6 +59,10 @@ export interface AccountingStudentItemsHistoryQuery
  * The `*Resource` factories wrap `httpResource` and must be called in an injection
  * context (field initializer or constructor); returning `undefined` from the request
  * function skips the call.
+ *
+ * Every call carries `SKIP_ERROR_TOAST`: the screens explain an Accounting failure by its
+ * `code` (`toAccountingLoadError`), so the global toast would repeat it with the backend
+ * `detail` once Accounting answers `application/problem+json` (`type: about:blank`).
  */
 @Injectable({ providedIn: 'root' })
 export class AccountingApiService {
@@ -67,12 +72,32 @@ export class AccountingApiService {
 
   /** Own balance and lives in a course. */
   getMyAccount(courseId: string): Observable<BackendAccountState> {
-    return this.http.get<BackendAccountState>(ACCOUNTING_ENDPOINTS.myAccount(courseId));
+    return this.http.get<BackendAccountState>(ACCOUNTING_ENDPOINTS.myAccount(courseId), {
+      context: quietContext(),
+    });
   }
 
   /** Own item instances in a course, in any state. */
   getMyItems(courseId: string): Observable<BackendInventory> {
-    return this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId));
+    return this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId), {
+      context: quietContext(),
+    });
+  }
+
+  /**
+   * Replaces the own equipment selection in a course. `itemInstanceIds` is the complete
+   * selection: what is listed ends up EQUIPPED and what is equipped and not listed is
+   * unequipped, so repeating the same call changes nothing.
+   */
+  replaceMyEquipment(
+    courseId: string,
+    itemInstanceIds: readonly string[],
+  ): Observable<BackendEquipSelection> {
+    return this.http.put<BackendEquipSelection, BackendEquipSelectionRequest>(
+      ACCOUNTING_ENDPOINTS.myEquippedItems(courseId),
+      { itemInstanceIds: [...itemInstanceIds] },
+      { context: quietContext() },
+    );
   }
 
   /** Signal-based query of the own balance and lives in a course. */
@@ -87,13 +112,6 @@ export class AccountingApiService {
     courseId: () => string | undefined,
   ): HttpResourceRef<BackendInventory | undefined> {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
-  }
-
-  /** Signal-based query of the own coins reserved by Market orders in progress. */
-  myCoinHoldsResource(
-    courseId: () => string | undefined,
-  ): HttpResourceRef<BackendActiveCoinHolds | undefined> {
-    return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myCoinHolds(id));
   }
 
   /** Signal-based query of the own coins movements, newest first. */
@@ -130,16 +148,6 @@ export class AccountingApiService {
     ref: () => AccountingStudentRef | undefined,
   ): HttpResourceRef<BackendInventory | undefined> {
     return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentItems(r.courseId, r.studentId));
-  }
-
-  /**
-   * ADMIN, or STUDENT for their own id: lives and items of a student, the summary
-   * Roadmap reads.
-   */
-  studentEquipSummaryResource(
-    ref: () => AccountingStudentRef | undefined,
-  ): HttpResourceRef<BackendEquipSummary | undefined> {
-    return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentEquipSummary(r.courseId, r.studentId));
   }
 
   /** ADMIN: every item instance of a student, with its order and consuming challenge. */
@@ -179,9 +187,22 @@ export class AccountingApiService {
   ): HttpResourceRef<T | undefined> {
     return this.http.resource<T>(() => {
       const value = input();
-      return value === undefined ? undefined : toRequest(value);
+      if (value === undefined) return undefined;
+      const request = toRequest(value);
+      return {
+        ...(typeof request === 'string' ? { url: request } : request),
+        context: quietContext(),
+      };
     });
   }
+}
+
+/**
+ * Context of an Accounting call: no global error toast, the screen shows the failure. A new one
+ * per request, because the interceptor writes its retry mark into the context it receives.
+ */
+function quietContext(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
 
 /** Query string of a paged request; unset values are left to the backend defaults. */

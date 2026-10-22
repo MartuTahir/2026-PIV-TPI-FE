@@ -5,11 +5,13 @@ import {
   ElementRef,
   HostListener,
   inject,
+  input,
   OnDestroy,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
@@ -80,8 +82,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
       <app-market-access mode="open-market" class="shop-access" (openMarket)="openMarket.emit()" />
 
+      <div role="status" class="tpi-sr-only" aria-live="polite">
+        @if (transitioning()) {
+          {{ 'shop.' + transitionPhase() | t }}. {{ 'shop.waitNote' | t }}
+        }
+      </div>
+
       @if (transitioning()) {
-        <div class="veil" [class.veil-on]="transitionOpaque()">
+        <div class="veil" [class.veil-on]="transitionOpaque()" aria-hidden="true">
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
             <h2 class="veil-title title-font">{{ 'shop.' + transitionPhase() | t }}</h2>
@@ -114,7 +122,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       inset: 0;
       z-index: 50;
       overflow: hidden;
-      background: var(--tpi-bg, #130a21);
+      background: var(--tpi-bg, var(--color-base-100));
       user-select: none;
     }
 
@@ -134,7 +142,11 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     .shop-vignette {
       position: absolute;
       inset: 0;
-      background: radial-gradient(transparent, transparent, rgb(0 0 0 / 60%));
+      background: radial-gradient(
+        transparent,
+        transparent,
+        color-mix(in srgb, var(--color-base-100) 6000%, transparent)
+      );
       pointer-events: none;
     }
 
@@ -147,21 +159,21 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 1rem;
+      padding: var(--space-4);
       pointer-events: auto;
     }
 
     .shop-keys {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
       padding: 0.375rem 0.875rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
       border-radius: 0.75rem;
-      background: rgb(0 0 0 / 75%);
+      background: color-mix(in srgb, var(--color-base-100) 7500%, transparent);
       backdrop-filter: blur(12px);
-      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 30%);
-      color: var(--tpi-text, #ffffff);
+      box-shadow: 0 20px 25px -5px color-mix(in srgb, var(--color-base-100) 3000%, transparent);
+      color: var(--tpi-text, var(--text-primary));
     }
 
     .shop-keys-icon {
@@ -172,26 +184,20 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font-family: var(--font-ui);
       font-size: 0.75rem;
       font-weight: 500;
-      color: var(--tpi-text-secondary, #e5e7eb);
+      color: var(--tpi-text-secondary, var(--text-primary));
     }
 
     .shop-sign {
       position: relative;
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.5rem 1.5rem;
-      border: 2px solid color-mix(in srgb, var(--tpi-warning, #caa462) 90%, transparent);
-      border-radius: 1rem;
-      background: linear-gradient(
-        90deg,
-        rgb(33 21 56 / 95%),
-        rgb(43 27 70 / 95%),
-        rgb(33 21 56 / 95%)
-      );
-      backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
-      color: var(--tpi-warning, #f5e6c8);
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-5);
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text);
     }
 
     .shop-sign-icon {
@@ -202,8 +208,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font: 800 0.875rem serif;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--tpi-text, #fdf6e2);
-      text-shadow: 0 4px 3px rgb(0 0 0 / 30%);
+      color: var(--tpi-text, var(--text-primary));
+      text-shadow: 0 4px 3px color-mix(in srgb, var(--color-base-100) 3000%, transparent);
     }
 
     .shop-side {
@@ -214,10 +220,10 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
     .shop-kbd {
       display: none;
-      padding: 0 0.25rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
+      padding: 0 var(--space-1);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
       border-radius: 0.25rem;
-      background: rgb(0 0 0 / 40%);
+      background: color-mix(in srgb, var(--color-base-100) 4000%, transparent);
       font-size: 0.75rem;
     }
 
@@ -229,7 +235,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: var(--tpi-bg, #130a21);
+      background: var(--tpi-bg, var(--color-base-100));
       opacity: 0;
       transition: opacity 0.7s ease-in-out;
       pointer-events: none;
@@ -243,8 +249,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.75rem;
-      padding-inline: 1rem;
+      gap: var(--space-3);
+      padding-inline: var(--space-4);
       text-align: center;
     }
 
@@ -264,18 +270,18 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font-weight: 800;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--tpi-warning, #fcd34d);
+      color: var(--tpi-warning, var(--color-accent));
     }
 
     .veil-note {
       font-family: var(--font-ui);
       font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #9ca3af);
+      color: var(--tpi-text-secondary, var(--text-secondary));
     }
 
     @media (min-width: 640px) {
       .shop-top {
-        padding: 1.5rem;
+        padding: var(--space-5);
       }
       .shop-keys-text {
         font-size: 0.75rem;
@@ -290,7 +296,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         font-size: 1.125rem;
       }
       .shop-side {
-        gap: 0.75rem;
+        gap: var(--space-3);
       }
       .shop-kbd {
         display: inline-block;
@@ -317,13 +323,23 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   readonly closed = output<void>();
   readonly openMarket = output<void>();
 
+  /** Biome of the world it was opened from: `japan` swaps the room for its apartment. */
+  readonly biome = input<string>();
+
   readonly nearCounter = signal(false);
 
   readonly transitioning = signal(true);
   readonly transitionOpaque = signal(true);
   readonly transitionPhase = signal<'entering' | 'leaving'>('entering');
 
+  private readonly document = inject(DOCUMENT);
+  /** Element that had the focus before the bazaar opened; it gets it back on close. */
+  private returnFocusTo: HTMLElement | null = null;
+
   ngAfterViewInit(): void {
+    const active = this.document.activeElement;
+    this.returnFocusTo =
+      active instanceof HTMLElement && active !== this.document.body ? active : null;
     this.shopBoxRef().nativeElement.focus();
     void this.initScene();
   }
@@ -348,6 +364,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
         onNearCounter: (isNear: boolean) => this.nearCounter.set(isNear),
       },
       avatarSpec,
+      this.biome(),
     );
 
     this.audio.playUnlock();
@@ -384,6 +401,9 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.shop3d.destroy();
+    // The kit has no full-screen overlay to do it (GenericModal/GenericDrawer stop at xl), so the
+    // focus is returned here, as the app's focus directive does for the kit overlays.
+    if (this.returnFocusTo?.isConnected) this.returnFocusTo.focus();
   }
 }
 

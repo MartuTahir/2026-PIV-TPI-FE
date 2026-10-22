@@ -2,9 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -20,11 +24,37 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
+import type { ChannelPresenceCount } from '../../data-access/presence.models';
+import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
+import {
+  MAX_MENTIONS,
+  MentionCandidate,
+  activeMentionQuery,
+  filterMentionCandidates,
+  insertMention,
+  mentionedUserIds,
+} from '../../data-access/chat-mentions.logic';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import {
+  ChatReplyBarComponent,
+  ChatReplyBarTarget,
+} from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
+import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
+
+/** What the composer hands up on submit: the text and the people it mentions (HU3/16). */
+export interface CourseChannelDraft {
+  readonly text: string;
+  readonly mentions: readonly string[];
+}
+
+let nextMentionListId = 0;
 
 /**
  * Presentational view of a course group channel: header with the channel state,
@@ -36,6 +66,9 @@ import {
  *    messages are announced without stealing focus.
  *  - Focus lands on the composer once the channel is ready, so a keyboard user
  *    can type immediately.
+ *  - Typing `@` turns the text field into an APG combobox listing the members that can
+ *    be mentioned (HU3/16): arrows move, Enter or Tab picks, Escape closes, and a status
+ *    region announces how many people are listed.
  */
 @Component({
   selector: 'app-course-channel-view',
@@ -48,28 +81,41 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatReplyBarComponent,
+    ChatMuteToggleComponent,
+    MentionSuggestionsComponent,
+    PresenceOnlineCountComponent,
     TPipe,
   ],
   template: `
     <section class="channel">
       <header class="channel__header">
-        <h2 class="channel__title">{{ channelName() }}</h2>
+        <div class="channel__heading">
+          <h2 class="channel__title">{{ channelName() }}</h2>
+          <app-presence-online-count [count]="onlineCount()" />
+        </div>
         <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
           {{ statusKey() | t }}
         </generic-badge>
+        <app-chat-mute-toggle
+          class="channel__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
         <generic-spinner [label]="'chat.courseChannel.loading' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
             {{ 'chat.courseChannel.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else {
-        <div class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
+        <div #feed class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
           @if (messages().length === 0) {
             <generic-empty-state
               [title]="'chat.courseChannel.emptyTitle' | t"
@@ -77,28 +123,74 @@ import {
             />
           } @else {
             @for (message of messages(); track message.id) {
-              <app-channel-message-item [message]="message" (appeal)="appeal.emit(message)" />
+              <app-channel-message-item
+                [attr.data-message-id]="message.id"
+                [message]="message"
+                (appeal)="appeal.emit(message)"
+                (reply)="reply.emit(message)"
+                (report)="report.emit(message)"
+              />
             }
           }
         </div>
 
+        @if (showingOlder()) {
+          <generic-button variant="secondary" size="sm" type="button" (click)="jumpToLatest.emit()">
+            {{ 'chat.mentions.backToLatest' | t }}
+          </generic-button>
+        }
+
         @if (readOnly()) {
-          <generic-callout tone="gold" [title]="'chat.courseChannel.readOnlyTitle' | t">
+          <generic-callout tone="warning" [title]="'chat.courseChannel.readOnlyTitle' | t">
             <p>{{ 'chat.courseChannel.readOnlyNotice' | t }}</p>
           </generic-callout>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         }
 
-        <form #composer class="channel__composer" (submit)="$event.preventDefault(); submit()">
+        @if (replyingTo(); as target) {
+          <app-chat-reply-bar
+            [authorName]="target.authorName"
+            [text]="target.text"
+            (dismiss)="replyCancel.emit()"
+          />
+        }
+
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
+
+        <form
+          #composer
+          class="channel__composer"
+          (submit)="$event.preventDefault(); submit()"
+          (keydown)="onComposerKeydown($event)"
+          (keyup)="trackCaret($event)"
+          (mouseup)="trackCaret($event)"
+          (input)="trackCaret($event)"
+        >
+          @if (suggestions().length > 0) {
+            <app-mention-suggestions
+              class="channel__mentions"
+              [listId]="mentionListId"
+              [suggestions]="suggestions()"
+              [activeIndex]="activeSuggestion()"
+              (picked)="pickMention($event)"
+            />
+          }
+          <p class="channel__sr-only" role="status">
+            @if (suggestions().length > 0) {
+              {{ 'chat.mentions.count' | t: { count: suggestions().length } }}
+            }
+          </p>
           <generic-input
             [label]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -115,6 +207,7 @@ import {
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -130,8 +223,22 @@ import {
 
     .channel__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
+    }
+
+    /* The title and the online count stack, so the count reads under the name. */
+    .channel__heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+
+    /* The mute control sits at the end of the header, after the title and the state. */
+    .channel__mute {
+      margin-inline-start: auto;
     }
 
     .channel__title {
@@ -143,7 +250,9 @@ import {
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -157,36 +266,216 @@ import {
       gap: 0.75rem;
       align-items: end;
     }
+
+    /* The suggestions open above the field, the side with room at the foot of the chat. */
+    .channel__mentions {
+      grid-column: 1 / -1;
+    }
+
+    .channel__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* Inside the chat panel: fill the panel instead of asking for the viewport height. */
+    :host(.conversation-compact) {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+
+    :host(.conversation-compact) .channel {
+      flex: 1 1 0;
+      min-height: 0;
+      gap: var(--space-2);
+    }
+
+    :host(.conversation-compact) .channel__title {
+      font-family: var(--font-ui);
+      font-size: var(--fs-title-3);
+    }
+
+    :host(.conversation-compact) .channel__feed {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      padding: var(--space-1);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
   `,
+  host: { '[class.conversation-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseChannelViewComponent {
+  /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly channelName = input.required<string>();
   readonly status = input.required<CourseChannelStatus>();
+  /**
+   * How many people are online in the channel (HU3/18 T07). Unavailable by
+   * default, which renders no line: an unavailable count means the backend
+   * could not determine it, not that nobody is there.
+   */
+  readonly onlineCount = input<ChannelPresenceCount>(PRESENCE_COUNT_UNAVAILABLE);
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly readOnly = input(false);
   readonly sending = input(false);
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this room (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
+  /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
+  readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
+  /** Who the next message answers (HU3/22); null when it answers nothing. */
+  readonly replyingTo = input<ChatReplyBarTarget | null>(null);
+  /** True while the feed shows the lines around an older message instead of the newest ones. */
+  readonly showingOlder = input(false);
 
-  readonly send = output<string>();
+  readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
   readonly appeal = output<CourseChannelMessage>();
+  /** The person picked "Responder" in this message. */
+  readonly reply = output<CourseChannelMessage>();
+  /** The person gave the reply up. */
+  readonly replyCancel = output<void>();
+  readonly report = output<CourseChannelMessage>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
+  /** Asks the container for the newest messages again, leaving the older window. */
+  readonly jumpToLatest = output<void>();
+
+  /** The message a notification opened the room on, once it is in the feed. */
+  private readonly highlightedId = computed(
+    () => this.messages().find(message => message.highlighted)?.id ?? null,
+  );
+  /** Last highlighted message brought into view, so it is not scrolled to again. */
+  private revealedId: string | null = null;
 
   readonly draft = signal('');
 
+  /** `id` of the suggestion list, unique per view. */
+  readonly mentionListId = `channel-mentions-${nextMentionListId++}`;
+
+  /** Caret position in the text field, read after each key, click and edit. */
+  private readonly caret = signal<number | null>(null);
+  /** People picked from the suggestions, by id, with the name inserted for them. */
+  private readonly picked = signal<ReadonlyMap<string, string>>(new Map());
+  /** Start of the `@` whose suggestions were closed with Escape. */
+  private readonly dismissedAt = signal<number | null>(null);
+
+  /** The `@word` being typed, while there is someone to mention. */
+  private readonly mention = computed(() =>
+    this.mentionCandidates().length > 0 ? activeMentionQuery(this.draft(), this.caret()) : null,
+  );
+
+  /** People still mentioned by the text, which is what gets sent. */
+  private readonly mentioned = computed(() => mentionedUserIds(this.draft(), this.picked()));
+
+  readonly suggestions = computed<MentionCandidate[]>(() => {
+    const mention = this.mention();
+    const mentioned = this.mentioned();
+    if (!mention || mention.start === this.dismissedAt() || mentioned.length >= MAX_MENTIONS) {
+      return [];
+    }
+    return filterMentionCandidates(this.mentionCandidates(), mention.query, new Set(mentioned));
+  });
+
+  /** Highlighted suggestion; back to the first one whenever the list changes. */
+  readonly activeSuggestion = linkedSignal({
+    source: this.suggestions,
+    computation: () => 0,
+  });
+
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
+  private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
   constructor() {
+    // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
+    effect(() => {
+      if (this.replyingTo() !== null) {
+        afterNextRender(
+          () =>
+            this.composer()?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
+
+    // The kit's field does not take combobox attributes, so they are set on its native control.
+    // TODO(ui-kit#145): pass them through the kit's mention/autocomplete component instead.
+    effect(() => {
+      const field = this.composer()?.nativeElement.querySelector('input');
+      if (!field) {
+        return;
+      }
+      const enabled = this.mentionCandidates().length > 0;
+      const open = this.suggestions().length > 0;
+      setAttribute(field, 'role', enabled ? 'combobox' : null);
+      setAttribute(field, 'aria-autocomplete', enabled ? 'list' : null);
+      setAttribute(field, 'aria-expanded', enabled ? String(open) : null);
+      setAttribute(field, 'aria-controls', open ? this.mentionListId : null);
+      setAttribute(
+        field,
+        'aria-activedescendant',
+        open ? `${this.mentionListId}-option-${this.activeSuggestion()}` : null,
+      );
+    });
+
+    // A chat opens on its newest message and follows new ones: the feed scrolls on its own
+    // inside the panel, so after every change of the messages it is moved to its end.
+    // Opened on a mentioned message instead, it centres that message once and moves the focus
+    // there, so a screen reader reads it; the older window does not jump to the end afterwards.
+    effect(() => {
+      this.messages();
+      const feed = this.feed();
+      const highlighted = this.highlightedId();
+      const older = this.showingOlder();
+      if (feed === undefined) {
+        return;
+      }
+      const reveal = highlighted !== null && highlighted !== this.revealedId;
+      if (!reveal && older) {
+        return;
+      }
+      afterNextRender(
+        () => {
+          if (!reveal) {
+            feed.nativeElement.scrollTop = feed.nativeElement.scrollHeight;
+            return;
+          }
+          this.revealedId = highlighted;
+          const target = feed.nativeElement.querySelector<HTMLElement>(
+            `[data-message-id="${CSS.escape(highlighted)}"]`,
+          );
+          target?.scrollIntoView?.({ block: 'center' });
+          target?.querySelector<HTMLElement>('.message')?.focus({ preventScroll: true });
+        },
+        { injector: this.injector },
+      );
+    });
+
     // Move focus to the composer once, when the channel is ready to be written to.
     effect(() => {
       const host = this.composer();
       const ready = host !== undefined && !this.readOnly();
       if (ready && !this.hasAutoFocused) {
         this.hasAutoFocused = true;
-        this.focusComposer();
+        // A room opened on a mentioned message gives the focus to that message instead.
+        if (this.highlightedId() === null) {
+          this.focusComposer();
+        }
       }
     });
   }
@@ -213,9 +502,17 @@ export class CourseChannelViewComponent {
     }
   });
 
-  readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
-  );
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending()
+    );
+  });
 
   /** Moves focus into the text field; used on load and by the accessible shortcut. */
   focusComposer(): void {
@@ -224,10 +521,91 @@ export class CourseChannelViewComponent {
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
-    this.send.emit(text);
+    this.send.emit({ text, mentions: mentionedUserIds(text, this.picked()) });
     this.draft.set('');
+    this.picked.set(new Map());
+    this.caret.set(null);
+  }
+
+  /** Reads where the caret is, so the `@word` before it can be suggested. */
+  trackCaret(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    this.caret.set(target.selectionStart);
+    if (this.mention() === null) {
+      this.dismissedAt.set(null);
+    }
+  }
+
+  /** Keyboard of the open suggestion list; any other key reaches the field untouched. */
+  onComposerKeydown(event: KeyboardEvent): void {
+    const options = this.suggestions();
+    if (options.length === 0) {
+      this.cancelReplyOnEscape(event);
+      return;
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+        this.activeSuggestion.update(index => (index + 1) % options.length);
+        break;
+      case 'ArrowUp':
+        this.activeSuggestion.update(index => (index - 1 + options.length) % options.length);
+        break;
+      case 'Enter':
+      case 'Tab':
+        this.pickMention(options[this.activeSuggestion()]);
+        break;
+      case 'Escape':
+        // Only the list closes: the panel hosting the chat must not take the key too.
+        event.stopPropagation();
+        this.dismissedAt.set(this.mention()?.start ?? null);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  /** Escape in the text field gives the reply up, without closing what hosts the chat. */
+  private cancelReplyOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.replyingTo() !== null) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.replyCancel.emit();
+    }
+  }
+
+  /** Writes `@Name ` over the typed query and remembers who it names. */
+  pickMention(candidate: MentionCandidate): void {
+    const mention = this.mention();
+    const caret = this.caret();
+    if (!mention || caret === null) {
+      return;
+    }
+    const result = insertMention(this.draft(), caret, mention, candidate.name);
+    this.picked.update(current => new Map(current).set(candidate.userId, candidate.name));
+    this.draft.set(result.text);
+    this.caret.set(result.caret);
+    afterNextRender(
+      () => {
+        const field = this.composer()?.nativeElement.querySelector('input');
+        field?.focus();
+        field?.setSelectionRange(result.caret, result.caret);
+      },
+      { injector: this.injector },
+    );
+  }
+}
+
+function setAttribute(element: HTMLElement, name: string, value: string | null): void {
+  if (value === null) {
+    element.removeAttribute(name);
+  } else {
+    element.setAttribute(name, value);
   }
 }

@@ -1,4 +1,6 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -6,14 +8,44 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
+import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
+
+const CURRENT_TERMS: TermsOfServiceDocument = {
+  versionCode: '2026-1',
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de cambios.',
+  sections: {
+    STUDENT: 'Texto vigente para estudiantes.',
+    PROFESSOR: 'Texto vigente para profesores.',
+    GESTOR: 'Texto vigente para gestores.',
+    ADMIN: 'Texto vigente para administradores.',
+  },
+  upcoming: null,
+};
+
+function stubTermsService(
+  doc: TermsOfServiceDocument | undefined = CURRENT_TERMS,
+  error: unknown = undefined,
+): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => doc,
+    isLoading: (): boolean => false,
+    error: (): unknown => error,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
+}
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { replaceState: ReturnType<typeof vi.fn> };
-  let loadTerms: ReturnType<typeof vi.fn>;
   let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
@@ -22,9 +54,12 @@ describe('StaffInvitationComponent', () => {
     resendOtp: ReturnType<typeof vi.fn>;
   };
 
-  function create(fragment = 'token=private-token'): void {
+  function create(
+    fragment = 'token=private-token',
+    terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
+    termsError: unknown = undefined,
+  ): void {
     location = { replaceState: vi.fn() };
-    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -51,8 +86,9 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { terms: loadTerms, adoptSession },
+          useValue: { adoptSession },
         },
+        { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
@@ -72,7 +108,6 @@ describe('StaffInvitationComponent', () => {
     create();
     expect(location.replaceState).toHaveBeenCalledWith('/staff-invitation');
     expect(api.peek).not.toHaveBeenCalled();
-    expect(loadTerms).not.toHaveBeenCalled();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'no validamos el enlace al abrirlo',
     );
@@ -80,31 +115,35 @@ describe('StaffInvitationComponent', () => {
     continueFromLink();
     expect(api.peek).toHaveBeenCalledWith('private-token');
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
-      loadTerms.mock.invocationCallOrder[0],
-    );
-    expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
       api.peek.mock.invocationCallOrder[0],
     );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestor');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
-  it('shows the current terms text next to the acceptance checkbox', () => {
+  it('words the acceptance as a sentence whose "Términos y Condiciones" open the current terms', () => {
     create();
-    loadTerms.mockReturnValue(of({ version: '2026-1', texto: 'Texto de los términos vigentes' }));
     continueFromLink();
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Términos y condiciones (versión 2026-1)');
-    expect(text).toContain('Texto de los términos vigentes');
+    const host = fixture.nativeElement as HTMLElement;
+    // First version this person sees: no "what changed" to show.
+    expect(host.textContent).not.toContain('Resumen de cambios.');
+    expect(host.querySelector('.accept-row')?.textContent).toContain(
+      'Acepto los Términos y Condiciones',
+    );
+    expect(host.querySelector('generic-drawer')).toBeNull();
+
+    host.querySelector<HTMLButtonElement>('.terms-link button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-drawer')?.textContent).toContain('Versión vigente 2026-1');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {
-    create();
-    loadTerms.mockReturnValue(throwError(() => new Error('down')));
+    create('token=private-token', undefined, new Error('down'));
     continueFromLink();
     const text = (fixture.nativeElement as HTMLElement).textContent;
     expect(text).toContain('No pudimos cargar los términos vigentes');
-    expect(text).not.toContain('Términos y condiciones (versión');
+    expect(text).not.toContain('Resumen de cambios.');
   });
 
   it('submits the accepted identity fields without requesting an email', () => {
@@ -130,6 +169,31 @@ describe('StaffInvitationComponent', () => {
       passwordConfirmation: 'StrongPassword42',
       termsVersion: '2026-1',
     });
+  });
+
+  it('warns when the password is built on the name typed in the form', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { patchValue(value: unknown): void };
+    };
+    const warning = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.strength-warning')
+        ?.textContent?.trim();
+
+    const refresh = (): void => {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+    };
+
+    component.form.patchValue({ password: 'MaximilianoPerez1234' });
+    refresh();
+    expect(warning()).toBeUndefined();
+
+    component.form.patchValue({ firstNames: 'Maximiliano', lastNames: 'Perez' });
+    refresh();
+    expect(warning()).toBeTruthy();
   });
 
   it('submits registration, verifies OTP, and offers a button to the portal', () => {
@@ -219,7 +283,6 @@ describe('StaffInvitationComponent', () => {
 
   it('uses the same invalid-link message when peek fails', () => {
     location = { replaceState: vi.fn() };
-    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),
@@ -236,10 +299,8 @@ describe('StaffInvitationComponent', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment: 'token=bad', queryParamMap: convertToParamMap({}) } },
         },
-        {
-          provide: AuthService,
-          useValue: { terms: loadTerms },
-        },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: stubTermsService() },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
@@ -303,5 +364,42 @@ describe('StaffInvitationComponent', () => {
     expect(text).toContain('Ingresá tu nombre.');
     expect(text).toContain('Ingresá tu apellido.');
     expect(text).toContain('Repetí la contraseña.');
+  });
+  it('matches and trims outer password spaces before staff registration', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void; hasError(error: string): boolean };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: '  StrongPassword42  ',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    expect(component.form.hasError('mismatch')).toBe(false);
+    component.submitRegistration();
+    expect(api.register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        password: 'StrongPassword42',
+        passwordConfirmation: 'StrongPassword42',
+      }),
+    );
+  });
+
+  it('warns about a predictable password without blocking the registration', () => {
+    create();
+    continueFromLink();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('input[type="password"]');
+    input!.value = 'Juan123456789';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.strength-warning')?.textContent).toContain(
+      'contiene una secuencia',
+    );
+    expect(root.querySelector('.strength-warning')?.textContent).toContain('Podés usarla igual');
   });
 });

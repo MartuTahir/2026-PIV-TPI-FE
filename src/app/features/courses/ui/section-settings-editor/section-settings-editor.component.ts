@@ -124,7 +124,9 @@ export interface TinyMceEditorConfig {
                 <h3 id="identity-title">{{ 'courses.sectionEditor.identification' | t }}</h3>
                 <p>{{ 'courses.sectionEditor.identificationHint' | t }}</p>
               </div>
-              <span class="group-chevron" aria-hidden="true">⌄</span>
+              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </summary>
             <div class="group-content">
               <generic-input
@@ -162,7 +164,9 @@ export interface TinyMceEditorConfig {
                 <h3 id="presentation-title">{{ 'courses.sectionEditor.presentation' | t }}</h3>
                 <p>{{ 'courses.sectionEditor.presentationHint' | t }}</p>
               </div>
-              <span class="group-chevron" aria-hidden="true">⌄</span>
+              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </summary>
             <div class="group-content">
               <div class="settings-grid">
@@ -298,9 +302,15 @@ export interface TinyMceEditorConfig {
       line-height: 1.45;
     }
     .group-chevron {
-      color: var(--tpi-text-secondary);
-      font-size: 1.25rem;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: var(--tpi-text-secondary);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
       transition: transform 150ms ease;
+      flex-shrink: 0;
     }
     .settings-group[open] .group-chevron {
       transform: rotate(180deg);

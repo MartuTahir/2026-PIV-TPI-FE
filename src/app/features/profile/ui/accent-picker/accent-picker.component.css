@@ -7,14 +7,14 @@
 .picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 14px;
-  align-items: start;
+  gap: var(--space-3);
+  align-items: stretch;
 }
 
 .col {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -23,7 +23,9 @@
   font-weight: 700;
 }
 
+/* Pushes the preview down so the sandbox ends where the free picker next to it ends. */
 .block-title.small {
+  margin-top: auto;
   font-size: var(--fs-micro);
   color: var(--text-muted);
 }
@@ -31,14 +33,21 @@
 .palettes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: var(--space-2);
+}
+
+/* Three columns left 32px per name on a phone, so names were cut ("Cyber Clan" read "Cy…"). */
+@media (width <= 480px) {
+  .palettes {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .palette {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   min-width: 0;
   font: inherit;
   color: var(--text-primary);
@@ -59,11 +68,11 @@
 }
 
 .palette-name {
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: break-word;
 }
 
 .sandbox {
@@ -71,8 +80,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg-surface-alt);
   border: 2px dashed var(--accent-primary);
   border-radius: var(--radius-control);
@@ -82,33 +91,33 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .zone-btn {
   display: inline-flex;
   align-items: center;
   height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-micro);
   font-weight: 700;
   border-radius: var(--radius-control);
 }
 
 .zone-sidebar {
-  padding: 2px 8px;
-  font-size: 12px;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-micro);
   color: #fff;
   border: 1px solid;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
 }
 
 .zone-badge {
-  padding: 2px 6px;
-  font-size: 11.5px;
+  padding: var(--space-1) var(--space-1);
+  font-size: var(--fs-micro);
   font-weight: 700;
   color: #fff;
-  background: var(--accent-danger-fill, #e11d48);
+  background: var(--accent-danger-fill);
   border-radius: 999px;
 }
 
@@ -120,8 +129,8 @@
 .spectrum-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-2);
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
@@ -187,90 +196,27 @@
 
 .actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.swatch,
-.active-swatch {
+.swatch {
   flex: none;
   width: 18px;
   height: 18px;
   border-radius: 999px;
 }
 
-.active-swatch {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--border-subtle);
-}
-
-.hex-field {
-  display: flex;
-  align-items: center;
-  max-width: 125px;
-  padding: 2px 8px;
-  font: 700 13px monospace;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.hex-field:focus-within {
-  border-color: var(--border-highlight);
-}
-
-.hex-field.invalid {
-  border-color: var(--accent-danger);
-}
-
-.hex-prefix {
-  margin-right: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.hex-field input {
-  width: 100%;
-  font: inherit;
-  color: var(--text-primary);
-  text-transform: uppercase;
-  background: transparent;
-  border: none;
-  outline: none;
-}
-
-.native {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.native::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.native::-webkit-color-swatch {
-  border: 2px solid var(--border-subtle);
-  border-radius: 999px;
+.color-field {
+  flex: 1 1 12rem;
+  max-width: 16rem;
 }
 
 .buttons {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   margin-left: auto;
 }

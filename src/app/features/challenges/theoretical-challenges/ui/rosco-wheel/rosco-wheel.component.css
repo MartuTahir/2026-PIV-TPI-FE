@@ -1,4 +1,7 @@
 :host {
+  /* The sand gold of the current letter; the kit has no token for it. */
+  --rosco-gold: #c4ae78;
+
   display: block;
 }
 
@@ -72,7 +75,7 @@
 }
 
 .rosco-letter-node.is-current {
-  background: var(--tpi-gold, #c4ae78);
+  background: var(--rosco-gold);
   color: #141516;
   font-weight: 900;
   box-shadow:
@@ -132,7 +135,7 @@
   font-size: 4rem;
   line-height: 1;
   font-weight: 900;
-  color: var(--tpi-gold, #c4ae78);
+  color: var(--rosco-gold);
   font-family: monospace;
   text-shadow: 0 0 24px rgb(196 174 120 / 75%);
 }

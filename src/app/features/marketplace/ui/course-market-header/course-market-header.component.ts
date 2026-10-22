@@ -1,225 +1,176 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-
-import { GenericItemIcon } from '@2026-p4-fe/ui';
-
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'auctions' | 'goals' | 'inventory' | 'orders';
+  readonly path: '' | 'catalog' | 'auctions' | 'goals' | 'chests' | 'inventory' | 'orders';
   readonly label: string;
 }
 
 export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: '', label: 'marketplace.misc.header.section.showcase' },
+  { path: 'catalog', label: 'marketplace.header.tabs.store' },
   { path: 'auctions', label: 'marketplace.misc.header.section.auctions' },
   { path: 'goals', label: 'marketplace.misc.header.section.goals' },
+  { path: 'chests', label: 'marketplace.header.tabs.chests' },
   { path: 'inventory', label: 'marketplace.misc.header.section.inventory' },
   { path: 'orders', label: 'marketplace.purchases.title' },
 ];
 
-/**
- * Head of every page of the course market hub: the breadcrumb
- * (which carries the course name), what its coins are for, the wallet of the student in that course
- * and the navigation between the market sections. Every section page renders
- * it, so the course stays in sight.
- */
+/** Shared market header using the approved preview layout and real course data. */
 @Component({
   selector: 'app-course-market-header',
-  standalone: true,
-  imports: [RouterLink, RouterLinkActive, EconomyBreadcrumbComponent, GenericItemIcon, TPipe],
+  imports: [
+    RouterLink,
+    CourseSwitcherComponent,
+    GenericIcon,
+    GenericItemIcon,
+    GenericTooltip,
+    TPipe,
+  ],
   template: `
-    <div class="head-block">
-      <app-economy-breadcrumb
-        [section]="{ label: marketLabel(), href: '/marketplace' }"
-        [course]="displayName()"
-      />
-
-      <header class="page-head">
-        <div class="head-text">
-          <h1 class="sr-only">{{ displayName() }}</h1>
-          <p class="subtitle">{{ 'marketplace.misc.header.subtitle' | t }}</p>
-        </div>
-        @if (wallet(); as coins) {
-          <div class="head-tools">
-            <a
-              class="wallet"
-              routerLink="/accounting"
-              [title]="'marketplace.misc.header.walletTitle' | t"
-            >
-              <generic-item-icon kind="coin" [size]="20" />
-              <span>
-                <b class="num">{{ coins.amount }}</b>
-                {{ ' ' }}
-                {{ coins.unit }}
-              </span>
-            </a>
-          </div>
+    <header class="head">
+      <div class="tools">
+        <!-- Only once the courses are known: an empty list while they load would show the
+             name as text and then jump to the dropdown. -->
+        @if (!coursesLoading()) {
+          <app-course-switcher
+            [courses]="courses()"
+            [courseId]="courseId()"
+            [currentName]="displayName()"
+            (courseChange)="changeCourse($event)"
+          />
         }
-      </header>
-    </div>
-
+        <!-- Available coins (already net of the reserved ones) and, only when there are
+             any, the coins held by purchases still in progress. -->
+        @if (hasWallet()) {
+          <generic-tooltip
+            [text]="'marketplace.header.wallet.tooltip' | t"
+            [disabled]="reserved() === 0"
+            position="bottom"
+          >
+            <a class="wallet" routerLink="/accounting">
+              <span class="part">
+                <generic-item-icon kind="coin" [size]="20" />
+                @if (reserved() > 0) {
+                  {{ 'marketplace.header.wallet.available' | t: { n: coins() } }}
+                } @else {
+                  {{ 'marketplace.header.coins' | t: { n: coins() } }}
+                }
+              </span>
+              @if (reserved() > 0) {
+                <span class="part reserved">
+                  <generic-icon name="lock" [size]="16" />
+                  {{ 'marketplace.header.wallet.reserved' | t: { n: reservedText() } }}
+                </span>
+              }
+            </a>
+          </generic-tooltip>
+        }
+      </div>
+    </header>
+    <h1 class="tpi-sr-only">{{ heading() }}</h1>
     <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
       @for (section of visibleSections(); track section.path) {
         <a
           class="tpi-tab"
           [routerLink]="links()[section.path]"
-          routerLinkActive
-          [routerLinkActiveOptions]="{ exact: true }"
-          ariaCurrentWhenActive="page"
+          [attr.aria-current]="currentSection() === section.path ? 'page' : null"
         >
           {{ section.label | t }}
         </a>
       }
     </nav>
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: 1.25rem;
-    }
-
-    .head-block {
-      /* Breadcrumb above the subtitle. */
-      display: grid;
-      gap: 0.625rem;
-    }
-
-    .icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .page-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
-    .head-text {
-      min-width: 0;
-    }
-
-    /* The course name lives in the breadcrumb; the heading stays for assistive tech. */
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    .subtitle {
-      max-width: 64ch;
-      margin: 0.375rem 0 0;
-      color: var(--text-muted);
-    }
-
-    .head-tools {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
-    }
-
-    .wallet {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.375rem 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 6px);
-      background: var(--bg-surface);
-      color: var(--accent-gold);
-      font-size: var(--fs-ui);
-      font-weight: 700;
-      text-decoration: none;
-    }
-
-    .wallet:hover {
-      border-color: var(--border-highlight);
-    }
-
-    .wallet:focus-visible {
-      outline: 2px solid var(--border-highlight);
-      outline-offset: 2px;
-    }
-
-    .tpi-tabs {
-      justify-content: center;
-      margin-bottom: 0;
-    }
-
-    /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
-    .tpi-tab[aria-current='page'] {
-      color: var(--accent-primary);
-      font-weight: 700;
-      border-color: var(--accent-primary-fill);
-    }
-  `,
+  styleUrl: './course-market-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseMarketHeaderComponent {
   readonly courseId = input.required<string>();
-
-  /** Display name of the course; `null` while unknown (loading or failed). */
   readonly courseName = input<string | null>(null);
-
-  /** Whether to offer "Mi inventario"; only students have an own inventory. */
   readonly showInventory = input(true);
-
-  /** Coins of the student in this course; the wallet chip hides while it is unknown (`undefined`/`null`). */
   readonly balance = input<number | null | undefined>(undefined);
-
+  readonly reservedBalance = input<number | null | undefined>(undefined);
+  readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
+  /** True while the student's courses load; the course switcher waits for them. */
+  readonly coursesLoading = input(false);
   private readonly i18n = inject(I18nPort);
-
+  private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
-
-  protected readonly marketLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.header.market');
-  });
-
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   readonly visibleSections = computed(() =>
     this.sections.filter(
-      section =>
-        (section.path !== 'inventory' && section.path !== 'orders') || this.showInventory(),
+      section => !['orders', 'inventory'].includes(section.path) || this.showInventory(),
     ),
   );
-
   readonly displayName = computed(() => {
     this.i18n.lang();
-    const name = this.courseName();
-    return name !== null && name !== '' ? name : this.i18n.t('marketplace.misc.header.course');
+    const given = this.courseName();
+    if (given) return given;
+    return (
+      this.courses().find(course => course.id === this.courseId())?.name ??
+      this.i18n.t('marketplace.misc.header.course')
+    );
   });
-
-  protected readonly wallet = computed(() => {
+  // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
+  // Placed before the route titles: the course and its section are what a screen like an offer or a
+  // goal hangs from, so they come first and the screen's own title last.
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
+      const section = this.sections.find(candidate => candidate.path === this.currentSection());
+      return [
+        { label: this.displayName(), path: course },
+        {
+          label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
+          path: section?.path ? `${course}/${section.path}` : course,
+        },
+      ];
+    }, 'before');
+  }
+  /** The wallet chip is hidden while the balance is unknown or unavailable. */
+  protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
+  protected readonly coins = computed(() => this.format(this.balance() ?? 0));
+  protected readonly reserved = computed(() => this.reservedBalance() ?? 0);
+  protected readonly reservedText = computed(() => this.format(this.reserved()));
+  protected readonly heading = computed(() => {
     this.i18n.lang();
-    const coins = this.balance();
-    return typeof coins === 'number'
-      ? {
-          amount: new Intl.NumberFormat(this.i18n.locale()).format(coins),
-          unit: this.i18n.t(`marketplace.misc.header.${coins === 1 ? 'coinOne' : 'coinMany'}`),
-        }
-      : null;
+    const section = this.sections.find(candidate => candidate.path === this.currentSection());
+    const label = this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase');
+    return `${label} · ${this.displayName()}`;
   });
-
-  /** Link of every section, rebuilt only when the course changes. */
   readonly links = computed(() => {
     const base = ['/marketplace/course', this.courseId()];
     return Object.fromEntries(
       this.sections.map(section => [section.path, section.path ? [...base, section.path] : base]),
     ) as Record<CourseMarketSection['path'], string[]>;
   });
+  private format(amount: number): string {
+    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+  }
+  protected currentSection(): CourseMarketSection['path'] {
+    const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
+    if (path === 'offers') return 'catalog';
+    return this.sections.find(section => section.path === path)?.path ?? '';
+  }
+  protected changeCourse(id: string): void {
+    const section = this.currentSection();
+    void this.router.navigate(['/marketplace/course', id, ...(section ? [section] : [])]);
+  }
+  protected go(href: string | undefined): void {
+    if (href) void this.router.navigateByUrl(href);
+  }
 }

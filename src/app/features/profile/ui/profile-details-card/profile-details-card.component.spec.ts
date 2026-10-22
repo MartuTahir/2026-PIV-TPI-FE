@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
   UpdateProfileDetailsRequest,
@@ -73,7 +73,9 @@ describe('ProfileDetailsCardComponent', () => {
       expect(text).toContain('Datos del perfil');
       expect(text).toContain('Argentina');
       expect(text).toContain('Córdoba');
-      expect(text).toContain('America/Argentina/Cordoba');
+      // The zone reads with its GMT offset and a name, not as the raw IANA id.
+      expect(text).toContain('GMT-03:00 · Argentina');
+      expect(text).not.toContain('America/Argentina/Cordoba');
       expect(text).toContain('Mercado Libre');
       expect(text).toContain('LinkedIn');
       expect(text).toContain('linkedin.com/in/ana-gomez');
@@ -119,58 +121,12 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).toContain('Sin especificar');
     });
 
-    it('shows the local time next to the time zone', () => {
+    it('shows the time zone alone, without the current time next to it', () => {
       const root = setUp(FILLED);
 
-      expect(root.textContent).toMatch(/ahora son las \d{1,2}:\d{2}/);
-    });
-
-    it('shows the activity inside the card, with relative dates', () => {
-      const root = setUp({
-        ...FILLED,
-        lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-        firstAccessAt: '2026-03-03T09:15:00Z',
-      });
-      const text = root.textContent ?? '';
-
-      expect(text).toContain('Actividad de la cuenta');
-      expect(text).toContain('Último acceso');
-      expect(text).toContain('hace 2 horas');
-      expect(text).toContain('Miembro desde');
-    });
-
-    it('omits the activity when the user has not signed in yet', () => {
-      const root = setUp(FILLED);
-
-      expect(root.textContent).not.toContain('Actividad de la cuenta');
-    });
-
-    it('asks to see the access history from the activity block', () => {
-      const root = setUp({ ...FILLED, lastAccessAt: new Date().toISOString() });
-      let requested = false;
-      fixture.componentInstance.historyRequested.subscribe(() => (requested = true));
-
-      buttonByText(root, 'Ver historial de accesos').click();
-
-      expect(requested).toBe(true);
-    });
-
-    it('keeps "hace X" current while the card stays open, without a page reload', () => {
-      vi.useFakeTimers();
-      try {
-        const root = setUp({
-          ...FILLED,
-          lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-        });
-        expect(root.textContent).toContain('hace 2 horas');
-
-        vi.advanceTimersByTime(60 * 60 * 1000);
-        fixture.detectChanges();
-
-        expect(root.textContent).toContain('hace 3 horas');
-      } finally {
-        vi.useRealTimers();
-      }
+      expect(root.textContent).toContain('GMT-03:00 · Argentina');
+      expect(root.textContent).not.toMatch(/ahora son las/);
+      expect(root.querySelector('.extra')).toBeNull();
     });
 
     it('asks to edit when the button is pressed', () => {
@@ -192,17 +148,6 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.querySelector('dl')).toBeFalsy();
       expect(root.textContent).toContain('Guardar cambios');
       expect(root.textContent).toContain('Cancelar');
-    });
-
-    it('keeps showing the activity and "View history" while the form is open', () => {
-      const root = setUp(
-        { ...FILLED, lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
-        true,
-      );
-
-      expect(root.textContent).toContain('Actividad de la cuenta');
-      expect(root.textContent).toContain('hace 2 horas');
-      expect(root.textContent).toContain('Ver historial de accesos');
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
@@ -247,6 +192,210 @@ describe('ProfileDetailsCardComponent', () => {
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
       expect(emitted).toEqual([{ city: 'Villa María', emailVisibleToCourse: false }]);
+    });
+
+    /** The kit's select at that position: 0 is the country, 1 the time zone. */
+    function kitSelect(root: HTMLElement, index: number): HTMLElement {
+      const select = root.querySelectorAll<HTMLElement>('generic-select')[index];
+      if (!select) throw new Error(`No kit select at ${index}`);
+      return select;
+    }
+
+    /** Opens the listbox of a kit select and picks the option that contains the text. */
+    function pick(root: HTMLElement, index: number, text: string): void {
+      const select = kitSelect(root, index);
+      select.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+      const option = Array.from(select.querySelectorAll<HTMLElement>('[role="option"]')).find(
+        candidate => candidate.textContent?.includes(text),
+      );
+      if (!option) throw new Error(`No option with "${text}"`);
+      option.click();
+      fixture.detectChanges();
+    }
+
+    it('offers the short list of zones, each with its GMT offset', () => {
+      const root = setUp(FILLED, true);
+      const zone = kitSelect(root, 1);
+
+      zone.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+
+      const all = Array.from(zone.querySelectorAll('[role="option"]')).map(
+        option => option.textContent?.trim() ?? '',
+      );
+      // The first entry is the empty "Elegí una zona horaria" placeholder.
+      expect(all[0]).toBe('Elegí una zona horaria');
+      const labels = all.slice(1);
+      expect(labels.length).toBe(34);
+      expect(labels[0]).toMatch(/^GMT-03:00 · Argentina$/);
+      // Chile changes its offset with daylight saving time, so only the shape is fixed.
+      expect(labels.some(label => /^GMT-0[34]:00 · Chile$/.test(label))).toBe(true);
+      // Only the country after the offset: no IANA path in any option.
+      expect(labels.every(label => /^GMT[+-]\d{2}:\d{2} · [^/]+$/.test(label))).toBe(true);
+    });
+
+    it('shows a saved Argentine zone as Argentina and keeps it when something else is saved', () => {
+      const root = setUp({ ...FILLED, timeZone: 'America/Argentina/Buenos_Aires' }, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      const trigger = kitSelect(root, 1).querySelector('button')?.textContent ?? '';
+      expect(trigger).toContain('GMT-03:00 · Argentina');
+      expect(trigger).not.toContain('America');
+
+      form.controls.city.setValue('Rosario');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      // The stored id is untouched: only the city goes in the update.
+      expect(emitted).toEqual([{ city: 'Rosario' }]);
+    });
+
+    it('saves the zone picked in the kit select', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      pick(root, 1, 'Perú');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(emitted).toEqual([{ timeZone: 'America/Lima' }]);
+    });
+
+    it('marks the field the user picked in the kit select as edited and touched', () => {
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+      expect(form.controls.timeZone.dirty).toBe(false);
+      expect(form.controls.timeZone.touched).toBe(false);
+
+      pick(root, 1, 'Perú');
+
+      expect(form.controls.timeZone.dirty).toBe(true);
+      expect(form.controls.timeZone.touched).toBe(true);
+      expect(form.controls.country.dirty).toBe(false);
+    });
+
+    it('leaves the field pristine when the select re-emits the value it already holds', () => {
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      // Argentina is the stored zone: picking it again is not an edit.
+      pick(root, 1, 'Argentina');
+
+      expect(form.controls.timeZone.dirty).toBe(false);
+      expect(form.controls.timeZone.value).toBe('America/Argentina/Cordoba');
+    });
+
+    it('marks the field touched when focus leaves the select, not when it moves inside it', () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+      const select = kitSelect(root, 1);
+      const trigger = select.querySelector('button') as HTMLElement;
+
+      // From the trigger to something inside the same select (its listbox): still in it.
+      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: trigger, bubbles: true }));
+      expect(form.controls.timeZone.touched).toBe(false);
+
+      // To nothing, or to another field: it left.
+      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null, bubbles: true }));
+      expect(form.controls.timeZone.touched).toBe(true);
+      expect(form.controls.country.touched).toBe(false);
+      hasFocus.mockRestore();
+    });
+
+    it('does not mark the field touched when the window loses focus (alt-tab)', () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      // The browser fires focusout with no related target, but the focus never left the select.
+      kitSelect(root, 1).dispatchEvent(
+        new FocusEvent('focusout', { relatedTarget: null, bubbles: true }),
+      );
+
+      expect(form.controls.timeZone.touched).toBe(false);
+      hasFocus.mockRestore();
+    });
+
+    it('still draws the classes the card restyles, and a combobox trigger to focus', () => {
+      // These are the kit's internals the card's `.kit-select` rules reach (ui-kit#194): if a kit
+      // upgrade renames them the styling would stop applying silently, so this fails instead.
+      const root = setUp(FILLED, true);
+
+      for (const select of [kitSelect(root, 0), kitSelect(root, 1)]) {
+        expect(select.querySelector('.tpi-field')).not.toBeNull();
+        expect(select.querySelector('.tpi-field > label')).not.toBeNull();
+        expect(select.querySelector('.tpi-control')).not.toBeNull();
+        expect(select.querySelector('.tpi-messages')).not.toBeNull();
+        // The focus after a failed save goes to the trigger by its role.
+        expect(select.querySelector('[role="combobox"]')).toBe(select.querySelector('button'));
+      }
+    });
+
+    it('reads the GMT offsets at the date the card is used, not the one it was created at', () => {
+      // Chile is on GMT-03:00 in January and GMT-04:00 in July.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-01-15T12:00:00Z'));
+        const root = setUp({ ...FILLED, timeZone: 'America/Santiago' });
+        expect(root.textContent).toContain('GMT-03:00 · Chile');
+
+        // A tab left open across the change: the next time the editor opens it reads the new date.
+        vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
+        fixture.componentRef.setInput('editing', true);
+        fixture.detectChanges();
+        fixture.componentRef.setInput('editing', false);
+        fixture.detectChanges();
+
+        expect(root.textContent).toContain('GMT-04:00 · Chile');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows a country code that is not an ISO one as it is, like the public profile', () => {
+      const root = setUp({ ...FILLED, country: 'zz' });
+
+      expect(root.textContent).toContain('zz');
+    });
+
+    it('names the countries in the language of the page, in the list and in the read view', () => {
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideEnglishI18n()],
+      });
+      fixture = TestBed.createComponent(ProfileDetailsCardComponent);
+      fixture.componentRef.setInput('details', { ...FILLED, country: 'BR' });
+      fixture.componentRef.setInput('editing', false);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('Brazil');
+      expect(root.textContent).not.toContain('Brasil');
+
+      fixture.componentRef.setInput('editing', true);
+      fixture.detectChanges();
+      const country = kitSelect(root, 0);
+      country.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+      const names = Array.from(country.querySelectorAll('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      );
+      expect(names).toContain('Brazil');
+      expect(names).not.toContain('Brasil');
+    });
+
+    it('shows the stored country in the kit select and saves the one picked', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      expect(kitSelect(root, 0).querySelector('button')?.textContent).toContain('Argentina');
+      pick(root, 0, 'Uruguay');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(emitted).toEqual([{ country: 'UY' }]);
     });
 
     it('blocks the submit and explains when the address is not an allowed network', () => {
@@ -310,13 +459,15 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('saving', true);
       fixture.detectChanges();
 
-      const selects = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>('select'),
+      // Country and time zone are the kit's selects: their own control is the one that locks.
+      const controls = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'generic-select button',
+        ),
       );
-      expect(selects.length).toBe(2);
-      for (const select of selects) {
-        // Locked through the parent <fieldset disabled>, so check the state, not the attribute.
-        expect(select.matches(':disabled')).toBe(true);
+      expect(controls.length).toBe(2);
+      for (const control of controls) {
+        expect(control.matches(':disabled')).toBe(true);
       }
     });
 
@@ -344,16 +495,18 @@ describe('ProfileDetailsCardComponent', () => {
 
       const labelOf = (id: string): string | undefined =>
         root.querySelector(`label[for="${id}"]`)?.textContent?.trim();
-      expect(labelOf('profile-country')).toBe('País');
       expect(labelOf('profile-city')).toBe('Ciudad');
-      expect(labelOf('profile-time-zone')).toBe('Zona horaria');
+      // Country and time zone are the kit's selects, which draw and link their own label.
+      const selectLabels = Array.from(root.querySelectorAll('generic-select label')).map(label =>
+        label.textContent?.trim(),
+      );
+      expect(selectLabels).toEqual(['País', 'Zona horaria']);
       expect(labelOf('profile-linkedin')).toBe('LinkedIn');
       expect(labelOf('profile-github')).toBe('GitHub');
       expect(labelOf('profile-instagram')).toBe('Instagram');
       expect(labelOf('profile-website')).toBe('Sitio web');
-      expect(root.querySelector('#profile-country')?.tagName).toBe('SELECT');
+      expect(root.querySelector('select')).toBeNull();
       expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
-      expect(root.querySelector('#profile-time-zone')?.tagName).toBe('SELECT');
     });
 
     it('marks a valid city as valid, with no description pointing at an error', () => {
@@ -414,7 +567,8 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('errorMessage', 'No pudimos guardar los cambios.');
       fixture.detectChanges();
 
-      expect(document.activeElement).toBe(root.querySelector('#profile-country'));
+      // The country is the first field: focus lands on the button that opens its listbox.
+      expect(document.activeElement).toBe(root.querySelector('generic-select button'));
       root.remove();
     });
 
@@ -447,6 +601,8 @@ describe('ProfileDetailsCardComponent', () => {
 /** The slice of the protected form these tests drive. */
 interface FormShape {
   controls: {
+    country: { value: string; dirty: boolean; touched: boolean };
+    timeZone: { value: string; dirty: boolean; touched: boolean };
     city: { value: string; setValue(value: string): void };
     emailVisibleToCourse: { value: boolean; setValue(value: boolean): void };
   };

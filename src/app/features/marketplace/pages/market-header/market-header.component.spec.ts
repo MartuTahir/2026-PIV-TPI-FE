@@ -1,0 +1,112 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { MarketHeaderComponent } from './market-header.component';
+
+@Component({ template: '' })
+class Blank {}
+
+const ACCOUNT_URL = '/api/accounting/courses/c-1/accounts/me';
+
+function account(availableBalance: number, reservedBalance: number): Record<string, number> {
+  return { availableBalance, reservedBalance, currentLives: 3, maxLives: 5 };
+}
+
+describe('shared market header', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MarketHeaderComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', component: Blank }]),
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'u-1' }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  async function settle(fixture: ComponentFixture<MarketHeaderComponent>): Promise<void> {
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+  }
+
+  async function render(
+    section: string,
+    showInventory = true,
+    accountResponse: 'ok' | 'error' = 'ok',
+  ): Promise<{ fixture: ComponentFixture<MarketHeaderComponent>; element: HTMLElement }> {
+    await TestBed.inject(Router).navigateByUrl(
+      '/marketplace/course/c-1' + (section ? '/' + section : ''),
+    );
+    const fixture = TestBed.createComponent(MarketHeaderComponent);
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('courseName', 'Curso real');
+    fixture.componentRef.setInput('showInventory', showInventory);
+    fixture.detectChanges();
+    http
+      .expectOne('/api/course/course-cohorts/me?page=0&size=100')
+      .flush({ content: [], totalPages: 1 });
+    if (showInventory) {
+      const request = http.expectOne(ACCOUNT_URL);
+      if (accountResponse === 'ok') {
+        request.flush(account(75, 20));
+      } else {
+        request.flush(null, { status: 500, statusText: 'Server Error' });
+      }
+    }
+    await settle(fixture);
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  it.each(['', 'catalog', 'orders', 'goals', 'auctions', 'chests'])(
+    'shows the available coins as they are and the reserved ones beside them on the %s tab',
+    async section => {
+      const { fixture, element } = await render(section);
+      expect(element.querySelector('.wallet')?.textContent).toContain('75');
+      expect(element.querySelector('.reserved')?.textContent).toContain('20');
+      expect(element.querySelector('a[href$="/inventory"]')?.textContent).toContain(
+        'Mi inventario',
+      );
+
+      // The shop reloads this very account after a final order status: the header follows.
+      TestBed.inject(MarketHeaderDataService).reloadAccount();
+      TestBed.tick();
+      http.expectOne(ACCOUNT_URL).flush(account(60, 0));
+      await settle(fixture);
+      expect(element.querySelector('.wallet')?.textContent).toContain('60');
+      expect(element.querySelector('.reserved')).toBeNull();
+    },
+  );
+
+  it('reads the account of the course once, whoever shows it', async () => {
+    await render('');
+    const data = TestBed.inject(MarketHeaderDataService);
+    expect(data.walletOf('c-1')).toEqual({ available: 75, reserved: 20 });
+    expect(data.walletOf('c-2')).toBeUndefined();
+    http.expectNone(ACCOUNT_URL);
+  });
+
+  it('shows no wallet to staff and never asks Accounting', async () => {
+    const { element } = await render('', false);
+    expect(element.querySelector('.wallet')).toBeNull();
+    http.expectNone(request => request.url.includes('/accounting/'));
+  });
+
+  it('hides the wallet and offers no retry when the account fails', async () => {
+    const { element } = await render('', true, 'error');
+    expect(element.querySelector('.wallet')).toBeNull();
+    expect(element.querySelector('generic-button')).toBeNull();
+    expect(TestBed.inject(MarketHeaderDataService).walletOf('c-1')).toBeNull();
+  });
+});

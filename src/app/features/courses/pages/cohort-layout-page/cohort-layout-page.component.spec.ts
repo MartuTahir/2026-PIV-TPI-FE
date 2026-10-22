@@ -1,12 +1,16 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 describe('CohortLayoutPageComponent', () => {
@@ -59,13 +63,32 @@ describe('CohortLayoutPageComponent', () => {
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
   });
 
-  it('renders loading spinner when loading and no cohort is present', () => {
+  it('renders the page loading state when loading and no cohort is present', () => {
     facade.isLoading.set(true);
     facade.cohort.set(null);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+    expect(compiled.querySelector('generic-page-loading')).toBeTruthy();
+    expect(
+      compiled.querySelector('generic-page-loading [role="heading"][aria-level="1"]'),
+    ).toBeTruthy();
+  });
+
+  it('keeps the page loading live region mounted after the load ends', () => {
+    facade.isLoading.set(true);
+    facade.cohort.set(null);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const pageLoading = compiled.querySelector('generic-page-loading');
+
+    facade.isLoading.set(false);
+    facade.error.set('No se pudo conectar con el servidor');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-page-loading')).toBe(pageLoading);
+    expect(pageLoading?.querySelector('[role="status"]')).toBeTruthy();
+    expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
   it('renders error callout when error occurs', () => {
@@ -90,6 +113,22 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.querySelector('app-cohort-professor-nav')).toBeTruthy();
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
     expect(compiled.textContent).toContain('Base de Datos I');
+  });
+
+  it('passes the course name down to the navigation bar only when sticky', () => {
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-professor-nav .nav-course-name')).toBeNull();
+
+    fixture.componentInstance.isNavSticky.set(true);
+    fixture.detectChanges();
+
+    const navName = compiled.querySelector('app-cohort-professor-nav .nav-course-name');
+    expect(navName?.textContent?.trim()).toBe('Base de Datos I');
   });
 
   it('explains in text that the access is read-only when the membership cannot write', () => {
@@ -118,7 +157,7 @@ describe('CohortLayoutPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Cohorte archivada');
+    expect(compiled.textContent).toContain('Curso archivado');
     expect(compiled.textContent).toContain('ya no se puede');
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
@@ -137,25 +176,6 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
 
-  it('opens the worlds of the cohort roadmap from the roadmap button, for every role', () => {
-    let lastNavigated: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      lastNavigated = [...commands];
-      return Promise.resolve(true);
-    };
-    facade.setCohort(mockCohort);
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    });
-
-    fixture.componentInstance.openRoadmap(mockCohort.id);
-
-    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-300']);
-  });
-
   it('navigates back to /courses when goBack is called', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
@@ -167,5 +187,126 @@ describe('CohortLayoutPageComponent', () => {
     component.goBack();
 
     expect(lastNavigated).toEqual(['/courses']);
+  });
+
+  it('opens Adventure Mode (the 3D roadmap) of the cohort without going back to the list', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    fixture.componentInstance.openRoadmap('cohort-1');
+    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-1']);
+
+    lastNavigated = [];
+    fixture.componentInstance.openRoadmap('');
+    expect(lastNavigated).toEqual([]);
+  });
+
+  describe('assignProfessor', () => {
+    let coursesService: CoursesService;
+
+    beforeEach(() => {
+      coursesService = TestBed.inject(CoursesService);
+      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+      fixture.detectChanges();
+    });
+
+    it('assigns multiple professors successfully, reloads roster, and closes modal', () => {
+      const inviteSpy = vi.spyOn(coursesService, 'inviteProfessor').mockReturnValue(
+        of({
+          id: 'assign-1',
+          courseCohortId: mockCohort.id,
+          professorId: 'prof-1',
+          rol: 'PROFESSOR',
+          activo: true,
+          createdAt: '2026-10-15T00:00:00Z',
+        }),
+      );
+      const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
+
+      fixture.componentInstance.openAssignModal();
+      fixture.componentInstance.assignProfessor({
+        professorIds: ['prof-1', 'prof-2'],
+        rol: 'PROFESSOR',
+      });
+
+      expect(inviteSpy).toHaveBeenCalledTimes(2);
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
+      expect(fixture.componentInstance.selectedCandidateIds()).toEqual([]);
+      expect(fixture.componentInstance.assignmentError()).toBe('');
+    });
+
+    it('handles partial failures safely: reloads roster for successful ones, keeps failed selected for retry and details error', () => {
+      vi.spyOn(coursesService, 'inviteProfessor').mockImplementation((_cohortId, req) => {
+        if (req.professorId === 'prof-1') {
+          return of({
+            id: 'assign-1',
+            courseCohortId: mockCohort.id,
+            professorId: 'prof-1',
+            rol: 'PROFESSOR',
+            activo: true,
+            createdAt: '2026-10-15T00:00:00Z',
+          });
+        }
+        return throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { code: 'CONFLICT' },
+            }),
+        );
+      });
+
+      const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
+
+      fixture.componentInstance.candidates.set([
+        { id: 'prof-1', fullName: 'Profesor Uno', role: 'teacher' },
+        { id: 'prof-2', fullName: 'Profesor Dos', role: 'teacher' },
+      ]);
+      fixture.componentInstance.openAssignModal();
+
+      fixture.componentInstance.assignProfessor({
+        professorIds: ['prof-1', 'prof-2'],
+        rol: 'PROFESSOR',
+      });
+
+      // Partial success must still reload roster to update assignedIds
+      expect(reloadSpy).toHaveBeenCalled();
+      // Modal remains open so user can see and retry
+      expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
+      // Only the failed ID remains selected for retry
+      expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-2']);
+      // Detailed error message is displayed
+      expect(fixture.componentInstance.assignmentError()).toContain('fallaron 1');
+      expect(fixture.componentInstance.assignmentError()).toContain('Profesor Dos');
+    });
+
+    it('handles complete failure without roster reload and displays specific error', () => {
+      vi.spyOn(coursesService, 'inviteProfessor').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { code: 'FORBIDDEN' },
+            }),
+        ),
+      );
+
+      const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
+
+      fixture.componentInstance.openAssignModal();
+      fixture.componentInstance.assignProfessor({
+        professorIds: ['prof-1'],
+        rol: 'PROFESSOR',
+      });
+
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
+      expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
+      expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');
+    });
   });
 });

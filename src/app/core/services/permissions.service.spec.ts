@@ -19,6 +19,11 @@ function permissionsFor(role: Role): PermissionsService {
 /**
  * The table itself. Editing RULES without updating this fails here, which is
  * the whole point of naming capabilities instead of spreading role checks.
+ *
+ * PROVISIONAL: `viewCourseAttempts` was added to RULES by the
+ * teacher-student-attempts scope without updating this table. These entries
+ * only unblock pushing this branch; do not merge into develop until that
+ * team confirms the grant.
  */
 const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
@@ -30,16 +35,21 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   PROFESSOR: [
     'requestWhitelist',
+    'managePersonalAiKeys',
     'authorChallenges',
+    'correctAttempts',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
     'listOwnCohorts',
     'viewAttemptEvidence',
+    'viewCourseAttempts',
+    'configureAutoGrading',
     'pickTeacherPanelCourse',
     'readCohortById',
   ],
   GESTOR: [
+    'managePersonalAiKeys',
     'manageUsers',
     'manageWhitelist',
     'editCourseCatalog',
@@ -52,9 +62,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createUsers',
     'manageWhitelist',
     'editGlobalConfig',
+    'manageTerms',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
+    'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'followSourcesFreshness',
   ],

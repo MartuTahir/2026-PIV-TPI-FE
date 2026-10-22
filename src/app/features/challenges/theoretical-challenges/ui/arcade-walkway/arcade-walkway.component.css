@@ -10,7 +10,10 @@
   position: relative;
   container-type: size;
   width: 100%;
-  aspect-ratio: 16 / 9;
+
+  /* The page gives the scene its height, so it takes no ratio there: with both, a narrow window stretched the page. */
+  aspect-ratio: var(--walk-ratio, 16 / 9);
+  height: var(--walk-height, auto);
   max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
   overflow: hidden;
@@ -18,6 +21,22 @@
   border: var(--walk-frame, 4px) solid var(--walk-ink);
   outline: none;
   image-rendering: pixelated;
+}
+
+.scene-corner {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.5rem;
+  z-index: 6;
+}
+
+.scene-corner.end {
+  left: auto;
+  right: 1.5rem;
+}
+
+.scene-corner:empty {
+  display: none;
 }
 
 .scene:focus-visible {
@@ -97,7 +116,9 @@
 } /* * RPG dialog box over the trees, so the characters on the path stay in * sight: the portrait on the left, the question and its options on the right. */
 .dialog {
   position: absolute;
-  top: 3cqh;
+
+  /* Under the page controls (way back, view, time), as the question sign. */
+  top: max(3cqh, 4.5rem);
   left: 3cqh;
   right: 3cqh;
   max-height: 54cqh;
@@ -121,43 +142,15 @@
   background: #2a2f3a;
 }
 
-.door-portrait {
-  background-color: #2a2f3a;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 60% auto;
-  image-rendering: pixelated;
-}
-
-.door-portrait.drawn {
-  background-image: repeating-linear-gradient(90deg, #7a4e2a 0 1.2rem, #5e3a1e 1.2rem 1.4rem);
-  background-size: 50% 75%;
-}
-
-.exit-question {
-  margin: 0;
-  font-family: var(--font-retro, monospace);
-  font-size: 1.05rem;
-}
-
+/* What the door's confirmation adds under its question: what is missing and what it means. */
 .exit-warning {
-  margin: 0;
+  margin: 0.5rem 0 0;
   font-weight: 600;
-  color: var(--color-danger, #9b2c1c);
+  color: var(--tpi-danger);
 }
 
 .exit-note {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.exit-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.pixel-button.secondary {
-  background: var(--walk-ink);
+  margin: 0.5rem 0 0;
 }
 
 .dialog-body {
@@ -180,10 +173,6 @@
   cursor: pointer;
 }
 
-.exit-actions .pixel-button {
-  min-width: 5rem;
-}
-
 .pixel-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -204,8 +193,69 @@
 /* The machine's overlay: the question on top, the pad below, in the dialog box. It gets most of
  * the scene's height so the pad (the lectern's parchment scales to it) fits without cutting its
  * seal. */
+
+/* The box of a machine is narrower and taller, so the scene shows behind it on both sides and the
+ * machine can be drawn bigger: what the student types has to be readable. The scale of the
+ * machines grows with the height of the scene, and each step also needs the width where the
+ * 336 px typewriter, zoomed, still fits in the box (76 % of the scene, less its padding). */
 .machine-dialog {
-  max-height: 88cqh;
+  left: 12%;
+  right: 12%;
+  height: 92cqh;
+  max-height: 92cqh;
+
+  --tw-zoom: 1;
+  --calc-zoom: 1;
+  --parch-max: 672px;
+  --parch-room: 92cqh;
+}
+
+@container (min-height: 560px) and (min-width: 580px) {
+  .machine-dialog {
+    --tw-zoom: 1.2;
+    --calc-zoom: 1;
+    --parch-max: 672px;
+  }
+}
+
+@container (min-height: 640px) and (min-width: 710px) {
+  .machine-dialog {
+    --tw-zoom: 1.5;
+    --calc-zoom: 1.25;
+    --parch-max: 800px;
+  }
+}
+
+@container (min-height: 720px) and (min-width: 840px) {
+  .machine-dialog {
+    --tw-zoom: 1.8;
+    --calc-zoom: 1.45;
+    --parch-max: 800px;
+  }
+}
+
+@container (min-height: 800px) and (min-width: 930px) {
+  .machine-dialog {
+    --tw-zoom: 2;
+    --calc-zoom: 1.7;
+    --parch-max: 960px;
+  }
+}
+
+@container (min-height: 900px) and (min-width: 1060px) {
+  .machine-dialog {
+    --tw-zoom: 2.3;
+    --calc-zoom: 1.95;
+    --parch-max: 960px;
+  }
+}
+
+@container (min-height: 1000px) and (min-width: 1200px) {
+  .machine-dialog {
+    --tw-zoom: 2.6;
+    --calc-zoom: 2.2;
+    --parch-max: 1120px;
+  }
 }
 
 .machine-dialog .dialog-body {

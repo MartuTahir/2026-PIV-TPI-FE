@@ -1,11 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
+import type { AccountingItem } from '../../data-access/accounting.models';
 import { AccountingItemSlotComponent } from './accounting-item-slot.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('AccountingItemSlotComponent', () => {
   let fixture: ComponentFixture<AccountingItemSlotComponent>;
   let host: HTMLElement;
+
+  const show = (item: AccountingItem, quantity = 1): void => {
+    fixture.componentRef.setInput('item', item);
+    fixture.componentRef.setInput('quantity', quantity);
+    fixture.detectChanges();
+  };
+  const tile = (): HTMLButtonElement | null => host.querySelector('generic-item-tile button');
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -16,85 +25,64 @@ describe('AccountingItemSlotComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  it('renders an empty dashed drop zone when there is no item', () => {
-    fixture.detectChanges();
-
-    expect(host.querySelector('.tile.empty')).not.toBeNull();
-    expect(host.querySelector('generic-card')).toBeNull();
-  });
-
-  it('renders the item as a library card with icon and accessible label', () => {
-    fixture.componentRef.setInput('item', {
+  it('draws the item with its pixel-art sprite inside a kit item tile', () => {
+    show({
       id: 'i1',
       scope: 'ALL',
-      name: 'Cofre',
-      icon: 'chest',
+      name: 'Escudo',
+      art: { kind: 'shield', tier: 3 },
       quantity: 1,
     });
-    fixture.detectChanges();
 
-    expect(host.querySelector('generic-card generic-icon')).not.toBeNull();
-    expect(host.querySelector('.tile')?.getAttribute('aria-label')).toBe('Cofre');
+    expect(host.querySelector('generic-item-tile generic-item-icon')).not.toBeNull();
+    expect(tile()?.getAttribute('aria-label')).toBe('Escudo, 1 unidades');
   });
 
-  it('shows the quantity badge only when there is more than one unit', () => {
-    fixture.componentRef.setInput('item', {
+  it('paints the scope marker of the item', () => {
+    show({
       id: 'i1',
-      scope: 'ALL',
-      name: 'Estrella',
-      icon: 'star',
-      quantity: 2,
+      scope: 'PRACTICAL_ONLY',
+      name: 'Cofre',
+      art: { kind: 'chest', tier: 1 },
+      quantity: 1,
     });
-    fixture.detectChanges();
-    expect(host.querySelector('generic-badge.quantity')).toBeNull();
 
-    fixture.componentRef.setInput('quantity', 2);
-    fixture.detectChanges();
-    expect(host.querySelector('generic-badge.quantity')?.textContent?.trim()).toBe('x2');
+    expect(tile()?.classList).toContain('scope-practice');
   });
 
-  it('adds remaining charges of multi-use items to the tooltip', () => {
-    fixture.componentRef.setInput('item', {
+  it('shows the units when there is more than one', () => {
+    show(
+      { id: 'i1', scope: 'ALL', name: 'Estrella', art: { kind: 'xp-boost', tier: 1 }, quantity: 2 },
+      2,
+    );
+
+    expect(host.querySelector('.tpi-qty')?.textContent?.trim()).toBe('×2');
+  });
+
+  it('adds the charges left of a multi-use item to its name, not to the tile', () => {
+    show({
       id: 'i2',
       scope: 'ALL',
       name: 'Escudo',
-      icon: 'lock',
+      art: { kind: 'shield', tier: 2 },
       quantity: 1,
       remainingUses: 1,
       maxCharges: 2,
     });
-    fixture.detectChanges();
 
-    expect(host.querySelector('.tile')?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos');
+    expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos, 1 unidades');
+    expect(host.textContent).not.toContain('1/2');
   });
 
-  it('shows the charges left of a multi-use item on the tile', () => {
-    fixture.componentRef.setInput('item', {
-      id: 'i3',
-      scope: 'ALL',
-      name: 'Escudo',
-      icon: 'lock',
-      quantity: 1,
-      remainingUses: 1,
-      maxCharges: 2,
-    });
-    fixture.detectChanges();
+  it('marks the picked item and tells the view when it is pressed', () => {
+    const picked = vi.fn();
+    fixture.componentInstance.picked.subscribe(picked);
+    fixture.componentRef.setInput('selected', true);
+    show({ id: 'i1', scope: 'ALL', name: 'Cofre', art: { kind: 'chest', tier: 1 }, quantity: 1 });
 
-    expect(host.querySelector('.charges')?.textContent?.trim()).toBe('1/2');
-  });
+    tile()?.click();
 
-  it('shows no charges for a single-use item', () => {
-    fixture.componentRef.setInput('item', {
-      id: 'i4',
-      scope: 'ALL',
-      name: 'Cofre',
-      icon: 'chest',
-      quantity: 1,
-      remainingUses: 1,
-      maxCharges: 1,
-    });
-    fixture.detectChanges();
-
-    expect(host.querySelector('.charges')).toBeNull();
+    expect(tile()?.getAttribute('aria-pressed')).toBe('true');
+    expect(picked).toHaveBeenCalledTimes(1);
   });
 });

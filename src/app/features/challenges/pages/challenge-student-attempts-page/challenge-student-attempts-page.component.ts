@@ -1,0 +1,578 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericCallout,
+  GenericCellName,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { ChallengesService } from '../../data-access/challenges.service';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
+import {
+  ChallengeCourseAssignment,
+  CourseAttempt,
+  EnrichedCourseAttempt,
+  StudentInfo,
+} from '../../data-access/student-attempts.models';
+import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+
+export type AttemptFilterOption =
+  'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
+
+@Component({
+  selector: 'app-challenge-student-attempts-page',
+  standalone: true,
+  imports: [
+    AnnouncePaginationDirective,
+    GenericTitle,
+    GenericBadge,
+    GenericCallout,
+    GenericCellName,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSearchField,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    HelpHintComponent,
+    TPipe,
+  ],
+  templateUrl: './challenge-student-attempts-page.component.html',
+  styleUrl: './challenge-student-attempts-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChallengeStudentAttemptsPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly attemptsService = inject(StudentAttemptsService);
+  private readonly challengesService = inject(ChallengesService);
+  private readonly coursesService = inject(CoursesService);
+  readonly i18n = inject(I18nPort);
+
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? '');
+  readonly assignedCourses = signal<ChallengeCourseAssignment[]>([]);
+  readonly isLoadingAssignedCourses = signal(true);
+  readonly selectedCourseId = signal<string>('');
+
+  readonly courseId = computed(() => this.selectedCourseId());
+
+  readonly statusFilter = signal<AttemptFilterOption>('ALL');
+  readonly searchQuery = signal<string>('');
+
+  readonly studentsMap = signal<Map<string, StudentInfo>>(new Map());
+  readonly isLoadingStudents = signal(true);
+  readonly isLoadingCourse = signal(true);
+  readonly namesUnavailable = signal(false);
+  readonly courseName = signal<string>('');
+
+  readonly courseError = signal<unknown>(null);
+  readonly assignmentError = signal<unknown>(null);
+
+  readonly attemptsResource = this.attemptsService.getAttemptsResource(
+    this.courseId,
+    this.challengeId,
+  );
+
+  readonly isLoadingTable = computed(
+    () =>
+      Boolean(this.selectedCourseId()) &&
+      (this.attemptsResource.isLoading() || this.isLoadingStudents()),
+  );
+
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(this.challengeId);
+
+  readonly errorMessage = computed<string | null>(() => {
+    const err =
+      this.attemptsResource.error() ??
+      this.versionsResource.error() ??
+      this.assignmentError() ??
+      this.courseError();
+    if (!err) return null;
+
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 403) {
+        return this.i18n.t('studentAttempts.errors.forbidden');
+      }
+      if (err.status === 404) {
+        return this.i18n.t('studentAttempts.errors.notFound');
+      }
+      if (err.status === 503) {
+        return this.i18n.t('studentAttempts.errors.serviceUnavailable');
+      }
+    }
+    return this.i18n.t('studentAttempts.errors.generic');
+  });
+
+  readonly isInitialLoading = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    // Unified initial loading only applies when exactly one course is available
+    if (this.assignedCourses().length !== 1 || !this.selectedCourseId()) {
+      return false;
+    }
+    const versionsLoading =
+      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    const courseLoading = this.isLoadingCourse();
+    const attemptsLoading =
+      this.attemptsResource.isLoading() && this.attemptsResource.value() === undefined;
+    const studentsLoading = this.isLoadingStudents();
+
+    return versionsLoading || courseLoading || attemptsLoading || studentsLoading;
+  });
+
+  readonly isLoadingCourseMeta = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    if (this.isLoadingAssignedCourses()) {
+      return true;
+    }
+    if (this.assignedCourses().length === 1 && this.selectedCourseId()) {
+      return this.isLoadingCourse() || this.isInitialLoading();
+    }
+    return false;
+  });
+
+  readonly isLoadingTitle = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    const versionsLoading =
+      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    if (versionsLoading) {
+      return true;
+    }
+    if (this.isLoadingAssignedCourses()) {
+      return true;
+    }
+    if (this.assignedCourses().length === 1 && this.selectedCourseId()) {
+      return this.isInitialLoading();
+    }
+    return false;
+  });
+
+  readonly challengeTitle = computed(() => {
+    const versions = this.versionsResource.value();
+    return versions?.[0]?.title ?? this.challengeId();
+  });
+
+  readonly challengeVersion = computed<number | null>(() => {
+    const versions = this.versionsResource.value();
+    return versions?.[0]?.versionNumber ?? null;
+  });
+
+  readonly courseOptions = computed<GenericSelectOption[]>(() => {
+    return this.assignedCourses().map(c => ({
+      value: c.courseId,
+      label: c.courseName ?? c.courseId.slice(0, 8),
+    }));
+  });
+
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('studentAttempts.filterStatuses.ALL') },
+      { value: 'PASSED', label: this.i18n.t('studentAttempts.filterStatuses.PASSED') },
+      { value: 'NOT_PASSED', label: this.i18n.t('studentAttempts.filterStatuses.NOT_PASSED') },
+      {
+        value: 'AWAITING_CORRECTION',
+        label: this.i18n.t('studentAttempts.filterStatuses.AWAITING_CORRECTION'),
+      },
+      { value: 'STARTED', label: this.i18n.t('studentAttempts.filterStatuses.STARTED') },
+      { value: 'CLOSED', label: this.i18n.t('studentAttempts.filterStatuses.CLOSED') },
+    ];
+  });
+
+  resolveAttemptFilterCategory(attempt: CourseAttempt): AttemptFilterOption {
+    if (attempt.closureReason != null || attempt.status === 'FAILED') {
+      return 'CLOSED';
+    }
+    if (attempt.status === 'COMPLETED') {
+      if (attempt.verdict === 'PASSED') return 'PASSED';
+      if (attempt.verdict === 'FAILED') return 'NOT_PASSED';
+      return 'PASSED';
+    }
+    if (
+      attempt.status === 'SUBMITTED' ||
+      attempt.status === 'EVALUATING' ||
+      attempt.status === 'PENDING_MANUAL'
+    ) {
+      return 'AWAITING_CORRECTION';
+    }
+    if (attempt.status === 'STARTED' || attempt.status === 'PROVISIONING') {
+      return 'STARTED';
+    }
+    return 'ALL';
+  }
+
+  readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
+    this.i18n.lang();
+    const attempts = this.attemptsResource.value() ?? [];
+    const map = this.studentsMap();
+    const query = this.searchQuery().trim().toLowerCase();
+    const filter = this.statusFilter();
+
+    return attempts
+      .map(attempt => {
+        const student = map.get(attempt.studentId);
+        const fullName = student?.fullName?.trim() ?? '';
+        const studentNumber = student?.studentNumber ?? null;
+        const studentEmail = student?.email ?? null;
+        const studentName =
+          fullName !== ''
+            ? fullName
+            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent(attempt.studentId));
+
+        return {
+          ...attempt,
+          studentName,
+          studentNumber,
+          studentEmail,
+        };
+      })
+      .filter(item => {
+        if (filter && filter !== 'ALL' && this.resolveAttemptFilterCategory(item) !== filter) {
+          return false;
+        }
+        if (!query) return true;
+        return (
+          item.studentName.toLowerCase().includes(query) ||
+          (item.studentNumber?.toLowerCase().includes(query) ?? false)
+        );
+      });
+  });
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'student', header: this.i18n.t('studentAttempts.columns.student') },
+      {
+        key: 'attemptNumber',
+        header: this.i18n.t('studentAttempts.columns.attemptNumber'),
+        align: 'center',
+      },
+      { key: 'status', header: this.i18n.t('studentAttempts.columns.status') },
+      { key: 'score', header: this.i18n.t('studentAttempts.columns.score'), align: 'center' },
+      { key: 'duration', header: this.i18n.t('studentAttempts.columns.duration'), align: 'center' },
+      { key: 'dates', header: this.i18n.t('studentAttempts.columns.dates') },
+    ];
+  });
+
+  readonly page = signal(0);
+  readonly pageSize = signal(5);
+  readonly totalAttempts = computed(() => this.enrichedAttempts().length);
+  readonly filterResultAnnouncement = computed(() => {
+    this.i18n.lang();
+    const isFiltered = this.searchQuery().trim() !== '' || this.statusFilter() !== 'ALL';
+    if (!isFiltered) {
+      return '';
+    }
+    return this.i18n.t('studentAttempts.filterResultsAnnouncement', {
+      count: this.totalAttempts(),
+    });
+  });
+
+  readonly paginatedAttempts = computed<EnrichedCourseAttempt[]>(() => {
+    const all = this.enrichedAttempts();
+    const size = this.pageSize();
+    let currentPage = this.page();
+    if (currentPage * size >= all.length && all.length > 0) {
+      currentPage = 0;
+    }
+    const start = currentPage * size;
+    return all.slice(start, start + size);
+  });
+
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.paginatedAttempts().map(item => ({ id: item.attemptId })),
+  );
+
+  readonly tableRegion = viewChild<ElementRef<HTMLElement>>('tableRegion');
+
+  private readonly rowMap = computed(
+    () => new Map(this.enrichedAttempts().map(item => [item.attemptId, item])),
+  );
+
+  constructor() {
+    effect(onCleanup => {
+      const chId = this.challengeId();
+      if (!chId) {
+        this.assignedCourses.set([]);
+        this.isLoadingAssignedCourses.set(false);
+        this.selectedCourseId.set('');
+        return;
+      }
+
+      this.isLoadingAssignedCourses.set(true);
+      this.assignmentError.set(null);
+      const subscription = this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
+        next: courses => {
+          this.assignedCourses.set(courses);
+          this.isLoadingAssignedCourses.set(false);
+
+          const paramCourse = this.params().get('courseId');
+          const queryCourse = this.queryParams().get('courseId');
+          const requested = (paramCourse ?? queryCourse ?? '').trim();
+
+          if (requested && courses.some(c => c.courseId === requested)) {
+            this.selectedCourseId.set(requested);
+          } else if (courses.length === 1) {
+            this.selectedCourseId.set(courses[0].courseId);
+          } else {
+            this.selectedCourseId.set('');
+          }
+        },
+        error: () => {
+          this.assignedCourses.set([]);
+          this.isLoadingAssignedCourses.set(false);
+          this.selectedCourseId.set('');
+          this.assignmentError.set(new Error('Challenge course assignments unavailable'));
+        },
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+
+    effect(onCleanup => {
+      const cId = this.courseId();
+      if (!cId) {
+        this.courseName.set('');
+        this.courseError.set(null);
+        this.isLoadingCourse.set(false);
+        return;
+      }
+
+      this.isLoadingCourse.set(true);
+      this.courseError.set(null);
+      const assigned = this.assignedCourses().find(c => c.courseId === cId);
+      if (assigned?.courseName) {
+        this.courseName.set(assigned.courseName);
+      }
+      const shortId = cId.slice(0, 8);
+      const subscription = this.coursesService.getCohortById(cId).subscribe({
+        next: detail => {
+          // The base name can be null while settings carry the display name.
+          this.courseName.set(cohortDisplayName(detail).trim() || shortId);
+          this.courseError.set(null);
+          this.isLoadingCourse.set(false);
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403)) {
+            this.courseError.set(err);
+          } else if (!assigned?.courseName) {
+            this.courseName.set(shortId);
+          }
+          this.isLoadingCourse.set(false);
+        },
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+
+    effect(onCleanup => {
+      const cId = this.courseId();
+      if (!cId) {
+        this.studentsMap.set(new Map());
+        this.namesUnavailable.set(false);
+        this.isLoadingStudents.set(false);
+        return;
+      }
+
+      this.isLoadingStudents.set(true);
+      this.namesUnavailable.set(false);
+      const subscription = this.attemptsService.getCourseStudents(cId).subscribe({
+        next: directory => {
+          this.studentsMap.set(directory);
+          // An empty directory means the roster added no names: either both
+          // sources failed or the course has no students yet. Either way the
+          // attempts stay visible and the fallback identifiers apply.
+          this.namesUnavailable.set(directory.size === 0);
+          this.isLoadingStudents.set(false);
+        },
+        error: () => {
+          this.studentsMap.set(new Map());
+          this.namesUnavailable.set(true);
+          this.isLoadingStudents.set(false);
+        },
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  rowFor(row: GenericTableRow): EnrichedCourseAttempt {
+    return this.rowMap().get(String(row['id']))!;
+  }
+
+  /** Secondary line of the student cell: the student number and the email, when known. */
+  studentSub(item: EnrichedCourseAttempt): string {
+    const parts: string[] = [];
+    if (item.studentNumber) {
+      parts.push(`${this.i18n.t('studentAttempts.legajo')}: ${item.studentNumber}`);
+    }
+    if (item.studentEmail) parts.push(item.studentEmail);
+    return parts.join(' · ');
+  }
+
+  onCourseChange(courseId: string): void {
+    this.selectedCourseId.set(courseId);
+    this.page.set(0);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { courseId: courseId || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  onStatusChange(status: string): void {
+    this.statusFilter.set((status || 'ALL') as AttemptFilterOption);
+    this.page.set(0);
+  }
+
+  onSearchChange(query: string): void {
+    this.searchQuery.set(query);
+    this.page.set(0);
+  }
+
+  onPageChange(newPage: number): void {
+    this.page.set(newPage);
+    this.tableRegion()?.nativeElement.focus();
+  }
+
+  formatUnknownStudent(studentId: string): string {
+    return this.i18n.t('studentAttempts.unknownStudent', { id: studentId.slice(0, 8) });
+  }
+
+  isExtraordinaryClosure(attempt: CourseAttempt): boolean {
+    return attempt.closureReason != null;
+  }
+
+  isInProgress(attempt: CourseAttempt): boolean {
+    return ['STARTED', 'SUBMITTED', 'EVALUATING', 'PROVISIONING', 'PENDING_MANUAL'].includes(
+      attempt.status,
+    );
+  }
+
+  displayScore(attempt: CourseAttempt): string {
+    if (this.isExtraordinaryClosure(attempt) || this.isInProgress(attempt)) {
+      return '—';
+    }
+
+    if (attempt.effectiveScore != null) {
+      const eff = this.formatScore(attempt.effectiveScore);
+      if (attempt.score != null && attempt.score !== attempt.effectiveScore) {
+        return `${eff} (${this.i18n.t('studentAttempts.baseScoreAbbr', { score: this.formatScore(attempt.score) })})`;
+      }
+      return eff;
+    }
+
+    if (attempt.score != null) {
+      return this.formatScore(attempt.score);
+    }
+
+    return '—';
+  }
+
+  private formatScore(score: number): string {
+    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+  }
+
+  statusTone(
+    attempt: CourseAttempt,
+  ): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
+    const category = this.resolveAttemptFilterCategory(attempt);
+    switch (category) {
+      case 'PASSED':
+        return 'success';
+      case 'NOT_PASSED':
+        return 'danger';
+      case 'AWAITING_CORRECTION':
+        return 'gold';
+      case 'STARTED':
+        return attempt.status === 'PROVISIONING' ? 'secondary' : 'primary';
+      case 'CLOSED':
+      default:
+        return 'neutral';
+    }
+  }
+
+  statusAppearance(attempt: CourseAttempt): 'soft' | 'outline' {
+    return this.resolveAttemptFilterCategory(attempt) === 'CLOSED' ? 'outline' : 'soft';
+  }
+
+  statusLabel(attempt: CourseAttempt): string {
+    const category = this.resolveAttemptFilterCategory(attempt);
+    switch (category) {
+      case 'PASSED':
+        return this.i18n.t('studentAttempts.filterStatuses.PASSED');
+      case 'NOT_PASSED':
+        return this.i18n.t('studentAttempts.filterStatuses.NOT_PASSED');
+      case 'AWAITING_CORRECTION':
+        return this.i18n.t('studentAttempts.filterStatuses.AWAITING_CORRECTION');
+      case 'STARTED':
+        return this.i18n.t('studentAttempts.filterStatuses.STARTED');
+      case 'CLOSED':
+      default:
+        return this.i18n.t('studentAttempts.filterStatuses.CLOSED');
+    }
+  }
+
+  closureReasonTooltip(attempt: CourseAttempt): string | null {
+    if (!attempt.closureReason) return null;
+    const reasonKey = `studentAttempts.closureReasons.${attempt.closureReason}`;
+    return this.i18n.has(reasonKey) ? this.i18n.t(reasonKey) : attempt.closureReason;
+  }
+
+  formatDuration(durationMinutes: number | null): string {
+    if (durationMinutes == null) return '—';
+    return this.i18n.t('studentAttempts.durationMinutes', { count: durationMinutes });
+  }
+
+  formatDate(isoDate: string | null): string {
+    if (!isoDate) return '—';
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return '—';
+
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(parsed);
+  }
+}

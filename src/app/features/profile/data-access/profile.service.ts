@@ -16,8 +16,8 @@ import {
   NotificationPreferencesService,
 } from './notification-preferences.service';
 
-/** Presigned upload target returned by users-service for an avatar PUT. */
-export interface AvatarUploadUrl {
+/** Presigned upload target returned by users-service for a profile-image PUT. */
+export interface ProfileImageUploadUrl {
   url: string;
   key: string;
   expiresAt: string;
@@ -26,6 +26,8 @@ export interface AvatarUploadUrl {
 /** Image types and size users-service accepts for the avatar. */
 export const AVATAR_CONTENT_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+export const BANNER_CONTENT_TYPES = AVATAR_CONTENT_TYPES;
+export const BANNER_MAX_BYTES = AVATAR_MAX_BYTES;
 
 /**
  * Course (Tema 02) path with the enrollments of the signed-in student. Also read by
@@ -116,8 +118,16 @@ export class ProfileService {
   }
 
   /** Step 1: ask users-service for a presigned PUT url. */
-  requestAvatarUpload(file: File): Observable<AvatarUploadUrl> {
-    return this.httpService.post<AvatarUploadUrl>(API.avatarUploadUrl, {
+  requestAvatarUpload(file: File): Observable<ProfileImageUploadUrl> {
+    return this.requestImageUpload(API.avatarUploadUrl, file);
+  }
+
+  requestBannerUpload(file: File): Observable<ProfileImageUploadUrl> {
+    return this.requestImageUpload(API.bannerUploadUrl, file);
+  }
+
+  private requestImageUpload(endpoint: string, file: File): Observable<ProfileImageUploadUrl> {
+    return this.httpService.post<ProfileImageUploadUrl>(endpoint, {
       contentType: file.type,
       size: file.size,
     });
@@ -130,7 +140,7 @@ export class ProfileService {
    * cookies, interceptors or Authorization header (storage rejects a request
    * with two signatures). Content-Type must match the one signed in step 1.
    */
-  uploadAvatarBytes(url: string, file: File): Observable<void> {
+  uploadImageBytes(url: string, file: File): Observable<void> {
     return from(
       fetch(url, {
         method: 'PUT',
@@ -140,7 +150,7 @@ export class ProfileService {
       }),
     ).pipe(
       map(res => {
-        if (!res.ok) throw new Error(`Avatar upload failed with status ${res.status}`);
+        if (!res.ok) throw new Error(`Profile image upload failed with status ${res.status}`);
       }),
     );
   }
@@ -150,8 +160,16 @@ export class ProfileService {
     return this.httpService.put<MeResponse>(API.avatar, { key });
   }
 
+  confirmBanner(key: string): Observable<MeResponse> {
+    return this.httpService.put<MeResponse>(API.banner, { key });
+  }
+
   deleteAvatar(): Observable<void> {
     return this.httpService.delete<void>(API.avatar);
+  }
+
+  deleteBanner(): Observable<void> {
+    return this.httpService.delete<void>(API.banner);
   }
 
   /**
@@ -170,8 +188,16 @@ export class ProfileService {
   /** Request url, PUT bytes, confirm; emits the updated profile. */
   uploadAvatar(file: File): Observable<MeResponse> {
     return this.requestAvatarUpload(file).pipe(
-      switchMap(({ url, key }) => this.uploadAvatarBytes(url, file).pipe(map(() => key))),
+      switchMap(({ url, key }) => this.uploadImageBytes(url, file).pipe(map(() => key))),
       switchMap(key => this.confirmAvatar(key)),
+    );
+  }
+
+  /** Request url, PUT bytes, confirm; emits the updated profile. */
+  uploadBanner(file: File): Observable<MeResponse> {
+    return this.requestBannerUpload(file).pipe(
+      switchMap(({ url, key }) => this.uploadImageBytes(url, file).pipe(map(() => key))),
+      switchMap(key => this.confirmBanner(key)),
     );
   }
 }

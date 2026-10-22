@@ -1,0 +1,229 @@
+<section class="attempts-page" aria-labelledby="attempts-page-title">
+  <div class="page-header">
+    <div class="header-main">
+      @if (isLoadingTitle()) {
+        <generic-skeleton variant="title" class="title-skeleton" aria-hidden="true" />
+      } @else {
+        <div class="title-row">
+          <generic-title id="attempts-page-title" [level]="1">
+            {{ challengeTitle() }}
+          </generic-title>
+          @if (challengeVersion(); as version) {
+            <generic-badge
+              tone="neutral"
+              appearance="outline"
+              size="sm"
+              class="version-badge"
+              [attr.aria-label]="'studentAttempts.versionAria' | t: { version }"
+            >
+              v{{ version }}
+            </generic-badge>
+          }
+          <app-help-hint [topic]="help.studentAttempts" />
+        </div>
+      }
+
+      <div class="header-meta">
+        <span class="meta-item">
+          <label for="course-filter-select">
+            <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
+          </label>
+          @if (isLoadingCourseMeta()) {
+            <generic-skeleton variant="text" class="course-skeleton" aria-hidden="true" />
+          } @else if (assignedCourses().length > 1) {
+            <generic-select
+              id="course-filter-select"
+              [value]="selectedCourseId()"
+              [options]="courseOptions()"
+              [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
+              [ariaLabel]="'studentAttempts.courseLabel' | t"
+              (valueChange)="onCourseChange($event)"
+            />
+          } @else if (assignedCourses().length === 1) {
+            <span>{{ courseName() }}</span>
+          } @else {
+            <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
+          }
+        </span>
+      </div>
+    </div>
+  </div>
+
+  @if (selectedCourseId()) {
+    <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
+      <div class="search-box">
+        <generic-search-field
+          [label]="'studentAttempts.filtersLabel' | t"
+          [value]="searchQuery()"
+          [placeholder]="'studentAttempts.searchPlaceholder' | t"
+          (valueChange)="onSearchChange($event)"
+        />
+      </div>
+
+      <div class="filter-box">
+        <generic-select
+          id="status-filter-select"
+          [label]="'studentAttempts.filters.statusLabel' | t"
+          [value]="statusFilter()"
+          [options]="statusOptions()"
+          (valueChange)="onStatusChange($event)"
+        />
+      </div>
+    </div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true">
+      {{ filterResultAnnouncement() }}
+    </div>
+  }
+
+  @if (
+    namesUnavailable() &&
+    !isInitialLoading() &&
+    !isLoadingTable() &&
+    !errorMessage() &&
+    selectedCourseId()
+  ) {
+    <div class="names-unavailable">
+      <generic-callout
+        tone="warning"
+        [title]="'studentAttempts.namesUnavailableTitle' | t"
+        [live]="false"
+      >
+        <p>{{ 'studentAttempts.namesUnavailableMessage' | t }}</p>
+      </generic-callout>
+    </div>
+  }
+
+  @if (errorMessage(); as error) {
+    <div class="error-container" role="alert">
+      <generic-callout tone="danger" [title]="'studentAttempts.errors.title' | t">
+        <p>{{ error }}</p>
+      </generic-callout>
+    </div>
+  } @else if (isLoadingAssignedCourses()) {
+    <!-- Assigned courses are loading: table stays clean without flashing attempt skeletons -->
+  } @else if (assignedCourses().length === 0) {
+    <div class="empty-container">
+      <generic-empty-state
+        [title]="'studentAttempts.noCoursesAssignedTitle' | t"
+        [description]="'studentAttempts.noCoursesAssignedDescription' | t"
+      />
+    </div>
+  } @else if (!selectedCourseId()) {
+    <div class="empty-container">
+      <generic-empty-state
+        [title]="'studentAttempts.selectCoursePromptTitle' | t"
+        [description]="'studentAttempts.selectCoursePromptDescription' | t"
+      />
+    </div>
+  } @else if (isInitialLoading() || isLoadingTable()) {
+    <div class="loading-container" aria-busy="true">
+      <span class="visually-hidden">{{ 'studentAttempts.loadingAttempts' | t }}</span>
+      @for (row of [1, 2, 3, 4, 5]; track row) {
+        <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+      }
+    </div>
+  } @else if (enrichedAttempts().length === 0) {
+    <div class="empty-container">
+      <generic-empty-state
+        [title]="'studentAttempts.noAttemptsTitle' | t"
+        [description]="'studentAttempts.noAttemptsDescription' | t"
+      />
+    </div>
+  } @else {
+    <div
+      #tableRegion
+      class="table-container"
+      role="region"
+      [attr.aria-label]="'studentAttempts.tableAriaLabel' | t"
+      tabindex="0"
+    >
+      <generic-table
+        [columns]="columns()"
+        [rows]="tableRows()"
+        [caption]="'studentAttempts.tableAriaLabel' | t"
+        [searchable]="false"
+        [pageSize]="paginatedAttempts().length || 1"
+      >
+        <ng-template genericTableCell="student" let-row>
+          @let item = rowFor(row);
+          <generic-cell-name [name]="item.studentName" [sub]="studentSub(item)" />
+        </ng-template>
+
+        <ng-template genericTableCell="attemptNumber" let-row>
+          @let item = rowFor(row);
+          <span class="attempt-number">#{{ item.attemptNumber }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="status" let-row>
+          @let item = rowFor(row);
+          <div class="status-cell">
+            <generic-badge
+              [tone]="statusTone(item)"
+              [appearance]="statusAppearance(item)"
+              [attr.title]="closureReasonTooltip(item)"
+              size="sm"
+            >
+              {{ statusLabel(item) }}
+            </generic-badge>
+
+            @if (item.late) {
+              <generic-badge tone="gold" appearance="outline" size="sm">
+                {{ 'studentAttempts.late' | t }}
+              </generic-badge>
+            }
+          </div>
+        </ng-template>
+
+        <ng-template genericTableCell="score" let-row>
+          @let item = rowFor(row);
+          <span class="score-value" [class.is-empty]="displayScore(item) === '—'">
+            {{ displayScore(item) }}
+          </span>
+        </ng-template>
+
+        <ng-template genericTableCell="duration" let-row>
+          @let item = rowFor(row);
+          <span class="duration-text">{{ formatDuration(item.durationMinutes) }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="dates" let-row>
+          @let item = rowFor(row);
+          <div class="dates-cell">
+            <span class="date-line">
+              <span class="date-label">{{ 'studentAttempts.dates.opened' | t }}:</span>
+              <time [attr.datetime]="item.startedAt || null">{{ formatDate(item.startedAt) }}</time>
+            </span>
+            @if (item.submittedAt) {
+              <span class="date-line">
+                <span class="date-label">{{ 'studentAttempts.dates.submitted' | t }}:</span>
+                <time [attr.datetime]="item.submittedAt">{{ formatDate(item.submittedAt) }}</time>
+              </span>
+            }
+          </div>
+        </ng-template>
+      </generic-table>
+    </div>
+
+    @if (totalAttempts() > pageSize()) {
+      <div class="pagination">
+        <generic-pagination
+          appAnnouncePagination
+          class="pager"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="totalAttempts()"
+          [noun]="'studentAttempts.noun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+          (pageChange)="onPageChange($event)"
+        />
+      </div>
+    }
+  }
+</section>

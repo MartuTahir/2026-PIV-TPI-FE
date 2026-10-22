@@ -1,5 +1,7 @@
 import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 
+import type { ItemArt } from './item-art';
+
 /** Appearances supported by `generic-badge`. */
 export type BadgeAppearance = 'solid' | 'outline';
 
@@ -28,9 +30,10 @@ export interface ItemScopeSection {
 }
 
 /**
- * Item scopes in display order. A scope is a content category, so it never takes a status
- * tone such as `danger`. Prácticos uses `secondary`, which still paints like `primary` in
- * `@2026-p4-fe/ui` 0.7.1, so it is told apart from Teóricos by its `outline` appearance.
+ * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
+ * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
+ * each tile match. No other category is red, and `secondary` paints like the `primary` of
+ * Teóricos in `@2026-p4-fe/ui`, while every `outline` badge is grey.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -43,8 +46,8 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'PRACTICAL_ONLY',
     labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
-    tone: 'secondary',
-    appearance: 'outline',
+    tone: 'danger',
+    appearance: 'solid',
     descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
@@ -103,10 +106,11 @@ export interface CourseBackpack {
 export interface AccountingItem {
   id: string;
   name: string;
-  icon: GenericIconName;
+  /** Pixel-art sprite the item is drawn with. */
+  art: ItemArt;
   /**
-   * What the item is, as Accounting names it (`SHIELD`, `BOOST_XP`, ...). The icon is only
-   * how it is drawn, so rules must read this and never the icon.
+   * What the item is, as Accounting names it (`SHIELD`, `BOOST_XP`, ...). The art is only
+   * how it is drawn, so rules must read this and never the art.
    */
   kind?: string;
   /** What the item does, as Accounting names it (`ABSORB_FAILURE`, ...). */
@@ -158,28 +162,6 @@ export interface CourseAccounting extends CourseRef {
   equippedItems: AccountingItem[];
   /** Items reserved by a challenge in progress (`RESERVED`); they cannot be touched. */
   reservedItems: AccountingItem[];
-}
-
-/** Kind of Market order behind a purchase in progress. */
-export type PurchaseKind = 'DIRECT_PURCHASE' | 'AUCTION_BID';
-
-/** Coins reserved by a Market order that has not finished yet (a PENDING coin hold). */
-export interface PendingPurchase {
-  holdId: string;
-  kind: PurchaseKind;
-  /** Coins reserved for the order. */
-  amount: number;
-  /** When the reservation runs out if the order does not finish before. */
-  expiresAt: Date;
-}
-
-/** What the student has at stake in one course, from Accounting `equip-summary`. */
-export interface EquipSummary {
-  currentLives: number;
-  /** Lives a challenge in progress holds; they come back or are lost when it closes. */
-  reservedLives: number;
-  equipped: AccountingItem[];
-  reserved: AccountingItem[];
 }
 
 /** Balance and lives of the student in one course, from Accounting `/me`. */

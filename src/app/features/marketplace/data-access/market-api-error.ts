@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, problemTypeSlug } from '../../../core/models/problem-details.model';
 
 /** One field-level error of a tpi-market problem+json response. */
 export interface MarketFieldError {
@@ -26,6 +26,8 @@ export interface MarketProblem {
  */
 interface MarketProblemBody {
   status?: number;
+  type?: string;
+  slug?: string;
   detail?: string;
   errors?: readonly unknown[];
 }
@@ -46,6 +48,43 @@ function fromBody(body: MarketProblemBody | null | undefined, status?: number): 
 }
 
 /**
+ * Extracts problem type slug from an error (ApiError, ProblemDetails, HttpErrorResponse, or object with slug/type).
+ */
+export function extractMarketSlug(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  if (error instanceof ApiError) {
+    const slug = error.slug ?? problemTypeSlug(error.problem);
+    return slug ?? undefined;
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as MarketProblemBody)
+        : undefined;
+    if (body?.slug) return body.slug;
+    if (body?.type) return body.type.split('/').pop()?.split('#').pop();
+  }
+  const obj = error as Record<string, unknown>;
+  if (typeof obj['slug'] === 'string') return obj['slug'];
+  if (typeof obj['type'] === 'string') {
+    return obj['type'].split('/').pop()?.split('#').pop();
+  }
+  const problem = obj['problem'] as Record<string, unknown> | undefined;
+  if (problem) {
+    if (typeof problem['slug'] === 'string') return problem['slug'];
+    if (typeof problem['type'] === 'string') {
+      return problem['type'].split('/').pop()?.split('#').pop();
+    }
+  }
+  if ('cause' in obj && obj['cause']) {
+    return extractMarketSlug(obj['cause']);
+  }
+  return undefined;
+}
+
+/**
  * Reads a tpi-market error, whatever shape it reaches the Mercado screens in:
  * - `ApiError`: what `authInterceptor` throws for every problem+json response,
  *   so this is the usual case. The raw body lives in `problem`.
@@ -59,7 +98,8 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
   }
   if (error instanceof ApiError) {
     // `problem` is the raw problem+json body, so tpi-market's `errors` is there too.
-    return fromBody(error.problem);
+    const raw = error.problem as MarketProblemBody;
+    return fromBody(raw, raw.status);
   }
   if (error instanceof HttpErrorResponse) {
     const body =
@@ -108,10 +148,56 @@ export function isCourseClosedError(error: unknown): boolean {
   return error instanceof ApiError && (error.slug as string | null) === COURSE_CLOSED_SLUG;
 }
 
+/** Known problem type slugs for collective goals in tpi-market. */
+export const GOAL_ERROR_SLUGS = {
+  NOT_FOUND: 'goal-not-found',
+  NOT_OPEN: 'goal-not-open',
+  ALREADY_FUNDED: 'goal-already-funded',
+  DURATION_EXCEEDED: 'goal-duration-exceeded',
+  REWARD_TYPE_NOT_ALLOWED: 'reward-item-type-not-allowed',
+  EDIT_NOT_ALLOWED: 'goal-edit-not-allowed',
+  INVALID_PARAMETERS: 'goal-invalid-parameters',
+  CONTRIBUTION_IN_PROGRESS: 'contribution-in-progress',
+  CONTRIBUTION_ABOVE_STUDENT_MAX: 'contribution-above-student-max',
+  FIXED_CONTRIBUTION_ALREADY_MADE: 'fixed-contribution-already-made',
+  CONTRIBUTION_BELOW_MINIMUM: 'contribution-below-minimum',
+  // Kept for compatibility
+  ALREADY_COMPLETED: 'goal-already-completed',
+  CANNOT_CANCEL: 'goal-cannot-cancel',
+  HAS_CONTRIBUTIONS: 'goal-has-contributions',
+  CANNOT_DISCARD: 'goal-cannot-discard',
+  ALREADY_PUBLISHED: 'goal-already-published',
+} as const;
+
+/** Translation key mapping for goal problem type slugs. */
+export const GOAL_SLUG_KEYS: Record<string, string> = {
+  [GOAL_ERROR_SLUGS.NOT_FOUND]: 'marketplace.goals.manage.errors.goalNotFound',
+  [GOAL_ERROR_SLUGS.NOT_OPEN]: 'marketplace.goals.manage.errors.goalNotOpen',
+  [GOAL_ERROR_SLUGS.ALREADY_FUNDED]: 'marketplace.goals.manage.errors.goalAlreadyFunded',
+  [GOAL_ERROR_SLUGS.DURATION_EXCEEDED]: 'marketplace.goals.manage.errors.goalDurationExceeded',
+  [GOAL_ERROR_SLUGS.REWARD_TYPE_NOT_ALLOWED]:
+    'marketplace.goals.manage.errors.rewardItemTypeNotAllowed',
+  [GOAL_ERROR_SLUGS.EDIT_NOT_ALLOWED]: 'marketplace.goals.manage.errors.goalEditNotAllowed',
+  [GOAL_ERROR_SLUGS.INVALID_PARAMETERS]: 'marketplace.goals.manage.errors.goalInvalidParameters',
+  [GOAL_ERROR_SLUGS.CONTRIBUTION_IN_PROGRESS]:
+    'marketplace.goals.manage.errors.contributionInProgress',
+  [GOAL_ERROR_SLUGS.CONTRIBUTION_ABOVE_STUDENT_MAX]:
+    'marketplace.goals.manage.errors.contributionAboveStudentMax',
+  [GOAL_ERROR_SLUGS.FIXED_CONTRIBUTION_ALREADY_MADE]:
+    'marketplace.goals.manage.errors.fixedContributionAlreadyMade',
+  [GOAL_ERROR_SLUGS.CONTRIBUTION_BELOW_MINIMUM]:
+    'marketplace.goals.manage.errors.contributionBelowMinimum',
+  [GOAL_ERROR_SLUGS.ALREADY_COMPLETED]: 'marketplace.goals.manage.errors.goalAlreadyCompleted',
+  [GOAL_ERROR_SLUGS.CANNOT_CANCEL]: 'marketplace.goals.manage.errors.goalCannotCancel',
+  [GOAL_ERROR_SLUGS.HAS_CONTRIBUTIONS]: 'marketplace.goals.manage.errors.goalHasContributions',
+  [GOAL_ERROR_SLUGS.CANNOT_DISCARD]: 'marketplace.goals.manage.errors.goalCannotDiscard',
+  [GOAL_ERROR_SLUGS.ALREADY_PUBLISHED]: 'marketplace.goals.manage.errors.goalAlreadyPublished',
+};
+
 /**
- * Message to show for a tpi-market error: its `detail` when there is one;
- * otherwise the HTTP status, or a connection message for status 0 (no
- * response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
+ * Message to show for a tpi-market error: its slug when known;
+ * its `detail` when there is one; otherwise the HTTP status, or a connection message
+ * for status 0 (no response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
  * never shown: it is technical and in English, and the screens are translated.
  * @param i18n translation port, read in the active language
  * @param error the caught error
@@ -119,6 +205,10 @@ export function isCourseClosedError(error: unknown): boolean {
  * @returns the message to show
  */
 export function marketErrorMessage(i18n: I18nPort, error: unknown, defaultMessage: string): string {
+  const slug = extractMarketSlug(error);
+  if (slug && GOAL_SLUG_KEYS[slug]) {
+    return i18n.t(GOAL_SLUG_KEYS[slug]);
+  }
   const problem = marketProblemOf(error);
   if (problem?.detail) {
     return problem.detail;

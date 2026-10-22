@@ -17,13 +17,13 @@ export const DEV_ATTEMPT_ID = 'dev';
 /** The forest quiz, in the arcade mode (HU74). */
 export const DEV_ARCADE_ATTEMPT_ID = 'dev-arcade';
 
-/** The castle quiz, in the arcade mode (HU74). */
+/** The castle quiz, in the arcade mode (HU74), in the meadow world. */
 export const DEV_CASTLE_ATTEMPT_ID = 'dev-arcade-castle';
 
 /** The cyberpunk quiz, in the arcade mode (HU74). */
 export const DEV_CYBERPUNK_ATTEMPT_ID = 'dev-arcade-cyberpunk';
 
-/** The cliffs quiz, in the arcade mode (HU74): its PLATFORM world is drawn as the meadow. */
+/** The cliffs quiz, in the arcade mode (HU74), in the meadow world. */
 export const DEV_CLIFFS_ATTEMPT_ID = 'dev-arcade-cliffs';
 
 /** The castle quiz again, in the cemetery world (HU74, spike). */
@@ -38,25 +38,22 @@ export const DEV_LAVA_ATTEMPT_ID = 'dev-arcade-lava';
 /** The forest quiz again, in the space world (HU74, spike). */
 export const DEV_SPACE_ATTEMPT_ID = 'dev-arcade-space';
 
-/** The cyberpunk quiz again, in the wild west world (HU74, spike). */
-export const DEV_WILD_WEST_ATTEMPT_ID = 'dev-arcade-wild-west';
-
 /** The pirate island quiz, with one question of each walking mechanic, in order (HU74, spike). */
 export const DEV_PIRATE_ISLAND_ATTEMPT_ID = 'dev-arcade-pirate-island';
 
 /** The cliffs quiz again, in the Japan world (HU74, spike). */
 export const DEV_JAPAN_ATTEMPT_ID = 'dev-arcade-japan';
 
-/** The cyberpunk quiz again, in the zombie apocalypse world (HU74, spike). */
+/** The cyberpunk quiz again, in the zombie world (HU74, spike). */
 export const DEV_ZOMBIE_ATTEMPT_ID = 'dev-arcade-zombie';
 
-/** The forest quiz again, in the pyramids world (HU74, spike). */
+/** The forest quiz again, in the desert world (HU74, spike). */
 export const DEV_PYRAMIDS_ATTEMPT_ID = 'dev-arcade-pyramids';
 
-/** Questions answered by going through doors, in the medieval world (HU74, spike). */
+/** Questions answered by going through doors, in the meadow world (HU74, spike). */
 export const DEV_DOORS_ATTEMPT_ID = 'dev-arcade-doors';
 
-/** Missing words built as bridges, with some doors, in the platform world (HU74, spike). */
+/** Missing words built as bridges, with some doors, in the meadow world (HU74, spike). */
 export const DEV_BRIDGE_ATTEMPT_ID = 'dev-arcade-bridge';
 
 /** Orderings collected as scrolls, with a bridge and doors, in the cyberpunk world (HU74, spike). */
@@ -65,7 +62,7 @@ export const DEV_ORDER_ATTEMPT_ID = 'dev-arcade-order';
 /** Matchings delivered as crates to pedestals, with doors, in the Japan world (HU74, spike). */
 export const DEV_MATCH_ATTEMPT_ID = 'dev-arcade-match';
 
-/** One question of each machine kind (a calculator, a typewriter, a dialog, a door), in the wild west world (HU74, spike). */
+/** One question of each machine kind (a calculator, a typewriter, a dialog, a door), in the desert world (HU74, spike). */
 export const DEV_MACHINES_ATTEMPT_ID = 'dev-arcade-machines';
 
 /** The same machines as `DEV_MACHINES_ATTEMPT_ID`, in the space world, to see its chrome (HU74, spike). */
@@ -82,18 +79,17 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_ATTEMPT_ID, label: 'Probar intento alumno (dev)' },
   { id: DEV_TYPES_ATTEMPT_ID, label: 'Probar preguntas calculadas (dev)' },
   { id: DEV_ARCADE_ATTEMPT_ID, label: 'Probar arcade: pradera (dev)' },
-  { id: DEV_CASTLE_ATTEMPT_ID, label: 'Probar arcade: medieval (dev)' },
+  { id: DEV_CASTLE_ATTEMPT_ID, label: 'Probar arcade: pradera, cuestionario del castillo (dev)' },
   { id: DEV_CYBERPUNK_ATTEMPT_ID, label: 'Probar arcade: cyberpunk (dev)' },
   { id: DEV_CLIFFS_ATTEMPT_ID, label: 'Probar arcade: pradera, otro cuestionario (dev)' },
   { id: DEV_CEMETERY_ATTEMPT_ID, label: 'Probar arcade: cementerio (dev)' },
   { id: DEV_SNOW_ATTEMPT_ID, label: 'Probar arcade: nieve (dev)' },
   { id: DEV_LAVA_ATTEMPT_ID, label: 'Probar arcade: infierno (dev)' },
   { id: DEV_SPACE_ATTEMPT_ID, label: 'Probar arcade: espacio (dev)' },
-  { id: DEV_WILD_WEST_ATTEMPT_ID, label: 'Probar arcade: lejano oeste (dev)' },
   { id: DEV_PIRATE_ISLAND_ATTEMPT_ID, label: 'Probar arcade: isla pirata (dev)' },
   { id: DEV_JAPAN_ATTEMPT_ID, label: 'Probar arcade: japón (dev)' },
   { id: DEV_ZOMBIE_ATTEMPT_ID, label: 'Probar arcade: apocalipsis zombie (dev)' },
-  { id: DEV_PYRAMIDS_ATTEMPT_ID, label: 'Probar arcade: pirámides (dev)' },
+  { id: DEV_PYRAMIDS_ATTEMPT_ID, label: 'Probar arcade: desierto (dev)' },
   { id: DEV_DOORS_ATTEMPT_ID, label: 'Probar arcade: puertas (dev)' },
   { id: DEV_BRIDGE_ATTEMPT_ID, label: 'Probar arcade: puente (dev)' },
   { id: DEV_ORDER_ATTEMPT_ID, label: 'Probar arcade: ordenar (dev)' },

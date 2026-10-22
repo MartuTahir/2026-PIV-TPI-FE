@@ -5,48 +5,112 @@
     </span>
     <h1>{{ 'auth.verify.done.title' | t }}</h1>
     <p>{{ 'auth.verify.done.text' | t }}</p>
+    @if (rememberNotSaved()) {
+      <generic-callout tone="warning">
+        {{ 'auth.verify.rememberDeviceNotSaved' | t }}
+      </generic-callout>
+    }
     <div class="progress" aria-hidden="true"><i></i></div>
   </div>
 } @else {
   <app-auth-card-head titleId="verification-title" [title]="'auth.verify.title' | t">
-    {{ 'auth.verify.subtitle' | t: { email: maskedEmail() } }}
+    @if (usesApp() && recoveryMode()) {
+      {{ 'auth.verify.totp.modeRecovery' | t }}
+    } @else if (usesApp()) {
+      {{ 'auth.verify.totp.subtitle' | t }}
+    } @else {
+      {{ 'auth.verify.subtitle' | t: { email: maskedEmail() } }}
+    }
   </app-auth-card-head>
 
   <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
-    <generic-input
-      type="tel"
-      autocomplete="one-time-code"
-      [label]="'auth.verify.code' | t"
-      [hint]="'auth.verify.codeHint' | t"
-      [required]="true"
-      [value]="code()"
-      [disabled]="loading() || secondsLeft() === 0"
-      (valueChange)="updateCode($event)"
-    />
+    @if (recoveryMode()) {
+      <generic-input
+        type="text"
+        autocomplete="off"
+        [label]="'auth.verify.totp.recoveryCode' | t"
+        [hint]="'auth.verify.totp.recoveryHint' | t"
+        [required]="true"
+        [value]="recoveryCode()"
+        [disabled]="loading() || secondsLeft() === 0"
+        (valueChange)="updateRecovery($event)"
+      />
+    } @else {
+      <generic-input
+        type="tel"
+        autocomplete="one-time-code"
+        [label]="(usesApp() ? 'auth.verify.totp.code' : 'auth.verify.code') | t"
+        [hint]="(usesApp() ? 'auth.verify.totp.codeHint' : 'auth.verify.codeHint') | t"
+        [required]="true"
+        [value]="code()"
+        [disabled]="loading() || secondsLeft() === 0"
+        (valueChange)="updateCode($event)"
+      />
+    }
 
-    <p class="countdown">
-      {{ 'auth.verify.expiresIn' | t }}
-      <strong>{{ formattedCountdown() }}</strong>
+    <p class="tpi-sr-only" role="status">
+      @if (modeAnnouncement(); as announcement) {
+        {{ announcement | t }}
+      }
     </p>
+
+    @if (showCycle()) {
+      <p class="countdown">
+        {{ 'auth.verify.totp.changesIn' | t }}
+        <strong>{{ formattedCycle() }}</strong>
+      </p>
+    }
+    @if (showExpiry()) {
+      <p class="countdown">
+        {{ (usesApp() ? 'auth.verify.totp.stepExpiresIn' : 'auth.verify.expiresIn') | t }}
+        <strong>{{ formattedCountdown() }}</strong>
+      </p>
+    }
+
+    @if (rememberDeviceAllowed()) {
+      <div class="remember">
+        <generic-checkbox
+          [label]="'auth.verify.rememberDeviceLabel' | t"
+          [disabled]="loading() || secondsLeft() === 0"
+          [(checked)]="rememberDevice"
+        />
+        <app-help-hint [topic]="help.rememberDevice" />
+      </div>
+    }
 
     @if (errorMessage(); as message) {
       <generic-callout tone="danger">{{ message }}</generic-callout>
     }
 
-    <generic-button
-      type="submit"
-      variant="primary"
-      [block]="true"
-      [disabled]="code().length !== 6 || loading() || secondsLeft() === 0"
-    >
+    <generic-button type="submit" variant="primary" [block]="true" [disabled]="!canSubmit()">
       {{ (loading() ? 'auth.verify.submitting' : 'auth.verify.submit') | t }}
     </generic-button>
     <generic-button type="button" variant="ghost" [block]="true" (click)="backToLogin()">
       {{ 'auth.verify.back' | t }}
     </generic-button>
 
-    @if (alternateAvailable()) {
-      <button type="button" class="link" [disabled]="loading()" (click)="sendTo('SECONDARY')">
+    @if (usesApp()) {
+      <generic-button
+        type="button"
+        variant="link"
+        size="sm"
+        [disabled]="loading()"
+        (click)="toggleRecovery()"
+      >
+        {{ (recoveryMode() ? 'auth.verify.totp.useApp' : 'auth.verify.totp.useRecovery') | t }}
+      </generic-button>
+    }
+
+    @if (alternateAvailable() && !usesApp()) {
+      <button
+        type="button"
+        genericButton
+        variant="link"
+        size="sm"
+        class="link"
+        [disabled]="loading()"
+        (click)="sendTo('SECONDARY')"
+      >
         {{ 'auth.verify.noPrimaryAccess' | t }}
       </button>
     }

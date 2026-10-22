@@ -5,9 +5,7 @@
 
 .challenge-edit-page {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
@@ -16,12 +14,12 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .page-heading {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -29,20 +27,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
 }
 
 .edit-challenge-form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .form-section {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -53,7 +51,7 @@
 .form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -63,6 +61,12 @@
 
 .form-section > generic-button {
   justify-self: start;
+}
+
+.publish-section {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+  scroll-margin-top: var(--space-4);
 }
 
 .publish-hint {
@@ -75,8 +79,8 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.75rem;
-  padding-top: 1rem;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--tpi-border);
 }
 
@@ -89,4 +93,22 @@
   .form-row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: -0.125rem;
+  right: 0;
+}
+
+.publish-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }

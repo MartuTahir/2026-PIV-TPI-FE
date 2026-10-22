@@ -2,17 +2,28 @@ import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { GenerationMaterialDocument } from './question-generator.models';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+
+import {
+  GenerationMaterialDocument,
+  GenerationRequest,
+  GenerationRequestParameters,
+} from './question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
+  adjustmentReasonOf,
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
+  httpFailureOf,
+  isRetryableFailure,
   nextPollDelay,
+  toAdjustedForm,
   toGenerationPayload,
+  toRetryPayload,
   validateGenerationForm as validateGenerationFormRule,
 } from './question-generator.rules';
 
@@ -24,7 +35,7 @@ const validateGenerationForm: typeof validateGenerationFormRule = (...args) =>
 const describeGeneratorError: typeof describeGeneratorErrorRule = (...args) =>
   describeGeneratorErrorRule(args[0], (key, params) => i18n.t(key, params));
 const failureMessage: typeof failureMessageRule = (...args) =>
-  failureMessageRule(args[0], (key, params) => i18n.t(key, params));
+  failureMessageRule(args[0], (key, params) => i18n.t(key, params), args[2]);
 const formatWait: typeof formatWaitRule = (...args) =>
   formatWaitRule(args[0], (key, params) => i18n.t(key, params));
 
@@ -42,6 +53,21 @@ const validForm = (overrides: Partial<GenerationFormValue> = {}): GenerationForm
 const problem = (status: number, body: object, headers?: HttpHeaders): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body, headers });
 
+/** What the generator gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
+
 describe('validateGenerationForm (HU85)', () => {
   it('accepts the default split with one document', () => {
     expect(validateGenerationForm(validForm(), material)).toEqual({});
@@ -49,7 +75,9 @@ describe('validateGenerationForm (HU85)', () => {
 
   it('CA2 - marks the split by type when it does not add up to 100', () => {
     const errors = validateGenerationForm(
-      validForm({ typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 10 } }),
+      validForm({
+        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+      }),
       material,
     );
 
@@ -129,7 +157,7 @@ describe('toGenerationPayload (HU85)', () => {
     expect(toGenerationPayload(validForm({ focusTopic: '  ', instructions: '' }))).toEqual({
       kind: 'THEORY',
       totalQuestions: 10,
-      typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+      typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
       difficultyPercent: { easy: 30, medium: 50, hard: 20 },
       documents: [{ documentId: 'doc-1' }],
     });
@@ -163,10 +191,288 @@ describe('failureMessage (HU85 CA6)', () => {
     expect(failureMessage('INSUFFICIENT_MATERIAL')).toContain('más documentos o más páginas');
   });
 
+  it('explains AI_DISABLED as a course without AI, not as something to try again', () => {
+    const message = failureMessage('AI_DISABLED');
+    expect(message).toContain('no usa IA');
+    expect(message).not.toContain('Probá de nuevo');
+  });
+
   it('never shows an unknown code as the cause', () => {
     expect(failureMessage('SOMETHING_NEW')).toBe(
       'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.',
     );
+  });
+});
+
+describe('isRetryableFailure (HU92 CA4)', () => {
+  it.each(['GENERATION_FAILED', 'ATTEMPTS_EXHAUSTED'])(
+    'offers to retry %s, because the same request may succeed next time',
+    code => {
+      expect(isRetryableFailure(code)).toBe(true);
+    },
+  );
+
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST', 'AI_DISABLED'])(
+    'does not offer to retry %s, because the same request would fail again',
+    code => {
+      expect(isRetryableFailure(code)).toBe(false);
+    },
+  );
+
+  it.each([undefined, 'SOMETHING_NEW'])(
+    'offers to retry an unknown or missing code, as the generic message suggests',
+    code => {
+      expect(isRetryableFailure(code)).toBe(true);
+    },
+  );
+});
+
+describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', () => {
+  const parameters: GenerationRequestParameters = {
+    typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
+    difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+    documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
+    focusTopic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  };
+  const failed = (overrides: Partial<GenerationRequest> = {}): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    totalQuestions: 7,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters,
+    ...overrides,
+  });
+
+  it('builds the body of E1 from kind, total_questions and every parameter', () => {
+    expect(toRetryPayload(failed())).toEqual({ kind: 'THEORY', totalQuestions: 7, ...parameters });
+  });
+
+  it('sends again only the fields of the contract: a new one waits until it is added here', () => {
+    // On purpose: the retry repeats what the contract defines, not whatever the service returns.
+    const withNewField = {
+      ...parameters,
+      new_field: 'x',
+      newField: 'x',
+    } as GenerationRequestParameters;
+
+    expect(toRetryPayload(failed({ parameters: withNewField }))).toEqual({
+      kind: 'THEORY',
+      totalQuestions: 7,
+      ...parameters,
+    });
+  });
+
+  it('has nothing to send when the service did not return the parameters', () => {
+    expect(toRetryPayload(failed({ parameters: undefined }))).toBeUndefined();
+  });
+
+  it.each(['typePercent', 'difficultyPercent'] as const)(
+    'has nothing to send when the parameters lack %s, instead of an empty split',
+    missing => {
+      const incomplete: GenerationRequestParameters = { ...parameters, [missing]: undefined };
+
+      expect(toRetryPayload(failed({ parameters: incomplete }))).toBeUndefined();
+    },
+  );
+
+  it('does not invent the optional fields that were not asked for', () => {
+    const payload = toRetryPayload(
+      failed({ parameters: { ...parameters, focusTopic: undefined, instructions: undefined } }),
+    );
+
+    expect(payload).toBeDefined();
+    expect(Object.keys(payload ?? {})).not.toContain('focusTopic');
+    expect(Object.keys(payload ?? {})).not.toContain('instructions');
+  });
+
+  it('keeps the page range only where the request had one', () => {
+    const payload = toRetryPayload(failed());
+
+    expect(payload?.documents[1]).toEqual({ documentId: 'doc-2' });
+    expect(Object.keys(payload?.documents[1] ?? {})).toEqual(['documentId']);
+  });
+
+  it('sends a request without documents as it is, so the service answers 400 and the page explains it', () => {
+    expect(
+      toRetryPayload(failed({ parameters: { ...parameters, documents: [] } }))?.documents,
+    ).toEqual([]);
+  });
+
+  it('does not share objects with the status it was built from', () => {
+    const payload = toRetryPayload(failed());
+
+    expect(payload?.typePercent).not.toBe(parameters.typePercent);
+    expect(payload?.documents).not.toBe(parameters.documents);
+  });
+});
+
+describe('failureMessage pointing to the adjustment (HU92 CA4)', () => {
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+    'tells the professor to use "Ajustar el pedido" for %s when the page offers it',
+    code => {
+      expect(failureMessage(code, undefined, true)).toContain('Ajustar el pedido');
+    },
+  );
+
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+    'does not mention a button that is not there for %s',
+    code => {
+      expect(failureMessage(code)).not.toContain('Ajustar el pedido');
+    },
+  );
+
+  it('does not mention the adjustment for a failure that is retried as it is', () => {
+    expect(failureMessage('GENERATION_FAILED', undefined, true)).not.toContain('Ajustar');
+  });
+
+  it('does not mention the adjustment for AI_DISABLED, which no change to the request fixes', () => {
+    expect(failureMessage('AI_DISABLED', undefined, true)).not.toContain('Ajustar');
+  });
+});
+
+describe('adjustmentReasonOf (HU92 CA4)', () => {
+  it('adjusts INSUFFICIENT_MATERIAL because the material was short', () => {
+    expect(adjustmentReasonOf('INSUFFICIENT_MATERIAL')).toBe('insufficient');
+  });
+
+  it('adjusts INVALID_REQUEST because something of the request is no longer valid', () => {
+    expect(adjustmentReasonOf('INVALID_REQUEST')).toBe('invalid');
+  });
+
+  it.each(['GENERATION_FAILED', 'ATTEMPTS_EXHAUSTED', 'SOMETHING_NEW', undefined])(
+    'does not adjust %s, which is retried as it is',
+    code => {
+      expect(adjustmentReasonOf(code)).toBeUndefined();
+    },
+  );
+
+  it('does not adjust AI_DISABLED: no change to the request makes the course use AI', () => {
+    expect(adjustmentReasonOf('AI_DISABLED')).toBeUndefined();
+  });
+});
+
+describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', () => {
+  const parameters: GenerationRequestParameters = {
+    typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
+    difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+    documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
+    focusTopic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  };
+  const failed = (overrides: Partial<GenerationRequest> = {}): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 7,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters,
+    ...overrides,
+  });
+
+  it('copies every parameter into the form and turns a missing page into null', () => {
+    const adjusted = toAdjustedForm(failed(), material);
+
+    expect(adjusted?.value).toEqual({
+      totalQuestions: 7,
+      typePercent: parameters.typePercent,
+      difficultyPercent: parameters.difficultyPercent,
+      documents: [
+        { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas.',
+    });
+    expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: [] });
+  });
+
+  it('has nothing to preload when the service did not return the parameters', () => {
+    expect(toAdjustedForm(failed({ parameters: undefined }), material)).toBeUndefined();
+  });
+
+  it('leaves the optional fields empty when the request did not ask for them', () => {
+    const adjusted = toAdjustedForm(
+      failed({ parameters: { ...parameters, focusTopic: undefined, instructions: undefined } }),
+      material,
+    );
+
+    expect(adjusted?.value.focusTopic).toBe('');
+    expect(adjusted?.value.instructions).toBe('');
+  });
+
+  it('drops the documents that are no longer in the material and counts them', () => {
+    const adjusted = toAdjustedForm(
+      failed({
+        parameters: {
+          ...parameters,
+          documents: [{ documentId: 'gone-1' }, { documentId: 'doc-2' }, { documentId: 'gone-2' }],
+        },
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.documents).toEqual([
+      { documentId: 'doc-2', pageFrom: null, pageTo: null },
+    ]);
+    expect(adjusted?.removals).toEqual({ documents: 2, pageRanges: [] });
+  });
+
+  it.each([
+    ['ends', { documentId: 'doc-2', pageFrom: 1, pageTo: 9 }],
+    ['starts', { documentId: 'doc-2', pageFrom: 5 }],
+  ])(
+    'keeps the document but drops its page range when the range %s beyond the pages it has now',
+    (_when, reference) => {
+      const adjusted = toAdjustedForm(
+        failed({ parameters: { ...parameters, documents: [reference] } }),
+        material,
+      );
+
+      expect(adjusted?.value.documents).toEqual([
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ]);
+      expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: ['Guia.pdf'] });
+    },
+  );
+
+  it.each([
+    ['is reversed', { documentId: 'doc-2', pageFrom: 3, pageTo: 2 }],
+    ['starts at page 0', { documentId: 'doc-2', pageFrom: 0, pageTo: 1 }],
+  ])(
+    'drops the page range of a request whose range %s, and keeps the document',
+    (_why, reference) => {
+      const adjusted = toAdjustedForm(
+        failed({ parameters: { ...parameters, documents: [reference] } }),
+        material,
+      );
+
+      expect(adjusted?.value.documents).toEqual([
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ]);
+      expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: ['Guia.pdf'] });
+    },
+  );
+
+  it('keeps a range that still fits, up to the last page', () => {
+    const adjusted = toAdjustedForm(
+      failed({
+        parameters: { ...parameters, documents: [{ documentId: 'doc-2', pageFrom: 1, pageTo: 4 }] },
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.documents).toEqual([{ documentId: 'doc-2', pageFrom: 1, pageTo: 4 }]);
+  });
+
+  it('does not share objects with the request it was built from', () => {
+    const adjusted = toAdjustedForm(failed(), material);
+
+    expect(adjusted?.value.typePercent).not.toBe(parameters.typePercent);
+    expect(adjusted?.value.difficultyPercent).not.toBe(parameters.difficultyPercent);
+    expect(adjusted?.value.documents).not.toBe(parameters.documents);
   });
 });
 
@@ -217,6 +523,14 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
   });
 
+  it('says the course does not use AI on a 409 ai_disabled, and does not offer to retry', () => {
+    const view = describeGeneratorError(
+      problem(409, { error: 'ai_disabled', code: 'AI_DISABLED' }),
+    );
+    expect(view.message).toContain('no usa IA');
+    expect(view.retryable).toBe(false);
+  });
+
   it('decides by status, not by detail', () => {
     expect(
       describeGeneratorError(problem(403, { error: 'forbidden', detail: 'whatever' })).message,
@@ -227,5 +541,84 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     expect(describeGeneratorError(problem(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
     );
+  });
+});
+
+describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a problem+json)', () => {
+  it('says the course does not use AI on a 409 ai_disabled', () => {
+    const view = describeGeneratorError(
+      apiError(409, { error: 'ai_disabled', code: 'AI_DISABLED' }),
+    );
+
+    expect(view.message).toContain('no usa IA');
+    expect(view.retryable).toBe(false);
+  });
+
+  it('keeps the violations of a 400 validation_error', () => {
+    const view = describeGeneratorError(
+      apiError(400, {
+        error: 'validation_error',
+        violations: ['documents: page_to fuera de rango'],
+      }),
+    );
+
+    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+  });
+
+  it('says how long to wait after a 429, from retry_after in the body', () => {
+    expect(
+      describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
+    ).toContain('Podés volver a pedir en 1 h 30 min.');
+  });
+
+  it('lets the professor retry a 503', () => {
+    expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
+      true,
+    );
+  });
+
+  it('reads the status and the body of either shape', () => {
+    expect(httpFailureOf(apiError(409, { error: 'ai_disabled' }))).toEqual({
+      status: 409,
+      problem: expect.objectContaining({ error: 'ai_disabled' }) as ProblemDetails,
+    });
+    expect(httpFailureOf(problem(0, {}))?.status).toBe(0);
+    expect(httpFailureOf(new Error('boom'))).toBeUndefined();
+  });
+});
+
+describe('parameters as the case converter leaves them (HU92 CA4, review)', () => {
+  // The converter keeps the snake_case keys of `parameters` (type_percent, focus_topic) and converts their children.
+  const wire = {
+    type_percent: { multipleChoice: 100, trueFalse: 0, shortAnswer: 0, openAnswer: 0 },
+    difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+    documents: [{ documentId: 'doc-1' }],
+    focus_topic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  } as unknown as GenerationRequestParameters;
+  const failed: GenerationRequest = {
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 5,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters: wire,
+  };
+
+  it('sends the focus topic again when the retry is built from the wire keys', () => {
+    expect(toRetryPayload(failed)).toEqual({
+      kind: 'THEORY',
+      totalQuestions: 5,
+      typePercent: { multipleChoice: 100, trueFalse: 0, shortAnswer: 0, openAnswer: 0 },
+      difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+      documents: [{ documentId: 'doc-1' }],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas.',
+    });
+  });
+
+  it('loads the focus topic into the adjusted form', () => {
+    expect(toAdjustedForm(failed, material)?.value.focusTopic).toBe('normalización');
   });
 });

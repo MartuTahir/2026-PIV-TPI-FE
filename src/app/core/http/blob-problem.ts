@@ -2,19 +2,24 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
 
+import type { I18nPort } from '../i18n/i18n.port';
 import {
   ApiError,
   problemSlug,
   ProblemDetails,
   toProblemDetails,
+  translatedAgreedMessage,
 } from '../models/problem-details.model';
 
 /**
  * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
- * the problem+json. Reads it here and rethrows an `ApiError`; any other failure
- * is rethrown untouched.
+ * the problem+json. Reads it here and rethrows an `ApiError`, with its agreed message in the
+ * language of `i18n`; any other failure is rethrown untouched.
  */
-export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
+export function mapBlobProblem<T>(
+  source: Observable<T>,
+  i18n: I18nPort | null = null,
+): Observable<T> {
   return source.pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
@@ -23,9 +28,11 @@ export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
       return from(readText(error.error)).pipe(
         map(text => parseProblem(text)),
         catchError(() => of(null)),
-        switchMap(problem =>
-          throwError(() => (problem ? new ApiError(problem, problemSlug(problem)) : error)),
-        ),
+        switchMap(problem => {
+          if (!problem) return throwError(() => error);
+          const slug = problemSlug(problem);
+          return throwError(() => new ApiError(problem, slug, translatedAgreedMessage(i18n, slug)));
+        }),
       );
     }),
   );
@@ -46,6 +53,11 @@ function parseProblem(text: string): ProblemDetails | null {
     requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',
     retryAfterSeconds:
       typeof raw['retry_after_seconds'] === 'number' ? raw['retry_after_seconds'] : undefined,
+    code: typeof raw['code'] === 'string' ? raw['code'] : undefined,
+    params:
+      typeof raw['params'] === 'object' && raw['params'] !== null && !Array.isArray(raw['params'])
+        ? (raw['params'] as Record<string, unknown>)
+        : undefined,
   };
 }
 

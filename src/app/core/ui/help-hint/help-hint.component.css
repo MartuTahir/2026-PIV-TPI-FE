@@ -1,0 +1,97 @@
+/* Everything comes from the kit tokens: no hand-written colors, font sizes or font families. */
+
+:host {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* Touch target of at least 24 x 24 px (WCAG 2.2, 2.5.8) even though the icon is 16 px. */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+}
+
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+/*
+ * The live text and an invisible copy of every step share one grid cell, so the box is as tall as
+ * the longest step and the pop does not jump in size when the step changes.
+ */
+.step-box {
+  display: grid;
+}
+
+.live,
+.sizer {
+  grid-area: 1 / 1;
+}
+
+.sizer {
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.step,
+.step-size {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.sizer > .step-size {
+  grid-area: 1 / 1;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dots {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: 50%;
+}
+
+.dot.on {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

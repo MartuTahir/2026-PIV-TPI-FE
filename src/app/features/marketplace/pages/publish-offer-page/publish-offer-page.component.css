@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.editor-page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.loading {
+  padding: var(--space-5) 0;
+}

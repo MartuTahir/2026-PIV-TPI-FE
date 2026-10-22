@@ -20,8 +20,10 @@ import {
 } from '../../data-access/statement-code';
 import {
   GenericButton,
+  GenericCallout,
   GenericCheckbox,
   GenericInput,
+  GenericSegmented,
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
@@ -378,29 +380,69 @@ const isValidWeight = (weight: number): boolean =>
   Number.isInteger(weight) && weight >= -100 && weight <= 100;
 
 /**
- * Splits 100 evenly among some positions of a list, the first ones taking
+ * Splits a pool (100 by default) evenly among some positions of a list, the first ones taking
  * what is left over: three get 34, 33 and 33.
  * @param weights   the current weights, one per option
- * @param positions the zero-based positions that share the 100
+ * @param positions the zero-based positions that share the pool
+ * @param pool      what is shared, in percent
  * @returns the weights with those positions replaced
  */
-const splitHundred = (weights: number[], positions: number[]): number[] => {
+const splitHundred = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const base = Math.floor(100 / positions.length);
-  const remainder = 100 - base * positions.length;
+  const base = Math.floor(pool / positions.length);
+  const remainder = pool - base * positions.length;
   positions.forEach((index, position) => {
     next[index] = base + (position < remainder ? 1 : 0);
   });
   return next;
 };
 
-/** The multiple-choice modes, in the order the select lists them. */
-const MC_MODES: readonly MultipleChoiceScoringMode[] = [
-  'SINGLE',
-  'WEIGHTED',
-  'ALL_OR_NOTHING',
-  'PARTIAL_WRONG_CANCELS',
-];
+/**
+ * Shares what the fixed correct options leave of the 100 % among the other correct ones, as
+ * the points of a quiz do. Wrong options keep their weight. When the fixed ones leave less than
+ * one point each, the others stay as they are and the sum shows the problem.
+ * @param weights the current weights, one per option
+ * @param locked  the zero-based options whose weight the professor fixed
+ * @returns the weights with the automatic correct options split again
+ */
+export const rebalanceWeights = (weights: number[], locked: readonly number[]): number[] => {
+  const correct = weights.flatMap((weight, index) => (weight > 0 ? [index] : []));
+  const automatic = correct.filter(index => !locked.includes(index));
+  if (automatic.length === 0) return [...weights];
+  const fixed = correct
+    .filter(index => locked.includes(index))
+    .reduce((sum, index) => sum + weights[index], 0);
+  const pool = 100 - fixed;
+  if (pool < automatic.length) return [...weights];
+  return splitHundred(weights, automatic, pool);
+};
+
+/**
+ * The options a saved question starts with fixed: none when its correct weights are the even
+ * split, all of them otherwise, so opening it never changes the weights the professor chose.
+ * @param weights the saved weights, one per option
+ * @returns the zero-based options to keep fixed
+ */
+const lockedFromSaved = (weights: readonly number[]): number[] => {
+  const correct = weights.flatMap((weight, index) => (weight > 0 ? [index] : []));
+  if (correct.length === 0) return [];
+  const even = splitHundred([...weights], correct);
+  return correct.every(index => even[index] === weights[index]) ? [] : correct;
+};
+
+/**
+ * What the professor picks in the select: one correct answer, several, or weights per option.
+ * "Several" covers two modes, told apart by the partial score checkbox; a wrong option leaves
+ * the question at 0 in both.
+ */
+export type McKind = 'SINGLE' | 'MULTIPLE' | 'WEIGHTED';
+
+/** The kinds of multiple choice question, in the order the select lists them. */
+const MC_KINDS: readonly McKind[] = ['SINGLE', 'MULTIPLE', 'WEIGHTED'];
+
+/** The kind a scoring mode belongs to. */
+export const mcKindOf = (mode: MultipleChoiceScoringMode): McKind =>
+  mode === 'SINGLE' || mode === 'WEIGHTED' ? mode : 'MULTIPLE';
 
 /** Values the form starts from: blank for a new question, the item's own for an edit. */
 interface FormSeed {
@@ -621,8 +663,10 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TheoryMatchingEditorComponent,
     TheoryOrderingEditorComponent,
     GenericButton,
+    GenericCallout,
     GenericCheckbox,
     GenericInput,
+    GenericSegmented,
     GenericSelect,
     GenericTextarea,
     TPipe,
@@ -666,11 +710,6 @@ export class TheoryItemFormComponent {
 
   readonly codeLanguageOptions: GenericSelectOption[] = [...STATEMENT_CODE_LANGUAGES];
 
-  /** Opens the code field under the statement. */
-  addCode(): void {
-    this.hasCode.set(true);
-  }
-
   /** Takes the code out of the statement. */
   removeCode(): void {
     this.hasCode.set(false);
@@ -689,16 +728,26 @@ export class TheoryItemFormComponent {
   readonly mcCorrectSet = linkedSignal(() => this.seed().mcCorrectSet);
   /** The weight of each option in "Pesos por opción", in percent. */
   readonly mcWeights = linkedSignal(() => this.seed().mcWeights);
+  /**
+   * The correct options whose weight the professor fixed; the other correct ones share what is
+   * left of the 100 %. A saved question with uneven weights starts with all of them fixed.
+   */
+  readonly mcWeightLocks = linkedSignal<number[]>(() => lockedFromSaved(this.seed().mcWeights));
 
-  /** Options of the scoring mode select. */
+  /** Options of the select: one correct, several correct, or weights per option. */
   readonly mcModeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return MC_MODES.map(mode => ({
-      value: mode,
-      label: this.i18n.t(`theoryForm.mode.${mode}.label`),
+    return MC_KINDS.map(kind => ({
+      value: kind,
+      label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
   });
 
+  /** The kind the select shows for the chosen mode. */
+  readonly mcKind = computed(() => mcKindOf(this.mcMode()));
+
+  /** Whether a question with several correct answers gives a share per right option. */
+  readonly mcPartial = computed(() => this.mcMode() === 'PARTIAL_WRONG_CANCELS');
   /** Explanation of the chosen mode. */
   readonly mcModeHelp = computed(() => {
     this.i18n.lang();
@@ -1080,7 +1129,17 @@ export class TheoryItemFormComponent {
 
   removeMcOption(index: number): void {
     this.mcOptions.update(opts => opts.filter((_, i) => i !== index));
-    this.mcWeights.update(weights => weights.filter((_, i) => i !== index));
+    this.mcWeightLocks.update(locks =>
+      locks.filter(i => i !== index).map(i => (i > index ? i - 1 : i)),
+    );
+    this.mcWeights.update(weights =>
+      this.mcMode() === 'WEIGHTED'
+        ? rebalanceWeights(
+            weights.filter((_, i) => i !== index),
+            this.mcWeightLocks(),
+          )
+        : weights.filter((_, i) => i !== index),
+    );
     this.mcCorrectSet.update(set => set.filter(i => i !== index).map(i => (i > index ? i - 1 : i)));
     if (this.mcCorrectIndex() >= this.mcOptions().length) {
       this.mcCorrectIndex.set(Math.max(0, this.mcOptions().length - 1));
@@ -1095,12 +1154,31 @@ export class TheoryItemFormComponent {
     });
   }
 
+  /**
+   * The professor typed a weight. On a correct option it stays fixed and the other correct ones
+   * share what is left of the 100 %; at 0 or below the option is a wrong one and is not fixed.
+   * @param index  the option
+   * @param weight the weight typed, in percent
+   */
   updateMcWeight(index: number, weight: number): void {
-    this.mcWeights.update(weights => {
-      const copy = [...weights];
-      copy[index] = isNaN(weight) ? 0 : weight;
-      return copy;
-    });
+    const value = isNaN(weight) ? 0 : weight;
+    const copy = [...this.mcWeights()];
+    copy[index] = value;
+    const locks = this.mcWeightLocks().filter(i => i !== index);
+    if (value > 0) locks.push(index);
+    this.mcWeightLocks.set(locks);
+    this.mcWeights.set(rebalanceWeights(copy, locks));
+  }
+
+  /**
+   * Fixes the weight of a correct option, or gives it back to the automatic split.
+   * @param index the option
+   */
+  toggleMcWeightLock(index: number): void {
+    const locks = this.mcWeightLocks();
+    const next = locks.includes(index) ? locks.filter(i => i !== index) : [...locks, index];
+    this.mcWeightLocks.set(next);
+    this.mcWeights.set(rebalanceWeights(this.mcWeights(), next));
   }
 
   getMcWeight(index: number): string {
@@ -1121,6 +1199,7 @@ export class TheoryItemFormComponent {
     this.mcCorrectSet.set(kept);
     if (mode === 'WEIGHTED' && previous !== 'WEIGHTED') {
       // The 100 % goes to the options that are correct now; penalties typed before stay.
+      this.mcWeightLocks.set([]);
       this.mcWeights.set(
         splitHundred(
           this.mcWeights().map(w => Math.min(w, 0)),
@@ -1128,6 +1207,25 @@ export class TheoryItemFormComponent {
         ),
       );
     }
+  }
+
+  /**
+   * Picks one correct answer, several, or weights. Several starts with the partial score, and
+   * keeps the variant already chosen when it was several before.
+   * @param kind the kind picked in the select
+   */
+  setMcKind(kind: McKind): void {
+    if (kind === this.mcKind()) return;
+    this.setMcMode(kind === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : kind);
+  }
+
+  /**
+   * With several correct answers, gives a share per right option (on) or the score only for
+   * exactly the right ones (off). A wrong option leaves the question at 0 either way.
+   * @param partial whether the partial score is on
+   */
+  setMcPartial(partial: boolean): void {
+    this.setMcMode(partial ? 'PARTIAL_WRONG_CANCELS' : 'ALL_OR_NOTHING');
   }
 
   /** Whether an option counts as correct in the chosen mode. */
@@ -1160,13 +1258,15 @@ export class TheoryItemFormComponent {
         if (isCorrect && correct.length === 1) {
           return;
         }
-        const next = isCorrect
-          ? correct.filter(i => i !== index)
-          : [...correct, index].sort((a, b) => a - b);
         if (isCorrect) {
           weights[index] = 0;
+        } else {
+          // A placeholder above 0 makes it correct; the split gives it its share.
+          weights[index] = 1;
         }
-        this.mcWeights.set(splitHundred(weights, next));
+        const locks = this.mcWeightLocks().filter(i => i !== index);
+        this.mcWeightLocks.set(locks);
+        this.mcWeights.set(rebalanceWeights(weights, locks));
         return;
       }
       default:
@@ -1183,6 +1283,7 @@ export class TheoryItemFormComponent {
    * their weight, so what they take away does not change.
    */
   splitMcWeightsEvenly(): void {
+    this.mcWeightLocks.set([]);
     const weights = this.mcWeights();
     const correct = weights.flatMap((w, i) => (w > 0 ? [i] : []));
     this.mcWeights.set(

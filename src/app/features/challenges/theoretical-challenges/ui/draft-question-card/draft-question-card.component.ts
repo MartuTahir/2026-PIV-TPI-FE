@@ -13,6 +13,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericInput,
   GenericRadioGroup,
@@ -76,6 +77,7 @@ export type DraftQuestionAction =
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
@@ -150,7 +152,7 @@ export type DraftQuestionAction =
                 (valueChange)="patch({ correctAnswer: $event === 'true' })"
               />
             }
-            @case ('SINGLE_WORD') {
+            @case ('SHORT_ANSWER') {
               <generic-input
                 [label]="'theoretical.draftQuestion.expectedWord' | t"
                 [value]="draft().expectedAnswer ?? ''"
@@ -213,7 +215,7 @@ export type DraftQuestionAction =
                 </strong>
               </p>
             }
-            @case ('SINGLE_WORD') {
+            @case ('SHORT_ANSWER') {
               <p>
                 {{ 'theoretical.draftQuestion.expected' | t }}
                 <strong>{{ q.expectedAnswer }}</strong>
@@ -261,8 +263,9 @@ export type DraftQuestionAction =
             <generic-button
               variant="ghost"
               size="sm"
+              destructive
               [disabled]="busy()"
-              (click)="action.emit({ kind: 'review', status: 'DISCARDED' })"
+              (click)="confirmingDiscard.set(true)"
             >
               {{ 'theoretical.draftQuestion.discard' | t }}
             </generic-button>
@@ -296,6 +299,16 @@ export type DraftQuestionAction =
         }
       }
     </article>
+
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'theoretical.draftQuestion.discardConfirm.title' | t: { number: q.position }"
+      [message]="'theoretical.draftQuestion.discardConfirm.message' | t"
+      [confirmLabel]="'theoretical.draftQuestion.discardConfirm.confirm' | t"
+      [cancelLabel]="'theoretical.draftQuestion.cancel' | t"
+      (confirmed)="action.emit({ kind: 'review', status: 'DISCARDED' })"
+    />
   `,
   styles: [
     `
@@ -408,6 +421,8 @@ export class DraftQuestionCardComponent {
   protected readonly optionIndexes = Array.from({ length: MULTIPLE_CHOICE_OPTIONS }, (_, i) => i);
 
   protected readonly editing = signal(false);
+  /** Whether the discard confirmation is open; discarding keeps the question out of the bank. */
+  protected readonly confirmingDiscard = signal(false);
 
   /** The edition in progress; it restarts from the question each time it changes. */
   protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionEdit>({

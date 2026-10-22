@@ -1,10 +1,11 @@
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../../../core/i18n';
+
 import {
   ArcadeTone,
   GenericMenuItem,
-  GenericSelectOption,
   GenericTableAction,
   GenericTableColumn,
   GenericTableRow,
@@ -23,6 +24,7 @@ import {
   RISK_TREND_LABELS,
   RiskFilter,
   RiskTrend,
+  StudentActionItem,
   StudentIdentity,
   TrendFilter,
   countTrends,
@@ -146,6 +148,18 @@ export function countedText(count: number, singular: string, plural: string): st
 }
 
 /** One student of the table, with everything the screen prints already worked out. */
+/** Visual state of one heart icon representing a student's lives pool. */
+export interface HeartLifeView {
+  filled: boolean;
+}
+
+/** Builds an array of filled and empty hearts matching lives and maxLives. */
+export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[] {
+  const total = Math.max(1, maxLives);
+  const active = Math.min(Math.max(0, lives), total);
+  return Array.from({ length: total }, (_, i) => ({ filled: i < active }));
+}
+
 export interface StudentRowView {
   studentId: string;
   /** Name of the account, or a notice that the account is unknown. */
@@ -177,6 +191,14 @@ export interface StudentRowView {
   livesExhausted: number;
   /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
   livesExhaustedText: string;
+  level: number | null;
+  currentXp: number | null;
+  levelXp: number | null;
+  lives: number | null;
+  maxLives: number | null;
+  livesHearts: HeartLifeView[];
+  coins: number | null;
+  actions: StudentActionItem[];
 }
 
 /**
@@ -187,14 +209,140 @@ export interface StudentRowView {
  * @param students students as the panel lists them
  * @param identities users directory indexed by account id; empty when it could not be read
  */
+
+/** Generates activity summary items for the student from aggregated metrics (Taiga #11597). */
+export function buildStudentActions(
+  student: StudentActivitySummary,
+  studentName: string,
+  i18n?: I18nPort,
+): StudentActionItem[] {
+  const actions: StudentActionItem[] = [];
+
+  const challengesPassed = student.challenges_passed ?? student.challengesPassed ?? 0;
+
+  if (challengesPassed > 0) {
+    const actionText = i18n
+      ? challengesPassed === 1
+        ? i18n.t('admin.teacherPanel.actions.passedSingle')
+        : i18n.t('admin.teacherPanel.actions.passedPlural', { count: challengesPassed })
+      : `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.passedDetail')
+      : 'Suma XP y recompensas en el curso.';
+
+    actions.push({
+      id: `act-pass-${student.studentId}`,
+      action: actionText,
+      category: 'challenge',
+      badgeTone: 'success',
+      timestamp: null,
+      detail: detailText,
+    });
+  }
+
+  if (student.failed > 0) {
+    const actionText = i18n
+      ? student.failed === 1
+        ? i18n.t('admin.teacherPanel.actions.failedSingle')
+        : i18n.t('admin.teacherPanel.actions.failedPlural', { count: student.failed })
+      : `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.failedDetail')
+      : 'Intentos pendientes de superación.';
+
+    actions.push({
+      id: `act-fail-${student.studentId}`,
+      action: actionText,
+      category: 'challenge',
+      badgeTone: 'danger',
+      timestamp: null,
+      detail: detailText,
+    });
+  }
+
+  if (student.livesExhausted > 0) {
+    const actionText = i18n
+      ? i18n.t('admin.teacherPanel.actions.livesExhausted')
+      : 'Agotó vidas en la plataforma';
+
+    const detailText = i18n
+      ? student.livesExhausted === 1
+        ? i18n.t('admin.teacherPanel.actions.livesExhaustedDetailSingle')
+        : i18n.t('admin.teacherPanel.actions.livesExhaustedDetailPlural', {
+            count: student.livesExhausted,
+          })
+      : `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
+
+    actions.push({
+      id: `act-lives-${student.studentId}`,
+      action: actionText,
+      category: 'gamification',
+      badgeTone: 'gold',
+      timestamp: null,
+      detail: detailText,
+    });
+  }
+
+  if (student.lastActivityAt) {
+    const actionText = i18n
+      ? i18n.t('admin.teacherPanel.actions.lastActivity')
+      : 'Última actividad en el curso';
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.lastActivityDetail', { name: studentName })
+      : `Registro del alumno ${studentName}.`;
+
+    actions.push({
+      id: `act-session-${student.studentId}`,
+      action: actionText,
+      category: 'session',
+      badgeTone: 'neutral',
+      timestamp: activityText(student.lastActivityAt),
+      detail: detailText,
+    });
+  }
+
+  return actions;
+}
+
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
+  i18n?: I18nPort,
 ): StudentRowView[] {
   return students.map(student => {
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const factorList = describeRiskFactors(student.riskFactors);
+    // Gamification fields: only use verified contract values provided by the backend.
+    // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
+    const lives = student.lives ?? null;
+    const maxLives = student.maxLives ?? null;
+    const livesHearts = lives !== null && maxLives !== null ? buildHeartLives(lives, maxLives) : [];
+
+    const level: number | null = student.level ?? null;
+    const currentXp: number | null = student.currentXp ?? null;
+    const levelXp: number | null = student.levelXp ?? null;
+
+    const coins = student.coins ?? null;
+    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
+    const passedText = i18n?.has('admin.teacherPanel.passedPlural')
+      ? student.passed === 1
+        ? i18n.t('admin.teacherPanel.passedSingle')
+        : i18n.t('admin.teacherPanel.passedPlural', { count: student.passed })
+      : countedText(student.passed, 'aprobado', 'aprobados');
+    const failedText = i18n?.has('admin.teacherPanel.failedPlural')
+      ? student.failed === 1
+        ? i18n.t('admin.teacherPanel.failedSingle')
+        : i18n.t('admin.teacherPanel.failedPlural', { count: student.failed })
+      : countedText(student.failed, 'fallido', 'fallidos');
+    const livesExhaustedText = i18n?.has('admin.teacherPanel.livesExhaustedPlural')
+      ? student.livesExhausted === 1
+        ? i18n.t('admin.teacherPanel.livesExhaustedSingle')
+        : i18n.t('admin.teacherPanel.livesExhaustedPlural', { count: student.livesExhausted })
+      : countedText(student.livesExhausted, 'vez', 'veces');
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
@@ -212,12 +360,20 @@ export function toStudentRows(
       lastActivity: activityText(student.lastActivityAt),
       attempts: student.attempts,
       passed: student.passed,
-      passedText: countedText(student.passed, 'aprobado', 'aprobados'),
+      passedText,
       progressMax: Math.max(student.attempts, 1),
       failed: student.failed,
-      failedText: countedText(student.failed, 'fallido', 'fallidos'),
+      failedText,
       livesExhausted: student.livesExhausted,
-      livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
+      livesExhaustedText,
+      level,
+      currentXp,
+      levelXp,
+      lives,
+      maxLives,
+      livesHearts,
+      coins,
+      actions,
     };
   });
 }
@@ -288,9 +444,24 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'legajo', header: 'Legajo' },
   { key: 'student', header: 'Alumno' },
-  { key: 'challenges', header: 'Desafíos' },
+  { key: 'challenges', header: 'Intentos' },
   { key: 'status', header: 'Estado académico' },
+  { key: 'gamification', header: 'Gamificación' },
 ];
+
+/** Returns localized student table columns when an i18n dictionary is active. */
+export function buildStudentTableColumns(i18n?: I18nPort): GenericTableColumn[] {
+  if (!i18n?.has('admin.teacherPanel.columns.challenges')) {
+    return STUDENT_TABLE_COLUMNS;
+  }
+  return [
+    { key: 'legajo', header: i18n.t('admin.teacherPanel.columns.legajo') },
+    { key: 'student', header: i18n.t('admin.teacherPanel.columns.student') },
+    { key: 'challenges', header: i18n.t('admin.teacherPanel.columns.challenges') },
+    { key: 'status', header: i18n.t('admin.teacherPanel.columns.status') },
+    { key: 'gamification', header: i18n.t('admin.teacherPanel.columns.gamification') },
+  ];
+}
 
 /** Id of the row action that opens the detail of a student. */
 export const DETAIL_ACTION = 'detail';
@@ -302,17 +473,31 @@ export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
 
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
- * which student it was asked for; the rest is text: who, challenges passed and failed, and the
+ * which student it was asked for; the rest is text: who, attempts passed and failed, and the
  * risk. The reasons, how the risk moved and the last activity live in the detail.
  */
 export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
   return rows.map(row => {
+    const gamificationSegments: string[] = [];
+    if (row.level !== null) {
+      gamificationSegments.push(`Nivel ${row.level}`);
+    }
+    if (row.currentXp !== null && row.levelXp !== null) {
+      gamificationSegments.push(`${row.currentXp}/${row.levelXp} XP`);
+    }
+    if (row.lives !== null && row.maxLives !== null) {
+      gamificationSegments.push(`${row.lives}/${row.maxLives} vidas`);
+    }
+    if (row.coins !== null) {
+      gamificationSegments.push(`${row.coins} monedas`);
+    }
     return {
       id: row.studentId,
       legajo: row.legajo,
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
+      gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
 }
@@ -332,13 +517,6 @@ export const COHORT_STATUS_LABELS: Readonly<Record<CohortStatus, string>> = {
   ACTIVE: 'En curso',
   DRAFT: 'Sin empezar',
   ARCHIVED: 'Finalizado',
-};
-
-/** Order of the statuses in the picker: the courses running now come first. */
-const COHORT_STATUS_ORDER: Readonly<Record<CohortStatus, number>> = {
-  ACTIVE: 0,
-  DRAFT: 1,
-  ARCHIVED: 2,
 };
 
 const COURSE_DATE_FORMAT = 'dd/MM/yyyy';
@@ -380,65 +558,38 @@ export function cohortStatusAndDates(cohort: CohortNameSource, locale: string): 
   );
 }
 
-/**
- * Options of the course picker: each cohort by its course name, status and dates, so two cohorts of
- * the same course can be told apart. Running courses come first and, within a status, the most
- * recent one; the value is the cohort id the panel asks for.
- *
- * @param locale the app `LOCALE_ID` the dates are formatted with
- */
-export function toCourseOptions(
-  cohorts: readonly MyCohortSummary[],
-  locale: string,
-): GenericSelectOption[] {
-  // A status T02 adds later goes last and is shown as it arrives, instead of breaking the sort.
-  const orderOf = (status: CohortStatus): number =>
-    COHORT_STATUS_ORDER[status] ?? Object.keys(COHORT_STATUS_ORDER).length;
-  return [...cohorts]
-    .sort(
-      (a, b) =>
-        orderOf(a.status) - orderOf(b.status) ||
-        (b.startDate ?? '').localeCompare(a.startDate ?? ''),
-    )
-    .map(cohort => ({
-      value: cohort.id,
-      label: `${cohort.courseBaseName} · ${cohortStatusAndDates(cohort, locale)}`,
-    }));
-}
-
-/** Shown next to the identifier of a course whose name could not be read. */
+/** Shown under the heading of a course whose name could not be read. */
 export const COURSE_NAME_UNAVAILABLE = 'No se pudo leer el nombre del curso.';
+
+/** Said as the name of a course nobody could read, instead of showing a piece of its identifier. */
+export const UNNAMED_COURSE = 'Curso sin nombre';
 
 /** The course on screen, as the panel names it above the students. */
 export interface CourseHeadingView {
-  /** Name of the course, or its identifier when the name could not be read. */
+  /** Name of the course, or "unnamed course" when the name could not be read. */
   name: string;
-  /** Status and dates of the cohort, or why only the identifier is shown. */
+  /** Status and dates of the cohort, or why the name is missing. */
   detail: string;
-  /** False when `name` is the identifier: the screen then prints it as code. */
-  hasName: boolean;
 }
 
 /**
  * How the panel names its course: by the course name, with the status and dates of the cohort so
- * two cohorts of the same course can be told apart, instead of the UUID an ADMIN typed. When the
- * cohort could not be read (T02 down, a 404, a cohort without a name) it falls back to the
- * identifier, so the screen always says which course it shows.
+ * two cohorts of the same course can be told apart. When the cohort could not be read (T02 down, a
+ * 403 for an ADMIN, a 404, a cohort without a name) it says the course has no name and why, and
+ * never shows the identifier, which tells a person nothing.
  *
- * @param courseId the course the panel shows
- * @param cohort that cohort as T02 answered it, from the user's list or read by its id; undefined
- *   when it could not be read
+ * @param cohort that cohort as T02 answered it, from the course catalog or read by its id;
+ *   undefined when it could not be read
  * @param locale the app `LOCALE_ID` the dates are formatted with
  */
 export function toCourseHeading(
-  courseId: string,
   cohort: CohortNameSource | undefined,
   locale: string,
 ): CourseHeadingView {
   const name = cohort ? cohortName(cohort) : '';
   return cohort && name !== ''
-    ? { name, detail: cohortStatusAndDates(cohort, locale), hasName: true }
-    : { name: courseId, detail: COURSE_NAME_UNAVAILABLE, hasName: false };
+    ? { name, detail: cohortStatusAndDates(cohort, locale) }
+    : { name: UNNAMED_COURSE, detail: COURSE_NAME_UNAVAILABLE };
 }
 
 /** What the screen says when the panel cannot be shown. */

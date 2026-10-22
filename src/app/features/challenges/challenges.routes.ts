@@ -5,6 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
+import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
@@ -20,60 +21,120 @@ export const CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
+  // Everything else hangs from the catalog: the group names "Desafíos" in the top bar and sends its crumb
+  // to the catalog, so these screens need no back link of their own.
   {
-    path: 'new',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('challengeForm.createTitle'),
-    loadComponent: () =>
-      import('./pages/challenge-create-page/challenge-create-page.component').then(
-        m => m.ChallengeCreatePageComponent,
-      ),
-  },
-  {
-    path: 'library',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('challengeLibrary.title'),
-    loadComponent: () =>
-      import('./pages/challenge-library-page/challenge-library-page.component').then(
-        m => m.ChallengeLibraryPageComponent,
-      ),
-  },
-  {
-    path: 'marketplace',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('challengeMarketplace.title'),
-    loadComponent: () =>
-      import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
-        m => m.ChallengeMarketplacePageComponent,
-      ),
-  },
-  {
-    path: 'practical',
-    loadChildren: () =>
-      import('./practical-challenges/practical-challenges.routes').then(
-        m => m.PRACTICAL_CHALLENGES_ROUTES,
-      ),
-  },
-  {
-    path: 'theoretical',
-    loadChildren: () =>
-      import('./theoretical-challenges/theoretical-challenges.routes').then(
-        m => m.THEORETICAL_CHALLENGES_ROUTES,
-      ),
-  },
-  {
-    path: ':challengeId/tracking',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('submissionTracking.title'),
-    loadComponent: () =>
-      import('./pages/submission-tracking-page/submission-tracking-page.component').then(
-        m => m.SubmissionTrackingPageComponent,
-      ),
-  },
-  {
-    path: ':challengeId',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('challengeForm.editTitle'),
-    component: ChallengeDetailPageComponent,
+    path: '',
+    title: () => inject(I18nPort).t('navbar.items.challenges'),
+    data: { breadcrumbPath: '/challenges' },
+    children: [
+      {
+        path: 'new',
+        canMatch: [permissionGuard('authorChallenges')],
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('challengeForm.createTitle'),
+        loadComponent: () =>
+          import('./pages/challenge-create-page/challenge-create-page.component').then(
+            m => m.ChallengeCreatePageComponent,
+          ),
+      },
+      {
+        path: 'library',
+        canMatch: [permissionGuard('authorChallenges')],
+        title: () => inject(I18nPort).t('challengeLibrary.title'),
+        loadComponent: () =>
+          import('./pages/challenge-library-page/challenge-library-page.component').then(
+            m => m.ChallengeLibraryPageComponent,
+          ),
+      },
+      {
+        path: 'marketplace',
+        canMatch: [permissionGuard('authorChallenges')],
+        title: () => inject(I18nPort).t('challengeMarketplace.title'),
+        loadComponent: () =>
+          import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
+            m => m.ChallengeMarketplacePageComponent,
+          ),
+      },
+      {
+        path: ':challengeId/edit',
+        canMatch: [permissionGuard('authorChallenges')],
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('challengeForm.editTitle'),
+        data: { readOnly: false },
+        loadComponent: () =>
+          import('./pages/challenge-create-page/challenge-create-page.component').then(
+            m => m.ChallengeCreatePageComponent,
+          ),
+      },
+      {
+        path: ':challengeId/view',
+        canMatch: [permissionGuard('authorChallenges')],
+        title: () => inject(I18nPort).t('challengeForm.viewTitle'),
+        data: { readOnly: true },
+        loadComponent: () =>
+          import('./pages/challenge-create-page/challenge-create-page.component').then(
+            m => m.ChallengeCreatePageComponent,
+          ),
+      },
+      {
+        path: 'practical',
+        loadChildren: () =>
+          import('./practical-challenges/practical-challenges.routes').then(
+            m => m.PRACTICAL_CHALLENGES_ROUTES,
+          ),
+      },
+      {
+        path: 'theoretical',
+        title: () => inject(I18nPort).t('teacherCatalog.theoreticalBank'),
+        loadChildren: () =>
+          import('./theoretical-challenges/theoretical-challenges.routes').then(
+            m => m.THEORETICAL_CHALLENGES_ROUTES,
+          ),
+      },
+      {
+        path: ':challengeId/tracking',
+        canMatch: [permissionGuard('authorChallenges')],
+        title: () => inject(I18nPort).t('submissionTracking.title'),
+        loadComponent: () =>
+          import('./pages/submission-tracking-page/submission-tracking-page.component').then(
+            m => m.SubmissionTrackingPageComponent,
+          ),
+      },
+      {
+        path: ':challengeId/attempts',
+        canMatch: [permissionGuard('viewCourseAttempts')],
+        title: () => inject(I18nPort).t('studentAttempts.title'),
+        loadComponent: () =>
+          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+            m => m.ChallengeStudentAttemptsPageComponent,
+          ),
+      },
+      {
+        path: ':challengeId/courses/:courseId/attempts',
+        canMatch: [permissionGuard('viewCourseAttempts')],
+        title: () => inject(I18nPort).t('studentAttempts.title'),
+        loadComponent: () =>
+          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+            m => m.ChallengeStudentAttemptsPageComponent,
+          ),
+      },
+      {
+        path: 'courses/:courseId/challenges/:challengeId/attempts',
+        canMatch: [permissionGuard('viewCourseAttempts')],
+        title: () => inject(I18nPort).t('studentAttempts.title'),
+        loadComponent: () =>
+          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+            m => m.ChallengeStudentAttemptsPageComponent,
+          ),
+      },
+      {
+        path: ':challengeId',
+        canMatch: [permissionGuard('authorChallenges')],
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('challengeForm.editTitle'),
+        component: ChallengeDetailPageComponent,
+      },
+    ],
   },
 ];

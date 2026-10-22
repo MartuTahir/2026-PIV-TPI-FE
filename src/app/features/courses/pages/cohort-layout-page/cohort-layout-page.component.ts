@@ -2,24 +2,29 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  InviteProfessorRequest,
+  MultiInviteProfessorRequest,
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
@@ -55,19 +60,15 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericPageLoading,
     TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
-      @if (isLoading() && !cohort()) {
-        <div
-          class="state-container"
-          aria-busy="true"
-          [attr.aria-label]="'courses.layout.loadingAria' | t"
-        >
-          <generic-spinner [label]="'courses.layout.loading' | t" />
-        </div>
+      @let initialLoading = isLoading() && !cohort();
+      <generic-page-loading [title]="'courses.layout.loading' | t" [loading]="initialLoading" />
+      @if (initialLoading) {
+        <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
           <generic-callout tone="red" [title]="'courses.layout.errorTitle' | t">
@@ -92,17 +93,17 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          [regenerating]="isRegeneratingCode()"
-          [regenerateError]="regenerateCodeError()"
-          (back)="goBack()"
-          (regenerate)="regenerateInvitationCode()"
-          (openRoadmap)="openRoadmap(currentCohort.id)"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
+          (manageInvitations)="goToInvitations(currentCohort.id)"
+          (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
+        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
+          [courseName]="courseDisplayName()"
+          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
         />
@@ -126,6 +127,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           <app-professor-assignment-modal
             [candidates]="candidates()"
             [assignedIds]="assignedIds()"
+            [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
             [requestError]="assignmentError()"
             (cancelled)="closeAssignModal()"
@@ -149,6 +151,14 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       min-height: 100vh;
     }
 
+    .sticky-nav-sentinel {
+      height: 1px;
+      width: 100%;
+      margin-bottom: -1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
     .state-container {
       display: flex;
       justify-content: center;
@@ -165,9 +175,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       margin-top: 1rem;
     }
 
+    /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem 2rem;
+      padding-block-start: 1.25rem;
     }
 
     .cohort-inner-content {
@@ -185,6 +196,7 @@ export class CohortLayoutPageComponent {
   private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -198,8 +210,11 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
-  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
-  readonly regenerateCodeError = this.facade.regenerateCodeError;
+
+  readonly courseDisplayName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -220,6 +235,7 @@ export class CohortLayoutPageComponent {
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
+  readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
@@ -242,12 +258,44 @@ export class CohortLayoutPageComponent {
     };
   });
 
+  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
+  readonly isNavSticky = signal(false);
+
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohort();
+      return cohort
+        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+        : [];
+    }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id) {
         this.facade.loadCohort(id);
       }
+    });
+
+    effect(onCleanup => {
+      const sentinel = this.navSentinel()?.nativeElement;
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
+      const observer = new IntersectionObserver(
+        entries => {
+          for (const entry of entries) {
+            this.isNavSticky.set(
+              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
+            );
+          }
+        },
+        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
+      );
+
+      observer.observe(sentinel);
+      onCleanup(() => observer.disconnect());
     });
   }
 
@@ -255,19 +303,20 @@ export class CohortLayoutPageComponent {
     this.facade.reload();
   }
 
-  regenerateInvitationCode(): void {
-    this.facade.regenerateInvitationCode();
-  }
-
   goBack(): void {
     void this.router.navigate(['/courses']);
   }
 
-  /**
-   * Opens the roadmap of the cohort as it is played (its worlds). The roadmap has no menu entry of
-   * its own: it is reached from its course, and its nodes are edited in the course content.
-   */
+  goToInvitations(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'participants'], {
+      queryParams: { tab: 'invitations' },
+    });
+  }
+
+  /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
   openRoadmap(cohortId: string): void {
+    if (!cohortId) return;
     void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
@@ -280,6 +329,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
+    this.selectedCandidateIds.set([]);
     this.coursesService.getProfessors().subscribe({
       next: profs => {
         this.candidates.set(
@@ -301,24 +351,72 @@ export class CohortLayoutPageComponent {
   closeAssignModal(): void {
     if (!this.isSubmittingAssignment()) {
       this.isAssignModalOpen.set(false);
+      this.selectedCandidateIds.set([]);
     }
   }
 
-  assignProfessor(payload: InviteProfessorRequest): void {
+  assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId) return;
+    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+      return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
-    this.coursesService
-      .inviteProfessor(cohortId, payload)
+
+    const requests = payload.professorIds.map(id =>
+      this.coursesService
+        .inviteProfessor(cohortId, {
+          professorId: id,
+          rol: payload.rol,
+        })
+        .pipe(
+          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
+          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+        ),
+    );
+
+    forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
       .subscribe({
-        next: () => {
-          this.isAssignModalOpen.set(false);
-          this.rosterResource.reload();
+        next: results => {
+          const successful = results.filter(r => r.success);
+          const failed = results.filter(r => !r.success);
+
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          if (successful.length > 0) {
+            this.rosterResource.reload();
+          }
+
+          if (failed.length === 0) {
+            this.selectedCandidateIds.set([]);
+            this.isAssignModalOpen.set(false);
+            this.toast.success(this.i18n.t('courses.professorAssignment.successMultiple'));
+          } else {
+            // Retain only the failed IDs in the selection so the user can easily retry
+            const failedIds = failed.map(f => f.id);
+            this.selectedCandidateIds.set(failedIds);
+
+            const failedNames = failed
+              .map(f => this.candidates().find(c => c.id === f.id)?.fullName ?? f.id)
+              .join(', ');
+
+            if (successful.length > 0) {
+              this.assignmentError.set(
+                this.i18n.t('courses.layout.assignErrors.partialFailure', {
+                  successCount: successful.length,
+                  failedCount: failed.length,
+                  names: failedNames,
+                }),
+              );
+            } else {
+              const firstError = failed[0]?.error;
+              this.assignmentError.set(
+                firstError
+                  ? this.i18n.t(professorAssignmentErrorKey(firstError))
+                  : this.i18n.t('courses.layout.assignErrors.generic'),
+              );
+            }
+          }
         },
-        error: (error: HttpErrorResponse) =>
-          this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
       });
   }
 }

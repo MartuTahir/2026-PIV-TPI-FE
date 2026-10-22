@@ -1,0 +1,285 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ANTHROPIC_CARD, GROQ_CARD, ONNX_CARD } from '../../data-access/llm-provider.fixture';
+import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+import { LlmProviderCardComponent, ProviderCardAction } from './llm-provider-card.component';
+
+describe('LlmProviderCardComponent', () => {
+  let fixture: ComponentFixture<LlmProviderCardComponent>;
+
+  function render(card: ProviderCard, extra: Record<string, unknown> = {}): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [LlmProviderCardComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(LlmProviderCardComponent);
+    fixture.componentRef.setInput('card', card);
+    fixture.componentRef.setInput('protocolName', 'OpenAI compatible');
+    fixture.componentRef.setInput('destination', 'api.groq.com');
+    for (const [name, value] of Object.entries(extra)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => {
+    fixture?.destroy();
+    document.getSelection()?.removeAllRanges();
+  });
+
+  const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+  const openButton = (host: HTMLElement): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('h3 button')!;
+
+  function actions(): ProviderCardAction[] {
+    const picked: ProviderCardAction[] = [];
+    fixture.componentInstance.action.subscribe(action => picked.push(action));
+    return picked;
+  }
+
+  describe('content', () => {
+    it('showsOnlyTheEssentials_nameProtocolDestinationStatusAndHowManyFunctionsUseIt', () => {
+      const host = render(GROQ_CARD);
+
+      expect(text(host)).toContain('Groq');
+      expect(text(host)).toContain('OpenAI compatible · api.groq.com');
+      expect(text(host)).toContain('Activo');
+      expect(text(host)).toContain('Usado por 2 funciones');
+    });
+
+    it('leavesTheKeyTheDatesAndTheUsageListForTheDetail', () => {
+      const host = render(GROQ_CARD);
+
+      expect(text(host)).not.toContain('gsk_••••a91F');
+      expect(text(host)).not.toContain('Rotada el');
+      expect(text(host)).not.toContain('Tutor · Principal');
+      expect(host.querySelector('generic-disclosure')).toBeNull();
+    });
+
+    it('countsOneFunctionInTheSingular', () => {
+      const host = render({ ...GROQ_CARD, usage: [GROQ_CARD.usage[0]] });
+
+      expect(text(host)).toContain('Usado por 1 función');
+    });
+
+    it('saysWhenNoFunctionUsesIt', () => {
+      const host = render(ANTHROPIC_CARD);
+
+      expect(text(host)).toContain('Sin uso');
+    });
+
+    it('showsTheStateLlmServiceReports_notAlwaysActive', () => {
+      const host = render({ ...GROQ_CARD, state: 'DISABLED' });
+
+      expect(text(host)).toContain('Deshabilitado');
+      expect(text(host)).not.toContain('Activo');
+    });
+
+    it('showsTheLastTestInsteadOfTheState', () => {
+      const host = render(GROQ_CARD, {
+        test: { status: 'ok', latencyMs: 412 } satisfies ProviderTestState,
+      });
+      expect(text(host)).toContain('OK · 412 ms');
+      expect(text(host)).not.toContain('Activo');
+
+      fixture.componentRef.setInput('test', { status: 'error', message: 'No responde' });
+      fixture.detectChanges();
+      expect(text(host)).toContain('No responde');
+
+      fixture.componentRef.setInput('test', { status: 'running' });
+      fixture.detectChanges();
+      expect(text(host)).toContain('Probando…');
+    });
+  });
+
+  describe('menu', () => {
+    it('offersSeeDetailFirst', () => {
+      render(GROQ_CARD);
+
+      expect(fixture.componentInstance.menuItems()[0]).toEqual({
+        id: 'detail',
+        label: 'Ver detalle',
+      });
+    });
+
+    it('aBuiltInProviderCanOnlyBeSeenAndTested', () => {
+      render(ONNX_CARD, { needsKey: false, builtin: true });
+
+      expect(fixture.componentInstance.menuItems().map(item => item.id)).toEqual([
+        'detail',
+        'test',
+      ]);
+    });
+
+    it('blocksRotationWhileTheVaultIsDown', () => {
+      render(GROQ_CARD, { vaultDown: true });
+
+      const rotate = fixture.componentInstance.menuItems().find(item => item.id === 'rotate');
+      expect(rotate?.disabled).toBe(true);
+    });
+
+    it('emitsTheActionPickedInItsMenu', () => {
+      render(GROQ_CARD);
+      const picked = actions();
+
+      for (const item of fixture.componentInstance.menuItems()) {
+        fixture.componentInstance.pick(item);
+      }
+
+      expect(picked).toEqual(['detail', 'edit', 'rotate', 'test', 'remove']);
+    });
+
+    it('pickingAnEntryInTheRenderedMenuEmitsOnlyThatAction', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      const trigger = host.querySelector<HTMLButtonElement>('generic-dropdown button');
+      expect(trigger).not.toBeNull();
+
+      trigger!.click();
+      fixture.detectChanges();
+      const edit = Array.from(
+        TestBed.inject(OverlayContainer)
+          .getContainerElement()
+          .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      ).find(item => item.textContent?.includes('Editar'));
+      expect(edit).toBeDefined();
+      edit!.click();
+
+      expect(picked).toEqual(['edit']);
+    });
+  });
+
+  describe('opening the detail', () => {
+    it('theProviderNameIsARealButtonThatOpensTheDetailAsADialog', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      const button = openButton(host);
+
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.type).toBe('button');
+      expect(button.textContent?.trim()).toBe('Groq');
+      expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+
+      button.click();
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('marksTheButtonExpandedWhileItsDetailIsOpen', () => {
+      const host = render(GROQ_CARD, { detailOpen: true });
+
+      expect(openButton(host).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('stretchesTheButtonOverTheWholeCard_soAClickAnywhereOpensTheDetail', () => {
+      const host = render(GROQ_CARD);
+      const article = host.querySelector<HTMLElement>('article')!;
+      // jsdom does not compute pseudo-elements, so the rule is read where it is written: in the
+      // stylesheet the component ships.
+      const css = Array.from(document.head.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .find(sheet => sheet.includes('.open') && sheet.includes('::after'));
+      const after = /\.open(?:\[[^\]]*\])*::after\s*\{([^}]*)\}/.exec(css ?? '')?.[1] ?? '';
+
+      expect(getComputedStyle(article).position).toBe('relative');
+      expect(after).toMatch(/position:\s*absolute/);
+      expect(after).toMatch(/inset:\s*0/);
+    });
+
+    it('keepsTheMenuAndTheDestinationAboveTheButtonArea', () => {
+      const host = render(GROQ_CARD);
+
+      for (const selector of ['.side', '.meta']) {
+        const style = getComputedStyle(host.querySelector<HTMLElement>(selector)!);
+        expect(style.position).toBe('relative');
+        expect(style.zIndex).toBe('1');
+      }
+    });
+
+    it('hasNoClickHandlerOnTheCardItself', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+
+      host.querySelector<HTMLElement>('article')!.click();
+      host.querySelector<HTMLElement>('.usage')!.click();
+      host.querySelector<HTMLElement>('app-llm-provider-status')!.click();
+
+      expect(picked).toEqual([]);
+    });
+
+    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      const range = document.createRange();
+      range.selectNodeContents(host.querySelector('.mono')!);
+      document.getSelection()!.addRange(range);
+
+      openButton(host).click();
+
+      expect(picked).toEqual([]);
+    });
+
+    it('givesFocusBackToTheProviderNameWhenItsDetailCloses', async () => {
+      const host = render(GROQ_CARD, { detailOpen: true });
+      document.body.focus();
+
+      fixture.componentRef.setInput('detailOpen', false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(openButton(host));
+    });
+
+    it('doesNotMoveFocusWhenTheDetailWasNeverOpen', async () => {
+      const host = render(GROQ_CARD);
+
+      fixture.componentRef.setInput('detailOpen', false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(openButton(host));
+    });
+
+    it('letsTheDrawerAnnounceTheTestWhileTheDetailIsOpen', () => {
+      const host = render(GROQ_CARD, { detailOpen: true });
+
+      expect(host.querySelector('.status')?.getAttribute('aria-live')).toBeNull();
+
+      fixture.componentRef.setInput('detailOpen', false);
+      fixture.detectChanges();
+      expect(host.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
+    });
+  });
+
+  describe('layout', () => {
+    // Every card shares one structure (identity and status on top, usage below), so a row of
+    // cards lines up.
+    it.each([
+      ['used', GROQ_CARD],
+      ['unused', ANTHROPIC_CARD],
+    ])('placesEveryPieceInTheSameGridArea_%s', (_case, card) => {
+      const host = render(card);
+      const areaOf = (selector: string): string =>
+        getComputedStyle(host.querySelector<HTMLElement>(selector)!).gridArea;
+
+      expect(areaOf('.identity-row')).toBe('identity');
+      expect(areaOf('.usage')).toBe('usage');
+      expect(areaOf('.side')).toBe('side');
+    });
+
+    // The tab order follows the screen: the name, then the status menu on the top row.
+    it('putsTheNameBeforeTheMenuInTheDomSoTheTabOrderFollowsTheScreen', () => {
+      const host = render(GROQ_CARD);
+      const menu = host.querySelector('generic-dropdown')!;
+
+      const follows = openButton(host).compareDocumentPosition(menu);
+
+      expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+});

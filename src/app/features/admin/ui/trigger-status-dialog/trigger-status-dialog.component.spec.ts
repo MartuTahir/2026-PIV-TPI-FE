@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
 import { TriggerStatusDialogComponent } from './trigger-status-dialog.component';
@@ -38,6 +41,7 @@ describe('TriggerStatusDialogComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TriggerStatusDialogComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerStatusDialogComponent);
@@ -54,7 +58,9 @@ describe('TriggerStatusDialogComponent', () => {
     it('displays deactivation title and target status INACTIVO', () => {
       expect(component.isDeactivating()).toBe(true);
       expect(component.targetStatus()).toBe('INACTIVO');
-      expect(compiled.querySelector('.modal-title')?.textContent).toContain('Pausar Disparador');
+      expect(compiled.querySelector('generic-modal h2')?.textContent).toContain(
+        '¿Pausar el disparador?',
+      );
     });
 
     it('blocks submission when modificationReason is empty or whitespace', () => {
@@ -84,6 +90,20 @@ describe('TriggerStatusDialogComponent', () => {
 
       component.onCancel();
       expect(cancelledEmitted).toBe(true);
+    });
+
+    it('confirms from the footer button with the reason typed in the kit textarea', () => {
+      let emittedReason = '';
+      component.confirmed.subscribe(reason => (emittedReason = reason));
+
+      fixture.debugElement
+        .query(By.css('generic-textarea'))
+        .triggerEventHandler('valueChange', 'Pausa por mantenimiento');
+      Array.from(compiled.querySelectorAll<HTMLButtonElement>('generic-modal footer button'))
+        .find(button => button.textContent?.includes('Confirmar desactivación'))
+        ?.click();
+
+      expect(emittedReason).toBe('Pausa por mantenimiento');
     });
   });
 
@@ -122,7 +142,9 @@ describe('TriggerStatusDialogComponent', () => {
     it('displays activation title and target status ACTIVO', () => {
       expect(component.isDeactivating()).toBe(false);
       expect(component.targetStatus()).toBe('ACTIVO');
-      expect(compiled.querySelector('.modal-title')?.textContent).toContain('Activar Disparador');
+      expect(compiled.querySelector('generic-modal h2')?.textContent).toContain(
+        '¿Activar el disparador?',
+      );
     });
   });
 
@@ -134,35 +156,34 @@ describe('TriggerStatusDialogComponent', () => {
     });
 
     it('exposes correct dialog semantics and ARIA attributes', () => {
-      const dialog = compiled.querySelector('[role="dialog"]');
+      const dialog = compiled.querySelector('generic-modal [role="dialog"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.getAttribute('aria-modal')).toBe('true');
-      expect(dialog?.getAttribute('aria-labelledby')).toBe('status-dialog-title');
+      expect(dialog?.getAttribute('aria-label')).toBe('¿Pausar el disparador?');
     });
 
-    it('associates textarea with aria-required and aria-invalid upon error', () => {
-      const textarea = compiled.querySelector<HTMLTextAreaElement>('#statusModificationReason')!;
-      expect(textarea.getAttribute('aria-required')).toBe('true');
+    it('associates textarea with required and aria-invalid upon error', () => {
+      const textarea = compiled.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+      expect(textarea.required).toBe(true);
 
-      // Touch and make invalid
-      component.form.controls.modificationReason.markAsTouched();
-      component.form.controls.modificationReason.setValue('');
+      // Confirming with no reason shows the error on the field
+      Array.from(compiled.querySelectorAll<HTMLButtonElement>('generic-modal footer button'))
+        .find(button => button.textContent?.includes('Confirmar desactivación'))
+        ?.click();
       fixture.detectChanges();
 
       expect(textarea.getAttribute('aria-invalid')).toBe('true');
-      expect(textarea.getAttribute('aria-describedby')).toBe('status-reason-error');
-
-      const errorMsg = compiled.querySelector('#status-reason-error');
-      expect(errorMsg?.getAttribute('role')).toBe('alert');
-      expect(errorMsg?.getAttribute('aria-live')).toBe('polite');
+      const errorId = textarea.getAttribute('aria-describedby');
+      expect(compiled.querySelector(`#${errorId}`)?.textContent).toContain(
+        'El motivo del cambio de estado es obligatorio para auditoría.',
+      );
     });
 
-    it('cancels dialog when Escape key is pressed', () => {
+    it('cancels dialog when the modal closes (Escape, close button or backdrop)', () => {
       let cancelledEmitted = false;
       component.cancelled.subscribe(() => (cancelledEmitted = true));
 
-      const event = new KeyboardEvent('keydown', { key: 'Escape' });
-      component.onEscape(event);
+      fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
 
       expect(cancelledEmitted).toBe(true);
     });

@@ -4,48 +4,78 @@
 
 .page {
   width: 100%;
-  padding-bottom: 3rem;
-}
-
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 40vh;
 }
 
 .profile-layout {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--page-gap);
   width: 100%;
 }
 
-generic-breadcrumb {
+.profile-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 6 / 1;
+  min-height: 5rem;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent-primary-fill) 72%, var(--bg-surface)),
+    color-mix(in srgb, var(--accent-secondary-fill) 48%, var(--bg-surface-alt))
+  );
+}
+
+.profile-banner.fallback::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    155deg,
+    transparent 30%,
+    color-mix(in srgb, var(--bg-surface) 48%, transparent)
+  );
+}
+
+.profile-banner img {
   display: block;
   width: 100%;
-  margin-bottom: 4px;
+  height: 100%;
+  object-fit: cover;
 }
 
 .identity {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 20px;
+  gap: var(--space-4);
   align-items: start;
-  padding: 20px 24px;
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
 
 .photo-col {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 180px;
+  margin-top: -3.5rem;
+}
+
+.photo-col generic-avatar {
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 4px var(--bg-surface);
+}
+
+:host-context([data-appearance='sober']) .photo-col generic-avatar {
+  border-radius: 50%;
 }
 
 .main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -53,21 +83,21 @@ generic-breadcrumb {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .titles {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .name-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -91,7 +121,7 @@ h1 {
 .email {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--fs-small);
   color: var(--text-muted);
@@ -118,7 +148,7 @@ h1 {
 }
 
 .bio {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-ui);
   line-height: 1.5;
   color: var(--text-primary);
@@ -129,9 +159,9 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  margin: 14px 0 0;
-  padding-top: 12px;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border, var(--border-subtle));
   font-size: var(--fs-small);
   width: 100%;
@@ -139,12 +169,12 @@ h1 {
 
 .fact {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .fact + .fact::before {
   content: '·' / '';
-  margin-right: 4px;
+  margin-right: var(--space-1);
   font-weight: 700;
   color: var(--tpi-border, var(--border-subtle));
 }
@@ -166,20 +196,20 @@ dd {
 .admin-fields {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-5);
   width: 100%;
 }
 
 .profile-card {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-4);
 }
 
 .card-header {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .card-subtitle {
@@ -191,11 +221,11 @@ dd {
 .details-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1rem;
-  font-size: 0.875rem;
-  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
-  padding: 1.25rem;
-  border-radius: 0.75rem;
+  gap: var(--space-4);
+  font-size: var(--fs-ui);
+  background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
   border: 1px solid var(--tpi-border, var(--border-subtle));
   margin: 0;
 }
@@ -208,10 +238,10 @@ dd {
 
 .detail-item dt {
   color: var(--tpi-text-secondary, var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
 }
 
 .detail-item dt::after {
@@ -225,16 +255,8 @@ dd {
 }
 
 .hint {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.error-card {
-  text-align: center;
-}
-
-.error-card p {
   color: var(--text-muted);
 }
 
@@ -242,8 +264,12 @@ dd {
   .identity {
     grid-template-columns: 1fr;
     justify-items: center;
-    padding: 20px 16px;
+    padding: var(--space-4) var(--space-4);
     text-align: center;
+  }
+
+  .photo-col {
+    margin-top: -3rem;
   }
 
   .head,

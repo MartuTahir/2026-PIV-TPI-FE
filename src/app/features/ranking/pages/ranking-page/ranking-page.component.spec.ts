@@ -1,27 +1,74 @@
-import { ApplicationRef, type WritableSignal } from '@angular/core';
+import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { RankingDataPort } from '../../data-access/ranking-data.port';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { HttpGenericService } from '../../../../core/http';
+import { I18nPort, type I18nParams } from '../../../../core/i18n';
+import {
+  FakeI18nPort,
+  provideSpanishI18n,
+  spanishSubset,
+} from '../../../../core/i18n/i18n-testing';
+import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
   RankingRow,
   StaffRankingView,
   StudentRankingView,
 } from '../../data-access/ranking.models';
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
-import { RankingPageComponent } from './ranking-page.component';
+import { anonymousAlias } from '../../domain/anonymous-alias';
+import { ExportService } from '../../../../core/services/export.service';
+import { exportFileName, RankingPageComponent } from './ranking-page.component';
+import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
+
+const QUIET_MY_COURSES = {
+  provide: HttpGenericService,
+  useValue: {
+    resource: (): object => ({
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: (): boolean => false,
+    }),
+  },
+};
+
+/** A no-op progress read: the page injects `RoadmapDataPort` for the streak (T-73.3). */
+const ROADMAP_DATA_STUB = {
+  provide: RoadmapDataPort,
+  useValue: {
+    getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 0, maxStreak: 0 }),
+  },
+};
 
 /** The ranking of one course, as `/ranking/:courseId` opens it. */
-const IN_COURSE = {
-  provide: ActivatedRoute,
-  useValue: { paramMap: of(convertToParamMap({ courseId: 'c-1' })) },
-};
+const IN_COURSE = [
+  {
+    provide: ActivatedRoute,
+    useValue: {
+      paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+      queryParamMap: of(convertToParamMap({})),
+    },
+  },
+  QUIET_MY_COURSES,
+  ROADMAP_DATA_STUB,
+];
+
+/** Visible label of a column header, without the decorative sort icon of its sort button. */
+function headerLabel(th: Element): string {
+  const copy = th.cloneNode(true) as Element;
+  copy.querySelectorAll('.sort-icon').forEach(icon => icon.remove());
+  return copy.textContent?.trim() ?? '';
+}
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
@@ -63,19 +110,78 @@ function create(view: StaffRankingView | null): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function staffOf(n: number): StaffRankingView {
+  return {
+    role: 'TEACHER',
+    rows: Array.from({ length: n }, (_, i) => row(i + 1)),
+    cutoffs: null,
+    totalEnrolled: n,
+  };
+}
+
+/** Real Spanish texts tagged with the active language, to see a text translated again. */
+class TaggedI18n extends FakeI18nPort {
+  constructor() {
+    super(spanishSubset('ranking'));
+  }
+
+  override t(key: string, params?: I18nParams): string {
+    return `[${this.lang()}] ${super.t(key, params)}`;
+  }
+}
+
+/** The page after the ranking request failed with `error`. */
+function fail(error: unknown): HTMLElement {
+  TestBed.configureTestingModule({
+    imports: [RankingPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      IN_COURSE,
+      {
+        provide: RankingDataPort,
+        useValue: { getRanking: (): Observable<never> => throwError(() => error) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RankingPageComponent);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
 /** Protected members the specs need to drive. */
 function internals(c: RankingPageComponent): {
   page: WritableSignal<number>;
   retry(): void;
   goToMe(): void;
+  selectedGroup(): string;
+  selectOptions(): { value: string; label: string }[];
+  onGroupChange(value: string): void;
+  loading(): boolean;
+  groupOptions(): { id: string; name: string }[];
 } {
   return c as unknown as ReturnType<typeof internals>;
 }
 
+/** Column labels of the table, without the icon that shows the sort state. */
+function headerLabels(el: HTMLElement): string[] {
+  return [...el.querySelectorAll('thead th')].map(headerLabel);
+}
+
 describe('RankingPageComponent', () => {
+  // The page persists its view mode in localStorage; the legacy specs below assert the
+  // compact table, so every test starts with the 'list' preference already chosen
+  // (cards view has its own describe block below).
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   it('shows staff names, zone headers and the status of each row', () => {
     const rows = [row(1, { zone: 'p90' }), row(2), row(3, { zone: 'p10', mandatoryPassedPct: 50 })];
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
     const text = el.textContent ?? '';
 
     expect(text).toContain('Ana N1');
@@ -84,15 +190,428 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
   });
 
-  it('explains the percentile with a keyboard-reachable tooltip on its column header', () => {
-    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
-    const tip = el.querySelector('th generic-tooltip');
-    const trigger = tip?.querySelector('[tabindex="0"]');
-
-    expect(trigger?.textContent?.trim()).toBe('Percentil');
-    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  it('draws a profile photo only once it loads, and the initials for a broken one', async () => {
+    // Fake image loader: urls with "ok" load, the rest fail (an expired presigned url).
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('ok') ? this.onload?.() : this.onerror?.()));
+      }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    const rows = [
+      row(1, { photoUrl: 'https://cdn.test/ok.png' }),
+      row(2, { photoUrl: 'https://cdn.test/expired.png' }),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+    await Promise.resolve();
     TestBed.inject(ApplicationRef).tick();
-    expect(el.textContent).toContain(PERCENTILE_HELP);
+
+    const avatars = [...el.querySelectorAll('tbody tr:not(.zone) generic-avatar')];
+    expect(avatars[0].querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/ok.png');
+    expect(avatars[1].querySelector('img')).toBeNull();
+    expect(avatars[1].querySelector('.tpi-initials')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the staff columns (file number, mandatory, lost lives) and no percentile', () => {
+    const el = create({
+      role: 'TEACHER',
+      rows: [row(1, { fileNumber: '4321', mandatoryPassedPct: 75, lostLives: 2 })],
+      cutoffs: null,
+      totalEnrolled: 30,
+    });
+    const headers = headerLabels(el);
+
+    expect(headers).toEqual([
+      '#',
+      'Alumno',
+      'Legajo',
+      'Nivel',
+      'XP',
+      'Insignias',
+      'Obligatorios',
+      'Vidas perdidas',
+      'Estado',
+    ]);
+    const cells = [...el.querySelectorAll('tbody tr:not(.zone) td')].map(td =>
+      td.textContent?.trim(),
+    );
+    expect(cells).toContain('4321');
+    expect(cells).toContain('75 %');
+    expect(cells).toContain('2');
+    expect(el.textContent).not.toContain('Percentil');
+  });
+
+  it('shows the student the badges column and the XP missing to the position above', () => {
+    const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
+      const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
+      void [studentId, name, lastName, fileNumber];
+      return { ...rest, pseudonym: `Estudiante #0${i}` };
+    };
+    const me = row(2, { xpTotal: 700, badges: 4 });
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me,
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [anon(1, { xpTotal: 900 }), me],
+      totalEnrolled: 30,
+    };
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = headerLabels(el);
+
+    expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
+    expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
+    // The promotion is explained in its own card, with a help hint that opens the three conditions.
+    const promo = el.querySelector('.promo-overview-card');
+    expect(promo?.textContent).toContain('Requisitos para acceder a la condición de promoción');
+    expect(promo?.querySelector('app-help-hint')).not.toBeNull();
+    // No stray status icon (the "?") beside the card: the tone already tells the zone.
+    const icon = el.querySelector('generic-callout.me-callout generic-status-icon');
+    expect(icon ? getComputedStyle(icon).display : 'none').toBe('none');
+    expect(el.textContent).not.toContain('Percentil');
+  });
+
+  describe('student view: the others are anonymous (RF-RNK-03)', () => {
+    const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
+      const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
+      void [studentId, name, lastName, fileNumber];
+      return { ...rest, pseudonym: `Estudiante #${String(i).padStart(2, '0')}` };
+    };
+
+    function student(view: Partial<StudentRankingView> & { me: RankingRow }): HTMLElement {
+      const full: StudentRankingView = {
+        role: 'STUDENT',
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        totalEnrolled: 30,
+        ...view,
+      };
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StudentRankingView> => of(full) },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('offers no search or state filter and does not sort by the anonymous names', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+
+      expect(el.querySelector('.ranking-toolbar generic-search-field')).toBeNull();
+      expect(el.querySelector('.ranking-toolbar .filter-select:not(.group-select)')).toBeNull();
+      expect(el.querySelector('.ranking-toolbar')?.getAttribute('role')).toBeNull();
+      const studentHeader = [...el.querySelectorAll('thead th')][1];
+      expect(studentHeader.textContent?.trim()).toBe('Estudiante');
+      expect(studentHeader.querySelector('button')).toBeNull();
+    });
+
+    it('names each anonymous row with a different programming name', () => {
+      const me = row(5);
+      const list = Array.from({ length: 10 }, (_, i) => (i === 4 ? me : anon(i + 1)));
+      const el = student({ me, list });
+      const aliases = list.filter(r => r !== me).map(r => anonymousAlias('c-1', r.position, 'es')!);
+
+      expect(el.textContent).not.toContain('Estudiante #');
+      for (const alias of aliases) expect(el.textContent).toContain(alias);
+      expect(new Set(aliases).size).toBe(aliases.length);
+    });
+
+    it('gives each row of a shared position its own name', () => {
+      const me = row(1, { xpTotal: 400 });
+      // Three rows tied on position 3, as the backend sends a shared position.
+      const tied = (): RankingAnonRow => anon(3, { xpTotal: 0, tiebreak: 'shared' });
+      const el = student({ me, list: [me, anon(2, { xpTotal: 300 }), tied(), tied(), tied()] });
+      const others = [...el.querySelectorAll('tbody tr:not(.zone):not(.me)')];
+
+      expect(others).toHaveLength(4);
+      // Named by their place in the list (2..5), so each tied row has a name of its own.
+      const aliases = [2, 3, 4, 5].map(place => anonymousAlias('c-1', place, 'es')!);
+      expect(new Set(aliases).size).toBe(4);
+      others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
+    });
+
+    it('lets a student open only the own detail, in the table', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+      const cells = [...el.querySelectorAll('tbody tr:not(.zone) td:nth-child(2)')];
+
+      expect(cells[0].querySelector('button')).toBeNull();
+      expect(cells[0].querySelector('.who-name')?.textContent).toContain(
+        anonymousAlias('c-1', 1, 'es')!,
+      );
+      expect(cells[1].querySelector('button.who-open')).not.toBeNull();
+    });
+
+    describe('in the cards view', () => {
+      beforeEach(() => localStorage.setItem('tpi.view.ranking.list', 'cards'));
+
+      const stepLabels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll('.podium-card .podium-medal-tag')].map(
+          tag => tag.textContent?.trim() ?? '',
+        );
+
+      it('lets a student open only the own detail', () => {
+        const me = row(2);
+        const el = student({ me, list: [anon(1), me, anon(3)] });
+        const rows = [...el.querySelectorAll('.leaderboard-row')];
+
+        expect(rows[0].querySelector('.row-detail-btn')).toBeNull();
+        expect(rows[0].querySelector('.row-name-btn')).toBeNull();
+        expect(rows[1].querySelector('.row-detail-btn')).not.toBeNull();
+      });
+
+      it('puts each tied row on the same step, led by the own row when it is one of them', () => {
+        const me = row(3, { xpTotal: 100 });
+        const tied = (): RankingAnonRow => anon(3, { xpTotal: 100, tiebreak: 'shared' });
+        const el = student({
+          me,
+          list: [anon(1, { xpTotal: 500 }), anon(2, { xpTotal: 300 }), tied(), me, tied()],
+        });
+        const cards = [...el.querySelectorAll('.podium-card')];
+
+        expect(stepLabels(el)).toEqual([
+          '1.º puesto · Oro',
+          '2.º puesto · Plata',
+          '3.º puesto · Bronce',
+        ]);
+        expect(cards[2].querySelector('.podium-name')?.textContent).toContain('Vos');
+        expect(cards[2].querySelector('.podium-shared')?.textContent).toContain(
+          '+2 con el mismo puesto',
+        );
+        // Only the own step opens a detail: the others are anonymous.
+        expect(cards[0].querySelector('.podium-action-btn')).toBeNull();
+        expect(cards[2].querySelector('.podium-action-btn')).not.toBeNull();
+      });
+
+      it('leaves off the podium whoever has not earned XP yet', () => {
+        const me = row(1, { xpTotal: 400 });
+        const el = student({
+          me,
+          list: [me, anon(2, { xpTotal: 300 }), anon(3, { xpTotal: 0 }), anon(3, { xpTotal: 0 })],
+        });
+
+        expect(stepLabels(el)).toEqual(['1.º puesto · Oro', '2.º puesto · Plata']);
+      });
+    });
+
+    it('tells the XP missing to enter the promotion zone, or that the tiebreak decides', () => {
+      const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
+      const behind = row(6, { xpTotal: 750 });
+      let el = student({
+        me: behind,
+        list: [anon(1, { zone: 'p90' }), anon(2, { zone: 'p90' }), cutoff, behind],
+        cutoffs: { p90: cutoff, p10: anon(28, { zone: 'p10' }) },
+      });
+      expect(el.querySelector('.me-callout')?.textContent).toContain(
+        'Te faltan 150 XP para entrar a la zona de promoción',
+      );
+
+      TestBed.resetTestingModule();
+      const level = row(4, { xpTotal: 900 });
+      el = student({ me: level, list: [cutoff, level], cutoffs: { p90: cutoff, p10: cutoff } });
+      expect(el.querySelector('.me-callout')?.textContent).toContain('lo define el desempate');
+    });
+
+    it('says nothing about the zone to a student already inside it', () => {
+      const inside = row(1, { xpTotal: 990, zone: 'p90' });
+      const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
+      const el = student({
+        me: inside,
+        list: [inside, cutoff],
+        cutoffs: { p90: cutoff, p10: cutoff },
+      });
+      expect(el.textContent).not.toContain('para entrar a la zona de promoción');
+    });
+  });
+
+  it('crowns the real first place on the podium, even outside the promotion zone', () => {
+    localStorage.setItem('tpi.view.ranking.list', 'cards');
+    // The 1st lost a life, so the 2nd is the only promotion candidate and its zone goes first.
+    const rows = [row(1, { zone: 'p90', lostLives: 1 }), row(2, { zone: 'p90' }), row(3)];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+    const names = [...el.querySelectorAll('.podium-card .podium-name')].map(n =>
+      n.textContent?.trim(),
+    );
+
+    expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
+    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
+  });
+
+  describe('staff tools: zone shortcuts and export', () => {
+    // 30 enrolled, so the zones are on: one candidate, one regular, two at risk.
+    const zoned = (): StaffRankingView => ({
+      role: 'TEACHER',
+      rows: [
+        row(1, {
+          zone: 'p90',
+          name: 'Íñigo',
+          lastName: 'Núñez',
+          fileNumber: '501',
+          avgScore: 66.7,
+        }),
+        row(2),
+        row(3, { zone: 'p10', mandatoryPassedPct: 50 }),
+        row(4, { zone: 'p10', mandatoryPassedPct: 20, lostLives: 2 }),
+      ],
+      cutoffs: null,
+      totalEnrolled: 30,
+    });
+
+    function shortcuts(el: HTMLElement): HTMLButtonElement[] {
+      return [...el.querySelectorAll<HTMLButtonElement>('.zone-shortcuts button')];
+    }
+
+    it('counts the candidates and the rows at risk, and filters the table by each zone', () => {
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StaffRankingView> => of(zoned()) },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const [promo, risk] = shortcuts(el);
+      const bodyRows = (): number => el.querySelectorAll('tbody tr:not(.zone)').length;
+
+      expect(promo.textContent).toContain('Candidatos a promoción: 1');
+      expect(risk.textContent).toContain('En zona de riesgo: 2');
+      expect(bodyRows()).toBe(4);
+
+      risk.click();
+      fixture.detectChanges();
+      expect(bodyRows()).toBe(2);
+      expect(risk.getAttribute('aria-pressed')).toBe('true');
+
+      // A second click shows everyone again.
+      risk.click();
+      fixture.detectChanges();
+      expect(bodyRows()).toBe(4);
+    });
+
+    it('exports the ranking by position, readable by a Spanish Excel (; and 66,7)', async () => {
+      const el = create(zoned());
+      const save = vi
+        .spyOn(TestBed.inject(ExportService), 'saveBlob')
+        .mockImplementation(() => undefined);
+
+      el.querySelector<HTMLElement>('.export-btn button, .export-btn')!.click();
+
+      expect(save).toHaveBeenCalledTimes(1);
+      const [blob, fileName] = save.mock.calls[0];
+      expect(fileName).toMatch(/^ranking-\d{4}-\d{2}-\d{2}\.csv$/);
+      // Blob.text() drops the BOM when it decodes: the first bytes show it is there.
+      const bytes = [...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)];
+      expect(bytes).toEqual([0xef, 0xbb, 0xbf]);
+      const lines = (await blob.text()).split('\r\n');
+      expect(lines[0]).toBe(
+        '"Puesto";"Apellido";"Nombre";"Legajo";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
+      );
+      expect(lines[1]).toBe('"1";"Núñez";"Íñigo";"501";"2";"999";"66,7";"0";"100";"0";"Candidato"');
+      expect(lines).toHaveLength(5);
+    });
+
+    it('exports the course order even when the staff view is by grade, so places and state agree', async () => {
+      localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+      try {
+        const view = zoned();
+        view.rows[1] = { ...view.rows[1], avgScore: 95 };
+        const el = create(view);
+        const save = vi
+          .spyOn(TestBed.inject(ExportService), 'saveBlob')
+          .mockImplementation(() => undefined);
+
+        el.querySelector<HTMLElement>('.export-btn button, .export-btn')!.click();
+
+        const lines = (await save.mock.calls[0][0].text()).split('\r\n');
+        // The table shows row 2 first (best grade), but the file keeps the course positions.
+        expect(lines[1]).toMatch(/^"1";"Núñez";"Íñigo";/);
+        expect(lines[1]).toMatch(/"Candidato"$/);
+        expect(lines[2]).toMatch(/^"2";/);
+      } finally {
+        localStorage.removeItem('tpi.view.ranking.order');
+      }
+    });
+
+    it('offers neither to a student', () => {
+      const me = row(1, { zone: 'p90' });
+      const view: StudentRankingView = {
+        role: 'STUDENT',
+        me,
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [me],
+        totalEnrolled: 30,
+      };
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.export-btn')).toBeNull();
+      expect(el.querySelector('.zone-shortcuts')).toBeNull();
+    });
+  });
+
+  it('names the export after the course and the day, without accents or symbols', () => {
+    expect(exportFileName('Programación IV — 2026', new Date(2026, 9, 21))).toBe(
+      'ranking-programacion-iv-2026-2026-10-21',
+    );
+    expect(exportFileName(null, new Date(2026, 0, 5))).toBe('ranking-2026-01-05');
+  });
+
+  it('keeps the search and the state filter for staff', () => {
+    const el = create(staffOf(3));
+
+    expect(el.querySelector('.ranking-toolbar generic-search-field')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar')?.getAttribute('role')).toBe('search');
+    expect([...el.querySelectorAll('thead th')][1].querySelector('button')).not.toBeNull();
   });
 
   it('shows under the name which criterion settled each XP tie (HU-25)', () => {
@@ -179,7 +698,9 @@ describe('RankingPageComponent', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:not(.zone)'),
     ];
 
-    expect(bodyRows[0].textContent).toContain('Estudiante #01');
+    // The anonymous row carries a programming name instead of the backend's "Estudiante #01".
+    expect(bodyRows[0].textContent).toContain(anonymousAlias('c-1', 1, 'es')!);
+    expect(bodyRows[0].textContent).not.toContain('Estudiante #01');
     expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
@@ -190,10 +711,30 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
   });
 
-  it('explains the tiebreak order below the table', () => {
-    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
+  it('explains promotion and the tiebreak order to staff too, in the promotion card', () => {
+    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 30 });
+    const card = el.querySelector('.promo-overview-card');
 
-    expect(el.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+    expect(card?.textContent).toContain('Requisitos para acceder a la condición de promoción');
+    expect(card?.querySelector('app-help-hint')).not.toBeNull();
+    expect(card?.textContent).toContain(
+      'más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero',
+    );
+    // The old notes below the table repeated the help: they are gone.
+    expect(el.querySelector('p.foot')).toBeNull();
+  });
+
+  it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
+    const rows = [row(1), row(2), row(3)];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
+    const headers = headerLabels(el);
+
+    expect(el.querySelectorAll('tr.zone').length).toBe(0);
+    expect(headers).not.toContain('Estado');
+    // The standing filter still offers the states, but neither the columns nor the rows of the
+    // compact table carry any zone/state data (RF-RNK-09).
+    expect(el.querySelector('.table-wrap')?.textContent).not.toContain('Regulares');
+    expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
   it('paginates by 10 rows', () => {
@@ -211,7 +752,10 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
-        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StaffRankingView> => ranking },
+        },
       ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
@@ -239,15 +783,114 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
-  it('shows the error state when the fetch fails', () => {
-    const el = create(null);
+  it.each([
+    ['forbidden', 'No tenés acceso a este ranking', 'Solo pueden verlo', false],
+    ['notFound', 'No encontramos este curso', 'Revisá el enlace', false],
+    [
+      'unavailable',
+      'El ranking no está disponible ahora',
+      'Uno de los servicios no responde',
+      true,
+    ],
+    ['network', 'No pudimos traer el ranking', 'Revisá tu conexión', true],
+    ['unknown', 'No pudimos traer el ranking', 'Algo salió mal', true],
+  ] as const)('explains a %s failure and offers a way out (T-45.7)', (kind, title, body, retry) => {
+    const state = fail(new RankingLoadError(kind)).querySelector('generic-empty-state');
 
-    expect(el.textContent).toContain('No pudimos traer el ranking');
+    expect(state?.textContent).toContain(title);
+    expect(state?.textContent).toContain(body);
+    expect(state?.querySelector('generic-button') !== null).toBe(retry);
+    // Without a retry, the way out is the course picker.
+    expect(state?.querySelector('a[href="/ranking"]') !== null).toBe(!retry);
+  });
+
+  it('shows an error that is not a ranking failure as unknown', () => {
+    expect(fail(new Error('boom')).textContent).toContain('Algo salió mal');
+  });
+
+  describe('data notice (T-45.7)', () => {
+    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
+    const NOW = new Date(2026, 9, 16, 12, 0);
+
+    function notice(el: HTMLElement): string {
+      return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('shows none for a fresh ranking', () => {
+      const el = create({ ...staffOf(1), dataStatus: 'FRESH', generatedAt: NOW.toISOString() });
+
+      expect(el.querySelector('generic-callout.data-notice')).toBeNull();
+    });
+
+    it('warns that some data is missing when the ranking is degraded', () => {
+      expect(notice(create({ ...staffOf(1), dataStatus: 'DEGRADED' }))).toContain(
+        'Faltan algunos datos',
+      );
+    });
+
+    it('translates the degraded notice again when the language changes', async () => {
+      const i18n = new TaggedI18n();
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: I18nPort, useValue: i18n },
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: {
+              getRanking: (): Observable<StaffRankingView> =>
+                of({ ...staffOf(1), dataStatus: 'DEGRADED' }),
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(notice(el)).toContain('[es] Faltan algunos datos');
+
+      await i18n.setLang('en');
+      fixture.detectChanges();
+
+      expect(notice(el)).toContain('[en]');
+    });
+
+    it('tells the time of a stale ranking saved today', () => {
+      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 01:15.',
+      );
+    });
+
+    it('tells the date and time of a stale ranking saved another day', () => {
+      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 14/10/2026 20:05.',
+      );
+    });
+
+    it.each([undefined, 'not-a-date'])(
+      'still warns about a stale ranking whose time is %s',
+      generatedAt => {
+        expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+          'Se muestran datos guardados',
+        );
+      },
+    );
   });
 
   it('groups rows by zone so each header shows once', () => {
     const rows = [row(1, { zone: 'p90' }), row(2, { lostLives: 1, zone: 'p90' }), row(3)];
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
 
     expect(el.querySelectorAll('tr.zone').length).toBe(2);
   });
@@ -260,13 +903,20 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: n,
     });
-    const getRanking = vi.fn((id: string) => of(id === 'a' ? staff(25) : staff(3)));
+    const getRanking = vi.fn((id: string, _group?: string | null) =>
+      of(id === 'a' ? staff(25) : staff(3)),
+    );
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: ActivatedRoute, useValue: { paramMap: params } },
+        QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
+        },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
     });
@@ -278,7 +928,7 @@ describe('RankingPageComponent', () => {
     params.next(convertToParamMap({ courseId: 'b' }));
     fixture.detectChanges();
 
-    expect(getRanking).toHaveBeenCalledWith('b');
+    expect(getRanking).toHaveBeenCalledWith('b', null);
     expect(page.page()).toBe(0);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
@@ -372,7 +1022,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        ROADMAP_DATA_STUB,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({})),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
     });
@@ -394,9 +1051,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
       course('c-2', 'Programación III'),
     ]);
 
-    const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['Programación IV', 'Programación III']);
-    expect(links[0].getAttribute('href')).toBe('/ranking/c-1');
+    // Each course is a card: its title and its "view ranking" CTA, linking to the course. Same
+    // year (none here), so they come by name.
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('app-ranking-course-picker a.course')];
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
+    const titles = [...el.querySelectorAll('app-ranking-course-picker .course-title')].map(t =>
+      t.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Programación III', 'Programación IV']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -411,5 +1073,660 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 
     expect(el.textContent).toContain('Todavía no estás en ningún curso');
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
+  beforeEach(() => {
+    // The legacy table assertions need the compact list view.
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
+  function createWithDetail(
+    view: StaffRankingView,
+    maxLives: number | null = 5,
+  ): {
+    el: HTMLElement;
+    detectChanges: () => void;
+  } {
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView> => of(view),
+            getCurrentLives: (): Observable<number> => of(2),
+            getMaxLives: (): Observable<number | null> => of(maxLives),
+          },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: BadgesDataPort,
+          useValue: {
+            getStudentBadges: (): Observable<{ earned: never[]; pending: never[] }> =>
+              of({ earned: [], pending: [] }),
+          },
+        },
+        {
+          provide: RoadmapDataPort,
+          useValue: {
+            getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+              of({ currentStreak: 0, maxStreak: 0 }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    return {
+      el: fixture.nativeElement as HTMLElement,
+      detectChanges: () => fixture.detectChanges(),
+    };
+  }
+
+  it('opens the detail of a row in a side drawer from its name, and closes it', () => {
+    const rows = [row(1, { fileNumber: '4321', completedExercises: 7 }), row(2)];
+    const { el, detectChanges } = createWithDetail({
+      role: 'TEACHER',
+      rows,
+      cutoffs: null,
+      totalEnrolled: 2,
+    });
+    expect(el.querySelector('app-ranking-detail')).toBeNull();
+
+    const open = el.querySelector<HTMLButtonElement>('tbody .who-open');
+    expect(open?.getAttribute('aria-label')).toBe('Ver detalle de Ana N1');
+    open!.click();
+    detectChanges();
+
+    const drawer = el.querySelector('generic-drawer [role="dialog"]');
+    expect(drawer?.getAttribute('aria-label')).toBe('Detalle del ranking');
+    const detail = el.querySelector('app-ranking-detail');
+    expect(detail?.textContent).toContain('Ana N1');
+    expect(detail?.textContent).toContain('Legajo 4321');
+    expect(detail?.textContent).toContain('Cierre del curso');
+    // Level and XP share one card, and the badge count gives way to the list of earned badges.
+    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThanOrEqual(3);
+    expect(detail?.textContent).toContain('Nivel');
+    expect(detail?.textContent).toContain('Primer puesto');
+    // Lives come from the student's progress, out of the course's PAR-12 (5 here, not a fixed 3).
+    const lives = [...(detail?.querySelectorAll('generic-stat') ?? [])].find(s =>
+      s.textContent?.includes('Vidas'),
+    );
+    expect(lives?.textContent?.replace(/s+/g, ' ')).toContain('2 / 5');
+    // The promotion conditions replace the percentile: each one says if it is met.
+    expect(detail?.textContent).toContain('Condiciones de promoción');
+    expect(detail?.textContent).toContain('Aprobar todos los obligatorios');
+    expect(detail?.querySelectorAll('.rk-detail-checklist li').length).toBe(3);
+    expect(detail?.textContent).not.toContain('Percentil');
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Cerrar detalle"]')!.click();
+    detectChanges();
+    expect(el.querySelector('app-ranking-detail')).toBeNull();
+  });
+
+  it('shows the lives alone when the course maximum is not known, never a made-up one', () => {
+    const { el, detectChanges } = createWithDetail(
+      { role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 },
+      null,
+    );
+    el.querySelector<HTMLButtonElement>('tbody .who-open')!.click();
+    detectChanges();
+
+    const lives = [
+      ...(el.querySelector('app-ranking-detail')?.querySelectorAll('generic-stat') ?? []),
+    ].find(s => s.textContent?.includes('Vidas'));
+    expect(lives?.textContent).toContain('2');
+    expect(lives?.textContent).not.toContain('/');
+  });
+});
+
+describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)', () => {
+  // The row opener (`tbody .who-open`) only exists in the compact list view, so pick 'list'.
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
+  /**
+   * The page (a smart component) owns the streak read; the presentational detail only renders it,
+   * and only on the student's own row. Mounts the page with a spied `getProgress` and the given
+   * session, opens the first row and returns the spy.
+   */
+  function openFirstRow(
+    view: StaffRankingView | StudentRankingView,
+    currentUserId: string | null,
+    role: string,
+  ): ReturnType<typeof vi.fn> {
+    const getProgress = vi.fn((): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 4, maxStreak: 9 }),
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        ROADMAP_DATA_STUB,
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView | StudentRankingView> => of(view),
+            getCurrentLives: (): Observable<number> => of(2),
+            getMaxLives: (): Observable<number | null> => of(5),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal(
+              currentUserId ? { id: currentUserId, role, name: 'Ana', lastName: 'N1' } : null,
+            ),
+          },
+        },
+        {
+          provide: BadgesDataPort,
+          useValue: {
+            getStudentBadges: (): Observable<{ earned: unknown[]; pending: unknown[] }> =>
+              of({ earned: [], pending: [] }),
+          },
+        },
+        { provide: RoadmapDataPort, useValue: { getProgress } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('tbody .who-open')!
+      .click();
+    fixture.detectChanges();
+    return getProgress;
+  }
+
+  it('reads the progress only for the student’s own row, and hands the streak to the detail', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(1)],
+      totalEnrolled: 1,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).toHaveBeenCalledWith('s1', 'c-1');
+  });
+
+  it('does not read the progress of another row a student opens: the streak is the student’s own', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(2)],
+      totalEnrolled: 2,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).not.toHaveBeenCalled();
+  });
+});
+
+describe('RankingPageComponent — group filter (T-45.9)', () => {
+  const GROUPS = [
+    { id: 'g-1', name: 'Comisión 1K1' },
+    { id: 'g-2', name: 'Comisión 1K2' },
+  ];
+
+  function createWithFilter(options: {
+    groups?: { id: string; name: string }[];
+    queryGroup?: string | null;
+    ranking$?: Observable<StaffRankingView>;
+  }): {
+    fixture: import('@angular/core/testing').ComponentFixture<RankingPageComponent>;
+    el: HTMLElement;
+    router: Router;
+    route: ActivatedRoute;
+    getRanking: ReturnType<typeof vi.fn>;
+    queryParamSubject: BehaviorSubject<import('@angular/router').ParamMap>;
+  } {
+    const params: Record<string, string> = {};
+    if (options.queryGroup) {
+      params['group'] = options.queryGroup;
+    }
+    const queryParamSubject = new BehaviorSubject(convertToParamMap(params));
+    const getRanking = vi.fn(
+      (_id: string, _group?: string | null) =>
+        options.ranking$ ??
+        of({
+          ...staffOf(25),
+          availableGroups: options.groups ?? [],
+        }),
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            queryParamMap: queryParamSubject.asObservable(),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const route = TestBed.inject(ActivatedRoute);
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      router,
+      route,
+      getRanking,
+      queryParamSubject,
+    };
+  }
+
+  it('does not display the group selector when there are no available groups', () => {
+    const { el } = createWithFilter({ groups: [] });
+    expect(el.querySelector('generic-select.group-select')).toBeNull();
+  });
+
+  it('displays the group selector with "Todo el curso" selected by default when groups are available', () => {
+    const { fixture, el } = createWithFilter({ groups: GROUPS });
+    const select = el.querySelector('generic-select.group-select');
+    expect(select).not.toBeNull();
+
+    const comp = internals(fixture.componentInstance);
+    expect(comp.selectedGroup()).toBe('');
+    expect(comp.selectOptions()).toEqual([
+      { value: '', label: 'Todo el curso' },
+      { value: 'g-1', label: 'Comisión 1K1' },
+      { value: 'g-2', label: 'Comisión 1K2' },
+    ]);
+  });
+
+  it('navigates with ?group=<id> and refetches ranking when choosing a group', () => {
+    const { fixture, router, route, queryParamSubject, getRanking } = createWithFilter({
+      groups: GROUPS,
+    });
+    internals(fixture.componentInstance).onGroupChange('g-1');
+
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { group: 'g-1' },
+      queryParamsHandling: 'merge',
+    });
+
+    queryParamSubject.next(convertToParamMap({ group: 'g-1' }));
+    fixture.detectChanges();
+    expect(getRanking).toHaveBeenCalledWith('c-1', 'g-1');
+  });
+
+  it('removes query param group when switching back to "Todo el curso"', () => {
+    const { fixture, router, route } = createWithFilter({
+      groups: GROUPS,
+      queryGroup: 'g-1',
+    });
+    internals(fixture.componentInstance).onGroupChange('');
+
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { group: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('resets page to 0 when changing group', () => {
+    const { fixture, queryParamSubject } = createWithFilter({ groups: GROUPS });
+    internals(fixture.componentInstance).page.set(2);
+    expect(internals(fixture.componentInstance).page()).toBe(2);
+
+    queryParamSubject.next(convertToParamMap({ group: 'g-2' }));
+    fixture.detectChanges();
+    expect(internals(fixture.componentInstance).page()).toBe(0);
+  });
+
+  it('keeps selector visible while loading and on error', () => {
+    const ranking$ = new Subject<StaffRankingView>();
+    const { fixture, el } = createWithFilter({ ranking$ });
+
+    // 1. Initial response brings groups
+    ranking$.next({ ...staffOf(10), availableGroups: GROUPS });
+    fixture.detectChanges();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
+
+    // 2. Retry triggers loading state
+    internals(fixture.componentInstance).retry();
+    fixture.detectChanges();
+    expect(internals(fixture.componentInstance).loading()).toBe(true);
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
+
+    // 3. Error arrives
+    ranking$.error(new RankingLoadError('unavailable'));
+    fixture.detectChanges();
+    expect(el.querySelector('generic-empty-state')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
+  });
+});
+
+describe('RankingPageComponent — header course and group labels (T-45.9)', () => {
+  const COURSES = [
+    { id: 'c-1', courseBaseName: 'Programación IV' },
+    { id: 'c-2', courseBaseName: 'Arquitectura de Software' },
+  ];
+  const GROUPS = [
+    { id: 'g-1', name: 'Comisión 1K1' },
+    { id: 'g-2', name: 'Comisión 1K2' },
+  ];
+
+  async function setupHeaderTest(options: {
+    courseId?: string | null;
+    groupId?: string | null;
+    courses?: object[];
+    groups?: { id: string; name: string }[];
+  }): Promise<{ el: HTMLElement }> {
+    const queryParams: Record<string, string> = {};
+    if (options.groupId) queryParams['group'] = options.groupId;
+
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap(options.courseId ? { courseId: options.courseId } : {})),
+            queryParamMap: of(convertToParamMap(queryParams)),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView> =>
+              of({
+                ...staffOf(5),
+                availableGroups: options.groups ?? GROUPS,
+              }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    const req = TestBed.inject(HttpTestingController).match(r =>
+      r.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    if (req.length > 0) {
+      req[0].flush({ content: options.courses ?? COURSES });
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows the course picker beside the title when courseId matches a course in myCourses', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-1' });
+    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
+    // The subtitle describes the ranking; the order lives in the promotion card.
+    expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Orden');
+  });
+
+  it('keeps the course picker with a group, whose name is in the group filter', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-1', groupId: 'g-1' });
+    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
+    expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Comisión 1K1');
+  });
+
+  it('does not show course name when course is not in myCourses', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-unknown' });
+    expect(el.querySelector('app-course-switcher')).toBeNull();
+  });
+
+  it('does not redirect when courseId is provided, even if only one course exists', async () => {
+    const navigate = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StaffRankingView> => of(staffOf(5)) },
+        },
+      ],
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    const req = TestBed.inject(HttpTestingController).match(r =>
+      r.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    if (req.length > 0) {
+      req[0].flush({ content: [{ id: 'c-1', courseBaseName: 'Programación IV' }] });
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  describe('order mode: SCORE vs XP (T-45.11)', () => {
+    beforeEach(() => {
+      // The table (and its grade/XP column) is the list view; the default one is the cards.
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    });
+    afterEach(() => {
+      localStorage.removeItem('tpi.view.ranking.list');
+    });
+
+    it('shows XP mode by default in the promotion card, column header, and cells', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'XP',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+        'Orden: XP',
+      );
+      const ths = headerLabels(el);
+      expect(ths).toContain('XP');
+      expect(ths).not.toContain('Nota');
+    });
+
+    it('shows SCORE mode in the promotion card, column header, and row score cells', () => {
+      const staffView: StaffRankingView = {
+        role: 'TEACHER',
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+        rows: [
+          row(1, { studentId: 's1', avgScore: 88.5 }),
+          row(2, { studentId: 's2', avgScore: null }),
+        ],
+        cutoffs: null,
+        totalEnrolled: 2,
+      };
+
+      const el = create(staffView);
+
+      expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+        'Orden: Notas',
+      );
+      const ths = headerLabels(el);
+      expect(ths).toContain('Nota');
+      expect(ths).not.toContain('XP');
+
+      const cells = Array.from(el.querySelectorAll('tbody tr td.num')).map(c =>
+        c.textContent?.trim(),
+      );
+      expect(cells).toContain('88.5');
+      expect(cells).toContain('Sin nota');
+    });
+
+    it('renders the order selector for staff', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('app-ranking-order-selector')).toBeTruthy();
+    });
+
+    describe('the order a staff member picks is only their view', () => {
+      afterEach(() => localStorage.removeItem('tpi.view.ranking.order'));
+
+      function staffPage(rows: RankingRow[]): {
+        fixture: ReturnType<typeof TestBed.createComponent<RankingPageComponent>>;
+        getRanking: ReturnType<typeof vi.fn>;
+      } {
+        const getRanking = vi.fn().mockReturnValue(
+          of({
+            role: 'TEACHER',
+            rows,
+            cutoffs: null,
+            totalEnrolled: rows.length,
+            rankingOrder: 'XP',
+          }),
+        );
+        TestBed.configureTestingModule({
+          imports: [RankingPageComponent],
+          providers: [
+            provideRouter([]),
+            provideSpanishI18n(),
+            IN_COURSE,
+            { provide: RankingDataPort, useValue: { getRanking } },
+          ],
+        });
+        const fixture = TestBed.createComponent(RankingPageComponent);
+        fixture.detectChanges();
+        return { fixture, getRanking };
+      }
+
+      const bodyRows = (el: HTMLElement): string[][] =>
+        [...el.querySelectorAll('tbody tr:not(.zone)')].map(tr =>
+          [...tr.querySelectorAll('td')].slice(0, 2).map(td => td.textContent?.trim() ?? ''),
+        );
+
+      it('orders the table by grade without asking the backend, and keeps the pick here', () => {
+        const { fixture, getRanking } = staffPage([
+          row(1, { xpTotal: 900, avgScore: 50, tiebreak: 'badges' }),
+          row(2, { xpTotal: 800, avgScore: 90 }),
+          row(3, { xpTotal: 700, avgScore: null }),
+        ]);
+        const el = fixture.nativeElement as HTMLElement;
+
+        fixture.debugElement
+          .query(By.directive(RankingOrderSelectorComponent))
+          .triggerEventHandler('orderSelected', 'SCORE');
+        fixture.detectChanges();
+
+        // Places by grade; a row without a grade goes last. The course order did not change.
+        expect(bodyRows(el)).toEqual([
+          ['1', expect.stringContaining('Ana N2')],
+          ['2', expect.stringContaining('Ana N1')],
+          ['3', expect.stringContaining('Ana N3')],
+        ]);
+        // The tiebreak note told how the course order settled a tie: not this order's.
+        expect(el.querySelector('tbody .tiebreak')).toBeNull();
+        // Only the first read: picking an order never asks the backend again.
+        expect(getRanking).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem('tpi.view.ranking.order')).toBe('SCORE');
+      });
+
+      it('gives rows with the same grade the same place', () => {
+        localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+        const { fixture } = staffPage([
+          row(1, { avgScore: 70 }),
+          row(2, { avgScore: 90 }),
+          row(3, { avgScore: 90 }),
+        ]);
+
+        expect(bodyRows(fixture.nativeElement as HTMLElement).map(([place]) => place)).toEqual([
+          '1',
+          '1',
+          '3',
+        ]);
+      });
+
+      it('never reaches a student, who sees the course order', () => {
+        localStorage.setItem('tpi.view.ranking.order', 'SCORE');
+        const me = row(1);
+        const view: StudentRankingView = {
+          role: 'STUDENT',
+          me,
+          top3: [],
+          bottom3: [],
+          cutoffs: null,
+          list: [me],
+          totalEnrolled: 5,
+          rankingOrder: 'XP',
+        };
+        TestBed.configureTestingModule({
+          imports: [RankingPageComponent],
+          providers: [
+            provideRouter([]),
+            provideSpanishI18n(),
+            IN_COURSE,
+            {
+              provide: RankingDataPort,
+              useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+            },
+          ],
+        });
+        const fixture = TestBed.createComponent(RankingPageComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+
+        expect(el.querySelector('app-ranking-order-selector')).toBeNull();
+        expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+          'Orden: XP',
+        );
+      });
+    });
   });
 });

@@ -1,16 +1,8 @@
 .report-results {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-.page-status {
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
+  justify-self: center;
 }

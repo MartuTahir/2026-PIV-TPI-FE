@@ -1,7 +1,9 @@
 /**
- * Report the backend exports asynchronously (HU09, ExportType).
+ * Report the backend exports asynchronously (HU09, ExportType). AI_CONSUMPTION_METRICS is left
+ * out on purpose: the backend answers 501 until the T07 consumption data is integrated.
  */
-export type ReportExportType = 'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_METRICS';
+export type ReportExportType =
+  'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_METRICS' | 'PARAMETERS_AUDIT' | 'STUDENTS_AT_RISK';
 
 /**
  * Lifecycle of an export job (HU09, ExportStatus).
@@ -9,12 +11,12 @@ export type ReportExportType = 'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_MET
 export type ReportExportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'EXPIRED';
 
 /**
- * File format of an export (HU09, ExportFormat). The backend only generates CSV so far.
+ * File format of an export (HU09, ExportFormat).
  */
-export type ReportExportFormat = 'CSV' | 'PDF';
+export type ReportExportFormat = 'CSV' | 'PDF' | 'XLSX';
 
 /**
- * A format offered in the panel; one the backend does not generate yet is shown disabled.
+ * A format offered in the panel; one the backend does not generate yet is omitted from the picker.
  */
 export interface ReportExportFormatOption {
   format: ReportExportFormat;
@@ -25,7 +27,8 @@ export interface ReportExportFormatOption {
 /** Formats of the panel, the available ones first. */
 export const REPORT_EXPORT_FORMATS: readonly ReportExportFormatOption[] = [
   { format: 'CSV', label: 'CSV', available: true },
-  { format: 'PDF', label: 'PDF', available: false },
+  { format: 'PDF', label: 'PDF', available: true },
+  { format: 'XLSX', label: 'Excel (XLSX)', available: true },
 ];
 
 /**
@@ -59,19 +62,52 @@ export interface ReportExportRequest {
  */
 export interface ReportExportOption {
   type: ReportExportType;
+  /** Spanish name, used where no translation is available (e.g. file names); the UI reads `labelKey`. */
   label: string;
+  /** i18n key of the name shown in the panel. */
+  labelKey: string;
   requiresCourse: boolean;
+  /** True when the report is strictly platform-wide and never filters by course. */
+  platformOnly?: boolean;
 }
 
 /**
- * Reports offered in the export panel. Cohort and teacher panel are per course
- * (the backend answers 400 without one); dynamic metrics without a course
- * cover the whole platform.
+ * Reports offered in the export panel. Cohort, teacher panel and students at risk
+ * are per course (the backend answers 400 without one); dynamic metrics without a
+ * course cover the whole platform; parameters audit is strictly platform-wide.
  */
 export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
-  { type: 'COHORT_SUMMARY', label: 'Resumen de cohorte', requiresCourse: true },
-  { type: 'TEACHER_PANEL', label: 'Panel docente', requiresCourse: true },
-  { type: 'DYNAMIC_METRICS', label: 'Métricas dinámicas', requiresCourse: false },
+  {
+    type: 'COHORT_SUMMARY',
+    label: 'Resumen de curso',
+    labelKey: 'admin.reportExport.types.cohortSummary',
+    requiresCourse: true,
+  },
+  {
+    type: 'TEACHER_PANEL',
+    label: 'Panel docente',
+    labelKey: 'admin.reportExport.types.teacherPanel',
+    requiresCourse: true,
+  },
+  {
+    type: 'STUDENTS_AT_RISK',
+    label: 'Alumnos en riesgo',
+    labelKey: 'admin.reportExport.types.studentsAtRisk',
+    requiresCourse: true,
+  },
+  {
+    type: 'DYNAMIC_METRICS',
+    label: 'Métricas dinámicas',
+    labelKey: 'admin.reportExport.types.dynamicMetrics',
+    requiresCourse: false,
+  },
+  {
+    type: 'PARAMETERS_AUDIT',
+    label: 'Auditoría de parámetros',
+    labelKey: 'admin.reportExport.types.parametersAudit',
+    requiresCourse: false,
+    platformOnly: true,
+  },
 ];
 
 /**
@@ -82,6 +118,16 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
  */
 export function requiresCourse(type: ReportExportType): boolean {
   return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.requiresCourse ?? false;
+}
+
+/**
+ * Whether a report is strictly platform-wide and cannot filter by course.
+ *
+ * @param type the report type
+ * @returns true when the report is platform-only
+ */
+export function isPlatformOnly(type: ReportExportType): boolean {
+  return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.platformOnly ?? false;
 }
 
 /**
@@ -105,16 +151,34 @@ export function isTerminalExportStatus(status: ReportExportStatus): boolean {
 }
 
 /**
- * File name of a downloaded export, e.g. `resumen-de-cohorte-CURS-2W2.csv`.
+ * i18n key of the name of a report type.
  *
- * @param job the export job
- * @returns the file name
+ * @param type the report type
+ * @returns its key, or an empty string when unknown
  */
-export function reportExportFileName(job: ReportExportJob): string {
-  const report = reportExportLabel(job.exportType)
+export function reportExportLabelKey(type: ReportExportType): string {
+  return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.labelKey ?? '';
+}
+
+/** Lowercase, accent-free, dash-separated form of a text, safe inside a file name. */
+function fileSlug(text: string): string {
+  return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/\s+/g, '-');
-  return `${report}-${job.courseId ?? 'plataforma'}.${job.format.toLowerCase()}`;
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * File name of a downloaded export, e.g. `resumen-de-curso-programacion-iv.csv`. The course shows
+ * by its name, never by its id; without a known name the file says only `curso`.
+ *
+ * @param job the export job
+ * @param courseName name of the course of the job, when it is known
+ * @returns the file name
+ */
+export function reportExportFileName(job: ReportExportJob, courseName?: string): string {
+  const scope = job.courseId === null ? 'plataforma' : fileSlug(courseName ?? '') || 'curso';
+  return `${fileSlug(reportExportLabel(job.exportType))}-${scope}.${job.format.toLowerCase()}`;
 }

@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericItemIcon, ItemKind, Tone } from '@2026-p4-fe/ui';
+import { GenericOptionCard, GenericOptionCards, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -16,70 +16,33 @@ export interface TemplateCard {
   readonly tier: number;
 }
 
+/** Card colour of each tone, as the kit's option card expects it. */
+const TONE_COLOR: Partial<Record<Tone, string>> = {
+  primary: 'var(--accent-primary-fill)',
+  secondary: 'var(--accent-secondary-fill)',
+  gold: 'var(--accent-gold-fill)',
+  danger: 'var(--accent-danger-fill)',
+};
+
 /**
  * Radio cards to pick what an offer sells (the editor's first step).
- * Presentational: shows the cards and emits the picked id. A native radio per
- * card keeps one tab stop and arrow-key navigation; `disabled` locks them all
- * (an offer cannot change its type once published).
+ * Presentational: shows the cards with the kit's option cards and emits the
+ * picked id. A native radio per card keeps one tab stop and arrow-key
+ * navigation; `disabled` locks them all (an offer cannot change its type
+ * once published).
  */
 @Component({
   selector: 'app-template-picker',
   standalone: true,
-  imports: [GenericBadge, GenericItemIcon, TPipe],
+  imports: [GenericOptionCards, TPipe],
   template: `
-    <div
-      class="tpi-tpl-grid grid"
-      role="radiogroup"
-      [attr.aria-label]="'marketplace.misc.templatePicker.aria' | t"
-    >
-      @for (card of cards(); track card.id) {
-        <label class="tpi-tpl-card" [class]="'tone-' + card.tone">
-          <input
-            type="radio"
-            name="offer-base-template"
-            [value]="card.id"
-            [checked]="selectedId() === card.id"
-            [disabled]="disabled()"
-            (change)="templateSelect.emit(card.id)"
-          />
-          <generic-item-icon [kind]="card.kind" [tier]="card.tier" [size]="44" />
-          <span class="tpi-tpl-name">{{ card.name }}</span>
-          <span class="tpi-tpl-blurb">{{ card.blurb }}</span>
-          <generic-badge size="sm" [tone]="card.tone">{{ card.typeLabel }}</generic-badge>
-        </label>
-      }
-    </div>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .grid {
-      /* Every row as tall as the tallest card, so cards with a shorter blurb keep the same size. */
-      grid-auto-rows: 1fr;
-    }
-
-    .tpi-tpl-card {
-      --offer: var(--accent-primary-fill);
-    }
-
-    .tpi-tpl-card.tone-secondary {
-      --offer: var(--accent-secondary-fill);
-    }
-
-    .tpi-tpl-card.tone-gold {
-      --offer: var(--accent-gold-fill);
-    }
-
-    .tpi-tpl-card.tone-danger {
-      --offer: var(--accent-danger-fill);
-    }
-
-    .tpi-tpl-card generic-badge {
-      /* The badge sits at the foot of every card, whatever the blurb length. */
-      margin-top: auto;
-    }
+    <generic-option-cards
+      name="offer-base-template"
+      [label]="'marketplace.misc.templatePicker.aria' | t"
+      [options]="options()"
+      [value]="selectedId() || undefined"
+      (valueChange)="pick($event)"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -89,4 +52,24 @@ export class TemplatePickerComponent {
   readonly selectedId = input('');
   readonly disabled = input(false);
   readonly templateSelect = output<string>();
+
+  protected readonly options = computed((): GenericOptionCard[] =>
+    this.cards().map(card => ({
+      value: card.id,
+      title: card.name,
+      description: card.blurb,
+      item: card.kind,
+      itemTier: card.tier,
+      tag: card.typeLabel,
+      tagTone: card.tone,
+      color: TONE_COLOR[card.tone] ?? TONE_COLOR.primary,
+      disabled: this.disabled(),
+    })),
+  );
+
+  protected pick(id: string | undefined): void {
+    if (id) {
+      this.templateSelect.emit(id);
+    }
+  }
 }

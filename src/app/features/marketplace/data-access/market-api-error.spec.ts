@@ -7,6 +7,7 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import {
+  extractMarketSlug,
   isCourseClosedError,
   isMarketForbidden,
   marketErrorMessage,
@@ -176,5 +177,46 @@ describe('malformed market field errors', () => {
       },
     });
     expect(marketProblemOf(error)?.errors).toEqual([{ field: 'offerId', message: 'Required' }]);
+  });
+});
+
+describe('extractMarketSlug', () => {
+  it('extracts slug from ApiError', () => {
+    const error = apiError('goal-already-funded', 400, 'Meta completada');
+    expect(extractMarketSlug(error)).toBe('goal-already-funded');
+  });
+
+  it('extracts slug from HttpErrorResponse with problem json', () => {
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        type: 'https://tpi.utn.frc/errors/goal-duration-exceeded',
+        detail: 'Exceeded',
+      },
+    });
+    expect(extractMarketSlug(error)).toBe('goal-duration-exceeded');
+  });
+
+  it('extracts slug from wrapped error with cause', () => {
+    const wrapped = Object.assign(new Error('wrapper'), {
+      cause: apiError('contribution-below-minimum', 400, 'Monto insuficiente'),
+    });
+    expect(extractMarketSlug(wrapped)).toBe('contribution-below-minimum');
+  });
+});
+
+describe('marketErrorMessage for goals', () => {
+  it('translates goal-specific error slugs', () => {
+    expect(marketErrorMessage(i18n, apiError('goal-already-funded', 400, ''), 'fallback')).toBe(
+      'La meta colectiva ya alcanzó su objetivo de recaudación.',
+    );
+
+    expect(marketErrorMessage(i18n, apiError('goal-duration-exceeded', 400, ''), 'fallback')).toBe(
+      'La fecha límite supera la duración máxima permitida (2 meses).',
+    );
+
+    expect(
+      marketErrorMessage(i18n, apiError('reward-item-type-not-allowed', 400, ''), 'fallback'),
+    ).toBe('Solo se permiten ítems tipo escudo o potenciador por examen.');
   });
 });

@@ -1,0 +1,77 @@
+.test-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.test-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2, 0.5rem);
+}
+
+/* The kit chevron points right: collapsed keeps it, expanded turns it down. */
+.test-card-toggle[aria-expanded='true'] generic-icon {
+  transform: rotate(90deg);
+}
+
+.test-card-heading {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.test-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.test-card-actions {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+}
+
+.test-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.test-card-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.test-card-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
+/*
+ * The help button sits on the label line, at the end of its field, over the field box, so the
+ * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
+ * the label line; the kit has no smaller spacing token.
+ */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: calc(var(--space-1) / -2);
+  right: 0;
+}

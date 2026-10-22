@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { AvatarBuild } from './avatar-modular.service';
+import { JAPAN_KIT } from '../domain/world-gen/japan-kit';
 import type { Avatar } from '../domain/world-gen/world-gen';
 
 function prefersReducedMotion(): boolean {
@@ -31,6 +32,8 @@ export class DungeonShop3dService {
   private animId = 0;
   private running = false;
   private callbacks?: DungeonShopCallbacks;
+  /** Biome of the world the shop was entered from; `japan` swaps the room for its apartment. */
+  private biome?: string;
   private readonly reduceMotion = prefersReducedMotion();
 
   private gltfLoader = new GLTFLoader();
@@ -90,9 +93,11 @@ export class DungeonShop3dService {
     canvas: HTMLCanvasElement,
     callbacks?: DungeonShopCallbacks,
     avatarSpec?: Avatar | AvatarBuild,
+    biome?: string,
   ): Promise<void> {
     this.canvas = canvas;
     this.callbacks = callbacks;
+    this.biome = biome;
     this.torchLights = [];
     this.keysPressed.clear();
     this.lastNearCounter = false;
@@ -103,10 +108,12 @@ export class DungeonShop3dService {
     this.customAvatarBuild = null;
     this.groundPet = null;
 
-    // 1. Scene with a deep purple/indigo background
+    // 1. Scene background: deep indigo for the bazaar; white for Japan's apartment (matching
+    //    its window panes) and no fog, so the room reads as bright instead of a dark film.
+    const isJapan = this.biome === 'japan';
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x130a21);
-    this.scene.fog = new THREE.FogExp2(0x130a21, 0.009);
+    this.scene.background = new THREE.Color(isJapan ? 0xffffff : 0x130a21);
+    this.scene.fog = isJapan ? null : new THREE.FogExp2(0x130a21, 0.009);
 
     // 2. Isometric Diorama Camera
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
@@ -120,10 +127,10 @@ export class DungeonShop3dService {
       antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
-      logarithmicDepthBuffer: true,
     });
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Cap the pixel ratio: on HiDPI screens the interior is fill-rate bound and 2× costs ~4× pixels.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.35;
@@ -149,8 +156,9 @@ export class DungeonShop3dService {
     this.dioramaGroup.add(this.playerGroup);
     this.scene.add(this.dioramaGroup);
 
-    // 7. Construction of the diorama room (full floor with hexagons without overlapping wood)
-    this.buildRoomStructure();
+    // 7. Room: the Japan biome uses its apartment; the rest build the procedural bazaar.
+    if (this.biome === 'japan') await this.buildJapanRoom();
+    else this.buildRoomStructure();
 
     // 8. Furniture: Counter moved to the right outside the wooden floor
     this.buildMerchantCounterAndGoods();
@@ -243,8 +251,8 @@ export class DungeonShop3dService {
     const mainSun = new THREE.DirectionalLight(0xfff1e0, 1.4);
     mainSun.position.set(5.0, 12.0, 7.5);
     mainSun.castShadow = true;
-    mainSun.shadow.mapSize.width = 2048;
-    mainSun.shadow.mapSize.height = 2048;
+    mainSun.shadow.mapSize.width = 1024;
+    mainSun.shadow.mapSize.height = 1024;
     mainSun.shadow.camera.near = 0.5;
     mainSun.shadow.camera.far = 30;
     mainSun.shadow.camera.left = -8;
@@ -265,8 +273,8 @@ export class DungeonShop3dService {
     // Spotlight over the counter
     const counterSpot = new THREE.PointLight(0xffe2b8, 2.2, 8.0, 1.6);
     counterSpot.position.set(3.5, 3.3, -0.6);
-    counterSpot.castShadow = true;
-    counterSpot.shadow.bias = -0.001;
+    // Point lights with shadows render a 6-face cube map each: too costly here, so they only light.
+    counterSpot.castShadow = false;
     this.scene.add(counterSpot);
     this.torchLights.push({ light: counterSpot, baseIntensity: 2.2, phase: 1.2 });
   }
@@ -274,8 +282,7 @@ export class DungeonShop3dService {
   private addTorchLight(x: number, y: number, z: number, color: number, intensity: number): void {
     const pl = new THREE.PointLight(color, intensity, 9.0, 1.8);
     pl.position.set(x, y, z);
-    pl.castShadow = true;
-    pl.shadow.bias = -0.001;
+    pl.castShadow = false;
     this.scene.add(pl);
     this.torchLights.push({
       light: pl,
@@ -287,6 +294,66 @@ export class DungeonShop3dService {
   // -------------------------------------------------------------
   // Diorama Architecture (Complete stone mesh and planks up to the end)
   // -------------------------------------------------------------
+  /** Japan: the biome's `apartment` asset replaces the procedural bazaar as the room. */
+  private async buildJapanRoom(): Promise<void> {
+    try {
+      const gltf = await this.gltfLoader.loadAsync(JAPAN_KIT.apartment);
+      const model = gltf.scene;
+
+      const box = new THREE.Box3().setFromObject(model);
+      const cx = (box.min.x + box.max.x) / 2;
+
+      // The apartment only models a left wall: duplicate its tall panels, mirrored, to close
+      // the room as a right wall. (Low floor trims are skipped to avoid z-fighting.)
+      const leftWall: THREE.Object3D[] = [];
+      model.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const b = new THREE.Box3().setFromObject(mesh);
+        if (b.max.x < box.min.x + 0.15 && b.max.y > box.min.y + 0.5) leftWall.push(mesh);
+      });
+      for (const m of leftWall) {
+        const clone = m.clone(true) as THREE.Mesh;
+        clone.position.x = 2 * cx - m.position.x;
+        clone.scale.x = -m.scale.x;
+        m.parent?.add(clone);
+      }
+
+      // Crop the wall closest to the camera (the +Z side): it sits between the camera and the
+      // room and would block the view. Floor and back/side walls are kept.
+      const frontZ = box.max.z - (box.max.z - box.min.z) * 0.15;
+      const toRemove: THREE.Object3D[] = [];
+      model.traverse(o => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        if (new THREE.Box3().setFromObject(o).min.z > frontZ) toRemove.push(o);
+      });
+      for (const o of toRemove) o.parent?.remove(o);
+
+      // Fit the apartment to the room footprint and drop it onto the floor.
+      const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      model.scale.setScalar(size.x > 0.001 ? 12 / size.x : 1);
+      const fitted = new THREE.Box3().setFromObject(model);
+      const center = fitted.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -fitted.min.y, -center.z);
+      model.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // The apartment is an exterior diorama (single-sided faces): from inside its inner
+        // faces would be culled and the indigo backdrop would show through the walls, so we
+        // render both sides here.
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) if (m) m.side = THREE.DoubleSide;
+      });
+      this.roomGroup.add(model);
+    } catch (err) {
+      this.logger.error('Failed to build the Japan shop room', err);
+      // Fall back to the procedural room so the shop is never empty.
+      this.buildRoomStructure();
+    }
+  }
+
   private buildRoomStructure(): void {
     // 1. Diorama polygon with the correct front chamfer (in 2D, negative Y maps to positive Z with rotateX(-90deg))
     const roomShape = new THREE.Shape();
@@ -676,15 +743,19 @@ export class DungeonShop3dService {
     this.createBanner(-3.5, 2.9, wallZ + wallThick / 2 + 0.04);
     this.createBanner(3.8, 2.9, wallZ + wallThick / 2 + 0.04);
 
-    // 3. Wooden door proportional to 3.36m characters (height 3.65m)
-    this.buildCharacterScaledDoor(0, 0, wallZ + wallThick / 2);
+    // 3-4. Wooden door + heraldic emblem: only for the procedural bazaar. Japan's apartment
+    //      has its own walls, so the medieval door and shield are skipped there.
+    if (this.biome !== 'japan') {
+      this.buildCharacterScaledDoor(0, 0, wallZ + wallThick / 2);
+      await this.loadHeraldicWallEmblem(0, 4.35, wallZ + wallThick / 2 + 0.06);
+    }
 
-    // 4. Heraldic Shield with Crossed Swords IN FRONT raised above the door at y = 4.35
-    await this.loadHeraldicWallEmblem(0, 4.35, wallZ + wallThick / 2 + 0.06);
-
-    // 5. Windows on the side walls
-    this.createSideWindow(-5.9, 2.6, -0.6, Math.PI / 2);
-    this.createSideWindow(5.9, 2.6, -0.6, -Math.PI / 2);
+    // 5. Windows on the side walls (skipped for Japan: their bluish glass would overlay the
+    //    apartment walls).
+    if (this.biome !== 'japan') {
+      this.createSideWindow(-5.9, 2.6, -0.6, Math.PI / 2);
+      this.createSideWindow(5.9, 2.6, -0.6, -Math.PI / 2);
+    }
 
     // 6. Decorative crates on the left
     this.createLeftProps();
@@ -1035,7 +1106,8 @@ export class DungeonShop3dService {
 
       playerObj.position.copy(this.playerPos);
       playerObj.rotation.y = this.playerRotY;
-      this.ensureModelLighting(playerObj);
+      // The custom avatar's materials are shared with the world: only toggle its shadows.
+      this.ensureModelLighting(playerObj, typeof avatarSpec === 'string');
 
       this.playerMesh = playerObj;
       this.playerMixer = new THREE.AnimationMixer(playerObj);
@@ -1062,22 +1134,26 @@ export class DungeonShop3dService {
     }
   }
 
-  private ensureModelLighting(obj: THREE.Object3D): void {
+  /**
+   * Lights a loaded model. `ownMaterials` is false for the student's avatar: its materials are
+   * shared with the world's avatar and the `AvatarModularService` caches, so mutating them here
+   * would leak into the world (and into the next build).
+   */
+  private ensureModelLighting(obj: THREE.Object3D, ownMaterials = true): void {
     obj.traverse(child => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach(m => {
-            if (m instanceof THREE.MeshStandardMaterial) {
-              m.roughness = 0.75;
-              m.metalness = 0.1;
-              m.needsUpdate = true;
-            }
-          });
-        }
+        if (!ownMaterials || !mesh.material) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach(m => {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.roughness = 0.75;
+            m.metalness = 0.1;
+            m.needsUpdate = true;
+          }
+        });
       }
     });
   }
@@ -1304,6 +1380,11 @@ export class DungeonShop3dService {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('pointermove', this.onPointerMove);
     this.canvas?.removeEventListener('click', this.onCanvasClick);
+
+    // The avatar (and its ground pet) belong to AvatarModularService and share their geometries and
+    // materials with the world's avatar: detach them so the dispose below never touches them.
+    if (this.playerMesh) this.playerGroup.remove(this.playerMesh);
+    if (this.groundPet) this.scene.remove(this.groundPet);
 
     this.scene?.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {

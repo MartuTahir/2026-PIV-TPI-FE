@@ -33,6 +33,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
     fixture.componentRef.setInput('challenge', challenge);
     fixture.componentRef.setInput('difficultyLabel', 'Medio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
+    fixture.componentRef.setInput('authorName', 'Ana Paz');
     fixture.detectChanges();
     root = fixture.nativeElement as HTMLElement;
   });
@@ -45,9 +46,43 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(badges).toEqual(['Teórico', 'Medio']);
   });
 
-  it('shows the raw author id, the formatted date and the shared version', () => {
+  it('shows the author name, the formatted date and the shared version', () => {
     const values = Array.from(root.querySelectorAll('dd')).map(value => value.textContent?.trim());
-    expect(values).toEqual(['teacher-1', '11/10/2026', '3']);
+    expect(values).toEqual(['Ana Paz', '11/10/2026', '3']);
+  });
+
+  it('never shows the raw author id', () => {
+    expect(root.textContent).not.toContain('teacher-1');
+  });
+
+  it('labels the author value with the translated author term', () => {
+    const author = root.querySelector('dd.author')!;
+    expect(author.previousElementSibling?.textContent?.trim()).toBe('Autor');
+    expect(author.textContent?.trim()).toBe('Ana Paz');
+  });
+
+  it('shows the text the page resolved while the name is still loading', () => {
+    fixture.componentRef.setInput('authorName', 'Cargando autor…');
+    fixture.detectChanges();
+
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Cargando autor…');
+  });
+
+  it('updates the author when the page resolves the name later', () => {
+    fixture.componentRef.setInput('authorName', 'Profesor no identificado');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('authorName', 'Luis Soria');
+    fixture.detectChanges();
+
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Luis Soria');
+  });
+
+  it('shows the resolved author name when provided', () => {
+    fixture.componentRef.setInput('authorName', 'Ada Lovelace');
+    fixture.detectChanges();
+
+    const author = root.querySelector('dd.author')?.textContent?.trim();
+    expect(author).toBe('Ada Lovelace');
   });
 
   it('keeps the machine-readable publication instant on the time element', () => {

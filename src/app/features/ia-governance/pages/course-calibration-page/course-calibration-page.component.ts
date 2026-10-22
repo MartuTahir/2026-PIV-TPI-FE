@@ -183,12 +183,11 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .calibration-page {
         display: grid;
-        gap: 1.5rem;
+        gap: var(--page-gap);
       }
 
       .page-header {

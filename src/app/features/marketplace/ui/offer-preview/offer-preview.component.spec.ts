@@ -18,7 +18,7 @@ const VIEW: CatalogOfferView = {
   paused: false,
   stock: { text: '8 de 10 disponibles', urgent: false },
   sold: '2 vendidas',
-  validity: 'Vence a los 7 días',
+  publicationExpiry: null,
   facts: [],
 };
 
@@ -38,22 +38,42 @@ describe('OfferPreviewComponent', () => {
   it('asks for a type while there is no offer to draw', () => {
     fixture.detectChanges();
 
-    expect(text()).toContain('Así la ve el alumno');
+    expect(text()).toContain('Vista previa local del ítem');
     expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-offer-card')).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector('svg')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-icon')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
 
-  it('draws the student card: stock and validity, never the professor facts', () => {
+  it('draws the student card with stock, never professor facts', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
 
     expect(text()).toContain('Escudo Rúnico');
     expect(text()).toContain('8 de 10 disponibles');
-    expect(text()).toContain('Vence a los 7 días');
     expect(text()).not.toContain('2 vendidas');
     expect(text()).not.toContain('Activa');
+  });
+
+  it('draws the picked icon variant instead of the kit sprite', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('iconVariant', 'emerald');
+    fixture.detectChanges();
+
+    const fills = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
+      path.getAttribute('fill'),
+    );
+    expect(fills).toContain('#2bc27a');
+
+    fixture.componentRef.setInput('iconVariant', 'amethyst');
+    fixture.detectChanges();
+
+    const repainted = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
+      path.getAttribute('fill'),
+    );
+    expect(repainted).toContain('#a855f7');
+    expect(repainted).not.toContain('#2bc27a');
   });
 
   it('shows a Comprar action that cannot be pressed', () => {
@@ -76,6 +96,37 @@ describe('OfferPreviewComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.desc')?.textContent).toContain(
       'Te cubre un fallo.',
     );
+  });
+
+  it('clamps long descriptions by default and toggles their accessible expansion', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('description', 'Long description '.repeat(30));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const description = element.querySelector<HTMLElement>('.desc');
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls]');
+    expect(description?.classList.contains('desc-collapsed')).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle?.getAttribute('aria-controls')).toBe(description?.id);
+    expect(toggle?.textContent?.trim()).toBe('Mostrar más');
+    expect(toggle?.type).toBe('button');
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle?.textContent?.trim()).toBe('Mostrar menos');
+    expect(description?.classList.contains('desc-collapsed')).toBe(false);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('does not clamp short descriptions or show an unnecessary toggle', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('description', 'Short description.');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.desc')?.classList.contains('desc-collapsed')).toBe(false);
+    expect(element.querySelector('button[aria-controls]')).toBeNull();
   });
 
   it('draws the card paused when the offer is not going live', () => {

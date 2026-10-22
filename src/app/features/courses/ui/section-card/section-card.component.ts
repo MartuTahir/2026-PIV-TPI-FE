@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { RichContentComponent } from '../rich-content/rich-content.component';
 
 import {
   SectionResponse,
@@ -26,7 +27,7 @@ interface VisibilityAction {
 @Component({
   selector: 'app-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, RichContentComponent, TPipe],
   template: `
     <article
       class="section-card"
@@ -58,7 +59,7 @@ interface VisibilityAction {
 
       <div class="card-body">
         @if (section().description) {
-          <p class="section-description">{{ section().description }}</p>
+          <app-rich-content class="section-description" [html]="section().description" />
         } @else {
           <p class="section-description empty">{{ 'courses.sectionCard.noDescription' | t }}</p>
         }
@@ -114,7 +115,7 @@ interface VisibilityAction {
             {{ 'courses.sectionListCard.edit' | t }}
           </generic-button>
           <generic-button
-            variant="magenta"
+            variant="danger"
             size="sm"
             [disabled]="busy()"
             [attr.aria-label]="'courses.sectionListCard.deleteAria' | t: { title: section().title }"

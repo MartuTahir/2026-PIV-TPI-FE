@@ -1,15 +1,5 @@
-/* Fills the panel slot the page gives it, so the panel is as tall as the table. */
 :host {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.panel-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+  display: block;
 }
 
 .threshold-form {
@@ -21,4 +11,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 1rem;
+}
+
+.drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
 }

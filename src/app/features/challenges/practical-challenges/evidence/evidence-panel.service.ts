@@ -4,6 +4,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { HttpGenericService } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
+import { EvidenceDrilldown, EvidenceTutorPage } from './data-access/evidence-drilldown';
 import { isErasedPayloadMarker } from './evidence-event-detail.state';
 import {
   ConfidenceLabel,
@@ -31,10 +32,11 @@ export const EVIDENCE_MAX_LIMIT = 500;
 export const EVIDENCE_DEFAULT_LIMIT = 100;
 
 /** A page request: cursor, limit and the two filters of CON-502. */
-export interface EvidenceTimelineQuery {
+export interface EvidenceTimelineQuery extends Omit<EvidenceDrilldown, 'type'> {
   readonly cursor?: string | null;
   readonly limit?: number;
   readonly type?: string | null;
+  readonly types?: readonly string[];
   readonly confidence?: ConfidenceLabel | null;
 }
 
@@ -89,21 +91,25 @@ export class EvidencePanelService {
   /**
    * The timeline page resource. It re-fetches when `timelineQuery` changes.
    */
-  private readonly timelinePageResource: HttpResourceRef<TimelinePage | undefined> =
-    this.http.resource<TimelinePage>(() => {
-      const query = this.timelineQuery();
-      if (!query) {
-        return undefined;
-      }
-      const id = this.attemptId();
-      if (!id) {
-        return undefined;
-      }
-      return {
-        url: evidenceTimelineEndpoint(id),
-        params: timelineParams(query),
-      };
-    });
+  private readonly timelinePageResource: HttpResourceRef<
+    TimelinePage | EvidenceTutorPage | undefined
+  > = this.http.resource<TimelinePage | EvidenceTutorPage>(() => {
+    const query = this.timelineQuery();
+    if (!query) {
+      return undefined;
+    }
+    const id = this.attemptId();
+    if (!id) {
+      return undefined;
+    }
+    return {
+      url:
+        query.type === 'TUTOR_INTERACTION'
+          ? evidenceTimelineEndpoint(id).replace(/timeline$/, 'tutor-interactions')
+          : evidenceTimelineEndpoint(id),
+      params: timelineParams(query),
+    };
+  });
 
   /**
    * The current timeline page value, or undefined when not loaded. Reading
@@ -112,9 +118,30 @@ export class EvidencePanelService {
    * instead of crashing the panel.
    */
   get timelinePageValue(): TimelinePage | undefined {
-    return this.timelinePageResource.status() === 'error'
-      ? undefined
-      : this.timelinePageResource.value();
+    if (this.timelinePageResource.status() === 'error') return undefined;
+    const page = this.timelinePageResource.value();
+    if (!page || this.timelineQuery()?.type !== 'TUTOR_INTERACTION')
+      return page as TimelinePage | undefined;
+    return {
+      nextCursor: page.nextCursor,
+      items: (page as EvidenceTutorPage).items.map(item => ({
+        eventId: item.id,
+        sessionId: '',
+        type: 'TUTOR_INTERACTION',
+        serverTs: item.createdAt,
+        clientTs: null,
+        confidence: null,
+        confidenceExplanation: '',
+        confidenceReferences: [],
+        source: 'TUTOR',
+        summary: '',
+        payloadAvailable: true,
+        payloadErased: false,
+        flagCodes: [],
+        recordKind: 'TUTOR_INTERACTION',
+        outcome: item.outcome,
+      })),
+    };
   }
 
   /**
@@ -130,9 +157,9 @@ export class EvidencePanelService {
    * selection the request function returns undefined, so nothing is fetched on
    * page load, during timeline paging or while no detail is open.
    */
-  private readonly detailSelection = signal<{ attemptId: string; eventId: string } | undefined>(
-    undefined,
-  );
+  private readonly detailSelection = signal<
+    { attemptId: string; eventId: string; tutor?: boolean } | undefined
+  >(undefined);
 
   /**
    * The detail payload read of the selected event. Created once and reused:
@@ -142,7 +169,14 @@ export class EvidencePanelService {
   private readonly payloadResource: HttpResourceRef<unknown> = this.http.resource<unknown>(() => {
     const selection = this.detailSelection();
     return selection
-      ? { url: evidencePayloadEndpoint(selection.attemptId, selection.eventId) }
+      ? {
+          url: selection.tutor
+            ? evidenceTimelineEndpoint(selection.attemptId).replace(
+                /timeline$/,
+                `tutor-interactions/${selection.eventId}`,
+              )
+            : evidencePayloadEndpoint(selection.attemptId, selection.eventId),
+        }
       : undefined;
   });
 
@@ -223,8 +257,8 @@ export class EvidencePanelService {
    * @param attemptId the attempt the event belongs to
    * @param eventId the event whose payload is read
    */
-  selectDetailEvent(attemptId: string, eventId: string): void {
-    this.detailSelection.set({ attemptId, eventId });
+  selectDetailEvent(attemptId: string, eventId: string, tutor = false): void {
+    this.detailSelection.set({ attemptId, eventId, ...(tutor ? { tutor } : {}) });
   }
 
   /**
@@ -284,15 +318,39 @@ export class EvidencePanelService {
  */
 const timelineParams = (query: EvidenceTimelineQuery): Record<string, string | number> => {
   const params: Record<string, string | number> = {};
+  // Include source registrations as distinct envelopes, never as extra execution counts.
+  params['include_registrations'] = 'true';
   if (query.cursor) {
     params['cursor'] = query.cursor;
   }
   params['limit'] = Math.min(query.limit ?? EVIDENCE_DEFAULT_LIMIT, EVIDENCE_MAX_LIMIT);
-  if (query.type) {
+  if (query.types?.length) {
+    params['type'] = [...new Set(query.types)].sort().join(',');
+  } else if (query.type) {
     params['type'] = query.type;
   }
   if (query.confidence) {
     params['confidence'] = query.confidence;
+  }
+  for (const [field, name] of [
+    ['fromTs', 'from_ts'],
+    ['toTs', 'to_ts'],
+    ['stream', 'stream'],
+    ['origin', 'origin'],
+    ['sessionId', 'session_id'],
+    ['eventId', 'event_id'],
+    ['outcome', 'outcome'],
+  ] as const) {
+    const value = query[field];
+    if (value) params[name] = value;
+  }
+  if (query.type === 'TUTOR_INTERACTION') {
+    params['metadata_only'] = 'true';
+    delete params['stream'];
+    delete params['origin'];
+    delete params['type'];
+    delete params['confidence'];
+    delete params['include_registrations'];
   }
   return params;
 };

@@ -18,14 +18,11 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericBackLink,
   GenericModal,
-  GenericSpinner,
+  GenericSkeleton,
   GenericStat,
   GenericTable,
   GenericTableCell,
@@ -33,6 +30,7 @@ import {
   GenericTableRow,
   GenericTextarea,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -50,27 +48,32 @@ import {
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
+// ui-review: student submission tracking is a dense data table; a cards view adds nothing.
+// ui-review: UI-072 error state is rendered with a dedicated callout and retry button.
 @Component({
   selector: 'app-submission-tracking-page',
   imports: [
+    BackLinkComponent,
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericBackLink,
     GenericModal,
-    GenericSpinner,
+    GenericSkeleton,
     GenericStat,
     GenericTable,
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
+    GenericTooltip,
     EvidenceEntryLinkComponent,
+    UserMiniProfileComponent,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',
@@ -100,15 +103,14 @@ export class SubmissionTrackingPageComponent {
     const cohortId = this.query().get('cohortId')?.trim();
     return challengeId && cohortId ? { challengeId, cohortId } : undefined;
   });
-  readonly backUrl = computed(() =>
-    this.router.serializeUrl(
-      this.router.createUrlTree(['/challenges'], {
-        queryParams: {
-          challenge: this.params().get('challengeId'),
-          cohortId: this.query().get('cohortId'),
-        },
-      }),
-    ),
+  /** Back to the catalog, with the challenge and cohort it was opened from. */
+  readonly backTree = computed(() =>
+    this.router.createUrlTree(['/challenges'], {
+      queryParams: {
+        challenge: this.params().get('challengeId'),
+        cohortId: this.query().get('cohortId'),
+      },
+    }),
   );
   readonly resource = this.service.resource(this.context);
   readonly snapshot = computed(() =>
@@ -155,17 +157,6 @@ export class SubmissionTrackingPageComponent {
   });
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('submissionTracking.catalog') },
-      {
-        id: 'challenge',
-        label: this.snapshot()?.challenge.title ?? this.i18n.t('submissionTracking.challenge'),
-      },
-      { id: 'tracking', label: this.i18n.t('submissionTracking.breadcrumb') },
-    ];
-  });
 
   constructor() {
     effect(() => {
@@ -311,23 +302,6 @@ export class SubmissionTrackingPageComponent {
           );
         },
       });
-  }
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    const challengeId = this.params().get('challengeId');
-    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
-    else if (item.id === 'challenge' && challengeId) {
-      void this.router.navigate(['/challenges', challengeId]);
-    }
-  }
-
-  /** The kit back link is a plain anchor: route in-app unless the user asked for a new tab. */
-  navigateBack(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigateByUrl(this.backUrl());
   }
 
   private sameContext(context: TrackingContext): boolean {

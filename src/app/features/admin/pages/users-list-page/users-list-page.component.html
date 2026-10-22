@@ -12,23 +12,25 @@
       [value]="searchText()"
       (valueChange)="setQuery($event)"
     />
-    <app-multi-select-dropdown
+    <generic-filter-chips
       class="toolbar-filter"
       label="Rol"
+      [multiple]="true"
       [options]="roleOptions()"
-      [selected]="roleFilter()"
-      (selectionChange)="setRole($event)"
+      [value]="roleFilter()"
+      (valueChange)="setRole($event)"
     />
-    <app-multi-select-dropdown
+    <generic-filter-chips
       class="toolbar-filter"
       label="Estado"
+      [multiple]="true"
       [options]="statusOptions"
-      [selected]="statusFilter()"
-      (selectionChange)="setStatus($event)"
+      [value]="statusFilter()"
+      (valueChange)="setStatus($event)"
     />
     <div class="toolbar-clear">
       @if (hasFilters()) {
-        <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+        <generic-button variant="ghost" size="md" (click)="clearFilters()">
           Limpiar filtros
         </generic-button>
       }
@@ -52,7 +54,7 @@
   </p>
 
   @if (users.error()) {
-    <generic-callout tone="danger" title="No pudimos cargar los usuarios">
+    <generic-callout tone="danger" [title]="'No pudimos cargar los usuarios'">
       Revisá tu conexión e intentá de nuevo.
       <generic-button action variant="ghost" size="sm" (click)="users.reload()">
         Reintentar
@@ -87,14 +89,14 @@
     </div>
   } @else if (users.value().length === 0) {
     <div class="users-layout">
-      <generic-empty-state class="layout-main" title="Todavía no hay usuarios." />
+      <generic-empty-state class="layout-main" [title]="'Todavía no hay usuarios.'" />
       <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
   } @else if (filtered().length === 0) {
     <div class="users-layout">
       <generic-empty-state
         class="layout-main"
-        title="Ningún usuario coincide con los filtros."
+        [title]="'Ningún usuario coincide con los filtros.'"
         description="Probá con otra búsqueda o quitá algún filtro."
       >
         <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
@@ -193,8 +195,13 @@
                     {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
                   </td>
                   <td class="col-fit actions">
-                    <app-row-actions-menu
-                      [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
+                    <generic-dropdown
+                      iconOnly
+                      align="right"
+                      [label]="
+                        'admin.usersList.rowActionsAria'
+                          | t: { name: user.firstNames + ' ' + user.lastNames }
+                      "
                       [items]="menuFor(user)"
                       (itemSelect)="onAction(user, $event)"
                     />
@@ -209,19 +216,12 @@
       </div>
 
       @if (showPager()) {
+        <!-- Full width on purpose: the kit lays the summary left and the page numbers centred in
+             one row, and stacks them only when its own box is narrow. -->
         <div class="pager-row">
-          <p class="pager-summary">
-            Mostrando
-            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-            de
-            <b>{{ filtered().length }}</b>
-            usuarios
-          </p>
-          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination
-            class="pager"
+            appAnnouncePagination
             noun="usuarios"
-            summaryText=" "
             [page]="visiblePageIndex()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"

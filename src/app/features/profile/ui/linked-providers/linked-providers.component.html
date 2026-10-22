@@ -1,6 +1,6 @@
 <ng-template #providerList>
   @if (links() === null) {
-    <generic-spinner size="md" />
+    <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
   } @else {
     <ul class="provider-list">
       @for (provider of providers; track provider.id) {
@@ -8,15 +8,17 @@
           <p class="provider-status">
             <strong>{{ provider.label }}</strong>
             @if (usernameOf(provider.id); as username) {
-              <span>Vinculada como {{ username }}.</span>
+              <span>{{ username }}</span>
             } @else {
               <span>No hay nada vinculado.</span>
             }
           </p>
           @if (usernameOf(provider.id)) {
             <generic-button
+              [block]="true"
               variant="ghost"
-              size="sm"
+              size="md"
+              [destructive]="true"
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >
@@ -24,8 +26,9 @@
             </generic-button>
           } @else {
             <generic-button
-              variant="cyan"
-              size="sm"
+              [block]="true"
+              variant="primary"
+              size="md"
               [disabled]="busyProvider() !== null"
               (click)="link(provider.id)"
             >
@@ -39,20 +42,21 @@
 </ng-template>
 
 @if (framed()) {
-  <generic-card tone="default" padding="md">
-    <generic-title [level]="3">Proveedores vinculados</generic-title>
+  <generic-card padding="md">
+    <h2 class="section-title">Proveedores vinculados</h2>
     <ng-container [ngTemplateOutlet]="providerList" />
   </generic-card>
 } @else {
   <ng-container [ngTemplateOutlet]="providerList" />
 }
 
-<generic-modal [(open)]="confirmOpen" title="Desvincular proveedor" size="sm">
-  <p>¿Estás seguro de que querés desvincular {{ confirmLabel() }}?</p>
-  <div footer class="confirm-actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">Cancelar</generic-button>
-    <generic-button variant="magenta" size="sm" (click)="confirmUnlink()">
-      Sí, desvincular
-    </generic-button>
-  </div>
-</generic-modal>
+<generic-confirm-modal
+  [(open)]="confirmOpen"
+  [title]="'profile.linkedProviders.unlinkTitle' | t"
+  [message]="'profile.linkedProviders.unlinkText' | t: { provider: confirmLabel() }"
+  [confirmLabel]="'profile.linkedProviders.unlink' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="confirmUnlink()"
+  (cancelled)="cancelUnlink()"
+/>

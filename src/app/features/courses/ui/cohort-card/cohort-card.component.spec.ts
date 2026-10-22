@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
 
@@ -45,7 +47,7 @@ describe('CohortCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [CohortCardComponent],
     }).compileComponents();
 
@@ -65,6 +67,27 @@ describe('CohortCardComponent', () => {
     expect(compiled.querySelector('.dates-text')?.textContent).toContain('15/07/2026');
   });
 
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+    fixture.componentRef.setInput('cohort', mockCohortActive);
+    fixture.detectChanges();
+
+    // Card view (default)
+    const gridLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Programación Web Frontend',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    const rowLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe('Ver el ranking de Programación Web Frontend');
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+  });
+
   describe('Accessibility & Semantic Status Representation (CA1 & CA2)', () => {
     it('has tabindex="0" and role="article" for keyboard navigation (CA1)', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
@@ -81,8 +104,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activa');
-      expect(es.t(component.statusInfo().label)).toBe('Activa');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activo');
+      expect(es.t(component.statusInfo().label)).toBe('Activo');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('green');
     });
@@ -103,8 +126,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivada');
-      expect(es.t(component.statusInfo().label)).toBe('Archivada');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivado');
+      expect(es.t(component.statusInfo().label)).toBe('Archivado');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');
     });
@@ -115,7 +138,7 @@ describe('CohortCardComponent', () => {
 
       const badgeContent = compiled.querySelector('.badge-content');
       expect(badgeContent?.querySelector('generic-icon')).toBeTruthy();
-      expect(badgeContent?.querySelector('.badge-text')?.textContent).toContain('Activa');
+      expect(badgeContent?.querySelector('.badge-text')?.textContent).toContain('Activo');
     });
   });
 
@@ -201,6 +224,73 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
+    it('offers "Modo Aventura" instead of "Ver curso", next to the ranking link, when opensAdventure is on', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+
+      const buttonLabels = Array.from(compiled.querySelectorAll('.actions generic-button')).map(b =>
+        b.textContent?.trim(),
+      );
+      expect(buttonLabels).toEqual(['Modo Aventura']);
+      // Both actions are children of the same grid, so they share a row
+      const actions = compiled.querySelector('.actions')!;
+      expect(actions.querySelector(':scope > generic-button')).not.toBeNull();
+      expect(actions.querySelector(':scope > a[href^="/ranking/"]')).not.toBeNull();
+    });
+
+    it('opens the chosen mode when the card itself is clicked, but not from its own controls', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+      const viewed: CourseCohortItem[] = [];
+      const roadmap: CourseCohortItem[] = [];
+      component.viewCohort.subscribe(c => viewed.push(c));
+      component.openRoadmap.subscribe(c => roadmap.push(c));
+
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(viewed).toEqual([mockCohortActive]);
+      expect(roadmap).toEqual([]);
+
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(roadmap).toEqual([mockCohortActive]);
+      expect(viewed).toEqual([mockCohortActive]);
+
+      // A click on the ranking link must not open anything (the navigation itself is stubbed)
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      compiled.querySelector<HTMLElement>('a[href^="/ranking/"]')!.click();
+      expect(roadmap).toEqual([mockCohortActive]);
+      expect(viewed).toEqual([mockCohortActive]);
+    });
+
+    it('opens the course when the dashboard summary card is clicked', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'summary');
+      fixture.detectChanges();
+      const viewed: CourseCohortItem[] = [];
+      component.viewCohort.subscribe(c => viewed.push(c));
+
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(viewed).toEqual([mockCohortActive]);
+    });
+
+    it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+
+      let emittedCohort: CourseCohortItem | undefined;
+      component.openRoadmap.subscribe(c => (emittedCohort = c));
+
+      const buttons = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button'));
+      const roadmapButton = buttons.find(btn => btn.textContent?.includes('Modo Aventura'));
+      expect(roadmapButton).toBeTruthy();
+      roadmapButton?.click();
+
+      expect(emittedCohort).toEqual(mockCohortActive);
+    });
+
     it('emits viewCohort when pressing Enter on the card article', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
@@ -230,47 +320,6 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       expect(compiled.querySelector('.invitation-row')).toBeFalsy();
-    });
-
-    it('copies the invitation code to clipboard', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let copiedText = '';
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: (text: string) => {
-            copiedText = text;
-            return Promise.resolve();
-          },
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(copiedText).toBe('FRONT-2026');
-      expect(component.copySuccess()).toBe(true);
-    });
-
-    it('handles clipboard failure gracefully', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: () => Promise.reject(new Error('Permission denied')),
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
-    });
-
-    it('does nothing when copyInvitationCode is called without invitation code', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortDraft);
-      fixture.detectChanges();
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
     });
 
     it('does not emit viewCohort when pressing Enter on a child element', () => {
@@ -304,7 +353,7 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Cohort configuration', () => {
-    it('shows the configured display name and color, keeping the course base name visible', () => {
+    it('shows the configured display name and color', () => {
       fixture.componentRef.setInput('cohort', {
         ...mockCohortActive,
         settings: { displayName: 'Comisión 1', color: '#3A86FF' },
@@ -312,9 +361,6 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       expect(compiled.querySelector('.course-name')?.textContent).toContain('Comisión 1');
-      expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
-        'Programación Web Frontend',
-      );
       expect(compiled.querySelector('.color-mark')).toBeTruthy();
       expect(component.displayName()).toBe('Comisión 1');
 
@@ -364,7 +410,7 @@ describe('CohortCardComponent', () => {
         });
         fixture.detectChanges();
 
-        expect(compiled.querySelectorAll('.avatar-stack .tutor-avatar').length).toBe(3);
+        expect(compiled.querySelectorAll('.avatar-stack .avatar').length).toBe(3);
         expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
         expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
           'Ana, Beto, Carla, Dani',
@@ -392,10 +438,95 @@ describe('CohortCardComponent', () => {
 
       const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
       expect(rowCard).toBeTruthy();
-      expect(compiled.querySelector('.row-main')).toBeTruthy();
-      expect(compiled.querySelector('.row-action generic-button')?.textContent).toContain(
-        'Ver curso',
-      );
+      expect(compiled.querySelector('.row-head .course-name')).toBeTruthy();
+      const rowActions = Array.from(
+        compiled.querySelectorAll('.row-head .row-action generic-button'),
+      ).map(b => b.textContent?.trim());
+      expect(rowActions).toEqual(['Ver curso']);
+    });
+
+    it('swaps "Ver curso" for "Modo Aventura" in the list view when opensAdventure is on', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+
+      const rowActions = Array.from(
+        compiled.querySelectorAll('.row-head .row-action generic-button'),
+      ).map(b => b.textContent?.trim());
+      expect(rowActions).toEqual(['Modo Aventura']);
+    });
+
+    describe('teaching team in the row', () => {
+      const team = [
+        { name: 'Ana', email: 'ana@utn.edu.ar' },
+        { name: 'Beto', email: 'beto@utn.edu.ar' },
+        { name: 'Carla', email: 'carla@utn.edu.ar' },
+      ];
+
+      function renderRow(email: string | undefined): void {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { professors: team },
+        });
+        fixture.componentRef.setInput('currentUser', email ? { email } : null);
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+      }
+
+      function chipNames(): string[] {
+        return Array.from(compiled.querySelectorAll('.row-team-group .prof-chip')).map(
+          chip => chip.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        );
+      }
+
+      function toggle(): HTMLButtonElement | null {
+        return compiled.querySelector<HTMLButtonElement>('.row-team-group generic-button button');
+      }
+
+      it('shows only the signed-in teacher and offers the rest behind "show more"', () => {
+        renderRow('beto@utn.edu.ar');
+
+        expect(chipNames().length).toBe(1);
+        expect(chipNames()[0]).toContain('Beto');
+        expect(toggle()?.textContent).toContain('Ver más');
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('expands to the whole team and collapses again', () => {
+        renderRow('beto@utn.edu.ar');
+
+        toggle()?.click();
+        fixture.detectChanges();
+        expect(chipNames().length).toBe(3);
+        expect(toggle()?.textContent).toContain('Ver menos');
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+
+        toggle()?.click();
+        fixture.detectChanges();
+        expect(chipNames().length).toBe(1);
+      });
+
+      it('falls back to the first teacher when the signed-in user is not in the team', () => {
+        renderRow(undefined);
+
+        expect(chipNames().length).toBe(1);
+        expect(chipNames()[0]).toContain('Ana');
+        expect(toggle()?.textContent).toContain('Ver más');
+      });
+
+      it('keeps the invitation code and the actions on the same line as the name', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          invitationCode: 'PIV-2026',
+        });
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+
+        const head = compiled.querySelector('.row-head');
+        expect(head?.querySelector('app-invitation-code-chip')?.textContent).toContain('PIV-2026');
+        expect(head?.querySelector('.row-action')).toBeTruthy();
+      });
     });
   });
 });

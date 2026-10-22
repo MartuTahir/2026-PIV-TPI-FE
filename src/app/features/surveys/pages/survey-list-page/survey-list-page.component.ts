@@ -19,9 +19,9 @@ import { SurveysService } from '../../data-access/surveys.service';
       @if (itemsResource.isLoading()) {
         <generic-spinner label="Cargando datos…" />
       } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
+        <generic-callout tone="danger" title="Error">
           <p>No pudimos cargar los datos de esta sección.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
@@ -46,17 +46,16 @@ import { SurveysService } from '../../data-access/surveys.service';
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .placeholder-page {
         display: grid;
-        gap: 1rem;
+        gap: var(--page-gap);
       }
 
       .context {
         margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
+        color: var(--tpi-text-secondary);
       }
 
       .items-list {
@@ -69,9 +68,9 @@ import { SurveysService } from '../../data-access/surveys.service';
       .item-card {
         margin: 0;
         padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-card);
+        background: var(--tpi-surface);
         overflow-x: auto;
       }
     `,

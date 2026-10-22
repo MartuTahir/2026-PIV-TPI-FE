@@ -1,39 +1,59 @@
-<div class="side-panel" role="region" [attr.aria-label]="challenge().title" tabindex="-1">
-  <header class="panel-header">
-    <div class="title-group">
-      <div class="title-row">
-        <h3 class="panel-title">{{ challenge().title }}</h3>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-panel-close
-          [attr.aria-label]="'teacherCatalog.closeDetails' | t"
-          (click)="closed.emit()"
-        >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
+<div
+  class="side-panel"
+  [class.drawer-mode]="drawerMode()"
+  role="region"
+  [attr.aria-label]="challenge().title"
+  tabindex="-1"
+>
+  @if (!drawerMode()) {
+    <header class="panel-header">
+      <div class="title-group">
+        <div class="title-row">
+          <h3 class="panel-title">{{ challenge().title }}</h3>
+          <div class="panel-header-actions">
+            @if (activeTab() === 'details') {
+              <generic-button variant="primary" size="sm" (click)="openFull.emit(challenge())">
+                {{ 'teacherCatalog.editFullPage' | t }}
+              </generic-button>
+            }
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              data-panel-close
+              [attr.aria-label]="'teacherCatalog.closeDetails' | t"
+              (click)="closed.emit()"
+            >
+              {{ 'common.actions.close' | t }}
+            </button>
+          </div>
+        </div>
+        <div class="title-meta">
+          <generic-badge
+            [tone]="challenge().type === 'THEORETICAL' ? 'success' : 'primary'"
+            size="sm"
+          >
+            {{ 'teacherCatalog.types.' + challenge().type | t }}
+          </generic-badge>
+          <generic-badge
+            [tone]="statusTone()"
+            [appearance]="challenge().status === 'ARCHIVED' ? 'outline' : 'soft'"
+            size="sm"
+          >
+            {{ 'teacherCatalog.statuses.' + challenge().status | t }}
+          </generic-badge>
+          <generic-badge tone="neutral" size="sm">v{{ challenge().currentVersion }}</generic-badge>
+          <span class="created">
+            {{ 'teacherCatalog.createdAt' | t }}
+            <time [attr.datetime]="challenge().createdAt">
+              {{ formatDate(challenge().createdAt) }}
+            </time>
+          </span>
+        </div>
       </div>
-      <div class="title-meta">
-        <generic-badge
-          [tone]="statusTone()"
-          [appearance]="challenge().status === 'ARCHIVED' ? 'outline' : 'soft'"
-          size="sm"
-        >
-          {{ 'teacherCatalog.statuses.' + challenge().status | t }}
-        </generic-badge>
-        <generic-badge tone="neutral" size="sm">v{{ challenge().currentVersion }}</generic-badge>
-        <span class="created">
-          {{ 'teacherCatalog.createdAt' | t }}
-          <time [attr.datetime]="challenge().createdAt">
-            {{ formatDate(challenge().createdAt) }}
-          </time>
-        </span>
-      </div>
-    </div>
-  </header>
+    </header>
+  }
 
   <div class="panel-body">
     @if (editing()) {
@@ -87,23 +107,20 @@
             [disabled]="saving()"
           />
         </div>
-        <generic-input
-          type="datetime-local"
+        <generic-date-time-field
           [label]="'challengeForm.fields.deadline' | t"
+          [dateLabel]="'challengeForm.fields.deadlineDate' | t"
+          [minuteStep]="1"
           [hint]="'challengeForm.fields.deadlineHint' | t"
-          [required]="true"
           [(value)]="deadline"
           [error]="deadlineError()"
           [disabled]="saving()"
         />
-        <generic-checkbox
-          [label]="'challengeForm.fields.mandatory' | t"
-          [description]="'challengeForm.fields.mandatoryHint' | t"
-          [checked]="mandatory()"
-          (checkedChange)="mandatory.set($event)"
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [context]="settingsContext()"
           [disabled]="saving()"
         />
-        <app-challenge-settings-form [(settings)]="settings" [disabled]="saving()" />
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
         }
@@ -116,6 +133,7 @@
           >
             {{ 'challengeForm.cancel' | t }}
           </generic-button>
+          <!-- ui-review: one primary per state: buttons belong to distinct tabs/modes -->
           <generic-button type="submit" variant="primary" size="sm" [disabled]="!canSave()">
             {{ (saving() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
           </generic-button>
@@ -133,18 +151,12 @@
         </section>
 
         <dl class="facts-list">
-          <div class="fact">
-            <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
-            @if (challenge().contentReference) {
-              <dd>{{ challenge().contentReference }}</dd>
-            } @else {
-              <dd class="muted">{{ 'teacherCatalog.withoutMaterial' | t }}</dd>
-            }
-          </div>
-          @if (challenge().settings?.timeLimitMinutes) {
+          @if (challenge().settings?.timeLimitMinutes; as minutes) {
             <div class="fact">
               <dt>{{ 'challengeSettings.window.timeLimitMinutes' | t }}</dt>
-              <dd>{{ challenge().settings?.timeLimitMinutes }} min</dd>
+              <dd>
+                {{ 'teacherCatalog.minutesValue' | t: { count: minutes } }}
+              </dd>
             </div>
           }
           @if (challenge().settings?.latePolicy && challenge().settings?.latePolicy !== 'ACCEPT') {
@@ -160,6 +172,32 @@
           }
         </dl>
 
+        <section class="field material-reference">
+          @if (challenge().contentReference) {
+            <generic-callout tone="info" [title]="'teacherCatalog.materialReference' | t">
+              <p class="material-reference-value">{{ challenge().contentReference }}</p>
+            </generic-callout>
+          } @else {
+            <p class="field-label">{{ 'teacherCatalog.materialReference' | t }}</p>
+            <p class="description muted">{{ 'teacherCatalog.withoutMaterial' | t }}</p>
+          }
+        </section>
+
+        <section class="field preview-settings" aria-labelledby="challenge-preview-settings-title">
+          <h4 id="challenge-preview-settings-title" class="field-label">
+            {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
+          </h4>
+          @if (versionsLoading() && !previewVersion()) {
+            <generic-spinner size="sm" [label]="'teacherCatalog.loading' | t" />
+          } @else {
+            <app-challenge-settings-form
+              [settings]="previewSettings()"
+              [context]="previewSettingsContext()"
+              [disabled]="true"
+            />
+          }
+        </section>
+
         @if (trackingAvailable()) {
           <generic-disclosure
             [title]="'teacherCatalog.tracking.title' | t"
@@ -168,9 +206,10 @@
           >
             <div class="tracking-section">
               @if (trackingLoading()) {
-                <generic-spinner size="md" [label]="'teacherCatalog.tracking.loading' | t" />
+                <generic-spinner size="sm" [label]="'teacherCatalog.tracking.loading' | t" />
               } @else if (trackingFailed()) {
                 <generic-empty-state
+                  role="status"
                   [title]="'teacherCatalog.tracking.failed' | t"
                   [description]="'teacherCatalog.tracking.failedHint' | t"
                 >
@@ -218,7 +257,7 @@
         </generic-button>
         @if (versionsLoading()) {
           <div class="loading-state">
-            <generic-spinner size="lg" [label]="'challengeHistory.loading' | t" />
+            <generic-spinner size="sm" [label]="'challengeHistory.loading' | t" />
           </div>
         } @else if (versionsError()) {
           <generic-callout tone="danger" [title]="'challengeHistory.error' | t">
@@ -298,7 +337,8 @@
     }
   </div>
 
-  @if (!editing() && activeTab() === 'details') {
+  @if (!editing() && !readOnlyView() && activeTab() === 'details') {
+    <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
     @let manageable = canManage(challenge()) && challenge().status !== 'ARCHIVED';
     <footer class="panel-footer">
       @if (manageable) {
@@ -312,18 +352,17 @@
         </generic-button>
       }
       <div class="footer-main">
-        <generic-button variant="ghost" size="sm" (click)="openFull.emit(challenge())">
-          {{ 'teacherCatalog.openFull' | t }}
-        </generic-button>
         @if (manageable) {
           @if (challenge().type === 'PRACTICAL' && challenge().incomplete) {
             <generic-button variant="secondary" size="sm" (click)="content.emit(challenge())">
               {{ 'teacherCatalog.loadContent' | t }}
             </generic-button>
           }
-          <generic-button variant="secondary" size="sm" (click)="startEdit()">
-            {{ 'teacherCatalog.edit' | t }}
-          </generic-button>
+          @if (!readOnlyView()) {
+            <generic-button variant="secondary" size="sm" (click)="startEdit()">
+              {{ 'teacherCatalog.edit' | t }}
+            </generic-button>
+          }
           @if (challenge().status === 'DRAFT') {
             <generic-button
               variant="primary"

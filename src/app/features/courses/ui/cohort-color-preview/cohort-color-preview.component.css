@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+.card-mockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.card-mockup.has-custom-color {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cohort-color) 22%, var(--tpi-surface)) 0%,
+    color-mix(in srgb, var(--cohort-color) 8%, var(--tpi-surface)) 100%
+  );
+  border-color: color-mix(in srgb, var(--cohort-color) 55%, var(--tpi-border));
+}
+
+.mockup-accent-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--tpi-border);
+}
+
+.has-custom-color .mockup-accent-bar {
+  background: var(--cohort-color);
+}
+
+.mockup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mockup-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.mockup-color-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mockup-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tpi-success) 20%, transparent);
+  color: var(--tpi-success);
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 40%, transparent);
+}
+
+.mockup-desc {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+  line-height: 1.4;
+}
+
+.mockup-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--tpi-border);
+}
+
+.hex-badge {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}

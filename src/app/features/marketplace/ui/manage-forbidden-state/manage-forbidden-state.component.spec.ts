@@ -38,7 +38,7 @@ describe('ManageForbiddenStateComponent', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    const button = element().querySelector<HTMLButtonElement>('generic-button button');
+    const button = element().querySelector<HTMLAnchorElement>('generic-empty-state a');
     expect(button).not.toBeNull();
     button?.click();
 
@@ -47,7 +47,7 @@ describe('ManageForbiddenStateComponent', () => {
   });
 
   it('makes the action keyboard-reachable with an accessible name', () => {
-    const button = element().querySelector<HTMLButtonElement>('generic-button button');
+    const button = element().querySelector<HTMLAnchorElement>('generic-empty-state a');
     expect(button?.textContent?.trim()).toBe('Volver al Mercado');
     expect(button?.tabIndex).not.toBe(-1);
   });

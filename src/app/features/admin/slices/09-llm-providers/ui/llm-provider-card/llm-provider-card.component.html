@@ -1,0 +1,54 @@
+<!-- ui-review: @let declaration, not visible text -->
+@let provider = card();
+<article
+  class="provider"
+  [class.row]="layout() === 'row'"
+  [attr.aria-labelledby]="'provider-' + provider.id"
+>
+  <div class="identity-row">
+    <generic-avatar
+      class="logo"
+      aria-hidden="true"
+      [name]="provider.displayName"
+      [size]="layout() === 'row' ? 'sm' : 'md'"
+    />
+    <div class="identity">
+      <h3 class="name" [id]="'provider-' + provider.id">
+        <button
+          #openButton
+          genericButton
+          variant="link"
+          type="button"
+          class="open"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="detailOpen()"
+          (click)="openDetail()"
+        >
+          {{ provider.displayName }}
+        </button>
+      </h3>
+      <span class="meta">
+        {{ protocolName() }} ·
+        <span class="mono">{{ destination() }}</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="side">
+    <app-llm-provider-status
+      [state]="provider.state"
+      [test]="test()"
+      [live]="!detailOpen()"
+      [compact]="true"
+    />
+    <generic-dropdown
+      align="right"
+      iconOnly
+      [label]="('admin.llm.providers.card.actions' | t) + ': ' + provider.displayName"
+      [items]="menuItems()"
+      (itemSelect)="pick($event)"
+    />
+  </div>
+
+  <p class="usage">{{ usageText() }}</p>
+</article>

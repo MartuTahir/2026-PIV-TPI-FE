@@ -1,13 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 import { AlertSeverityBadgeComponent } from '../../ui/alert-severity-badge/alert-severity-badge.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Page size of the console. The backend paginates; nothing is loaded eagerly. */
 const PAGE_SIZE = 10;
@@ -30,19 +46,23 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
   selector: 'app-governance-alerts-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     DecimalPipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSpinner,
+    GenericTitle,
     AlertSeverityBadgeComponent,
+    TPipe,
   ],
   template: `
-    <main class="alerts-page" aria-labelledby="alerts-heading">
+    <section class="alerts-page" aria-labelledby="alerts-heading">
       <header class="page-header">
         <div class="header-titles">
-          <h1 id="alerts-heading" class="page-title">Gobernanza de IA</h1>
+          <generic-title id="alerts-heading" [level]="1">Gobernanza de IA</generic-title>
           <p class="page-subtitle">
             Alertas de calibración de los cursos sobre los que tenés responsabilidad.
           </p>
@@ -65,7 +85,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error en la operación">
+          <generic-callout tone="danger" [live]="false" title="Error en la operación">
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -77,7 +97,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         </div>
       } @else if (alertsResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error al cargar las alertas">
+          <generic-callout tone="danger" [live]="false" title="Error al cargar las alertas">
             <p>No fue posible obtener las alertas de gobernanza desde el servidor.</p>
             <div class="callout-actions">
               <generic-button
@@ -152,43 +172,40 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
             </li>
           }
         </ul>
-
-        <nav class="pagination" aria-label="Paginación de alertas">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="page() === 0"
-            (click)="onPreviousPage()"
-            aria-label="Página anterior"
-          >
-            Anterior
-          </generic-button>
-          <span class="pagination-status" aria-live="polite">
-            Página {{ page() + 1 }} de {{ totalPages() }} · {{ total() }} alertas
-          </span>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="!hasNext()"
-            (click)="onNextPage()"
-            aria-label="Página siguiente"
-          >
-            Siguiente
-          </generic-button>
-        </nav>
       }
-    </main>
+
+      <!-- Outside the list branch: off the first page the pager stays even when the page came
+           back empty, so the user can always go back. -->
+      @if (
+        !alertsResource.isLoading() && !alertsResource.error() && (total() > pageSize || page() > 0)
+      ) {
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          (pageChange)="onPageChange($event)"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          [noun]="'iaGovernance.alerts.noun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
+      }
+    </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .alerts-page {
         display: grid;
-        gap: 1.5rem;
+        gap: var(--page-gap);
       }
 
       .page-header {
@@ -199,17 +216,10 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         flex-wrap: wrap;
       }
 
-      .page-title {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin: 0;
-        color: var(--tpi-text, #111827);
-      }
-
       .page-subtitle {
-        font-size: 0.875rem;
-        margin: 0.25rem 0 0;
-        color: var(--tpi-text-secondary, #6b7280);
+        font-size: var(--fs-small);
+        margin: var(--space-1) 0 0;
+        color: var(--tpi-text-secondary);
       }
 
       .header-filter {
@@ -218,23 +228,23 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
       }
 
       .filter-label {
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
-        color: var(--tpi-text-secondary, #4b5563);
+        color: var(--tpi-text-secondary);
       }
 
       .filter-input {
         padding: 0.5rem 0.75rem;
         min-width: 18rem;
         font: inherit;
-        color: var(--tpi-text, #111827);
-        background: var(--tpi-surface, #ffffff);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        color: var(--tpi-text);
+        background: var(--tpi-surface);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
       }
 
       .filter-input:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline: 2px solid var(--tpi-primary);
         outline-offset: 1px;
       }
 
@@ -268,13 +278,13 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         gap: 1rem;
         flex-wrap: wrap;
         padding: 1rem;
-        background: var(--tpi-surface, #ffffff);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.5rem);
+        background: var(--tpi-surface);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-card);
       }
 
       .alert-card--unread {
-        border-color: var(--tpi-primary, #2563eb);
+        border-color: var(--tpi-primary);
       }
 
       .alert-main {
@@ -292,14 +302,14 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       .alert-event {
         font-weight: 600;
-        color: var(--tpi-text, #111827);
+        color: var(--tpi-text);
       }
 
       .alert-unread-dot {
         width: 0.5rem;
         height: 0.5rem;
         border-radius: 50%;
-        background: var(--tpi-primary, #2563eb);
+        background: var(--tpi-primary);
       }
 
       .alert-facts {
@@ -307,44 +317,32 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         gap: 1.5rem;
         flex-wrap: wrap;
         margin: 0;
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
       }
 
       .fact dt {
         font-weight: 600;
-        color: var(--tpi-text-secondary, #6b7280);
+        color: var(--tpi-text-secondary);
       }
 
       .fact dd {
         margin: 0.125rem 0 0;
-        color: var(--tpi-text, #111827);
+        color: var(--tpi-text);
       }
 
       .fact code {
-        font-family: monospace;
-        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
         padding: 0.125rem 0.375rem;
-        border-radius: 0.25rem;
-        background: var(--tpi-bg-subtle, #f3f4f6);
-        color: var(--tpi-text-secondary, #374151);
+        border-radius: var(--radius-control);
+        background: var(--bg-surface-alt);
+        color: var(--tpi-text-secondary);
       }
 
       .alert-actions {
         display: flex;
         gap: 0.5rem;
         align-items: center;
-      }
-
-      .pagination {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 1rem;
-      }
-
-      .pagination-status {
-        font-size: 0.8125rem;
-        color: var(--tpi-text-secondary, #6b7280);
       }
     `,
   ],
@@ -360,6 +358,9 @@ export class GovernanceAlertsPageComponent {
 
   /** Zero-based page index requested to the backend. */
   readonly page = signal(0);
+
+  /** Alerts per page, for the pager. */
+  protected readonly pageSize = PAGE_SIZE;
 
   /** Course filter, admins only; null means "every course I may see". */
   readonly courseFilter = signal<string | null>(null);
@@ -383,6 +384,9 @@ export class GovernanceAlertsPageComponent {
   /** Total number of pages; at least one, so the status never reads "de 0". */
   readonly totalPages = computed(() => Math.max(this.alertsResource.value()?.totalPages ?? 0, 1));
 
+  /** Zero-based index of the last page the backend reports. */
+  readonly lastPage = computed(() => this.totalPages() - 1);
+
   /** Whether another page follows the current one. */
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
 
@@ -400,6 +404,16 @@ export class GovernanceAlertsPageComponent {
       ? 'Ningún curso coincide con el filtro aplicado.'
       : 'No hay cursos con problemas de calibración pendientes.',
   );
+
+  constructor() {
+    // When alerts are resolved elsewhere the total can shrink below the page on screen, which
+    // would leave an empty page; go back to the last page that still has alerts.
+    effect(() => {
+      if (this.alertsResource.isLoading() || this.alertsResource.value() === undefined) return;
+      const lastPage = this.lastPage();
+      if (this.page() > lastPage) this.page.set(lastPage);
+    });
+  }
 
   /**
    * Spanish label of the governance condition that produced an alert.
@@ -444,6 +458,11 @@ export class GovernanceAlertsPageComponent {
    */
   onMarkAsRead(alert: IaGovernanceAlert): void {
     this.markAsRead(alert);
+  }
+
+  /** Page picked in the pager (zero-based). */
+  onPageChange(page: number): void {
+    this.page.set(Math.max(page, 0));
   }
 
   /** Moves to the previous page. */

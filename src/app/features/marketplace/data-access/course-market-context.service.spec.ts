@@ -49,6 +49,13 @@ describe('CourseMarketContextService', () => {
     expect(name()).toBe('Comisión 3K1');
   });
 
+  it('exposes the calendar endDate from the same cached cohort', () => {
+    getCohortById.mockReturnValue(of(cohort()));
+    expect(service.courseEndDate(() => 'c-1')()).toBe('2026-07-31');
+    service.courseName(() => 'c-1')();
+    expect(getCohortById).toHaveBeenCalledTimes(1);
+  });
+
   it('fetches each course once and serves the next headers from the cache', () => {
     getCohortById.mockReturnValue(of(cohort()));
 

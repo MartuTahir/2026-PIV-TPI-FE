@@ -8,20 +8,10 @@
     </div>
 
     <div class="header-actions">
-      <generic-button
-        variant="ghost"
-        size="md"
-        [disabled]="isEvaluationDisabled()"
-        [title]="evaluationButtonTitle()"
-        (click)="triggerEvaluation()"
-      >
-        @if (isEvaluating()) {
-          Evaluando…
-        } @else {
-          Ejecutar evaluación
-        }
+      <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
+      <generic-button variant="secondary" size="md" (click)="openManualAlert()">
+        {{ 'admin.alerts.manual.create' | t }}
       </generic-button>
-
       <generic-button variant="primary" size="md" (click)="openCreateModal()">
         Nuevo umbral
       </generic-button>
@@ -34,7 +24,8 @@
     </generic-callout>
   }
 
-  @if (feedbackError(); as error) {
+  <!-- With the threshold drawer open the error shows inside it; this one would sit behind it. -->
+  @if (!isModalOpen() && feedbackError(); as error) {
     <generic-callout tone="danger">
       {{ error }}
     </generic-callout>
@@ -55,59 +46,84 @@
     [attr.aria-busy]="isLoading()"
   >
     @if (isLoading()) {
-      <div class="loading-state">
-        <generic-spinner size="lg" label="Cargando datos de alertas…" />
+      <div class="loading-state" role="status">
+        <span class="tpi-sr-only">Cargando datos de alertas…</span>
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {
-        <div class="thresholds-layout">
-          <app-alert-threshold-table
-            class="layout-main"
-            [thresholds]="thresholds()"
-            (edit)="openEditModal($event)"
-            (delete)="requestDeleteThreshold($event)"
-          />
-          @if (isModalOpen()) {
-            <aside class="side-panel-area">
-              <app-alert-threshold-modal
-                [isOpen]="true"
-                [isSaving]="isMutating()"
-                [initialThreshold]="selectedThreshold()"
-                [existingThresholds]="thresholds()"
-                (save)="saveThreshold($event)"
-                (modalClosed)="closeModal()"
-              />
-            </aside>
-          }
-        </div>
+        <app-alert-threshold-table
+          [thresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (edit)="openEditModal($event)"
+          (delete)="requestDeleteThreshold($event)"
+        />
+        <!-- Create and edit open the same drawer over the table. -->
+        <app-alert-threshold-modal
+          [isOpen]="isModalOpen()"
+          [isSaving]="isMutating()"
+          [saveError]="isModalOpen() ? feedbackError() : null"
+          [initialThreshold]="selectedThreshold()"
+          [existingThresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (save)="saveThreshold($event)"
+          (modalClosed)="closeModal()"
+        />
+      } @else if (activeTab() === 'alerts') {
+        <app-active-alerts-list
+          [alerts]="alerts()"
+          [courseNames]="courses.names()"
+          (notify)="openNotifyModal($event)"
+        />
+      } @else if (manualAlertsResource.error()) {
+        <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
+          <p>{{ 'admin.alerts.manual.list.loadErrorBody' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="manualAlertsResource.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
       } @else {
-        <app-active-alerts-list [alerts]="alerts()" (resolve)="resolveAlert($event)" />
+        <app-manual-alerts-list
+          [alerts]="manualAlerts()"
+          [courseNames]="courses.names()"
+          [authorNames]="manualAlertAuthors()"
+          (create)="openManualAlert()"
+        />
       }
     }
   </section>
 
-  <generic-modal
-    [open]="isDeleteModalOpen()"
-    title="Confirmar eliminación"
-    size="sm"
-    (closed)="cancelDeleteThreshold()"
-  >
-    <p class="delete-warning">
-      ¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer.
-    </p>
+  <generic-confirm-modal
+    destructive
+    [title]="'Confirmar eliminación'"
+    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
+    confirmLabel="Eliminar umbral"
+    cancelLabel="Cancelar"
+    [(open)]="isDeleteModalOpen"
+    (confirmed)="confirmDeleteThreshold()"
+    (cancelled)="cancelDeleteThreshold()"
+  />
 
-    <div class="modal-footer" footer>
-      <generic-button variant="ghost" type="button" (click)="cancelDeleteThreshold()">
-        Cancelar
-      </generic-button>
-      <generic-button
-        variant="danger"
-        type="button"
-        [disabled]="isMutating()"
-        (click)="confirmDeleteThreshold()"
-      >
-        Eliminar umbral
-      </generic-button>
-    </div>
-  </generic-modal>
+  <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->
+  <app-manual-alert-drawer
+    [open]="isManualAlertOpen()"
+    [sending]="isSendingManualAlert()"
+    [error]="manualAlertError()"
+    [students]="manualAlertStudents()"
+    [loadingStudents]="courseStudentsResource.isLoading()"
+    [studentsLoadFailed]="courseStudentsResource.error() !== undefined"
+    (courseChange)="manualAlertCourse.set($event)"
+    (retryStudents)="courseStudentsResource.reload()"
+    (submitted)="sendManualAlert($event)"
+    (closed)="closeManualAlert()"
+  />
+
+  <app-alert-notify-modal
+    [open]="isNotifyModalOpen()"
+    [alert]="alertToNotify()"
+    [courseNames]="courses.names()"
+    [sending]="isNotifying()"
+    (confirmed)="confirmNotification($event)"
+    (closed)="closeNotifyModal()"
+  />
 </div>

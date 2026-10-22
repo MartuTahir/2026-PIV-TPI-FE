@@ -1,14 +1,28 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericCard,
+  GenericDropdown,
   GenericImportButton,
+  GenericIcon,
+  GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { MeResponse } from '../../../../core/models/auth.model';
 
 /** One fact of the identity strip (legajo, member since, ...). */
@@ -25,62 +39,96 @@ interface IdentityFact {
 @Component({
   selector: 'app-profile-identity',
   standalone: true,
-  imports: [GenericAvatar, GenericBadge, GenericButton, GenericCard, GenericImportButton, TPipe],
+  imports: [
+    GenericIcon,
+    GenericAvatar,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericDropdown,
+    GenericImportButton,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="none">
-      <section class="identity" aria-labelledby="profile-name">
-        <div class="photo-col">
-          <!-- TODO(ui-kit): the mock's avatar is 112px; GenericAvatar stops at xl (72px). -->
-          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="xl" />
+      <div class="banner" [class.fallback]="!me().bannerUrl || bannerImageError()">
+        @if (me().bannerUrl && !bannerImageError()) {
+          <img [src]="me().bannerUrl" alt="" (error)="markBannerUnavailable()" />
+        }
+        <div class="banner-actions">
           <generic-import-button
             variant="quiet"
             size="sm"
-            [accept]="photoAccept()"
-            [disabled]="photoBusy()"
-            [label]="(photoBusy() ? 'profile.photo.uploading' : 'profile.photo.change') | t"
-            (filesSelected)="photoSelected.emit($event[0])"
+            [accept]="bannerAccept()"
+            [disabled]="bannerBusy()"
+            [label]="(bannerBusy() ? 'profile.banner.uploading' : 'profile.banner.change') | t"
+            (filesSelected)="selectBanner($event[0])"
           />
-          @if (me().avatarUrl) {
+          @if (me().bannerUrl) {
             <generic-button
-              variant="ghost"
+              variant="quiet"
               size="sm"
               [destructive]="true"
-              [disabled]="photoBusy()"
-              (click)="photoRemove.emit()"
+              [disabled]="bannerBusy()"
+              (click)="removeBanner()"
             >
-              {{ 'profile.photo.remove' | t }}
+              {{ 'profile.banner.remove' | t }}
             </generic-button>
           }
+        </div>
+      </div>
+
+      <div class="banner-status">
+        @if (bannerError(); as message) {
+          <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
+        } @else {
+          <p class="upload-hint">{{ 'profile.banner.hint' | t }}</p>
+        }
+      </div>
+
+      <section class="identity" aria-labelledby="profile-name">
+        <div class="photo-col">
+          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="2xl" />
+          <generic-dropdown
+            [label]="(photoBusy() ? 'profile.photo.uploading' : 'profile.photo.change') | t"
+            [items]="photoMenu()"
+            (itemSelect)="onPhotoAction($event)"
+          />
+          <!-- The kit's picker stays the real file input; "Agregar foto" opens it from the menu. -->
+          <div #picker hidden>
+            <generic-import-button
+              [accept]="photoAccept()"
+              [disabled]="photoBusy()"
+              [label]="'profile.photo.add' | t"
+              (filesSelected)="photoSelected.emit($event[0])"
+            />
+          </div>
           @if (photoError(); as message) {
-            <p class="photo-error" role="alert">{{ message }}</p>
+            <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
+          } @else {
+            <p class="upload-hint">{{ 'profile.photo.hint' | t }}</p>
           }
         </div>
 
         <div class="main">
           <div class="head">
-            <div class="titles">
-              <div class="name-row">
-                <h1 id="profile-name">{{ fullName() }}</h1>
-                <generic-badge tone="secondary" size="sm">
-                  {{ 'navbar.roles.' + me().role | t }}
-                </generic-badge>
-              </div>
+            <div class="name-row">
+              <h1 id="profile-name">{{ fullName() }}</h1>
+              <generic-badge tone="secondary" size="sm">
+                {{ 'navbar.roles.' + me().role | t }}
+              </generic-badge>
               <p class="email">
                 {{ me().email }}
-                @if (me().emailVerified) {
-                  <span class="verified">
-                    <span aria-hidden="true">✓</span>
-                    {{ 'profile.identity.verified' | t }}
-                  </span>
-                } @else {
+                @if (!me().emailVerified) {
                   <span class="unverified">{{ 'profile.identity.unverified' | t }}</span>
                 }
               </p>
             </div>
             <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
               @if (isActive()) {
-                <span aria-hidden="true">✓</span>
+                <generic-icon name="check" [size]="12" />
               }
               {{ 'profile.status.' + me().accountStatus | t }}
             </generic-badge>
@@ -113,13 +161,62 @@ export class ProfileIdentityComponent {
   readonly photoBusy = input(false);
   /** Message about the last failed photo change. */
   readonly photoError = input<string | null>(null);
+  readonly bannerAccept = input('image/*');
+  readonly bannerBusy = input(false);
+  readonly bannerError = input<string | null>(null);
 
   /** The image the user picked; the container validates and uploads it. */
   readonly photoSelected = output<File>();
   readonly photoRemove = output<void>();
+  readonly bannerSelected = output<File>();
+  readonly bannerRemove = output<void>();
+
+  private readonly failedBannerUrl = signal<string | null>(null);
+  protected readonly bannerImageError = computed(() => {
+    const bannerUrl = this.me().bannerUrl ?? null;
+    return bannerUrl !== null && this.failedBannerUrl() === bannerUrl;
+  });
+
+  private readonly i18n = inject(I18nPort);
+  private readonly picker = viewChild.required<ElementRef<HTMLElement>>('picker');
+
+  private readonly addLabel = this.i18n.translate('profile.photo.add');
+  private readonly removeLabel = this.i18n.translate('profile.photo.remove');
+
+  protected readonly photoMenu = computed<GenericMenuItem[]>(() => [
+    { id: 'add', label: this.addLabel(), disabled: this.photoBusy() },
+    {
+      id: 'remove',
+      label: this.removeLabel(),
+      danger: true,
+      disabled: this.photoBusy() || !this.me().avatarUrl,
+    },
+  ]);
+
+  /** "Agregar" opens the hidden picker inside the click, so the browser allows the file dialog. */
+  protected onPhotoAction(item: GenericMenuItem): void {
+    if (item.id === 'remove') {
+      this.photoRemove.emit();
+      return;
+    }
+    this.picker().nativeElement.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+  }
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
   protected readonly isActive = computed(() => this.me().accountStatus === 'ACTIVE');
+
+  protected markBannerUnavailable(): void {
+    this.failedBannerUrl.set(this.me().bannerUrl ?? null);
+  }
+
+  protected selectBanner(file: File | undefined): void {
+    if (!file) return;
+    this.bannerSelected.emit(file);
+  }
+
+  protected removeBanner(): void {
+    this.bannerRemove.emit();
+  }
 
   protected readonly facts = computed<IdentityFact[]>(() => {
     const me = this.me();

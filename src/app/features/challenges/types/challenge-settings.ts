@@ -107,3 +107,64 @@ export function resolveChallengeSettings(
   const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
   return { ...resolved, allowedItemEffects: resolved.allowedItemEffects ?? [] };
 }
+
+/**
+ * Settings that differ from the engine defaults (or from `baseline`), so a form can say what changed.
+ * The effect list is compared as a set: the order the professor ticked them in is not a change.
+ */
+export function changedSettings(
+  settings: ChallengeSettings,
+  baseline: ChallengeSettings = CHALLENGE_SETTINGS_DEFAULTS,
+): (keyof ChallengeSettings)[] {
+  const keys = Object.keys(baseline) as (keyof ChallengeSettings)[];
+  return keys.filter(key => {
+    const current = settings[key];
+    const standard = baseline[key];
+    if (Array.isArray(current) && Array.isArray(standard)) {
+      return current.length !== standard.length || current.some(item => !standard.includes(item));
+    }
+    return current !== standard;
+  });
+}
+
+/** What the basic part of the form says and some advanced options depend on. */
+export interface SettingsContext {
+  /** Retries typed, or null while the field holds no whole number. */
+  retries: number | null;
+  /** Approval threshold typed, or null while the field holds no whole number. */
+  approvalThreshold: number | null;
+  /** Experience Backoffice gives for the chosen difficulty (PAR-01), or null when it is not known. */
+  baseXp: number | null;
+}
+
+export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
+  retries: null,
+  approvalThreshold: null,
+  baseXp: null,
+};
+
+/** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */
+export function allowsSingleAttempt(context: SettingsContext): boolean {
+  return context.retries === 0;
+}
+
+/** Whether an option that only means something with a second attempt is not on its standard. */
+export function hasCustomRetryOptions(settings: ChallengeSettings): boolean {
+  const standard = CHALLENGE_SETTINGS_DEFAULTS;
+  return (
+    settings.cooldownMinutes !== standard.cooldownMinutes ||
+    settings.retryPenaltyPercent !== standard.retryPenaltyPercent ||
+    settings.countedAttempt !== standard.countedAttempt
+  );
+}
+
+/** The settings with the options that need a second attempt back on their standard value. */
+export function withoutRetryOptions(settings: ChallengeSettings): ChallengeSettings {
+  const standard = CHALLENGE_SETTINGS_DEFAULTS;
+  return {
+    ...settings,
+    cooldownMinutes: standard.cooldownMinutes,
+    retryPenaltyPercent: standard.retryPenaltyPercent,
+    countedAttempt: standard.countedAttempt,
+  };
+}

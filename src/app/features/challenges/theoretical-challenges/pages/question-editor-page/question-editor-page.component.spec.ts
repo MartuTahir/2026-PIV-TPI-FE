@@ -1,14 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
-import { TheoryItem, TheoryItemRequest } from '../../data-access/theory-bank.models';
+import { GenericButton } from '@2026-p4-fe/ui';
+
+import {
+  TheoryItem,
+  TheoryItemImpact,
+  TheoryItemRequest,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { ItemCategory } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -18,7 +33,22 @@ describe('QuestionEditorPageComponent', () => {
   const createItem = vi.fn();
   const updateItem = vi.fn();
   const deleteItem = vi.fn();
-  const serviceStub = { getItem, createItem, updateItem, deleteItem };
+  const previewImpact = vi.fn();
+  const reload = vi.fn();
+  const serviceStub = { getItem, createItem, updateItem, deleteItem, reload, previewImpact };
+
+  /** HU110: the professor's categories and the call that saves those of a question. */
+  const CATEGORIES: ItemCategory[] = [
+    { id: 7, name: 'Angular moderno – signals', itemCount: 0 },
+    { id: 8, name: 'Angular moderno – subjects', itemCount: 0 },
+  ];
+  const assign = vi.fn();
+  const reloadCategories = vi.fn();
+  const categoryStub = {
+    categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
+    assign,
+    reload: reloadCategories,
+  };
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -34,6 +64,25 @@ describe('QuestionEditorPageComponent', () => {
     authorId: 'prof-1',
     totalVersions: 1,
     createdAt: '2026-09-01T10:00:00Z',
+  };
+
+  /** HU51: what the backend answers for an edit that changes no grade. */
+  const ERRATUM: TheoryItemImpact = {
+    editClassification: 'ERRATUM',
+    estimatedSubmissions: 0,
+    requeuedAnswers: 0,
+    affectedContents: [],
+  };
+
+  /** HU51: a key change answered by twenty students, in two contents of different courses (CI-72). */
+  const RECALCULATION: TheoryItemImpact = {
+    editClassification: 'RECALCULATION',
+    estimatedSubmissions: 20,
+    requeuedAnswers: 0,
+    affectedContents: [
+      { contentId: 'c-1', courseCohortId: '786b5411-3abe-42a7-a49d-f42f64d6d001', submissions: 12 },
+      { contentId: 'c-2', courseCohortId: null, submissions: 8 },
+    ],
   };
 
   /** Builds a backend 400 whose message follows the `field: i18n.key` convention. */
@@ -106,9 +155,13 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** The params of the course route above the editor, as the course shell mounts it. */
+  let courseParams: BehaviorSubject<ParamMap>;
+
   const sentRequest = (spy: typeof createItem): TheoryItemRequest => {
     const lastCall = spy.mock.calls.at(-1);
-    return lastCall?.at(-1) as TheoryItemRequest;
+    // createItem(request, cohortId) and updateItem(itemId, request): the request is the object.
+    return lastCall?.find(arg => typeof arg === 'object') as TheoryItemRequest;
   };
 
   beforeEach(() => {
@@ -116,12 +169,24 @@ describe('QuestionEditorPageComponent', () => {
     createItem.mockReset().mockReturnValue(of({ ...EXISTING_ITEM, itemId: 99 }));
     updateItem.mockReset();
     deleteItem.mockReset().mockReturnValue(of(undefined));
+    previewImpact.mockReset().mockReturnValue(of(ERRATUM));
+    reload.mockReset();
+    assign
+      .mockReset()
+      .mockImplementation((_itemId: number, ids: number[]) =>
+        of(CATEGORIES.filter(category => ids.includes(category.id))),
+      );
+    reloadCategories.mockReset();
+    courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
+        { provide: ItemCategoryService, useValue: categoryStub },
+        // HU111: the editor is mounted inside a course, under /courses/:cohortId/question-bank.
+        { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: courseParams }] } },
       ],
     });
     navigateSpy = vi
@@ -156,7 +221,12 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
       expect(form().mcCorrectIndex()).toBe(2);
 
-      clickButton('✕', query('.options-list .option-row:nth-child(3)'));
+      const deleteButton = query<HTMLButtonElement>(
+        '.options-list .option-row:nth-child(3) button[aria-label="Eliminar la opción 3"]',
+      );
+      expect(deleteButton.textContent?.trim()).toBe('Eliminar');
+      deleteButton.click();
+      fixture.detectChanges();
 
       expect(form().mcOptions().length).toBe(2);
       expect(form().mcCorrectIndex()).toBe(1);
@@ -166,7 +236,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       chooseType('TRUE_FALSE');
-      clickButton('F', query('.tf-selector-group'));
+      clickButton('Falso', query('generic-segmented'));
 
       submitForm();
 
@@ -250,9 +320,13 @@ describe('QuestionEditorPageComponent', () => {
       typeByPlaceholder('Elemento en la posición 3', 'C');
 
       const upButtons = (): HTMLButtonElement[] =>
-        Array.from(host().querySelectorAll<HTMLButtonElement>('button[title="Subir posición"]'));
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>('button[aria-label^="Subir el elemento"]'),
+        );
       const downButtons = (): HTMLButtonElement[] =>
-        Array.from(host().querySelectorAll<HTMLButtonElement>('button[title="Bajar posición"]'));
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>('button[aria-label^="Bajar el elemento"]'),
+        );
 
       expect(upButtons()[0].disabled).toBe(true);
       expect(downButtons()[2].disabled).toBe(true);
@@ -272,9 +346,20 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank'], {
+      expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
+    });
+
+    it('HU111 - outside a course it creates nothing, since a question belongs to a course', () => {
+      courseParams.next(convertToParamMap({}));
+      render();
+      typeInto(query('generic-textarea textarea'), 'Any statement');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
     });
   });
 
@@ -379,6 +464,28 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
+    it('hides ownership details also when the auth interceptor wraps the 404 in an ApiError', () => {
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi.utn.frc/errors/not-found',
+                title: 'Not Found',
+                status: 404,
+                detail: 'Item not found with id: 7',
+                instance: '/api/theoretical-challenge/items/7',
+                requestId: 'r-1',
+              },
+              null,
+            ),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya.');
+    });
+
     [403, 404].forEach(status =>
       it('hides ownership details when loading fails with ' + status, () => {
         getItem.mockReturnValue(
@@ -431,7 +538,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(query('generic-textarea .tpi-err').textContent?.trim()).toBe(
         'El enunciado no puede estar vacío',
       );
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Debe ingresar al menos 2 opciones',
       );
     });
@@ -451,7 +558,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const pairsSection = query('.pairs-definition-section');
-      expect(query('.field-error-banner', pairsSection).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', pairsSection).textContent?.trim()).toBe(
         'Todos los elementos izquierdos deben estar emparejados',
       );
       expect(navigateSpy).not.toHaveBeenCalled();
@@ -468,10 +575,10 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner', leftColumn).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', leftColumn).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna izquierda',
       );
-      expect(rightColumn.querySelector('.field-error-banner')).toBeNull();
+      expect(rightColumn.querySelector('.field-error-banner p')).toBeNull();
     });
 
     it('shows a repeated right element error in the right column', () => {
@@ -486,10 +593,10 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner', rightColumn).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', rightColumn).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna derecha',
       );
-      expect(leftColumn.querySelector('.field-error-banner')).toBeNull();
+      expect(leftColumn.querySelector('.field-error-banner p')).toBeNull();
     });
 
     it('shows a non-text matching element error in the matching section', () => {
@@ -501,7 +608,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Todos los elementos deben ser texto',
       );
     });
@@ -515,7 +622,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'La configuración de verdadero o falso no es válida',
       );
     });
@@ -529,7 +636,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Debe ingresar al menos 2 elementos para ordenar',
       );
     });
@@ -546,7 +653,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'La opción correcta seleccionada no es válida',
       );
       expect(pageText()).toContain('v1 de 1');
@@ -639,9 +746,325 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
 
+  describe('confirming the impact before saving (HU51)', () => {
+    const SAVED = { ...EXISTING_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
+
+    /** A backend 409 whose message follows the `field: i18n.key` convention. */
+    const conflict = (message: string): HttpErrorResponse =>
+      new HttpErrorResponse({ status: 409, error: { status: 409, message } });
+
+    /** The open confirmation dialog, or null. */
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+
+    it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      submitForm();
+
+      expect(previewImpact).toHaveBeenCalledWith(7, sentRequest(updateItem));
+    });
+
+    it('saves an erratum right away, without asking and without the confirmation flag', () => {
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
+      expect(pageText()).toContain('Nueva versión creada: v2');
+    });
+
+    it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain(
+        'Esto recalcula 20 entregas; algunas notas pueden bajar.',
+      );
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('scenario 2: lists each affected content with its course and submissions, never students', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      const items = Array.from(dialog()!.querySelectorAll('.impact-content')).map(item =>
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(items).toEqual([
+        'Contenido 1 · curso 786b5411 12 entregas',
+        'Contenido 2 · curso sin identificar 8 entregas',
+      ]);
+    });
+
+    it('the warning that grades may go down does not depend on color: a titled callout with text', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      const callout = query('generic-callout', dialog()!);
+      expect(callout.getAttribute('tone')).toBe('warning');
+      expect(callout.textContent).toContain('Algunas notas pueden bajar');
+    });
+
+    it('starts on Cancel so Enter does not confirm by accident', async () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toContain('Cancelar');
+    });
+
+    it('confirming saves the edit with the confirmation and the reason', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+      submitForm();
+
+      typeInto(query('textarea', dialog()!), '  la correcta era la B  ');
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(updateItem)).toMatchObject({
+        recalculationConfirmed: true,
+        reason: 'la correcta era la B',
+      });
+      expect(dialog()).toBeNull();
+      expect(pageText()).toContain('Nueva versión creada: v2');
+    });
+
+    it('confirming without a reason sends no reason', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+      submitForm();
+
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
+    it('cancelling saves nothing and lets the professor save again', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      const page = render('7');
+      submitForm();
+
+      clickButton('Cancelar', dialog()!);
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late impact while the deletion dialog is open opens no second dialog and saves nothing', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      pending.next(RECALCULATION);
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      // Only the deletion dialog, which is also an alertdialog since develop moved it to GenericConfirmModal.
+      expect(host().querySelectorAll('[role="alertdialog"]').length).toBe(1);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late impact after the professor changed the question writes nothing old (FE-06)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTP/2 stand for?');
+      pending.next(RECALCULATION);
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+      expect(form().statement()).toBe('What does HTTP/2 stand for?');
+    });
+
+    it('a late impact while a confirmed deletion is running saves nothing (HU51-REV-01)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      page.isDeleteModalOpen.set(false);
+      page.confirmDelete();
+      pending.next(ERRATUM);
+      fixture.detectChanges();
+
+      expect(page.isDeleting()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('does not start a save while a deletion is running', () => {
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      page.confirmDelete();
+
+      submitForm();
+
+      expect(previewImpact).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late failure of the impact is not written under the deletion dialog', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      pending.error(conflict('course_cohort_id: item.edit.course_archived'));
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('shows a 400 on the reason, which the form has no place for, as a general message', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(throwError(() => badRequest('reason: item.reason.too_long')));
+      const page = render('7');
+      submitForm();
+
+      page.confirmRecalculation();
+      fixture.detectChanges();
+
+      expect(query('generic-callout').textContent).toContain(
+        'El motivo del cambio es demasiado largo: hasta 500 caracteres',
+      );
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('leaving while the impact is pending saves nothing (R4)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      render('7');
+      submitForm();
+
+      fixture.destroy();
+      pending.next(ERRATUM);
+
+      expect(pending.observed).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        409,
+        'course_cohort_id: item.edit.course_archived',
+        'La pregunta está en un curso archivado',
+      ],
+      [
+        428,
+        'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+        'Este cambio recalcula notas y hay que confirmarlo',
+      ],
+    ] as const)(
+      'shows a %s wrapped by the auth interceptor as a general message (R5)',
+      (status, detail, text) => {
+        previewImpact.mockReturnValue(
+          throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://tpi.utn.frc/errors/conflict',
+                  title: 'Conflict',
+                  status,
+                  detail,
+                  instance: '/api/theoretical-challenge/items/7/impact',
+                  requestId: 'r-1',
+                },
+                null,
+              ),
+          ),
+        );
+        const page = render('7');
+
+        submitForm();
+
+        expect(query('generic-callout').textContent).toContain(text);
+        expect(page.fieldErrors()).toEqual({});
+      },
+    );
+
+    it('Esc cancels the confirmation too', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      const page = render('7');
+      submitForm();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('shows the archived course 409 of the impact as a general message, before any dialog (CA3)', () => {
+      previewImpact.mockReturnValue(
+        throwError(() => conflict('course_cohort_id: item.edit.course_archived')),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(query('generic-callout').textContent).toContain(
+        'La pregunta está en un curso archivado: ya no se puede editar',
+      );
+    });
+
+    it('shows the 428 of a save that lost its confirmation as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 428,
+              error: {
+                status: 428,
+                message: 'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+              },
+            }),
+        ),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'Este cambio recalcula notas y hay que confirmarlo',
+      );
+    });
+  });
+
   describe('logical deletion (CA3)', () => {
-    const dialog = (): HTMLElement | null => host().querySelector('[role="dialog"]');
-    const openDialog = (): HTMLElement => query<HTMLElement>('[role="dialog"]');
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    const openDialog = (): HTMLElement => query<HTMLElement>('[role="alertdialog"]');
 
     it('does not offer deletion for a question that is still being created', () => {
       render();
@@ -649,20 +1072,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(buttonsWithText('Dar de baja')).toHaveLength(0);
     });
 
-    it('offers deletion when editing an existing question', () => {
+    it('offers deletion when editing an existing question, as a destructive action', () => {
       render('7');
 
       expect(buttonsWithText('Dar de baja')).toHaveLength(1);
+      const trigger = fixture.debugElement.query(By.css('generic-button.delete-action'))
+        .componentInstance as GenericButton;
+      expect(trigger.variant()).toBe('danger');
     });
 
-    it('asks for confirmation before deleting', () => {
+    it('asks for confirmation before deleting, with the kit confirmation and no emoji', () => {
       render('7');
 
       clickButton('Dar de baja');
 
       expect(dialog()).not.toBeNull();
-      expect(dialog()?.textContent).toContain('Confirmar Baja de Pregunta');
+      expect(dialog()?.textContent).toContain('¿Dar de baja esta pregunta?');
       expect(dialog()?.textContent).toContain('What does HTTP stand for?');
+      expect(pageText()).not.toMatch(/\p{Extended_Pictographic}/u);
       expect(deleteItem).not.toHaveBeenCalled();
     });
 
@@ -680,11 +1107,11 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       clickButton('Dar de baja');
 
-      clickButton('Confirmar Baja', openDialog());
+      clickButton('Dar de baja', openDialog());
 
       expect(deleteItem).toHaveBeenCalledWith(7);
       expect(dialog()).toBeNull();
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
     it('stays on the page and shows the error when the deletion fails', () => {
@@ -694,21 +1121,92 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       clickButton('Dar de baja');
 
-      clickButton('Confirmar Baja', openDialog());
+      clickButton('Dar de baja', openDialog());
 
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(query('generic-callout').textContent).toContain('Forbidden');
     });
 
-    it('does not let the modal be closed while the deletion is in progress', () => {
+    it('does not ask again while the deletion is in progress, and says so on the trigger', () => {
       const page = render('7');
-      page.openDeleteModal();
       page.isDeleting.set(true);
+      fixture.detectChanges();
 
-      page.closeDeleteModal();
+      page.openDeleteModal();
 
-      expect(page.isDeleteModalOpen()).toBe(true);
+      expect(page.isDeleteModalOpen()).toBe(false);
+      expect(buttonsWithText('Dando de baja...')).toHaveLength(1);
+    });
+  });
+
+  describe('unsaved edits (canDeactivate)', () => {
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+
+    it('lets the professor leave an untouched question without asking', () => {
+      const page = render('7');
+
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(dialog()).toBeNull();
+    });
+
+    it('holds the navigation and asks before dropping edits', () => {
+      const page = render('7');
+      typeInto(query('generic-textarea textarea'), 'A changed statement');
+
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(false);
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain('¿Salir sin guardar los cambios?');
+    });
+
+    it('stays with the edits when the professor keeps editing', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Draft statement');
+      page.canLeave('/dashboard');
+      fixture.detectChanges();
+
+      clickButton('Seguir editando', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(dialog()).toBeNull();
+      expect(form().statement()).toBe('Draft statement');
+    });
+
+    it('resumes the held navigation once the professor confirms leaving', () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Draft statement');
+      page.canLeave('/dashboard');
+      fixture.detectChanges();
+
+      clickButton('Salir sin guardar', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard', expect.any(Object));
+      expect(page.canLeave('/dashboard')).toBe(true);
+    });
+
+    it('does not ask after a successful creation', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Any statement');
+
+      submitForm();
+
+      expect(navigateSpy).toHaveBeenCalled();
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+    });
+
+    it('does not ask after a saved edit, which becomes the new starting point', () => {
+      updateItem.mockReturnValue(
+        of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2, statement: 'Saved statement' }),
+      );
+      const page = render('7');
+      typeInto(query('generic-textarea textarea'), 'Saved statement');
+
+      submitForm();
+
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
     });
   });
 
@@ -1335,6 +1833,112 @@ describe('QuestionEditorPageComponent', () => {
           gaps: [{ correct_index: 0 }, { correct_index: 0 }],
         },
       });
+    });
+  });
+  describe('HU110 - categories of the question', () => {
+    it('CA2 - a new question is created with the chosen categories', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'What is a signal?');
+      typeByPlaceholder('Texto de la opción 1', 'A reactive value');
+      typeByPlaceholder('Texto de la opción 2', 'A DOM event');
+      page.selectedCategoryIds.set([7, 8]);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalled();
+      expect(sentRequest(createItem).categoryIds).toEqual([7, 8]);
+      expect(reloadCategories).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA1 - deleting a question reloads the category counts before returning to the bank', () => {
+      render('7');
+      clickButton('Dar de baja');
+      clickButton('Dar de baja', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(deleteItem).toHaveBeenCalledWith(7);
+      expect(reloadCategories).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA2 - a new question without categories does not send the field', () => {
+      render();
+      typeInto(query('generic-textarea textarea'), 'What is a signal?');
+      typeByPlaceholder('Texto de la opción 1', 'A reactive value');
+      typeByPlaceholder('Texto de la opción 2', 'A DOM event');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).not.toHaveProperty('categoryIds');
+    });
+
+    it('CA2 / Escenario 1 - saving only the categories keeps the version and creates none', () => {
+      getItem.mockReturnValue(of({ ...EXISTING_ITEM, categories: [] }));
+      const page = render('7');
+      expect(page.hasUnsavedChanges()).toBe(false);
+
+      page.selectedCategoryIds.set([7, 8]);
+      expect(page.hasUnsavedChanges()).toBe(true);
+      submitForm();
+
+      expect(assign).toHaveBeenCalledWith(7, [7, 8]);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(pageText()).toContain('La pregunta sigue en la versión 1');
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('keeps a category choice changed while the previous one was being saved', () => {
+      getItem.mockReturnValue(of({ ...EXISTING_ITEM, categories: [] }));
+      const pending = new Subject<ItemCategory[]>();
+      assign.mockReturnValue(pending);
+      const page = render('7');
+
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+      page.selectedCategoryIds.set([8]);
+      pending.next([CATEGORIES[0]]);
+
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(page.categoriesChanged()).toBe(true);
+      expect(page.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('a recalculating edit with new categories saves them only after the confirmation (HU51)', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2 }));
+      const page = render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      page.confirmRecalculation();
+      expect(sentRequest(updateItem)).toMatchObject({ recalculationConfirmed: true });
+      expect(assign).toHaveBeenCalledWith(7, [7]);
+    });
+
+    it('CA2 - opening a question shows the categories it already has', () => {
+      getItem.mockReturnValue(
+        of({ ...EXISTING_ITEM, categories: [{ id: 8, name: CATEGORIES[1].name }] }),
+      );
+      const page = render('7');
+
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(page.categoriesChanged()).toBe(false);
+    });
+
+    it('CA2 - editing the content and the categories creates the version and then saves them', () => {
+      updateItem.mockReturnValue(of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2 }));
+      const page = render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
+      expect(assign).toHaveBeenCalledWith(7, [7]);
+      expect(pageText()).toContain('Nueva versión creada: v2');
     });
   });
 });

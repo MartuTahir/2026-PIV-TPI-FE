@@ -118,4 +118,60 @@ describe('OfferPurchaseComponent', () => {
 
     expect(host.querySelector('generic-callout')).toBeNull();
   });
+
+  function pressEnter(target: EventTarget = document, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  function cancelButton(): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+  }
+
+  it('shows the Esc and Enter hints and exposes both shortcuts', () => {
+    setInput('price', 150);
+
+    expect(cancelButton()?.getAttribute('aria-keyshortcuts')).toBe('Escape');
+    expect(cancelButton()?.querySelector('kbd')?.textContent).toBe('Esc');
+    const buy = host.querySelector('app-purchase-button button');
+    expect(buy?.getAttribute('aria-keyshortcuts')).toBe('Enter');
+    expect(buy?.textContent).toContain('Comprar por 150 monedas');
+    expect(buy?.querySelector('kbd')?.textContent).toBe('Enter');
+  });
+
+  it('confirms the purchase with Enter', () => {
+    const event = pressEnter();
+
+    expect(purchaseCount).toBe(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('lets Enter on another button run that button instead of buying', () => {
+    const cancel = cancelButton();
+    expect(cancel).toBeDefined();
+
+    pressEnter(cancel);
+
+    expect(purchaseCount).toBe(0);
+  });
+
+  it('ignores Enter while processing, disabled, repeated or composing text', () => {
+    pressEnter(document, { repeat: true });
+    pressEnter(document, { isComposing: true });
+    setInput('processing', true);
+    pressEnter();
+    setInput('processing', false);
+    setInput('disabled', true);
+    pressEnter();
+
+    expect(purchaseCount).toBe(0);
+  });
 });

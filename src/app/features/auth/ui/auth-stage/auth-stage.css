@@ -56,10 +56,6 @@
   top: 12px;
   right: 12px;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 .wrap {
@@ -76,6 +72,15 @@
 
 .rig.plain {
   padding-top: 0;
+}
+
+/* The mascot sits behind the top edge of the card, so the card hides its lower body. */
+app-mascot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 0;
+  transform: translateX(-50%);
 }
 
 .rig.spin {
@@ -114,17 +119,11 @@
   position: relative;
   z-index: 1;
   display: block;
-  padding: 26px 28px 24px;
+  padding: var(--space-5);
   background: var(--bg-surface);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card, 0 12px 32px -12px rgb(0 0 0 / 35%));
-}
-
-:host-context([data-appearance='sober']) .card {
-  box-shadow:
-    0 18px 40px -20px rgb(15 23 42 / 35%),
-    0 1px 3px rgb(15 23 42 / 8%);
+  box-shadow: var(--shadow-card);
 }
 
 @media (width <= 640px) {
@@ -140,11 +139,11 @@
 
 @media (width <= 520px) {
   .stage {
-    padding: 84px 10px 40px;
+    padding: 84px 16px 40px;
   }
 
   .card {
-    padding: 22px 18px 20px;
+    padding: var(--space-5) var(--space-4) var(--space-4);
   }
 }
 

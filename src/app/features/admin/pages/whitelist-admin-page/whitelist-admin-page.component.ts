@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TPipe } from '../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
@@ -24,6 +25,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericModal,
   GenericPagination,
@@ -35,6 +37,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
 function whitelistProblem(
@@ -84,11 +87,13 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
   selector: 'app-whitelist-admin-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     RoleLabelPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericModal,
     GenericPagination,
@@ -98,6 +103,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     GenericTextarea,
     GenericTitle,
     OverlayFocusDirective,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',
@@ -117,7 +123,7 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly pageSize = 8;
+  protected readonly pageSize = 10;
   protected readonly poolSize = SEARCH_POOL_SIZE;
 
   protected readonly view = signal<WhitelistView>('enabled');
@@ -203,12 +209,6 @@ export class WhitelistAdminPageComponent {
   protected readonly showPager = computed(
     () =>
       this.view() === 'enabled' && !this.searching() && !!this.entries() && this.totalPages() > 1,
-  );
-  protected readonly rangeFrom = computed(() =>
-    this.totalElements() ? this.page() * this.pageSize + 1 : 0,
-  );
-  protected readonly rangeTo = computed(() =>
-    Math.min(this.totalElements(), (this.page() + 1) * this.pageSize),
   );
 
   constructor() {

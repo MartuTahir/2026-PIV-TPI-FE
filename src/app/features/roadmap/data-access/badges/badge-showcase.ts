@@ -1,0 +1,66 @@
+import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
+
+import type { I18nPort } from '../../../../core/i18n';
+import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
+import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
+
+/**
+ * Why a badge is earned: its criterion in words ("Sección completada sin perder vidas", with its
+ * value when it has one, e.g. "XP mínimo acumulado: 500"), or the badge's own description when it
+ * has no known criterion (the system badges).
+ * @param i18n translation port
+ * @param badge the student's badge
+ * @returns the reason, or empty when there is none
+ */
+export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
+  const key = `badges.criteria.${badge.criterion}`;
+  if (!badge.criterion || !i18n.has(key)) return badge.description || '';
+  const label = i18n.t(key);
+  return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
+    ? `${label}: ${badge.valueCriterion}`
+    : label;
+}
+
+/**
+ * Award date in the active language (dd/mm/yyyy in Spanish).
+ * @param i18n translation port
+ * @param isoDate ISO-8601 instant
+ * @returns the date, or empty when unknown
+ */
+export function badgeDate(i18n: I18nPort, isoDate?: string): string {
+  const date = isoDate ? new Date(isoDate) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
+}
+
+/**
+ * A student's badge for the UI kit showcase. An earned one says why it was earned and when
+ * ("Sección completada sin perder vidas · Obtenida el 12/10/2026"); a pending one, what earns it.
+ * @param i18n translation port
+ * @param badge the student's badge
+ * @param earned whether the student already has it
+ * @returns the showcase item
+ */
+export function badgeShowcaseItem(
+  i18n: I18nPort,
+  badge: StudentBadge,
+  earned: boolean,
+): GenericAchievementBadge {
+  const reason = badgeReason(i18n, badge);
+  const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
+  const when = date ? i18n.t('badges.mine.earnedOn', { date }) : '';
+  const description = [reason, when].filter(Boolean).join(' · ');
+  return {
+    id: badge.badgeId,
+    label: badge.name,
+    art: insigniaArtOf(badge.code),
+    // Badges sharing an art (bronze, silver and gold milestones) differ by their own color
+    color: insigniaColorOf(badge.code),
+    earned,
+    description: description || undefined,
+  };
+}

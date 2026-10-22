@@ -11,6 +11,8 @@ import {
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+
+import { monacoLanguageForPath } from '../../data-access/language-registry';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 
@@ -27,20 +29,12 @@ interface TemplateFolder {
  * Monaco language identifier of each supported template file extension. Unknown
  * extensions fall back to plain text.
  */
-const MONACO_LANGUAGE_BY_EXTENSION: Record<string, string> = {
-  java: 'java',
-  json: 'json',
-};
 
 /**
  * Resolves the Monaco language identifier of a template file from its path.
  * @param path repository relative path of the file
  * @returns the Monaco language identifier
  */
-const monacoLanguageForPath = (path: string): string => {
-  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
-  return MONACO_LANGUAGE_BY_EXTENSION[extension] ?? 'plaintext';
-};
 
 /**
  * Repository directory of a path, i.e. everything before the last separator.
@@ -115,20 +109,16 @@ const basename = (path: string): string => {
         </aside>
 
         <div class="explorer__editor-area">
-          @if (activePath()) {
-            @defer {
-              <app-monaco-editor
-                class="explorer__editor"
-                [value]="activeContent()"
-                (valueChange)="onEditorChange($event)"
-                [language]="activeLanguage()"
-              />
-            } @placeholder {
-              <div class="explorer__editor-loading">{{ 'templateEditor.loading' | t }}</div>
-            }
-          } @else {
+          @if (!activePath()) {
             <p class="explorer__empty">{{ 'templateEditor.empty' | t }}</p>
           }
+          <app-monaco-editor
+            class="explorer__editor"
+            [value]="activeContent()"
+            (valueChange)="onEditorChange($event)"
+            [language]="activeLanguage()"
+            [readOnly]="!activePath()"
+          />
         </div>
       </div>
     </section>
@@ -344,6 +334,11 @@ export class TemplateFileEditorComponent {
         files: [...files].sort((a, b) => a.path.localeCompare(b.path)),
       }));
   });
+
+  /**
+   * Whether the editor has no files to display.
+   */
+  readonly hasNoFiles = computed(() => this.files().length === 0);
 
   /**
    * Content of the active file, resolved from the working copy.

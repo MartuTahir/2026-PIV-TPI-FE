@@ -18,6 +18,12 @@ export interface InviteProfessorRequest {
   rol: AssignableProfessorRole;
 }
 
+/** Payload emitted when assigning one or more professors simultaneously. */
+export interface MultiInviteProfessorRequest {
+  professorIds: string[];
+  rol: AssignableProfessorRole;
+}
+
 /**
  * Flat DTO shared by the professor invitation (POST) and the roster listing
  * (GET) endpoints of the courses microservice (no envelope).

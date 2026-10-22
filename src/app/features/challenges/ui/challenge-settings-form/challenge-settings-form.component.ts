@@ -1,46 +1,41 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  untracked,
+} from '@angular/core';
 
 import {
-  GenericDisclosure,
+  GenericCard,
+  GenericCheckbox,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericCheckbox,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
-  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
-  ChallengeCountedAttempt,
   ChallengeGradingMode,
-  ChallengeItemEffect,
-  ChallengeLatePolicy,
-  ChallengeResultsVisibility,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
-  MAX_ITEMS_PER_ATTEMPT,
-  unknownItemEffects,
+  EMPTY_SETTINGS_CONTEXT,
+  SettingsContext,
+  allowsSingleAttempt,
+  hasCustomRetryOptions,
+  withoutRetryOptions,
 } from '../../types/challenge-settings';
 
-/** Integer options; an empty input falls back to the engine default where the field is required. */
-type IntegerField =
-  | 'latePenaltyPercent'
-  | 'timeLimitMinutes'
-  | 'cooldownMinutes'
-  | 'maxScore'
-  | 'retryPenaltyPercent'
-  | 'coins'
-  | 'maxItemsPerAttempt';
+/** Integer options the form offers; an empty input leaves the engine default. */
+type IntegerField = 'timeLimitMinutes' | 'coins';
 
-type BooleanField =
-  | 'thresholdInclusive'
-  | 'qualityVariationEnabled'
-  | 'aiAdjustmentEnabled'
-  | 'itemsAllowed'
-  | 'llmAllowed';
+type BooleanField = 'itemsAllowed';
 
 /** Engine limits mirrored so the form blocks what the backend would answer 400 for. */
 const MAX_XP_MULTIPLIER = 10;
@@ -48,13 +43,8 @@ const XP_MULTIPLIER_DECIMALS = 2;
 
 /** Accepted range of every integer setting, as `SettingsValidation` enforces it. */
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
-  latePenaltyPercent: { min: 1, max: 100 },
   timeLimitMinutes: { min: 1, max: 10080 },
-  cooldownMinutes: { min: 0, max: 10080 },
-  maxScore: { min: 1, max: 1000 },
-  retryPenaltyPercent: { min: 0, max: 100 },
   coins: { min: 0, max: 100000 },
-  maxItemsPerAttempt: { min: 0, max: MAX_ITEMS_PER_ATTEMPT },
 };
 
 /** More decimals than the engine stores for the XP multiplier. */
@@ -65,14 +55,9 @@ const exceedsXpDecimals = (value: number): boolean =>
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
-/** Sequence for ids that must not repeat between form instances. */
-let nextFormId = 0;
-
-/** Both names of an effect: the alias the form offers and the Accounting wire code. */
-const effectNames = (alias: ChallengeItemEffect): readonly string[] => {
-  const effect = CHALLENGE_ITEM_EFFECTS.find(candidate => candidate.alias === alias);
-  return effect ? [effect.alias, effect.wireCode] : [alias];
-};
+/** Label of the option holding `value`, or an empty text when none does. */
+const optionLabel = (list: GenericSelectOption[], value: string | null): string =>
+  list.find(option => String(option.value) === String(value))?.label ?? '';
 
 /**
  * Configurable behavior of a challenge version (G09-HU37), presentational only.
@@ -80,31 +65,51 @@ const effectNames = (alias: ChallengeItemEffect): readonly string[] => {
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [
-    NgTemplateOutlet,
-    TPipe,
-    GenericDisclosure,
-    GenericInput,
-    GenericSelect,
-    GenericCheckbox,
-  ],
+  imports: [TPipe, GenericCard, GenericInput, GenericSelect, GenericCheckbox, FieldHelpComponent],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(click)': 'onlyBoxToggles($event)' },
 })
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
-  readonly activeSection = input<string | null>(null);
+  /** Values of the basic fields that some options below depend on. */
+  readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
 
-  /** Effects the engine accepts, offered one checkbox each. */
-  readonly itemEffects = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
-  /** Ties the effects hint and error to their group; unique because two forms can share a page. */
-  private readonly formId = nextFormId++;
-  readonly effectsHintId = `challenge-settings-effects-hint-${this.formId}`;
-  readonly effectsErrorId = `challenge-settings-effects-error-${this.formId}`;
+  /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
+  readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
+
+  /**
+   * Experience Backoffice gives for the chosen difficulty. The engine stores a multiplier of it,
+   * so the form shows and takes points and converts them; without it the field stays blank.
+   */
+  readonly baseXp = computed(() => this.context().baseXp);
+  /** Most points the engine accepts: the base experience times the highest multiplier. */
+  readonly maxXpPoints = computed(() => {
+    const base = this.baseXp();
+    return base === null ? null : base * MAX_XP_MULTIPLIER;
+  });
+
+  constructor() {
+    // Only a change to "one attempt" puts those options back on their standard value: an edited
+    // challenge that already has them set keeps what it has until the retries are changed.
+    let wasSingle: boolean | null = null;
+    effect(() => {
+      const single = this.singleAttempt();
+      const becameSingle = wasSingle === false && single;
+      wasSingle = single;
+      if (becameSingle && !this.disabled()) {
+        untracked(() =>
+          this.settings.update(current =>
+            hasCustomRetryOptions(current) ? withoutRetryOptions(current) : current,
+          ),
+        );
+      }
+    });
+  }
 
   /** Whether the time-limit expiration action is disabled (timeLimitMinutes has no value). */
   readonly isTimeLimitDisabled = computed(() => {
@@ -115,31 +120,10 @@ export class ChallengeSettingsFormComponent {
     return minutes === null || minutes === undefined || minutes <= 0;
   });
 
-  /** Whether the late penalty is disabled (only enabled when latePolicy is ACCEPT_WITH_PENALTY). */
-  readonly isLatePenaltyDisabled = computed(() => {
-    if (this.disabled()) {
-      return true;
-    }
-    return this.settings().latePolicy !== 'ACCEPT_WITH_PENALTY';
-  });
-
-  /** Whether item-specific fields are disabled (items are not allowed). */
-  readonly isItemsDisabled = computed(() => {
-    if (this.disabled()) {
-      return true;
-    }
-    return !this.settings().itemsAllowed;
-  });
-
   readonly options = computed(() => {
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     return {
-      latePolicy: this.toOptions(
-        ['ACCEPT', 'ACCEPT_WITH_PENALTY', 'REJECT'],
-        'challengeSettings.options.latePolicy',
-        t,
-      ),
       onTimeLimit: this.toOptions(
         ['SUBMIT', 'CLOSE', 'MARK_LATE'],
         'challengeSettings.options.onTimeLimit',
@@ -153,16 +137,6 @@ export class ChallengeSettingsFormComponent {
       scoreRounding: this.toOptions(
         ['HALF_UP', 'DOWN', 'NONE'],
         'challengeSettings.options.scoreRounding',
-        t,
-      ),
-      countedAttempt: this.toOptions(
-        ['BEST', 'LAST', 'FIRST_PASSED'],
-        'challengeSettings.options.countedAttempt',
-        t,
-      ),
-      resultsVisibility: this.toOptions(
-        ['ON_CORRECTION', 'AFTER_CLOSE'],
-        'challengeSettings.options.resultsVisibility',
         t,
       ),
     };
@@ -189,10 +163,6 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    if (settings.latePolicy === 'ACCEPT_WITH_PENALTY' && settings.latePenaltyPercent === null) {
-      errors['latePenaltyPercent'] = t('challengeSettings.window.latePenaltyRequired');
-    }
-
     const xpMultiplier = settings.xpMultiplier;
     if (
       xpMultiplier !== null &&
@@ -201,32 +171,47 @@ export class ChallengeSettingsFormComponent {
         xpMultiplier > MAX_XP_MULTIPLIER ||
         exceedsXpDecimals(xpMultiplier))
     ) {
-      errors['xpMultiplier'] = t('challengeSettings.validation.xpMultiplier', {
-        maximum: MAX_XP_MULTIPLIER,
-        decimals: XP_MULTIPLIER_DECIMALS,
-      });
-    }
-
-    // The engine refuses these names; dropping them quietly could leave the list empty,
-    // which allows every effect, so the professor has to choose the effects again.
-    const unknownEffects = unknownItemEffects(settings.allowedItemEffects);
-    if (unknownEffects.length > 0) {
-      errors['allowedItemEffects'] = t('challengeSettings.items.unknownEffects', {
-        effects: unknownEffects.join(', '),
-      });
+      const maxPoints = this.maxXpPoints();
+      errors['xpMultiplier'] =
+        maxPoints === null
+          ? t('challengeSettings.validation.xpMultiplier', {
+              maximum: MAX_XP_MULTIPLIER,
+              decimals: XP_MULTIPLIER_DECIMALS,
+            })
+          : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
     }
 
     return errors;
   });
 
-  /** Effect names the engine no longer accepts, waiting for the professor to choose again. */
-  readonly effectsError = computed(() => this.errors()['allowedItemEffects'] ?? '');
-
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
 
-  /** Penalty required by the policy, or out of the accepted range. */
-  readonly latePenaltyError = computed(() => this.errors()['latePenaltyPercent'] ?? '');
+  /**
+   * The engine keeps the standard coin amount while this stays empty. Obligatoriness is not part
+   * of the catalog any more (G09-HU39): Roadmap decides it per attempt, so the placeholder cannot
+   * name an amount tied to the challenge.
+   */
+  readonly coinsPlaceholder = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('challengeSettings.placeholders.coinsStandard');
+  });
+
+  /**
+   * "Standard: X" for every control that has a default the engine applies when it is left alone.
+   * The values mirror `CHALLENGE_SETTINGS_DEFAULTS`, the same source the form already resets to.
+   */
+  readonly standards = computed(() => {
+    this.i18n.lang();
+    const options = this.options();
+    const defaults = CHALLENGE_SETTINGS_DEFAULTS;
+    const standard = (value: string): string =>
+      this.i18n.t('challengeSettings.standard', { value });
+    return {
+      gradingMode: standard(optionLabel(options.gradingMode, defaults.gradingMode)),
+      scoreRounding: standard(optionLabel(options.scoreRounding, defaults.scoreRounding)),
+    };
+  });
 
   errorFor(field: string): string {
     return this.errors()[field] ?? '';
@@ -237,15 +222,13 @@ export class ChallengeSettingsFormComponent {
     return value === null ? '' : String(value);
   }
 
-  /** Whether the effect is allowed, by its alias or by its Accounting wire code. */
-  effectChecked(alias: ChallengeItemEffect): boolean {
-    const names = effectNames(alias);
-    return this.settings().allowedItemEffects.some(effect => names.includes(effect));
-  }
-
-  xpValue(): string {
-    const value = this.settings().xpMultiplier;
-    return value === null ? '' : String(value);
+  /** Experience points the challenge gives: the base of the difficulty unless one was chosen. */
+  xpPoints(): string {
+    const base = this.baseXp();
+    if (base === null) {
+      return '';
+    }
+    return String(Math.round((this.settings().xpMultiplier ?? 1) * base));
   }
 
   setInteger(field: IntegerField, value: unknown): void {
@@ -253,11 +236,6 @@ export class ChallengeSettingsFormComponent {
     const parsed = text === '' ? null : parseInt(text, 10);
     this.settings.update(current => {
       switch (field) {
-        case 'latePenaltyPercent':
-          if (this.isLatePenaltyDisabled()) {
-            return current;
-          }
-          return { ...current, latePenaltyPercent: parsed };
         case 'timeLimitMinutes':
           return {
             ...current,
@@ -267,53 +245,35 @@ export class ChallengeSettingsFormComponent {
           };
         case 'coins':
           return { ...current, coins: parsed };
-        case 'maxItemsPerAttempt':
-          if (this.isItemsDisabled()) {
-            return current;
-          }
-          return { ...current, maxItemsPerAttempt: parsed };
-        case 'cooldownMinutes':
-          return {
-            ...current,
-            cooldownMinutes: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.cooldownMinutes,
-          };
-        case 'maxScore':
-          return { ...current, maxScore: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore };
-        case 'retryPenaltyPercent':
-          return {
-            ...current,
-            retryPenaltyPercent: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.retryPenaltyPercent,
-          };
       }
     });
   }
 
-  setXpMultiplier(value: unknown): void {
-    const text = asText(value).replace(/[^0-9.]/g, '');
-    const parsed = text === '' ? NaN : Number(text);
-    this.settings.update(current => ({
-      ...current,
-      xpMultiplier: Number.isNaN(parsed) ? null : parsed,
-    }));
+  /**
+   * Takes experience points and stores the multiplier the engine expects. Empty, or the base
+   * itself, leaves the multiplier unset so the engine gives the base of the difficulty.
+   */
+  setXpPoints(value: unknown): void {
+    const base = this.baseXp();
+    if (base === null) {
+      return;
+    }
+    const text = asText(value).replace(/[^0-9]/g, '');
+    const points = text === '' ? base : parseInt(text, 10);
+    const scale = 10 ** XP_MULTIPLIER_DECIMALS;
+    const multiplier = points === base ? null : Math.round((points / base) * scale) / scale;
+    this.settings.update(current => ({ ...current, xpMultiplier: multiplier }));
   }
 
   /**
-   * Allows or forbids one effect. Other effects keep the name they were saved with, so an
-   * untouched effect saved as its wire code is not reported as a change. Names the engine no
-   * longer accepts are dropped here: checking or unchecking is the professor's explicit choice.
+   * Only the box toggles the items switch: a click on its text is cancelled, since the kit
+   * checkbox wraps the text in its label. The keyboard still toggles it from the box.
    */
-  setEffect(alias: ChallengeItemEffect, allowed: boolean): void {
-    if (this.isItemsDisabled()) {
-      return;
+  onlyBoxToggles(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('.settings-checkbox label') && !(target instanceof HTMLInputElement)) {
+      event.preventDefault();
     }
-    const names = effectNames(alias);
-    this.settings.update(current => {
-      const unknown = unknownItemEffects(current.allowedItemEffects);
-      const others = current.allowedItemEffects.filter(
-        effect => !names.includes(effect) && !unknown.includes(effect),
-      );
-      return { ...current, allowedItemEffects: allowed ? [...others, alias] : others };
-    });
   }
 
   setBoolean(field: BooleanField, value: boolean): void {
@@ -323,24 +283,8 @@ export class ChallengeSettingsFormComponent {
           return value
             ? { ...current, itemsAllowed: value }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
-        case 'llmAllowed':
-          return { ...current, llmAllowed: value };
-        case 'thresholdInclusive':
-          return { ...current, thresholdInclusive: value };
-        case 'qualityVariationEnabled':
-          return { ...current, qualityVariationEnabled: value };
-        case 'aiAdjustmentEnabled':
-          return { ...current, aiAdjustmentEnabled: value };
       }
     });
-  }
-
-  setLatePolicy(value: ChallengeLatePolicy): void {
-    this.settings.update(current => ({
-      ...current,
-      latePolicy: value,
-      latePenaltyPercent: value === 'ACCEPT_WITH_PENALTY' ? current.latePenaltyPercent : null,
-    }));
   }
 
   setTimeLimitAction(value: ChallengeTimeLimitAction): void {
@@ -356,14 +300,6 @@ export class ChallengeSettingsFormComponent {
 
   setScoreRounding(value: ChallengeScoreRounding): void {
     this.settings.update(current => ({ ...current, scoreRounding: value }));
-  }
-
-  setCountedAttempt(value: ChallengeCountedAttempt): void {
-    this.settings.update(current => ({ ...current, countedAttempt: value }));
-  }
-
-  setResultsVisibility(value: ChallengeResultsVisibility): void {
-    this.settings.update(current => ({ ...current, resultsVisibility: value }));
   }
 
   private toOptions(

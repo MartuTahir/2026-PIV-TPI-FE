@@ -3,39 +3,43 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   CalibrationNotice,
   describeCalibrationError,
+  isMissingProfile,
 } from '../../../../data-access/calibration-facade';
 import {
   ProfileEntry,
-  profileLabelOf,
+  profileLabelKeyOf,
   toProfileEntries,
 } from '../../data-access/calibration-profile.models';
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 
 /**
  * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set
- * and the rubric T07 calibrates the models with. It is read only: T07 owns the
- * profile and the Backoffice only forwards its answer, so the fields shown may vary
- * while the T07 schema is open.
+ * and the rubric of the base calibration, the one every platform model passes before
+ * it can evaluate (ADR-018). Read only; llm-service owns the profile.
  */
 @Component({
   selector: 'app-golden-set-profile-page',
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     RouterLink,
+    TPipe,
   ],
   templateUrl: './golden-set-profile-page.component.html',
   styleUrl: './golden-set-profile-page.component.css',
@@ -43,17 +47,20 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
 })
 export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
+  private readonly i18n = inject(I18nPort);
 
-  /** Reactive query of the profile (raw free object; null when T07 has none, undefined while loading). */
+  /** Reactive query of the profile (raw free object; undefined while loading). */
   readonly profile = this.service.profileResource();
 
-  /** Lines of the profile to show; empty when T07 has no profile. */
-  readonly entries = computed<ProfileEntry[]>(() => toProfileEntries(this.profile.value()));
+  /** Lines of the profile to show; empty while there is no profile. */
+  readonly entries = computed<ProfileEntry[]>(() =>
+    this.profile.error() ? [] : toProfileEntries(this.profile.value()),
+  );
 
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
   readonly failure = computed<CalibrationNotice | null>(() => {
     const error = this.profile.error();
-    return error ? describeCalibrationError(error) : null;
+    return error && !isMissingProfile(error) ? describeCalibrationError(error, this.i18n) : null;
   });
 
   /**
@@ -64,12 +71,13 @@ export class GoldenSetProfilePageComponent {
   }
 
   /**
-   * Spanish name of a profile field.
+   * Name of a profile field in the active language.
    *
    * @param key the field as T07 sends it.
-   * @returns the name to show.
+   * @returns the name to show, or the field itself when it is not known.
    */
   labelOf(key: string): string {
-    return profileLabelOf(key);
+    const labelKey = profileLabelKeyOf(key);
+    return labelKey ? this.i18n.t(labelKey) : key;
   }
 }

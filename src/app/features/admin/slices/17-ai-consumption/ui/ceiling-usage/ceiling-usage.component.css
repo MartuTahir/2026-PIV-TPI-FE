@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+.ceiling {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+p {
+  margin: 0;
+}
+
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-text);
+}
+
+/* A heading and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}

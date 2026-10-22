@@ -9,6 +9,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { MarketplacePreview } from '../../types/challenge-marketplace';
 
 const QUESTION_TYPES = new Set([
@@ -44,12 +47,15 @@ const PREVIEW_ENUMS: Record<PreviewEnum, ReadonlySet<string>> = {
     GenericDisclosure,
     GenericEmptyState,
     GenericTitle,
+    HelpHintComponent,
   ],
   templateUrl: './challenge-marketplace-preview.component.html',
   styleUrl: './challenge-marketplace-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePreviewComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly i18n = inject(I18nPort);
 
   /** Current shared challenge descriptor returned by the engine. */
@@ -58,6 +64,8 @@ export class ChallengeMarketplacePreviewComponent {
   readonly difficultyLabel = input.required<string>();
   /** Publication date formatted for the current language. */
   readonly sharedAtText = input.required<string>();
+  /** Author name the page resolved (or its loading/unidentified text); never the raw id. */
+  readonly authorName = input.required<string>();
   /** Null question arrays are treated as an empty preview. */
   readonly questions = computed(() => this.preview().questions ?? []);
   /** The configuration is secondary to the student-visible questions but starts expanded. */

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericModal, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 
 type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 
@@ -15,69 +15,10 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericModal, GenericTitle],
+  imports: [GenericButton, GenericConfirmModal, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
-  styles: [
-    `
-      .account-pending {
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        padding: 2rem;
-      }
-      .account-pending__card {
-        max-width: 28rem;
-        width: 100%;
-        text-align: center;
-        padding: 2.5rem;
-        border: 1px solid var(--tpi-border, #ddd);
-        border-radius: 12px;
-        background: var(--tpi-surface, #fff);
-      }
-      .account-pending__emoji {
-        font-size: 3rem;
-        margin-bottom: 1rem;
-      }
-      .account-pending__title {
-        display: block;
-        margin: 0 0 0.5rem;
-      }
-      .account-pending__subtitle {
-        margin: 0 0 1rem;
-        font-weight: 600;
-        color: var(--tpi-text, inherit);
-      }
-      .account-pending__copy {
-        margin: 0 0 1.5rem;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary, #666);
-      }
-      .account-pending__alert {
-        margin: 0 0 1.5rem;
-        padding: 0.75rem 1rem;
-        border-radius: 8px;
-        font-size: 0.875rem;
-      }
-      .account-pending__alert--warning {
-        background: color-mix(in srgb, var(--tpi-primary, #0056b3) 15%, transparent);
-        color: var(--tpi-text, inherit);
-      }
-      .account-pending__alert--success {
-        background: color-mix(in srgb, var(--tpi-success, #2e7d32) 15%, transparent);
-        color: var(--tpi-text, inherit);
-      }
-      .account-pending__action {
-        width: 100%;
-        margin-top: 0.75rem;
-      }
-      .confirm-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-      }
-    `,
-  ],
+  styleUrl: './account-pending-page.component.css',
 })
 export class AccountPendingPageComponent {
   private readonly authService = inject(AuthService);
@@ -121,12 +62,7 @@ export class AccountPendingPageComponent {
     this.logoutConfirmOpen.set(true);
   }
 
-  protected cancelLogout(): void {
-    this.logoutConfirmOpen.set(false);
-  }
-
   protected confirmLogout(): void {
-    this.logoutConfirmOpen.set(false);
     this.reLogin();
   }
 }

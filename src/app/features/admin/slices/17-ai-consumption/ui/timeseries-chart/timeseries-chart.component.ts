@@ -27,17 +27,28 @@ export interface TimeseriesBar {
   readonly details: readonly TimeseriesBarDetail[];
 }
 
+/** One entry of the legend: a state of the periods, its color and what it means. */
+export interface TimeseriesLegendItem {
+  /** Stable identity of the state, e.g. `closed` or `clipped`. */
+  readonly key: string;
+  /** Name of the state, the same word the label of a period carries, e.g. "Recortado". */
+  readonly label: string;
+  /** What the state means for the amount of the period. */
+  readonly description: string;
+  /** Drawn with the tone of an incomplete period (gold) instead of the closed one. */
+  readonly isIncomplete: boolean;
+}
+
 /** Counter that makes the ids of each chart instance unique. */
 let nextChartId = 0;
 
-// TODO(ui-kit#84): GenericChart draws every label and value at a fixed size in a 300×160 viewBox,
-// so they overlap from about eight bars on (weeks over three months, any range of days). Until it
-// can thin or rotate labels and format or hide values, the cost per period is drawn as one row per
-// period composed with GenericProgress, which scales to any number of periods.
-// TODO(ui-kit#83): GenericButton has no input for aria-expanded/aria-controls, so the open state of
-// a detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); once the kit
-// exposes them, bind `[ariaExpanded]="isOpen"` and `[ariaControls]="detailId(bar.key)"` (the id the
-// detail already carries). GenericDisclosure is not used per row: it draws a card with an h2 per item.
+// Rows on purpose, not GenericChart: its bars draw every label and value at a fixed size in a
+// 300×160 viewBox, so they overlap from about eight bars on (weeks over three months, any range of
+// days), and its accessible name reads every point in one go. One row per period composed with
+// GenericProgress scales to any number of periods, reads as "label, amount" one row at a time and
+// carries its own detail, so the team kept it as the design of this screen (ui-kit#84, where the
+// kit takes the "summary only, detail by the consumer" option for many columns).
+// GenericDisclosure is not used per row: it draws a card with an h2 per item.
 /**
  * Horizontal bar chart of the cost per period: one row per period with its label, a bar sized
  * against `scale` and the amount rounded to the cent. Each row has its own "Ver detalle" that opens
@@ -45,6 +56,8 @@ let nextChartId = 0;
  * one summary and the detail only of the periods the admin wants (overlays-and-disclosure skill).
  * The heading lives in the page and names the list through `labelledBy`. The bars are hidden from
  * screen readers: each row already reads as "label, amount", and the detail follows its button.
+ * Above the bars, the legend names each color and what the state means (WCAG 1.4.1): the color only
+ * repeats the word the label of the period already carries.
  */
 @Component({
   selector: 'app-timeseries-chart',
@@ -54,6 +67,24 @@ let nextChartId = 0;
     <div class="chart">
       @if (note()) {
         <p class="note">{{ note() }}</p>
+      }
+      @if (legend().length) {
+        <ul class="legend" role="list" [attr.aria-label]="legendLabel() || null">
+          @for (item of legend(); track item.key) {
+            <li class="legend-item">
+              <!-- Same fill tokens GenericProgress paints the bars with; the text carries the meaning. -->
+              <span
+                class="legend-swatch"
+                [class.is-incomplete]="item.isIncomplete"
+                aria-hidden="true"
+              ></span>
+              <span class="legend-text">
+                <span class="legend-term">{{ item.label }}</span>
+                {{ item.description }}
+              </span>
+            </li>
+          }
+        </ul>
       }
       <!-- role="list": Safari/VoiceOver drops the list semantics of a list without bullets. -->
       <ul class="bars" role="list" [attr.aria-labelledby]="labelledBy() || null">
@@ -75,6 +106,8 @@ let nextChartId = 0;
               variant="quiet"
               size="sm"
               [ariaLabel]="(isOpen ? hideDetailLabel() : showDetailLabel()) + ' ' + bar.label"
+              [ariaExpanded]="isOpen"
+              [ariaControls]="isOpen ? detailId(bar.key) : null"
               (click)="toggle(bar.key)"
             >
               {{ isOpen ? hideDetailLabel() : showDetailLabel() }}
@@ -94,116 +127,7 @@ let nextChartId = 0;
       </ul>
     </div>
   `,
-  styles: `
-    .chart {
-      display: grid;
-      gap: 0.75rem;
-    }
-
-    .note {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: 0.875rem;
-    }
-
-    /* The list shows every period of the page at its full height: no inner scroll. */
-    .bars {
-      display: grid;
-      margin: 0;
-      padding: 0.25rem 0;
-      list-style: none;
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-    }
-
-    .bar-row {
-      display: grid;
-      /* Fixed toggle column: Ver/Ocultar detalle differ in width and must not shift the bar. */
-      grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) minmax(5.5rem, auto) 8.5rem;
-      gap: 0.25rem 0.75rem;
-      align-items: center;
-      padding: 0.25rem 0.5rem 0.25rem 0.75rem;
-    }
-
-    .bar-row + .bar-row {
-      border-top: 1px solid var(--tpi-border);
-    }
-
-    /* Helps the eye follow a row across the wide bar, from the period to its amount. */
-    .bar-row:hover,
-    .bar-row.is-open {
-      background: var(--tpi-surface);
-    }
-
-    .bar-label,
-    .bar-amount {
-      font-size: 0.875rem;
-      color: var(--tpi-text);
-    }
-
-    /* A long label ("sept 2026 (recortado)", or any with larger text) wraps inside its column
-       instead of running over the bar (WCAG 1.4.4, 1.4.10). */
-    .bar-label {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .bar-amount {
-      white-space: nowrap;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .bar-toggle {
-      justify-self: end;
-    }
-
-    .is-incomplete .bar-label {
-      font-style: italic;
-      color: var(--tpi-text-secondary);
-    }
-
-    /* The exact figures open right under their row, across the whole width. */
-    .bar-detail {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
-      gap: 0.75rem 1.5rem;
-      margin: 0.25rem 0 0.5rem;
-      padding: 0.75rem 0;
-      border-top: 1px dashed var(--tpi-border);
-    }
-
-    .detail-item {
-      display: grid;
-      gap: 0.125rem;
-      min-width: 0;
-    }
-
-    .detail-item dt {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .detail-item dd {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text);
-      font-variant-numeric: tabular-nums;
-    }
-
-    @media (max-width: 32rem) {
-      .bar-row {
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        padding-block: 0.375rem;
-      }
-
-      .bar-track {
-        grid-column: 1 / -1;
-        grid-row: 2;
-      }
-    }
-  `,
+  styleUrl: './timeseries-chart.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesChartComponent {
@@ -215,6 +139,12 @@ export class TimeseriesChartComponent {
 
   /** Text above the bars: how to read them. */
   readonly note = input('');
+
+  /** States of the periods in the data, with their color; empty draws no legend. */
+  readonly legend = input<readonly TimeseriesLegendItem[]>([]);
+
+  /** Accessible name of the legend, e.g. "Referencias del gráfico". */
+  readonly legendLabel = input('');
 
   /** Label of the button that opens the detail of a period, e.g. "Ver detalle". */
   readonly showDetailLabel = input('');
@@ -248,7 +178,7 @@ export class TimeseriesChartComponent {
   /** Prefix of the ids of the details, unique per chart so two charts on a page do not clash. */
   private readonly idPrefix = `timeseries-detail-${++nextChartId}`;
 
-  /** Id of the detail of a period, for the `aria-controls` of its button (see ui-kit#83). */
+  /** Id of the detail of a period, for the `aria-controls` of its button. */
   protected detailId(key: string): string {
     return `${this.idPrefix}-${key}`;
   }

@@ -13,7 +13,7 @@ import { Observable } from 'rxjs';
 
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { MockBankBalance } from '../../data-access/dev-mock-bank.models';
 import { DEV_GOD_MODE_ENABLED, DevMockBankService } from '../../data-access/dev-mock-bank.service';
@@ -27,22 +27,22 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
  * the student's balance in tpi-market's mock Bank (credit, set an exact amount).
  *
  * Container (it talks to `DevMockBankService`). Renders nothing, and never calls the
- * backend, unless `DEV_GOD_MODE_ENABLED` is true (non-production builds). The balance is
+ * backend, unless `DEV_GOD_MODE_ENABLED` is explicitly true. The balance is
  * only requested once the panel is opened.
  */
 @Component({
   selector: 'app-dev-god-mode-panel',
   standalone: true,
-  imports: [GenericButton, GenericInput],
+  imports: [GenericButton, GenericInput, TPipe],
   template: `
     @if (enabled) {
-      <aside class="god-mode" aria-label="Modo dios (solo desarrollo)">
+      <aside class="god-mode" [attr.aria-label]="'marketplace.devGodMode.region' | t">
         @if (open()) {
           <section class="panel">
             <header class="panel-header">
-              <h2>Modo dios</h2>
+              <h2>{{ 'marketplace.devGodMode.title' | t }}</h2>
               <generic-button variant="ghost" size="sm" (click)="open.set(false)">
-                Cerrar
+                {{ 'marketplace.devGodMode.close' | t }}
               </generic-button>
             </header>
 
@@ -50,15 +50,25 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
               <p class="error" role="alert">{{ notMockMessage }}</p>
             } @else {
               <p class="balance" aria-live="polite">
-                Saldo:
+                {{ 'marketplace.devGodMode.balance' | t }}
                 <strong>{{ balanceLabel() }}</strong>
               </p>
 
               <div class="row">
-                <generic-button variant="green" size="sm" [disabled]="busy()" (click)="credit(100)">
+                <generic-button
+                  variant="success"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="credit(100)"
+                >
                   +100
                 </generic-button>
-                <generic-button variant="green" size="sm" [disabled]="busy()" (click)="credit(500)">
+                <generic-button
+                  variant="success"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="credit(500)"
+                >
                   +500
                 </generic-button>
                 <generic-button
@@ -67,25 +77,25 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
                   [disabled]="busy()"
                   (click)="balanceResource.reload()"
                 >
-                  Actualizar
+                  {{ 'marketplace.devGodMode.refresh' | t }}
                 </generic-button>
               </div>
 
               <generic-input
                 type="number"
-                label="Monto"
-                placeholder="Ej: 250"
+                [label]="'marketplace.devGodMode.amount' | t"
+                [placeholder]="'marketplace.devGodMode.amountPlaceholder' | t"
                 [value]="amount()"
                 (valueChange)="amount.set($event)"
               />
               <div class="row">
                 <generic-button
-                  variant="cyan"
+                  variant="primary"
                   size="sm"
                   [disabled]="busy() || parsedAmount() === undefined"
                   (click)="creditCustom()"
                 >
-                  Sumar
+                  {{ 'marketplace.devGodMode.credit' | t }}
                 </generic-button>
                 <generic-button
                   variant="gold"
@@ -93,7 +103,7 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
                   [disabled]="busy() || parsedAmount() === undefined"
                   (click)="setCustom()"
                 >
-                  Fijar saldo
+                  {{ 'marketplace.devGodMode.setBalance' | t }}
                 </generic-button>
               </div>
 
@@ -110,61 +120,12 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
           [attr.aria-expanded]="open()"
           (click)="open.set(!open())"
         >
-          Modo dios
+          {{ 'marketplace.devGodMode.title' | t }}
         </generic-button>
       </aside>
     }
   `,
-  styles: `
-    .god-mode {
-      position: fixed;
-      right: 1rem;
-      bottom: 1rem;
-      z-index: 1000;
-      display: grid;
-      justify-items: end;
-      gap: 0.5rem;
-    }
-
-    .panel {
-      display: grid;
-      gap: 0.75rem;
-      width: 16rem;
-      padding: 1rem;
-      background: var(--tpi-surface);
-      color: var(--tpi-text);
-      border: 1px solid var(--tpi-border);
-      border-radius: 6px;
-      box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-
-    h2,
-    p {
-      margin: 0;
-    }
-
-    h2 {
-      font-size: 1rem;
-    }
-
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .error {
-      color: var(--tpi-danger);
-      font-size: 0.875rem;
-    }
-  `,
+  styleUrl: './dev-god-mode-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DevGodModePanelComponent {
@@ -203,15 +164,18 @@ export class DevGodModePanelComponent {
     const error = this.error();
     return error === undefined || error === null
       ? null
-      : marketErrorMessage(this.i18n, error, 'No pudimos actualizar el saldo.');
+      : marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.devGodMode.updateFailed'));
   });
 
   protected readonly balanceLabel = computed(() => {
+    this.i18n.lang();
     const current = this.balance();
     if (!current) {
-      return this.balanceResource.isLoading() ? 'Cargando…' : '—';
+      return this.balanceResource.isLoading() ? this.i18n.t('marketplace.devGodMode.loading') : '—';
     }
-    return current.unlimited || current.balance === null ? 'Ilimitado' : `${current.balance}`;
+    return current.unlimited || current.balance === null
+      ? this.i18n.t('marketplace.devGodMode.unlimited')
+      : `${current.balance}`;
   });
 
   /** The typed amount when it is a whole number >= 0; `undefined` otherwise. */

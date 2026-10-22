@@ -1,0 +1,95 @@
+import { DefaultUrlSerializer, ParamMap } from '@angular/router';
+
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
+
+/**
+ * Course context carried through challenge authoring when the professor started
+ * from a course section. Every field is optional and only present when the URL
+ * carries a valid value; consumers can pass the result straight to
+ * `queryParams` so the context survives the next screen of the flow.
+ */
+export interface ChallengeAuthoringContext {
+  readonly origin?: 'course';
+  readonly courseCohortId?: string;
+  readonly sectionId?: string;
+  readonly returnUrl?: string;
+  /** Roadmap unit whose new challenge node waits for this challenge: created back on the course. */
+  readonly nodeUnitId?: string;
+  /** Programming language chosen when the challenge was created; absent means the default (Java). */
+  readonly language?: string;
+}
+
+/** Canonical UUID form: eight-four-four-four-twelve hexadecimal digits. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Language code as the catalog writes it (`JAVA`, `JAVASCRIPT`): the backend decides whether it is served. */
+const LANGUAGE_PATTERN = /^[A-Z][A-Z0-9_]{0,31}$/;
+
+/** Plain identifier: roadmap ids are opaque, so only their character set is checked. */
+const ID_PATTERN = /^[\w-]{1,64}$/;
+
+function readUuid(params: Pick<ParamMap, 'get'>, name: string): string | undefined {
+  const value = params.get(name)?.trim() ?? '';
+  return UUID_PATTERN.test(value) ? value : undefined;
+}
+
+/**
+ * Reads the allowlisted challenge-authoring context out of a query-param map.
+ * Angular already decoded each value once, so `returnUrl` goes straight to
+ * `safeReturnUrl`: local paths keep their literal query and fragment, and
+ * anything that could redirect off-origin is dropped. Invalid or absent fields
+ * are omitted instead of guessed.
+ */
+export function readChallengeAuthoringContext(
+  params: Pick<ParamMap, 'get'> | null,
+): ChallengeAuthoringContext {
+  if (!params) {
+    return {};
+  }
+  const origin = params.get('origin')?.trim();
+  const courseCohortId = readUuid(params, 'courseCohortId');
+  const sectionId = readUuid(params, 'sectionId');
+  const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
+  const language = params.get('language')?.trim().toUpperCase() ?? '';
+  let returnUrl = safeReturnUrl(params.get('returnUrl'));
+  if (returnUrl) {
+    try {
+      // Validate router syntax without changing the original query or fragment.
+      new DefaultUrlSerializer().parse(returnUrl);
+    } catch {
+      returnUrl = null;
+    }
+  }
+  return {
+    ...(origin === 'course' ? { origin: 'course' as const } : {}),
+    ...(courseCohortId ? { courseCohortId } : {}),
+    ...(sectionId ? { sectionId } : {}),
+    ...(returnUrl ? { returnUrl } : {}),
+    ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
+    ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
+  };
+}
+
+/** History-state key under which a challenge created for a roadmap node travels back. */
+export const CREATED_CHALLENGE_STATE_KEY = 'createdChallengeForNode';
+
+/**
+ * Challenge authored from a roadmap node editor, handed back to the course when the author leaves
+ * the authoring flow; the course reads the rest of it from the Motor and creates the node.
+ */
+export interface CreatedChallengeForNode {
+  readonly nodeUnitId: string;
+  readonly challengeId: string;
+}
+
+/**
+ * History state that hands the challenge back to the node editor that asked for it, or undefined
+ * when the authoring flow was not opened from one.
+ */
+export function nodeHandBackState(
+  context: ChallengeAuthoringContext,
+  challengeId: string | undefined,
+): Record<string, CreatedChallengeForNode> | undefined {
+  if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
+  return { [CREATED_CHALLENGE_STATE_KEY]: { nodeUnitId: context.nodeUnitId, challengeId } };
+}

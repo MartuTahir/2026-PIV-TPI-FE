@@ -1,6 +1,7 @@
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
-import { LIBRARIAN, castFor, type NpcCharacter } from '../npc/npc-dialogue';
+import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
+import type { MentorLook } from '../npc/mentor-look';
 export type { Biome } from './world-types';
 
 export const WORLD_BIOMES: readonly Biome[] = [
@@ -55,10 +56,10 @@ import {
   ZOMBIE_CITY_TALL,
   ZOMBIE_CONTAINER_STACK,
   ZOMBIE_JUNK,
+  ZOMBIE_BACKDROP_MAX,
   ZOMBIE_MODELS,
-  ZOMBIE_PATROL,
-  ZOMBIE_WALKERS_MAX,
   ZOMBIE_WASTELAND,
+  zombieThin,
 } from './zombie-assets';
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
@@ -141,7 +142,7 @@ const PIRATE_PROPS = pirateModels(
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
   tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
-  /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
+  /** Building at each annex spot, in turn. */
   annexes?: string[];
   /** Section's end building, when the biome overrides the medieval castle (e.g. Japan). */
   castle?: string;
@@ -161,6 +162,9 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       `${SPACE_DIR}/round_rover_1.glb`,
       `${SPACE_DIR}/solar_panel_structure_1.glb`,
     ],
+    // Retro rocket as the end landmark: the tallest silhouette in the biome, visible from afar
+    castle: `${SPACE_DIR}/rocket_ship.glb`,
+    castleScale: 1.5,
   },
   // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
   cyberpunk: {
@@ -171,8 +175,8 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
     tower: {
       model: JAPAN_KIT.pagoda,
     },
-    castle: JAPAN_KIT.trainStation,
-    castleScale: 0.9,
+    castle: JAPAN_KIT.pagoda,
+    castleScale: 1.7,
     annexes: [...JAPAN_KIT.annexes],
   },
   // Walled crypt with its roof (the engine lifts it onto the walls) and tombs for the annexes
@@ -240,7 +244,7 @@ export interface NpcSpot extends TileRef {
   moduleId: string;
 }
 
-/** Module id of the librarian: starts with `__`, so it lives in the always-open start stretch. */
+/** Id of the librarian's stretch: starts with `__`, so it lives in the always-open start stretch. */
 export const LIBRARY_ID = '__library';
 export interface Cloud {
   x: number;
@@ -262,15 +266,44 @@ export interface WorldLayout {
   ridge: Placed[]; // background mountain ring
   streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
-  npcs: NpcSpot[]; // the librarian (every biome) plus a keeper per challenge (space)
+  npcs: NpcSpot[]; // the librarian, the only character in every biome
   /**
-   * Space: keepers hand the annexes, so the chests are scenery and theoretical towers vanish.
-   * Elsewhere the chests stay and the only character is the librarian.
+   * Space used to hand the annexes through keeper characters, with the chests as scenery and no
+   * theoretical towers. Every biome now uses the chests, so this is always false; the flag stays
+   * for the engine branches that still read it.
    */
   annexesByNpc: boolean;
   spawn: TileRef;
   boundR: number; // island radius in tiles for clamp
   biome: Biome;
+  /**
+   * Look the teacher chose for the course's guide (T-69.2), the same in every biome (each biome
+   * only adds its accessory). Absent or null: Hernán as he comes.
+   */
+  mentorLook?: MentorLook | null;
+}
+
+/**
+ * Applies the course's guide (T-69.2) to a world: the librarian of every biome takes the name the
+ * teacher gave it, and the world carries its look for the 3D engine. The shared `LIBRARIAN`
+ * character is never changed: the librarian spot gets its own copy.
+ * @param layout generated world
+ * @param mentor name (null = Hernán) and look (null = Hernán's)
+ * @returns the same world with the course's guide
+ */
+export function withCourseMentor(
+  layout: WorldLayout,
+  mentor: { name: string | null; look: MentorLook | null },
+): WorldLayout {
+  return {
+    ...layout,
+    mentorLook: mentor.look,
+    npcs: layout.npcs.map(spot =>
+      spot.role === 'librarian' && mentor.name
+        ? { ...spot, character: { ...spot.character, displayName: mentor.name } }
+        : spot,
+    ),
+  };
 }
 
 export function colorFor(color: string | undefined): BuildingColor {
@@ -384,7 +417,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         ? CYBER.market
         : japan
           ? JAPAN_KIT.house
-          : `${G}/buildings/${color}/building_market_${color}.gltf`,
+          : space
+            ? // The lunar lander that used to end the course, now parked as the trade post
+              `${SPACE_DIR}/lander_a.glb`
+            : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -452,39 +488,43 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       trunkTiles.push({ q: curQ, r: curR });
     }
 
+    // A unit without challenges has a stretch of chests and no tower: the road goes on to the castle.
+    const withTower = !m.id.startsWith('__');
     // Module tower: on an hex_road_M finishing tile (Photo 2), with a complete preceding connector (Photo 1)
-    const towerDoor = { q: curQ, r: curR + side };
-    const towerSpot = { q: curQ, r: curR + side * 2 };
-    connect(curQ, curR, towerDoor.q, towerDoor.r, m.id);
-    connect(towerDoor.q, towerDoor.r, towerSpot.q, towerSpot.r, m.id);
-    taken.add(key(towerSpot.q, towerSpot.r));
-    if (japan) {
-      toriiGates.push({
-        q: towerDoor.q,
-        r: towerDoor.r,
-        targetQ: towerSpot.q,
-        targetR: towerSpot.r,
+    if (withTower) {
+      const towerDoor = { q: curQ, r: curR + side };
+      const towerSpot = { q: curQ, r: curR + side * 2 };
+      connect(curQ, curR, towerDoor.q, towerDoor.r, m.id);
+      connect(towerDoor.q, towerDoor.r, towerSpot.q, towerSpot.r, m.id);
+      taken.add(key(towerSpot.q, towerSpot.r));
+      if (japan) {
+        toriiGates.push({
+          q: towerDoor.q,
+          r: towerDoor.r,
+          targetQ: towerSpot.q,
+          targetR: towerSpot.r,
+        });
+      }
+      modules.push({
+        q: towerSpot.q,
+        r: towerSpot.r,
+        model: zombie
+          ? ZOMBIE_CONTAINER_STACK
+          : (buildings?.tower?.byColor?.[color] ??
+            buildings?.tower?.model ??
+            `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
+        ...(!zombie && buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
+        ox: 0,
+        oz: 0,
+        rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
+        sectionId: u.id,
+        moduleId: m.id,
+        title: m.title,
+        iconKey: m.iconKey,
+        ...(m.challenge ? { challenge: m.challenge } : {}),
+        ...(cyber ? { s: 1.7 } : {}),
       });
     }
-    modules.push({
-      q: towerSpot.q,
-      r: towerSpot.r,
-      model: zombie
-        ? ZOMBIE_CONTAINER_STACK
-        : (buildings?.tower?.byColor?.[color] ??
-          buildings?.tower?.model ??
-          `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
-      ...(!zombie && buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
-      ox: 0,
-      oz: 0,
-      rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
-      sectionId: u.id,
-      moduleId: m.id,
-      title: m.title,
-      iconKey: m.iconKey,
-      ...(m.challenge ? { challenge: m.challenge } : {}),
-      ...(cyber ? { s: 1.7 } : {}),
-    });
 
     // Attachments: organic tentacles toward clearings in the landscape
     const attachmentDoors: { door: TileRef; spot: TileRef }[] = [];
@@ -564,9 +604,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const endR = curR;
   connect(curQ + 3, curR, endQ, endR, '__end');
   taken.add(key(endQ, endR));
-  if (japan) {
-    toriiGates.push({ q: castleDoor.q, r: castleDoor.r, targetQ: endQ, targetR: endR });
-  }
 
   // 5. Resolve road pieces and rotations through Auto-Tiling
   for (const [k, nbs] of roadEdges) {
@@ -781,7 +818,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
     for (const t of grown) for (const [dq, dr] of NB) wput(t.q + dq, t.r + dr);
     grown.forEach((t, gi) => {
-      if (grown.length < 5 || gi % 2 !== 0) return;
+      // gi 0 is the islet centre, where the mountain/rock sits: skip it so no tree lands inside it
+      if (gi === 0 || grown.length < 5 || gi % 2 !== 0) return;
       isletDecor.push({
         ...t,
         model: isletTreeModels[Math.floor(rand() * isletTreeModels.length)],
@@ -893,7 +931,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => {
+  const decorCap = Math.min(40, Math.floor(free.length / 3));
+  const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
     // Same rand() consumption as before (layout must not move): jitter first,
     // then pin the red X marks to the hex center.
@@ -967,6 +1006,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                       ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
+    // Zombie: one blob prop in seven is dropped (the biome keeps 15% fewer props)
+    if (zombie && i % 14 === 6) return;
+    // A blob tile may already carry the main decoration (trees/rocks): never stack two props
+    if (decor.some(d => d.q === t.q && d.r === t.r)) return;
     decor.push({
       ...t,
       model: blobDecor[Math.floor(rand() * blobDecor.length)],
@@ -1052,8 +1095,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   decor.push(...isletDecor);
 
-  // Zombies: a handful rooted on the grass right beside the road (they reach out as you pass,
-  // the engine animates them in place), plus a few campfires a little further out.
+  // Zombies: a handful rooted on the grass a couple of tiles from the road, in the background
+  // (the engine animates them in place), plus a few campfires a little further out.
   if (zombie) {
     const nearRoad = (t: TileRef, d: number): boolean =>
       roads.some(rd => dist(t.q - rd.q, t.r - rd.r) === d);
@@ -1066,15 +1109,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         picked.push(t);
       }
     };
+    const roadGap = (t: TileRef): number =>
+      Math.min(...roads.map(rd => dist(t.q - rd.q, t.r - rd.r)));
+    const zombieMax = zombieThin(6);
     pick(
-      free.filter(t => nearRoad(t, 1)),
-      6,
+      free.filter(t => roadGap(t) === 2),
+      zombieMax,
       3,
     );
     if (picked.length < 4)
       pick(
-        free.filter(t => nearRoad(t, 2)),
-        6,
+        free.filter(t => roadGap(t) === 3),
+        zombieMax,
         2,
       );
     picked.forEach((spot, i) => {
@@ -1187,15 +1233,13 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
-  // Talking characters. Every biome: the librarian waits at the door of the Biblioteca, a building
-  // next to the start (like the market), and keeps the annexes already read. Space only: a keeper
-  // per challenge, shown with its stretch when the fog clears; the theoretical one *is* its
-  // challenge (it takes the tower's tile, no tower is drawn, and walks to its door), the practical
-  // one patrols two free tiles next to its stretch. Deterministic: `free` is seeded and the cast
-  // goes in the section's order. Placed after everything else (no `rand()`), so no layout moves.
+  // Talking characters. Every biome: the librarian waits on a free tile next to the start road and
+  // keeps the annexes already read. The annexes themselves stay in their chests, as in any other
+  // biome. Deterministic: `free` is seeded. Placed after everything else (no `rand()`), so no
+  // layout moves.
   const npcs: NpcSpot[] = [];
   {
-    /** A start-stretch road tile next to `t` (the building's door), if any. */
+    /** A start-stretch road tile next to `t` (the character's door), if any. */
     const nextToStart = (t: TileRef): TileRef | undefined =>
       NB.map(([dq, dr]) => ({ q: t.q + dq, r: t.r + dr })).find(
         n => roadGroups.get(key(n.q, n.r)) === '__start',
@@ -1204,21 +1248,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       .filter(t => !(t.q === spawn.q && t.r === spawn.r) && !taken.has(key(t.q, t.r)))
       .filter(t => dist(t.q - mkSpot.q, t.r - mkSpot.r) >= 2 && nextToStart(t))
       .sort((a, b) => dist(a.q - spawn.q, a.r - spawn.r) - dist(b.q - spawn.q, b.r - spawn.r))[0];
-    if (librarySpot) {
-      const door = nextToStart(librarySpot)!;
-      taken.add(key(librarySpot.q, librarySpot.r));
-      modules.push({
-        q: librarySpot.q,
-        r: librarySpot.r,
-        model: cyber ? CYBER.library : `${G}/buildings/${color}/building_church_${color}.gltf`,
-        ox: 0,
-        oz: 0,
-        rotY: faceDoor(librarySpot.q, librarySpot.r, door.q, door.r),
-        sectionId: u.id,
-        moduleId: LIBRARY_ID,
-        title: 'Biblioteca',
-      });
-    }
     const decorKeys = new Set(decor.map(d => key(d.q, d.r)));
     const buildings: TileRef[] = [...modules, ...attachments, { q: endQ, r: endR }];
     const npcTaken = new Set<string>();
@@ -1236,7 +1265,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     };
     /**
      * Two open tiles next to a road of `group`, the closest to `near` first; null if none. `gaps`:
-     * how far from every building, best first (the librarian stands right at its Biblioteca).
+     * how far from every building, best first (the librarian stands right next to the start road).
      */
     const patrolNextTo = (
       group: string,
@@ -1277,41 +1306,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       npcTaken.add(key(at.q, at.r));
       npcTaken.add(key(patrolTo.q, patrolTo.r));
     };
-    modules
-      .filter(m => space && m.challenge)
-      .forEach((tower, i) => {
-        const character = castFor(i);
-        if (tower.challenge === 'theoretical') {
-          const door = NB.map(([dq, dr]) => ({ q: tower.q + dq, r: tower.r + dr })).find(
-            n => roadGroups.get(key(n.q, n.r)) === tower.moduleId,
-          );
-          if (door) place(tower, door, character, 'keeper', tower.moduleId);
-          return;
-        }
-        const spot = patrolNextTo(tower.moduleId, tower);
-        if (spot) place(spot[0], spot[1], character, 'keeper', tower.moduleId);
-      });
-    const library = patrolNextTo('__start', librarySpot ?? spawn, [1]);
-    if (library) {
-      if (japan) {
-        place(
-          library[0],
-          library[1],
-          {
-            name: 'npc.name.panda',
-            kind: 'adventurer',
-            file: '',
-            emoji: '🐼',
-            greeting: 'npc.greeting.panda',
-          },
-          'librarian',
-          LIBRARY_ID,
-          JAPAN_KIT.panda,
-        );
-      } else {
-        place(library[0], library[1], LIBRARIAN, 'librarian', LIBRARY_ID);
-      }
-    }
+    // The course's guide (T-69.2) is the same teacher in every biome, Japan included. A crowded
+    // start used to leave it out: it may now stand right next to a building, and if there is no
+    // room to pace at all it stands still on one tile next to the start road.
+    const nextToStartRoad = (t: TileRef): boolean =>
+      NB.some(([dq, dr]) => roadGroups.get(key(t.q + dq, t.r + dr)) === '__start');
+    const near = librarySpot ?? spawn;
+    const standStill = [...free]
+      .sort((a, b) => dist(a.q - near.q, a.r - near.r) - dist(b.q - near.q, b.r - near.r))
+      .find(t => isOpen(t, 0) && nextToStartRoad(t));
+    const library =
+      patrolNextTo('__start', near, [1, 0]) ??
+      (standStill ? ([standStill, standStill] as [TileRef, TileRef]) : null);
+    if (library) place(library[0], library[1], LIBRARIAN, 'librarian', LIBRARY_ID);
   }
 
   // Volcanoes: new volcano-type islets only in the lava biome (they do not replace existing ones)
@@ -1446,42 +1453,39 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         }
       }
     }
-    finalWaters
+    const wasteTiles = finalWaters
       .filter((t, i) => !onStreet.has(t.r) && i % 5 === 0)
-      .slice(0, 24)
-      .forEach((t, i) => {
-        decor.push({
-          ...t,
-          model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
-          ox: (rand() - 0.5) * 0.4,
-          oz: (rand() - 0.5) * 0.4,
-          rotY: rand() * Math.PI * 2,
-        });
+      .slice(0, zombieThin(24));
+    wasteTiles.forEach((t, i) => {
+      decor.push({
+        ...t,
+        model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
+        ox: (rand() - 0.5) * 0.4,
+        oz: (rand() - 0.5) * 0.4,
+        rotY: rand() * Math.PI * 2,
       });
+    });
 
-    // Walkers: a few zombies shamble up and down the street (the engine paces them along their
-    // heading). They take the lane beside the barricades and stay on the pieces between them,
-    // so they never walk through the junk. No rand() here: the rest of the layout is unchanged.
-    const walkerModels = [ZOMBIE_MODELS.zombieGreen, ZOMBIE_MODELS.zombieBlue];
-    let walkers = 0;
-    for (const row of streetRows) {
-      streets
-        .filter(s => s.r === row.r)
-        .forEach((piece, i) => {
-          if (i % 4 !== 1 || walkers >= ZOMBIE_WALKERS_MAX) return;
-          const east = walkers % 2 === 0;
-          decor.push({
-            q: piece.q,
-            r: piece.r,
-            ox: piece.ox,
-            oz: east ? 0.38 : -0.38,
-            model: walkerModels[walkers % walkerModels.length],
-            rotY: east ? Math.PI / 2 : -Math.PI / 2,
-            wander: ZOMBIE_PATROL,
-          });
-          walkers++;
-        });
+    // Background zombies: a few stand still in the wasteland, away from the path and off the
+    // street, so none of them blocks the way. No rand() here: the rest of the layout is unchanged.
+    const standing: TileRef[] = [];
+    for (const t of finalWaters) {
+      if (standing.length >= ZOMBIE_BACKDROP_MAX) break;
+      if (onStreet.has(t.r) || wasteTiles.some(w => w.q === t.q && w.r === t.r)) continue;
+      if (roads.some(rd => dist(t.q - rd.q, t.r - rd.r) < 3)) continue;
+      if (standing.some(o => dist(t.q - o.q, t.r - o.r) < 3)) continue;
+      standing.push(t);
     }
+    standing.forEach((t, i) => {
+      decor.push({
+        q: t.q,
+        r: t.r,
+        ox: 0,
+        oz: 0,
+        model: ZOMBIE_CHARACTER_POOL[i % 2],
+        rotY: (i * 2 * Math.PI) / 3,
+      });
+    });
   }
 
   return {
@@ -1511,7 +1515,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     streets,
     volcanoes,
     npcs,
-    annexesByNpc: space,
+    annexesByNpc: false,
     spawn,
     boundR: boundTiles + 2,
     biome,

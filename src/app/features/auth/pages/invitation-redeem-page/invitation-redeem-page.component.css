@@ -1,0 +1,23 @@
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hint {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.alert {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--tpi-danger);
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.submit {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+}

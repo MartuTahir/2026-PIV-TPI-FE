@@ -1,0 +1,398 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import * as THREE from 'three';
+
+import { TPipe } from '../../../../core/i18n';
+import { AvatarModularService } from '../../engine/avatar-modular.service';
+import { mentorAvatarConfig, type MentorLook } from '../../domain/npc/mentor-look';
+
+/* ui-review: 3D scene colors (WebGL clear color and lights), not UI theme tokens */
+const SCENE_BACKGROUND = 0x0f172a;
+/* ui-review: 3D scene clear color (fully transparent black), not a UI theme token */
+const TRANSPARENT_CLEAR_COLOR = 0x000000;
+/* ui-review: 3D scene proportions in world units (not colors or UI sizes): companion height as a fraction of the guide's */
+const COMPANION_HEIGHT = 0.4;
+/* ui-review: 3D scene proportions in world units: gap between the guide and the companion */
+const COMPANION_GAP = 0.05;
+/* ui-review: 3D camera headroom factor so the waving arm, fox and shadow are never clipped */
+const TRANSPARENT_FRAMING = 1.7;
+
+const normalizeBoneName = (name: string): string => name.replace(/[._]/g, '').toLowerCase();
+
+/**
+ * Finds a bone by name, ignoring case, dots and underscores: the rig's `upperarm.r` is
+ * `upperarmr` at runtime because GLTFLoader strips the dots from node names.
+ */
+export function findBone(root: THREE.Object3D, name: string): THREE.Bone | null {
+  const wanted = normalizeBoneName(name);
+  let found: THREE.Bone | null = null;
+  root.traverse(o => {
+    if (!found && (o as THREE.Bone).isBone && normalizeBoneName(o.name) === wanted) {
+      found = o as THREE.Bone;
+    }
+  });
+  return found;
+}
+
+const RIG_BONE_NAMES = [
+  'hips',
+  'spine',
+  'chest',
+  'head',
+  'upperarml',
+  'lowerarml',
+  'wristl',
+  'upperarmr',
+  'lowerarmr',
+  'wristr',
+] as const;
+type RigBoneName = (typeof RIG_BONE_NAMES)[number];
+
+/**
+ * Where a hanging arm points: down, drifting a little away from the body. `outwardSign` is the
+ * side of the body the arm is on (-1 camera-left, 1 camera-right).
+ */
+export function relaxedArmDirection(outwardSign: number, outward = 0.3): THREE.Vector3 {
+  return new THREE.Vector3(Math.sign(outwardSign) * outward, -1, 0).normalize();
+}
+
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+
+/** Turns `bone` by `angle` radians around a WORLD axis (the rig's local axes are unknown). */
+function rotateBone(bone: THREE.Object3D, axis: THREE.Vector3, angle: number): void {
+  bone.updateWorldMatrix(true, false);
+  const boneWorld = bone.getWorldQuaternion(new THREE.Quaternion());
+  const parentWorld = bone.parent?.getWorldQuaternion(new THREE.Quaternion());
+  const turned = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(boneWorld);
+  bone.quaternion.copy(parentWorld ? parentWorld.invert().multiply(turned) : turned);
+  bone.updateWorldMatrix(false, true);
+}
+
+/** Flat, soft, transparent disc that plants a character on the ground. */
+function createContactShadow(radius: number): THREE.Mesh {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2);
+      const alpha = Math.max(0, 1 - d) ** 1.5;
+      /* ui-review: 3D shadow texel, black with computed alpha; not a UI theme token */
+      data.set([0, 0, 0, Math.round(alpha * 150)], (y * size + x) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.needsUpdate = true;
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 32),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/** Rotates `bone` (in its parent space) so the direction to `child` points along `target`. */
+function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3): void {
+  bone.updateWorldMatrix(true, true);
+  const dir = child
+    .getWorldPosition(new THREE.Vector3())
+    .sub(bone.getWorldPosition(new THREE.Vector3()))
+    .normalize();
+  const boneWorld = bone.getWorldQuaternion(new THREE.Quaternion());
+  const parentWorld = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) ?? boneWorld.clone();
+  const turned = new THREE.Quaternion().setFromUnitVectors(dir, target.normalize());
+  bone.quaternion.copy(parentWorld.invert().multiply(turned.multiply(boneWorld)));
+  bone.updateWorldMatrix(false, true);
+}
+
+/**
+ * 3D preview of the course's guide (T-69.2): the same modular avatar the world builds, in the
+ * mage's robe, turning slowly (still when the user prefers reduced motion). Rebuilt on every look
+ * change. Without WebGL it shows a short note instead. Only presentation.
+ */
+@Component({
+  selector: 'app-mentor-preview',
+  imports: [TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="preview" [class.transparent]="transparent()" [class.companion]="!!companion()">
+      <canvas
+        #canvas
+        class="preview-canvas"
+        role="img"
+        [attr.aria-label]="'mentorEditor.previewAria' | t: { name: name() }"
+      ></canvas>
+      @if (!webgl()) {
+        <p class="preview-note">{{ 'mentorEditor.noPreview' | t }}</p>
+      }
+    </div>
+  `,
+  styleUrl: './mentor-preview.component.css',
+})
+export class MentorPreviewComponent {
+  /** Look to show. */
+  readonly look = input.required<MentorLook>();
+  /** Name of the guide, for the screen reader description. */
+  readonly name = input.required<string>();
+  /** Renders without the scene background so the guide stands on the page. */
+  readonly transparent = input(false);
+  /** Faces the camera and waves with the right arm instead of turning slowly. */
+  readonly waving = input(false);
+  /** Pet id (e.g. 'fox') that stands beside the guide, on the side opposite his waving arm. */
+  readonly companion = input<string | null>(null);
+
+  protected readonly webgl = signal(true);
+
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly avatars = inject(AvatarModularService);
+
+  private renderer: THREE.WebGLRenderer | null = null;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(30, 3 / 4, 0.01, 100);
+  private guide: THREE.Group | null = null;
+  private frame = 0;
+  private build = 0;
+  private destroyed = false;
+  private rig: Partial<Record<RigBoneName, THREE.Bone>> = {};
+  private readonly rest = new Map<THREE.Bone, THREE.Quaternion>();
+  private armSide = -1;
+  private shadows: THREE.Mesh[] = [];
+  private pet: THREE.Group | null = null;
+  private petFitted = false;
+  private lastTime = 0;
+  private observer: ResizeObserver | null = null;
+  private guideBox: THREE.Box3 | null = null;
+
+  constructor() {
+    afterNextRender(() => this.start());
+    effect(() => {
+      const look = this.look();
+      if (this.renderer) void this.show(look);
+    });
+    inject(DestroyRef).onDestroy(() => this.stop());
+  }
+
+  private start(): void {
+    const canvas = this.canvas().nativeElement;
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: this.transparent(),
+      });
+    } catch {
+      this.webgl.set(false);
+      return;
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.resize();
+    // The buffer and the camera always follow the box CSS actually gives the canvas.
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => this.resize());
+      this.observer.observe(canvas);
+    }
+    if (this.transparent()) this.renderer.setClearColor(TRANSPARENT_CLEAR_COLOR, 0);
+    else this.scene.background = new THREE.Color(SCENE_BACKGROUND);
+    this.scene.add(new THREE.HemisphereLight(0xffedd5, 0x334155, 1.4));
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(-2, 4, 3);
+    this.scene.add(sun);
+    void this.show(this.look());
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const loop = (): void => {
+      if (this.destroyed || !this.renderer) return;
+      const now = performance.now() / 1000;
+      const dt = Math.min(now - (this.lastTime || now), 0.1);
+      this.lastTime = now;
+      this.placeCompanion();
+      // The idle clip advances first; the procedural arm pose is written afterwards.
+      if (!still) (this.pet?.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(dt);
+      if (this.waving()) this.animate(now, still);
+      else if (this.guide && !still) this.guide.rotation.y += 0.008;
+      this.renderer.render(this.scene, this.camera);
+      this.frame = requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  /** Builds the guide with the look and frames it; a slower build never replaces a newer one. */
+  private async show(look: MentorLook): Promise<void> {
+    const ticket = ++this.build;
+    let group: THREE.Group;
+    let built: Awaited<ReturnType<AvatarModularService['buildAvatar']>>;
+    try {
+      const companion = this.companion();
+      const config = companion
+        ? { ...mentorAvatarConfig(look), pet: companion }
+        : mentorAvatarConfig(look);
+      built = await this.avatars.buildAvatar(config);
+      group = built.group;
+    } catch {
+      return;
+    }
+    if (this.destroyed || ticket !== this.build) return;
+    if (this.guide) this.scene.remove(this.guide);
+    group.rotation.y = this.waving() ? 0 : (this.guide?.rotation.y ?? 0.4);
+    this.rig = {};
+    this.rest.clear();
+    if (this.waving()) {
+      for (const name of RIG_BONE_NAMES) {
+        const bone = findBone(group, name);
+        if (bone) {
+          this.rig[name] = bone;
+          this.rest.set(bone, bone.quaternion.clone());
+        }
+      }
+      group.updateMatrixWorld(true);
+      // The character's right arm is on the -x side while it faces the camera.
+      const upper = this.rig.upperarmr;
+      this.armSide = upper ? Math.sign(upper.getWorldPosition(new THREE.Vector3()).x) || -1 : -1;
+    }
+    this.guide = group;
+    this.scene.add(group);
+    if (this.pet) this.scene.remove(this.pet);
+    this.pet = built.groundPet;
+    this.petFitted = false;
+    if (this.pet) this.scene.add(this.pet);
+    const box = new THREE.Box3().setFromObject(group);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const distance =
+      (size.y / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) *
+      (this.transparent() ? TRANSPARENT_FRAMING : 1.25);
+    // With a companion the pair is centred: the pet stands on the +x side (the guide's left).
+    // Looking a bit above the middle puts the feet lower in the frame: less dead space under them.
+    const lookUp = this.transparent() ? 0.15 : 0.05;
+    const shift = this.pet ? size.y * 0.25 : 0;
+    this.camera.position.set(center.x + shift, center.y + size.y * lookUp, center.z + distance);
+    this.camera.lookAt(center.x + shift, center.y + size.y * lookUp, center.z);
+    this.guideBox = box;
+    this.clearShadows();
+    if (this.transparent()) this.addShadow(center.x, box.min.y, center.z, size.y * 0.3);
+  }
+
+  /** Once the pet model has loaded: sizes it against the guide and stands it beside him. */
+  private placeCompanion(): void {
+    const pet = this.pet;
+    const guide = this.guideBox;
+    if (!pet || !guide || this.petFitted || !pet.children.length) return;
+    this.petFitted = true;
+    pet.scale.setScalar(1);
+    const own = new THREE.Box3().setFromObject(pet).getSize(new THREE.Vector3());
+    pet.scale.setScalar((guide.getSize(new THREE.Vector3()).y * COMPANION_HEIGHT) / (own.y || 1));
+    // Turned slightly toward the guide (-x), still mostly facing the camera.
+    pet.rotation.y = -0.45;
+    const fit = new THREE.Box3().setFromObject(pet);
+    pet.position.set(
+      guide.max.x + COMPANION_GAP - fit.min.x,
+      guide.min.y - fit.min.y,
+      guide.getCenter(new THREE.Vector3()).z,
+    );
+    if (this.transparent()) {
+      const petBox = new THREE.Box3().setFromObject(pet);
+      const c = petBox.getCenter(new THREE.Vector3());
+      this.addShadow(c.x, petBox.min.y, c.z, petBox.getSize(new THREE.Vector3()).x * 0.6);
+    }
+  }
+
+  /**
+   * The rig has no wave clip, so the pose is procedural: every bone resets to rest first (offsets
+   * never accumulate), then small out-of-phase motions are layered on, the waving arm last.
+   * `still` keeps the raised arm and skips the idle motion.
+   */
+  private animate(t: number, still: boolean): void {
+    const { hips, spine, chest, head, upperarml, lowerarml, wristl } = this.rig;
+    const { upperarmr, lowerarmr, wristr } = this.rig;
+    for (const [bone, q] of this.rest) bone.quaternion.copy(q);
+    this.guide?.updateMatrixWorld(true);
+    // The left arm hangs relaxed whatever the rig's rest pose is (it may be an A or T pose).
+    if (upperarml && lowerarml && wristl) {
+      const out = relaxedArmDirection(-this.armSide);
+      aimBone(upperarml, lowerarml, out);
+      // About 17 degrees of abduction for the upper arm, a little more for the forearm.
+      aimBone(lowerarml, wristl, relaxedArmDirection(-this.armSide, 0.42));
+    }
+    if (!still) {
+      if (hips) {
+        rotateBone(hips, AXIS_Z, 0.035 * Math.sin(t * 0.9));
+        rotateBone(hips, AXIS_Y, 0.05 * Math.sin(t * 0.55 + 1));
+      }
+      // Breathing, about 0.25 Hz.
+      if (spine) rotateBone(spine, AXIS_X, 0.025 * Math.sin(t * 1.57));
+      if (chest) {
+        rotateBone(chest, AXIS_X, 0.02 * Math.sin(t * 1.57 + 0.4));
+        rotateBone(chest, AXIS_Z, -0.03 * Math.sin(t * 0.9));
+      }
+      if (head) {
+        // Drifts around, and now and then glances toward the companion (+x).
+        const glance = Math.max(0, Math.sin(t * 0.4 + 1)) ** 3 * 0.45;
+        rotateBone(head, AXIS_Y, 0.12 * Math.sin(t * 0.5) + glance);
+        rotateBone(head, AXIS_X, 0.05 * Math.sin(t * 0.7 + 2));
+        rotateBone(head, AXIS_Z, 0.04 * Math.sin(t * 0.6 + 4));
+      }
+      // The resting arm sways a little instead of hanging frozen.
+      if (upperarml) rotateBone(upperarml, AXIS_Z, 0.03 * Math.sin(t * 0.9 + 2));
+    }
+    if (!upperarmr || !lowerarmr || !wristr) return;
+    const side = this.armSide;
+    // Upper arm raised about 30 degrees above horizontal, well out to the side so it clears the head.
+    const lift = still ? 0 : 0.06 * Math.sin(t * 1.2);
+    aimBone(upperarmr, lowerarmr, new THREE.Vector3(side * 1.8, 1 + lift, 0));
+    // The forearm swings between vertical and 55 degrees outward (never toward the head): the wave.
+    const swing = still ? 0.5 : 0.5 + 0.45 * Math.sin(t * 8);
+    aimBone(lowerarmr, wristr, new THREE.Vector3(side * Math.sin(swing), Math.cos(swing), 0));
+    // The hand follows through a beat later.
+    if (!still) rotateBone(wristr, AXIS_Z, 0.35 * Math.sin(t * 8 - 1.2));
+  }
+
+  private addShadow(x: number, y: number, z: number, radius: number): void {
+    const shadow = createContactShadow(radius);
+    shadow.position.set(x, y + 0.002, z);
+    this.scene.add(shadow);
+    this.shadows.push(shadow);
+  }
+
+  private clearShadows(): void {
+    for (const shadow of this.shadows) {
+      this.scene.remove(shadow);
+      shadow.geometry.dispose();
+      const material = shadow.material as THREE.MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.shadows = [];
+  }
+
+  /** Syncs drawing buffer and camera aspect with the rendered canvas box. */
+  private resize(): void {
+    if (!this.renderer) return;
+    const { width, height } = this.canvas().nativeElement.getBoundingClientRect();
+    // No layout (e.g. a test DOM): fall back to the editor's default 3:4 box.
+    const w = width > 0 && height > 0 ? width : 240;
+    const h = width > 0 && height > 0 ? height : 320;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private stop(): void {
+    this.observer?.disconnect();
+    this.destroyed = true;
+    cancelAnimationFrame(this.frame);
+    this.pet = null;
+    this.clearShadows();
+    this.renderer?.dispose();
+    this.renderer = null;
+  }
+}

@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
@@ -15,12 +17,14 @@ import {
   UnlockedNodeDetail,
   NodeRules,
   PrerequisiteMode,
+  RuleGroup,
   Progress,
   Roadmap,
   Section,
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
+  sortOrderOf,
 } from './roadmap.models';
 import { levelFromCurve } from '../mocks/level-curve';
 import {
@@ -202,17 +206,29 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
-  addActivity(courseCohortId: string, sectionId: string, dto: NewActivity): Observable<Activity> {
+  addActivity(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
     if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    const orders = section.activities.map((a, i) => sortOrderOf(a, i));
+    const order = sortOrder ?? (orders.length ? Math.max(...orders) + 1 : 1);
+    const index = section.activities.findIndex((a, i) => sortOrderOf(a, i) >= order);
+    const at = index < 0 ? section.activities.length : index;
     const activity: Activity = {
       id: `${sectionId}-a${Date.now().toString(36)}`,
       ...this.normalize(dto),
-      ...positionDefault(section.activities.length),
+      ...positionDefault(at),
+      sortOrder: order,
     };
-    section.activities.push(activity);
+    section.activities.splice(at, 0, activity);
+    // Keep the mock's order contiguous, like a renumbered backend.
+    section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -242,6 +258,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
+      // The nodes whose combined rule required it lose that leaf (and the groups it empties).
+      for (const other of roadmap.sections.flatMap(s => s.activities)) {
+        if (!other.rule || !ruleLeaves(other.rule).includes(activityId)) continue;
+        const pruned = withoutElement(other.rule, activityId);
+        if (needsRuleTree(pruned)) other.rule = pruned;
+        else delete other.rule;
+      }
       this.save(roadmap);
     }
     return of(void 0);
@@ -303,6 +326,30 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(bySection);
   }
 
+  reorderActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
+    const from = section.activities.findIndex(a => a.id === activityId);
+    if (from < 0) return of(void 0);
+    const [activity] = section.activities.splice(from, 1);
+    const targetIndex = section.activities.findIndex(a => a.id === targetActivityId);
+    if (targetIndex < 0) {
+      section.activities.splice(from, 0, activity);
+      return of(void 0);
+    }
+    section.activities.splice(before ? targetIndex : targetIndex + 1, 0, activity);
+    section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
   moveNode(
     courseCohortId: string,
     sectionId: string,
@@ -335,6 +382,15 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !this.node(roadmap, nodeOriginId) || !this.node(roadmap, nodeDestinationId)) {
       return throwError(() => new RoadmapApiError('El nodo no existe en este roadmap', 404));
     }
+    if (this.hasCombinedRule(roadmap, nodeDestinationId)) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'El nodo tiene reglas combinadas: editalas desde el editor de reglas',
+            409,
+          ),
+      );
+    }
     const alreadyExists = roadmap.connections.some(
       c => c.nodeOriginId === nodeOriginId && c.nodeDestinationId === nodeDestinationId,
     );
@@ -359,6 +415,16 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   removeConnection(courseCohortId: string, connectionId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
+    const removed = roadmap.connections.find(c => c.id === connectionId);
+    if (removed && this.hasCombinedRule(roadmap, removed.nodeDestinationId)) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'El nodo tiene reglas combinadas: editalas desde el editor de reglas',
+            409,
+          ),
+      );
+    }
     roadmap.connections = roadmap.connections.filter(c => c.id !== connectionId);
     this.save(roadmap);
     return of(void 0);
@@ -374,6 +440,32 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     nodeId: string,
     mode: PrerequisiteMode,
     prerequisiteNodeIds: string[],
+  ): Observable<NodeRules> {
+    return this.applyRules(courseCohortId, nodeId, mode, prerequisiteNodeIds);
+  }
+
+  /**
+   * Mirrors `PATCH /nodes/{nodeId}/rules` with `{ rule }` (HU-59): the same checks as the flat
+   * form on every leaf, plus the tree ones (400 `empty group`, a node twice in one group, too
+   * deep). The tree is kept on the node; the edges of the graph are its leaves.
+   */
+  updateRuleTree(courseCohortId: string, nodeId: string, rule: RuleGroup): Observable<NodeRules> {
+    const issue = validateRule(rule)[0];
+    if (issue) {
+      return throwError(
+        () => new RoadmapApiError(`La regla del nodo ${nodeId} no es válida: ${issue.code}.`, 400),
+      );
+    }
+    return this.applyRules(courseCohortId, nodeId, rule.op, ruleLeaves(rule), rule);
+  }
+
+  /** Shared by the flat and the tree form: validates every leaf, then replaces the rules. */
+  private applyRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+    rule?: RuleGroup,
   ): Observable<NodeRules> {
     const roadmap = this.roadmapOf(courseCohortId);
     const node = roadmap && this.node(roadmap, nodeId);
@@ -421,8 +513,22 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       ),
     ];
     node.prerequisiteMode = mode;
+    // Only a nested rule is kept as a tree: a flat one is already the mode + the edges.
+    if (rule && needsRuleTree(rule)) node.rule = structuredClone(rule);
+    else delete node.rule;
     this.save(roadmap);
-    return of({ nodeId, mode, prerequisiteNodeIds: wanted });
+    return of({
+      nodeId,
+      mode,
+      prerequisiteNodeIds: wanted,
+      ...(node.rule ? { rule: structuredClone(node.rule) } : {}),
+    });
+  }
+
+  /** Whether the node has a rule with groups, which a flat edge edit would flatten. */
+  private hasCombinedRule(roadmap: Roadmap, nodeId: string): boolean {
+    const rule = this.node(roadmap, nodeId)?.rule;
+    return !!rule && needsRuleTree(rule);
   }
 
   /**
@@ -434,6 +540,40 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     mode: PrerequisiteMode,
     prerequisiteSectionIds: string[],
+  ): Observable<void> {
+    return this.applySectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds);
+  }
+
+  /**
+   * Mirrors `PATCH /sections/{sectionId}/rules` with `{ rule }` (HU-58): the same checks as the
+   * flat form on every unit, plus 400 for a `minXp` that is not a whole number of zero or more.
+   * The tree is kept on the unit only when it says more than mode + units (a minimum XP).
+   */
+  updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    const issue = validateRule(rule)[0];
+    if (issue) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La regla de la unidad ${sectionId} no es válida: ${issue.code}.`,
+            400,
+          ),
+      );
+    }
+    return this.applySectionRules(courseCohortId, sectionId, rule.op, ruleLeaves(rule), rule);
+  }
+
+  /** Shared by the flat and the tree form: validates every unit, then replaces the rules. */
+  private applySectionRules(
+    courseCohortId: string,
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+    rule?: RuleGroup,
   ): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
@@ -470,6 +610,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     section.prerequisiteMode = mode;
     section.prerequisiteSectionIds = wanted;
+    if (rule && needsRuleTree(rule)) section.rule = structuredClone(rule);
+    else delete section.rule;
     this.save(roadmap);
     return of(void 0);
   }
@@ -491,18 +633,27 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly. It is not
-   * persisted: it depends on the roadmap's current rules, so it is derived on each read.
+   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly, and what is
+   * left of the node's rule when that is the reason (T-59.5). It is not persisted: it depends on the
+   * roadmap's current rules, so it is derived on each read.
    */
   private withBlockReasons(courseCohortId: string, progress: Progress): Progress {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return progress;
+    const completed = new Set(
+      progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
+    );
     const nodes = progress.nodes.map(node => {
       if (node.status !== 'locked') return node;
       const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
-      return { ...node, blockReason: blockReasonOf(roadmap, section, activity, progress) };
+      const blockReason = blockReasonOf(roadmap, section, activity, progress);
+      const missing =
+        blockReason === 'prerequisite_pending' && activity.rule
+          ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
+          : null;
+      return { ...node, blockReason, ...(missing ? { missing } : {}) };
     });
     return { ...progress, nodes };
   }
@@ -552,7 +703,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
           return other !== undefined && this.node(other, nodeId) !== undefined;
         });
       return inOtherCourse
-        ? throwError(() => new RoadmapApiError('El nodo no pertenece al curso-cohorte', 403))
+        ? throwError(() => new RoadmapApiError('El nodo no pertenece al curso', 403))
         : throwError(() => new RoadmapApiError('No existe el nodo', 404));
     }
     if (activity.type !== 'theory') {
@@ -650,7 +801,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) {
-      return throwError(() => new RoadmapApiError('No existe el curso-cohorte', 404));
+      return throwError(() => new RoadmapApiError('No existe el curso', 404));
     }
     const activity = this.node(roadmap, nodeId);
     if (activity?.type !== 'theory') {

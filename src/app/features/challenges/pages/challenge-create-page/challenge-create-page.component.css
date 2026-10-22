@@ -1,82 +1,77 @@
 :host {
-  display: block;
+  display: flex;
   min-width: 0;
+  min-height: 100%;
 }
 
 .create-page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 1rem;
+  min-height: 100%;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
-.page-header {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.title-block {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.page-subtitle {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-/* Fill the viewport below the topbar: the form centers in the free space and the actions stay bottom-right. */
-@media (width > 820px) {
-  .create-page {
-    min-height: calc(100dvh - 7.5rem);
-  }
-
-  .create-challenge-form {
-    flex: 1;
-    align-content: center;
-  }
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .create-challenge-form,
 .form-section {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.form-section[hidden] {
-  display: none;
+/* Basics, type/difficulty/retries and the dates across; then the two settings cards side by side. */
+.cards-grid {
+  display: grid;
+  flex: 1;
+  align-content: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 
-.form-grid {
+.cards-grid > * {
+  min-width: 0;
+}
+
+.card-wide {
+  grid-column: 1 / -1;
+}
+
+.intro-grid,
+.card-fields {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem 1rem;
+  gap: var(--space-2) var(--space-3);
   align-items: start;
 }
 
-.form-grid > * {
-  min-width: 0;
+.intro-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.deadline-inputs {
-  grid-column: span 2;
+.card-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dates-grid {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
 }
 
-.mandatory-check-cell {
-  grid-column: span 2;
-
-  /* Line the checkbox up with the date inputs, below their labels. */
-  padding-top: 1.875rem;
-}
-
-@media (width <= 64rem) {
-  .form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* The date gets the room its hint needs to stay on one line; the time needs less. */
+.deadline-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 .page-actions {
@@ -84,11 +79,11 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding-block: 0.75rem;
+  padding-block: var(--space-2);
   background: var(--tpi-bg);
 }
 
@@ -98,27 +93,19 @@
 }
 
 @media (width <= 40rem) {
-  .form-grid {
+  .cards-grid,
+  .dates-grid,
+  .intro-grid,
+  .card-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .deadline-inputs,
-  .mandatory-check-cell {
-    grid-column: auto;
-  }
-
-  .mandatory-check-cell {
-    padding-top: 0;
-  }
-
-  .page-actions,
-  .modal-actions {
+  .page-actions {
     flex-direction: column-reverse;
     align-items: stretch;
   }
 
-  .page-actions > *,
-  .modal-actions > * {
+  .page-actions > * {
     width: 100%;
   }
 }
@@ -130,28 +117,14 @@
   }
 }
 
-.advanced-toggle-block {
-  display: grid;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--tpi-border);
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
 }
 
-.standard-summary {
-  margin: 0;
-  padding-left: 2.25rem;
-  font-size: 0.8125rem;
-  color: var(--tpi-text-secondary);
-}
-
-.standard-summary-title {
-  margin-right: 0.375rem;
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
+.field-help-slot {
+  position: absolute;
+  top: -0.125rem;
+  right: 0;
 }

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
@@ -23,9 +24,8 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
-            <generic-badge tone="gold" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">
+              <generic-badge tone="success" size="sm">
                 {{ 'islandCard.completeShort' | t }}
               </generic-badge>
             }
@@ -40,18 +40,31 @@ import type { Section } from '../../domain/world-gen/world-types';
       <div class="hover-stats">
         <span class="hover-stat">
           🏰
-          {{
-            'islandCard.towers'
-              | t
-                : {
-                    n: section().modules.length,
-                    word:
-                      (section().modules.length === 1
-                        ? 'islandCard.towerOne'
-                        : 'islandCard.towerMany'
-                      ) | t,
-                  }
-          }}
+          @if (towerCount() > 0 || total() === 0) {
+            {{
+              'islandCard.towers'
+                | t
+                  : {
+                      n: towerCount(),
+                      word:
+                        (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
+                    }
+            }}
+          }
+          @if (towerCount() > 0 && total() > 0) {
+            ·
+          }
+          @if (total() > 0) {
+            {{
+              'islandCard.contents'
+                | t
+                  : {
+                      n: total(),
+                      word:
+                        (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
+                    }
+            }}
+          }
         </span>
         <span class="hover-stars">⭐ {{ visited() }}/{{ total() }}</span>
       </div>
@@ -66,11 +79,11 @@ import type { Section } from '../../domain/world-gen/world-types';
       width: 18rem;
       padding: 0.875rem;
       border-radius: 1rem;
-      background: rgb(2 6 23 / 0.9);
-      border: 1px solid rgb(251 191 36 / 0.5);
+      background: color-mix(in srgb, var(--tpi-bg) 90%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 50%, transparent);
       backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text);
       transform: translateX(-50%);
       transition: opacity 0.15s;
       pointer-events: none;
@@ -80,13 +93,13 @@ import type { Section } from '../../domain/world-gen/world-types';
       margin-top: -1rem;
     }
     .hover-card.below {
-      margin-top: 1rem;
+      margin-top: var(--space-4);
     }
     .hover-head {
       display: flex;
       align-items: center;
       gap: 0.625rem;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--space-2);
     }
     .emoji-tile {
       display: flex;
@@ -95,9 +108,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       flex-shrink: 0;
       padding: 0.375rem;
       border-radius: 0.75rem;
-      background: rgb(255 255 255 / 0.1);
-      border: 1px solid rgb(255 255 255 / 0.15);
-      box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 15%, transparent);
+      box-shadow: inset 0 2px 4px color-mix(in srgb, var(--tpi-text) 15%, transparent);
       font-size: 1.5rem;
     }
     .hover-body {
@@ -109,7 +122,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       font-family: var(--font-display);
       font-size: 0.9375rem;
       font-weight: 700;
-      color: #fcd34d;
+      color: var(--accent-gold);
       white-space: nowrap;
       text-overflow: ellipsis;
     }
@@ -123,52 +136,56 @@ import type { Section } from '../../domain/world-gen/world-types';
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--space-2);
       overflow: hidden;
       font-family: var(--font-ui);
       font-size: 0.75rem;
       line-height: 1.5;
-      color: #cbd5e1;
+      color: var(--tpi-text-secondary);
     }
     .hover-stats {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      gap: var(--space-2);
       padding-top: 0.375rem;
-      border-top: 1px solid rgb(255 255 255 / 0.1);
+      border-top: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
       font-family: var(--font-ui);
       font-size: 0.6875rem;
-      color: #cbd5e1;
+      color: var(--tpi-text-secondary);
     }
     .hover-stat {
       display: flex;
       align-items: center;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
     .hover-stars {
       font-family: var(--font-ui);
       font-size: 0.6875rem;
       font-weight: 700;
-      color: #fcd34d;
+      color: var(--accent-gold);
     }
     .hover-cta {
-      margin-top: 0.5rem;
+      margin-top: var(--space-2);
       padding: 0.125rem 0;
-      border: 1px solid rgb(14 165 233 / 0.2);
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 20%, transparent);
       border-radius: 0.25rem;
-      background: rgb(8 47 73 / 0.4);
+      background: color-mix(in srgb, var(--tpi-bg) 40%, transparent);
       font-family: var(--font-ui);
       font-size: 0.6875rem;
       text-align: center;
-      color: rgb(125 211 252 / 0.9);
+      color: color-mix(in srgb, var(--accent-primary) 90%, transparent);
     }
   `,
 })
 export class IslandHoverCardComponent {
   readonly section = input.required<Section>();
+
+  /** Towers of the island: the stretch of chests of a unit without challenges is not one. */
+  protected readonly towerCount = computed(
+    () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
+  );
   readonly emoji = input.required<string>();
-  readonly biomeLabel = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);

@@ -7,10 +7,17 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -18,6 +25,8 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -50,7 +59,8 @@ import {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
+    GenericConfirmModal,
     OfferEditorHeadComponent,
     OfferFormComponent,
     ManageForbiddenStateComponent,
@@ -63,11 +73,8 @@ import {
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
-          [courseId]="courseId()"
-          [cohortName]="courseName()"
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
-          [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {
@@ -93,15 +100,16 @@ import {
             </generic-button>
           </generic-callout>
         } @else if (catalog.isLoading() || !canMutate()) {
-          <div class="loading-box">
-            <generic-spinner
-              [label]="
+          <div class="loading" aria-busy="true">
+            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+            <p class="tpi-sr-only" role="status">
+              {{
                 (canMutate()
                   ? 'marketplace.manage.loadingOffer'
                   : 'marketplace.manage.loadingCohort'
                 ) | t
-              "
-            />
+              }}
+            </p>
           </div>
         } @else if (loadError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.offerLoadFailedTitle' | t">
@@ -121,41 +129,31 @@ import {
             [initialValue]="offer()"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
+            [cohortEndDate]="cohortEndDate()"
+            [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
             (cancelled)="goBack()"
           />
         }
       </section>
     }
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-      box-sizing: border-box;
-      min-width: 0;
-    }
-
-    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
-       drop this and the host padding once that shell lands in core. */
-    :host-context(main.content) {
-      padding: 0;
-    }
-
-    .editor-page {
-      display: grid;
-      gap: 1.25rem;
-    }
-
-    .loading-box {
-      display: flex;
-      justify-content: center;
-      padding: 3rem;
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
     }
   `,
+  styleUrl: './edit-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditOfferPageComponent {
+export class EditOfferPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -179,6 +177,7 @@ export class EditOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+  readonly cohortEndDate = this.context.courseEndDate(() => this.courseId());
 
   /** The cohort lookup failed: without it nobody knows what may be changed here. */
   readonly contextFailed = this.context.courseFailed(() => this.courseId());
@@ -232,6 +231,15 @@ export class EditOfferPageComponent {
     );
   });
 
+  private readonly form = viewChild(OfferFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
+
   constructor() {
     // Reset a sticky forbidden state whenever the route navigates to a different course/offer.
     effect(() => {
@@ -277,7 +285,8 @@ export class EditOfferPageComponent {
       next: updated => {
         this.isSubmitting.set(false);
         this.toast.success(this.i18n.t('marketplace.manage.saved', { name: updated.customName }));
-        this.goBack();
+        this.form()?.markSaved();
+        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

@@ -10,6 +10,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -25,19 +26,22 @@ import {
   AlertThresholdRequest,
   OPERATIONAL_ALERT_INDICATORS,
 } from '../../data-access/alerts.models';
-import { SidePanelComponent } from '../../../../../../core/ui/side-panel/side-panel.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
 /**
- * Presentational form to create or edit an alert threshold, shown in the side panel next to
- * the thresholds table (the page lays them out side by side).
+ * Presentational form to create or edit an alert threshold, shown in a drawer over the page
+ * (the thresholds table stays behind it).
  */
 @Component({
   selector: 'app-alert-threshold-modal',
   standalone: true,
   imports: [
-    SidePanelComponent,
+    CoursePickerComponent,
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericInput,
     GenericSelect,
     GenericSwitch,
@@ -53,6 +57,9 @@ export class AlertThresholdModalComponent {
   /** Whether a mutation is currently in progress. */
   readonly isSaving = input<boolean>(false);
 
+  /** Why the last save failed, shown inside the drawer, which covers the page behind it. */
+  readonly saveError = input<string | null>(null);
+
   /** Threshold being edited, or null if creating a new one. */
   readonly initialThreshold = input<AlertThreshold | null>(null);
 
@@ -62,6 +69,9 @@ export class AlertThresholdModalComponent {
    * may be partial; the backend HTTP 409 conflict acts as the canonical source of truth.
    */
   readonly existingThresholds = input<AlertThreshold[]>([]);
+
+  /** Names of the courses by id, to name the course of a duplicate threshold. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Emitted with the payload when saving. */
   readonly save = output<AlertThresholdRequest>();
@@ -145,9 +155,9 @@ export class AlertThresholdModalComponent {
   }
 
   /**
-   * Keeps course identifier and marks form as interacted.
+   * Keeps the course picked and marks the form as interacted.
    *
-   * @param value text typed in the course field.
+   * @param value id of the course picked; empty for the whole platform.
    */
   onCourseIdChange(value: string): void {
     this.courseId.set(value);
@@ -192,18 +202,6 @@ export class AlertThresholdModalComponent {
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');
 
-  /** Error text for the course identifier input. */
-  readonly courseIdError = computed<string>(() => {
-    const trimmed = this.courseId().trim();
-    if (trimmed.toUpperCase() === 'ALL') {
-      return 'El ID de curso no puede ser "ALL" (palabra reservada).';
-    }
-    if (trimmed.length > 64) {
-      return 'El ID de curso no puede superar los 64 caracteres.';
-    }
-    return '';
-  });
-
   /** Error text when a duplicate threshold exists for the indicator and scope. */
   readonly duplicateError = computed<string>(() => {
     if (this.isEditing()) {
@@ -212,7 +210,7 @@ export class AlertThresholdModalComponent {
     const rawTarget = this.courseId().trim();
     const targetCourseNormalized = rawTarget ? rawTarget.toLowerCase() : null;
 
-    const exists = this.existingThresholds().some(th => {
+    const duplicate = this.existingThresholds().find(th => {
       const existingCourseNormalized = th.courseId?.trim()
         ? th.courseId.trim().toLowerCase()
         : null;
@@ -221,9 +219,12 @@ export class AlertThresholdModalComponent {
       );
     });
 
-    if (exists) {
+    if (duplicate) {
+      // The course is named, never shown by its identifier.
+      const courseName = this.courseNames().get(duplicate.courseId ?? '');
+      const course = courseName ? ` "${courseName}"` : ' elegido';
       return targetCourseNormalized
-        ? `Ya existe un umbral para el indicador "${this.indicatorLabels[this.indicator()]}" en el curso "${rawTarget}".`
+        ? `Ya existe un umbral para el indicador "${this.indicatorLabels[this.indicator()]}" en el curso${course}.`
         : `Ya existe un umbral global para el indicador "${this.indicatorLabels[this.indicator()]}".`;
     }
     return '';
@@ -290,12 +291,7 @@ export class AlertThresholdModalComponent {
    * Evaluates field and form-level errors in deterministic order without duplicating rules.
    */
   readonly validationError = computed<string | null>(() => {
-    const first = [
-      this.courseIdError(),
-      this.duplicateError(),
-      this.minError(),
-      this.maxError(),
-    ].find(Boolean);
+    const first = [this.duplicateError(), this.minError(), this.maxError()].find(Boolean);
     if (first) {
       return first;
     }
@@ -305,6 +301,10 @@ export class AlertThresholdModalComponent {
   });
 
   onSave(): void {
+    // Enter in a field submits the form even while the save button is disabled.
+    if (this.isSaving()) {
+      return;
+    }
     this.showErrors.set(true);
     if (this.validationError()) {
       return;

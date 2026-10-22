@@ -1,11 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
-import { GenericEmptyState, GenericSpinner, ToastService } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSearchField, GenericSelect, ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -29,7 +30,22 @@ import {
   ManualEnrollmentResult,
 } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
+import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
+
+interface FakeCohortContextFacade {
+  cohort: () => { id: string; name: string; professorId?: string; invitationCode?: string };
+  membership: Signal<unknown>;
+  canWrite: Signal<boolean>;
+  isStudent: WritableSignal<boolean>;
+  isRegeneratingCode: Signal<boolean>;
+  regenerateCodeError: Signal<string>;
+  isSavingCode: Signal<boolean>;
+  saveCodeError: Signal<string>;
+  regenerateInvitationCode: ReturnType<typeof vi.fn>;
+  setInvitationCode: ReturnType<typeof vi.fn>;
+  clearSaveCodeError: ReturnType<typeof vi.fn>;
+}
 
 class MockCohortGroupsService {
   readonly groupsData = signal<CohortGroup[]>([
@@ -155,6 +171,24 @@ class MockCoursesService {
       status: 'REJECTED',
       enrollmentType: 'REGULAR',
       active: false,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+
+  lastReactivated?: string;
+  failReactivate = false;
+  reactivateEnrollment(enrollmentId: string): Observable<EnrollmentResponse> {
+    this.lastReactivated = enrollmentId;
+    if (this.failReactivate) {
+      return throwError(() => new Error('Error al volver a activar'));
+    }
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'VALIDATED',
+      enrollmentType: 'REGULAR',
+      active: true,
       createdAt: '2026-03-01T10:00:00Z',
     });
   }
@@ -327,6 +361,7 @@ describe('CohortParticipantsPageComponent', () => {
   let coursesService: MockCoursesService;
   let csvImportService: MockCsvImportService;
   let toastService: MockToastService;
+  let facadeStub: FakeCohortContextFacade;
   let savedBlobs: { blob: Blob; filename: string }[] = [];
 
   beforeEach(async () => {
@@ -335,6 +370,29 @@ describe('CohortParticipantsPageComponent', () => {
     csvImportService = new MockCsvImportService();
     toastService = new MockToastService();
     savedBlobs = [];
+    facadeStub = {
+      cohort: (): {
+        id: string;
+        name: string;
+        professorId?: string;
+        invitationCode?: string;
+      } => ({
+        id: 'cohort-100',
+        name: 'Cohorte 2026',
+        professorId: 'prof-1',
+        invitationCode: 'JOIN-2026',
+      }),
+      membership: signal(null),
+      canWrite: signal(true),
+      isStudent: signal(false),
+      isRegeneratingCode: signal(false),
+      regenerateCodeError: signal(''),
+      isSavingCode: signal(false),
+      saveCodeError: signal(''),
+      regenerateInvitationCode: vi.fn(),
+      setInvitationCode: vi.fn(),
+      clearSaveCodeError: vi.fn(),
+    };
     const mockBlobSaver = (blob: Blob, filename: string): void => {
       savedBlobs.push({ blob, filename });
     };
@@ -366,15 +424,7 @@ describe('CohortParticipantsPageComponent', () => {
         },
         {
           provide: CohortContextFacade,
-          useValue: {
-            cohort: (): { id: string; name: string; professorId?: string } => ({
-              id: 'cohort-100',
-              name: 'Cohorte 2026',
-              professorId: 'prof-1',
-            }),
-            membership: signal(null),
-            canWrite: signal(true),
-          },
+          useValue: facadeStub,
         },
       ],
     }).compileComponents();
@@ -386,13 +436,70 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain(
-      'Participantes de la Cohorte',
+    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
+  });
+
+  it('explains the participants and the invitation code next to their headings', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
     );
+
+    expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  describe('invitation code panel', () => {
+    it('shows the cohort invitation code with writer actions', () => {
+      const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
+      expect(section).not.toBeNull();
+      expect(section?.textContent).toContain('JOIN-2026');
+      expect(section?.textContent).toContain('Personalizar');
+    });
+
+    it('hides the invitation panel for students', () => {
+      facadeStub.isStudent.set(true);
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.invitation-section'),
+      ).toBeNull();
+    });
+
+    it('regenerates the invitation code through the facade', () => {
+      component.regenerateInvitationCode();
+
+      expect(facadeStub.regenerateInvitationCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the custom code modal and closes it after a successful save', () => {
+      component.openCodeModal();
+      fixture.detectChanges();
+
+      expect(component.isCodeModalOpen()).toBe(true);
+      expect(facadeStub.clearSaveCodeError).toHaveBeenCalledTimes(1);
+      expect(fixture.debugElement.query(By.directive(InvitationCodeModalComponent))).not.toBeNull();
+
+      component.saveInvitationCode('NEW-CODE');
+      expect(facadeStub.setInvitationCode).toHaveBeenCalledTimes(1);
+      expect(facadeStub.setInvitationCode.mock.calls[0][0]).toBe('NEW-CODE');
+
+      const onSaved = facadeStub.setInvitationCode.mock.calls[0][1] as () => void;
+      expect(typeof onSaved).toBe('function');
+      onSaved();
+      expect(component.isCodeModalOpen()).toBe(false);
+    });
+  });
+
+  it('saves the exported roster as participantes-curso-<id>.csv', () => {
+    component.exportCsv();
+
+    expect(coursesService.exportCalled).toBe(true);
+    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-curso-cohort-100.csv']);
   });
 
   it('displays students and professors from participants endpoint', () => {
@@ -427,14 +534,10 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('updates searchTerm and resets page on search input', () => {
-    const element = fixture.nativeElement as HTMLElement;
-    const searchInput = element.querySelector<HTMLInputElement>('#participant-search');
-    expect(searchInput).not.toBeNull();
-    if (searchInput) {
-      searchInput.value = 'Riquelme';
-      searchInput.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    }
+    const search = fixture.debugElement.query(By.directive(GenericSearchField));
+    expect(search).not.toBeNull();
+    (search.componentInstance as GenericSearchField).value.set('Riquelme');
+    fixture.detectChanges();
 
     expect(component.searchTerm()).toBe('Riquelme');
     expect(component.page()).toBe(0);
@@ -442,47 +545,12 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
   });
 
-  it('filters participants by role', () => {
-    component.roleFilter.set('PROFESSOR');
-    fixture.detectChanges();
-
-    const filtered = component.filteredParticipants();
-    expect(filtered.length).toBe(1);
-    expect(filtered[0].role).toBe('PROFESSOR');
-    expect(filtered[0].fullName).toBe('Mario Santos');
-  });
-
-  it('filters participants by group', () => {
-    // Groups from cohortGroupsService
-    expect(component.availableGroups().map(g => g.name)).toEqual(['Grupo Alpha', 'Grupo Beta']);
-
-    // Filter by specific group
-    component.groupFilter.set('Grupo Alpha');
-    fixture.detectChanges();
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].groupName).toBe('Grupo Alpha');
-
-    // Filter by UNASSIGNED
-    component.groupFilter.set('UNASSIGNED');
-    fixture.detectChanges();
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
-  });
-
-  it('toggles filter menu popover and accordion sections', () => {
-    expect(component.isFilterMenuOpen()).toBe(false);
-    component.toggleFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(true);
-
-    // Accordion section toggling
-    expect(component.expandedSection()).toBe('role');
-    component.toggleSection('group');
-    expect(component.expandedSection()).toBe('group');
-    component.toggleSection('group');
-    expect(component.expandedSection()).toBeNull();
-
-    component.closeFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(false);
+  it('offers sort, role, group and status selects with translated options', () => {
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect(selects.length).toBe(4);
+    expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
+    expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
+    expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
   it('selects role and group from filter menu and clears them', () => {
@@ -520,42 +588,71 @@ describe('CohortParticipantsPageComponent', () => {
     expect(sorted[0].fullName).toBe('Mario Santos');
   });
 
-  it('toggles sort menu popover and selects sort option', () => {
-    expect(component.isSortMenuOpen()).toBe(false);
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-
-    // Opening filter menu closes sort menu
-    component.toggleFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(true);
-    expect(component.isSortMenuOpen()).toBe(false);
-
-    // Opening sort menu closes filter menu
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-    expect(component.isFilterMenuOpen()).toBe(false);
-
-    // Selecting a sort option sets sortBy and closes sort menu
+  it('applies the picked sort option and resets the page', () => {
+    component.page.set(2);
     component.selectSort('NEWEST_CONNECTION');
     expect(component.sortBy()).toBe('NEWEST_CONNECTION');
-    expect(component.isSortMenuOpen()).toBe(false);
+    expect(component.page()).toBe(0);
 
-    // Toggling sort menu again and closing
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-    component.closeSortMenu();
-    expect(component.isSortMenuOpen()).toBe(false);
+    component.selectSort('anything-else');
+    expect(component.sortBy()).toBe('DEFAULT');
   });
 
-  it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+  it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
     participantsService.loading.set(true);
     fixture.detectChanges();
 
-    const spinner = fixture.debugElement.query(By.directive(GenericSpinner));
-    expect(spinner).not.toBeNull();
-    expect((spinner.componentInstance as GenericSpinner).label()).toContain(
+    const host = fixture.nativeElement as HTMLElement;
+    const loading = host.querySelector<HTMLElement>('.loading-skeleton');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.querySelector('[aria-busy]')).toBeNull();
+    expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
       'Cargando nómina de participantes...',
     );
+  });
+
+  it('keeps the loading status region mounted, empties it once loaded, and stays silent on reload with visible rows (CA-4)', () => {
+    const initialRows = participantsService.mockData();
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector<HTMLElement>('[role="status"].tpi-sr-only');
+    expect(status?.textContent?.trim()).not.toBe('');
+
+    participantsService.mockData.set(initialRows);
+    participantsService.loading.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+
+    // Reload while rows are already visible: do not announce loading or hide the table
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+    expect(host.querySelector('app-cohort-participants-table')).not.toBeNull();
   });
 
   it('renders GenericEmptyState when participants query fails (CA-4)', () => {
@@ -593,7 +690,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const element = emptyState.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No hay participantes');
-    expect(element.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
@@ -765,7 +862,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
-    expect(emptyEl.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(emptyEl.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {
@@ -903,6 +1000,57 @@ describe('CohortParticipantsPageComponent', () => {
       expect(component.statusModalParticipant()).not.toBeNull();
     });
 
+    it('opens and closes reactivate confirmation modal via GenericConfirmModal handlers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(component.isSubmittingReactivation()).toBe(false);
+
+      component.closeReactivateModal();
+      expect(component.reactivateModalParticipant()).toBeNull();
+    });
+
+    it('successfully confirms reactivation calling reactivateEnrollment and reloads resource', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(toastService.lastMessage).toContain('Participante vuelto a activar correctamente');
+      expect(component.reactivateModalParticipant()).toBeNull();
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('performs rollback on reactivation failure and displays action error', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(component.localStatusOverrides().has(student.id)).toBe(false);
+      expect(component.actionError()).toContain('Error al volver a activar');
+      expect(toastService.lastMessage).toContain('Error al volver a activar');
+    });
+
+    it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
+      // With participants present and status error
+      participantsService.error.set(new Error('Network error on reload'));
+      fixture.detectChanges();
+
+      expect(component.hasReloadError()).toBe(true);
+      expect(component.hasError()).toBe(false);
+
+      // Trigger reload from warning
+      participantsService.reloaded = false;
+      component.reloadParticipants();
+      expect(participantsService.reloaded).toBe(true);
+    });
+
     it('deduplicates participants sharing the same userId or email and maintains single row', () => {
       participantsService.mockData.set({
         content: [
@@ -976,6 +1124,49 @@ describe('CohortParticipantsPageComponent', () => {
         selected: true,
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
+    });
+
+    it('sorts participants by column when onSortChange is invoked', () => {
+      participantsService.mockData.set({
+        content: [
+          {
+            id: 'p-1',
+            userId: 'u-1',
+            firstName: 'Zulma',
+            lastName: 'Lopez',
+            email: 'zulma@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+          },
+          {
+            id: 'p-2',
+            userId: 'u-2',
+            firstName: 'Ana',
+            lastName: 'Acosta',
+            email: 'ana@utn.edu.ar',
+            role: 'PROFESSOR',
+            status: 'ACTIVE',
+          },
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 2,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'name', dir: 'asc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
+
+      component.onSortChange({ key: 'name', dir: 'desc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'email', dir: 'asc' });
+      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
     });
   });
 });

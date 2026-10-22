@@ -5,8 +5,10 @@ import type {
   NodeBlockReason,
   NodeDetail,
   NodeStatus,
+  MissingRule,
   NodeType,
   Progress,
+  RuleGroup,
   Section,
   UnlockedNodeDetail,
 } from './roadmap.models';
@@ -49,8 +51,11 @@ export function loadUnitContent(
   port: RoadmapDataPort,
   courseCohortId: string,
   sectionId: string,
+  // Group the student chose (HU-44, T-33.1): the units of the roadmap depend on it.
+  groupId?: string,
 ): Observable<UnitContent> {
-  return port.getRoadmap(courseCohortId).pipe(
+  // Read by the student's unit page, which explains a failure itself: no global toast.
+  return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
       const section = roadmap.sections.find(({ id }) => id === sectionId);
       if (!section) {
@@ -67,9 +72,14 @@ export function loadUnitContent(
   );
 }
 
-/** A unit is locked for the student when it has content and every node only reveals it exists. */
-export function isUnitLocked(nodes: readonly NodeDetail[]): boolean {
-  return nodes.length > 0 && nodes.every(node => node.status === 'locked');
+/**
+ * A unit is locked for the student when it has nodes and every one of them only reveals it exists:
+ * no node to enter. It reads the merged entries, so it covers every node type — units without
+ * content nodes included, which the old content-only check missed. The entry lock derived from the
+ * unit's own rules lives in `sectionLockState`.
+ */
+export function isUnitLocked(entries: readonly UnitNodeEntry[]): boolean {
+  return entries.length > 0 && entries.every(entry => entry.status === 'locked');
 }
 
 /** Read vs visible content nodes, for the summary line above the list. */
@@ -96,11 +106,40 @@ export interface UnitNodeEntry {
   readByMe?: boolean;
   /** Present when locked; `unknown` when the backend sent none, so the list never shows it blank. */
   blockReason?: NodeBlockReason;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string;
+  /**
+   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
+   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
+   */
+  rule?: RuleGroup;
+  missing?: MissingRule;
+}
+
+/**
+ * Names of the nodes the student can see in the whole roadmap, by id, so a rule can name a
+ * prerequisite of another unit. A node that is locked or hidden for the student is left out
+ * (HU-05 CA2), and so is one the roadmap gives no name.
+ */
+export function visibleNodeNamesOf(
+  sections: readonly Section[],
+  progress: Progress | undefined,
+): Map<string, string> {
+  const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
+  const names = new Map<string, string>();
+  for (const activity of sections.flatMap(section => section.activities)) {
+    const row = progressById.get(activity.id);
+    if (row && row.status !== 'locked' && !row.hidden && activity.name) {
+      names.set(activity.id, activity.name);
+    }
+  }
+  return names;
 }
 
 /**
  * Merges every node of a unit, in the teacher's order, with the student's progress. A node with no
  * progress row reads as locked; a content node is also locked when its detail says so (HU-05).
+ * Nodes marked with hidden === true (e.g., from on_unmet HIDDEN restriction) are filtered out (T-49.10).
  *
  * A content node is the exception: its visibility is the detail's (HU-05 CA2), so a momentarily
  * missing row — the progress resource reloading, or the detail not yet loaded — must not hide it.
@@ -114,27 +153,36 @@ export function unitNodeEntriesOf(
 ): UnitNodeEntry[] {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const detailById = new Map(contentDetails.map(detail => [detail.id, detail]));
-  return section.activities.map((activity): UnitNodeEntry => {
-    const nodeProgress = progressById.get(activity.id);
-    const detail = detailById.get(activity.id);
-    const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
-    const locked =
-      activity.type === 'theory'
-        ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
-        : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
-    if (locked) {
+  return section.activities
+    .filter(activity => {
+      const nodeProgress = progressById.get(activity.id);
+      return !nodeProgress?.hidden;
+    })
+    .map((activity): UnitNodeEntry => {
+      const nodeProgress = progressById.get(activity.id);
+      const detail = detailById.get(activity.id);
+      const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+      const locked =
+        activity.type === 'theory'
+          ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
+          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
+      if (locked) {
+        return {
+          ...base,
+          status: 'locked',
+          blockReason:
+            nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
+          availableAt: nodeProgress?.availableAt,
+          ...(activity.rule && nodeProgress?.missing
+            ? { rule: activity.rule, missing: nodeProgress.missing }
+            : {}),
+        };
+      }
       return {
         ...base,
-        status: 'locked',
-        blockReason:
-          nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
+        status: nodeProgress?.status ?? 'enabled',
+        title: detail?.status === 'unlocked' ? detail.title : activity.name,
+        readByMe: detail?.status === 'unlocked' ? detail.readByMe : undefined,
       };
-    }
-    return {
-      ...base,
-      status: nodeProgress?.status ?? 'enabled',
-      title: detail?.status === 'unlocked' ? detail.title : activity.name,
-      readByMe: detail?.status === 'unlocked' ? detail.readByMe : undefined,
-    };
-  });
+    });
 }

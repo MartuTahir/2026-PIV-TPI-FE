@@ -1,5 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 import {
   DraftCounts,
   DraftQuestion,
@@ -9,7 +7,7 @@ import {
   GeneratorProblem,
 } from './question-generator.models';
 import { TheoryTranslate } from './theory-translate';
-import { describeGeneratorError } from './question-generator.rules';
+import { describeGeneratorError, httpFailureOf } from './question-generator.rules';
 
 /** Shortest statement llm-service accepts. */
 export const STATEMENT_MIN_LENGTH = 10;
@@ -20,7 +18,7 @@ export const MULTIPLE_CHOICE_OPTIONS = 4;
 /** Longest option of a multiple choice question. */
 export const OPTION_MAX_LENGTH = 200;
 /** Longest answer of a single word question. */
-export const SINGLE_WORD_MAX_LENGTH = 40;
+export const SHORT_ANSWER_MAX_LENGTH = 40;
 /** Shortest guide answer of an essay question. */
 export const ESSAY_ANSWER_MIN_LENGTH = 20;
 /** Longest guide answer of an essay question. */
@@ -80,18 +78,18 @@ export const validateQuestionEdit = (
         errors.push(t('theoretical.draftReview.validation.trueFalse'));
       }
       break;
-    case 'SINGLE_WORD': {
+    case 'SHORT_ANSWER': {
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer === '' || /\s/.test(answer)) {
         errors.push(t('theoretical.draftReview.validation.singleWord'));
-      } else if (answer.length > SINGLE_WORD_MAX_LENGTH) {
+      } else if (answer.length > SHORT_ANSWER_MAX_LENGTH) {
         errors.push(
-          t('theoretical.draftReview.validation.answerLength', { max: SINGLE_WORD_MAX_LENGTH }),
+          t('theoretical.draftReview.validation.answerLength', { max: SHORT_ANSWER_MAX_LENGTH }),
         );
       }
       break;
     }
-    case 'ESSAY': {
+    case 'OPEN_ANSWER': {
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer.length < ESSAY_ANSWER_MIN_LENGTH || answer.length > ESSAY_ANSWER_MAX_LENGTH) {
         errors.push(
@@ -233,11 +231,10 @@ export const describeDraftError = (
   error: unknown,
   t: TheoryTranslate = key => key,
 ): DraftErrorView => {
-  if (error instanceof HttpErrorResponse && error.status === 409) {
-    const problem: GeneratorProblem =
-      error.error !== null && typeof error.error === 'object'
-        ? (error.error as GeneratorProblem)
-        : {};
+  const failure = httpFailureOf(error);
+  // A regeneration in a course without AI: the generator's own message, not "the draft changed".
+  if (failure?.status === 409 && failure.problem.error !== 'ai_disabled') {
+    const problem: GeneratorProblem = failure.problem;
     if (isDraftConflict(problem.error)) {
       return {
         message: t(DRAFT_CONFLICT_MESSAGES[problem.error], { max: MAX_REGENERATIONS }),
@@ -252,7 +249,7 @@ export const describeDraftError = (
       retryable: false,
     };
   }
-  if (error instanceof HttpErrorResponse && error.status === 404) {
+  if (failure?.status === 404) {
     return {
       message: t('theoretical.draftReview.errors.notFound'),
       questionIds: [],

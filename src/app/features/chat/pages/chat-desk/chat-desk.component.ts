@@ -17,7 +17,7 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
@@ -26,6 +26,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-groups.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -66,6 +67,7 @@ interface DeskCourse {
     GenericBadge,
     GenericButton,
     GenericSpinner,
+    CountBubbleDirective,
     CourseChannelPageComponent,
   ],
   template: `
@@ -82,7 +84,9 @@ interface DeskCourse {
             routerLinkActive="rail__appeals--active"
           >
             <span>Bandeja de apelaciones</span>
-            <generic-badge tone="red" size="sm">{{ pendingAppeals() }}</generic-badge>
+            <generic-badge tone="danger" size="sm" appCountBubble>
+              {{ pendingAppeals() }}
+            </generic-badge>
           </a>
         }
 
@@ -464,7 +468,11 @@ export class ChatDeskComponent {
     this.reloadNonce.update(value => value + 1);
   }
 
-  private loadCourse(actor: DirectoryPerson, courseId: string, name: string) {
+  private loadCourse(
+    actor: DirectoryPerson,
+    courseId: string,
+    name: string,
+  ): Observable<DeskCourse & { roster: RosterPerson[]; people: CourseChatPerson[] }> {
     return forkJoin({
       students: this.participants(courseId, 'STUDENT'),
       professors: this.participants(courseId, 'PROFESSOR'),
@@ -494,7 +502,10 @@ export class ChatDeskComponent {
     );
   }
 
-  private participants(courseId: string, role: 'STUDENT' | 'PROFESSOR') {
+  private participants(
+    courseId: string,
+    role: 'STUDENT' | 'PROFESSOR',
+  ): Observable<CohortParticipantPageResponse | { content: [] }> {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseId)}/participants?role=${role}&page=0&size=100`,

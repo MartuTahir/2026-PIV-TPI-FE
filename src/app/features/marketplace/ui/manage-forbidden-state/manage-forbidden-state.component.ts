@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -13,31 +13,20 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-manage-forbidden-state',
-  imports: [RouterLink, GenericButton, GenericEmptyState, TPipe],
+  imports: [RouterLink, GenericButtonStyle, GenericEmptyState, TPipe],
   template: `
     <section class="manage-forbidden-state">
       <generic-empty-state
         [title]="'marketplace.errors.forbidden.title' | t"
         [description]="'marketplace.errors.forbidden.description' | t"
       >
-        <generic-button action variant="gold" size="sm" routerLink="/marketplace">
+        <a genericButton action variant="gold" size="sm" routerLink="/marketplace">
           {{ 'marketplace.errors.forbidden.back' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .manage-forbidden-state {
-      display: flex;
-      justify-content: center;
-      padding: 4rem 1rem;
-      color: var(--tpi-text);
-    }
-  `,
+  styleUrl: './manage-forbidden-state.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManageForbiddenStateComponent {}

@@ -1,76 +1,122 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, catchError, defer, map, of } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { ApiResponse } from '../../../../core/models';
 
 /**
- * The pets a student can have, as roadmap (Tema 10) offers them today, one or
- * more per world (their sheet of 05/10). The catalog belongs to roadmap: the
- * values here must match theirs once the contract is agreed. The owl and the
- * drone came from their first list and are no longer in it.
+ * The pets a student can have, the closed list of roadmap (Tema 10): the ids of
+ * `GET /api/roadmap/.../students/me/pet`. The catalog belongs to roadmap: it
+ * must match theirs. `DEMON` is the flying demon and `DEMON_WALK` the one that
+ * walks; `OVNI` is the flying saucer and `ALIEN` the biped. Roadmap stores the id of its
+ * 3D catalog (`ovni`, `demon_walk`...) and sends it in capitals.
  */
-export type PetKind =
-  | 'CHICKEN'
-  | 'FOX'
-  | 'DEMON'
-  | 'FLYING_DEMON'
-  | 'PENGUIN'
-  | 'SNOWMAN'
-  | 'YETI'
-  | 'CACTUS_MAN'
-  | 'ALIEN'
-  | 'FLYING_ALIEN'
-  | 'BAT'
-  | 'GHOST'
-  | 'NINJA'
-  | 'ZOMBIE'
-  | 'MUMMY'
-  | 'CAT'
-  | 'DRAGON'
-  | 'OWL'
-  | 'DRONE';
-
-/** Every pet, in the order the test attempts go through them. */
-export const PET_KINDS: readonly PetKind[] = [
+export const PET_KINDS = [
+  'DRONE',
   'CHICKEN',
-  'FOX',
-  'DEMON',
-  'FLYING_DEMON',
+  'ROBOT',
+  'ROBOT_V2',
   'PENGUIN',
-  'SNOWMAN',
-  'YETI',
-  'CACTUS_MAN',
-  'ALIEN',
-  'FLYING_ALIEN',
+  'FOX',
   'BAT',
   'GHOST',
-  'NINJA',
-  'ZOMBIE',
-  'MUMMY',
-  'CAT',
-  'DRAGON',
+  'DEMON',
+  'DEMON_WALK',
+  'ALIEN',
+  'OVNI',
   'OWL',
-  'DRONE',
-];
+  'ALPAKING',
+  'DRAGON',
+  'CACTORO',
+  'NINJA',
+  'SNOWMAN',
+  'YETI',
+  'ZOMBIE',
+] as const;
+
+export type PetKind = (typeof PET_KINDS)[number];
+
+/** The only two variants roadmap admits, and only for the chicken and the robot. */
+export type PetColor = 'A' | 'B';
+
+/** The pets that have a variant to choose; the rest never carry a color. */
+const PETS_WITH_COLOR: readonly PetKind[] = ['CHICKEN', 'ROBOT'];
 
 /** The student's pet: which one and, when it has variants, its color. */
 export interface StudentPet {
   kind: PetKind;
-  color?: string;
+  color?: PetColor;
 }
 
-/** What the prototype shows until roadmap tells which pet the student has. */
-export const DEFAULT_PET: StudentPet = { kind: 'CHICKEN', color: 'WHITE' };
+/** The pet of a student who has not chosen one, as roadmap defaults it. */
+export const DEFAULT_PET: StudentPet = { kind: 'DRONE' };
 
 /**
- * The student's pet, which plays the student in the arcade modes (HU74,
- * spike). It belongs to roadmap: the front will ask them through the gateway,
- * with the student's session, once the contract is agreed. Until then it is
- * the default pet, and the test attempts can switch it off to compare.
+ * The `data` of `GET /api/roadmap/courses/{courseId}/students/me/pet` and of the global one: Roadmap
+ * wraps every successful response in `{ data, message, success, timestamp }`.
+ */
+export interface StudentPetResponse {
+  pet: string | null;
+  color: string | null;
+}
+
+/**
+ * API path of the student's pet in a course, behind the gateway's `/api/roadmap/**`.
+ * @param courseId the course the world endpoint answered with
+ * @returns the endpoint
+ */
+export const coursePetEndpoint = (courseId: string): string =>
+  `/roadmap/courses/${courseId}/students/me/pet`;
+
+/** API path of the student's most recently saved pet, for when the course is unknown. */
+export const GLOBAL_PET_ENDPOINT = '/roadmap/students/me/pet';
+
+/**
+ * Reads what roadmap sent as a pet the front can draw.
+ * @param response the body of the pet endpoint
+ * @returns the pet; the default one when there is none or its id is unknown
+ */
+export const petFromResponse = (response: StudentPetResponse | null): StudentPet => {
+  // `UFO` is how the saucer was first called; it is the same pet as roadmap's `OVNI`.
+  const sent = response?.pet === 'UFO' ? 'OVNI' : response?.pet;
+  const kind = PET_KINDS.find(candidate => candidate === sent);
+  if (!kind) return DEFAULT_PET;
+  if (!PETS_WITH_COLOR.includes(kind)) return { kind };
+  // A pet with variants and no (or an unknown) color shows variant A.
+  return { kind, color: response?.color === 'B' ? 'B' : 'A' };
+};
+
+/**
+ * The student's pet, which plays the student in the arcade modes (HU74). It
+ * belongs to roadmap, which answers with the student of the session. Whatever
+ * goes wrong (no answer, an unknown id) the student plays with the default pet:
+ * it is decoration and must never block the attempt.
  */
 @Injectable({ providedIn: 'root' })
 export class StudentPetService {
+  private readonly http = inject(HttpGenericService);
   private readonly current = signal<StudentPet | null>(DEFAULT_PET);
 
   /** The pet to draw, or null to use the scene's own character. */
   readonly pet = this.current.asReadonly();
+
+  /**
+   * Asks roadmap for the pet of the student. Cold: unsubscribing cancels it.
+   * @param courseId the course of the challenge; without it, the most recent pet the student saved
+   * @returns completes once the pet is set
+   */
+  load(courseId: string | null): Observable<void> {
+    return defer(() => {
+      this.current.set(DEFAULT_PET);
+      const endpoint = courseId ? coursePetEndpoint(courseId) : GLOBAL_PET_ENDPOINT;
+      return this.http.get<ApiResponse<StudentPetResponse>>(endpoint).pipe(
+        catchError(() => of(null)),
+        map(response => {
+          this.current.set(petFromResponse(response?.data ?? null));
+        }),
+      );
+    });
+  }
 
   /**
    * Switches the pet on or off, only for the test attempts.

@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,19 +7,28 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericIcon,
+  type GenericIconName,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { SectionsService } from '../../data-access/sections.service';
 import {
   contentDetails,
   contentIconName,
@@ -28,6 +38,7 @@ import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roa
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -39,94 +50,45 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
+    GenericIcon,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
   ],
-  template: `
-    @if (fileOpenError()) {
-      <div class="resource-error">
-        <generic-callout tone="danger" [title]="'courses.resources.openErrorTitle' | t">
-          <p>{{ fileOpenError() }}</p>
-        </generic-callout>
-      </div>
-    }
-    @if (editNodes()) {
-      <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
-      <app-roadmap-section-nodes
-        [sectionTitle]="sectionTitle()"
-        [resources]="resources()"
-        (openResource)="openFileById($event)"
-      />
-    } @else {
-      @if (challengeNodes().length) {
-        <ul class="challenge-list">
-          @for (node of challengeNodes(); track node.id) {
-            <li>
-              <generic-button
-                variant="primary"
-                size="sm"
-                [disabled]="opening()"
-                (click)="openChallenge(node)"
-              >
-                {{ node.name }}
-              </generic-button>
-            </li>
-          }
-        </ul>
-      }
-      <app-section-resource-list
-        [contents]="contents()"
-        [isLoading]="contentsResource.isLoading()"
-        [openingContentId]="openingContentId()"
-        (openFileRequested)="openFile($event)"
-      />
-    }
-  `,
-  styles: `
-    .resource-error {
-      margin-top: 1rem;
-    }
-    .resource-error p {
-      margin: 0;
-    }
-    .challenge-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      margin: 0 0 0.75rem;
-      padding: 0;
-      list-style: none;
-    }
-  `,
+  templateUrl: './section-resources-container.component.html',
+  styleUrl: './section-resources-container.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesContainerComponent {
   private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
+  private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly showCompletion = input(false);
+  readonly completionLabel = input('');
+  readonly completionDescription = input('');
+  readonly completionChecked = input(false);
+  readonly completionDisabled = input(false);
+  readonly completionRequested = output<void>();
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
+  /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.attempts.isLocked(nodeId);
+  }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  constructor() {
-    // Read-only viewers have no course status widget opening the store: open it here so the
-    // student sees the unit's challenges too. A no-op when the page already opened this course.
-    effect(() => {
-      const id = this.courseCohortId();
-      untracked(() => this.store?.ensureOpen(id));
-    });
-  }
-
   /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -153,6 +115,33 @@ export class SectionResourcesContainerComponent {
       sectionId: unit.id,
       livesPolicy: node.livesPolicy,
     });
+  }
+
+  /**
+   * Opens the challenge of a node read-only for whoever edits the course, with a way back to this
+   * section once the professor leaves the challenge.
+   * @param node the challenge node clicked in the roadmap nodes list
+   */
+  viewChallenge(node: Activity): void {
+    if (!node.challengeId) return;
+    void this.router.navigate(['/challenges', node.challengeId, 'view'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: this.courseCohortId(),
+        sectionId: this.courseSectionId(),
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
+  challengeIconName(node: Activity): GenericIconName {
+    return node.type === 'practical-challenge' ? 'swords' : 'quiz';
+  }
+
+  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
+  challengeDetails(node: Activity): string {
+    this.i18n.lang();
+    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
@@ -188,13 +177,84 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.addChallenge();
   }
 
+  /**
+   * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
+   * the section is not a roadmap unit yet, so the card falls back to the resources page.
+   */
+  addContent(): boolean {
+    return this.nodes()?.addContent() ?? false;
+  }
+
+  /**
+   * Takes the teacher to the resources of the section to upload the one a new reading needs, with
+   * the way back to this page, where the node dialog opens again with the draft.
+   */
+  openSectionResources(): void {
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'sections',
+        this.courseSectionId(),
+        'settings',
+      ],
+      { queryParams: { tab: 'resources', returnUrl: this.router.url } },
+    );
+  }
+
+  /** Opens the rules of the section's roadmap unit, as its own unit head used to. */
+  openUnitRules(): void {
+    this.nodes()?.openUnitRules();
+  }
+
   /** Opens a file the roadmap nodes list points at by its content id. */
+  /** Material the professor asked to remove, waiting for the confirmation. */
+  readonly resourceToRemove = signal<string | null>(null);
+  readonly resourceToRemoveTitle = computed(
+    () => this.contents().find(item => item.id === this.resourceToRemove())?.title ?? '',
+  );
+
+  askRemoveResource(contentId: string): void {
+    this.resourceToRemove.set(contentId);
+  }
+
+  confirmRemoveResource(): void {
+    const contentId = this.resourceToRemove();
+    this.resourceToRemove.set(null);
+    if (contentId) this.removeResource(contentId);
+  }
+
+  /** Deletes a material of the section listed as a pending node (a Courses content). */
+  removeResource(contentId: string): void {
+    this.contentService.deleteContent(contentId).subscribe({
+      next: () => this.contentsResource.reload(),
+      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
+    });
+  }
+
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
   readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
+
+  constructor() {
+    // Read-only viewers have no course status widget opening the store: open it here so the
+    // student sees the unit's challenges too. A no-op when the page already opened this course.
+    effect(() => {
+      const id = this.courseCohortId();
+      untracked(() => this.store?.ensureOpen(id));
+    });
+
+    effect(() => {
+      const error = this.contentsResource.error();
+      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+        this.sectionsService?.invalidateListingCache();
+      }
+    });
+  }
 
   openFile(content: CourseContent): void {
     if (content.type !== 'FILE' || this.openingContentId()) return;

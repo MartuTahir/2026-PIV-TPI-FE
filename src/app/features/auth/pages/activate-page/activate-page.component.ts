@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle } from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -10,7 +10,7 @@ type Status = 'idle' | 'loading' | 'success' | 'error';
 @Component({
   selector: 'app-activate-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, RouterLink],
+  imports: [AuthShell, GenericButton, GenericButtonStyle, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './activate-page.component.html',
   styleUrl: './activate-page.component.css',

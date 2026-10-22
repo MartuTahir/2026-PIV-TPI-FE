@@ -1,0 +1,173 @@
+<div class="panel-tools">
+  <generic-search-field
+    [label]="'myQuiz.bank.searchLabel' | t"
+    [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+    [clearLabel]="'myQuiz.bank.clearSearch' | t"
+    [value]="searchInput()"
+    (valueChange)="searchChange.emit($event)"
+  />
+  <generic-select
+    [label]="'myQuiz.bank.typeLabel' | t"
+    [options]="typeOptions()"
+    [value]="typeValue()"
+    (valueChange)="typeChange.emit($event)"
+  />
+  <generic-select
+    [label]="'myQuiz.bank.categoryLabel' | t"
+    [options]="categoryOptions()"
+    [value]="categoryValue()"
+    (valueChange)="categoryChange.emit($event)"
+  />
+</div>
+
+<div
+  class="bank-results"
+  aria-labelledby="quiz-bank-title"
+  [attr.aria-busy]="loading() || refreshing()"
+>
+  @if (loading()) {
+    <div class="skeletons">
+      @for (slot of [1, 2, 3, 4]; track slot) {
+        <generic-skeleton />
+      }
+    </div>
+  } @else if (failed()) {
+    <generic-callout tone="danger" [title]="'myQuiz.bank.error' | t">
+      <generic-button action variant="quiet" size="sm" (click)="retry.emit()">
+        {{ 'myQuiz.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (empty()) {
+    <generic-empty-state
+      [title]="'myQuiz.bank.emptyTitle' | t"
+      [description]="'myQuiz.composer.bankEmptyDescription' | t"
+    >
+      <generic-button action variant="primary" size="sm" (click)="create.emit()">
+        {{ 'myQuiz.composer.newQuestion' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (rows().length === 0) {
+    <generic-empty-state
+      [title]="'myQuiz.bank.noResultsTitle' | t"
+      [description]="'myQuiz.bank.noResultsDescription' | t"
+    >
+      @if (hasFilters()) {
+        <generic-button action variant="quiet" size="sm" (click)="clearFilters.emit()">
+          {{ 'myQuiz.composer.clearFilters' | t }}
+        </generic-button>
+      }
+    </generic-empty-state>
+  } @else {
+    <ul class="bank-list">
+      @for (row of rows(); track row.summary.itemVersionId) {
+        <li class="bank-row" [class.is-added]="row.added">
+          <!-- The statement on top; a line apart, what the question is and how to look at it. -->
+          <div class="row-head">
+            <generic-checkbox
+              class="row-check"
+              [label]="
+                'myQuiz.composer.selectQuestion'
+                  | t: { statement: row.summary.statement | statementText }
+              "
+              [checked]="row.checked"
+              [disabled]="row.added"
+              (checkedChange)="checkChange.emit({ item: row.summary, checked: $event })"
+            />
+            <p class="statement">{{ row.summary.statement | statementText }}</p>
+            <generic-button
+              [variant]="row.added ? 'ghost' : 'secondary'"
+              size="sm"
+              [disabled]="row.added"
+              [attr.aria-label]="'myQuiz.composer.addOne' | t"
+              (click)="add.emit(row.summary)"
+            >
+              {{ (row.added ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t }}
+            </generic-button>
+          </div>
+          <div class="row-meta">
+            <span class="row-type">{{ row.typeLabel }}</span>
+            <span class="row-categories">{{ row.categoriesLabel }}</span>
+            <generic-button
+              class="preview-toggle"
+              variant="link"
+              size="sm"
+              [attr.aria-expanded]="row.previewOpen"
+              [attr.aria-controls]="'bank-preview-' + row.summary.itemVersionId"
+              (click)="previewChange.emit({ item: row.summary, open: !row.previewOpen })"
+            >
+              {{
+                (row.previewOpen ? 'myQuiz.composer.hidePreview' : 'myQuiz.composer.showPreview')
+                  | t
+              }}
+            </generic-button>
+          </div>
+          @if (row.previewOpen) {
+            <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
+              @if (row.previewLoading) {
+                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+              } @else if (row.previewError) {
+                <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+              } @else if (row.preview; as item) {
+                <app-theory-question-view
+                  [statement]="item.statement"
+                  [type]="item.type"
+                  [payload]="item.payload"
+                  [gradeScale]="gradeScale()"
+                />
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<footer class="panel-foot">
+  @if (canAddAll()) {
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="addingAll() || loading()"
+      (click)="addAll.emit()"
+    >
+      {{ (addingAll() ? 'myQuiz.bank.addingAll' : 'myQuiz.bank.addAll') | t }}
+    </generic-button>
+  }
+  @if (addAllFailed()) {
+    <p class="add-all-error" role="alert">{{ 'myQuiz.bank.addAllFailed' | t }}</p>
+  }
+  <generic-button
+    variant="primary"
+    size="sm"
+    [disabled]="checkedCount() === 0"
+    (click)="addChecked.emit()"
+  >
+    {{
+      checkedCount() === 0
+        ? ('myQuiz.composer.addCheckedNone' | t)
+        : ('myQuiz.composer.addChecked' | t: { count: checkedCount() })
+    }}
+  </generic-button>
+  @if (total() > pageSize()) {
+    <generic-pagination
+      appAnnouncePagination
+      [page]="page()"
+      (pageChange)="pageChange.emit($event)"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[]"
+      [total]="total()"
+      [noun]="'myQuiz.composer.questionsNoun' | t"
+      [showingLabel]="'myQuiz.composer.pagination.showing' | t"
+      [ofLabel]="'myQuiz.composer.pagination.of' | t"
+      [pageSizeLabel]="'myQuiz.composer.pagination.pageSize' | t"
+      [navLabel]="'myQuiz.composer.pagination.nav' | t"
+      [previousLabel]="'myQuiz.composer.pagination.previous' | t"
+      [nextLabel]="'myQuiz.composer.pagination.next' | t"
+      [pageLabel]="'myQuiz.composer.pagination.page' | t"
+    />
+  }
+  <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
+    {{ 'myQuiz.composer.closeBankBack' | t }}
+  </generic-button>
+</footer>

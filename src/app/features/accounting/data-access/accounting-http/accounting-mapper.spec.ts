@@ -3,8 +3,6 @@ import {
   backendItemsToAccountingItems,
   itemsByStatus,
   toCourseAccounting,
-  toEquipSummary,
-  toPendingPurchases,
 } from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
@@ -50,7 +48,7 @@ describe('backendItemsToAccountingItems', () => {
       {
         id: 'cat-shield:2',
         name: 'Escudo',
-        icon: 'lock',
+        art: { kind: 'shield', tier: 2 },
         kind: 'SHIELD',
         effect: 'ABSORB_FAILURE',
         scope: 'ALL',
@@ -92,12 +90,12 @@ describe('backendItemsToAccountingItems', () => {
     expect(item.scope).toBe('OTHER');
   });
 
-  it('groups by type and name when the catalog id is missing, with a default icon', () => {
+  it('groups by type and name when the catalog id is missing, with a default sprite', () => {
     const items = backendItemsToAccountingItems([
       instance('i-1', { catalogItemId: undefined, itemType: 'MYSTERY', itemName: 'Misterio' }),
     ]);
 
-    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio:2', 'scroll']]);
+    expect(items.map(i => [i.id, i.art.kind])).toEqual([['MYSTERY:Misterio:2', 'chest']]);
   });
 });
 
@@ -151,54 +149,5 @@ describe('toCourseAccounting', () => {
     expect(course.unlockedItems.map(i => i.instanceIds)).toEqual([['a']]);
     expect(course.equippedItems.map(i => i.instanceIds)).toEqual([['e']]);
     expect(course.reservedItems.map(i => i.instanceIds)).toEqual([['r']]);
-  });
-});
-
-describe('toEquipSummary', () => {
-  it('keeps the lives and only the equipped and reserved items', () => {
-    const { createdDatetime: _, ...base } = instance('x');
-    const summary = toEquipSummary({
-      currentLives: 3,
-      reservedLives: 1,
-      items: [
-        { ...base, itemInstanceId: 'e', status: 'EQUIPPED' },
-        { ...base, itemInstanceId: 'r', status: 'RESERVED' },
-        { ...base, itemInstanceId: 'a', status: 'AVAILABLE' },
-      ],
-    });
-
-    expect(summary.currentLives).toBe(3);
-    expect(summary.reservedLives).toBe(1);
-    expect(summary.equipped.flatMap(i => i.instanceIds)).toEqual(['e']);
-    expect(summary.reserved.flatMap(i => i.instanceIds)).toEqual(['r']);
-  });
-});
-
-describe('toPendingPurchases', () => {
-  it('maps every PENDING hold, soonest expiration first', () => {
-    const purchases = toPendingPurchases({
-      activeHolds: [
-        {
-          holdId: 'late',
-          orderId: 'o-2',
-          orderType: 'AUCTION_BID',
-          amount: 300,
-          expiresAt: '2026-10-13T10:00:00Z',
-        },
-        {
-          holdId: 'soon',
-          orderId: 'o-1',
-          orderType: 'DIRECT_PURCHASE',
-          amount: 1200,
-          expiresAt: '2026-10-12T15:30:00Z',
-        },
-      ],
-    });
-
-    expect(purchases.map(p => [p.holdId, p.kind, p.amount])).toEqual([
-      ['soon', 'DIRECT_PURCHASE', 1200],
-      ['late', 'AUCTION_BID', 300],
-    ]);
-    expect(purchases[0].expiresAt.toISOString()).toBe('2026-10-12T15:30:00.000Z');
   });
 });

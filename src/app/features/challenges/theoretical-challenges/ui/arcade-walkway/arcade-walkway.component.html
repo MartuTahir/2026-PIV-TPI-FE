@@ -16,8 +16,16 @@
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
+  (scroll)="keepUnscrolled($event)"
   (blur)="direction.set(0); climb.set(0)"
 >
+  <!-- The page puts its own control here (the switch to the classic view), over the scene. -->
+  <div class="scene-corner">
+    <ng-content select="[sceneCorner]" />
+  </div>
+  <div class="scene-corner end">
+    <ng-content select="[sceneCornerEnd]" />
+  </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
   @for (layer of art().layers; track layer.image) {
     <div
@@ -165,6 +173,7 @@
               [skinned]="skinned()"
               [kind]="'plank'"
               [label]="spot.label"
+              [gap]="spot.gap + 1"
               [image]="prop('plank')"
               [style.background-image]="prop('plank')"
               [class.near]="isNear(i, k)"
@@ -361,6 +370,7 @@
             [class.skinned]="skinned()"
             [kind]="'plank'"
             [label]="load.label"
+            [gap]="load.gap + 1"
             [image]="prop('plank')"
             [style.background-image]="prop('plank')"
           ></div>
@@ -394,12 +404,11 @@
     <app-arcade-question-sign class="question-sign" aria-live="polite" [view]="view" />
   }
   @if (openQuestion(); as dialog) {
-    <div
+    <!-- An in-scene panel, not a modal: the walkway, the HUD and the page controls stay usable.
+         Focus moves in when it opens and back to the scene when it closes (Esc closes it). -->
+    <section
       #dialogBox
       class="dialog"
-      cdkTrapFocus
-      role="dialog"
-      aria-modal="true"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
@@ -425,22 +434,21 @@
           {{ 'arcadeWalkway.keepWalking' | t }}
         </button>
       </div>
-    </div>
+    </section>
   }
 
   @if (openMachine(); as machine) {
-    <!-- The machine comes to the front: the question on top, its pad below, as in the dialog. -->
-    <div
+    <!-- The machine comes to the front: the question on top, its pad below, as in the question
+         panel. Also an in-scene panel, not a modal; its keys stay off the scene. -->
+    <section
       class="dialog machine-dialog"
-      cdkTrapFocus
-      role="dialog"
-      aria-modal="true"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: machine.index + 1, statement: machine.question.statement | statementText }
       "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
+      (keydown)="$event.stopPropagation()"
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />
       <div class="dialog-body">
@@ -497,55 +505,11 @@
           }
         </div>
       </div>
-    </div>
+    </section>
   }
 
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
-
-  @if (confirmingExit()) {
-    <!-- The door asks before submitting, in the same box as the characters. -->
-    <div
-      #exitBox
-      class="dialog exit-dialog"
-      cdkTrapFocus
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="exit-question"
-      tabindex="-1"
-      (keydown.escape)="cancelExit()"
-      (keydown.enter)="confirmExitWithEnter($event)"
-    >
-      <div
-        class="dialog-portrait door-portrait"
-        [class.drawn]="exitPortrait() === null"
-        [style.background-image]="exitPortrait() ? 'url(' + exitPortrait() + ')' : null"
-        aria-hidden="true"
-      ></div>
-      <div class="dialog-body">
-        <p id="exit-question" class="exit-question">{{ 'arcadeWalkway.exitQuestion' | t }}</p>
-        @if (pendingCount() > 0) {
-          <p class="exit-warning">
-            {{
-              (pendingCount() === 1
-                ? 'arcadeWalkway.exitMissingOne'
-                : 'arcadeWalkway.exitMissingMany'
-              ) | t: { count: pendingCount() }
-            }}
-          </p>
-        }
-        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
-        <div class="exit-actions">
-          <button type="button" class="pixel-button" (click)="confirmExit()">
-            {{ 'arcadeWalkway.yes' | t }}
-          </button>
-          <button type="button" class="pixel-button secondary" (click)="cancelExit()">
-            {{ 'arcadeWalkway.no' | t }}
-          </button>
-        </div>
-      </div>
-    </div>
-  }
 
   @if (interactive()) {
     <app-arcade-hud
@@ -590,3 +554,25 @@
     ></section>
   }
 </div>
+
+<!-- The door asks before submitting with the kit's confirmation. Submitting cannot be undone, so
+     the focus starts on "Seguir jugando" and a key held at the door is ignored. -->
+<generic-confirm-modal
+  destructive
+  [open]="confirmingExit()"
+  [title]="'arcadeWalkway.exitQuestion' | t"
+  [confirmLabel]="'arcadeWalkway.exitConfirm' | t"
+  [cancelLabel]="'arcadeWalkway.exitCancel' | t"
+  (confirmed)="confirmExit()"
+  (cancelled)="cancelExit()"
+>
+  @if (pendingCount() > 0) {
+    <p class="exit-warning">
+      {{
+        (pendingCount() === 1 ? 'arcadeWalkway.exitMissingOne' : 'arcadeWalkway.exitMissingMany')
+          | t: { count: pendingCount() }
+      }}
+    </p>
+  }
+  <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
+</generic-confirm-modal>

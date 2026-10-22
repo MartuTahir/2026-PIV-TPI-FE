@@ -53,71 +53,7 @@ interface OfferDetailRow {
       </article>
     </generic-card>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .offer-detail {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 1rem;
-      }
-
-      .header-titles {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      h1 {
-        margin: 0;
-        color: var(--text-primary);
-        font-size: 1.5rem;
-        overflow-wrap: anywhere;
-      }
-
-      .description {
-        margin: 0;
-        color: var(--text-muted);
-      }
-
-      .rows {
-        display: grid;
-        grid-template-columns: max-content 1fr;
-        gap: 0.5rem 1.5rem;
-        margin: 0;
-      }
-
-      dt {
-        color: var(--text-muted);
-      }
-
-      dd {
-        margin: 0;
-        color: var(--text-primary);
-      }
-
-      @media (max-width: 30rem) {
-        .rows {
-          grid-template-columns: 1fr;
-          gap: 0.125rem;
-        }
-
-        dd {
-          margin-bottom: 0.5rem;
-        }
-      }
-    `,
-  ],
+  styleUrl: './offer-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailComponent {

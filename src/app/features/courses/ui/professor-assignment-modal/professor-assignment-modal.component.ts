@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -9,12 +10,15 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTable,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -24,7 +28,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 
 import {
   AssignableProfessorRole,
-  InviteProfessorRequest,
+  MultiInviteProfessorRequest,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -32,7 +36,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
 
 /**
- * Presentational modal to assign a user (teacher or student) as professor
+ * Presentational modal to assign one or multiple users (teachers or students) as professors
  * of a course cohort, either with write or read-only privileges.
  *
  * Candidates already assigned to the cohort are listed first, shown with
@@ -43,11 +47,14 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
   standalone: true,
   imports: [
     OverlayFocusDirective,
+    GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
     GenericRadioGroup,
     GenericTable,
+    GenericTableCell,
     TPipe,
   ],
   template: `
@@ -74,16 +81,46 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
           [pageSize]="6"
           [emptyMessage]="'courses.professorAssignment.empty' | t"
           (rowClick)="onCandidateRowClick($event)"
-        />
+        >
+          <ng-template genericTableCell="select" let-row>
+            <generic-checkbox
+              [checked]="selectedUserIds().has(row['id'])"
+              [disabled]="isAssigned(row['id'])"
+              (click)="$event.stopPropagation()"
+              (checkedChange)="toggleCandidate(row['id'])"
+            />
+          </ng-template>
+
+          <ng-template genericTableCell="estado" let-row>
+            @if (isAssigned(row['id'])) {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'courses.professorAssignment.assigned' | t }}
+              </generic-badge>
+            } @else if (selectedUserIds().has(row['id'])) {
+              <generic-badge tone="green" size="sm">
+                {{ 'courses.professorAssignment.selectedState' | t }}
+              </generic-badge>
+            } @else {
+              <generic-badge tone="cyan" size="sm">
+                {{ 'courses.professorAssignment.available' | t }}
+              </generic-badge>
+            }
+          </ng-template>
+        </generic-table>
 
         @if (assignedNotice()) {
-          <p class="selected error">{{ assignedNotice() }}</p>
-        } @else if (selectedUserName()) {
+          <p role="status" class="selected error">{{ assignedNotice() }}</p>
+        } @else if (selectedCount() === 1) {
           <p class="selected">
             {{ 'courses.professorAssignment.selectedUser' | t: { name: selectedUserName() } }}
           </p>
+        } @else if (selectedCount() > 1) {
+          <p class="selected">
+            {{ 'courses.professorAssignment.selectedUsersCount' | t: { count: selectedCount() } }}
+            ({{ selectedNamesSummary() }})
+          </p>
         } @else if (selectionError()) {
-          <p class="selected error">{{ selectionError() }}</p>
+          <p role="alert" class="selected error">{{ selectionError() }}</p>
         }
 
         <generic-radio-group
@@ -164,7 +201,12 @@ export class ProfessorAssignmentModalComponent {
    */
   readonly assignedIds = input<readonly string[]>([]);
 
-  readonly submitted = output<InviteProfessorRequest>();
+  /**
+   * Optionally set initial selected user IDs (e.g. for retrying failed ones).
+   */
+  readonly selectedIds = input<readonly string[]>([]);
+
+  readonly submitted = output<MultiInviteProfessorRequest>();
   readonly cancelled = output<void>();
 
   readonly roleOptions = computed<GenericRadioOption[]>(() => {
@@ -180,12 +222,22 @@ export class ProfessorAssignmentModalComponent {
     const header = (key: string): string =>
       this.i18n.t(`courses.professorAssignment.columns.${key}`);
     return [
+      { key: 'select', header: '', width: '48px' },
       { key: 'nombre', header: header('nombre'), sortable: true },
       { key: 'rol', header: header('rol'), sortable: true, filterable: true },
       { key: 'estado', header: header('estado'), sortable: true },
     ];
   });
-  readonly selectedUserId = signal('');
+  readonly selectedUserIds = signal<Set<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const initial = this.selectedIds();
+      if (initial && initial.length > 0) {
+        this.selectedUserIds.set(new Set(initial));
+      }
+    });
+  }
   readonly selectedRol = signal<AssignableProfessorRole>('PROFESSOR');
   readonly hasSubmitted = signal(false);
   readonly assignedNotice = signal('');
@@ -198,11 +250,11 @@ export class ProfessorAssignmentModalComponent {
         id: candidate.id,
         nombre: candidate.fullName,
         rol: this.i18n.t(`courses.professorAssignment.candidateRoles.${candidate.role}`),
-        estado: this.i18n.t(
-          assigned.has(candidate.id)
-            ? 'courses.professorAssignment.assigned'
-            : 'courses.professorAssignment.available',
-        ),
+        estado: assigned.has(candidate.id)
+          ? this.i18n.t('courses.professorAssignment.assigned')
+          : this.selectedUserIds().has(candidate.id)
+            ? this.i18n.t('courses.professorAssignment.selectedState')
+            : this.i18n.t('courses.professorAssignment.available'),
       }))
       .sort((a, b) => {
         const aAssigned = assigned.has(a.id);
@@ -214,21 +266,39 @@ export class ProfessorAssignmentModalComponent {
       });
   });
 
+  isAssigned(id: string | number | boolean | null): boolean {
+    return this.assignedIds().includes(String(id ?? ''));
+  }
+
+  readonly selectedCount = computed(() => this.selectedUserIds().size);
+
+  readonly selectedUserId = computed(() => {
+    const ids = Array.from(this.selectedUserIds());
+    return ids[0] ?? '';
+  });
+
   readonly selectedUserName = computed(() => {
     const id = this.selectedUserId();
     const candidate = this.candidates().find(c => c.id === id);
     return candidate ? candidate.fullName : '';
   });
 
+  readonly selectedNamesSummary = computed(() => {
+    const ids = this.selectedUserIds();
+    return this.candidates()
+      .filter(c => ids.has(c.id))
+      .map(c => c.fullName)
+      .join(', ');
+  });
+
   readonly selectionError = computed(() => {
-    if (!this.hasSubmitted() || this.selectedUserId()) {
+    if (!this.hasSubmitted() || this.selectedCount() > 0) {
       return '';
     }
     return this.i18n.t('courses.professorAssignment.selectUser');
   });
 
-  onCandidateRowClick(row: GenericTableRow): void {
-    const id = String(row['id'] ?? '');
+  toggleCandidate(id: string): void {
     if (this.assignedIds().includes(id)) {
       const candidate = this.candidates().find(c => c.id === id);
       this.assignedNotice.set(
@@ -240,8 +310,21 @@ export class ProfessorAssignmentModalComponent {
       );
       return;
     }
-    this.selectedUserId.set(id);
     this.assignedNotice.set('');
+    this.selectedUserIds.update(current => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  onCandidateRowClick(row: GenericTableRow): void {
+    const id = String(row['id'] ?? '');
+    this.toggleCandidate(id);
   }
 
   onRolChange(value: string | undefined): void {
@@ -253,12 +336,12 @@ export class ProfessorAssignmentModalComponent {
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.hasSubmitted.set(true);
-    if (!this.selectedUserId()) {
+    if (this.selectedCount() === 0) {
       return;
     }
 
     this.submitted.emit({
-      professorId: this.selectedUserId(),
+      professorIds: Array.from(this.selectedUserIds()),
       rol: this.selectedRol(),
     });
     this.logger.info('Professor assignment submitted for cohort');

@@ -1,0 +1,83 @@
+:host {
+  display: block;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-lead);
+  color: var(--tpi-text);
+}
+
+.student-number,
+.progress,
+.pending {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fact dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.final {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The open card takes the whole row, so the breakdown has room to read. */
+.expanded {
+  grid-column: 1 / -1;
+}
+
+.detail {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--tpi-border);
+}

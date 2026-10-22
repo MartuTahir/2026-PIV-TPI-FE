@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
-import { ActiveSessionsPageComponent } from './active-sessions-page.component';
+import { ActiveSessionsPageComponent, PROFILE_RETURN_URL } from './active-sessions-page.component';
 
 const sessions: ActiveSession[] = [
   {
@@ -104,6 +104,45 @@ describe('ActiveSessionsPageComponent', () => {
     ).toBe(false);
   });
 
+  it('pins the current session above a table of the others, most recently used first', () => {
+    resourceValue.set([
+      ...sessions,
+      {
+        ...sessions[1],
+        id: 'sid-old',
+        device: 'Linux',
+        browser: 'Firefox',
+        lastUsedAt: '2026-10-01T09:00:00Z',
+      },
+      {
+        ...sessions[1],
+        id: 'sid-new',
+        device: 'macOS',
+        browser: 'Safari',
+        lastUsedAt: '2026-10-06T12:20:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.current-card')?.textContent).toContain('Windows · Chrome');
+    const rows = Array.from(host.querySelectorAll('generic-table tbody tr'));
+    expect(rows.map(row => row.querySelector('td')?.textContent?.trim())).toEqual([
+      'macOS · Safari',
+      'Android · Chrome',
+      'Linux · Firefox',
+    ]);
+  });
+
+  it('pages the other sessions 20 at a time', () => {
+    resourceValue.set([
+      sessions[0],
+      ...Array.from({ length: 25 }, (_, i) => ({ ...sessions[1], id: `sid-${i}` })),
+    ]);
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(20);
+  });
+
   it('does not show IP addresses', () => {
     expect(host.textContent).not.toContain('192.0.2');
   });
@@ -133,14 +172,10 @@ describe('ActiveSessionsPageComponent', () => {
     expect(host.textContent).toContain('Reintentar');
   });
 
-  it('uses in-app navigation for an ordinary back-link click', () => {
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const backLink = host.querySelector<HTMLAnchorElement>('generic-back-link a');
+  it('links back to the security tab of the profile inside the app', () => {
+    const backLink = host.querySelector<HTMLAnchorElement>('.page-header a');
 
-    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-
-    expect(navigateByUrl).toHaveBeenCalledWith('/profile');
+    expect(backLink?.getAttribute('href')).toBe(PROFILE_RETURN_URL);
   });
 
   it('confirms one remote session and restores focus to the page heading', async () => {
@@ -150,7 +185,7 @@ describe('ActiveSessionsPageComponent', () => {
     closeButton?.click();
     fixture.detectChanges();
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('Android · Chrome');
     Array.from(dialog?.querySelectorAll('button') ?? [])
       .find(button => button.textContent?.trim() === 'Confirmar')
@@ -170,7 +205,7 @@ describe('ActiveSessionsPageComponent', () => {
     closeAllButton?.click();
     fixture.detectChanges();
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     Array.from(dialog?.querySelectorAll('button') ?? [])
       .find(button => button.textContent?.trim() === 'Confirmar')
       ?.click();

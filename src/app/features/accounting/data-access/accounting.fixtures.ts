@@ -2,13 +2,19 @@ import es from '../../../../assets/i18n/es.json';
 import { AccountingItem, CourseAccounting } from './accounting.models';
 
 const ANGULAR_ITEMS = {
-  scroll: { id: 'ang-1', scope: 'ALL', quantity: 1, name: 'Pergamino de pistas', icon: 'scroll' },
+  scroll: {
+    id: 'ang-1',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Pergamino de pistas',
+    art: { kind: 'chest', tier: 1 },
+  },
   star: {
     id: 'ang-2',
     scope: 'ALL',
     quantity: 2,
     name: 'Estrella de bonus',
-    icon: 'star',
+    art: { kind: 'xp-boost', tier: 1 },
     remainingUses: 2,
     maxCharges: 2,
   },
@@ -17,24 +23,36 @@ const ANGULAR_ITEMS = {
     scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Reloj de prórroga',
-    icon: 'clock',
+    art: { kind: 'chest', tier: 1 },
   },
-  medal: { id: 'ang-5', scope: 'ALL', quantity: 1, name: 'Medalla de oratoria', icon: 'medal' },
+  medal: {
+    id: 'ang-5',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Medalla de oratoria',
+    art: { kind: 'chest', tier: 1 },
+  },
   book: {
     id: 'ang-6',
     scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Libro de Signals',
-    icon: 'pdf',
+    art: { kind: 'chest', tier: 1 },
     description: 'Material extra',
   },
-  chest: { id: 'ang-7', scope: 'NO_EXAMS', quantity: 1, name: 'Cofre sorpresa', icon: 'chest' },
+  chest: {
+    id: 'ang-7',
+    scope: 'NO_EXAMS',
+    quantity: 1,
+    name: 'Cofre sorpresa',
+    art: { kind: 'chest', tier: 1 },
+  },
   shield: {
     id: 'ang-9',
     scope: 'ALL',
     quantity: 1,
     name: 'Escudo',
-    icon: 'lock',
+    art: { kind: 'shield', tier: 2 },
     kind: 'SHIELD',
     effect: 'ABSORB_FAILURE',
     remainingUses: 1,
@@ -45,14 +63,14 @@ const ANGULAR_ITEMS = {
     scope: 'PRACTICAL_ONLY',
     quantity: 1,
     name: 'Checklist',
-    icon: 'check',
+    art: { kind: 'chest', tier: 1 },
   },
   toolbox: {
     id: 'ang-11',
     scope: 'PRACTICAL_ONLY',
     quantity: 2,
     name: 'Caja de herramientas',
-    icon: 'folder',
+    art: { kind: 'chest', tier: 1 },
   },
 } satisfies Record<string, AccountingItem>;
 
@@ -62,7 +80,7 @@ const NODE_ITEMS = {
     scope: 'ALL',
     quantity: 1,
     name: 'Escudo de entrega',
-    icon: 'lock',
+    art: { kind: 'shield', tier: 2 },
     remainingUses: 1,
     maxCharges: 2,
   },
@@ -71,20 +89,32 @@ const NODE_ITEMS = {
     scope: 'PRACTICAL_ONLY',
     quantity: 2,
     name: 'Racha de fuego',
-    icon: 'fire',
+    art: { kind: 'fire', tier: 1 },
   },
   search: {
     id: 'node-3',
     scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Lupa de depuración',
-    icon: 'search',
+    art: { kind: 'chest', tier: 1 },
   },
 } satisfies Record<string, AccountingItem>;
 
 const QA_ITEMS = {
-  check: { id: 'qa-1', scope: 'PRACTICAL_ONLY', quantity: 1, name: 'Check doble', icon: 'check' },
-  bell: { id: 'qa-2', scope: 'ALL', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
+  check: {
+    id: 'qa-1',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 1,
+    name: 'Check doble',
+    art: { kind: 'chest', tier: 1 },
+  },
+  bell: {
+    id: 'qa-2',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Campana de alerta',
+    art: { kind: 'chest', tier: 1 },
+  },
 } satisfies Record<string, AccountingItem>;
 
 /**

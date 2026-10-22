@@ -19,6 +19,8 @@ describe('Practical challenge models', () => {
       'CODE_COMPLETION',
       'BUG_HUNTING',
       'VIRTUAL_PEER_CODE_REVIEW',
+      'SOKOBAN_CODE_GATES',
+      'SQL_QUERY',
     ]);
   });
 

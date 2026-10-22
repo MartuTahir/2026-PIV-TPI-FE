@@ -1,13 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .invitations-page {
   display: grid;
-  gap: 1.25rem;
-  max-width: 76rem;
-  margin: 0 auto;
+  gap: var(--page-gap);
 }
 
 .page-header {
@@ -34,7 +31,7 @@
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -93,11 +90,10 @@
   min-height: 14rem;
 }
 
-.state-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem 1rem;
+.loading-skeleton {
+  display: grid;
+  gap: 0.75rem;
+  padding: var(--space-4) 0;
 }
 
 .retry-action,
@@ -105,63 +101,13 @@
   margin-top: 0.75rem;
 }
 
-.table-card {
-  overflow: hidden;
-  border: 1px solid var(--border-subtle, #c4b396);
-  border-radius: 6px;
-  background: var(--bg-surface, #fff);
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-th,
-td {
-  padding: 0.75rem 1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle, #e2d9c6);
-  white-space: nowrap;
-}
-
-th {
-  font-weight: 700;
-  color: var(--text-primary, #1e1913);
-  background: var(--bg-surface-alt, #f4efe4);
-}
-
-.primary {
-  font-weight: 600;
-  color: var(--text-primary, #1e1913);
-}
-
 .muted {
   color: var(--text-muted, #3a342c);
 }
 
-.attempts-col,
-.actions-col {
-  text-align: right;
-}
-
-.pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 1rem;
-  font-size: 0.875rem;
-  color: var(--text-muted, #3a342c);
-}
-
-.pagination-buttons {
-  display: flex;
-  gap: 0.5rem;
+.pager {
+  display: block;
+  margin-top: 1rem;
 }
 
 .modal-message {

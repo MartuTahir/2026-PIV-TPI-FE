@@ -2,11 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import en from '../../../../../../assets/i18n/en.json';
+import { I18nPort } from '../../../../../core/i18n';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
-import { DEFAULT_GENERATION_FORM } from '../../data-access/question-generator.rules';
+import {
+  DEFAULT_GENERATION_FORM,
+  GenerationFormValue,
+} from '../../data-access/question-generator.rules';
 import {
   GenerationRequestFormComponent,
   parseNumberField,
@@ -69,11 +74,98 @@ describe('GenerationRequestFormComponent (HU85)', () => {
   it('shows the running total of the split by type', () => {
     expect(text()).toContain('Suma: 100 %');
 
-    inputLabelled('Desarrollo').value.set('');
+    inputLabelled('Respuesta abierta').value.set('');
     fixture.detectChanges();
 
     expect(text()).toContain('Suma: 80 %');
-    expect(Number.isNaN(fixture.componentInstance.value().typePercent.essay)).toBe(true);
+    expect(Number.isNaN(fixture.componentInstance.value().typePercent.openAnswer)).toBe(true);
+  });
+
+  describe('the help of the split by type (HU92, task 10910)', () => {
+    const typeGroup = (): HTMLFieldSetElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>(
+        'fieldset[aria-describedby~="type-sum"]',
+      )!;
+
+    it('says which types the AI generates and that the rest are made by hand', () => {
+      expect(typeGroup().querySelector('legend')?.textContent?.trim()).toBe(
+        'Reparto entre los tipos que genera la IA (%)',
+      );
+      expect(typeGroup().querySelector('#type-hint')?.textContent?.trim()).toBe(
+        'La IA genera estos 4 tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.',
+      );
+    });
+
+    it('describes the group with the help and the sum, and adds the error when there is one', () => {
+      expect(typeGroup().getAttribute('aria-describedby')).toBe('type-hint type-sum');
+
+      fixture.componentRef.setInput('errors', { typePercent: 'Los tipos deben sumar 100 %.' });
+      fixture.detectChanges();
+
+      expect(typeGroup().getAttribute('aria-describedby')).toBe('type-hint type-sum type-error');
+    });
+  });
+
+  describe('when the page loads a value into it (HU92 CA4, "Ajustar el pedido")', () => {
+    const loaded: GenerationFormValue = {
+      totalQuestions: 5,
+      typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
+      difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+      documents: [
+        { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas, sin código.',
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('value', loaded);
+      fixture.detectChanges();
+    });
+
+    const valueOf = (label: string): string => inputLabelled(label).value();
+
+    it('shows every field with the loaded value', () => {
+      expect(valueOf('Preguntas a generar')).toBe('5');
+      expect(valueOf('Opción múltiple')).toBe('40');
+      expect(valueOf('Verdadero o falso')).toBe('30');
+      expect(valueOf('Respuesta corta')).toBe('10');
+      expect(valueOf('Respuesta abierta')).toBe('20');
+      expect(valueOf('Fácil')).toBe('20');
+      expect(valueOf('Media')).toBe('50');
+      expect(valueOf('Difícil')).toBe('30');
+      expect(valueOf('Tema de foco')).toBe('normalización');
+      const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+      expect(textarea.value()).toBe('Preguntas cortas, sin código.');
+      expect(text()).toContain('Suma: 100 %');
+    });
+
+    it('checks the loaded documents and shows their page ranges', () => {
+      const checkboxes = fixture.debugElement
+        .queryAll(By.directive(GenericCheckbox))
+        .map(element => element.componentInstance as GenericCheckbox);
+
+      expect(checkboxes.map(checkbox => checkbox.checked())).toEqual([true, true]);
+      expect(valueOf('Desde la página (Apuntes.pdf)')).toBe('2');
+      expect(valueOf('Hasta la página (Apuntes.pdf)')).toBe('3');
+      expect(valueOf('Desde la página (Guia.pdf)')).toBe('');
+      expect(valueOf('Hasta la página (Guia.pdf)')).toBe('');
+    });
+
+    it('keeps editing and showing the errors of the page on the loaded value', () => {
+      inputLabelled('Hasta la página (Apuntes.pdf)').value.set('7');
+      fixture.componentRef.setInput('errors', { totalQuestions: 'Pedí entre 1 y 30 preguntas.' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.value().documents[0]).toEqual({
+        documentId: 'doc-1',
+        pageFrom: 2,
+        pageTo: 7,
+      });
+      expect(inputLabelled('Preguntas a generar').error()).toBe('Pedí entre 1 y 30 preguntas.');
+    });
   });
 
   it('shows the error of each field it receives', () => {
@@ -83,5 +175,52 @@ describe('GenerationRequestFormComponent (HU85)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Elegí al menos un documento del material del curso.');
+  });
+
+  it('says the hand-made field errors in one polite region, not one alert per field', () => {
+    fixture.componentRef.setInput('errors', {
+      documents: 'Elegí al menos un documento.',
+      typePercent: 'Los tipos deben sumar 100 %.',
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('Elegí al menos un documento.');
+    expect(summary?.textContent).toContain('Los tipos deben sumar 100 %.');
+  });
+});
+
+/** Flattens a nested dictionary into dot-separated keys, as the fake port expects it. */
+const flatten = (node: unknown, prefix = ''): Record<string, string> =>
+  typeof node !== 'object' || node === null
+    ? { [prefix]: String(node) }
+    : Object.entries(node).reduce<Record<string, string>>(
+        (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+        {},
+      );
+
+describe('GenerationRequestFormComponent in English (HU92)', () => {
+  it('shows the hint of the instructions in English when English is active', () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) }],
+      imports: [GenerationRequestFormComponent],
+    });
+    const fixture = TestBed.createComponent(GenerationRequestFormComponent);
+    fixture.componentRef.setInput('value', DEFAULT_GENERATION_FORM);
+    fixture.componentRef.setInput('material', []);
+    fixture.detectChanges();
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      .componentInstance as GenericTextarea;
+
+    expect(textarea.hint()).toBe('Optional. These do not change the number, types or difficulty.');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Opcional.');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#type-hint')?.textContent?.trim(),
+    ).toBe(
+      'The AI generates these 4 question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.',
+    );
   });
 });

@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { toCourseInventoryView } from '../../data-access/course-inventory.models';
-import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 /**
  * Inventory section of the course market: the items the student owns in this
@@ -22,18 +26,18 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
-    GenericSpinner,
-    CourseMarketHeaderComponent,
+    GenericSkeleton,
+    MarketHeaderComponent,
     TPipe,
   ],
   template: `
     <section class="course-market-page">
-      <app-course-market-header
+      <app-market-header
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-        [balance]="balance()"
       />
 
       <div class="inventory" aria-live="polite">
@@ -42,18 +46,20 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
             [title]="'marketplace.misc.inventory.unavailableTitle' | t"
             [description]="'marketplace.misc.inventory.unavailableDescription' | t"
           >
-            <generic-button
+            <a
+              genericButton
               action
               variant="gold"
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
               {{ 'marketplace.misc.inventory.toShowcase' | t }}
-            </generic-button>
+            </a>
           </generic-empty-state>
         } @else if (itemsResource.isLoading()) {
           <div class="state" aria-busy="true">
-            <generic-spinner [label]="'marketplace.misc.inventory.loading' | t" />
+            <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+            <p class="tpi-sr-only" role="status">{{ 'marketplace.misc.inventory.loading' | t }}</p>
           </div>
         } @else if (itemsResource.error()) {
           <generic-empty-state
@@ -69,14 +75,15 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
             [title]="'marketplace.misc.inventory.emptyTitle' | t"
             [description]="'marketplace.misc.inventory.emptyDescription' | t"
           >
-            <generic-button
+            <a
+              genericButton
               action
               variant="gold"
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
               {{ 'marketplace.misc.inventory.toShowcase' | t }}
-            </generic-button>
+            </a>
           </generic-empty-state>
         } @else {
           <ul class="item-list" [attr.aria-label]="'marketplace.misc.inventory.listAria' | t">
@@ -91,7 +98,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
                     }
                   </p>
                 </div>
-                <generic-badge [tone]="item.status.tone" appearance="solid" size="sm">
+                <generic-badge [tone]="item.status.tone" appearance="soft" size="sm">
                   {{ item.status.label }}
                 </generic-badge>
               </li>
@@ -101,63 +108,13 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
       </div>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-height: 100%;
-      background: var(--bg-app);
-    }
-
-    .course-market-page {
-      display: grid;
-      gap: 1.25rem;
-      min-width: 0;
-    }
-
-    .state {
-      display: flex;
-      justify-content: center;
-      padding: 3rem 1rem;
-    }
-
-    .item-list {
-      display: grid;
-      gap: 0.6rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .item-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.75rem 1rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-    }
-
-    .item-name {
-      margin: 0;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .item-meta {
-      margin: 0.15rem 0 0;
-      font-size: 0.8125rem;
-      color: var(--text-muted);
-    }
-  `,
+  styleUrl: './course-inventory-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseInventoryPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly accounting = inject(AccountingApiService);
   private readonly context = inject(CourseMarketContextService);
-  private readonly userAccounting = inject(AccountingService).userAccounting;
 
   readonly courseId = input.required<string>();
 
@@ -171,9 +128,6 @@ export class CourseInventoryPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
-
-  /** Coins of the student in this course, for the wallet chip of the header. */
-  readonly balance = computed(() => courseBalance(this.userAccounting, this.courseId()));
 
   readonly isUnavailable = computed(() => {
     if (!this.showInventory()) {

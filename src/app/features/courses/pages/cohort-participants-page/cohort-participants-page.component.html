@@ -26,25 +26,66 @@
   @if (activeViewTab() === 'participants') {
     <header class="page-header">
       <div class="title-group">
-        <h1 class="page-title">{{ 'courses.participants.title' | t }}</h1>
+        <div class="title-row">
+          <h2 class="page-title">{{ 'courses.participants.title' | t }}</h2>
+          <app-help-hint [topic]="help.participants" />
+        </div>
         <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
       </div>
+
+      @if (invitationCode() && !isStudent()) {
+        <section
+          class="invitation-section"
+          [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
+        >
+          <div class="invitation-row">
+            <div class="title-row">
+              <h3 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h3>
+              <app-help-hint [topic]="help.invitationCode" />
+            </div>
+            <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
+            @if (canWrite()) {
+              <div class="invitation-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isRegeneratingCode() || isSavingCode()"
+                  (click)="regenerateInvitationCode()"
+                >
+                  {{
+                    (isRegeneratingCode()
+                      ? 'courses.header.regenerating'
+                      : 'courses.header.regenerate'
+                    ) | t
+                  }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isRegeneratingCode() || isSavingCode()"
+                  (click)="openCodeModal()"
+                >
+                  {{ 'courses.header.customize' | t }}
+                </generic-button>
+              </div>
+            }
+          </div>
+          @if (regenerateCodeError()) {
+            <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
+          }
+        </section>
+      }
     </header>
+
     <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
       <div class="toolbar-primary-row">
-        <div class="search-box">
-          <label for="participant-search" class="sr-only">
-            {{ 'courses.participants.searchLabel' | t }}
-          </label>
-          <input
-            id="participant-search"
-            type="search"
-            class="search-input"
-            [placeholder]="'courses.participants.searchPlaceholder' | t"
-            [value]="searchTerm()"
-            (input)="onSearchInput($event)"
-          />
-        </div>
+        <generic-search-field
+          class="search-box"
+          [label]="'courses.participants.searchLabel' | t"
+          [placeholder]="'courses.participants.searchPlaceholder' | t"
+          [value]="searchTerm()"
+          (valueChange)="onSearchChange($event)"
+        />
 
         <div class="toolbar-actions">
           <generic-button
@@ -74,407 +115,79 @@
               }}
             </span>
           </generic-button>
-
-          <!-- Botón Ordenar por con menú desplegable -->
-          <div class="filter-dropdown-container">
-            <generic-button
-              [variant]="sortBy() !== 'DEFAULT' ? 'primary' : 'ghost'"
-              size="sm"
-              (click)="toggleSortMenu()"
-              [attr.aria-expanded]="isSortMenuOpen()"
-              [attr.aria-label]="'courses.participants.sortAria' | t"
-            >
-              <span class="filter-btn-content">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m3 16 4 4 4-4" />
-                  <path d="M7 20V4" />
-                  <path d="m21 8-4-4-4 4" />
-                  <path d="M17 4v16" />
-                </svg>
-                {{ 'courses.participants.sortBy' | t }}
-                <svg
-                  class="chevron-icon"
-                  [class.rotated]="isSortMenuOpen()"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  width="13"
-                  height="13"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </span>
-            </generic-button>
-
-            @if (isSortMenuOpen()) {
-              <div
-                class="menu-backdrop"
-                (click)="closeSortMenu()"
-                tabindex="-1"
-                aria-hidden="true"
-              ></div>
-              <div class="filter-menu-popover" role="menu">
-                <div class="filter-submenu">
-                  @for (opt of sortOptions; track opt.value) {
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="sortBy() === opt.value"
-                      (click)="selectSort(opt.value)"
-                    >
-                      {{ opt.label | t }}
-                      @if (sortBy() === opt.value) {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Botón Filtrar con menú desplegable -->
-          <div class="filter-dropdown-container">
-            <generic-button
-              [variant]="hasActiveFilters() ? 'cyan' : 'ghost'"
-              size="sm"
-              (click)="toggleFilterMenu()"
-              [attr.aria-expanded]="isFilterMenuOpen()"
-              [attr.aria-label]="'courses.participants.filterAria' | t"
-            >
-              <span class="filter-btn-content">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-                </svg>
-                {{ 'courses.participants.filter' | t }}
-                @if (activeFiltersCount() > 0) {
-                  <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
-                }
-                <svg
-                  class="chevron-icon"
-                  [class.rotated]="isFilterMenuOpen()"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  width="13"
-                  height="13"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </span>
-            </generic-button>
-
-            @if (isFilterMenuOpen()) {
-              <div
-                class="menu-backdrop"
-                (click)="closeFilterMenu()"
-                tabindex="-1"
-                aria-hidden="true"
-              ></div>
-              <div class="filter-menu-popover" role="menu">
-                <!-- Sección: Rol -->
-                <div class="filter-menu-group">
-                  <button
-                    type="button"
-                    class="filter-menu-header"
-                    (click)="toggleSection('role')"
-                    [attr.aria-expanded]="expandedSection() === 'role'"
-                  >
-                    <span class="menu-header-label">
-                      {{ 'courses.participants.role' | t }}
-                      @if (roleFilter()) {
-                        <span class="selected-pill">{{ getRoleLabel(roleFilter()) }}</span>
-                      }
-                    </span>
-                    <svg
-                      class="chevron-sm"
-                      [class.rotated]="expandedSection() === 'role'"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-
-                  @if (expandedSection() === 'role') {
-                    <div class="filter-submenu">
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="roleFilter() === ''"
-                        (click)="selectRole('')"
-                      >
-                        {{ 'courses.participants.allRoles' | t }}
-                        @if (roleFilter() === '') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="roleFilter() === 'STUDENT'"
-                        (click)="selectRole('STUDENT')"
-                      >
-                        {{ 'courses.participants.students' | t }}
-                        @if (roleFilter() === 'STUDENT') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="roleFilter() === 'PROFESSOR'"
-                        (click)="selectRole('PROFESSOR')"
-                      >
-                        {{ 'courses.participants.professors' | t }}
-                        @if (roleFilter() === 'PROFESSOR') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="roleFilter() === 'PROFESSOR_READ_ONLY'"
-                        (click)="selectRole('PROFESSOR_READ_ONLY')"
-                      >
-                        {{ 'courses.participants.observers' | t }}
-                        @if (roleFilter() === 'PROFESSOR_READ_ONLY') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="roleFilter() === 'GESTOR'"
-                        (click)="selectRole('GESTOR')"
-                      >
-                        {{ 'courses.participants.managers' | t }}
-                        @if (roleFilter() === 'GESTOR') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                    </div>
-                  }
-                </div>
-
-                <div class="menu-divider"></div>
-
-                <!-- Sección: Grupo -->
-                <div class="filter-menu-group">
-                  <button
-                    type="button"
-                    class="filter-menu-header"
-                    (click)="toggleSection('group')"
-                    [attr.aria-expanded]="expandedSection() === 'group'"
-                  >
-                    <span class="menu-header-label">
-                      {{ 'courses.participants.group' | t }}
-                      @if (groupFilter()) {
-                        <span class="selected-pill">{{ getGroupDisplayLabel(groupFilter()) }}</span>
-                      }
-                    </span>
-                    <svg
-                      class="chevron-sm"
-                      [class.rotated]="expandedSection() === 'group'"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-
-                  @if (expandedSection() === 'group') {
-                    <div class="filter-submenu">
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="groupFilter() === ''"
-                        (click)="selectGroup('')"
-                      >
-                        {{ 'courses.participants.allGroups' | t }}
-                        @if (groupFilter() === '') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="groupFilter() === 'UNASSIGNED'"
-                        (click)="selectGroup('UNASSIGNED')"
-                      >
-                        {{ 'courses.participants.unassigned' | t }}
-                        @if (groupFilter() === 'UNASSIGNED') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      @for (grp of availableGroups(); track grp.id) {
-                        <button
-                          type="button"
-                          class="submenu-item"
-                          [class.active]="groupFilter() === grp.id || groupFilter() === grp.name"
-                          (click)="selectGroup(grp.name)"
-                        >
-                          {{ grp.name }}
-                          @if (groupFilter() === grp.id || groupFilter() === grp.name) {
-                            <span class="check-icon">✓</span>
-                          }
-                        </button>
-                      }
-                    </div>
-                  }
-                </div>
-
-                <div class="menu-divider"></div>
-
-                <!-- Sección: Estado -->
-                <div class="filter-menu-group">
-                  <button
-                    type="button"
-                    class="filter-menu-header"
-                    (click)="toggleSection('status')"
-                    [attr.aria-expanded]="expandedSection() === 'status'"
-                  >
-                    <span class="menu-header-label">
-                      {{ 'courses.participants.status' | t }}
-                      @if (statusFilter()) {
-                        <span class="selected-pill">
-                          {{ getStatusFilterLabel(statusFilter()) }}
-                        </span>
-                      }
-                    </span>
-                    <svg
-                      class="chevron-sm"
-                      [class.rotated]="expandedSection() === 'status'"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-
-                  @if (expandedSection() === 'status') {
-                    <div class="filter-submenu">
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="statusFilter() === ''"
-                        (click)="selectStatus('')"
-                      >
-                        {{ 'courses.participants.allStatuses' | t }}
-                        @if (statusFilter() === '') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="statusFilter() === 'ACTIVE'"
-                        (click)="selectStatus('ACTIVE')"
-                      >
-                        {{ 'courses.participants.activeFilter' | t }}
-                        @if (statusFilter() === 'ACTIVE') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="submenu-item"
-                        [class.active]="statusFilter() === 'INACTIVE'"
-                        (click)="selectStatus('INACTIVE')"
-                      >
-                        {{ 'courses.participants.inactiveFilter' | t }}
-                        @if (statusFilter() === 'INACTIVE') {
-                          <span class="check-icon">✓</span>
-                        }
-                      </button>
-                    </div>
-                  }
-                </div>
-
-                @if (hasActiveFilters()) {
-                  <div class="menu-divider"></div>
-                  <div class="menu-footer">
-                    <button type="button" class="clear-filters-btn" (click)="clearAllFilters()">
-                      {{ 'courses.participants.clearFilters' | t }}
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-          </div>
         </div>
+      </div>
+
+      <div
+        class="toolbar-filters"
+        role="group"
+        [attr.aria-label]="'courses.participants.filter' | t"
+      >
+        <generic-select
+          [label]="'courses.participants.sortBy' | t"
+          [options]="sortSelectOptions()"
+          [value]="sortBy()"
+          (valueChange)="selectSort($event)"
+        />
+        <generic-select
+          [label]="'courses.participants.role' | t"
+          [options]="roleFilterOptions()"
+          [value]="roleFilter()"
+          (valueChange)="selectRole($event)"
+        />
+        <generic-select
+          [label]="'courses.participants.group' | t"
+          [options]="groupFilterOptions()"
+          [value]="groupFilter()"
+          (valueChange)="selectGroup($event)"
+        />
+        <generic-select
+          [label]="'courses.participants.status' | t"
+          [options]="statusFilterOptions()"
+          [value]="statusFilter()"
+          (valueChange)="selectStatus($event)"
+        />
+        @if (activeFiltersCount() > 0) {
+          <generic-button variant="ghost" size="sm" (click)="clearAllFilters()">
+            {{ 'courses.participants.clearFilters' | t }}
+          </generic-button>
+        }
       </div>
     </section>
 
     @if (actionError()) {
-      <div class="alert-banner" role="alert">
-        <span>{{ actionError() }}</span>
-        <button type="button" class="close-alert-btn" (click)="dismissActionError()">✕</button>
-      </div>
+      <generic-callout tone="danger">
+        <div class="alert-row">
+          <span>{{ actionError() }}</span>
+          <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
+            {{ 'common.actions.close' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
     }
 
-    @if (isLoading()) {
-      <div class="loading-state">
-        <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
+    @let initialLoading = isLoading() && paginatedParticipants().length === 0;
+    <p class="tpi-sr-only" role="status">
+      {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
+    </p>
+    @if (hasReloadError()) {
+      <generic-callout tone="danger">
+        <div class="alert-row">
+          <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
+          <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
+            {{ 'courses.participants.retryReload' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
+    @if (initialLoading) {
+      <div class="loading-skeleton">
+        <generic-skeleton variant="title" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
-    } @else if (hasError()) {
-      <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
+    } @else if (hasError() && paginatedParticipants().length === 0) {
+      <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"
@@ -485,6 +198,8 @@
         [pageSize]="pageSize()"
         [totalPages]="totalPages()"
         [total]="totalElements()"
+        [sortKey]="sortKey()"
+        [sortDir]="sortDir()"
         [canEdit]="canWrite()"
         [emptyTitle]="
           hasActiveFilters()
@@ -496,10 +211,12 @@
             ? 'courses.participants.noMatchesDescription'
             : 'courses.participants.emptyDescription'
         "
+        (sortChange)="onSortChange($event)"
         (pageChange)="onPageChange($event)"
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"
         (deactivate)="openStatusModal($event)"
+        (reactivate)="openReactivateModal($event)"
       />
     }
 
@@ -514,22 +231,11 @@
         (closed)="closeStatusModal()"
       >
         <div class="status-modal-content">
-          <div class="status-participant-summary">
-            <div class="participant-name-row">
-              <strong class="participant-full-name">
-                {{ getDisplayName(statusModalParticipant()!) }}
-              </strong>
-              <span class="participant-email">({{ statusModalParticipant()!.email }})</span>
-            </div>
-            @if (statusModalParticipant()!.studentNumber) {
-              <div class="participant-legajo">
-                {{
-                  'courses.participants.studentNumber'
-                    | t: { value: statusModalParticipant()!.studentNumber ?? '' }
-                }}
-              </div>
-            }
-          </div>
+          <app-participant-summary
+            [name]="getDisplayName(statusModalParticipant()!)"
+            [email]="statusModalParticipant()!.email"
+            [studentNumber]="statusModalParticipant()!.studentNumber"
+          />
 
           <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
             <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
@@ -553,7 +259,9 @@
               (valueChange)="onWithdrawReasonChange($event)"
             />
             @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span class="reason-error-msg">{{ 'courses.participants.reasonRequired' | t }}</span>
+              <span role="alert" class="reason-error-msg">
+                {{ 'courses.participants.reasonRequired' | t }}
+              </span>
             }
           </div>
         </div>
@@ -583,6 +291,35 @@
         </div>
       </generic-modal>
     }
+
+    <!-- Modal de confirmación para volver a activar al participante -->
+    @if (reactivateModalParticipant()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'courses.participants.reactivateTitle' | t"
+        [confirmLabel]="
+          (isSubmittingReactivation()
+            ? 'courses.settings.saving'
+            : 'courses.participants.confirmReactivate'
+          ) | t
+        "
+        [cancelLabel]="'courses.participants.cancelReactivate' | t"
+        (confirmed)="confirmReactivation()"
+        (cancelled)="closeReactivateModal()"
+      >
+        <div class="status-modal-content">
+          <app-participant-summary
+            [name]="getDisplayName(reactivateModalParticipant()!)"
+            [email]="reactivateModalParticipant()!.email"
+            [studentNumber]="reactivateModalParticipant()!.studentNumber"
+          />
+
+          <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
+            <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+          </generic-callout>
+        </div>
+      </generic-confirm-modal>
+    }
   }
 
   @if (activeViewTab() === 'invitations') {
@@ -605,6 +342,16 @@
       [open]="isSummaryOpen()"
       (openChange)="isSummaryOpen.set($event)"
       (closed)="closeSummary()"
+    />
+  }
+
+  @if (isCodeModalOpen()) {
+    <app-invitation-code-modal
+      [currentCode]="invitationCode()"
+      [submitting]="isSavingCode()"
+      [requestError]="saveCodeError()"
+      (cancelled)="closeCodeModal()"
+      (submitted)="saveInvitationCode($event)"
     />
   }
 </div>

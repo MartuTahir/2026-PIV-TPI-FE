@@ -1,6 +1,6 @@
 <form
   class="report-config"
-  aria-label="Definición del reporte"
+  [attr.aria-label]="'admin.reportBuilder.form.label' | t"
   (submit)="$event.preventDefault(); submit()"
 >
   <div class="scope">
@@ -9,9 +9,12 @@
       @for (key of [pickerKey()]; track key) {
         <generic-select
           class="template-picker"
-          label="Plantilla guardada"
+          [label]="'admin.reportBuilder.form.template' | t"
           [placeholder]="
-            sortedTemplates().length === 0 ? 'Sin plantillas guardadas' : 'Elegí una para cargarla'
+            (sortedTemplates().length === 0
+              ? 'admin.reportBuilder.form.templatePromptNone'
+              : 'admin.reportBuilder.form.templatePrompt'
+            ) | t
           "
           [options]="templateOptions()"
           [disabled]="templatesUnavailable() || sortedTemplates().length === 0"
@@ -20,66 +23,48 @@
       }
       @if (templatesUnavailable()) {
         <div class="templates-error">
-          <small class="hint">No se pudieron cargar tus plantillas.</small>
+          <small class="hint">{{ 'admin.reportBuilder.form.templatesError' | t }}</small>
           <generic-button
             type="button"
             variant="ghost"
             size="sm"
             (click)="templatesReloadRequested.emit()"
           >
-            Reintentar
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </div>
       }
     </div>
 
     <div class="field">
-      <generic-input
-        label="Curso"
-        [placeholder]="requiresCourse() ? 'Identificador del curso' : 'Vacío: toda la plataforma'"
+      <app-course-picker
+        [label]="'admin.reportBuilder.form.course' | t"
+        [allowAll]="!requiresCourse()"
+        [required]="requiresCourse()"
         [value]="courseId()"
         (valueChange)="courseId.set($event)"
       />
     </div>
 
-    <div class="tpi-field">
-      <label for="report-from">Desde</label>
-      <input
-        id="report-from"
-        class="tpi-control"
-        type="date"
-        [value]="from()"
-        [attr.max]="to() || today()"
-        [attr.aria-invalid]="fromError() ? 'true' : null"
-        [attr.aria-describedby]="fromError() ? 'report-from-error' : null"
-        (input)="from.set(readDate($event))"
-        (focus)="refreshToday()"
-      />
-      @if (fromError()) {
-        <span id="report-from-error" class="tpi-err" role="alert">{{ fromError() }}</span>
-      }
-    </div>
+    <!-- focusin bubbles from the kit input: a form left open across midnight refreshes its cap. -->
+    <generic-input
+      type="date"
+      [label]="'admin.reportBuilder.form.from' | t"
+      [max]="to() || today()"
+      [error]="fromError()"
+      [(value)]="from"
+      (focusin)="refreshToday()"
+    />
 
-    <div class="tpi-field">
-      <label for="report-to">Hasta</label>
-      <input
-        id="report-to"
-        class="tpi-control"
-        type="date"
-        [value]="to()"
-        [attr.min]="from()"
-        [attr.max]="today()"
-        [attr.aria-invalid]="toError() || periodTooLong() ? 'true' : null"
-        [attr.aria-describedby]="toError() || periodTooLong() ? 'report-to-error' : null"
-        (input)="to.set(readDate($event))"
-        (focus)="refreshToday()"
-      />
-      @if (toError() || periodTooLong()) {
-        <span id="report-to-error" class="tpi-err" role="alert">
-          {{ toError() || 'El período supera el máximo permitido.' }}
-        </span>
-      }
-    </div>
+    <generic-input
+      type="date"
+      [label]="'admin.reportBuilder.form.to' | t"
+      [min]="from()"
+      [max]="today()"
+      [error]="toError() || periodLengthError()"
+      [(value)]="to"
+      (focusin)="refreshToday()"
+    />
   </div>
 
   <div class="sections">
@@ -89,7 +74,7 @@
       @switch (activeTab()) {
         @case ('metrics') {
           <fieldset class="choices">
-            <legend class="visually-hidden">Métricas (columnas del reporte)</legend>
+            <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.metricsLegend' | t }}</legend>
             <div class="choice-grid">
               @for (choice of availableMetricChoices(); track choice.value) {
                 <generic-checkbox
@@ -109,7 +94,7 @@
                 aria-labelledby="unavailable-metrics-heading"
               >
                 <h3 id="unavailable-metrics-heading" class="metric-group-title">
-                  No disponibles todavía
+                  {{ 'admin.reportBuilder.form.unavailableMetrics' | t }}
                 </h3>
                 <!-- One plain reason per group instead of a note under every metric; the reason
                      also names its group for screen readers. -->
@@ -142,7 +127,7 @@
             class="choices"
             [attr.aria-describedby]="riskLevelRequired() ? 'report-config-errors' : null"
           >
-            <legend class="visually-hidden">Agrupar por</legend>
+            <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.groupByLegend' | t }}</legend>
             <div class="choice-grid">
               @for (choice of dimensionChoices; track choice.value) {
                 <generic-checkbox
@@ -156,7 +141,7 @@
         }
         @case ('risk') {
           <fieldset class="choices">
-            <legend class="visually-hidden">Filtrar por nivel de riesgo</legend>
+            <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.riskLegend' | t }}</legend>
             <div class="choice-grid">
               @for (choice of riskLevelChoices; track choice.value) {
                 <generic-checkbox
@@ -166,7 +151,7 @@
                 />
               }
             </div>
-            <p class="hint">Sin selección se incluyen todos los niveles.</p>
+            <p class="hint">{{ 'admin.reportBuilder.form.riskHint' | t }}</p>
           </fieldset>
         }
       }
@@ -175,9 +160,11 @@
 
   @if (visibleErrors().length > 0) {
     <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <div id="report-config-errors" role="alert">
-        <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
+        <p class="callout-title">
+          <strong>{{ 'admin.reportBuilder.form.errorsTitle' | t }}</strong>
+        </p>
         <ul class="errors">
           @for (message of visibleErrors(); track message) {
             <li>{{ message }}</li>
@@ -190,7 +177,7 @@
   <!-- Summary left, actions right: one row, so the buttons stay in view. -->
   <div class="footer">
     <p class="summary" aria-live="polite">
-      <strong>Resumen:</strong>
+      <strong>{{ 'admin.reportBuilder.form.summary' | t }}</strong>
       {{ summary() }}
     </p>
     <div class="actions">
@@ -201,11 +188,11 @@
         [disabled]="saving()"
         (click)="openSaveDialog()"
       >
-        {{ saving() ? 'Guardando...' : 'Guardar como plantilla' }}
+        {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveAsTemplate') | t }}
       </generic-button>
       <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
       <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
-        {{ running() ? 'Generando...' : 'Generar reporte' }}
+        {{ (running() ? 'admin.reportBuilder.form.running' : 'admin.reportBuilder.form.run') | t }}
       </generic-button>
     </div>
   </div>
@@ -214,25 +201,28 @@
 @if (saveDialogOpen()) {
   <generic-drawer
     [open]="true"
-    title="Guardar como plantilla"
-    subtitle="Guarda la definición actual para volver a generarla en un clic"
+    [title]="'admin.reportBuilder.form.saveTemplateTitle' | t"
+    [subtitle]="'admin.reportBuilder.form.saveTemplateSubtitle' | t"
     size="sm"
     (closed)="closeSaveDialog()"
   >
     <form class="save-form" (submit)="$event.preventDefault(); saveAsTemplate()">
       <generic-input
-        label="Nombre de la plantilla"
-        placeholder="Ej.: Aprobación semanal del curso"
+        [label]="'admin.reportBuilder.form.templateName' | t"
+        [placeholder]="'admin.reportBuilder.form.templateNamePlaceholder' | t"
         [required]="true"
         [error]="templateNameError()"
         [value]="templateName()"
         (valueChange)="templateName.set($event)"
       />
-      <generic-checkbox label="Marcar como favorita" [(checked)]="templateFavorite" />
+      <generic-checkbox
+        [label]="'admin.reportBuilder.form.favorite' | t"
+        [(checked)]="templateFavorite"
+      />
     </form>
     <div class="modal-footer" footer>
       <generic-button type="button" variant="ghost" (click)="closeSaveDialog()">
-        Cancelar
+        {{ 'common.actions.cancel' | t }}
       </generic-button>
       <generic-button
         type="button"
@@ -240,7 +230,7 @@
         [disabled]="saving()"
         (click)="saveAsTemplate()"
       >
-        Guardar plantilla
+        {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveTemplate') | t }}
       </generic-button>
     </div>
   </generic-drawer>

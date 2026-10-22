@@ -184,12 +184,16 @@ describe('Roster upload (Frontend-Backend integration)', () => {
     transport.nextResponse = csvResult({ addedCount: 1 });
     upload.importCsv('cohort-101', csvFile()).subscribe();
 
+    openUploadModal();
+    expect(fixture.componentInstance.isUploadModalOpen()).toBe(true);
+
     fixture.componentInstance.onUploadCompleted({
       channel: 'CSV',
       result: csvResult({ addedCount: 1 }),
     });
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.isUploadModalOpen()).toBe(false);
     expect(facade.reloadCount).toBe(1);
     expect(fixture.componentInstance.rosterReloadCount()).toBe(1);
     const table = fixture.nativeElement as HTMLElement;

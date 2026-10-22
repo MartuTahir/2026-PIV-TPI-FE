@@ -1,27 +1,37 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ThemeService } from '@2026-p4-fe/ui';
-
+import { VisionService } from '../../a11y/vision.service';
+import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
+import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
+import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
+  const unreadTotal = signal(0);
+  const polling = { total: unreadTotal, start: vi.fn(), stop: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const trigger = (): HTMLButtonElement => host().querySelector<HTMLButtonElement>('.me-chip')!;
   const menu = (): HTMLElement | null => host().querySelector('#account-menu');
 
   beforeEach(() => {
+    unreadTotal.set(0);
+    polling.start.mockClear();
+    polling.stop.mockClear();
     TestBed.configureTestingModule({
       imports: [TopbarComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ChatUnreadPollingService, useValue: polling },
+        provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' }),
@@ -109,34 +119,173 @@ describe('TopbarComponent', () => {
     });
   });
 
-  it('switches the theme with the topbar button, not from the account menu', () => {
-    const theme = TestBed.inject(ThemeService);
-    theme.set('dark');
-    fixture.detectChanges();
-    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
-
-    expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToLight');
-    toggle.click();
-    fixture.detectChanges();
-
-    expect(theme.theme()).toBe('light');
-    expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToDark');
+  it('turns the color blind mode on and off from the account menu', () => {
+    localStorage.removeItem('tpi-vision');
+    const vision = TestBed.inject(VisionService);
+    vision.set('default');
     trigger().click();
     fixture.detectChanges();
-    expect(menu()?.querySelector('[aria-label="auth.stage.theme"]')).toBeNull();
+    const toggle = menu()!.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+
+    expect(toggle.checked).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    expect(vision.mode()).toBe('colorblind');
+    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(vision.mode()).toBe('default');
+    expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
   });
 
-  it('puts the community chat next to the notifications for students and professors', () => {
-    const chatLink = (): Element | null => host().querySelector('.actions > a[href="/chat"]');
+  it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
+    const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     fixture.componentRef.setInput('user', {
       firstName: 'Ada',
       lastName: 'Lovelace',
-      role: 'ADMIN',
+      role: 'GESTOR',
     });
     fixture.detectChanges();
     expect(chatLink()).toBeNull();
+  });
+
+  describe('chat panel wiring', () => {
+    const chatBadge = (): HTMLElement | null =>
+      host().querySelector('.actions > generic-popover generic-badge');
+    const chatTrigger = (): HTMLElement | null =>
+      host().querySelector('.actions > generic-popover button');
+
+    it('starts the unread polling for roles that have the chat', () => {
+      expect(polling.start).toHaveBeenCalled();
+    });
+
+    it('stops the unread polling when the signed-in role has no chat', () => {
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'GESTOR',
+      });
+      fixture.detectChanges();
+
+      expect(polling.stop).toHaveBeenCalled();
+    });
+
+    it('makes the panel available only to the roles that have the chat', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      expect(state.available()).toBe(true);
+
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'GESTOR',
+      });
+      fixture.detectChanges();
+
+      expect(state.available()).toBe(false);
+    });
+
+    it('draws the trigger with the kit chat icon and no hand-made svg', () => {
+      const trigger = chatTrigger()!;
+
+      expect(trigger.querySelector('generic-icon')).not.toBeNull();
+      expect(trigger.querySelector('svg use[href="#nav-chat"]')).toBeNull();
+    });
+
+    it('frames the chat trigger like the bell: the kit ghost icon button', () => {
+      const frame = chatTrigger()?.querySelector('.tpi-btn.tpi-btn-ghost.tpi-btn-icon');
+
+      expect(frame).not.toBeNull();
+      expect(frame?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('keeps the unread badge inside the frame of the trigger', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatTrigger()?.querySelector('.tpi-btn-icon generic-badge')).not.toBeNull();
+    });
+
+    it('shows no badge when nothing is unread', () => {
+      expect(chatBadge()).toBeNull();
+    });
+
+    it('shows the unread total as a badge on the chat icon', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatBadge()?.textContent).toContain('4');
+    });
+
+    it('caps the badge at 99+', () => {
+      unreadTotal.set(150);
+      fixture.detectChanges();
+
+      expect(chatBadge()?.textContent).toContain('99+');
+    });
+
+    it('announces the unread total in the accessible name of the trigger', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatTrigger()?.getAttribute('aria-label')).toContain('chat.panel.triggerUnread');
+    });
+
+    it('closes the panel when the user navigates to the full chat', async () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      state.open();
+      fixture.detectChanges();
+
+      await TestBed.inject(Router).navigateByUrl('/chat/rooms');
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(false);
+    });
+
+    it('keeps the panel open when navigating elsewhere', async () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      state.open();
+      fixture.detectChanges();
+
+      await TestBed.inject(Router).navigateByUrl('/courses');
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(true);
+    });
+
+    it('labels the trigger as a dialog opener and reflects the open state', () => {
+      const trigger = chatTrigger()!;
+      expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('aria-label')).toBeTruthy();
+
+      TestBed.inject(ChatPanelStateService).open();
+      fixture.detectChanges();
+
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens a labelled dialog, closes it with Escape and gives the focus back', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      const trigger = chatTrigger()!;
+      state.open();
+      fixture.detectChanges();
+
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.getAttribute('aria-label')).toBe('chat.panel.title');
+
+      dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('does not build the panel page while the panel is closed', () => {
+      expect(host().querySelector('app-chat-panel-page')).toBeNull();
+    });
   });
 
   it('keeps the gamification shortcuts out of the staff menu', () => {
@@ -144,10 +293,10 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
-    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
+    expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
-  it('offers the character, inventory and wallet shortcuts to students', () => {
+  it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
       lastName: 'Peralta',
@@ -158,7 +307,8 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
-    expect(menu()?.querySelectorAll('a[href="/accounting"]')).toHaveLength(2);
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
   });
@@ -198,14 +348,72 @@ describe('TopbarComponent', () => {
     expect(menu()).toBeNull();
   });
 
-  it('emits signOut from the menu', () => {
+  it('asks before signing out from the menu and emits signOut only on confirm', () => {
     let signedOut = 0;
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
 
-    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(menu()).toBeNull();
+    expect(signedOut).toBe(0);
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
 
     expect(signedOut).toBe(1);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the session when the sign-out confirmation is cancelled', () => {
+    let signedOut = 0;
+    fixture.componentInstance.signOut.subscribe(() => signedOut++);
+    trigger().click();
+    fixture.detectChanges();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();
+    fixture.detectChanges();
+
+    expect(signedOut).toBe(0);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  describe('terms notice dots', () => {
+    it('shows no dot when nothing is pending', () => {
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
+
+    it('puts a dot on the chip and on "My profile" while a terms notice is pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+
+      expect(trigger().querySelector('app-notice-dot')).not.toBeNull();
+      expect(trigger().getAttribute('aria-label')).toContain('navbar.account.termsPending');
+
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(menu()?.querySelector('a[href="/profile"] app-notice-dot')).not.toBeNull();
+    });
+
+    it('drops both dots once the notice is no longer pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('termsPending', false);
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
   });
 });

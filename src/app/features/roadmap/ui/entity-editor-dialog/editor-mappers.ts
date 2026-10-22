@@ -51,20 +51,26 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
   return trimmed;
 }
 
+/** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
+function hasMandatoryChoice(type: NodeType): boolean {
+  return type === 'theory' || isChallengeType(type);
+}
+
 /**
- * New node from the dialog: one retry by default (tech-debt D10). Mandatory reading (HU-11,
- * T-11.4) is only configurable for content nodes — the dialog's checkbox; other types stay
- * mandatory, unrelated to this HU. The lives policy (T-41.3) only applies to challenge nodes
- * (the backend rejects it elsewhere); new nodes are available unless unchecked.
+ * New node from the dialog: one retry by default (tech-debt D10). Mandatory is the dialog's
+ * checkbox for a reading (HU-11, T-11.4) and a challenge; other types stay mandatory. The lives
+ * policy (T-41.3) only applies to challenge nodes (the backend rejects it elsewhere); new nodes
+ * are available unless unchecked.
  */
 export function newNodeFromEditor(r: EditorResult): NewActivity {
   const nodeType = r.nodeType ?? 'theory';
   return {
     name: r.title.trim(),
     type: nodeType,
-    isMandatory: nodeType === 'theory' ? (r.isMandatory ?? true) : true,
+    isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
     allowedRetries: 1,
     description: r.description,
+    difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
@@ -74,7 +80,10 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
   };
 }
 
-/** Edited node: the dialog only changes name, type, description, link and mandatory; the rest is kept. */
+/**
+ * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
+ * its difficulty; the rest is kept.
+ */
 export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
@@ -86,11 +95,14 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
   return {
     name: r.title.trim() || current.name,
     type: nodeType,
-    isMandatory:
-      nodeType === 'theory' ? (r.isMandatory ?? current.isMandatory) : current.isMandatory,
+    isMandatory: hasMandatoryChoice(nodeType)
+      ? (r.isMandatory ?? current.isMandatory)
+      : current.isMandatory,
     allowedRetries: current.allowedRetries,
     description: r.description,
-    difficulty: current.difficulty,
+    difficulty: isChallengeType(nodeType)
+      ? (r.difficulty ?? current.difficulty)
+      : current.difficulty,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     resourceType: current.resourceType,
     challengeId: isChallengeType(nodeType)

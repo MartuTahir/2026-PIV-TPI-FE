@@ -7,42 +7,21 @@
       </div>
       <div class="controls">
         <!-- A select you can type in: the list of courses grows with the platform. -->
-        <app-searchable-select
+        <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
-          [placeholder]="
-            (courseOptions().length === 0
-              ? 'admin.backoffice.home.course.none'
-              : 'admin.backoffice.home.course.search'
-            ) | t
-          "
-          [noResultsLabel]="'admin.backoffice.home.course.noResults' | t"
-          [options]="courseOptions()"
           [value]="selectedCourse() ?? ''"
-          [disabled]="courseOptions().length === 0"
-          [disabledHint]="'admin.backoffice.home.course.noneHint' | t"
+          [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
         />
-        <!-- Same height as the select box beside it, so the whole row sits on one line. The
-             overview reads itself again every minute, so there is no refresh button. -->
-        <div class="updated-row">
-          @if (updatedAt(); as at) {
-            <span class="updated">
-              {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
-            </span>
-          }
-        </div>
+        <!-- The overview reads itself again on its own, silently: no refresh button, no message. -->
       </div>
     </header>
 
     <!-- A failed reload keeps the last data on screen; this says it is not the latest. -->
     @if (refreshFailed()) {
       <generic-callout tone="warning" [title]="'admin.backoffice.home.stale.title' | t">
-        @if (updatedAt(); as at) {
-          {{ 'admin.backoffice.home.stale.body' | t: { time: (at | date: 'HH:mm') ?? '' } }}
-        } @else {
-          {{ 'admin.backoffice.home.stale.bodyNoTime' | t }}
-        }
+        {{ 'admin.backoffice.home.stale.bodyNoTime' | t }}
       </generic-callout>
     }
 
@@ -73,7 +52,7 @@
           [tone]="(highRiskStudents() ?? 0) > 0 ? 'danger' : 'primary'"
           [hint]="
             selectedCourse()
-              ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourse() ?? '' })
+              ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
               : ('admin.backoffice.home.stats.risk.noCourse' | t)
           "
         />
@@ -173,7 +152,7 @@
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
             </div>
-            @if (courseOptions().length === 0) {
+            @if (!selectedCourse()) {
               <generic-empty-state
                 [title]="'admin.backoffice.home.riskChart.emptyTitle' | t"
                 [description]="'admin.backoffice.home.riskChart.emptyDescription' | t"
@@ -325,7 +304,9 @@
   <section class="overview manager">
     <h2>{{ greeting() }}</h2>
     <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
-    @if (canManageUsers || canManageWhitelist) {
+    @if (canManageUsers && canManageWhitelist) {
+      <app-manager-home />
+    } @else if (canManageUsers || canManageWhitelist) {
       <nav [attr.aria-label]="'admin.backoffice.home.manager.navLabel' | t">
         <ul class="quick-links">
           @if (canManageUsers) {

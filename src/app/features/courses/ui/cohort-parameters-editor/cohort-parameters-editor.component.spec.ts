@@ -1,0 +1,118 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
+import { CohortParametersEditorComponent } from './cohort-parameters-editor.component';
+
+describe('CohortParametersEditorComponent', () => {
+  let fixture: ComponentFixture<CohortParametersEditorComponent>;
+  let component: CohortParametersEditorComponent;
+
+  const configuration: CohortParametersConfiguration = {
+    courseCohortId: 'cohort-1',
+    revision: 3,
+    parameters: {
+      'PAR-01': {
+        value: { easy: 80, medium: 202, hard: 500 },
+        globalVersion: 1,
+        mode: 'DEFAULT',
+        overridden: false,
+        basedOnGlobalVersion: 1,
+        updatedBy: null,
+        updatedAt: null,
+      },
+      'PAR-03': {
+        value: { optional: 60, mandatory: 100 },
+        globalVersion: 2,
+        mode: 'OVERRIDDEN',
+        overridden: true,
+        basedOnGlobalVersion: 1,
+        updatedBy: 'professor-1',
+        updatedAt: '2026-10-18T12:00:00Z',
+      },
+    },
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortParametersEditorComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CohortParametersEditorComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('configuration', configuration);
+    fixture.detectChanges();
+  });
+
+  it('keeps canonical parameter keys and exposes their default/custom status', () => {
+    const rows = component.rows(configuration);
+
+    expect(rows.some(row => row['key'] === 'PAR-01' && row['overridden'] === false)).toBe(true);
+    expect(rows.some(row => row['key'] === 'PAR-03' && row['overridden'] === true)).toBe(true);
+
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.textContent).toContain('Default global');
+    expect(rendered.textContent).toContain('Personalizado');
+    expect(rendered.textContent).toContain('PAR-03');
+  });
+
+  it('opens the generic drawer when a parameter edit action is selected', () => {
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    const drawer = (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
+    expect(drawer).toBeTruthy();
+    expect(component.selectedKey()).toBe('PAR-03');
+    expect(component.selectedParameter()?.overridden).toBe(true);
+  });
+
+  it('opens the drawer from the edit button of a row', () => {
+    const rendered = fixture.nativeElement as HTMLElement;
+    const editButton = Array.from(
+      rendered.querySelectorAll<HTMLElement>('tbody generic-button'),
+    ).find(button => button.closest('tr')?.textContent?.includes('PAR-03'));
+    editButton?.querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBe('PAR-03');
+    expect(rendered.querySelector('generic-drawer')).toBeTruthy();
+  });
+
+  it('emits saveRequested when saveCurrent is invoked with valid value', () => {
+    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    component.saveCurrent();
+
+    expect(saveSpy).toHaveBeenCalledWith({
+      parameters: { 'PAR-03': { optional: 60, mandatory: 100 } },
+    });
+  });
+
+  it('emits restoreRequested when restore button is clicked on overridden parameter', () => {
+    const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    const drawer = fixture.nativeElement as HTMLElement;
+    const restoreBtn = drawer.querySelector<HTMLElement>(
+      'generic-drawer generic-button[variant="secondary"]',
+    )!;
+    restoreBtn.click();
+
+    expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+  });
+
+  it('prevents editing or selecting when readOnly is true', () => {
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+  });
+});

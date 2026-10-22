@@ -1,0 +1,142 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="loading" aria-busy="true">
+      <p class="visually-hidden" role="status">{{ 'courses.grades.breakdown.loading' | t }}</p>
+      <generic-skeleton variant="title" aria-hidden="true" />
+      <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
+    </div>
+  }
+  @case ('error') {
+    <div class="state">
+      <generic-empty-state
+        [title]="'courses.grades.breakdown.errorTitle' | t"
+        [description]="'courses.grades.breakdown.errorDescription' | t"
+      />
+      <generic-button variant="primary" (click)="retry.emit()">
+        {{ 'courses.grades.breakdown.retry' | t }}
+      </generic-button>
+    </div>
+  }
+  @default {
+    @if (breakdown(); as grade) {
+      <dl class="outcome">
+        <div class="fact">
+          <dt>{{ 'courses.grades.breakdown.final' | t }}</dt>
+          <dd class="final">{{ finalLabel() ?? ('courses.grades.table.noScore' | t) }}</dd>
+        </div>
+        <div class="fact">
+          <dt>{{ 'courses.grades.breakdown.status' | t }}</dt>
+          <dd>
+            <generic-badge [tone]="statusTone()">
+              {{ 'courses.grades.status.' + grade.status | t }}
+            </generic-badge>
+          </dd>
+        </div>
+      </dl>
+      @if (policy(); as policyText) {
+        <p class="policy">{{ policyText }}</p>
+      }
+
+      @if (challenges().length) {
+        <div class="challenges" [class.cards]="cards()">
+          @for (challenge of challenges(); track challenge.id) {
+            <generic-disclosure
+              [title]="challenge.title"
+              [summary]="challenge.summary"
+              [count]="challenge.attempts.length"
+              [open]="challenge.id === expandedChallengeId()"
+            >
+              <div class="challenge">
+                <p class="challenge-meta">
+                  <generic-badge [tone]="challenge.tone" size="sm">
+                    {{ challenge.stateLabel }}
+                  </generic-badge>
+                  @if (challenge.scoreLabel) {
+                    <span>
+                      {{ 'courses.grades.breakdown.score' | t: { score: challenge.scoreLabel } }}
+                    </span>
+                  }
+                  @if (challenge.kind) {
+                    <span>· {{ challenge.kind }}</span>
+                  }
+                  @if (challenge.threshold) {
+                    <span>· {{ challenge.threshold }}</span>
+                  }
+                </p>
+                @if (challenge.attempts.length) {
+                  <ol class="attempts">
+                    @for (attempt of challenge.attempts; track attempt.id) {
+                      <li class="attempt" [class.counted]="attempt.counted">
+                        <p class="attempt-title">
+                          {{ attempt.title }}
+                          @if (attempt.counted) {
+                            <generic-badge tone="primary" size="sm">
+                              {{ 'courses.grades.breakdown.counted' | t }}
+                            </generic-badge>
+                          }
+                        </p>
+                        <p class="attempt-facts">{{ attempt.facts.join(' · ') }}</p>
+                        @if (studentView()) {
+                          @if (attempt.action; as action) {
+                            <a
+                              genericButton
+                              variant="primary"
+                              size="sm"
+                              [routerLink]="action.url"
+                              [queryParams]="{
+                                challengeId: challenge.id,
+                                courseId: cohortId(),
+                              }"
+                              [attr.aria-label]="
+                                'courses.attempts.actionNamed'
+                                  | t
+                                    : {
+                                        action: (action.key | t),
+                                        title: challenge.title,
+                                        attempt: attempt.title,
+                                      }
+                              "
+                            >
+                              {{ action.key | t }}
+                            </a>
+                          }
+                        } @else if (challenge.practical && cohortId()) {
+                          <a
+                            genericButton
+                            variant="primary"
+                            size="sm"
+                            [routerLink]="[
+                              '/challenges/practical',
+                              'attempts',
+                              attempt.id,
+                              'evidence',
+                            ]"
+                            [queryParams]="{
+                              cohortId: cohortId(),
+                              studentId: grade.studentId,
+                              challengeId: challenge.id,
+                            }"
+                            [attr.aria-label]="
+                              'courses.grades.breakdown.telemetryNamed'
+                                | t: { attempt: attempt.title, challenge: challenge.title }
+                            "
+                          >
+                            {{ 'courses.grades.breakdown.telemetry' | t }}
+                          </a>
+                        }
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="muted">{{ 'courses.grades.breakdown.noAttempts' | t }}</p>
+                }
+              </div>
+            </generic-disclosure>
+          }
+        </div>
+      } @else {
+        <p class="muted">{{ 'courses.grades.breakdown.empty' | t }}</p>
+      }
+    }
+  }
+}

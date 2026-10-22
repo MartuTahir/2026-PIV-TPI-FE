@@ -226,7 +226,7 @@ describe('CsvImportPageComponent', () => {
 
       expect(component.successTitle()).toBe('Alumno agregado');
       expect(component.successMessage()).toBe(
-        'Agregamos a ana@frc.utn.edu.ar al padrón. La invitación se envía cuando actives la cohorte.',
+        'Agregamos a ana@frc.utn.edu.ar al padrón. La invitación se envía cuando actives el curso.',
       );
     });
 
@@ -255,7 +255,7 @@ describe('CsvImportPageComponent', () => {
 
       component.addSingleEmail('ana@frc.utn.edu.ar');
 
-      expect(es.t(component.errorMessage())).toBe('Ese mail ya está en el padrón de la cohorte.');
+      expect(es.t(component.errorMessage())).toBe('Ese mail ya está en el padrón del curso.');
       expect(component.isAddingEmail()).toBe(false);
     });
 

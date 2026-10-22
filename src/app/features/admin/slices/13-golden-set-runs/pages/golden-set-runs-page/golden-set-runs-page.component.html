@@ -1,113 +1,126 @@
-<section class="golden-set-runs-page">
-  <header class="page-head">
-    <generic-title [level]="2">Corridas de calibración</generic-title>
-    <p class="page-subtitle">
-      Iniciar una calibración institucional y ver las corridas con sus errores por dimensión. T07
-      ejecuta la calibración; el Backoffice solo muestra lo que T07 responde.
-    </p>
+<section class="page golden-set-runs-page">
+  <header class="head">
+    <div class="intro">
+      <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
+      <p class="lede">{{ 'admin.calibration.runs.lede' | t }}</p>
+      <p class="hint">{{ 'admin.calibration.runs.startHint' | t }}</p>
+    </div>
+    <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
+      {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
+    </generic-button>
   </header>
 
   @if (errorMessage(); as message) {
-    <generic-callout tone="danger" title="No se pudo completar la operación">
+    <generic-callout tone="danger" [title]="'admin.calibration.runs.operationFailed' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }
 
   @if (successMessage(); as message) {
-    <generic-callout tone="success" title="Calibración">
+    <generic-callout tone="success" [title]="'admin.calibration.runs.successTitle' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }
 
-  <generic-card padding="md">
-    <div class="start-block">
-      <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
-        {{ isStarting() ? 'Iniciando…' : 'Iniciar calibración' }}
-      </generic-button>
-      <p class="start-hint">T07 elige el modelo objetivo y ejecuta la calibración.</p>
-    </div>
-  </generic-card>
+  <generic-disclosure
+    [title]="'admin.calibration.runs.help.title' | t"
+    [summary]="'admin.calibration.runs.help.summary' | t"
+  >
+    <ul class="help">
+      <li>{{ 'admin.calibration.runs.help.mae' | t }}</li>
+      <li>{{ 'admin.calibration.runs.help.PASSED' | t }}</li>
+      <li>{{ 'admin.calibration.runs.help.FAILED' | t }}</li>
+      <li>{{ 'admin.calibration.runs.help.ERROR' | t }}</li>
+    </ul>
+  </generic-disclosure>
 
-  <section class="section" aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
-    <generic-title id="h-runs" [level]="3">Corridas</generic-title>
+  <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
+    <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
+    <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
+    <p class="tpi-sr-only" role="status">
+      @if (runs.isLoading()) {
+        {{ 'admin.calibration.runs.loading' | t }}
+      }
+    </p>
     @if (runs.isLoading()) {
-      <generic-spinner label="Cargando corridas…" />
+      <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     } @else if (loadError(); as message) {
-      <generic-callout tone="danger" title="No se pudieron cargar las corridas">
+      <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
         <div class="retry-action">
           <generic-button variant="ghost" size="sm" (click)="reloadRuns()">
-            Reintentar
+            {{ 'admin.calibration.runs.retry' | t }}
           </generic-button>
         </div>
       </generic-callout>
     } @else if (runRows().length === 0) {
       <generic-empty-state
-        title="Sin corridas"
-        description="Todavía no se registró ninguna corrida de calibración."
+        [title]="'admin.calibration.runs.emptyTitle' | t"
+        [description]="'admin.calibration.runs.emptyDescription' | t"
       />
     } @else {
       <generic-table
         class="runs-table"
-        [columns]="runColumns"
+        [columns]="runColumns()"
         [rows]="tableRows()"
         [searchable]="false"
-        [pageSize]="10"
-        emptyMessage="Sin corridas."
+        [pageSize]="6"
+        [emptyMessage]="'admin.calibration.runs.emptyTable' | t"
+        [caption]="'admin.calibration.runs.tableCaption' | t"
       >
         <ng-template genericTableCell="verdict" let-row>
           <app-calibration-verdict-badge [verdict]="row.verdict" />
         </ng-template>
-        <ng-template genericTableCell="id" let-row>
-          <code class="run-id">{{ row.id }}</code>
-        </ng-template>
+        <!-- One row action: a ghost sm button in its own cell (standards.md §2), named per run. -->
         <ng-template genericTableCell="actions" let-row>
-          <generic-button variant="quiet" size="sm" (click)="showDetailAt(row.index)">
-            Ver detalle
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'admin.calibration.runs.showDetailOf' | t: { date: row.date }"
+            (click)="showDetailAt(row.index)"
+          >
+            {{ 'admin.calibration.runs.showDetail' | t }}
           </generic-button>
         </ng-template>
       </generic-table>
     }
   </section>
+</section>
 
-  @if (selectedRun(); as run) {
-    <generic-card padding="md">
-      <section class="run-detail" aria-labelledby="h-detail">
-        <generic-title id="h-detail" [level]="3">Detalle de la corrida</generic-title>
-        <div>
-          <app-calibration-verdict-badge [verdict]="verdictOf(run)" />
-        </div>
-
-        @if (selectedDimensionErrors().length > 0) {
-          <generic-title [level]="3">Errores por dimensión</generic-title>
-          <generic-table
-            class="detail-table"
-            [columns]="dimensionColumns"
-            [rows]="dimensionRows()"
-            [searchable]="false"
-            [pageSize]="20"
-            emptyMessage="Sin errores por dimensión."
-          />
-        } @else {
-          <p class="detail-empty">T07 no envió errores por dimensión para esta corrida.</p>
+@if (selectedRun(); as run) {
+  <generic-drawer
+    [open]="true"
+    size="md"
+    [title]="'admin.calibration.runs.detailTitle' | t"
+    [closeLabel]="'admin.calibration.runs.close' | t"
+    (closed)="closeDetail()"
+  >
+    <div class="detail">
+      <div class="verdict">
+        <app-calibration-verdict-badge [verdict]="verdictOf(run)" />
+        @if (verdictHelp(run); as help) {
+          <p class="hint">{{ help }}</p>
         }
+      </div>
 
-        @if (selectedOtherFields().length > 0) {
-          <generic-title [level]="3">Otros campos</generic-title>
-          <generic-table
-            class="detail-table"
-            [columns]="fieldColumns"
-            [rows]="fieldRows()"
-            [searchable]="false"
-            [pageSize]="20"
-            emptyMessage="Sin otros campos."
-          >
-            <ng-template genericTableCell="key" let-row>
-              <code class="field-key">{{ row.key }}</code>
-            </ng-template>
-          </generic-table>
+      @if (failureOf(run); as failure) {
+        <generic-callout tone="danger" [title]="'admin.calibration.runs.failureTitle' | t">
+          <p>{{ failure }}</p>
+        </generic-callout>
+      }
+
+      <generic-data-list [items]="facts()" />
+
+      <section aria-labelledby="h-dimensions" class="dimensions">
+        <generic-title id="h-dimensions" [level]="3">
+          {{ 'admin.calibration.runs.dimensionsTitle' | t }}
+        </generic-title>
+        @if (dimensionItems().length > 0) {
+          <generic-data-list [items]="dimensionItems()" />
+        } @else {
+          <p class="hint">{{ 'admin.calibration.runs.noDimensions' | t }}</p>
         }
       </section>
-    </generic-card>
-  }
-</section>
+    </div>
+  </generic-drawer>
+}

@@ -4,10 +4,10 @@ import {
   Component,
   computed,
   inject,
-  linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
@@ -16,15 +16,17 @@ import {
   GenericButton,
   GenericCallout,
   GenericIcon,
+  GenericConfirmModal,
   GenericModal,
   GenericSpinner,
-  GenericSwitch,
+  GenericStatusIcon,
+  GenericStatusTone,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  archiveErrorKey,
+  archiveErrorMessage,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
@@ -35,10 +37,15 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
@@ -47,6 +54,17 @@ import {
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
+
+/** Whether an activation requirement is met, still being checked, or could not be checked. */
+type RequirementState = 'met' | 'unmet' | 'checking' | 'unknown';
+
+/** Icon tone of each requirement state. */
+const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> = {
+  met: 'success',
+  unmet: 'danger',
+  checking: 'info',
+  unknown: 'info',
+};
 
 /** Backend activation messages mapped to i18n keys. */
 const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -81,11 +99,9 @@ function activationErrorKey(error: HttpErrorResponse): string {
 }
 
 /** Maps a failed configuration update to the i18n key of a message the user can act on. */
-function configurationErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const detail =
-    typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
-  switch (error.status) {
+function configurationErrorKey(error: unknown): string {
+  const detail = errorDetail(error, '');
+  switch (errorStatus(error)) {
     case 400:
       return detail.includes('enrollmentDeadline')
         ? 'courses.settings.configErrors.enrollmentPeriod'
@@ -95,6 +111,9 @@ function configurationErrorKey(error: HttpErrorResponse): string {
     case 409:
       if (detail.includes('calibration')) {
         return 'courses.settings.configErrors.calibration';
+      }
+      if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
+        return 'courses.settings.configErrors.duplicateName';
       }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
@@ -130,46 +149,69 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
+    RouterLink,
     CohortSettingsFormComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericIcon,
+    GenericConfirmModal,
     GenericModal,
     GenericSpinner,
-    GenericSwitch,
+    GenericStatusIcon,
     TPipe,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
-          <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+          <div class="title-row">
+            <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+            <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
+              {{ statusLabel() | t }}
+            </generic-badge>
+          </div>
           <p class="intro">{{ 'courses.settings.intro' | t }}</p>
         </div>
-        <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
-          {{ statusLabel() | t }}
-        </generic-badge>
+        <div class="header-actions">
+          <div class="header-buttons">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="isCloning()"
+              (click)="openCloneModal()"
+            >
+              {{ 'courses.settings.clone' | t }}
+            </generic-button>
+            @if (isDraft()) {
+              <generic-button
+                variant="success"
+                size="sm"
+                [disabled]="activationDisabled()"
+                [attr.aria-label]="'courses.settings.activate' | t"
+                (click)="openConfirmation()"
+              >
+                {{ 'courses.settings.activate' | t }}
+              </generic-button>
+            }
+          </div>
+          @if (isDraft()) {
+            @if (!canActivate()) {
+              <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
+            } @else if (hasUnsavedChanges()) {
+              <span class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</span>
+            }
+          }
+        </div>
       </header>
 
       @if (readOnlyReason()) {
-        <generic-callout tone="neutral" [title]="'courses.settings.readOnlyTitle' | t">
+        <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
           <p>{{ readOnlyReason() }}</p>
-        </generic-callout>
-      }
-
-      @if (saveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.savedTitle' | t">
-          <p>{{ 'courses.settings.savedBody' | t }}</p>
-        </generic-callout>
-      }
-
-      @if (saveError()) {
-        <generic-callout tone="red" [title]="'courses.settings.saveErrorTitle' | t">
-          <p>{{ saveError() }}</p>
         </generic-callout>
       }
 
@@ -203,18 +245,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </generic-callout>
       }
 
-      @if (aiMessage()) {
-        <generic-callout tone="green" [title]="aiMessage() | t">
-          <p>{{ 'courses.settings.aiSavedBody' | t }}</p>
-        </generic-callout>
-      }
-
-      @if (aiError()) {
-        <generic-callout tone="red" [title]="'courses.settings.aiErrorTitle' | t">
-          <p>{{ aiError() }}</p>
-        </generic-callout>
-      }
-
       @if (archiveSuccess()) {
         <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
           <p>{{ 'courses.settings.archivedBody' | t }}</p>
@@ -234,131 +264,42 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (cohort(); as current) {
-        <div class="settings-content-grid">
-          <!-- Columna principal (izquierda): Formulario de ajustes + Grupos Externos -->
-          <div class="settings-form-column">
-            <app-cohort-settings-form
-              [settings]="settings()"
-              [initialStartDate]="current.startDate"
-              [initialEndDate]="current.endDate"
-              [courseBaseName]="current.courseBaseName"
-              [readOnly]="readOnlyReason() !== ''"
-              [submitting]="isSaving()"
-              (saved)="save($event)"
-            />
-            <app-external-groups-panel
-              [courseId]="current.id"
-              [canConfigure]="readOnlyReason() === ''"
-            />
+        <app-cohort-settings-form
+          [settings]="settings()"
+          [initialStartDate]="current.startDate"
+          [initialEndDate]="current.endDate"
+          [courseBaseName]="current.courseBaseName"
+          [readOnly]="readOnlyReason() !== ''"
+          [submitting]="isSaving()"
+          [connectedGroups]="connectedGroups()"
+          [aiEnabled]="aiEnabled()"
+          [aiCalibrationHint]="aiCalibrationHint()"
+          [aiTurnOnBlocked]="aiTurnOnBlocked()"
+          [saveError]="saveError()"
+          [saveSuccess]="saveSuccess()"
+          (saved)="save($event)"
+        >
+          <app-external-groups-panel
+            settingsIntegrations
+            [courseId]="current.id"
+            [canConfigure]="readOnlyReason() === ''"
+          />
+          <app-course-alert-rules
+            settingsIntegrations
+            [courseId]="current.id"
+            [canConfigure]="readOnlyReason() === ''"
+          />
+
+          <div settingsAi class="slot-stack">
+            <div class="links">
+              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
+              <a class="ai-link" routerLink="calibration">
+                {{ 'courses.calibration.settingsLink' | t }} →
+              </a>
+            </div>
           </div>
 
-          <!-- Columna lateral (derecha): Acciones, IA, Activación, Archivo -->
-          <div class="settings-side-column">
-            <!-- Acciones rápidas (Clonar curso y Dar de baja borrador) -->
-            <article class="side-card actions-card">
-              <div class="card-title">
-                <generic-icon name="sliders" [size]="20" />
-                <h3>{{ 'courses.settings.actionsTitle' | t }}</h3>
-              </div>
-              <p class="card-desc">{{ 'courses.settings.actionsDesc' | t }}</p>
-
-              <div class="actions-group">
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="isCloning()"
-                  (click)="openCloneModal()"
-                >
-                  {{ 'courses.settings.clone' | t }}
-                </generic-button>
-
-                @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
-                  <generic-button
-                    variant="danger"
-                    size="sm"
-                    [disabled]="isDeleting()"
-                    (click)="openDeleteModal()"
-                  >
-                    {{ 'courses.settings.delete' | t }}
-                  </generic-button>
-                }
-              </div>
-            </article>
-
-            <!-- Tarjeta Activación -->
-            <article class="side-card activation-card">
-              <div class="card-title">
-                <generic-icon name="check" [size]="20" />
-                <h3>{{ 'courses.settings.activationTitle' | t }}</h3>
-              </div>
-              <p class="card-desc activation-copy">
-                {{
-                  'courses.settings.activationCopy'
-                    | t
-                      : {
-                          ai:
-                            (aiEnabled()
-                              ? 'courses.settings.activationWithAi'
-                              : 'courses.settings.activationWithoutAi'
-                            ) | t,
-                        }
-                }}
-              </p>
-
-              <ul class="requirements" [attr.aria-label]="'courses.settings.requirementsAria' | t">
-                <li>{{ 'courses.settings.requirements.draft' | t }}</li>
-                <li>{{ 'courses.settings.requirements.roster' | t }}</li>
-                @if (aiEnabled()) {
-                  <li>{{ 'courses.settings.requirements.calibration' | t }}</li>
-                }
-              </ul>
-
-              <div class="card-footer-action">
-                <generic-button
-                  variant="green"
-                  size="sm"
-                  [disabled]="activationDisabled()"
-                  [attr.aria-label]="'courses.settings.activate' | t"
-                  (click)="openConfirmation()"
-                >
-                  {{ 'courses.settings.activate' | t }}
-                </generic-button>
-
-                @if (!canActivate()) {
-                  <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
-                } @else if (!isDraft()) {
-                  <span class="action-hint">{{ 'courses.settings.notDraft' | t }}</span>
-                }
-              </div>
-            </article>
-
-            <!-- Tarjeta Inteligencia Artificial -->
-            <article class="side-card ai-card">
-              <div class="card-title">
-                <generic-icon name="star" [size]="20" [label]="'courses.settings.aiTitle' | t" />
-                <h3>{{ 'courses.settings.aiTitle' | t }}</h3>
-              </div>
-              <p class="card-desc">{{ 'courses.settings.aiDesc' | t }}</p>
-
-              <div class="card-footer-action">
-                <generic-switch
-                  [label]="'courses.settings.aiSwitch' | t"
-                  [(checked)]="aiSwitch"
-                  [disabled]="
-                    readOnlyReason() !== '' ||
-                    isSavingAi() ||
-                    (aiBlockedReason() !== '' && !aiSwitch())
-                  "
-                  (checkedChange)="toggleAi($event)"
-                />
-
-                @if (aiBlockedReason()) {
-                  <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
-                }
-              </div>
-            </article>
-
-            <!-- Tarjeta Archivo -->
+          <div settingsDanger class="slot-stack">
             <app-cohort-archive-card
               [status]="current.status"
               [cohortName]="cohortName()"
@@ -369,8 +310,30 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
             />
+
+            @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
+              <article class="danger-item delete-card">
+                <div class="card-title">
+                  <generic-icon name="trash" [size]="20" />
+                  <h3>{{ 'courses.settings.deleteModalTitle' | t }}</h3>
+                </div>
+                <p class="card-desc">{{ 'courses.settings.deleteModalSubtitle' | t }}</p>
+                <div>
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    [disabled]="isDeleting()"
+                    (click)="openDeleteModal()"
+                  >
+                    {{
+                      (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.delete') | t
+                    }}
+                  </generic-button>
+                </div>
+              </article>
+            }
           </div>
-        </div>
+        </app-cohort-settings-form>
       }
 
       <generic-modal
@@ -381,6 +344,59 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         [dismissable]="!isActivating()"
         [closeLabel]="'courses.archive.closeConfirmation' | t"
       >
+        <p class="activation-copy">
+          {{
+            'courses.settings.activationCopy'
+              | t
+                : {
+                    ai:
+                      (aiEnabled()
+                        ? 'courses.settings.activationWithAi'
+                        : 'courses.settings.activationWithoutAi'
+                      ) | t,
+                  }
+          }}
+        </p>
+        <ul
+          class="requirements activation-requirements"
+          [attr.aria-label]="'courses.settings.requirementsAria' | t"
+        >
+          <li class="requirement" [attr.data-state]="rosterRequirement()">
+            <span class="requirement-icon" aria-hidden="true">
+              <generic-status-icon [tone]="requirementTone(rosterRequirement())" [size]="16" />
+            </span>
+            <span>
+              {{ 'courses.settings.requirements.roster' | t }}
+              <span class="tpi-sr-only">
+                ({{ 'courses.settings.requirementState.' + rosterRequirement() | t }})
+              </span>
+              @if (rosterRequirement() === 'checking' || rosterRequirement() === 'unknown') {
+                <span class="requirement-note">
+                  {{ 'courses.settings.requirementState.' + rosterRequirement() | t }}
+                </span>
+              }
+            </span>
+          </li>
+          @if (aiEnabled()) {
+            <li class="requirement" [attr.data-state]="calibrationRequirement()">
+              <span class="requirement-icon" aria-hidden="true">
+                <generic-status-icon
+                  [tone]="requirementTone(calibrationRequirement())"
+                  [size]="16"
+                />
+              </span>
+              <span>
+                {{ 'courses.settings.requirements.calibration' | t }}
+                <span class="tpi-sr-only">
+                  ({{ 'courses.settings.requirementState.' + calibrationRequirement() | t }})
+                </span>
+                <a class="ai-link" routerLink="calibration">
+                  {{ 'courses.calibration.settingsLink' | t }}
+                </a>
+              </span>
+            </li>
+          }
+        </ul>
         <p class="modal-message">
           {{
             (aiEnabled()
@@ -396,7 +412,11 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
             {{ 'courses.common.cancel' | t }}
           </generic-button>
-          <generic-button variant="green" [disabled]="isActivating()" (click)="activateCohort()">
+          <generic-button
+            variant="success"
+            [disabled]="confirmActivationDisabled()"
+            (click)="activateCohort()"
+          >
             @if (isActivating()) {
               <span class="loading-label">
                 <generic-spinner size="sm" [label]="'courses.settings.activatingAria' | t" />
@@ -410,33 +430,33 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       </generic-modal>
 
       <!-- Modal de Confirmación para Dar de Baja Curso -->
-      <generic-modal
+      <generic-confirm-modal
         [(open)]="isDeleteModalOpen"
         [title]="'courses.settings.deleteModalTitle' | t"
-        [subtitle]="'courses.settings.deleteModalSubtitle' | t"
-        size="sm"
-        [dismissable]="!isDeleting()"
+        [message]="'courses.settings.deleteModalSubtitle' | t"
+        [confirmLabel]="'courses.settings.deleteModalTitle' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        destructive
+        (confirmed)="confirmDeactivateDraft()"
       >
         <p class="modal-message">
           {{ 'courses.settings.deleteQuestion' | t }}
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
-        <div footer class="modal-actions">
-          <generic-button variant="ghost" [disabled]="isDeleting()" (click)="closeDeleteModal()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="danger"
-            [disabled]="isDeleting()"
-            (click)="confirmDeactivateDraft()"
-          >
-            {{
-              (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.deleteModalTitle') | t
-            }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
+
+      <generic-confirm-modal
+        class="leave-confirmation"
+        [(open)]="isLeaveConfirmationOpen"
+        [title]="'courses.settings.leave.title' | t"
+        [message]="'courses.settings.leave.message' | t"
+        [confirmLabel]="'courses.settings.leave.confirm' | t"
+        [cancelLabel]="'courses.settings.leave.cancel' | t"
+        destructive
+        (confirmed)="confirmLeave()"
+        (cancelled)="cancelLeave()"
+      />
 
       <!-- Modal de Clonación -->
       @if (isCloneModalOpen()) {
@@ -453,169 +473,33 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .settings-page {
-      display: grid;
-      gap: 1.25rem;
-      width: 100%;
-      max-width: 100%;
-    }
-
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-
-    h2 {
-      margin-bottom: 0.25rem;
-      font-size: 1.25rem;
-      color: var(--tpi-text);
-    }
-
-    .intro {
-      color: var(--tpi-text-secondary);
-      font-size: 0.9rem;
-    }
-
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .settings-content-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 350px;
-      gap: 1.5rem;
-      align-items: start;
-    }
-
-    @media (max-width: 960px) {
-      .settings-content-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .settings-form-column {
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
-      border-radius: 12px;
-      padding: 1.25rem 1.5rem;
-    }
-
-    .settings-side-column {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .side-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding: 1.25rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 12px;
-      background: var(--tpi-surface);
-    }
-
-    .card-title {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .card-title h3 {
-      font-size: 1.05rem;
-      color: var(--tpi-text);
-      margin: 0;
-    }
-
-    .card-desc {
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-      margin: 0;
-    }
-
-    .actions-group {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      margin-top: 0.25rem;
-    }
-
-    .card-footer-action {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
-    }
-
-    .requirements {
-      display: grid;
-      gap: 0.35rem;
-      margin: 0.5rem 0 0;
-      padding-left: 1.25rem;
-      font-size: 0.85rem;
-      color: var(--tpi-text);
-    }
-
-    .action-hint {
-      font-size: 0.8rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .ai-blocked-hint {
-      color: var(--tpi-danger);
-    }
-
-    .modal-message {
-      line-height: 1.5;
-      margin: 0;
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    .loading-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .error-help {
-      margin-top: 0.4rem;
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    @media (max-width: 64rem) {
-      .settings-content-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  `,
+  styleUrl: './cohort-settings-page.component.css',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CohortSettingsPageComponent {
+export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly externalGroups = inject(ExternalGroupsService);
 
   readonly cohort = this.facade.cohort;
+  /** External groups of the cohort, read to summarize the integrations while closed. */
+  private readonly groupsResource = this.externalGroups.watch(
+    computed(() => this.cohort()?.id ?? ''),
+  );
+  /** Telegram and Discord groups that are ready to join. */
+  readonly connectedGroups = computed(() => {
+    const view = this.groupsResource.value();
+    if (!view) return 0;
+    return (
+      Number(view.telegram_ready && !!view.telegram_join_url) +
+      Number(view.discord_ready && !!view.discord_join_url)
+    );
+  });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
-
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -626,21 +510,60 @@ export class CohortSettingsPageComponent {
   readonly successMessage = signal('');
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
-  /** Why AI cannot be turned on, or an empty string when it can. */
-  readonly aiBlockedReason = computed(() => {
-    this.i18n.lang();
-    const current = this.cohort();
-    if (!current || this.aiEnabled()) return '';
-    if (current.calibrationStatus && current.calibrationStatus !== 'APPROVED') {
-      return this.i18n.t('courses.settings.aiBlocked');
-    }
-    return '';
+  /**
+   * One page of a single active roster entry, read only while the activation
+   * confirmation is open: it tells whether the roster requirement is met.
+   */
+  private readonly rosterCheck = this.service.getCohortRosterResource(
+    () => (this.isConfirmationOpen() ? this.cohort()?.id : null),
+    () => '',
+    () => 0,
+    () => 1,
+  );
+  /** At least one active student in the roster, as the backend requires to activate. */
+  readonly rosterRequirement = computed<RequirementState>(() => {
+    if (this.rosterCheck.isLoading()) return 'checking';
+    if (this.rosterCheck.error()) return 'unknown';
+    const page = this.rosterCheck.value();
+    if (!page) return 'checking';
+    return page.totalElements > 0 ? 'met' : 'unmet';
   });
-  /** Value shown by the AI switch; follows the cohort and is reset when a change fails. */
-  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
-  readonly isSavingAi = signal(false);
-  readonly aiMessage = signal('');
-  readonly aiError = signal('');
+  /** Approved calibration; only required when the cohort uses AI. */
+  readonly calibrationRequirement = computed<RequirementState>(() =>
+    this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet',
+  );
+  /**
+   * The confirmation waits for every requirement that is known to be missing. A roster
+   * that could not be checked does not block it: the backend still decides.
+   */
+  readonly confirmActivationDisabled = computed(
+    () =>
+      this.isActivating() ||
+      this.rosterRequirement() === 'unmet' ||
+      this.rosterRequirement() === 'checking' ||
+      (this.aiEnabled() && this.calibrationRequirement() === 'unmet'),
+  );
+
+  /** Whether the cohort has a calibration that is not approved yet. */
+  private readonly calibrationPending = computed(() => {
+    const status = this.cohort()?.calibrationStatus;
+    return !!status && status !== 'APPROVED';
+  });
+  /**
+   * An active cohort cannot turn AI on until its calibration is approved; a draft can,
+   * since the calibration is checked again when it is activated.
+   */
+  readonly aiTurnOnBlocked = computed(
+    () => this.cohort()?.status === 'ACTIVE' && this.calibrationPending(),
+  );
+  /** Why AI needs the calibration in the current state, or an empty string when it is approved. */
+  readonly aiCalibrationHint = computed(() => {
+    this.i18n.lang();
+    if (!this.calibrationPending()) return '';
+    return this.i18n.t(
+      this.aiTurnOnBlocked() ? 'courses.settings.aiBlockedActive' : 'courses.settings.aiBlocked',
+    );
+  });
 
   readonly isArchiveConfirmationOpen = signal(false);
   readonly isArchiving = signal(false);
@@ -704,21 +627,68 @@ export class CohortSettingsPageComponent {
   });
   /** The Gestor and professors with write access on the cohort can activate it. */
   readonly canActivate = computed(() => this.facade.canWrite());
+  /** Configuration form, rendered once the cohort is loaded. */
+  private readonly settingsForm = viewChild(CohortSettingsFormComponent);
+  /**
+   * Whether the form holds changes that were not saved. Activation waits for them: it
+   * uses the saved configuration, so an unsaved AI switch would not apply.
+   */
+  readonly hasUnsavedChanges = computed(() => this.settingsForm()?.hasChanges() ?? false);
   readonly activationDisabled = computed(
-    () => !this.isDraft() || !this.canActivate() || this.isActivating(),
+    () => !this.isDraft() || !this.canActivate() || this.isActivating() || this.hasUnsavedChanges(),
   );
 
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    if (this.cohort()?.status === 'ARCHIVED') {
-      return this.i18n.t('courses.settings.readOnlyArchived');
-    }
-    if (!this.facade.canWrite()) {
-      return this.i18n.t('courses.settings.readOnlyAccess');
-    }
-    return '';
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canWrite());
+    return key ? this.i18n.t(key) : '';
   });
+
+  readonly isLeaveConfirmationOpen = signal(false);
+  /** URL the router was heading to when the leave confirmation opened. */
+  private pendingLeaveUrl: string | null = null;
+  /** Set once the user accepted to leave, or after an action that already moves away. */
+  private leaveAllowed = false;
+
+  /** Whether a navigation away would lose edits: only an editable form can hold them. */
+  private readonly losesChangesOnLeave = computed(
+    () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
+  );
+
+  /** Holds a navigation back while the form has unsaved changes and asks first. */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveAllowed || !this.losesChangesOnLeave()) return true;
+    this.pendingLeaveUrl = targetUrl;
+    this.isLeaveConfirmationOpen.set(true);
+    return false;
+  }
+
+  confirmLeave(): void {
+    const target = this.pendingLeaveUrl;
+    this.pendingLeaveUrl = null;
+    this.isLeaveConfirmationOpen.set(false);
+    if (target === null) return;
+    this.leaveAllowed = true;
+    void this.router.navigateByUrl(target).then(navigated => {
+      // A later guard or a redirect may cancel it; the page stays protected then.
+      if (!navigated) this.leaveAllowed = false;
+    });
+  }
+
+  cancelLeave(): void {
+    this.pendingLeaveUrl = null;
+    this.isLeaveConfirmationOpen.set(false);
+  }
+
+  /** Asks the browser to confirm closing or reloading the tab with unsaved changes. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.leaveAllowed && this.losesChangesOnLeave()) event.preventDefault();
+  }
+
+  requirementTone(state: RequirementState): GenericStatusTone {
+    return REQUIREMENT_TONES[state];
+  }
 
   openConfirmation(): void {
     if (this.activationDisabled()) return;
@@ -763,35 +733,6 @@ export class CohortSettingsPageComponent {
       });
   }
 
-  /** Turns the AI usage of the cohort on or off. */
-  toggleAi(enabled: boolean): void {
-    const cohortId = this.cohort()?.id;
-    if (!cohortId || this.readOnlyReason() || enabled === this.aiEnabled()) return;
-    if (enabled && this.aiBlockedReason()) {
-      this.aiSwitch.set(false);
-      return;
-    }
-
-    this.isSavingAi.set(true);
-    this.aiMessage.set('');
-    this.aiError.set('');
-    this.service
-      .updateCohortConfiguration(cohortId, { aiEnabled: enabled })
-      .pipe(finalize(() => this.isSavingAi.set(false)))
-      .subscribe({
-        next: updated => {
-          this.facade.applyConfiguration(updated);
-          this.aiMessage.set(
-            updated.aiEnabled ? 'courses.settings.aiEnabled' : 'courses.settings.aiDisabled',
-          );
-        },
-        error: (error: HttpErrorResponse) => {
-          this.aiSwitch.set(this.aiEnabled());
-          this.aiError.set(this.i18n.t(configurationErrorKey(error)));
-        },
-      });
-  }
-
   archiveCohort(): void {
     const currentCohort = this.cohort();
     if (!currentCohort || this.isArchiving()) return;
@@ -815,9 +756,10 @@ export class CohortSettingsPageComponent {
           });
           this.cohortList.reload();
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveError.set(this.i18n.t(archiveErrorKey(error)));
+          const message = archiveErrorMessage(error);
+          this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
   }
@@ -860,9 +802,10 @@ export class CohortSettingsPageComponent {
           this.isCloneModalOpen.set(false);
           this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
           this.cohortList.reload();
+          this.leaveAllowed = true;
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
@@ -872,12 +815,6 @@ export class CohortSettingsPageComponent {
     if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
     this.deleteError.set('');
     this.isDeleteModalOpen.set(true);
-  }
-
-  closeDeleteModal(): void {
-    if (!this.isDeleting()) {
-      this.isDeleteModalOpen.set(false);
-    }
   }
 
   confirmDeactivateDraft(): void {
@@ -892,6 +829,7 @@ export class CohortSettingsPageComponent {
         next: () => {
           this.isDeleteModalOpen.set(false);
           this.cohortList.reload();
+          this.leaveAllowed = true;
           void this.router.navigate(['/courses']);
         },
         error: (error: HttpErrorResponse) => {
@@ -917,7 +855,7 @@ export class CohortSettingsPageComponent {
           this.cohortList.reload();
           this.saveSuccess.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.saveError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });

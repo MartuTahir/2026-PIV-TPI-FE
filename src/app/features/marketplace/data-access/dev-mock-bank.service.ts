@@ -7,12 +7,12 @@ import { environment } from '../../../../environments/environment';
 import { MockBankBalance } from './dev-mock-bank.models';
 
 /**
- * Whether the dev-only "Modo dios" tools are available. Only true in non-production
- * builds; a token so specs can flip it without touching the build environment.
+ * Whether the dev-only "Modo dios" tools are available. Hidden by default in every
+ * build; a local setup can opt in by providing this token as true.
  */
 export const DEV_GOD_MODE_ENABLED = new InjectionToken<boolean>('DEV_GOD_MODE_ENABLED', {
   providedIn: 'root',
-  factory: (): boolean => !environment.production,
+  factory: (): boolean => environment.godMode && !environment.production,
 });
 
 const BALANCE_ENDPOINT = '/market/dev/mock-bank/balance';
@@ -20,7 +20,7 @@ const BALANCE_ENDPOINT = '/market/dev/mock-bank/balance';
 /**
  * Dev-only endpoints of tpi-market to read and tweak the caller's balance in its
  * in-memory mock Bank. They only exist when the backend runs with the mock Bank
- * (otherwise they answer 404). Never used in production builds: see
+ * (otherwise they answer 404). They require explicit local opt-in: see
  * {@link DEV_GOD_MODE_ENABLED}.
  */
 @Injectable({ providedIn: 'root' })

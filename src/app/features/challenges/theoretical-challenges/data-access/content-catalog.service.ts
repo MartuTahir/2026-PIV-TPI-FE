@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { inlineErrors } from '../../data-access/challenge-error-message';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
@@ -12,7 +13,6 @@ import {
   NavigationMode,
   PresentationMode,
 } from './content-catalog.models';
-import { DEFAULT_GRADE_SCALE, GradeScale } from './grade-scale';
 
 /**
  * API path of the "Mis cuestionarios" resource, shared by the listing and the
@@ -57,28 +57,35 @@ export class ContentCatalogService {
    * Composes a new content from the professor's own bank (HU60 CA2/CA3).
    * @param challengeId the engine challenge this content belongs to (HU64)
    * @param items the questions, already in their final order and with their points on 100
-   * @param gradeScale the scale the professor loaded the points in (HU71)
    * @param presentationMode how the student sees it (HU74)
    * @param navigation whether the student can go back to answered questions (HU74)
    * @param levelKind the shape of the arcade level (HU74)
+   * @param shuffleQuestions whether each attempt draws its own question order (HU100)
+   * @param courseCohortId HU51: the course cohort of the authoring context, if any
    * @returns the created content
    */
   compose(
     challengeId: string,
     items: readonly ComposeQuestionRequest[],
-    gradeScale: GradeScale = DEFAULT_GRADE_SCALE,
     presentationMode: PresentationMode = 'CLASSIC',
     navigation: NavigationMode = 'FREE',
     levelKind: LevelKind = 'WALKWAY',
+    shuffleQuestions = false,
+    courseCohortId?: string,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
       items: [...items],
-      gradeScale,
       presentationMode,
       navigation,
       levelKind,
+      shuffleQuestions,
+      // HU51: the course the challenge is published in; the backend validates it with Cursos.
+      ...(courseCohortId ? { courseCohortId } : {}),
     };
-    return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request);
+    // The composer shows every composition failure on the page (HU51 adds the course ones).
+    return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
+      context: inlineErrors(),
+    });
   }
 }

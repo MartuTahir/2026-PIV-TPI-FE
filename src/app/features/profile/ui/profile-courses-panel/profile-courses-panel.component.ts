@@ -41,7 +41,7 @@ function formatDate(isoDate: string): string {
     <generic-disclosure
       [title]="'profile.student.title' | t"
       [count]="enrollments()?.length"
-      [open]="true"
+      [open]="false"
     >
       <p class="lead">{{ 'profile.student.lead' | t }}</p>
       @if (loading()) {
@@ -75,22 +75,7 @@ function formatDate(isoDate: string): string {
       }
     </generic-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .enter-cell {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .lead {
-      margin-bottom: 12px;
-      font-size: var(--fs-ui);
-      color: var(--text-muted);
-    }
-  `,
+  styleUrl: './profile-courses-panel.component.css',
 })
 export class ProfileCoursesPanelComponent {
   private readonly i18n = inject(I18nPort);

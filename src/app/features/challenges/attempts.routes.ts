@@ -13,13 +13,34 @@ import { I18nPort } from '../../core/i18n';
  * The old path stays as a redirect in `challenges.routes.ts`.
  */
 export const ATTEMPTS_ROUTES: Routes = [
+  // The review hangs from "Mis intentos": the group names it in the top bar and sends its crumb to the
+  // list, which is titled the same, so it is not repeated on the list.
   {
     path: '',
-    canMatch: [permissionGuard('viewOwnAttempts')],
     title: () => inject(I18nPort).t('myAttempts.title'),
-    loadComponent: () =>
-      import('./pages/my-attempts-page/my-attempts-page.component').then(
-        m => m.MyAttemptsPageComponent,
-      ),
+    data: { breadcrumbPath: '/attempts' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canMatch: [permissionGuard('viewOwnAttempts')],
+        title: () => inject(I18nPort).t('myAttempts.title'),
+        loadComponent: () =>
+          import('./pages/my-attempts-page/my-attempts-page.component').then(
+            m => m.MyAttemptsPageComponent,
+          ),
+      },
+      {
+        // Review of a corrected practical attempt. The challenge id travels as a query param
+        // because Motor reads an attempt through its challenge and the route only has the attempt.
+        path: ':attemptId/review',
+        canMatch: [permissionGuard('viewOwnAttempts')],
+        title: () => inject(I18nPort).t('practicalReview.title'),
+        loadComponent: () =>
+          import('./practical-review/pages/practical-review-page/practical-review-page.component').then(
+            m => m.PracticalReviewPageComponent,
+          ),
+      },
+    ],
   },
 ];

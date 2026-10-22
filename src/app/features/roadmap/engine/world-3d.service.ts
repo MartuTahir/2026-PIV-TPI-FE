@@ -39,8 +39,14 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import {
+  biomeAccessory,
+  DEFAULT_MENTOR_LOOK,
+  type MentorLook,
+  type MentorProp,
+  mentorAvatarConfig,
+} from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
   ZOMBIE_DEAD_TREE,
@@ -54,6 +60,7 @@ import {
   isZombieBuilding,
   isZombieCharacter,
   zombieFitOf,
+  zombieThin,
   type ZombieFit,
 } from '../domain/world-gen/zombie-assets';
 import type { TileRef } from '../domain/world-gen/hex-math';
@@ -63,7 +70,8 @@ import { buildNeonOutlines } from './cyberpunk-neon';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
-import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import { colorizePanda } from './panda-color';
+import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
   x: number;
@@ -229,6 +237,10 @@ const SPACE_SCALE: Record<string, number> = {
   [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
   [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
   [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  // Castle and market come from free packs and are far from the hexagon pack's size: the rocket is
+  // ~24u raw and the lander ~1.2u tall, so each one gets its own factor (castle adds its 1.5x)
+  [`${SPACE}/rocket_ship.glb`]: 0.09,
+  [`${SPACE}/lander_a.glb`]: 0.8,
   [`${SPACE}/rover_1.glb`]: 0.174,
   [`${SPACE}/round_rover_1.glb`]: 0.155,
   [`${SPACE}/pickup_crate_1.glb`]: 0.45,
@@ -309,7 +321,7 @@ const PIRATE_SINK: Record<string, number> = {
 };
 const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
 const PIRATE_SHIP_BIG = `${PIRATE}/ship.glb`;
-const PIRATE_CAPTAIN = `${PIRATE}/pirate_captain.glb`;
+
 const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
 const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the ocean surface
 const PIRATE_PRINT_Y = 0.05; // decals float above the sand tiles, polygon offset as backup
@@ -407,25 +419,43 @@ const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
   astronaut: 0.45,
   mech: 0.41,
 };
-/** The librarian: always the same mage, built like the student's avatar (same KayKit pieces). */
-const LIBRARIAN_LOOK = sanitizeConfigModular({
-  characterClass: 'Mage',
-  headStyle: 'Mage',
-  topStyle: 'Mage',
-  pantsStyle: 'Mage',
-  shoesStyle: 'Mage',
-  hairColor: '#d4d4d8',
-  beardStyle: 'long',
-  beardColor: '#d4d4d8',
-  showCape: false,
-  backItem: 'none',
-  headItem: 'none',
-  pet: 'none',
-  rightHandItem: 'none',
-  leftHandItem: 'none',
-});
+/**
+ * Models of the guide's biome props (T-69.2) and how they sit: in the right hand, or on the guide
+ * at `at` (share of its height: side, up, forward). `share` is the prop's size as a share of the
+ * guide's height and `turn` its rotation in radians.
+ */
+const MENTOR_PROP_MODELS: Record<
+  MentorProp,
+  {
+    file: string;
+    hand: boolean;
+    share: number;
+    at: [number, number, number];
+    turn: [number, number, number];
+  }
+> = {
+  cutlass: {
+    file: `${PIRATE}/cutlass.glb`,
+    hand: true,
+    share: 0.4,
+    at: [0, 0, 0],
+    turn: [0, 0, 0],
+  },
+};
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Transform of the open spellbook so pages face upwards in the librarian's hand. */
+const LIBRARIAN_BOOK_SCALE = 0.7;
+const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI, 0, -Math.PI / 2];
+
+/** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
+const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
+  'upperarm.l': [0.7199, -0.0757, -0.0795, 0.6853],
+  'lowerarm.l': [0, 0, -0.1098, 0.994],
+  'wrist.l': [0, 0, 0.027, 0.9996],
+  'hand.l': [0, 0, 0, 1],
+};
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
   '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
@@ -443,7 +473,7 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
-  japan: { sky: 0xffeef2, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
+  japan: { sky: 0x9fd8f5, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
   // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
   zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
   // Night graveyard: withered grass, dark earth path and murky water
@@ -469,6 +499,9 @@ const SNOW_COUNT = 500;
 const SNOW_HEIGHT = 14;
 const EMBER_COUNT = 300;
 const EMBER_HEIGHT = 12;
+/** Cherry-blossom petals drifting around the Japan plum trees. */
+const PETAL_COUNT = 320;
+const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -480,8 +513,8 @@ export interface WorldCallbacks {
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   isOpenGroup: (group: string) => boolean;
-  unlockedCount: () => number;
-  towerIds: () => string[];
+  /** First tower still under the fog (its stretch anchors the wall); null = nothing hidden. */
+  frontierTowerId: () => string | null;
 }
 
 @Injectable()
@@ -530,7 +563,7 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
-  private clouds: THREE.Group[] = [];
+  private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
   private snowVel: Float32Array | null = null;
@@ -630,6 +663,12 @@ export class World3dService {
   private biome: Biome = 'meadow';
   private japanCityGroup: THREE.Group | null = null;
   private japanApartmentGroup: THREE.Group | null = null;
+  /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
+  private japanCloudGroup: THREE.Group | null = null;
+  /** Japan cherry-blossom petals: the points cloud, fall speeds and per-petal tree anchor. */
+  private petals: THREE.Points | null = null;
+  private petalVel: Float32Array | null = null;
+  private petalBase: Float32Array | null = null;
   private apartmentBuildPromise: Promise<void> | null = null;
   private inStore = false;
   private islandRadius = 28;
@@ -655,6 +694,17 @@ export class World3dService {
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
   private lastAtCastle = false;
+
+  // Navigation ring around character's legs/feet pointing to the next section/tower/annex
+  private guideIndicator: {
+    group: THREE.Group;
+    ringMesh: THREE.Mesh;
+    arrowMesh: THREE.Mesh;
+    ringBlockedMesh: THREE.Mesh;
+    arrowBlockedMesh: THREE.Mesh;
+    material: THREE.MeshBasicMaterial;
+  } | null = null;
+  private guideTarget: { nodeId: string; status: 'blocked' | 'ready' } | null = null;
 
   ax(q: number, r: number, ox = 0, oz = 0): [number, number] {
     return [this.sx * (q + r / 2 + ox), this.sz * (r + oz)];
@@ -1373,6 +1423,7 @@ export class World3dService {
   setEffectsEnabled(on: boolean): void {
     this.effectsOn = on;
     if (this.snow) this.snow.visible = on;
+    if (this.petals) this.petals.visible = on;
     if (this.embers) this.embers.visible = on;
     if (this.stars) this.stars.visible = on;
     for (const m of this.mist) m.s.visible = on;
@@ -1943,7 +1994,7 @@ export class World3dService {
     // Skyline in depth: a far ring of towers, a middle ring that mixes towers and blocks, and a
     // near ring of low, heavily damaged blocks. Each ring is smaller and denser than the one
     // behind it, so the blocks overlap and the haze (fog) separates them like real distance.
-    const count = 46;
+    const count = zombieThin(46);
     for (let i = 0; i < count; i++) {
       const model = pool[Math.floor(jitter(i, 1) * pool.length)];
       const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
@@ -1959,7 +2010,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const midCount = 36;
+    const midCount = zombieThin(36);
     for (let i = 0; i < midCount; i++) {
       const model = pool[Math.floor(jitter(i, 51) * pool.length)];
       const a = nudge((i / midCount) * Math.PI * 2 + (jitter(i, 52) - 0.5) * 0.2);
@@ -1975,7 +2026,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const innerCount = 34;
+    const innerCount = zombieThin(34);
     for (let i = 0; i < innerCount; i++) {
       const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
       const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
@@ -1994,7 +2045,7 @@ export class World3dService {
 
     // Wasteland dressing: wrecks, dead trees, fallen poles and junk, along the avenues and loose
     let burning = 0;
-    for (let j = 0; j < 82; j++) {
+    for (let j = 0; j < zombieThin(82); j++) {
       const rnd = seededRand(900 + j);
       let x: number;
       let z: number;
@@ -2430,6 +2481,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
@@ -2491,16 +2543,15 @@ export class World3dService {
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
+        // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
+        // Not grouped: the market and the library are never fogged.
         const topY = new THREE.Box3().setFromObject(g).max.y;
-        const my = topY + 0.35;
-        const sign = m.moduleId === LIBRARY_ID ? '📚' : '🏪';
-        const spr = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: this.emojiTexture(sign), depthTest: false }),
-        );
-        spr.scale.set(0.6, 0.6, 1);
-        spr.position.set(x, my, z);
-        this.scene.add(spr);
-        this.floaters.push({ s: spr, y: my, p: Math.random() * 6 });
+        const icon = buildPlaceIconObject(m.moduleId === LIBRARY_ID ? 'library' : 'market');
+        icon.scale.setScalar(0.5);
+        const iy = topY + 0.5;
+        icon.position.set(x, iy, z);
+        this.scene.add(icon);
+        this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       tick();
     }
@@ -2549,6 +2600,8 @@ export class World3dService {
 
     /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
     const flames: THREE.Vector3[] = [];
+    /** Japan plum trees (world position), to drop cherry petals around them. */
+    const japanTrees: { x: number; z: number }[] = [];
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
@@ -2575,6 +2628,7 @@ export class World3dService {
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
       } else if (isJapanProp(d.model)) {
         this.normalizeJapanProp(g, d.model);
+        if (d.model === JAPAN_KIT.tree) japanTrees.push({ x, z });
       } else if (isPirateProp(d.model)) {
         g.scale.multiplyScalar(PIRATE_SCALE[d.model] ?? PIRATE_DEFAULT_SCALE);
         g.position.y += PIRATE_SINK[d.model] ?? 0;
@@ -2599,17 +2653,21 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      // The marker model is the one that asks for the avatar-built librarian; any other model
-      // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
-      const [model, clips] =
-        this.biome === 'pirate' && spot.role === 'librarian'
-          ? await this.buildPirateCaptain()
-          : spot.model === ADVENTURER_NPC_MODEL
-            ? await this.buildLibrarian()
-            : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      const baseScale = this.npcBaseScale(kind, spot.model);
+      // The librarian is the course's guide in every biome (T-69.2): the same teacher, with the
+      // look its teacher chose (Hernán's by default) and the biome's accessory. The keepers of
+      // the moon are kit characters
+      const isGuide = spot.role === 'librarian';
+      const [model, clips] = isGuide
+        ? await this.buildLibrarian(layout.mentorLook ?? DEFAULT_MENTOR_LOOK)
+        : spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian(DEFAULT_MENTOR_LOOK)
+          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+      // The guide is already sized like the student: the kit models' own scale and colors do
+      // not apply to it
+      const baseScale = isGuide ? undefined : this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
-      if (tint !== undefined) this.tintNpc(model, tint);
+      if (tint !== undefined && !isGuide) this.tintNpc(model, tint);
+      if (spot.model === JAPAN_KIT.panda && !isGuide) colorizePanda(model);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
@@ -2648,6 +2706,10 @@ export class World3dService {
     // Snowfall (snow only): 1 draw call following the character
     if (this.biome === 'snow') {
       this.startSnowfall((layout.boundR ?? 14) * this.sx);
+    }
+    // Cherry blossoms (japan only): petals falling around the plum trees
+    if (this.biome === 'japan' && japanTrees.length) {
+      this.startPetals(japanTrees);
     }
 
     // Cemetery: ground mist + will-o'-the-wisps over the island, and flickering lamp lights
@@ -2765,6 +2827,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, 0, sz0);
+    this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -2793,6 +2856,7 @@ export class World3dService {
       this.environmentGroup = null;
     }
     this.stopOcean();
+    this.stopJapanClouds();
 
     // 2. Instantiate a new environment according to the theme
     if (theme === 'arcade') {
@@ -2834,14 +2898,17 @@ export class World3dService {
       this.ocean = ocean;
       this.scene.add(ocean.mesh);
     } else {
-      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
-      this.scene.add(this.environmentGroup);
-
       if (this.biome === 'japan') {
-        // Bright pink sky instead of the store image and the table's dark fog
+        // Open water instead of the store table, under the light-blue sky with clouds
+        const ocean = buildOcean();
+        this.ocean = ocean;
+        this.scene.add(ocean.mesh);
         this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
         this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
+        this.buildJapanClouds(islandRadius);
       } else {
+        this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+        this.scene.add(this.environmentGroup);
         this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
         this.scene.fog = new THREE.Fog(0x231610, 50, 130);
       }
@@ -2870,9 +2937,54 @@ export class World3dService {
 
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
-    const view = this.camController?.toggleView() ?? 'free';
-    this.charController?.setViewFirst(view === 'first');
-    return view;
+    const next = this.camController?.toggleView() ?? 'free';
+    return this.setView(next);
+  }
+
+  /** Sets a specific camera view: first, third, or free (hides the body in first). */
+  setView(view: View): View {
+    const active = this.camController?.setView(view) ?? 'free';
+    this.charController?.setViewFirst(active === 'first');
+    return active;
+  }
+
+  /** Current character position, orientation, and camera yaw. */
+  characterPose(): { x: number; z: number; rotY: number; camYaw: number } | null {
+    const char = this.charController?.char;
+    if (!char) return null;
+    return {
+      x: char.position.x,
+      z: char.position.z,
+      rotY: char.rotation.y,
+      camYaw: this.camController?.yaw ?? 0,
+    };
+  }
+
+  /**
+   * Places the character at a specific position if the tile is walkable, and immediately
+   * aligns the camera without swoop/interpolation from spawn.
+   */
+  placeCharacter(x: number, z: number, rotY: number, camYaw?: number): boolean {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return false;
+    if (!this.walk.has(ctl.hexAt(x, z))) return false;
+
+    ctl.clearTarget();
+    char.position.set(x, 0, z);
+    char.rotation.y = rotY;
+
+    if (this.guideIndicator?.group.visible) {
+      this.guideIndicator.group.position.set(x, 0.05, z);
+    }
+
+    if (this.camController) {
+      if (typeof camYaw === 'number') {
+        this.camController.yaw = camYaw;
+      }
+      this.camController.snapTo(char);
+    }
+    return true;
   }
 
   /**
@@ -3038,6 +3150,159 @@ export class World3dService {
     return true;
   }
 
+  /**
+   * Updates the navigation ring target pointing to the next annex or challenge tower.
+   * Beyond color (#ef4444 vs #22c55e), 'blocked' and 'ready' use distinct geometries
+   * (segmented dashed ring + stop-gate bar >| vs continuous ring + double chevron >>)
+   * so students with protanopia or deuteranopia can clearly distinguish both states.
+   */
+  setGuideNode(nodeId: string | null, status: 'blocked' | 'ready' = 'ready'): void {
+    if (!nodeId) {
+      this.guideTarget = null;
+      if (this.guideIndicator) {
+        this.guideIndicator.group.visible = false;
+      }
+      return;
+    }
+    this.guideTarget = { nodeId, status };
+    if (!this.guideIndicator && this.scene) {
+      this.initGuideIndicator();
+    }
+    if (this.guideIndicator) {
+      const isBlocked = status === 'blocked';
+      const color = isBlocked ? 0xef4444 : 0x22c55e;
+      this.guideIndicator.material.color.setHex(color);
+      this.guideIndicator.ringMesh.visible = !isBlocked;
+      this.guideIndicator.arrowMesh.visible = !isBlocked;
+      this.guideIndicator.ringBlockedMesh.visible = isBlocked;
+      this.guideIndicator.arrowBlockedMesh.visible = isBlocked;
+    }
+  }
+
+  /** Builds the 3D floor ring and directional chevron arrow around the character's feet/legs. */
+  private initGuideIndicator(): void {
+    if (this.guideIndicator || !this.scene) return;
+
+    const group = new THREE.Group();
+    group.name = 'character-guide-indicator';
+    group.visible = false;
+
+    // 1. 'ready' geometries: continuous solid ring + double forward chevron (>>)
+    const ringGeo = new THREE.RingGeometry(0.42, 0.52, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    const arrowGeo = new THREE.BufferGeometry();
+    const readyVertices = new Float32Array([
+      // Inner chevron (first >)
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.76, 0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.76,
+      // Outer leading chevron (second >)
+      -0.14, 0, 0.68, 0, 0, 0.76, 0, 0, 0.94, 0, 0, 0.76, 0.14, 0, 0.68, 0, 0, 0.94,
+    ]);
+    arrowGeo.setAttribute('position', new THREE.BufferAttribute(readyVertices, 3));
+    arrowGeo.computeVertexNormals();
+
+    // 2. 'blocked' geometries: 8-segment dashed ring + chevron with perpendicular stop/gate bar (>|)
+    const ringBlockedGeo = new THREE.BufferGeometry();
+    const dashCount = 8;
+    const subSteps = 3;
+    const innerR = 0.42;
+    const outerR = 0.52;
+    const dashVerts: number[] = [];
+    for (let d = 0; d < dashCount; d++) {
+      const aStart = (d / dashCount) * Math.PI * 2;
+      const aEnd = ((d + 0.62) / dashCount) * Math.PI * 2;
+      for (let s = 0; s < subSteps; s++) {
+        const a0 = aStart + ((aEnd - aStart) * s) / subSteps;
+        const a1 = aStart + ((aEnd - aStart) * (s + 1)) / subSteps;
+        const c0 = Math.cos(a0);
+        const s0 = Math.sin(a0);
+        const c1 = Math.cos(a1);
+        const s1 = Math.sin(a1);
+        dashVerts.push(
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * innerR,
+          0,
+          s1 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * outerR,
+          0,
+          s0 * outerR,
+        );
+      }
+    }
+    ringBlockedGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashVerts, 3));
+    ringBlockedGeo.computeVertexNormals();
+
+    const arrowBlockedGeo = new THREE.BufferGeometry();
+    const blockedVertices = new Float32Array([
+      // Left wing triangle
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.8,
+      // Right wing triangle
+      0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.8,
+      // Perpendicular gate/stop bar across the tip (two triangles forming a horizontal bar)
+      -0.22, 0, 0.84, 0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.91,
+    ]);
+    arrowBlockedGeo.setAttribute('position', new THREE.BufferAttribute(blockedVertices, 3));
+    arrowBlockedGeo.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+
+    const ringMesh = new THREE.Mesh(ringGeo, material);
+    ringMesh.renderOrder = 25;
+    ringMesh.visible = false;
+    group.add(ringMesh);
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, material);
+    arrowMesh.renderOrder = 25;
+    arrowMesh.visible = false;
+    group.add(arrowMesh);
+
+    const ringBlockedMesh = new THREE.Mesh(ringBlockedGeo, material);
+    ringBlockedMesh.renderOrder = 25;
+    group.add(ringBlockedMesh);
+
+    const arrowBlockedMesh = new THREE.Mesh(arrowBlockedGeo, material);
+    arrowBlockedMesh.renderOrder = 25;
+    group.add(arrowBlockedMesh);
+
+    this.scene.add(group);
+    this.guideIndicator = {
+      group,
+      ringMesh,
+      arrowMesh,
+      ringBlockedMesh,
+      arrowBlockedMesh,
+      material,
+    };
+    if (this.guideTarget) {
+      const isBlocked = this.guideTarget.status === 'blocked';
+      material.color.setHex(isBlocked ? 0xef4444 : 0x22c55e);
+      ringMesh.visible = !isBlocked;
+      arrowMesh.visible = !isBlocked;
+      ringBlockedMesh.visible = isBlocked;
+      arrowBlockedMesh.visible = isBlocked;
+    }
+  }
+
   startReading(): void {
     this.camController?.startReading();
   }
@@ -3081,41 +3346,108 @@ export class World3dService {
   }
 
   /**
-   * The librarian, assembled like the student's avatar (same modular service and rig clips) with a
-   * fixed mage look and an open book in the left hand. Sized like the student, a bit taller.
+   * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
+   * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
+   * accessory. Sized like the student, a bit taller.
+   * @param look the teacher's look (Hernán's by default)
    */
-  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+  private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
-      this.avatarModular.buildAvatar(LIBRARIAN_LOOK),
+      this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
       this.assets.load(LIBRARIAN_BOOK).catch(() => null),
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
     ]);
     const g = build.group;
+    g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
+    if (book && leftHand) {
+      book.scale.setScalar(LIBRARIAN_BOOK_SCALE);
+      book.position.set(...LIBRARIAN_BOOK_POS);
+      book.rotation.set(...LIBRARIAN_BOOK_ROT);
+      leftHand.add(book);
+    }
+    await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    let hand: THREE.Object3D | null = null;
-    g.traverse(o => {
-      const n = o.name.toLowerCase();
-      if (!hand && n.includes('handslot') && n.endsWith('l')) hand = o;
-    });
-    if (book && hand) (hand as THREE.Object3D).add(book);
-    return [g, clipSets.flat()];
+    const preparedClips = this.prepareLibrarianClips(clipSets.flat());
+    return [g, preparedClips];
   }
 
   /**
-   * Archibaldo's pirate skin: the kit captain as-is (the file carries no
-   * clips, so it stands and turns without animation). Sized like the student
-   * with the same formula as the mage. Pirate biome only.
+   * Adapts the general adventurer rig clips for the librarian: pins the left arm bones
+   * into a forward reading pose holding the spellbook while preserving locomotion, idle body
+   * breathing and head/torso movement.
    */
-  private async buildPirateCaptain(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
-    const g = await this.assets.load(PIRATE_CAPTAIN);
-    g.updateMatrixWorld(true);
-    const h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
-    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, await this.assets.loadClips(PIRATE_CAPTAIN).catch(() => [])];
+  private prepareLibrarianClips(clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+    return clips.map(clip => {
+      const cloned = clip.clone();
+      cloned.tracks = cloned.tracks.map(track => {
+        const trackNameLower = track.name.toLowerCase();
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) => {
+          const dotless = bone.replace('.', '');
+          return (
+            (trackNameLower.startsWith(bone) || trackNameLower.startsWith(dotless)) &&
+            trackNameLower.endsWith('quaternion')
+          );
+        });
+        if (!boneMatch) return track;
+        const [, quat] = boneMatch;
+        const newTrack = track.clone();
+        for (let i = 0; i < newTrack.values.length; i += 4) {
+          newTrack.values[i] = quat[0];
+          newTrack.values[i + 1] = quat[1];
+          newTrack.values[i + 2] = quat[2];
+          newTrack.values[i + 3] = quat[3];
+        }
+        return newTrack;
+      });
+      return cloned;
+    });
+  }
+
+  /** First part of a model whose lower-cased name matches (bones, hand slots...). */
+  private findPart(root: THREE.Object3D, match: (name: string) => boolean): THREE.Object3D | null {
+    let hit: THREE.Object3D | null = null;
+    root.traverse(o => {
+      if (!hit && match(o.name.toLowerCase())) hit = o;
+    });
+    return hit;
+  }
+
+  /**
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand). The
+   * pirate kit has another scale than the avatar's, so each prop is sized as a share of the
+   * guide's height, measured before the guide is scaled.
+   * @param g the guide, still unscaled
+   * @param height the guide's height in its own units
+   * @param props props of the biome
+   */
+  private async attachMentorProps(
+    g: THREE.Group,
+    height: number,
+    props: MentorProp[],
+  ): Promise<void> {
+    for (const prop of props) {
+      const spec = MENTOR_PROP_MODELS[prop];
+      const model = await this.assets.load(spec.file).catch(() => null);
+      if (!model) continue;
+      const anchor = spec.hand
+        ? this.findPart(g, n => n.includes('handslot') && n.endsWith('r'))
+        : null;
+      (anchor ?? g).add(model);
+      g.updateMatrixWorld(true);
+      // Fit the prop to its share of the guide's height, whatever the scale of its parent
+      const worldSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      const guideSize = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || height;
+      const longest = Math.max(worldSize.x, worldSize.y, worldSize.z) || 1;
+      model.scale.multiplyScalar((guideSize * spec.share) / longest);
+      if (!anchor)
+        model.position.set(height * spec.at[0], height * spec.at[1], height * spec.at[2]);
+      model.rotation.set(spec.turn[0], spec.turn[1], spec.turn[2]);
+    }
   }
 
   /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */
@@ -3157,11 +3489,12 @@ export class World3dService {
     }
     this.booted = true;
 
-    const ids = this.callbacks.towerIds();
-    const n = this.callbacks.unlockedCount();
-    if (n < ids.length && this.fogWall.length) {
-      const towers = this.layout.modules.filter(m => !m.moduleId.startsWith('__'));
-      const lockedRoads = this.layout.roads.filter(r => r.group === ids[n]);
+    const frontierId = this.callbacks.frontierTowerId();
+    const frontierTower = frontierId
+      ? this.layout.modules.find(m => m.moduleId === frontierId)
+      : undefined;
+    if (frontierTower && this.fogWall.length) {
+      const lockedRoads = this.layout.roads.filter(r => r.group === frontierId);
       let minX = Infinity;
       let targetRoad = lockedRoads[0];
       for (const r of lockedRoads) {
@@ -3171,8 +3504,9 @@ export class World3dService {
           targetRoad = r;
         }
       }
-      const t = towers[n];
-      const [cutX, roadZ] = targetRoad ? this.ax(targetRoad.q, targetRoad.r) : this.ax(t.q, t.r);
+      const [cutX, roadZ] = targetRoad
+        ? this.ax(targetRoad.q, targetRoad.r)
+        : this.ax(frontierTower.q, frontierTower.r);
 
       // Invisible physical barrier at the entrance of the stretch
       this.frontier = { x: cutX - this.sx * 0.3, z: roadZ, dx: 1, dz: 0 };
@@ -3302,6 +3636,19 @@ export class World3dService {
         }
         attr.needsUpdate = true;
       }
+      // Cherry blossoms: flutter down around their tree and respawn at the top
+      if (this.effectsOn && this.petals && this.petalVel && this.petalBase) {
+        const attr = this.petals.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        for (let i = 0; i < PETAL_COUNT; i++) {
+          const j = i * 3;
+          arr[j] = this.petalBase[i * 2] + Math.sin(t * 1.2 + i * 1.3) * 0.9;
+          arr[j + 1] -= this.petalVel[i] * dt;
+          arr[j + 2] = this.petalBase[i * 2 + 1] + Math.cos(t * 1.0 + i * 1.9) * 0.9;
+          if (arr[j + 1] < 0.05) arr[j + 1] += PETAL_HEIGHT;
+        }
+        attr.needsUpdate = true;
+      }
       // Cemetery: drifting mist, hovering wisps and flickering lamps (still with reduced motion)
       if (this.effectsOn && !this.reducedMotion) this.updateCemeteryAmbience(t);
       // Magma: incandescent pulse + volcano smoke + rising embers
@@ -3334,7 +3681,11 @@ export class World3dService {
         if (this.biome === 'pirate') {
           this.updatePirateSeas(t, dt, char.position);
         }
-        if (this.biome === 'pirate' && this.ocean && !this.reducedMotion) {
+        if (
+          (this.biome === 'pirate' || this.biome === 'japan') &&
+          this.ocean &&
+          !this.reducedMotion
+        ) {
           this.ocean.update(t);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
@@ -3533,6 +3884,52 @@ export class World3dService {
         mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
       }
 
+      // Character navigation compass / guide indicator
+      if (this.guideIndicator) {
+        if (!this.guideTarget || !char) {
+          this.guideIndicator.group.visible = false;
+        } else {
+          const spot = this.nodeSpot(this.guideTarget.nodeId);
+          if (!spot) {
+            this.guideIndicator.group.visible = false;
+          } else {
+            this.guideIndicator.group.visible = true;
+            const py = (char.position.y || 0) + 0.06;
+            this.guideIndicator.group.position.set(char.position.x, py, char.position.z);
+
+            const dx = spot.x - char.position.x;
+            const dz = spot.z - char.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist > 0.05) {
+              this.guideIndicator.group.rotation.y = Math.atan2(dx, dz);
+            }
+
+            const isBlocked = this.guideTarget.status === 'blocked';
+
+            // Distinct pulse cadence per status (colorblind-accessible non-color temporal cue)
+            const isNear = dist < 2.5;
+            if (this.reducedMotion) {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.85;
+            } else if (isBlocked) {
+              // Double-beat alert pulse for blocked prerequisite annexes
+              const beat = Math.max(0, Math.sin(t * 7)) * Math.max(0, Math.sin(t * 3.5));
+              const pulse = 1.0 + (isNear ? 0.14 : 0.06) * beat;
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = (isNear ? 0.55 : 0.72) + 0.25 * beat;
+            } else if (isNear) {
+              const pulse = 1.0 + 0.12 * Math.sin(t * 6);
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = 0.5 + 0.35 * Math.abs(Math.sin(t * 6));
+            } else {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.8;
+            }
+          }
+        }
+      }
+
       // Final castle
       const dc2 = Math.hypot(char.position.x - this.castleXZ.x, char.position.z - this.castleXZ.z);
       const isAtCastle = dc2 < 4.4;
@@ -3653,6 +4050,106 @@ export class World3dService {
     mat.dispose();
     this.snow = null;
     this.snowVel = null;
+  }
+
+  /** Japan sky: a handful of soft cloud sprites over the island (drifted by the render loop). */
+  private buildJapanClouds(islandRadius: number): void {
+    this.stopJapanClouds();
+    const group = new THREE.Group();
+    const texture = this.fogTexture();
+    for (let i = 0; i < 9; i++) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      const a = (i / 9) * Math.PI * 2 + 0.4;
+      const dist = islandRadius * (0.5 + Math.random() * 0.9);
+      sprite.position.set(Math.cos(a) * dist, 10 + Math.random() * 7, Math.sin(a) * dist);
+      const s = 7 + Math.random() * 7;
+      sprite.scale.set(s, s * 0.55, 1);
+      group.add(sprite);
+      this.clouds.push(sprite);
+    }
+    this.japanCloudGroup = group;
+    this.scene.add(group);
+  }
+
+  private stopJapanClouds(): void {
+    this.clouds = [];
+    if (!this.japanCloudGroup) return;
+    this.scene.remove(this.japanCloudGroup);
+    this.japanCloudGroup.traverse(o => {
+      const sprite = o as THREE.Sprite;
+      if (!sprite.isSprite) return;
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    });
+    this.japanCloudGroup = null;
+  }
+
+  /** Pink cherry-blossom petal sprite (a soft teardrop). */
+  private petalTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    ctx.translate(32, 32);
+    ctx.rotate(-0.5);
+    const g = ctx.createLinearGradient(0, -26, 0, 26);
+    g.addColorStop(0, 'rgba(255, 226, 238, 1)');
+    g.addColorStop(1, 'rgba(244, 143, 177, 1)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Japan: pink petals fluttering down around each plum tree (one draw call). */
+  private startPetals(trees: { x: number; z: number }[]): void {
+    this.stopPetals();
+    const pos = new Float32Array(PETAL_COUNT * 3);
+    this.petalVel = new Float32Array(PETAL_COUNT);
+    this.petalBase = new Float32Array(PETAL_COUNT * 2);
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      const tree = trees[i % trees.length];
+      this.petalBase[i * 2] = tree.x + (Math.random() - 0.5) * 2.6;
+      this.petalBase[i * 2 + 1] = tree.z + (Math.random() - 0.5) * 2.6;
+      pos[i * 3] = this.petalBase[i * 2];
+      pos[i * 3 + 1] = Math.random() * PETAL_HEIGHT;
+      pos[i * 3 + 2] = this.petalBase[i * 2 + 1];
+      this.petalVel[i] = 0.22 + Math.random() * 0.35;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.petalTexture(),
+      size: 0.26,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    this.petals = new THREE.Points(geo, mat);
+    this.petals.frustumCulled = false;
+    this.scene.add(this.petals);
+  }
+
+  private stopPetals(): void {
+    if (!this.petals) return;
+    this.scene.remove(this.petals);
+    this.petals.geometry.dispose();
+    const mat = this.petals.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.petals = null;
+    this.petalVel = null;
+    this.petalBase = null;
   }
 
   /** Embers (lava only): like snowfall but rising. */
@@ -4006,29 +4503,34 @@ export class World3dService {
       return mat;
     };
 
-    // Place 24 city clusters in two concentric rings around the island
-    const count = 24;
-    const baseRadius = Math.max(55, islandR + 32);
+    // A few dense metropolises far out: each is a tight pack of several city tiles so the horizon
+    // reads as big cities instead of scattered blocks.
+    const cityCount = 6;
+    const baseRadius = Math.max(58, islandR + 34);
 
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
-      const ringOffset = (i % 2 === 0 ? 0 : 12) + Math.sin(i * 3.7) * 4;
-      const dist = baseRadius + ringOffset;
-      const x = cx + Math.cos(angle) * dist;
-      const z = cz + Math.sin(angle) * dist;
+    for (let c = 0; c < cityCount; c++) {
+      const angle = (c / cityCount) * Math.PI * 2 + 0.3;
+      const dist = baseRadius + (c % 2 === 0 ? 0 : 14) + Math.sin(c * 2.3) * 6;
+      const centerX = cx + Math.cos(angle) * dist;
+      const centerZ = cz + Math.sin(angle) * dist;
 
-      const cluster = cityBase.clone();
-      cluster.position.set(x, -0.6, z);
-      cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
-      cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
+      const blocks = 5 + (c % 4);
+      for (let b = 0; b < blocks; b++) {
+        const cluster = cityBase.clone();
+        const off = b === 0 ? 0 : 7 + (b % 3) * 5;
+        const ba = angle + Math.PI / 2 + b * 1.7;
+        cluster.position.set(centerX + Math.cos(ba) * off, -0.6, centerZ + Math.sin(ba) * off);
+        cluster.scale.setScalar(0.7 + ((b + c) % 3) * 0.25);
+        cluster.rotation.y = angle + Math.PI + b * 0.6;
 
-      cluster.traverse(o => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
-      });
+        cluster.traverse(o => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
+        });
 
-      group.add(cluster);
+        group.add(cluster);
+      }
     }
 
     if (this.isDestroyed || this.biome !== 'japan') {
@@ -5555,6 +6057,7 @@ export class World3dService {
     this.clouds = [];
     this.tumbleweeds = [];
     this.stopSnowfall();
+    this.stopPetals();
     this.stopEmbers();
     this.stopStarfield();
     this.stopSpaceSky();
@@ -5593,5 +6096,19 @@ export class World3dService {
     this.colliders = [];
     this.walk.clear();
     this.roadKeys.clear();
+    // The avatar clones share geometry/materials with the module caches, which the traverse above
+    // just disposed: drop them so the next build reloads instead of reusing disposed resources.
+    this.avatarModular.resetCaches();
+
+    if (this.guideIndicator) {
+      this.scene.remove(this.guideIndicator.group);
+      this.guideIndicator.ringMesh.geometry.dispose();
+      this.guideIndicator.arrowMesh.geometry.dispose();
+      this.guideIndicator.ringBlockedMesh.geometry.dispose();
+      this.guideIndicator.arrowBlockedMesh.geometry.dispose();
+      this.guideIndicator.material.dispose();
+      this.guideIndicator = null;
+    }
+    this.guideTarget = null;
   }
 }

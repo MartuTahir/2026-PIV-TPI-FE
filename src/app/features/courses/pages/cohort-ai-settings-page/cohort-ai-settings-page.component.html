@@ -1,0 +1,34 @@
+<section class="page" aria-labelledby="course-ai-title">
+  <header class="header">
+    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
+    <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
+  </header>
+
+  @if (scope(); as courseScope) {
+    @if (isAdmin()) {
+      <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
+    } @else if (courseScope.kind === 'course') {
+      <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
+      <generic-disclosure [title]="'admin.llm.providers.mineTitle' | t">
+        <app-llm-providers-panel
+          [scope]="mine"
+          (goToModels)="focusFunctions()"
+          (changed)="reloadPersonal()"
+        />
+      </generic-disclosure>
+      <app-course-ai-functions-summary
+        [assignments]="assignments.value()"
+        [deployments]="deployments.value()"
+        [personalTutor]="personalTutor()"
+        [loading]="summaryLoading()"
+        [failed]="!!assignments.error()"
+        (retry)="retrySummary()"
+      />
+    }
+  } @else {
+    <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  }
+</section>

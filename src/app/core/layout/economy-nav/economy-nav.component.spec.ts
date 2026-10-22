@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../i18n/i18n-testing';
 import { EconomyNavComponent } from './economy-nav.component';
 
 describe('EconomyNavComponent', () => {
@@ -17,7 +18,7 @@ describe('EconomyNavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EconomyNavComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyNavComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -25,14 +26,9 @@ describe('EconomyNavComponent', () => {
     fixture.detectChanges();
   });
 
-  it('links the three sections of Economía in order', () => {
-    expect(links().map(link => link.textContent?.trim())).toEqual([
-      'Billetera',
-      'Mercado',
-      'Inventario',
-    ]);
+  it('links the wallet and the inventory of Economía in order, without a market tab', () => {
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Billetera', 'Inventario']);
     expect(hrefOf('Billetera')).toBe('/accounting');
-    expect(hrefOf('Mercado')).toBe('/marketplace');
     expect(hrefOf('Inventario')).toBe('/accounting/inventory');
   });
 
@@ -44,12 +40,28 @@ describe('EconomyNavComponent', () => {
     expect(current.map(link => link.textContent?.trim())).toEqual(['Inventario']);
   });
 
-  it('carries the course in the wallet and inventory links but not in the market one', () => {
+  it('carries the course in the wallet and inventory links', () => {
     fixture.componentRef.setInput('course', 'course-node-api');
     fixture.detectChanges();
 
     expect(hrefOf('Billetera')).toBe('/accounting?course=course-node-api');
     expect(hrefOf('Inventario')).toBe('/accounting/inventory?course=course-node-api');
-    expect(hrefOf('Mercado')).toBe('/marketplace');
+  });
+
+  it('names the nav and its sections in the language the student picked', () => {
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Secciones de Economía');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [EconomyNavComponent],
+      providers: [provideRouter([]), provideEnglishI18n()],
+    });
+    fixture = TestBed.createComponent(EconomyNavComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('current', 'wallet');
+    fixture.detectChanges();
+
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Economy sections');
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Wallet', 'Inventory']);
   });
 });

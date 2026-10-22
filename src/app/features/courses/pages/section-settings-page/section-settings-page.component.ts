@@ -13,15 +13,17 @@ import { Router } from '@angular/router';
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericIcon,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -44,6 +46,7 @@ import {
   SectionSettingsEditorComponent,
 } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function settingsErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -78,24 +81,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   selector: 'app-section-settings-page',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
+    HelpHintComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
     TPipe,
   ],
   template: `
     <section class="settings-page">
-      <generic-breadcrumb
-        [items]="breadcrumbItems()"
-        [showHome]="true"
-        (homeClick)="goToCourses()"
-        (itemClick)="navigateBreadcrumb($event)"
-      />
-
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ courseName() }}</span>
@@ -104,12 +101,19 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             <p>{{ current.title }}</p>
           }
         </div>
-        <div class="header-actions">
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            {{ 'courses.sectionSettings.back' | t }}
-          </generic-button>
-        </div>
       </header>
+
+      @if (nodeReturnUrl()) {
+        <!-- The teacher came to upload the resource of a new reading: the way back to it. -->
+        <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
+          <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
+          <div class="callout-actions">
+            <generic-button variant="primary" size="sm" (click)="backToNode()">
+              {{ 'courses.sectionSettings.nodeDraftBack' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
 
       @if (successMessage()) {
         <generic-callout tone="green" [title]="'courses.sectionSettings.savedTitle' | t">
@@ -149,7 +153,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (cancelled)="goBack()"
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
-              (contentDeleteRequested)="deleteContent($event)"
+              (contentDeleteRequested)="askDeleteContent($event)"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -163,7 +167,10 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       @if (section()) {
         <footer class="restrictions-footer">
           <div>
-            <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+            <div class="title-row">
+              <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+              <app-help-hint [topic]="help.restrictions" />
+            </div>
             <p>{{ 'courses.sectionSettings.restrictionsBody' | t }}</p>
           </div>
           <generic-button variant="primary" size="sm" (click)="openRestrictions()">
@@ -209,9 +216,28 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           />
         }
       }
+
+      <generic-confirm-modal
+        [open]="contentToDelete() !== null"
+        [title]="'courses.resources.confirmDelete.title' | t"
+        [message]="'courses.resources.confirmDelete.body' | t: { title: contentToDeleteTitle() }"
+        [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmDeleteContent()"
+        (cancelled)="contentToDelete.set(null)"
+      />
     </section>
   `,
   styles: `
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     :host {
       display: block;
     }
@@ -250,11 +276,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       min-height: 18rem;
       place-items: center;
     }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
     .restriction-loading {
       display: grid;
       padding: 2rem;
@@ -290,9 +311,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
         align-items: flex-start;
         flex-direction: column;
       }
-      .header-actions {
-        width: 100%;
-      }
       .restrictions-footer {
         align-items: flex-start;
         flex-direction: column;
@@ -302,6 +320,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionSettingsPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly sectionsService = inject(SectionsService);
   private readonly contentService = inject(CourseContentService);
   private readonly restrictionService = inject(SectionRestrictionsService);
@@ -312,6 +331,10 @@ export class SectionSettingsPageComponent {
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
+  /** Where the node dialog waits, when the teacher came from it to upload a resource. */
+  readonly returnUrl = input<string>();
+  /** The way back to the new reading, only for a local path. */
+  readonly nodeReturnUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly initialTab = computed<'settings' | 'resources'>(() =>
     this.tab() === 'resources' ? 'resources' : 'settings',
   );
@@ -326,6 +349,12 @@ export class SectionSettingsPageComponent {
     if (this.contentResource.error()) return [];
     return this.contentResource.value() ?? [];
   });
+  /** Resource the professor asked to delete, waiting for the confirmation. */
+  readonly contentToDelete = signal<string | null>(null);
+  readonly contentToDeleteTitle = computed(
+    () =>
+      this.sectionContents().find(content => content.id === this.contentToDelete())?.title ?? '',
+  );
   readonly canWrite = this.facade.canWrite;
   readonly courseName = computed(() => {
     this.i18n.lang();
@@ -334,22 +363,24 @@ export class SectionSettingsPageComponent {
       ? cohortDisplayName(cohort)
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
-  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
-      {
-        id: 'section',
-        label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
-        icon: 'scroll',
-      },
-      {
-        id: 'settings',
-        label: this.i18n.t('courses.sectionSettings.breadcrumbSettings'),
-        icon: 'lock',
-      },
-    ];
-  });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+      const sectionId = this.sectionId();
+      return [
+        {
+          label: this.i18n.t('courses.nav.general'),
+          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
+        },
+        {
+          label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+          path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
+        },
+        { label: this.i18n.t('courses.sectionSettings.breadcrumbSettings') },
+      ];
+    });
+  }
   readonly isSaving = signal(false);
   readonly saveError = signal('');
   readonly isPublishingContent = signal(false);
@@ -506,6 +537,17 @@ export class SectionSettingsPageComponent {
       });
   }
 
+  askDeleteContent(contentId: string): void {
+    if (!this.canWrite() || this.isPublishingContent()) return;
+    this.contentToDelete.set(contentId);
+  }
+
+  confirmDeleteContent(): void {
+    const contentId = this.contentToDelete();
+    this.contentToDelete.set(null);
+    if (contentId) this.deleteContent(contentId);
+  }
+
   deleteContent(contentId: string): void {
     if (!this.canWrite() || this.isPublishingContent()) return;
     this.isPublishingContent.set(true);
@@ -525,20 +567,6 @@ export class SectionSettingsPageComponent {
 
   setResourcesTabActive(tab: 'settings' | 'resources'): void {
     this.isResourcesTabActive.set(tab === 'resources');
-  }
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    if (item.id === 'general') {
-      this.goBack();
-    } else if (item.id === 'section') {
-      const sectionId = this.sectionId();
-      if (cohortId && sectionId) {
-        void this.router.navigate(['/courses', cohortId, 'sections', sectionId]);
-      } else {
-        this.goBack();
-      }
-    }
   }
 
   openRestrictions(): void {
@@ -571,7 +599,18 @@ export class SectionSettingsPageComponent {
       });
   }
 
+  /** Back to the new reading the teacher left to upload its resource; it opens again there. */
+  backToNode(): void {
+    const url = this.nodeReturnUrl();
+    if (url) void this.router.navigateByUrl(url);
+    else this.goBack();
+  }
+
   goBack(): void {
+    if (this.nodeReturnUrl()) {
+      this.backToNode();
+      return;
+    }
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     void this.router.navigate(cohortId ? ['/courses', cohortId, 'general'] : ['/courses']);
   }

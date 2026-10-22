@@ -44,6 +44,8 @@ export interface ContentSummary {
   presentationMode?: PresentationMode;
   /** HU74: absent means `FREE`. */
   navigation?: NavigationMode;
+  /** HU100: whether each attempt draws its own question order; absent means `false`. */
+  shuffleQuestions?: boolean;
 }
 
 /**
@@ -71,7 +73,8 @@ export interface ComposeQuestionRequest {
 /**
  * Body of `POST /api/theoretical-challenge/contents` (`ComposeContentRequest`).
  * `challengeId` is the engine challenge the professor arrived from (HU64).
- * The points always go on 100, whatever `gradeScale` the professor chose (HU71).
+ * The points always go on 100. The composer does not choose a grade scale, so it leaves
+ * `gradeScale` out and the backend keeps 100 (HU71).
  */
 export interface ComposeContentRequest {
   challengeId: string;
@@ -83,6 +86,16 @@ export interface ComposeContentRequest {
   navigation?: NavigationMode;
   /** HU74: absent means `WALKWAY`. Only the arcade mode has a level. */
   levelKind?: LevelKind;
+  /**
+   * HU51 (CI-54): the Cursos cohort the challenge is published in, from the authoring context.
+   * Lets the backend refuse edits once the course is archived; absent leaves the course unknown.
+   */
+  courseCohortId?: string;
+  /**
+   * HU100: true draws a question order for each attempt, saved with it; false keeps the order of
+   * `items`. Absent means false.
+   */
+  shuffleQuestions?: boolean;
 }
 
 /**
@@ -125,4 +138,6 @@ export interface TeacherContent {
   levelKind?: LevelKind;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /** HU100: whether each attempt draws its own question order; absent means `false`. */
+  shuffleQuestions?: boolean;
 }

@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpContext, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
+
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   BackendCourseEnrollment,
@@ -42,6 +44,16 @@ describe('CourseEnrollmentsApiService', () => {
     http.expectOne('/api/course/enrollments/me').flush([ENROLLMENT]);
 
     expect(await enrollments).toEqual([ENROLLMENT]);
+  });
+
+  it('forwards an optional request context to suppress global error toasts', () => {
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+    api.getMyEnrollments(context).subscribe();
+
+    const request = http.expectOne('/api/course/enrollments/me');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush([ENROLLMENT]);
   });
 
   it('queries the enrollments only once someone is signed in', async () => {

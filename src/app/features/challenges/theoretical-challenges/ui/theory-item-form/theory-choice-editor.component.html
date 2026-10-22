@@ -5,13 +5,22 @@
       <generic-select
         [label]="'theoryForm.howGraded' | t"
         [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="modeChanged.emit($any($event))"
+        [value]="kind()"
+        (valueChange)="onKindChange($event)"
         [error]="error('criterion.scoring.mode')"
       />
     </div>
     <p class="section-desc">{{ modeHelp() }}</p>
   </div>
+  @if (kind() === 'MULTIPLE') {
+    <generic-checkbox
+      class="partial-toggle"
+      [label]="'theoryForm.partialLabel' | t"
+      [description]="'theoryForm.partialDescription' | t"
+      [checked]="partial()"
+      (checkedChange)="partialChanged.emit($event)"
+    />
+  }
   <generic-checkbox
     [label]="penaltyLabel()"
     [description]="'theoryForm.unansweredZero' | t"
@@ -21,15 +30,15 @@
   @if (usesWeights()) {
     <div class="weights-summary">
       @if (weightsValid()) {
-        <generic-badge tone="green" appearance="solid" size="md">
+        <generic-badge tone="success" appearance="soft" size="md">
           ✓ {{ 'theoryForm.weightsAllCorrect' | t }}
         </generic-badge>
       } @else if (invalidWeightRange()) {
-        <generic-badge tone="red" appearance="solid" size="md">
+        <generic-badge tone="danger" appearance="soft" size="md">
           ⚠️ {{ 'theoryForm.weightsRange' | t }}
         </generic-badge>
       } @else {
-        <generic-badge tone="red" appearance="solid" size="md">
+        <generic-badge tone="danger" appearance="soft" size="md">
           ⚠️ {{ 'theoryForm.weightsSum' | t: { sum: positiveWeightsSum() } }}
         </generic-badge>
       }
@@ -44,7 +53,9 @@
     </div>
   }
   @if (error('payload.options') || error('payload')) {
-    <div class="field-error-banner">{{ error('payload.options') || error('payload') }}</div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.options') || error('payload') }}</p>
+    </generic-callout>
   }
   <div class="options-list">
     @for (opt of options(); track $index) {
@@ -83,16 +94,37 @@
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"
             />
+            @if (isCorrect($index)) {
+              <generic-button
+                class="weight-lock"
+                size="sm"
+                [variant]="isWeightLocked($index) ? 'gold' : 'ghost'"
+                [attr.aria-pressed]="isWeightLocked($index)"
+                [ariaLabel]="
+                  (isWeightLocked($index) ? 'theoryForm.unlockWeight' : 'theoryForm.lockWeight')
+                    | t: { n: $index + 1 }
+                "
+                [title]="
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                "
+                (click)="weightLockToggled.emit($index)"
+              >
+                {{
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                }}
+              </generic-button>
+            }
           </div>
         }
         @if (options().length > 2) {
           <generic-button
             variant="ghost"
+            destructive
             size="sm"
+            [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
             (click)="optionRemoved.emit($index)"
-            [title]="'theoryForm.removeOption' | t"
           >
-            ✕
+            {{ 'common.actions.delete' | t }}
           </generic-button>
         }
       </div>
@@ -105,18 +137,20 @@
     error('criterion.scoring.floor') ||
     error('criterion')
   ) {
-    <div class="field-error-banner">
-      {{
-        error('criterion.weights') ||
-          error('criterion.correct_indexes') ||
-          error('criterion.correct_index') ||
-          error('criterion.scoring.floor') ||
-          error('criterion')
-      }}
-    </div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>
+        {{
+          error('criterion.weights') ||
+            error('criterion.correct_indexes') ||
+            error('criterion.correct_index') ||
+            error('criterion.scoring.floor') ||
+            error('criterion')
+        }}
+      </p>
+    </generic-callout>
   }
   <div class="section-actions">
-    <generic-button variant="cyan" size="sm" (click)="optionAdded.emit()">
+    <generic-button variant="secondary" size="sm" (click)="optionAdded.emit()">
       {{ 'theoryForm.addOption' | t }}
     </generic-button>
   </div>

@@ -102,4 +102,18 @@ describe('CohortGroupsService', () => {
     expect(http.patchCapture?.body).toEqual({ cohortGroupId: 'group-2' });
     expect(http.patchCapture?.options).toBeUndefined();
   });
+
+  it('updates a group through the default snake_case interceptor', () => {
+    service.updateGroup('cohort-1', 'group-1', { name: 'Grupo Modificado' }).subscribe();
+
+    expect(http.putCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups/group-1');
+    expect(http.putCapture?.body).toEqual({ name: 'Grupo Modificado' });
+    expect(http.putCapture?.options).toBeUndefined();
+  });
+
+  it('deletes a group through delete endpoint', () => {
+    service.deleteGroup('cohort-1', 'group-1').subscribe();
+
+    expect(http.deleteCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups/group-1');
+  });
 });

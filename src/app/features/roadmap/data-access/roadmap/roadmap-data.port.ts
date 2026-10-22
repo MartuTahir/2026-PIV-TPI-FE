@@ -9,6 +9,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -26,8 +27,22 @@ import {
  *     localStorage. Simulates the already consolidated JSON the BFF would return.
  *   - `HttpRoadmapAdapter` (Phase 3): hits the real BFF.
  */
+/** How a roadmap read reports a failure (T-33.1 review). */
+export interface RoadmapReadOptions {
+  /**
+   * The screen explains a failure itself (a student asked to pick a group sees the picker), so no
+   * global error toast is shown for this read.
+   */
+  quiet?: boolean;
+}
+
 export abstract class RoadmapDataPort {
-  abstract getRoadmap(courseCohortId: string): Observable<Roadmap>;
+  /** `groupId`: group the student chose, when the backend asks for one (HU-44, T-33.1). */
+  abstract getRoadmap(
+    courseCohortId: string,
+    groupId?: string,
+    options?: RoadmapReadOptions,
+  ): Observable<Roadmap>;
   /**
    * Builds the course's roadmap from the standard template (units with reading, practice and
    * final challenge) — mirrors POST /courses/{courseId}/init-mvp. Idempotent: a course that
@@ -41,7 +56,11 @@ export abstract class RoadmapDataPort {
    * changed), 409 when the course is archived and 404 when the sync is turned off.
    */
   abstract syncSections(courseCohortId: string): Observable<Roadmap>;
-  abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
+  abstract addSection(
+    courseCohortId: string,
+    dto: NewSection,
+    sortOrder?: number,
+  ): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,
     sectionId: string,
@@ -60,6 +79,8 @@ export abstract class RoadmapDataPort {
     courseCohortId: string,
     sectionId: string,
     dto: NewActivity,
+    /** 1-based position inside the unit; the backend shifts the following nodes. Absent appends. */
+    sortOrder?: number,
   ): Observable<Activity>;
   abstract updateActivity(
     courseCohortId: string,
@@ -78,6 +99,19 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     activityId: string,
     direction: 'up' | 'down',
+  ): Observable<void>;
+
+  /**
+   * Moves an activity next to another one in its unit, before or after it (mirrors PATCH
+   * /nodes/{id} with `sort_order`). The backend shifts the siblings; the target node's own order is
+   * used, so it works even when `sort_order` has gaps after a delete.
+   */
+  abstract reorderActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
   ): Observable<void>;
 
   /**
@@ -131,6 +165,20 @@ export abstract class RoadmapDataPort {
   ): Observable<void>;
 
   /**
+   * Replaces the rules of a unit with a rule tree (HU-58) — mirrors PATCH /sections/{sectionId}/rules
+   * with `{ rule }`: units combined with AND / OR plus an optional `minXp` the student also needs.
+   * Only for rules a flat one cannot say; a flat rule keeps using {@link updateSectionRules}. An
+   * empty root without `minXp` clears the rules. Fails with 400 for an invalid `minXp`, a repeated
+   * unit or one of another roadmap, and with 409 if it would close a cycle. The backend refuses
+   * `minXp` with 400 `rule.min-xp-not-enforced` until the gate evaluates it (roadmap PR 268).
+   */
+  abstract updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void>;
+
+  /**
    * Replaces the unlock rules of a node (HU-13) — mirrors PATCH /nodes/{nodeId}/rules: saves the
    * mode and leaves exactly `prerequisiteNodeIds` as the node's prerequisites. Fails with 400 if a
    * prerequisite is not in the same roadmap and with 409 if it would close a cycle.
@@ -140,6 +188,19 @@ export abstract class RoadmapDataPort {
     nodeId: string,
     mode: PrerequisiteMode,
     prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /**
+   * Replaces the rules of a node with a rule tree (HU-59) — mirrors PATCH /nodes/{nodeId}/rules
+   * with `{ rule }`: groups of nodes combined with AND / OR. Only for nested rules; a flat rule
+   * keeps using {@link updateRules}. An empty root clears the rules. Fails with 400 for an empty
+   * nested group, a node repeated in one group, too much nesting or a node of another roadmap,
+   * and with 409 if it would close a cycle.
+   */
+  abstract updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
   ): Observable<NodeRules>;
 
   /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */
@@ -154,7 +215,11 @@ export abstract class RoadmapDataPort {
   /** Removes a course-cohort and its roadmap. Only the mock does it, same as `createCourse`. */
   abstract removeCourse(courseCohortId: string): Observable<void>;
 
-  abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+  abstract getProgress(
+    studentId: string,
+    courseCohortId: string,
+    groupId?: string,
+  ): Observable<Progress>;
   /** Level of the logged-in student in the course (HU-38). Resolved by the backend, never computed here. */
   abstract getMyLevel(courseCohortId: string): Observable<StudentLevel>;
 

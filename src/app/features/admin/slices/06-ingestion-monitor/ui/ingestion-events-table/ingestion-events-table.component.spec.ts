@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { formatDate } from '@angular/common';
 
+import {
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import {
   EVENT_TIMESTAMP_FORMAT,
@@ -24,6 +30,7 @@ describe('IngestionEventsTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionEventsTableComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionEventsTableComponent);
     component = fixture.componentInstance;
@@ -47,6 +54,8 @@ describe('IngestionEventsTableComponent', () => {
         producer: 'tema-03-challenges',
         occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, 'en-US'),
         eventId: 'evt-1',
+        errorMessage: null,
+        entityId: null,
       },
     ]);
   });
@@ -66,9 +75,55 @@ describe('IngestionEventsTableComponent', () => {
 
   it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
     // THEN
-    const keys = component.columns.map(column => column.key);
+    const keys = component.columns().map(column => column.key);
     expect(keys).not.toContain('sourceTeam');
     expect(keys).not.toContain('producer');
+    expect(keys).not.toContain('eventId');
+  });
+
+  it('columns_orderAndKeys_placesEventTypeAndReceivedAt', () => {
+    // THEN
+    const columns = component.columns();
+    expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt']);
+    expect(columns[0].header).toBe('Evento');
+    expect(columns[1].header).toBe('Fecha de Registro');
+  });
+
+  it('pageSize_alwaysFixedToTen', () => {
+    // THEN
+    expect(component.pageSize).toBe(10);
+  });
+
+  it('pagination_tenOrFewerEvents_hidesPaginationControls', () => {
+    // GIVEN: 10 events
+    const tenEvents: IngestedEvent[] = Array.from({ length: 10 }, (_, index) => ({
+      ...event,
+      eventId: `evt-${index + 1}`,
+    }));
+    fixture.componentRef.setInput('events', tenEvents);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: exactly 1 page means no pagination controls are rendered
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('pagination_moreThanTenEvents_rendersPaginationControls', () => {
+    // GIVEN: 11 events (2 pages)
+    const elevenEvents: IngestedEvent[] = Array.from({ length: 11 }, (_, index) => ({
+      ...event,
+      eventId: `evt-${index + 1}`,
+    }));
+    fixture.componentRef.setInput('events', elevenEvents);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: pagination controls appear to navigate pages
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('render_eventsGiven_showsTableInsteadOfEmptyState', () => {
@@ -84,7 +139,7 @@ describe('IngestionEventsTableComponent', () => {
     expect(element.querySelector('generic-empty-state')).toBeNull();
   });
 
-  it('render_knownEventType_showsItsLabelAndKeepsTheCodeInTheTooltip', () => {
+  it('render_knownEventType_showsItsLabel', () => {
     // GIVEN
     fixture.componentRef.setInput('events', [event]);
 
@@ -96,13 +151,15 @@ describe('IngestionEventsTableComponent', () => {
     const cell = element.querySelector('.cell-title');
     expect(cell?.textContent?.trim()).toBe('Desafío completado');
     expect(element.querySelector('table')?.textContent).not.toContain('CHALLENGE_COMPLETED');
-    expect(element.querySelector('thead')?.textContent).toContain('Identificador');
+    expect(element.querySelector('thead')?.textContent).toContain('Evento');
+    expect(element.querySelector('thead')?.textContent).not.toContain('Estado');
+    expect(element.querySelector('thead')?.textContent).toContain('Fecha de Registro');
+    expect(element.querySelector('thead')?.textContent).not.toContain('Identificador');
     expect(element.querySelector('thead')?.textContent).not.toContain('eventId');
-    // The code only shows up in the tooltip, once the name is focused.
-    expect(tooltipOf(cell)).toBe('Código: CHALLENGE_COMPLETED · Tópico: challenges.results');
+    expect(element.querySelector('generic-tooltip')).toBeNull();
   });
 
-  it('render_unknownEventType_keepsTheRawCodeSoTheMissingMappingShows', () => {
+  it('render_unknownEventType_humanizesFallbackInsteadOfRawEnum', () => {
     // GIVEN
     fixture.componentRef.setInput('events', [{ ...event, eventType: 'BRAND_NEW_TYPE' }]);
 
@@ -111,38 +168,21 @@ describe('IngestionEventsTableComponent', () => {
 
     // THEN
     const cell = (fixture.nativeElement as HTMLElement).querySelector('.cell-title');
-    expect(cell?.textContent?.trim()).toBe('BRAND_NEW_TYPE');
-    expect(tooltipOf(cell)).toContain('BRAND_NEW_TYPE');
+    expect(cell?.textContent?.trim()).toBe('Brand nuevo type');
   });
 
-  it('eventName_focusedWithTheKeyboard_showsTheCodeAndTopicAndIsDescribedByThem', () => {
+  it('render_eventType_rendersWithoutHoverTooltipPopup', () => {
     // GIVEN
     fixture.componentRef.setInput('events', [event]);
+
+    // WHEN
     fixture.detectChanges();
-    const cell = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.cell-title');
 
-    // WHEN: the name is reached with Tab, not with the mouse
-    expect(cell?.getAttribute('tabindex')).toBe('0');
-    expect(cell?.hasAttribute('title')).toBe(false);
-    const text = tooltipOf(cell);
-
-    // THEN: the tooltip opens and describes the focused name
-    const bubble = (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]');
-    expect(text).toBe('Código: CHALLENGE_COMPLETED · Tópico: challenges.results');
-    expect(cell?.getAttribute('aria-describedby')).toBe(bubble?.id);
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-tooltip')).toBeNull();
+    expect(element.querySelector('[role="tooltip"]')).toBeNull();
   });
-
-  /** Focuses the element as the keyboard does and reads the tooltip it opens. */
-  function tooltipOf(cell: Element | null): string {
-    expect(cell).not.toBeNull();
-    cell!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    fixture.detectChanges();
-    return (
-      (fixture.nativeElement as HTMLElement)
-        .querySelector('[role="tooltip"]')
-        ?.textContent?.trim() ?? ''
-    );
-  }
 
   it('render_emptyEvents_showsEmptyStateAndNoRows', () => {
     // GIVEN
@@ -156,5 +196,42 @@ describe('IngestionEventsTableComponent', () => {
     expect(component.rows()).toEqual([]);
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+
+  describe('language switch', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [IngestionEventsTableComponent],
+        providers: [provideSwitchableI18n()],
+      });
+      fixture = TestBed.createComponent(IngestionEventsTableComponent);
+      component = fixture.componentInstance;
+    });
+
+    it('columns_languageChanged_translateTheHeadersWithoutNewEvents', async () => {
+      // GIVEN: events already rendered in Spanish
+      fixture.componentRef.setInput('events', [event]);
+      fixture.detectChanges();
+      expect(component.columns().map(column => column.header)).toEqual([
+        'Evento',
+        'Fecha de Registro',
+      ]);
+
+      // WHEN: the language changes and the inputs stay the same
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.columns().map(column => column.header)).toEqual([
+        'Event',
+        'Registration Date',
+      ]);
+
+      // AND: back to Spanish
+      await TestBed.inject(I18nPort).setLang('es');
+      fixture.detectChanges();
+      expect(component.columns()[0].header).toBe('Evento');
+    });
   });
 });

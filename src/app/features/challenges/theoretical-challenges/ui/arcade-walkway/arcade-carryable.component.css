@@ -11,7 +11,9 @@
 
 :host(.plank) {
   display: grid;
+  grid-auto-flow: column;
   place-items: center;
+  gap: 1cqh;
   min-width: 12cqh;
   height: 5cqh;
   padding: 0 1cqh;
@@ -30,11 +32,29 @@
   left: 50%;
 }
 
-.plank-word {
+/* One pixel font for every word on a prop. */
+.plank-gap,
+.plank-word,
+.scroll-word,
+.crate-word,
+.hole-sign {
   font-family: var(--font-retro, monospace);
+}
+
+.plank-gap {
+  padding: 0.2cqh 0.8cqh;
+  font-size: 3cqh;
+  color: var(--walk-night);
+}
+
+.plank-word {
   font-size: 3cqh;
   color: var(--walk-ink);
   white-space: nowrap;
+}
+
+.plank-word,
+.crate-word {
   text-shadow: 0.3cqh 0.3cqh 0 #2a1608;
 }
 
@@ -51,11 +71,14 @@
   box-shadow: inset 0 0 0 0.5cqh #e0c88c;
 }
 
-.scroll-word {
-  font-family: var(--font-retro, monospace);
+.scroll-word,
+.crate-word {
   font-size: 2.8cqh;
   line-height: 1.2;
   text-align: center;
+}
+
+.scroll-word {
   color: #3b2412;
 }
 
@@ -82,12 +105,7 @@
 }
 
 .crate-word {
-  font-family: var(--font-retro, monospace);
-  font-size: 2.8cqh;
-  line-height: 1.2;
-  text-align: center;
   color: var(--walk-ink);
-  text-shadow: 0.3cqh 0.3cqh 0 #2a1608;
 }
 
 :host(.pedestal) {
@@ -107,7 +125,6 @@
   bottom: calc(100% + 1cqh);
   min-width: 4cqh;
   padding: 0.3cqh 1cqh;
-  font-family: var(--font-retro, monospace);
   font-size: 3.4cqh;
   text-align: center;
   color: var(--walk-gold);

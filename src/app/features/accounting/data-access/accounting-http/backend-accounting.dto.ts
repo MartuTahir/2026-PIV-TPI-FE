@@ -14,6 +14,10 @@ export interface BackendAccountState {
   maxLives: number;
   reservedLives: number;
   totalLivesLost: number;
+  /**
+   * Always `true` on `GET .../accounts/me`: a closed account answers 409
+   * `ACCOUNTING_ACCOUNT_INACTIVE` there instead (tpi-accounting#228).
+   */
   isActive: boolean;
 }
 
@@ -57,18 +61,6 @@ export interface BackendInventory {
  */
 export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
 
-/**
- * Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). It stays in
- * camelCase on the wire until Roadmap accepts snake_case. The response also carries the
- * balance, which the screen reads from `/me` instead.
- */
-export interface BackendEquipSummary {
-  currentLives: number;
-  reservedLives: number;
-  /** Every item instance of the account, in any state. */
-  items: BackendEquipSummaryItem[];
-}
-
 /** Page envelope shared by every Accounting history endpoint (zero-based `page`). */
 export interface BackendHistoryPage<T> {
   content: T[];
@@ -80,7 +72,12 @@ export interface BackendHistoryPage<T> {
 
 /** Kinds of coins movement (`CoinMovementType`). */
 export type BackendCoinMovementType =
-  'CHALLENGE_CREDIT' | 'DIRECT_PURCHASE_DEBIT' | 'AUCTION_WIN_DEBIT' | 'COINS_REVERSAL';
+  | 'CHALLENGE_CREDIT'
+  | 'DIRECT_PURCHASE_DEBIT'
+  | 'AUCTION_WIN_DEBIT'
+  | 'COLLECTIVE_PURCHASE_DEBIT'
+  | 'COLLECTIVE_FORFEIT_DEBIT'
+  | 'COINS_REVERSAL';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {
@@ -130,21 +127,33 @@ export interface BackendItemHistoryEntry {
   createdDatetime: string;
 }
 
-/** Kind of Market order a coin hold backs (`HoldOrderType`). */
-export type BackendHoldOrderType = 'DIRECT_PURCHASE' | 'AUCTION_BID';
-
-/** One PENDING coin hold of the student (`ActiveCoinHoldView`). */
-export interface BackendActiveCoinHold {
-  holdId: string;
-  orderId: string;
-  orderType: BackendHoldOrderType;
-  /** Coins held. */
-  amount: number;
-  /** When the reservation expires, ISO-8601 UTC. */
-  expiresAt: string;
+/**
+ * Body of the equipment selection (`EquipSelectionRequest`): the complete selection, so what
+ * is listed ends up EQUIPPED and what is equipped and not listed is unequipped. At most 50 ids.
+ */
+export interface BackendEquipSelectionRequest {
+  itemInstanceIds: string[];
 }
 
-/** PENDING coin holds of the student, soonest expiration first (`ActiveCoinHoldsResponse`). */
-export interface BackendActiveCoinHolds {
-  activeHolds: BackendActiveCoinHold[];
+/** Why one selected instance could not be equipped (`ItemRejectionReason`). */
+export type BackendItemRejectionReason =
+  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED';
+
+/** One selected instance that could not be equipped (`RejectedItemView`). */
+export interface BackendRejectedItem {
+  itemInstanceId: string;
+  /** Legacy name of the reason; the front translates `code`. */
+  reason: BackendItemRejectionReason;
+  /** Stable code of the reason (`AccountingResultCode`), e.g. `ACCOUNTING_ITEM_NOT_AVAILABLE`. */
+  code?: string;
+}
+
+/** Result of confirming a selection (`EquipSelectionResponse`). */
+export interface BackendEquipSelection {
+  /** Every instance that is EQUIPPED now, not only what this request turned on. */
+  equipped: string[];
+  /** Instances this request unequipped. */
+  unequipped: string[];
+  /** Selected instances that could not be equipped. */
+  rejected: BackendRejectedItem[];
 }

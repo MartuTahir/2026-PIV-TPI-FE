@@ -25,28 +25,7 @@
     </div>
 
     <div class="picker-subtitle small">{{ 'courses.colorPicker.preview' | t }}</div>
-    <div
-      class="card-mockup"
-      [class.has-custom-color]="!!current()"
-      [style.--cohort-color]="current() || null"
-    >
-      <div class="mockup-accent-bar" aria-hidden="true"></div>
-      <div class="mockup-header">
-        <div class="mockup-title">
-          @if (current()) {
-            <span class="mockup-color-dot" [style.background]="current()" aria-hidden="true"></span>
-          }
-          <span>{{ courseName() || ('courses.colorPicker.previewName' | t) }}</span>
-        </div>
-        <span class="mockup-badge">{{ 'courses.colorPicker.previewBadge' | t }}</span>
-      </div>
-      <p class="mockup-desc">{{ 'courses.colorPicker.previewDesc' | t }}</p>
-      <div class="mockup-footer">
-        <span class="hex-badge">
-          {{ current() ? current().toUpperCase() : ('courses.colorPicker.noCustomColor' | t) }}
-        </span>
-      </div>
-    </div>
+    <app-cohort-color-preview [color]="current()" [courseName]="courseName()" />
   </div>
 
   <div class="picker-col">
@@ -101,6 +80,7 @@
               [value]="hexDraft()"
               [attr.aria-label]="'courses.colorPicker.hexAria' | t"
               [attr.aria-invalid]="!hexValid()"
+              [attr.aria-describedby]="hexValid() ? null : hexErrorId"
               (input)="onHexInput($event)"
             />
           </label>
@@ -114,6 +94,12 @@
             (input)="onNativePicker($event)"
           />
         </div>
+        @if (!hexValid()) {
+          <p class="hex-error" [id]="hexErrorId">
+            <generic-icon name="alert" [size]="14" />
+            {{ 'courses.colorPicker.hexInvalid' | t }}
+          </p>
+        }
 
         <generic-button
           variant="ghost"

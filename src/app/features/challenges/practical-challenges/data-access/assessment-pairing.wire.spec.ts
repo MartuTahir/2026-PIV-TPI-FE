@@ -54,6 +54,52 @@ describe('assessment pairing wire contract (snake_case)', () => {
     });
   });
 
+  it('reads the optional launch commands as camelCase', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+      windows_launch_command: "irm 'https://x.test/run.ps1?code=7KQX-M2XP' | iex",
+      unix_launch_command: "curl -fsSL 'https://x.test/run.sh?code=7KQX-M2XP' | sh",
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBe("irm 'https://x.test/run.ps1?code=7KQX-M2XP' | iex");
+    expect(code.unixLaunchCommand).toBe("curl -fsSL 'https://x.test/run.sh?code=7KQX-M2XP' | sh");
+  });
+
+  it('leaves the launch commands absent when the backend does not send them', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBeUndefined();
+    expect(code.unixLaunchCommand).toBeUndefined();
+  });
+
+  it('keeps null launch commands as null and still accepts the code', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+      windows_launch_command: null,
+      unix_launch_command: null,
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBeNull();
+    expect(code.unixLaunchCommand).toBeNull();
+  });
+
   it('reads the session status as camelCase through a resource', async () => {
     const attemptId = signal<string | undefined>(undefined);
     const status = TestBed.runInInjectionContext(() =>
@@ -86,6 +132,27 @@ describe('assessment pairing wire contract (snake_case)', () => {
     });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(status.value()).toEqual({ session: 'NONE' });
+  });
+
+  it('reads the optional workspace_status as camelCase and leaves it out when absent', async () => {
+    const attemptId = signal<string | undefined>('attempt-2');
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-2/session-status')
+      .flush({ session: 'NONE', workspace_status: 'PROVISIONING' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+
+    status.reload();
+    TestBed.tick();
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-2/session-status')
+      .flush({ session: 'NONE', workspace_status: null });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE', workspaceStatus: null });
   });
 
   it('keeps the problem type and the wait of a rate limit', async () => {

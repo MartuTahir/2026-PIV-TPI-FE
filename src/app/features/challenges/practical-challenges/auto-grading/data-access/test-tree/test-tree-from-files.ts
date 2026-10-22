@@ -1,0 +1,129 @@
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
+
+import { TestClass } from './test-tree.models';
+
+/**
+ * Template folders whose test classes the cards can grade. Only the private tests: the public ones
+ * (`src/test/java/`) live in the student repo and the student can edit them to always pass, while
+ * the private overlay only replaces a file with the same path. An earlier root wins a duplicate.
+ */
+export const TEST_SOURCE_ROOTS: readonly string[] = ['tests/src/test/java/'];
+
+/** JUnit 5 annotations that make a method a test the Sandbox can select by name. */
+const TEST_ANNOTATIONS: ReadonlySet<string> = new Set([
+  'Test',
+  'ParameterizedTest',
+  'RepeatedTest',
+  'TestFactory',
+  'TestTemplate',
+]);
+
+/** Comments, text blocks, strings and char literals, blanked before scanning the code. */
+const COMMENTS_AND_LITERALS =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+
+const IDENTIFIER_BEFORE_PAREN = /([\p{L}_$][\p{L}\p{N}_$]*)\s*$/u;
+
+/**
+ * Test tree of a challenge read from its template files (HU-8.3-T6, G05 agreement #194): one class
+ * per Java file under {@link TEST_SOURCE_ROOTS}, named after its path, with the test methods
+ * declared directly in it (methods of nested classes are not listed). Pure; never throws.
+ * @param files the template files, with their current content
+ * @returns the test classes sorted by name, each with its test methods in source order
+ */
+export function testTreeFromFiles(files: readonly WorkspaceFileDto[]): TestClass[] {
+  const classes = new Map<string, TestClass>();
+  TEST_SOURCE_ROOTS.forEach(root => {
+    files
+      .filter(file => file.path.startsWith(root) && file.path.endsWith('.java'))
+      .forEach(file => {
+        const name = file.path.slice(root.length, -'.java'.length).replaceAll('/', '.');
+        if (name !== '' && !classes.has(name)) {
+          classes.set(name, { name, methods: testMethods(file.content) });
+        }
+      });
+  });
+  return [...classes.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function testMethods(content: string): string[] {
+  const code = content.replace(COMMENTS_AND_LITERALS, ' ');
+  const methods: string[] = [];
+  let depth = 0;
+  let index = 0;
+  while (index < code.length) {
+    const char = code[index];
+    if (char === '@') {
+      const annotation = readAnnotation(code, index);
+      if (depth === 1 && TEST_ANNOTATIONS.has(annotation.name)) {
+        const method = methodNameAfter(code, annotation.end);
+        if (method !== null && !methods.includes(method)) {
+          methods.push(method);
+        }
+      }
+      index = annotation.end;
+      continue;
+    }
+    if (char === '{') {
+      depth++;
+    } else if (char === '}') {
+      depth--;
+    }
+    index++;
+  }
+  return methods;
+}
+
+/** Reads the annotation at `at` (`@` included), skipping its arguments. */
+function readAnnotation(code: string, at: number): { name: string; end: number } {
+  const pattern = /@\s*([\p{L}_$][\p{L}\p{N}_$.]*)/uy;
+  pattern.lastIndex = at;
+  const match = pattern.exec(code);
+  if (match === null) {
+    return { name: '', end: at + 1 };
+  }
+  const qualified = match[1];
+  const afterName = at + match[0].length;
+  const next = skipSpaces(code, afterName);
+  return {
+    name: qualified.slice(qualified.lastIndexOf('.') + 1),
+    end: code[next] === '(' ? skipParens(code, next) : afterName,
+  };
+}
+
+/** Name of the method declared after the test annotation, or null when it is not a method. */
+function methodNameAfter(code: string, from: number): string | null {
+  let index = skipSpaces(code, from);
+  while (code[index] === '@') {
+    index = skipSpaces(code, readAnnotation(code, index).end);
+  }
+  const stop = code.slice(index).search(/[({;=]/);
+  if (stop < 0 || code[index + stop] !== '(') {
+    return null;
+  }
+  return IDENTIFIER_BEFORE_PAREN.exec(code.slice(index, index + stop))?.[1] ?? null;
+}
+
+function skipSpaces(code: string, from: number): number {
+  let index = from;
+  while (index < code.length && /\s/.test(code[index])) {
+    index++;
+  }
+  return index;
+}
+
+/** Index right after the parenthesis that closes the one at `open`, or the end of the code. */
+function skipParens(code: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < code.length; index++) {
+    if (code[index] === '(') {
+      depth++;
+    } else if (code[index] === ')') {
+      depth--;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return code.length;
+}

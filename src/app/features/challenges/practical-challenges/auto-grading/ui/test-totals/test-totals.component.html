@@ -1,0 +1,72 @@
+<div class="test-totals">
+  <div class="test-totals-head">
+    <div class="test-totals-counters">
+      <p class="test-totals-counts" data-testid="totals-counts">
+        {{ countsText() }}
+      </p>
+      <p
+        class="test-totals-points"
+        [class.tone-danger]="statusTone() === 'danger'"
+        [class.tone-warning]="statusTone() === 'warning'"
+        [class.tone-success]="statusTone() === 'success'"
+        data-testid="totals-summary"
+      >
+        <generic-status-icon [tone]="statusTone()" [size]="16" />
+        <span>{{ pointsStatusText() }}</span>
+      </p>
+      <p class="test-totals-overlaps" data-testid="totals-overlaps">{{ overlapsText() }}</p>
+    </div>
+    <div class="test-totals-split">
+      <generic-tooltip
+        position="top"
+        [text]="validateDisabledReason()"
+        [disabled]="!validateDisabledReason()"
+      >
+        <generic-button
+          data-testid="validate"
+          variant="secondary"
+          [disabled]="validateDisabled()"
+          (click)="validate.emit()"
+        >
+          {{ (validating() ? 'autoGrading.totals.validating' : 'autoGrading.totals.validate') | t }}
+        </generic-button>
+      </generic-tooltip>
+      <generic-tooltip
+        position="top"
+        [text]="splitDisabledReason()"
+        [disabled]="!splitDisabledReason()"
+      >
+        <generic-button
+          data-testid="split-evenly"
+          variant="secondary"
+          [disabled]="splitPoints() === null"
+          (click)="onSplit()"
+        >
+          {{ 'autoGrading.totals.splitEvenly' | t }}
+        </generic-button>
+      </generic-tooltip>
+    </div>
+  </div>
+
+  <div data-testid="totals-server-errors">
+    <app-validation-errors [errors]="displayedServerErrors()" />
+  </div>
+
+  <p class="test-totals-result" role="status" data-testid="validation-status">
+    {{ validationResultText() }}
+  </p>
+
+  @if (validationStatus() === 'error' && validationErrorKind(); as errorKind) {
+    <div data-testid="validation-error">
+      <generic-callout tone="danger">
+        {{ 'autoGrading.validation.' + errorKind | t }}
+      </generic-callout>
+    </div>
+  }
+
+  @for (error of limitErrors(); track error) {
+    <generic-callout tone="danger">
+      {{ 'autoGrading.totals.' + error | t }}
+    </generic-callout>
+  }
+</div>

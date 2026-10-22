@@ -65,17 +65,6 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Field Error Banner (#3022) */
-.field-error-banner {
-  background: rgb(239 68 68 / 15%);
-  border-left: 4px solid var(--accent-danger);
-  color: var(--accent-danger);
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
 /* Shared by the editors of every type */
 .options-list,
 .col-items-list {
@@ -154,11 +143,6 @@
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-}
-
-.tf-selector-group {
-  display: flex;
-  gap: 0.375rem;
 }
 
 .matching-item-row {
@@ -254,10 +238,6 @@
   font-size: 0.875rem;
   white-space: pre;
   tab-size: 4;
-}
-
-.add-code {
-  align-self: flex-start;
 }
 
 .order-rank {

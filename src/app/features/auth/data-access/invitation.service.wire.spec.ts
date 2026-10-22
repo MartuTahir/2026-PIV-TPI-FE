@@ -37,7 +37,7 @@ describe('InvitationService (users-service wire contract)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('peeks the invitation and reads course_name/next_step as camelCase', () => {
+  it('peeks the invitation and reads course_name/course_cohort_id/next_step as camelCase', () => {
     let peek: InvitationPeek | undefined;
     service.peek('invite-1').subscribe(value => (peek = value));
 
@@ -48,6 +48,7 @@ describe('InvitationService (users-service wire contract)', () => {
       kind: 'NEW',
       email: 'ana@utn.edu.ar',
       course_name: 'Programación IV',
+      course_cohort_id: 'cohort-1',
       next_step: 'REGISTER',
     });
 
@@ -55,8 +56,24 @@ describe('InvitationService (users-service wire contract)', () => {
       kind: 'NEW',
       email: 'ana@utn.edu.ar',
       courseName: 'Programación IV',
+      courseCohortId: 'cohort-1',
       nextStep: 'REGISTER',
     });
+  });
+
+  it('accepts older peek responses without course_cohort_id', () => {
+    let peek: InvitationPeek | undefined;
+    service.peek('invite-1').subscribe(value => (peek = value));
+
+    http.expectOne('/api/users/public/invitations/peek').flush({
+      kind: 'EXISTING',
+      email: 'ana@utn.edu.ar',
+      course_name: 'Programación IV',
+      next_step: 'REDEEM',
+    });
+
+    expect(peek?.courseName).toBe('Programación IV');
+    expect(peek?.courseCohortId).toBeUndefined();
   });
 
   it('requests the avatar upload in snake_case and reads expires_at as camelCase', () => {

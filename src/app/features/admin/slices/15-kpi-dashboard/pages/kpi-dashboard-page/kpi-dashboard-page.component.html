@@ -1,77 +1,185 @@
 <section class="kpi-dashboard-page">
   <header class="page-head">
-    <generic-title [level]="2">KPIs de satisfacción</generic-title>
-    <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+    <div class="head-titles">
+      <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
+      <p class="page-subtitle">{{ 'admin.kpiDashboard.subtitle' | t }}</p>
+    </div>
   </header>
 
-  <generic-callout tone="info" title="Anonimato protegido">
-    <p>Los resultados se muestran agregados por curso; nunca se publica quién respondió.</p>
+  <generic-callout tone="info" [title]="'admin.kpiDashboard.anonymity.title' | t">
+    <p>{{ 'admin.kpiDashboard.anonymity.body' | t }}</p>
   </generic-callout>
 
-  @if (isLoading() && !kpi()) {
-    <generic-spinner size="lg" label="Cargando KPIs..." />
-  } @else if (loadError()) {
-    <generic-callout tone="danger" title="Error al cargar KPIs">
-      <p>No se pudieron obtener las métricas de satisfacción.</p>
-      <div class="retry-action">
-        <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
-      </div>
-    </generic-callout>
-  } @else {
-    @if (insufficientSample()) {
-      <generic-callout tone="danger" title="Muestra insuficiente">
-        <p>Las respuestas no alcanzan el umbral mínimo: no se muestran los porcentajes.</p>
-      </generic-callout>
-    }
-
-    @if (availableAfterCourseClose()) {
-      <generic-callout tone="warning" title="Disponible al cierre del curso">
-        <p>Los porcentajes se habilitan recién cuando el curso cierra.</p>
-      </generic-callout>
-    }
-
-    @if (kpi(); as kpi) {
-      <div class="kpi-cards">
-        <app-kpi-stat-card
-          label="Satisfacción (4-5)"
-          [value]="formatPercent(kpi.satisfiedPct)"
-          hint="Sobre respuestas emitidas"
-        />
-        <app-kpi-stat-card
-          label="Detractores (1-2)"
-          [value]="formatPercent(kpi.detractorPct)"
-          hint="Sobre respuestas emitidas"
-        />
-        <app-kpi-stat-card
-          label="Respuestas"
-          [value]="kpi.responses.toString()"
-          hint="Sin abstención"
-        />
-        <app-kpi-stat-card
-          label="Abstenciones"
-          [value]="formatCount(kpi.abstentions)"
-          hint="Se informan aparte"
+  @if (courseIds().length > 0) {
+    <div class="export-toolbar">
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          [label]="'admin.kpiDashboard.period.from' | t"
+          [value]="fromDate()"
+          (valueChange)="fromDate.set($event)"
         />
       </div>
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          [label]="'admin.kpiDashboard.period.to' | t"
+          [value]="toDate()"
+          [error]="periodError() ?? ''"
+          (valueChange)="toDate.set($event)"
+        />
+      </div>
+    </div>
+  }
 
-      @if (!insufficientSample() && !availableAfterCourseClose()) {
-        <div class="kpi-distribution">
-          <generic-title [level]="3">Distribución por estrellas</generic-title>
-          <dl class="star-distribution">
-            @for (star of stars; track star) {
-              <div class="star-row">
-                <dt>{{ star }} {{ star === '1' ? 'estrella' : 'estrellas' }}</dt>
-                <dd>{{ kpi.distribution[star] ?? 0 }}</dd>
-              </div>
-            }
-          </dl>
+  <generic-tabs
+    idPrefix="kpi-dashboard"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
+
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    [id]="'kpi-dashboard-panel-' + activeTab()"
+    [attr.aria-labelledby]="'kpi-dashboard-tab-' + activeTab()"
+  >
+    @if (isLoading() && !kpi()) {
+      <div role="status" aria-busy="true">
+        <span class="tpi-sr-only">{{ 'admin.kpiDashboard.loading' | t }}</span>
+        <div class="kpi-cards" aria-hidden="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
         </div>
+      </div>
+    } @else if (loadError()) {
+      <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
+        <p>{{ 'admin.kpiDashboard.loadError.body' | t }}</p>
+        <div class="retry-action">
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    } @else if (activeTab() === 'courses') {
+      @if (courseKpis().length > 0) {
+        <ul class="course-cards">
+          @for (entry of courseKpis(); track entry.courseId) {
+            <li class="course-card-item">
+              <app-course-kpi-card
+                [kpi]="entry"
+                [courseName]="courseName(entry.courseId)"
+                [from]="fromDate()"
+                [to]="toDate()"
+                [periodInvalid]="isPeriodInvalid()"
+                [disabled]="isDownloading()"
+                [downloading]="downloadingCourseId() === entry.courseId"
+                (download)="downloadCourseCsv($event)"
+              />
+            </li>
+          }
+        </ul>
+      } @else {
+        <generic-empty-state
+          [title]="'admin.kpiDashboard.emptyCourses.title' | t"
+          [description]="'admin.kpiDashboard.emptyCourses.description' | t"
+        />
       }
     } @else {
-      <generic-empty-state
-        title="Sin KPIs"
-        description="Todavía no hay métricas de satisfacción para mostrar."
-      />
+      @if (courseIds().length > 0) {
+        <div class="course-actions">
+          <div class="course-filter">
+            <app-course-picker
+              [label]="'admin.kpiDashboard.courseFilter' | t"
+              [allowAll]="true"
+              [restrictTo]="courseIds()"
+              [value]="course()"
+              (valueChange)="course.set($event)"
+            />
+          </div>
+          @if (activeCourseId(); as courseId) {
+            <app-course-csv-button
+              [courseId]="courseId"
+              [from]="fromDate()"
+              [to]="toDate()"
+              [disabled]="isPeriodInvalid()"
+              [downloading]="isDownloading()"
+              (download)="downloadCourseCsv($event)"
+            />
+          }
+        </div>
+      }
+
+      @if (insufficientSample()) {
+        <generic-callout tone="danger" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
+          <p>{{ 'admin.kpiDashboard.insufficientSample.body' | t }}</p>
+        </generic-callout>
+      }
+
+      @if (availableAfterCourseClose()) {
+        <generic-callout
+          tone="warning"
+          [title]="'admin.kpiDashboard.availableAfterClose.title' | t"
+        >
+          <p>{{ 'admin.kpiDashboard.availableAfterClose.body' | t }}</p>
+        </generic-callout>
+      }
+
+      @if (kpi(); as kpi) {
+        <div class="kpi-cards">
+          <app-kpi-stat-card
+            [label]="'admin.kpiDashboard.kpi.satisfaction.label' | t"
+            [value]="formatPercent(kpi.satisfiedPct)"
+            [hint]="'admin.kpiDashboard.kpi.satisfaction.hint' | t"
+          />
+          <app-kpi-stat-card
+            [label]="'admin.kpiDashboard.kpi.detractors.label' | t"
+            [value]="formatPercent(kpi.detractorPct)"
+            [hint]="'admin.kpiDashboard.kpi.detractors.hint' | t"
+          />
+          <app-kpi-stat-card
+            [label]="'admin.kpiDashboard.kpi.responses.label' | t"
+            [value]="kpi.responses.toString()"
+            [hint]="'admin.kpiDashboard.kpi.responses.hint' | t"
+          />
+          <app-kpi-stat-card
+            [label]="'admin.kpiDashboard.kpi.abstentions.label' | t"
+            [value]="formatCount(kpi.abstentions)"
+            [hint]="'admin.kpiDashboard.kpi.abstentions.hint' | t"
+          />
+        </div>
+
+        @if (!insufficientSample() && !availableAfterCourseClose()) {
+          <div class="kpi-distribution">
+            <generic-title [level]="2">
+              {{ 'admin.kpiDashboard.distribution.title' | t }}
+            </generic-title>
+            <dl class="star-distribution">
+              @for (star of stars; track star) {
+                <div class="star-row">
+                  <dt>
+                    {{
+                      (star === '1'
+                        ? 'admin.kpiDashboard.distribution.oneStar'
+                        : 'admin.kpiDashboard.distribution.stars'
+                      ) | t: { count: star }
+                    }}
+                  </dt>
+                  <dd>{{ kpi.distribution[star] ?? 0 }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
+      } @else {
+        <generic-empty-state
+          [title]="'admin.kpiDashboard.empty.title' | t"
+          [description]="'admin.kpiDashboard.empty.description' | t"
+        />
+      }
     }
-  }
+  </section>
 </section>

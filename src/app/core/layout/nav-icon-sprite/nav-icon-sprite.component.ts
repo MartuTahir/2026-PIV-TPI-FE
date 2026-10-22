@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /**
  * Line icons of the shell navigation, as an SVG sprite referenced with
- * `<use href="#nav-<name>">`. Same glyphs as the redesign mock.
+ * `<use href="#nav-<name>">`. Same glyphs as the redesign mock. Most are referenced dynamically
+ * (`'#nav-' + item.icon` in the sidebar and the bottom nav, from `NavItem.icon`), so a symbol
+ * with no literal `#nav-<name>` in the code may still be in use: check the navigation first.
  *
  * TODO(ui-kit#33): replace with `GenericIcon` once it ships always-visible line icons for
  * navigation (it hides "decorative" icons in Fabio mode, and has no home/book/swords/...).
@@ -59,6 +61,11 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
         />
       </symbol>
+      <symbol id="nav-wallet" viewBox="0 0 24 24">
+        <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+        <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+        <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+      </symbol>
       <symbol id="nav-chat" viewBox="0 0 24 24">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </symbol>
@@ -98,11 +105,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M1 14h6" />
         <path d="M9 8h6" />
         <path d="M17 16h6" />
-      </symbol>
-      <symbol id="nav-key" viewBox="0 0 24 24">
-        <circle cx="7.5" cy="15.5" r="5.5" />
-        <path d="m21 2-9.6 9.6" />
-        <path d="m15.5 7.5 3 3L22 7l-3-3" />
       </symbol>
       <symbol id="nav-more" viewBox="0 0 24 24">
         <circle cx="5" cy="12" r="1.5" />
