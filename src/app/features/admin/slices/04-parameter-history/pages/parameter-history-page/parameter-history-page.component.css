@@ -8,18 +8,15 @@
   gap: var(--page-gap);
 }
 
-.context {
-  margin: 0.25rem 0 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .loading-state {
   display: block;
-}
-
-.retry-btn {
-  margin-top: 0.5rem;
 }
 
 .versions-scroll {
