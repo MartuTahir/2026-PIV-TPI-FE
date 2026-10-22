@@ -320,18 +320,14 @@ export class GeneralSectionCardComponent {
   }
 
   /**
-   * An entry of "+ Add content": the two challenge entries and a resource open the roadmap editor
-   * of the section, right here; the rest is handled by the page.
+   * An entry of "+ Add content": a challenge or a resource opens the roadmap editor of the
+   * section, right here; the rest is handled by the page.
    */
   onContentAction(
     section: SectionResponse,
     item: GenericMenuItem,
     resources: SectionResourcesContainerComponent,
   ): void {
-    if (item.id === 'create-challenge') {
-      resources.createChallenge();
-      return;
-    }
     if (item.id === 'add-challenge') {
       resources.addChallenge();
       return;

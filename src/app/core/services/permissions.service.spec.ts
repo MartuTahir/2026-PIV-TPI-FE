@@ -36,6 +36,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   PROFESSOR: [
     'requestWhitelist',
     'authorChallenges',
+    'correctAttempts',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',

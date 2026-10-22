@@ -1,7 +1,10 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { meWithRole } from '../../testing/me-with-role.testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -192,6 +195,22 @@ describe('COURSES_ROUTES', () => {
     );
     expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
     expect(corrections.data?.['showTheoryNav']).toBe(false);
+  });
+
+  it('keeps the correction queue off a GESTOR token', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    const guard = corrections?.canMatch?.[0] as CanMatchFn | undefined;
+    if (!guard) throw new Error('grades/corrections has no capability guard');
+
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    const result = TestBed.runInInjectionContext(() => guard({}, [], snapshot));
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/dashboard');
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {
