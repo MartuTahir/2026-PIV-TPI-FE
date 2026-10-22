@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   LOCALE_ID,
   computed,
   effect,
@@ -58,7 +59,7 @@ interface PickerCourse {
       [options]="options()"
       [value]="value()"
       [disabled]="isDisabled()"
-      [disabledHint]="texts().noneHint"
+      [disabledHint]="effectiveDisabledHint()"
       [hint]="hint()"
       [error]="error()"
       [required]="required()"
@@ -66,16 +67,13 @@ interface PickerCourse {
       (valueChange)="valueChange.emit($event)"
     />
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-  `,
+  styleUrl: './course-picker.component.css',
 })
 export class CoursePickerComponent {
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly lookup = inject(CourseLookupService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly locale = inject(LOCALE_ID);
 
   /** Visible name of the field. */
@@ -99,9 +97,15 @@ export class CoursePickerComponent {
   readonly hint = input('');
   readonly error = input('');
   readonly disabled = input(false);
+  readonly disabledHint = input('');
 
   /** Emits the id of the course the user picks, or an empty value for the whole platform. */
   readonly valueChange = output<string>();
+
+  /** Moves focus to the input of the picker, e.g. to point at a missing required choice. */
+  focus(): void {
+    this.host.nativeElement.querySelector('input')?.focus();
+  }
 
   /** Texts that follow the active language. */
   protected readonly texts = computed(() => {
@@ -185,6 +189,12 @@ export class CoursePickerComponent {
 
   protected readonly isDisabled = computed(
     () => this.disabled() || (this.courses().length === 0 && !this.allowAll()),
+  );
+
+  protected readonly effectiveDisabledHint = computed(
+    () =>
+      this.disabledHint() ||
+      (this.courses().length === 0 && !this.allowAll() ? this.texts().noneHint : ''),
   );
 
   constructor() {

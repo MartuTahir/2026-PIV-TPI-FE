@@ -6,6 +6,7 @@ import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { GoalStudentView } from './course-goals-student.models';
 import { CourseGoalsStudentService } from './course-goals-student.service';
+import { MarketHeaderDataService } from './market-header-data.service';
 import {
   contributionErrorMessage,
   contributionErrorRefreshesGoal,
@@ -61,6 +62,7 @@ export class GoalContributionSubmissionService {
   private readonly goals = inject(CourseGoalsStudentService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
+  private readonly header = inject(MarketHeaderDataService);
 
   readonly state = signal<ContributionState | null>(null);
   /** True while a request is in flight or Accounting has not answered yet. */
@@ -112,7 +114,9 @@ export class GoalContributionSubmissionService {
   }
 
   /**
-   * Checks a freshly loaded goal while the contribution is being tracked.
+   * Checks a freshly loaded goal while the contribution is being tracked. When Accounting
+   * settles it (confirmed, rejected or released) the header wallet is read again once, so the
+   * available and reserved coins match the real account without reloading the page.
    * @param goal the goal as the page shows it now
    */
   observe(goal: GoalStudentView | undefined): void {
@@ -124,6 +128,7 @@ export class GoalContributionSubmissionService {
     if (outcome === 'pending') return;
     this.stopPolling();
     this.state.set({ ...current, phase: outcome });
+    this.header.reloadAccount();
   }
 
   /** Forgets the last result, e.g. when the student leaves the goal. */

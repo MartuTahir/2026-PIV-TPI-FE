@@ -12,16 +12,18 @@ import { MyAttempt, MyAttemptsWirePage } from '../../data-access/my-attempts.mod
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
 import { PracticalChallengeDetail } from '../../practical-challenges/data-access/practical-challenges.models';
 import {
+  AttemptHistoryRow,
   ChallengeAttemptList,
   ChallengeProgress,
   CountedAttemptRef,
   CourseProgressWirePage,
   MotorAttemptReview,
   NodeCountedAttempt,
+  SubmissionDiff,
   SubmissionFiles,
   SubmissionMetadata,
 } from './attempt-feedback.models';
-import { attemptsOfChallenge, toNumber } from './attempt-feedback.rules';
+import { attemptsOfChallenge, historyOfChallenge, toNumber } from './attempt-feedback.rules';
 import { AiEvaluation } from './ai-evaluation.models';
 
 /** Motor's largest page for both listings. */
@@ -172,6 +174,19 @@ export class AttemptFeedbackService {
     });
   }
 
+  /** Changes of the frozen submission against its starting template (Practical). On demand. */
+  diff(attemptId: () => string | undefined): ResourceRef<SubmissionDiff | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`diff:${params}`, () =>
+          this.http.get<SubmissionDiff>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/diff`,
+          ),
+        ),
+    });
+  }
+
   /**
    * The student's practical attempts of one challenge, read from the own-attempt list and
    * filtered by challenge and course. `null` when the list has none for that pair.
@@ -191,28 +206,52 @@ export class AttemptFeedbackService {
   }
 
   /**
+   * The attempts of one challenge of one student, from Motor's history. Only the teacher route
+   * uses it: Motor accepts a professor assigned to the course with an explicit `studentId`, and
+   * the own-attempt list above answers `STUDENT` only. `null` when the history is empty.
+   */
+  studentChallengeAttempts(
+    target: () => { challengeId: string; courseId: string; studentId: string } | undefined,
+  ): ResourceRef<ChallengeAttemptList | null | undefined> {
+    return rxResource({
+      params: target,
+      stream: ({ params }) =>
+        this.remember(`history:${params.courseId}:${params.challengeId}:${params.studentId}`, () =>
+          this.http
+            .get<AttemptHistoryRow[]>(
+              `/engine-challenge/challenges/${encode(params.challengeId)}/attempts?courseId=${encode(params.courseId)}&studentId=${encode(params.studentId)}`,
+            )
+            .pipe(map(rows => historyOfChallenge(rows, params.courseId))),
+        ),
+    });
+  }
+
+  /**
    * Attempts left and counted score of the challenge, from Motor's course progress. `null`
-   * when the progress does not list the challenge.
+   * when the progress does not list the challenge. With a `studentId` (teacher route) the
+   * progress is the one of that student; without it, the one of the signed-in student.
    */
   progress(
-    target: () => { courseId: string; challengeId: string } | undefined,
+    target: () => { courseId: string; challengeId: string; studentId?: string } | undefined,
   ): ResourceRef<ChallengeProgress | null | undefined> {
     return rxResource({
       params: target,
       stream: ({ params }) =>
-        this.remember(`progress:${params.courseId}:${params.challengeId}`, () =>
-          this.courseProgress(params.courseId).pipe(
-            map(rows => {
-              const row = rows.find(item => item.challengeId === params.challengeId);
-              return row
-                ? {
-                    attemptsUsed: toNumber(row.attemptsUsed),
-                    attemptsLeft: toNumber(row.attemptsLeft),
-                    countedScore: toNumber(row.countedScore),
-                  }
-                : null;
-            }),
-          ),
+        this.remember(
+          `progress:${params.courseId}:${params.challengeId}:${params.studentId ?? ''}`,
+          () =>
+            this.courseProgress(params.courseId, params.studentId).pipe(
+              map(rows => {
+                const row = rows.find(item => item.challengeId === params.challengeId);
+                return row
+                  ? {
+                      attemptsUsed: toNumber(row.attemptsUsed),
+                      attemptsLeft: toNumber(row.attemptsLeft),
+                      countedScore: toNumber(row.countedScore),
+                    }
+                  : null;
+              }),
+            ),
         ),
     });
   }
@@ -232,10 +271,14 @@ export class AttemptFeedbackService {
     );
   }
 
-  private courseProgress(courseId: string): Observable<CourseProgressWirePage['content']> {
+  private courseProgress(
+    courseId: string,
+    studentId?: string,
+  ): Observable<CourseProgressWirePage['content']> {
+    const student = studentId ? `studentId=${encode(studentId)}&` : '';
     const page = (index: number): Observable<CourseProgressWirePage> =>
       this.http.get<CourseProgressWirePage>(
-        `/engine-challenge/courses/${encode(courseId)}/progress?page=${index}&size=${PAGE_SIZE}`,
+        `/engine-challenge/courses/${encode(courseId)}/progress?${student}page=${index}&size=${PAGE_SIZE}`,
       );
     return page(0).pipe(
       expand(current =>

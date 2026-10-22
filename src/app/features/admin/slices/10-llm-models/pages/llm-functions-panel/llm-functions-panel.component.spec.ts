@@ -15,7 +15,6 @@ import {
 import {
   GLOBAL_SCOPE,
   LlmScope,
-  MINE_SCOPE,
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
@@ -48,7 +47,6 @@ describe('LlmFunctionsPanelComponent', () => {
     scope: LlmScope = GLOBAL_SCOPE,
     cards: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD],
     course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
-    keysScope: LlmScope | null = null,
   ): HTMLElement {
     resources = {
       cards: fakeResource<readonly ProviderCard[]>(cards),
@@ -99,13 +97,6 @@ describe('LlmFunctionsPanelComponent', () => {
         }),
       ),
       registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
-      protocolsResource: vi.fn(() => fakeResource([])),
-      testNew: vi.fn(() =>
-        of({
-          latencyMs: 40,
-          models: [{ modelId: 'gpt-oss-120b', displayName: 'GPT OSS', kind: 'chat' }],
-        }),
-      ),
     };
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
@@ -122,7 +113,6 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
-      applyCourseSetup: vi.fn(() => of({ credentialId: 'k1', model: {}, functions: [] })),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -138,7 +128,6 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
     panel = fixture.componentInstance;
     fixture.componentRef.setInput('scope', scope);
-    fixture.componentRef.setInput('keysScope', keysScope);
     fixture.detectChanges();
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
@@ -396,190 +385,29 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   });
 
-  it('withMyKeys_usarEnEsteCursoAppliesKeyModelAndFunctionsInOneStep', () => {
-    const myKey = { ...GROQ_CARD, id: 'k1', displayName: 'Groq personal' };
-    render(COURSE, [myKey], {}, MINE_SCOPE);
-
-    expect(providers['cardsResource']).toHaveBeenCalled();
-    expect(panel.canSetup()).toBe(true);
-    expect(panel.setupKeys()).toEqual([{ id: 'k1', displayName: 'Groq personal' }]);
-    expect(panel.setupModels().every(model => model.credentialId === 'k1')).toBe(true);
-
-    panel.openSetup();
-    panel.applySetup({
-      credentialId: 'k1',
-      modelId: 'llama-3.3-70b-versatile',
-      kind: 'chat',
-      functions: ['TUTOR', 'EVALUATOR'],
+  // Decision of 2026-10-21: the course functions never offer a personal key.
+  it('inACourse_neverOffersAModelOfAPersonalKey', () => {
+    render(COURSE, [], {
+      deployments: [
+        {
+          id: 'd1',
+          provider: 'openai-compatible',
+          modelId: 'llama-3.3-70b-versatile',
+          state: 'ENABLED',
+          credentialScope: 'GLOBAL',
+        },
+        {
+          id: 'u1',
+          provider: 'openai-compatible',
+          modelId: 'gpt-oss-20b',
+          state: 'ENABLED',
+          credentialScope: 'USER',
+          mine: true,
+        },
+      ],
     });
 
-    expect(models['applyCourseSetup']).toHaveBeenCalledWith(
-      'c1',
-      {
-        credentialId: 'k1',
-        modelId: 'llama-3.3-70b-versatile',
-        kind: 'chat',
-        functions: ['TUTOR', 'EVALUATOR'],
-      },
-      expect.any(String),
-    );
-    expect(panel.setupOpen()).toBe(false);
-    expect(toast.success).toHaveBeenCalledWith(
-      'Listo: el curso usa llama-3.3-70b-versatile',
-      'Para Tutor, Evaluador. El evaluador queda pendiente de calibración.',
-    );
-  });
-
-  it('aRejectedSetupKeepsTheDrawerOpenWithTheReason', () => {
-    render(COURSE, [GROQ_CARD], {}, MINE_SCOPE);
-    models['applyCourseSetup'].mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 422,
-            error: { detail: 'El modelo usa la key de otro docente' },
-          }),
-      ),
-    );
-
-    panel.openSetup();
-    panel.applySetup({ credentialId: 'p1', modelId: 'm', kind: 'chat', functions: ['TUTOR'] });
-
-    expect(panel.setupOpen()).toBe(true);
-    expect(panel.setupBusy()).toBe(false);
-    expect(panel.setupError()).toBe('El modelo usa la key de otro docente');
-  });
-
-  it('aNewKeyTypedInTheSetupIsSavedOnlyTogetherWithTheModelAndTheFunctions', () => {
-    render(COURSE, [], {}, MINE_SCOPE);
-    let applied = 0;
-    panel.applied.subscribe(() => applied++);
-    const typed = {
-      providerKey: 'openai-compatible',
-      displayName: 'Groq personal',
-      configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
-      secrets: { apiKey: 'gsk_test' },
-    };
-
-    panel.openSetup();
-    panel.openNewKey();
-    expect(panel.setupOpen()).toBe(false);
-    expect(panel.newKeyOpen()).toBe(true);
-
-    panel.useNewKey(typed);
-
-    // Tried to learn its models, but not saved: it waits in the setup, already picked.
-    expect(providers['testNew']).toHaveBeenCalledWith(MINE_SCOPE, typed);
-    expect(panel.newKeyOpen()).toBe(false);
-    expect(panel.setupOpen()).toBe(true);
-    expect(panel.setupPreselect()).toBe('new');
-    expect(panel.setupKeys()).toEqual([
-      { id: 'new', displayName: 'Groq personal (nueva, se guarda al aplicar)' },
-    ]);
-    expect(panel.setupModels().map(model => [model.credentialId, model.modelId])).toEqual([
-      ['new', 'gpt-oss-120b'],
-    ]);
-
-    panel.applySetup({
-      credentialId: 'new',
-      modelId: 'gpt-oss-120b',
-      kind: 'chat',
-      functions: ['TUTOR'],
-    });
-
-    expect(models['applyCourseSetup']).toHaveBeenCalledWith(
-      'c1',
-      {
-        credentialId: null,
-        newCredential: typed,
-        modelId: 'gpt-oss-120b',
-        kind: 'chat',
-        functions: ['TUTOR'],
-      },
-      expect.any(String),
-    );
-    expect(panel.pendingKey()).toBeNull();
-    expect(applied).toBe(1);
-  });
-
-  it('aRetryOfTheSameSetupKeepsItsIdempotencyKey_andAnotherSetupGetsANewOne', () => {
-    render(COURSE, [GROQ_CARD], {}, MINE_SCOPE);
-    models['applyCourseSetup'].mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 0 })),
-    );
-    const setup = {
-      credentialId: 'p1',
-      modelId: 'm',
-      kind: 'chat' as const,
-      functions: ['TUTOR' as const],
-    };
-
-    panel.openSetup();
-    panel.applySetup(setup);
-    panel.applySetup(setup);
-    panel.applySetup({ ...setup, functions: ['MODERATOR'] });
-
-    const keys = models['applyCourseSetup'].mock.calls.map((call: unknown[]) => call[2] as string);
-    expect(keys[0]).toBe(keys[1]);
-    expect(keys[2]).not.toBe(keys[1]);
-  });
-
-  it('aRejectedNewKeyStaysInTheProviderFormWithTheReason', () => {
-    render(COURSE, [], {}, MINE_SCOPE);
-    providers['testNew'].mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 422,
-            error: { detail: 'El proveedor respondió HTTP 401' },
-          }),
-      ),
-    );
-
-    panel.openSetup();
-    panel.openNewKey();
-    panel.useNewKey({
-      providerKey: 'openai-compatible',
-      displayName: 'Mala',
-      configuration: {},
-      secrets: {},
-    });
-
-    expect(panel.newKeyOpen()).toBe(true);
-    expect(panel.pendingKey()).toBeNull();
-    expect(panel.newKeyTest()).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
-    expect(panel.newKeyError()?.body).toContain('HTTP 401');
-  });
-
-  it('tooManyConnectionTestsSaysToWait_andClosingTheSetupDropsTheNewKey', () => {
-    render(COURSE, [], {}, MINE_SCOPE);
-    providers['testNew'].mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 429, error: { error: 'rate_limited' } })),
-    );
-
-    panel.openSetup();
-    panel.openNewKey();
-    panel.testNewKey({ providerKey: 'openai-compatible', configuration: {}, secrets: {} });
-    expect(panel.newKeyTest()).toEqual({
-      status: 'error',
-      message: 'Demasiadas pruebas, esperá un momento',
-    });
-
-    panel.useNewKey({ providerKey: 'fake', displayName: 'Fake', configuration: {}, secrets: {} });
-    expect(panel.pendingKey()).not.toBeNull();
-    panel.closeSetup();
-    expect(panel.pendingKey()).toBeNull();
-
-    panel.openSetup();
-    panel.openNewKey();
-    panel.closeNewKey();
-    expect(panel.setupOpen()).toBe(true);
-  });
-
-  it('withoutMyKeysThereIsNoSetup', () => {
-    render(COURSE, []);
-
-    expect(panel.canSetup()).toBe(false);
+    expect(panel.choices().map(choice => choice.deploymentId)).toEqual(['d1']);
   });
 
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
@@ -655,7 +483,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
-  it('theModelsOfEachProviderAreAskedAgainOnlyWhenTheKeysChange', () => {
+  it('theModelsOfEachProviderAreAskedAgainOnlyOnRetry', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
@@ -663,7 +491,7 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
-    panel.refreshKeys();
+    panel.retry();
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();

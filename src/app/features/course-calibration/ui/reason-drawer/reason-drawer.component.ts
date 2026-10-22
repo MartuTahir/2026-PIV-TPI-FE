@@ -14,7 +14,7 @@ import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
-import { requiredText } from '../../../admin/utils/signal-form-rules';
+import { requiredText } from '../../../../core/forms';
 import { REASON_MAX_LENGTH } from '../../data-access/calibration-verification.models';
 
 /**

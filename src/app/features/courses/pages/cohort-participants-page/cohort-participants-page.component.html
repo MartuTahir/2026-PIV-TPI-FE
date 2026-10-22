@@ -32,53 +32,51 @@
         </div>
         <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
       </div>
-    </header>
 
-    @if (invitationCode() && !isStudent()) {
-      <section
-        class="invitation-section"
-        [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
-      >
-        <div class="invitation-heading">
-          <div class="invitation-heading-text">
+      @if (invitationCode() && !isStudent()) {
+        <section
+          class="invitation-section"
+          [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
+        >
+          <div class="invitation-row">
             <div class="title-row">
-              <h2 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h2>
+              <h3 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h3>
               <app-help-hint [topic]="help.invitationCode" />
             </div>
-            <p class="invitation-hint">{{ 'courses.card.invitationHint' | t }}</p>
+            <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
+            @if (canWrite()) {
+              <div class="invitation-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isRegeneratingCode() || isSavingCode()"
+                  (click)="regenerateInvitationCode()"
+                >
+                  {{
+                    (isRegeneratingCode()
+                      ? 'courses.header.regenerating'
+                      : 'courses.header.regenerate'
+                    ) | t
+                  }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isRegeneratingCode() || isSavingCode()"
+                  (click)="openCodeModal()"
+                >
+                  {{ 'courses.header.customize' | t }}
+                </generic-button>
+              </div>
+            }
           </div>
-          @if (canWrite()) {
-            <div class="invitation-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="isRegeneratingCode() || isSavingCode()"
-                (click)="regenerateInvitationCode()"
-              >
-                {{
-                  (isRegeneratingCode()
-                    ? 'courses.header.regenerating'
-                    : 'courses.header.regenerate'
-                  ) | t
-                }}
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="isRegeneratingCode() || isSavingCode()"
-                (click)="openCodeModal()"
-              >
-                {{ 'courses.header.customize' | t }}
-              </generic-button>
-            </div>
+          @if (regenerateCodeError()) {
+            <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
           }
-        </div>
-        <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
-        @if (regenerateCodeError()) {
-          <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
-        }
-      </section>
-    }
+        </section>
+      }
+    </header>
+
     <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
       <div class="toolbar-primary-row">
         <generic-search-field
@@ -168,12 +166,28 @@
       </generic-callout>
     }
 
-    @if (isLoading()) {
-      <div class="loading-state">
-        <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
+    @let initialLoading = isLoading() && paginatedParticipants().length === 0;
+    <p class="tpi-sr-only" role="status">
+      {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
+    </p>
+    @if (hasReloadError()) {
+      <generic-callout tone="danger">
+        <div class="alert-row">
+          <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
+          <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
+            {{ 'courses.participants.retryReload' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
+    @if (initialLoading) {
+      <div class="loading-skeleton">
+        <generic-skeleton variant="title" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
-    } @else if (hasError()) {
-      <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
+    } @else if (hasError() && paginatedParticipants().length === 0) {
+      <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"
@@ -202,6 +216,7 @@
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"
         (deactivate)="openStatusModal($event)"
+        (reactivate)="openReactivateModal($event)"
       />
     }
 
@@ -244,7 +259,9 @@
               (valueChange)="onWithdrawReasonChange($event)"
             />
             @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span class="reason-error-msg">{{ 'courses.participants.reasonRequired' | t }}</span>
+              <span role="alert" class="reason-error-msg">
+                {{ 'courses.participants.reasonRequired' | t }}
+              </span>
             }
           </div>
         </div>
@@ -273,6 +290,35 @@
           </generic-button>
         </div>
       </generic-modal>
+    }
+
+    <!-- Modal de confirmación para volver a activar al participante -->
+    @if (reactivateModalParticipant()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'courses.participants.reactivateTitle' | t"
+        [confirmLabel]="
+          (isSubmittingReactivation()
+            ? 'courses.settings.saving'
+            : 'courses.participants.confirmReactivate'
+          ) | t
+        "
+        [cancelLabel]="'courses.participants.cancelReactivate' | t"
+        (confirmed)="confirmReactivation()"
+        (cancelled)="closeReactivateModal()"
+      >
+        <div class="status-modal-content">
+          <app-participant-summary
+            [name]="getDisplayName(reactivateModalParticipant()!)"
+            [email]="reactivateModalParticipant()!.email"
+            [studentNumber]="reactivateModalParticipant()!.studentNumber"
+          />
+
+          <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
+            <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+          </generic-callout>
+        </div>
+      </generic-confirm-modal>
     }
   }
 

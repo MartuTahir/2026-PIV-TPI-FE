@@ -14,8 +14,24 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+/** Runtime values of {@link NodeType}, for validating untrusted data. */
+export const NODE_TYPES = [
+  'theory',
+  'theoretical-challenge',
+  'practical-challenge',
+  'boss',
+  'milestone',
+] as const satisfies readonly NodeType[];
+
 // Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+/** Runtime values of {@link LivesPolicy}, for validating untrusted data. */
+export const LIVES_POLICIES = [
+  'STANDARD',
+  'RECOVERY',
+  'LLM',
+] as const satisfies readonly LivesPolicy[];
 
 // Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
 // (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
@@ -30,6 +46,18 @@ export type IconKey =
   | 'generic_key'
   | 'generic_skull';
 
+/** Runtime values of {@link IconKey}, for validating untrusted data. */
+export const ICON_KEYS = [
+  'generic_star',
+  'generic_gem',
+  'generic_sword',
+  'generic_book',
+  'generic_lightning',
+  'generic_medal',
+  'generic_key',
+  'generic_skull',
+] as const satisfies readonly IconKey[];
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -37,6 +65,12 @@ export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
 
 // PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
 export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+/** Runtime values of {@link Difficulty}, for validating untrusted data. */
+export const DIFFICULTIES = [
+  'BASIC',
+  'MEDIUM',
+  'ADVANCED',
+] as const satisfies readonly Difficulty[];
 // Single source of truth for XP by difficulty — used both by the editor (to show the
 // teacher how much the challenge will be worth) and by the student's map (to actually award it).
 export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
@@ -342,6 +376,21 @@ export type NodeBlockReason =
   | 'group_restricted'
   | 'unknown';
 
+/**
+ * What the student still lacks of a combined rule (HU-59 CA4), as the backend evaluates it: only the
+ * parts that are not met. A met leaf or group is simply absent, so it is read against the full rule.
+ */
+export interface MissingRule {
+  /** How the missing elements combine: all of them (AND) or any one (OR). */
+  op: PrerequisiteMode;
+  /** XP still needed to reach the group's minimum; 0 when it has none or it is reached. */
+  missingXp: number;
+  /** Nodes (or units) of the group not passed yet. */
+  missingElements: string[];
+  /** Child groups that are not met. */
+  missingGroups: MissingRule[];
+}
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
@@ -351,6 +400,10 @@ export interface NodeProgress {
   availableAt?: string;
   /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
   hidden?: boolean;
+  /** What is left of the node's own rule; only with `prerequisite_pending`, absent on an older backend (T-59.5). */
+  missing?: MissingRule;
+  /** What is left of the rule of the node's unit; only with `unit_prerequisite_pending` (T-59.5). */
+  unitMissing?: MissingRule;
 }
 
 export interface Progress {

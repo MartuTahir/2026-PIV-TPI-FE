@@ -32,6 +32,7 @@ import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
+import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import {
   CourseChannelDraft,
   CourseChannelViewComponent,
@@ -62,7 +63,13 @@ const PRESENCE_OWNER = 'course-channel';
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  imports: [GenericEmptyState, CourseChannelViewComponent, ChatAppealDockComponent, TPipe],
+  imports: [
+    GenericEmptyState,
+    CourseChannelViewComponent,
+    ChatAppealDockComponent,
+    ChatReportDockComponent,
+    TPipe,
+  ],
   template: `
     @if (isDraftForStudent()) {
       <generic-empty-state
@@ -90,10 +97,12 @@ const PRESENCE_OWNER = 'course-channel';
         (replyCancel)="cancelReply()"
         (retry)="reload()"
         (appeal)="appeals.open($event.id)"
+        (report)="reports.open($event.id)"
         (mutedChange)="setMuted($event)"
         (jumpToLatest)="aroundMessageId.set(null)"
       >
         <app-chat-appeal-dock #appeals chatComposerTop />
+        <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
     }
   `,
@@ -267,6 +276,15 @@ export class CourseChannelPageComponent {
       const id = this.channelId();
       if (id) {
         this.channelState.initializeChannel(id);
+      }
+    });
+
+    // The channel state lives as long as the app: without this, the server keeps counting the
+    // person as reading the room after the view is gone, and sends them no notice.
+    this.destroyRef.onDestroy(() => {
+      const id = untracked(() => this.channelId());
+      if (id) {
+        this.channelState.leaveChannel(id);
       }
     });
 

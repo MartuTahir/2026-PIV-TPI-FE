@@ -8,6 +8,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { PercentString } from '../../data-access/ai-consumption.models';
 import {
@@ -17,6 +18,7 @@ import {
   ceilingLevelOf,
 } from '../../data-access/ceiling-level';
 import { DecimalUsd, formatPercent, formatUsd } from '../../data-access/decimal-usd';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 /** Tones a `GenericProgress` bar accepts for each level of the ceiling. */
 const BAR_TONE: Readonly<Record<CeilingLevel, 'success' | 'gold' | 'danger' | 'primary'>> = {
@@ -48,12 +50,15 @@ const SUMMARY = 'admin.aiConsumption.summary';
 @Component({
   selector: 'app-ceiling-usage',
   standalone: true,
-  imports: [GenericProgress, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [GenericProgress, GenericStatusIcon, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="ceiling" aria-labelledby="ceiling-usage-title">
-      <generic-title id="ceiling-usage-title" [level]="2">
-        {{ summary + '.ceiling.title' | t }}
-      </generic-title>
+      <div class="title-row">
+        <generic-title id="ceiling-usage-title" [level]="2">
+          {{ summary + '.ceiling.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.ceilingUsage" />
+      </div>
       @if (level() !== 'unknown') {
         <!--
           TODO(ui-kit#85): GenericProgress has no aria-valuetext, so aria-valuenow follows the
@@ -75,26 +80,7 @@ const SUMMARY = 'admin.aiConsumption.summary';
       </p>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .ceiling {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    p {
-      margin: 0;
-    }
-    .level {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--tpi-text);
-    }
-  `,
+  styleUrl: './ceiling-usage.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CeilingUsageComponent {
@@ -111,6 +97,7 @@ export class CeilingUsageComponent {
 
   protected readonly summary = SUMMARY;
   protected readonly fullBar = FULL_BAR;
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   protected readonly level = computed(() => ceilingLevelOf(this.usedPct()));
   protected readonly barValue = computed(() => barValueOf(this.usedPct()));

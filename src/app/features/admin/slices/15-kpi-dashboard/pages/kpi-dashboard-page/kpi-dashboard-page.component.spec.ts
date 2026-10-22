@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
@@ -152,6 +152,31 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  it('names the page with its only level 1 heading and the distribution one level under it', () => {
+    const title = host().querySelector('generic-title [role="heading"]');
+
+    expect(title?.textContent).toContain('KPIs de satisfacción');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(host().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(host().querySelector('.kpi-distribution [aria-level]')?.getAttribute('aria-level')).toBe(
+      '2',
+    );
+  });
+
+  it('writes the star in the singular only for the first row of the distribution', () => {
+    const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
+      (term.textContent ?? '').trim(),
+    );
+
+    expect(rows).toEqual([
+      '1 estrella',
+      '2 estrellas',
+      '3 estrellas',
+      '4 estrellas',
+      '5 estrellas',
+    ]);
+  });
+
   it('renders the distribution values while the KPI is available', () => {
     const values = Array.from(host().querySelectorAll('.star-row dd')).map(value =>
       (value.textContent ?? '').trim(),
@@ -167,12 +192,16 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().querySelectorAll('.star-row').length).toBe(0);
   });
 
-  it('shows a spinner while the KPIs load without data yet', () => {
+  it('shows skeleton cards and says it is loading while the KPIs load without data yet', () => {
     kpi.set(null);
     isLoading.set(true);
     fixture.detectChanges();
 
-    expect(host().innerHTML).toContain('Cargando KPIs');
+    const status = host().querySelector('[role="status"][aria-busy="true"]');
+    expect(status).not.toBeNull();
+    expect(status?.querySelector('.tpi-sr-only')?.textContent).toContain('Cargando KPIs');
+    expect(status?.querySelectorAll('generic-skeleton').length).toBe(4);
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('shows the load error callout when the platform query fails', () => {
@@ -408,14 +437,17 @@ describe('KpiDashboardPageComponent', () => {
         expect(host().querySelector('.course-cards')).toBeNull();
       });
 
-      it('keeps the spinner while the KPIs load without data yet', () => {
+      it('keeps the skeleton while the KPIs load without data yet', () => {
         openTab('Cursos');
 
         kpi.set(null);
         isLoading.set(true);
         fixture.detectChanges();
 
-        expect(host().innerHTML).toContain('Cargando KPIs');
+        expect(host().querySelector('[role="status"] .tpi-sr-only')?.textContent).toContain(
+          'Cargando KPIs',
+        );
+        expect(host().querySelectorAll('[role="status"] generic-skeleton').length).toBe(4);
         expect(courseCards().length).toBe(0);
       });
 
@@ -464,6 +496,62 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).toContain('Satisfaction (4-5)');
         expect(text).toContain('Of the answers given');
         expect(text).toContain('Abstentions');
+      });
+
+      it('translates the title, the notice and the period of the page', () => {
+        const text = host().textContent ?? '';
+        const labels = Array.from(host().querySelectorAll('label')).map(label =>
+          (label.textContent ?? '').trim(),
+        );
+
+        expect(text).toContain('Satisfaction KPIs');
+        expect(text).toContain('CSAT metrics, consolidated and aggregated by course.');
+        expect(text).toContain('Anonymity protected');
+        expect(text).toContain('Results are shown aggregated by course');
+        expect(labels.join('|')).toContain('From');
+        expect(labels.join('|')).toContain('To');
+        expect(text).not.toContain('Desde');
+      });
+
+      it('translates the distribution by stars', () => {
+        const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
+          (term.textContent ?? '').trim(),
+        );
+
+        expect(host().textContent).toContain('Distribution by stars');
+        expect(rows).toEqual(['1 star', '2 stars', '3 stars', '4 stars', '5 stars']);
+      });
+
+      it('translates the warnings, the load error and its retry', () => {
+        kpi.set({ ...PLATFORM_KPI, insufficientSample: true });
+        fixture.detectChanges();
+        expect(host().textContent).toContain('Insufficient sample');
+
+        kpi.set({ ...PLATFORM_KPI, availableAfterCourseClose: true });
+        fixture.detectChanges();
+        expect(host().textContent).toContain('Available when the course closes');
+
+        kpi.set(null);
+        fixture.detectChanges();
+        expect(host().textContent).toContain('No KPIs');
+
+        loadError.set(new Error('boom'));
+        fixture.detectChanges();
+        expect(host().textContent).toContain('Error loading KPIs');
+        const retry = Array.from(host().querySelectorAll('button')).find(button =>
+          (button.textContent ?? '').includes('Retry'),
+        );
+        expect(retry).toBeDefined();
+      });
+
+      it('says it is loading in English while the KPIs load without data yet', () => {
+        kpi.set(null);
+        isLoading.set(true);
+        fixture.detectChanges();
+
+        expect(host().querySelector('[role="status"] .tpi-sr-only')?.textContent).toContain(
+          'Loading KPIs',
+        );
       });
 
       it('translates the empty state of Courses', () => {

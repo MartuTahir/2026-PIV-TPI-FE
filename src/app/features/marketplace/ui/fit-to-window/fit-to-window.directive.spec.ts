@@ -59,6 +59,10 @@ describe('FitToWindowDirective', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [HostComponent] });
+    // No browser zoom unless a test says so. jsdom's window sizes are whatever earlier specs of
+    // the same run left behind; a ratio above the threshold reads as a zoomed-in browser and the
+    // page is never shrunk, so only the full suite failed these cases.
+    vi.spyOn(window, 'outerWidth', 'get').mockReturnValue(window.innerWidth);
   });
 
   afterEach(() => {

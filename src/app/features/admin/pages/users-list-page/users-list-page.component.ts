@@ -41,6 +41,7 @@ import {
   UserDeleteTarget,
 } from '../user-delete-dialog/user-delete-dialog.component';
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 /** How long the search waits before it writes the query to the URL. The local filter reacts to
@@ -127,6 +128,7 @@ function statusValues(raw: string | undefined): string[] {
   selector: 'app-users-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     NgTemplateOutlet,
     RouterLink,

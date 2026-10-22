@@ -121,12 +121,41 @@ export interface SubmissionFiles {
   files: SubmissionFile[];
 }
 
+/** Status of a file in the submission diff, as Practical reports it. */
+export type DiffFileStatus = 'ADDED' | 'MODIFIED' | 'REMOVED' | 'RENAMED';
+
+/** One changed file of the diff. `patch` is GitHub's unified patch, or `null` when not shown. */
+export interface SubmissionDiffFile {
+  path: string;
+  /** Only for `RENAMED`. */
+  previousPath: string | null;
+  status: DiffFileStatus;
+  additions: number;
+  deletions: number;
+  /** `null` for binary files and for patches that are too large. */
+  patch: string | null;
+}
+
+/**
+ * `GET /attempts/{attemptId}/submission/diff`: the changes between the starting template and the
+ * frozen submission. `truncated` means not every changed file is in `files`.
+ */
+export interface SubmissionDiff {
+  attemptId: string;
+  baseSha: string;
+  submittedSha: string;
+  truncated: boolean;
+  files: SubmissionDiffFile[];
+}
+
 /** `GET /challenges/{challengeId}/intentos/{attemptId}` of Motor. */
 export interface MotorAttemptResult {
   attemptId: string;
   challengeId: string;
   /** Course of the attempt; the history and the progress are read for this course only. */
   courseId: string | null;
+  /** Student who owns the attempt. The teacher route reads the history and progress of this student. */
+  studentId: string | null;
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;
@@ -233,6 +262,23 @@ export interface ChallengeAttempt {
   verdict: string | null;
   closureReason: string | null;
   late: boolean;
+}
+
+/**
+ * One row of Motor's attempt history of a challenge for one student (`AttemptDetailResponse`).
+ * Motor sends no title and no course id in it: the list takes them from the request.
+ */
+export interface AttemptHistoryRow {
+  attemptId: string;
+  attemptNumber: number | null;
+  status: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  score: number | null;
+  effectiveScore: number | null;
+  verdict: string | null;
+  closureReason: string | null;
+  late: boolean | null;
 }
 
 export interface ChallengeAttemptList {

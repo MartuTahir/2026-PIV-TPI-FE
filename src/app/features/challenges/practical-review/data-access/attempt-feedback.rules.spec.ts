@@ -32,6 +32,7 @@ const result = (patch: Partial<MotorAttemptResult> = {}): MotorAttemptResult => 
   attemptId: 'a1',
   challengeId: 'c1',
   courseId: 'course',
+  studentId: 'student-1',
   attemptNumber: 1,
   status: 'COMPLETED',
   startedAt: null,

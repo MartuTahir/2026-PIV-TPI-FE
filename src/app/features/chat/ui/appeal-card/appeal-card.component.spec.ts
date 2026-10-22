@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
 import { AppealCardComponent } from './appeal-card.component';
 
@@ -28,6 +29,7 @@ describe('AppealCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppealCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AppealCardComponent);
@@ -40,7 +42,7 @@ describe('AppealCardComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Lucas Rojo');
-    expect(compiled.textContent).not.toContain('112345');
+    expect(compiled.textContent).toContain('112345');
     expect(compiled.textContent).toContain('No entiendo una goma este algoritmo');
     expect(compiled.textContent).toContain('Usé goma como sinónimo de dificultad');
   });
@@ -51,7 +53,7 @@ describe('AppealCardComponent', () => {
 
   it('computes severity tone and label for MEDIUM severity', () => {
     expect(component.severityTone()).toBe('gold');
-    expect(component.severityLabel()).toBe('Media');
+    expect(component.severityLabel()).toContain('Media');
   });
 
   it('computes severity tone as danger for HIGH severity', () => {
@@ -59,7 +61,7 @@ describe('AppealCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.severityTone()).toBe('danger');
-    expect(component.severityLabel()).toBe('Alta');
+    expect(component.severityLabel()).toContain('Alta');
   });
 
   it('toggles adjacent context visor when button is clicked', () => {

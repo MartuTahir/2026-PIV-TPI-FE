@@ -3,10 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericStat, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { MonthConsumption } from '../../data-access/ai-consumption.models';
 import { DecimalUsd, formatUsd } from '../../data-access/decimal-usd';
 import { formatMonth } from '../../data-access/summary-month';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 const MONTH = 'admin.aiConsumption.summary.month';
 
@@ -18,13 +20,16 @@ const MONTH = 'admin.aiConsumption.summary.month';
 @Component({
   selector: 'app-month-metrics',
   standalone: true,
-  imports: [GenericBadge, GenericStat, GenericTitle, TPipe],
+  imports: [GenericBadge, GenericStat, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="metrics" aria-labelledby="month-metrics-title">
       <header>
-        <generic-title id="month-metrics-title" [level]="2">
-          {{ monthKeys + '.measured' | t: { month: monthLabel() } }}
-        </generic-title>
+        <div class="title-row">
+          <generic-title id="month-metrics-title" [level]="2">
+            {{ monthKeys + '.measured' | t: { month: monthLabel() } }}
+          </generic-title>
+          <app-help-hint [topic]="help.monthMetrics" />
+        </div>
         <generic-badge [tone]="month().isPartial ? 'gold' : 'neutral'">
           {{ (month().isPartial ? monthKeys + '.partial' : monthKeys + '.closed') | t }}
         </generic-badge>
@@ -57,73 +62,7 @@ const MONTH = 'admin.aiConsumption.summary.month';
       </ul>
     </section>
   `,
-  styles: `
-    /* Six figures: one row, three by two, two by three or one column. Five once the month is
-       closed: one row, three plus two, or one column (two columns would leave a lone card). Never a
-       lone card. The columns follow the width the block gets, not the window (the shell keeps a
-       sidebar). */
-    :host {
-      display: block;
-      container-type: inline-size;
-    }
-    .metrics {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .stats {
-      --cards: 6;
-      display: grid;
-      grid-template-columns: repeat(var(--cards), minmax(0, 1fr));
-      grid-auto-rows: 1fr;
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .stats.closed {
-      --cards: 5;
-    }
-
-    @container (max-width: 60rem) {
-      .stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    @container (max-width: 30rem) {
-      .stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      /* Five figures in two columns would end in a lone card (2 + 2 + 1): a closed month stacks. */
-      .stats.closed {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
-    @container (max-width: 16rem) {
-      .stats {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
-    /* Every card as tall as the tallest of its row, whatever the length of its hint: the host of
-       GenericStat is a block, so making it a grid lets the kit's card stretch to the row. */
-    .item {
-      display: grid;
-      min-width: 0;
-    }
-    .item > generic-stat {
-      display: grid;
-    }
-  `,
+  styleUrl: './month-metrics.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonthMetricsComponent {
@@ -133,6 +72,7 @@ export class MonthMetricsComponent {
   readonly month = input.required<MonthConsumption>();
 
   protected readonly monthKeys = MONTH;
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   protected readonly monthLabel = computed(() =>
     formatMonth(this.month().month, this.i18n.locale()),

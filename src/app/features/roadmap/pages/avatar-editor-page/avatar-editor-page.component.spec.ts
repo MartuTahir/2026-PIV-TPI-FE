@@ -31,6 +31,9 @@ describe('AvatarEditorPage (3D)', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(AvatarEditorPageComponent);
     fixture.detectChanges();
+    await fixture.whenStable();
+    await Promise.resolve();
+    fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
   });
 

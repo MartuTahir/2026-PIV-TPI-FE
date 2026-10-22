@@ -747,6 +747,20 @@ describe('SystemSettingsPageComponent', () => {
     });
   });
 
+  it('names the page with the only h1 and each group with an h2, skipping no level', () => {
+    // GIVEN
+    const headings = Array.from(element.querySelectorAll('[role="heading"]'));
+
+    // WHEN
+    const levels = headings.map(heading => Number(heading.getAttribute('aria-level')));
+
+    // THEN
+    expect(headings[0].textContent?.trim()).toBe('Configuración del sistema');
+    expect(levels[0]).toBe(1);
+    expect(levels.slice(1).length).toBeGreaterThan(0);
+    expect(levels.slice(1).every(level => level === 2)).toBe(true);
+  });
+
   describe('trusted devices (PAR-27)', () => {
     const group = (): HTMLElement =>
       element.querySelector<HTMLElement>('fieldset[aria-labelledby="h-settings-trusted-devices"]')!;

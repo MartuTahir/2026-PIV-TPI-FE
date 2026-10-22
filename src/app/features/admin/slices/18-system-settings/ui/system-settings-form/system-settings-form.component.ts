@@ -13,8 +13,6 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { DatePipe } from '@angular/common';
-
 import {
   GenericBadge,
   GenericButton,
@@ -35,6 +33,7 @@ import {
   ORGANIZATION_LOGO_ACCEPT,
   normalizeDomainString,
 } from '../../../../../../core/config/system-settings';
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
@@ -125,7 +124,7 @@ export interface ReportLimitChange {
   selector: 'app-system-settings-form',
   standalone: true,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,

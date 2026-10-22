@@ -109,6 +109,18 @@
     "logLevel": "debug"
   },
 
+  "/api/sandbox": {
+    "_tema": "Tema 08 - Sandbox (Autograding y Validación de Configuración Docente)",
+    "target": "http://localhost:8092",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "docente-1",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
   "/api/v1/sandbox": {
     "_tema": "Tema 06 - Sandbox / Runtime (Ejecución Aislada de Código)",
     "target": "http://localhost:8006",
@@ -197,14 +209,6 @@
       "X-User-Roles": "PROFESSOR,ADMIN,STUDENT"
     }
   },
-  "/api/v1/ranking": {
-    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10). Todavía no existe ningún controller de ranking en tpi-roadmap (solo el mock InMemoryRankingAdapter del front) y esta entrada no la usa nadie hoy. Cuando se implemente: mismo servicio Eureka (roadmap-service) = mismo prefijo real de gateway que arriba, así que va a tener que vivir bajo /api/roadmap/... (p. ej. /api/roadmap/ranking/...), no un prefijo propio ni /v1/.",
-    "target": "http://localhost:8010",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-
   "/api/notifications": {
     "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",

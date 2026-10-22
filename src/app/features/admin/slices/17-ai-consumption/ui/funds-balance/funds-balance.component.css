@@ -1,0 +1,52 @@
+/* Three figures: one row of three or one column, never two and a lone card. The columns follow
+   the width the block gets, not the window (the shell keeps a sidebar). */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.balance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (max-width: 30rem) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Every card as tall as the tallest of its row: the host of GenericStat is a block, so making
+   it a grid lets the kit's card stretch to the row. */
+.item {
+  display: grid;
+  min-width: 0;
+}
+
+.item > generic-stat {
+  display: grid;
+}
+
+/* A heading and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}

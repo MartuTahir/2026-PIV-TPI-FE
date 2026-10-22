@@ -155,7 +155,10 @@
         [attr.aria-label]="'hexWorld.inventoryAria' | t"
       >
         @if (inventory.isLoading()) {
-          <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
+          <div role="status" aria-busy="true">
+            <span class="visually-hidden">{{ 'hexWorld.inventoryLoading' | t }}</span>
+            <generic-skeleton variant="text" [lines]="2" />
+          </div>
         } @else if (inventoryError(); as copy) {
           <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">
             <p>{{ copy.body | t }}</p>
@@ -206,7 +209,10 @@
           </generic-button>
         </div>
         @if (unitContent.isLoading()) {
-          <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
+          <div role="status" aria-busy="true">
+            <span class="visually-hidden">{{ 'hexWorld.contentsLoading' | t }}</span>
+            <generic-skeleton variant="text" [lines]="3" />
+          </div>
         } @else if (unitContent.error()) {
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
             {{ 'hexWorld.tryAgainSoon' | t }}
@@ -242,8 +248,10 @@
               [nodes]="unitEntries()"
               [courseCohortId]="aid()"
               [sectionId]="activeUnitId()"
+              [nodeNames]="visibleNodeNames()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              [unitLockReason]="unitLockText()"
               (picked)="pickNode($event)"
             />
           }
@@ -370,7 +378,12 @@
             <p class="hud-question">{{ q.text }}</p>
             <div class="hud-options">
               @for (o of q.options; track o) {
-                <generic-button variant="primary" size="sm" class="hud-answer" (click)="answer(o)">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  class="hud-answer"
+                  (click)="answer(o)"
+                >
                   {{ o }}
                 </generic-button>
               }
@@ -407,7 +420,10 @@
           <!-- A teacher preview sees the same detail and material as the student, but reads nothing:
              it never marks the content as read. -->
           @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
-            <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
+            <div role="status" aria-busy="true">
+              <span class="visually-hidden">{{ 'hexWorld.contentLoading' | t }}</span>
+              <generic-skeleton variant="text" [lines]="3" />
+            </div>
           } @else if (nodeDetail.error() && isStudentSession()) {
             <generic-callout tone="danger" [title]="'hexWorld.contentErrorTitle' | t">
               {{ nodeDetailErrorMessage() }}
@@ -555,8 +571,11 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <generic-spinner class="hex-spinner" size="lg" [label]="'hexWorld.worldLoading' | t" />
-        <p class="hex-loading" aria-hidden="true">{{ 'hexWorld.worldLoading' | t }}</p>
+        <div class="hex-loading" role="status" aria-busy="true">
+          <span class="visually-hidden">{{ 'hexWorld.worldLoading' | t }}</span>
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="text" [lines]="2" />
+        </div>
       </div>
     }
     @if (error()) {

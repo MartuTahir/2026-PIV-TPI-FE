@@ -1,7 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
+import { catchError, of, switchMap } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -10,11 +24,17 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { TermsService } from '../../data-access/terms.service';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
+/** What keeps its own click: a press on any of these is not a press on the card. */
+const OWN_CLICK = 'button, a, input, select, textarea, app-language-switcher';
+
 /**
  * Mandatory gate (`gatesGuard`'s 4th check, scenarios 2a/5b/6): never accepted, or the active
  * version's `enforcementDate` already passed. Unlike the registration forms, there is no
  * checkbox here — the backend already decided this blocks, so the choice is just Accept or
  * reject (DEC-T03: rejecting is logging out, with the same gate waiting on the next login).
+ *
+ * The whole card is a click target that opens the terms drawer, so there is little to aim at;
+ * the version box inside it is the real, keyboard-reachable button.
  */
 @Component({
   selector: 'app-accept-terms-page',
@@ -22,6 +42,8 @@ import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-accept
   imports: [
     GenericButton,
     GenericCallout,
+    GenericIcon,
+    GenericConfirmModal,
     GenericTitle,
     TermsAcceptanceComponent,
     LanguageSwitcherComponent,
@@ -30,6 +52,7 @@ import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-accept
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accept-terms-page.component.html',
   styleUrl: './accept-terms-page.component.css',
+  host: { '(click)': 'openFromCard($event)', '(keydown)': 'openFromKey($event)' },
 })
 export class AcceptTermsPageComponent {
   private readonly authService = inject(AuthService);
@@ -41,12 +64,53 @@ export class AcceptTermsPageComponent {
   protected readonly role = computed(() => this.tokenStore.roles()[0] ?? 'STUDENT');
   /** `versionCode` the shared widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
+  protected readonly rejectConfirmOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  private readonly terms = viewChild(TermsAcceptanceComponent);
+  /**
+   * Whether this account accepted some other version than the one it is asked for now, read from
+   * its own log (withdrawing an acceptance clears the accepted version in the account, so that
+   * field cannot tell). Only then is there a "what changed" to speak of: a first acceptance, or
+   * coming back to the very version it withdrew, has nothing new to summarise.
+   */
+  protected readonly acceptedBefore = signal(false);
+  private checkedVersion: string | null = null;
+
+  /** The widget resolved the current version: remember it and look up whether it is news. */
+  protected onVersionResolved(versionCode: string | null): void {
+    this.termsVersion.set(versionCode);
+    if (!versionCode || versionCode === this.checkedVersion) return;
+    this.checkedVersion = versionCode;
+    this.termsService.hasAcceptedAnotherThan(versionCode).subscribe({
+      next: accepted => this.acceptedBefore.set(accepted),
+      error: () => undefined,
+    });
+  }
+
+  /** Enter or Space on the focused card itself (not on a control inside it) opens the terms. */
+  protected openFromKey(event: KeyboardEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.matches('.accept-terms-card')) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    this.terms()?.open();
+  }
+
+  /** A press anywhere on the card, outside its own controls, opens the terms. */
+  protected openFromCard(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('.accept-terms-card')) return;
+    // The drawer sits inside the card: pressing its backdrop closes it and must not reopen it.
+    if (target.closest(OWN_CLICK) || this.terms()?.inDrawer(target)) return;
+    this.terms()?.open();
+  }
 
   protected accept(): void {
     const version = this.termsVersion();
     if (!version || this.busy()) return;
+    // Closed first, so an error shows on the page instead of behind the drawer.
+    this.terms()?.close();
     this.busy.set(true);
     this.errorMessage.set(null);
     this.termsService.acceptTerms(version).subscribe({
@@ -68,10 +132,18 @@ export class AcceptTermsPageComponent {
   /** "No acepto" (DEC-T03): ending the session; the same gate repeats on the next login. */
   protected reject(): void {
     if (this.busy()) return;
+    this.terms()?.close();
     this.busy.set(true);
-    this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
-    });
+    // The trace is best effort: a failure to leave it never keeps the person from leaving.
+    this.termsService
+      .rejectTerms()
+      .pipe(
+        catchError(() => of(undefined)),
+        switchMap(() => this.authService.logout()),
+      )
+      .subscribe({
+        next: () => void this.router.navigateByUrl('/login'),
+        error: () => void this.router.navigateByUrl('/login'),
+      });
   }
 }

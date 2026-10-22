@@ -18,6 +18,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
@@ -33,13 +34,14 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    RichContentComponent,
     SectionResourcesContainerComponent,
     TPipe,
     forwardRef(() => GeneralSubsectionCardComponent),
   ],
   template: `
     <article
-      class="subsection-card"
+      class="subsection-card tpi-studs"
       [class.locked-node]="studentView() && isLocked(subsection())"
       [style.--depth]="depth()"
     >
@@ -64,7 +66,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
             }
           </div>
           @if (subsection().description) {
-            <div class="subsection-desc" [innerHTML]="subsection().description"></div>
+            <app-rich-content class="subsection-desc" [html]="subsection().description" />
           }
           @if (statsList().length > 0) {
             <div class="subsection-stats">
@@ -173,11 +175,12 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     }
 
     .subsection-card {
+      /* Follows the appearance like the unit around it: square in arcade, rounded in sober. */
       display: grid;
       gap: 0.65rem;
       padding: 0.95rem 1rem;
       border: 1px solid var(--tpi-border);
-      border-radius: 8px;
+      border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--tpi-text) 3%, var(--tpi-surface));
       border-left: 3px solid
         color-mix(in srgb, var(--tpi-primary) calc(100% - (var(--depth, 2) - 2) * 15%), transparent);
@@ -187,6 +190,31 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       border-style: dashed;
       border-color: color-mix(in srgb, var(--tpi-border) 80%, transparent);
       background: color-mix(in srgb, var(--tpi-text) 2%, var(--tpi-surface));
+    }
+
+    :root:not([data-appearance='sober']) .subsection-card {
+      border-width: var(--border-width);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    :root:not([data-appearance='sober']) .subsection-title {
+      font-family: var(--font-display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-appearance='sober']) .subsection-card {
+        transition:
+          transform 120ms var(--ease-out),
+          box-shadow 120ms var(--ease-out);
+      }
+
+      :root:not([data-appearance='sober']) .subsection-card:hover {
+        box-shadow: 4px 4px 0 var(--tpi-text);
+        transform: translate(-1px, -1px);
+      }
     }
 
     .subsection-header {
@@ -200,7 +228,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       place-items: center;
       width: 2rem;
       height: 2rem;
-      border-radius: 6px;
+      border-radius: var(--radius-control);
       color: var(--tpi-primary);
       background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
       flex-shrink: 0;
@@ -236,7 +264,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     .section-restrictions {
       margin-top: 0.5rem;
       padding: 0.5rem 0.75rem;
-      border-radius: 6px;
+      border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 10%, transparent);
       border: 1px solid color-mix(in srgb, var(--tpi-warning, #f59e0b) 25%, transparent);
     }
@@ -460,10 +488,6 @@ export class GeneralSubsectionCardComponent {
     item: GenericMenuItem,
     resources: SectionResourcesContainerComponent,
   ): void {
-    if (item.id === 'create-challenge') {
-      resources.createChallenge();
-      return;
-    }
     if (item.id === 'add-challenge') {
       resources.addChallenge();
       return;

@@ -67,6 +67,25 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
   });
 
+  it('offers the Adventure Mode button inside the course and emits openRoadmap', () => {
+    let opened = 0;
+    component.openRoadmap.subscribe(() => opened++);
+
+    const button = compiled().querySelector<HTMLElement>('generic-button[variant="gold"]');
+    expect(button?.textContent).toContain('Modo Aventura');
+    button!.click();
+
+    expect(opened).toBe(1);
+  });
+
+  it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    expect(compiled().querySelector('generic-button[variant="gold"]')).not.toBeNull();
+    expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
+  });
+
   it('has no back button: the breadcrumb goes up to Cursos', () => {
     expect(compiled().textContent).not.toContain('Volver a Mis Cursos');
     expect(
@@ -110,7 +129,9 @@ describe('CohortProfessorHeaderComponent', () => {
     const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
     expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
     expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
-    expect(links[1].getAttribute('title')).toBe('Ver insignias obtenidas');
+    // Kit buttons named by their visible text: no native tooltip (UI standard, "Help").
+    expect(links[1].classList).toContain('tpi-btn');
+    expect(links[1].hasAttribute('title')).toBe(false);
   });
 
   it('does not show the badges link to the teaching staff', () => {

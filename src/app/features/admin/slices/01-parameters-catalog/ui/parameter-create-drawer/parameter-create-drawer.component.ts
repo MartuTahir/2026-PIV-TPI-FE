@@ -20,10 +20,12 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   OWNER_MICROSERVICE_KEYS,
@@ -33,6 +35,7 @@ import {
   ParameterValueType,
   VALUE_TYPE_KEYS,
 } from '../../data-access/parameter-definition-creation.models';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
 
@@ -52,6 +55,8 @@ const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
     GenericInput,
     GenericSelect,
     GenericTextarea,
+    GenericTitle,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -62,6 +67,9 @@ const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
 export class ParameterCreateDrawerComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Help beside the validation rules (HC-05). */
+  protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');

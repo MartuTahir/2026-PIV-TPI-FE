@@ -1,0 +1,238 @@
+:host {
+  display: block;
+}
+
+.sql {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The header wraps: the title and the time left drop to the next line instead of overflowing. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+.head h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-h2);
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--tpi-text-secondary);
+}
+
+/*
+ * The page is the only thing that scrolls: every block takes its natural height.
+ * Narrow: one column, in reading order (statement, editor and result, reference).
+ * Wide: the context on the left, the work on the right.
+ */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.info {
+  order: 1;
+}
+
+.work {
+  order: 2;
+}
+
+.reference {
+  order: 3;
+}
+
+@media (width >= 64rem) {
+  .workspace {
+    grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto 1fr;
+    align-items: stretch;
+  }
+
+  /* Both columns end on the same line: the last card of each one takes the room that is left. */
+  .work,
+  .reference {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .work > :last-child,
+  .reference > :last-child {
+    flex: 1;
+  }
+
+  .info {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .reference {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .work {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.info,
+.reference,
+.work {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.statement {
+  margin: 0;
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Starts short and grows with the script (see autoHeight); Monaco scrolls inside past its maximum. */
+.editor {
+  overflow: hidden;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.editor:focus-within {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.status-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-inline-start: auto;
+}
+
+.over {
+  color: var(--tpi-danger);
+  font-weight: 600;
+}
+
+.server-message {
+  margin: var(--space-2) 0 0;
+}
+
+.server-message code {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+generic-confirm-modal,
+generic-disclosure {
+  display: block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The last card of the left column: its disclosure fills it so the bottom edges line up.
+ * ui-kit#203: GenericDisclosure should stretch by itself; only its inner details can be reached.
+ */
+.fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.fill generic-disclosure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.fill generic-disclosure ::ng-deep details {
+  flex: 1;
+}
+
+/* The card of the result is flex so its empty message sits in the middle of what is left. */
+.run {
+  display: flex;
+  flex-direction: column;
+}
+
+.run .empty {
+  margin-block: auto;
+  text-align: center;
+}
