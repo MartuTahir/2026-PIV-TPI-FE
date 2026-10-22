@@ -48,6 +48,13 @@
               <span>{{ 'community.thread.badgeFeatured' | t }}</span>
             </generic-badge>
           }
+
+          @if (p.isTeacherValidated) {
+            <generic-badge tone="primary" size="sm">
+              <generic-icon name="medal" [size]="12" />
+              <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
+            </generic-badge>
+          }
         </div>
 
         <h1 class="thread-title">{{ p.title }}</h1>
@@ -122,6 +129,28 @@
             <span>{{ p.viewsCount }}</span>
           </div>
         </div>
+
+        @if (canValidatePost()) {
+          <div class="actions-right">
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="isValidatingPost()"
+              (click)="onToggleValidatePost()"
+            >
+              <generic-icon [name]="p.isTeacherValidated ? 'close' : 'medal'" [size]="14" />
+              <span>
+                {{
+                  p.isTeacherValidated
+                    ? ('community.thread.unvalidateOfficially' | t)
+                    : ('community.thread.validateOfficially' | t)
+                }}
+              </span>
+            </button>
+          </div>
+        }
       </footer>
     </article>
 
@@ -213,29 +242,58 @@
                     {{ answer.contentMarkdown }}
                   </div>
 
-                  @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
+                  @if (
+                    (isAuthor() || canValidateOfficially()) &&
+                    p.status !== 'LOCKED' &&
+                    !store.isReadOnly()
+                  ) {
                     <footer class="answer-actions-bar">
                       <div class="actions-right">
-                        <button
-                          genericButton
-                          [variant]="answer.isAccepted ? 'secondary' : 'primary'"
-                          size="sm"
-                          type="button"
-                          [disabled]="isAcceptingAnswer()"
-                          (click)="onToggleAccept(answer)"
-                        >
-                          <generic-icon
-                            [name]="answer.isAccepted ? 'close' : 'check'"
-                            [size]="14"
-                          />
-                          <span>
-                            {{
-                              answer.isAccepted
-                                ? ('community.thread.unacceptSolution' | t)
-                                : ('community.thread.acceptAsSolution' | t)
-                            }}
-                          </span>
-                        </button>
+                        @if (isAuthor()) {
+                          <button
+                            genericButton
+                            [variant]="answer.isAccepted ? 'secondary' : 'primary'"
+                            size="sm"
+                            type="button"
+                            [disabled]="isAcceptingAnswer()"
+                            (click)="onToggleAccept(answer)"
+                          >
+                            <generic-icon
+                              [name]="answer.isAccepted ? 'close' : 'check'"
+                              [size]="14"
+                            />
+                            <span>
+                              {{
+                                answer.isAccepted
+                                  ? ('community.thread.unacceptSolution' | t)
+                                  : ('community.thread.acceptAsSolution' | t)
+                              }}
+                            </span>
+                          </button>
+                        }
+
+                        @if (canValidateOfficially()) {
+                          <button
+                            genericButton
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            [disabled]="isValidatingAnswer(answer.id)"
+                            (click)="onToggleValidateAnswer(answer)"
+                          >
+                            <generic-icon
+                              [name]="answer.isTeacherValidated ? 'close' : 'medal'"
+                              [size]="14"
+                            />
+                            <span>
+                              {{
+                                answer.isTeacherValidated
+                                  ? ('community.thread.unvalidateOfficially' | t)
+                                  : ('community.thread.validateOfficially' | t)
+                              }}
+                            </span>
+                          </button>
+                        }
                       </div>
                     </footer>
                   }

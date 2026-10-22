@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -106,6 +106,10 @@ describe('CommunityService', () => {
     });
 
     service = TestBed.inject(CommunityService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
   });
 
   it('fetches community by cohortId', () => {
@@ -345,6 +349,61 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1');
+    expect(completed).toBe(true);
+  });
+  it('validates a post with POST /community/posts/{postId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates a post with DELETE /community/posts/{postId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  it('validates an answer with POST /community/answers/{answerId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates an answer with DELETE /community/answers/{answerId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
     expect(completed).toBe(true);
   });
 });

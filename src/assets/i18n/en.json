@@ -17818,13 +17818,16 @@
         "locked": "This post is locked.",
         "readOnly": "The community is in read-only mode.",
         "accessDenied": "You do not have permission to perform this action.",
-        "notAuthor": "Only the question author or a teacher can accept a solution."
+        "notAuthor": "Only the question author or a teacher can accept a solution.",
+        "validateFailed": "Could not update teacher validation. Please try again later."
       },
       "report": "Report",
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
       "loadingMore": "Loading more answers...",
-      "tagsAria": "Post tags"
+      "tagsAria": "Post tags",
+      "validateOfficially": "Validate",
+      "unvalidateOfficially": "Remove validation"
     },
     "votes": {
       "upvote": "Upvote",

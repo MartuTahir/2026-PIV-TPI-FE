@@ -17818,13 +17818,16 @@
         "locked": "Esta publicación está cerrada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
-        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
-      "tagsAria": "Etiquetas de la publicación"
+      "tagsAria": "Etiquetas de la publicación",
+      "validateOfficially": "Validar",
+      "unvalidateOfficially": "Quitar validación"
     },
     "votes": {
       "upvote": "Votar a favor",
