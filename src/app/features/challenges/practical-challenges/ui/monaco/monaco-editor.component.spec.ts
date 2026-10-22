@@ -8,6 +8,13 @@ import monaco from './monaco-setup';
 
 const mocked = { updateOptions: vi.fn(), setModelLanguage: vi.fn() };
 
+/** Scroll and layout events every editor subscribes to, to keep the line mark tags in place. */
+const layoutEvents = (): Record<string, () => { dispose: () => void }> => ({
+  onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
+});
+
 describe('MonacoEditorComponent reactive options', () => {
   beforeEach(() => {
     const model = {
@@ -19,6 +26,7 @@ describe('MonacoEditorComponent reactive options', () => {
     const editor = {
       updateOptions: mocked.updateOptions,
       dispose: vi.fn(),
+      ...layoutEvents(),
     } as unknown as ReturnType<typeof monaco.editor.create>;
     vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
     vi.spyOn(monaco.editor, 'create').mockReturnValue(editor);
@@ -86,6 +94,7 @@ describe('MonacoEditorComponent selection action', () => {
   const editor = {
     updateOptions: vi.fn(),
     dispose: vi.fn(),
+    ...layoutEvents(),
     focus: vi.fn(),
     addContentWidget: vi.fn(),
     removeContentWidget: vi.fn(),
@@ -218,6 +227,7 @@ describe('MonacoEditorComponent line marks', () => {
   const ranges = { set: vi.fn(), getRanges: vi.fn(() => tracked) };
   const tags = { set: vi.fn(), getRanges: vi.fn(() => []) };
   let onConfiguration: (() => void) | undefined;
+  let onScroll: (() => void) | undefined;
   let font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
   const editor = {
     updateOptions: vi.fn(),
@@ -229,7 +239,10 @@ describe('MonacoEditorComponent line marks', () => {
     getLayoutInfo: vi.fn(() => ({ width: 500, height: 300, verticalScrollbarWidth: 14 })),
     getTopForLineNumber: vi.fn((line: number) => (line - 1) * font.lineHeight),
     getScrollTop: vi.fn(() => 0),
-    onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidScrollChange: vi.fn((listener: () => void) => {
+      onScroll = listener;
+      return { dispose: vi.fn() };
+    }),
     onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
     onDidChangeConfiguration: vi.fn((listener: () => void) => {
       onConfiguration = listener;
@@ -246,6 +259,7 @@ describe('MonacoEditorComponent line marks', () => {
     vi.clearAllMocks();
     onMouseDown = undefined;
     onConfiguration = undefined;
+    onScroll = undefined;
     font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
     tracked = [{ startLineNumber: 2, endLineNumber: 3 }];
     editor.createDecorationsCollection.mockReturnValueOnce(ranges).mockReturnValueOnce(tags);
@@ -297,6 +311,25 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.fontSize).toBe('14px');
     expect(tag.style.lineHeight).toBe('20px');
     expect(widget.getPosition()).toEqual({ preference: { top: 20, left: 478 } });
+  });
+
+  it('keeps the tags on their line when the editor scrolls after the marks arrive late', () => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('value', 'a\nb\nc\nd');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('lineMarks', [{ from: 2, to: 3, label: 'Bug 1' }]);
+    fixture.detectChanges();
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.style.top).toBe('20px');
+
+    editor.getScrollTop.mockReturnValue(15);
+    onScroll?.();
+
+    expect(tag.style.top).toBe('5px');
+    editor.getScrollTop.mockReturnValue(0);
   });
 
   it('colors a mark and its tag by its tone, warning when it has none', () => {

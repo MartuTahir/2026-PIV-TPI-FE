@@ -716,13 +716,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Keeps the tags in place when the editor scrolls, resizes or zooms.
+   * Keeps the tags in place when the editor scrolls, resizes or zooms. Always wired: the marks
+   * can arrive after the editor is created (another file opened), and without tags the layout is
+   * a no-op.
    * @param editor the editor just created
    */
   private wireTagLayout(editor: monaco.editor.IStandaloneCodeEditor): void {
-    if (!this.pickLineNumbers() && this.lineMarks().length === 0) {
-      return;
-    }
     this.editorDisposables.push(
       editor.onDidScrollChange(() => this.layoutTags()),
       editor.onDidLayoutChange(() => this.layoutTags()),
