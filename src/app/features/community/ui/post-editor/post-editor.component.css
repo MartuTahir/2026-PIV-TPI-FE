@@ -19,6 +19,20 @@
   margin-bottom: 0;
 }
 
+.error-summary-wrapper {
+  margin-bottom: var(--space-4, 1rem);
+  border-radius: var(--radius-control);
+}
+
+.error-summary-wrapper:focus {
+  outline: none;
+}
+
+.error-summary-wrapper:focus-visible {
+  outline: 2px solid var(--tpi-danger);
+  outline-offset: 2px;
+}
+
 .error-summary-list {
   margin: var(--space-2, 0.5rem) 0 0 0;
   padding-left: var(--space-4, 1rem);

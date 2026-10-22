@@ -96,9 +96,14 @@ describe('PostEditorComponent', () => {
     expect(component.contentError()).toBeNull();
   });
 
-  it('parses and validates tags (trimmed, lowercase, 1 to 5 tags, valid characters)', () => {
+  it('parses and validates tags (trimmed, lowercase, 1 to 5 tags, valid characters including accents/tildes)', () => {
     component.tagsInput.set(' Java, Spring , ALGORITMOS, Java ');
     expect(component.parsedTags()).toEqual(['java', 'spring', 'algoritmos']);
+    expect(component.tagsError()).toBeNull();
+
+    // Spanish letters with tildes and ñ
+    component.tagsInput.set('recursión, programación, diseño, árbol-b');
+    expect(component.parsedTags()).toEqual(['recursión', 'programación', 'diseño', 'árbol-b']);
     expect(component.tagsError()).toBeNull();
 
     // Invalid tag character
@@ -252,5 +257,39 @@ describe('PostEditorComponent', () => {
 
     component.onCancel();
     expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('triggers submission when clicking button[type="submit"] in the DOM', () => {
+    let emittedEvent: SubmitPostEvent | undefined;
+    component.submitted.subscribe(e => (emittedEvent = e));
+
+    component.forumId.set('f-1');
+    component.title.set('¿Cómo implementar recursión en Java?');
+    component.content.set('Tengo una duda con el caso base...');
+    component.tagsInput.set('java, recursión');
+    fixture.detectChanges();
+
+    const submitBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    expect(submitBtn).toBeTruthy();
+    submitBtn.click();
+    fixture.detectChanges();
+
+    expect(emittedEvent).toEqual({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar recursión en Java?',
+      contentMarkdown: 'Tengo una duda con el caso base...',
+      tags: ['java', 'recursión'],
+    });
+  });
+
+  it('ignores invalid selectedForumId and falls back to first available forum', () => {
+    fixture.componentRef.setInput('selectedForumId', 'non-existent-forum-id');
+    fixture.detectChanges();
+
+    expect(component.forumId()).toBe('f-1');
   });
 });

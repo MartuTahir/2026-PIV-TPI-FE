@@ -296,6 +296,19 @@ describe('PostEditorPageComponent', () => {
     expect(queryComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
   });
 
+  it('falls back to first active forum when requested forum in query param does not exist in forums()', () => {
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'foro') return 'non-existent-forum-id';
+      return null;
+    });
+
+    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
+    const queryComponent = queryFixture.componentInstance;
+    queryFixture.detectChanges();
+
+    expect(queryComponent.selectedForumId()).toBe('f-1');
+  });
+
   it('submits a valid QUESTION, invokes service, toasts success, and navigates to community feed', () => {
     const payload: SubmitPostEvent = {
       forumId: 'f-1',

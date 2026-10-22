@@ -12,14 +12,22 @@
   </div>
 
   @if (hasAttemptedSubmit() && errorsList().length > 0) {
-    <generic-callout tone="danger">
-      <strong>{{ 'community.postEditor.validationSummary' | t }}</strong>
-      <ul class="error-summary-list">
-        @for (err of errorsList(); track err) {
-          <li>{{ err }}</li>
-        }
-      </ul>
-    </generic-callout>
+    <div
+      #errorSummaryRef
+      tabindex="-1"
+      class="error-summary-wrapper"
+      role="region"
+      [attr.aria-label]="'community.postEditor.validationSummary' | t"
+    >
+      <generic-callout tone="danger">
+        <strong>{{ 'community.postEditor.validationSummary' | t }}</strong>
+        <ul class="error-summary-list">
+          @for (err of errorsList(); track err) {
+            <li>{{ err }}</li>
+          }
+        </ul>
+      </generic-callout>
+    </div>
   }
 
   @if (serverError()) {
@@ -28,7 +36,7 @@
     </generic-callout>
   }
 
-  <form (ngSubmit)="onSubmit()" class="editor-form" novalidate>
+  <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
     <!-- Post Type Selector (generic-segmented) -->
     <div class="field-group">
       <generic-segmented

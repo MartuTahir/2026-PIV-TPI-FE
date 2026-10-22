@@ -1,12 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -30,7 +34,7 @@ import { CreatePostRequest, Forum, PostType } from '../../data-access/community.
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TAG_REGEX = /^[a-z0-9_-]+$/i;
+const TAG_REGEX = /^[\p{L}0-9_-]+$/u;
 
 /** Selectable challenge option for resolution posts. */
 export interface ChallengeOption {
@@ -70,6 +74,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
 })
 export class PostEditorComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+
+  readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
 
   /** Active forums available for post submission in this cohort. */
   readonly forums = input.required<Forum[]>();
@@ -229,10 +236,14 @@ export class PostEditorComponent {
 
     effect(() => {
       const preferred = this.selectedForumId();
-      if (preferred) {
+      const available = this.forums();
+      if (preferred && available.some(f => f.id === preferred)) {
         this.forumId.set(preferred);
-      } else if (!this.forumId() && this.forums().length > 0) {
-        this.forumId.set(this.forums()[0].id);
+      } else if (
+        available.length > 0 &&
+        (!this.forumId() || !available.some(f => f.id === this.forumId()))
+      ) {
+        this.forumId.set(available[0].id);
       }
     });
   }
@@ -244,6 +255,12 @@ export class PostEditorComponent {
   onSubmit(): void {
     this.hasAttemptedSubmit.set(true);
     if (this.errorsList().length > 0 || this.loading()) {
+      afterNextRender(
+        () => {
+          this.errorSummary()?.nativeElement.focus();
+        },
+        { injector: this.injector },
+      );
       return;
     }
 

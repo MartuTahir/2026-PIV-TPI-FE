@@ -62,8 +62,15 @@ export class PostEditorPageComponent {
     const qpForum =
       this.route.snapshot.queryParamMap.get('foro') ??
       this.route.snapshot.queryParamMap.get('forumId');
-    if (qpForum) return qpForum;
-    return this.store.selectedForumId() ?? '';
+    const available = this.forums();
+    if (qpForum && available.some(f => f.id === qpForum)) {
+      return qpForum;
+    }
+    const storeSelected = this.store.selectedForumId();
+    if (storeSelected && available.some(f => f.id === storeSelected)) {
+      return storeSelected;
+    }
+    return available[0]?.id ?? '';
   });
 
   readonly routeChallengeId = computed(() => {
