@@ -37,6 +37,7 @@ import {
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   choicesOf,
+  LlmFunction,
   ModelChoice,
   PersonalKeyActivation,
   PersonalKeyUse,
@@ -45,6 +46,12 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 
 /** The two things a personal key can be turned on for in a course (decision of 2026-10-21). */
 const USES: readonly PersonalKeyUse[] = ['generator', 'tutor'];
+
+/** The course function each personal-key use runs, to look up the models recommended for it. */
+const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
+  generator: 'GENERATOR',
+  tutor: 'TUTOR',
+};
 
 /** How a use stands for the teacher looking at it. */
 export interface PersonalKeyRow {
@@ -114,6 +121,31 @@ export class PersonalKeysPanelComponent {
       label: `${choice.providerName} · ${choice.modelId}`,
     })),
   );
+  /** Same models for both uses, the ones recommended for that use first and badged. */
+  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+    const recommended = this.i18n.t('admin.llm.functions.recommended');
+    const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
+      const fits = (choice: ModelChoice): boolean =>
+        choice.recommendedFor.includes(FUNCTION_OF_USE[use]);
+      return [...this.choices()]
+        .sort((a, b) => Number(fits(b)) - Number(fits(a)))
+        .map(choice => ({
+          value: choice.ref,
+          label: `${choice.providerName} · ${choice.modelId}`,
+          // A text badge with its own accessible name, not only a color or the star.
+          ...(fits(choice)
+            ? {
+                badge: {
+                  label: `☆ ${recommended}`,
+                  tone: 'primary' as const,
+                  ariaLabel: recommended,
+                },
+              }
+            : {}),
+        }));
+    };
+    return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
+  });
   readonly hasKeys = computed(() => this.cards.value().length > 0);
   readonly loading = computed(
     () =>

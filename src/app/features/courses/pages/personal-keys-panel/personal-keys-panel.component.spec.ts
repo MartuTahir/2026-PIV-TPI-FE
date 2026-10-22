@@ -91,6 +91,34 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.textContent).toContain('Usa la IA de la plataforma.');
   });
 
+  it('putsTheModelsRecommendedForEachUseFirst_withABadge', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+
+    const { generator, tutor } = panel.optionsByUse();
+
+    expect(tutor.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.1-8b-instant',
+      'Mi Groq · llama-3.3-70b-versatile',
+    ]);
+    expect(tutor[0].badge?.ariaLabel).toBe('Recomendado');
+    expect(tutor[1].badge).toBeUndefined();
+    expect(generator.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.3-70b-versatile',
+      'Mi Groq · llama-3.1-8b-instant',
+    ]);
+    expect(generator.every(option => option.badge === undefined)).toBe(true);
+  });
+
   it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
     render();
     let changed = 0;
