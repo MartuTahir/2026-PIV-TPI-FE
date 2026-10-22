@@ -250,6 +250,10 @@ export interface NewActivity {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  // Initial prerequisite rule for a newly created node. The backend saves it in the same
+  // transaction as the node, so it does not freeze unlocks that nobody reached yet.
+  prerequisiteMode?: PrerequisiteMode;
+  prerequisiteNodeIds?: string[];
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }
