@@ -2,31 +2,58 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View current terms",
-    "viewFullWithVersion": "View current terms ({{ version }})",
-    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
-    "acceptLabel": "I accept the Terms and Conditions"
+    "acceptPrefix": "I accept the",
+    "linkLabel": "Terms and Conditions",
+    "drawerTitle": "Terms and Conditions",
+    "drawerVersion": "Current version {{ version }}",
+    "currentLabel": "Current version",
+    "changeSummaryLabel": "Summary of changes:",
+    "close": "Close",
+    "accept": "Accept"
+  },
+  "termsSectionChange": {
+    "same": "Unchanged",
+    "changed": "Changed",
+    "label": "Your section ({{ role }}) compared with version {{ version }}"
   },
   "termsHistory": {
-    "title": "View previous versions",
-    "summary": "Public history of every version of the Terms and Conditions.",
+    "title": "Versions",
     "loading": "Loading the history…",
     "loadError": "We couldn't load the history. Try again in a few seconds.",
-    "empty": "There are no retired versions yet.",
+    "empty": "There are no versions yet.",
     "entryTitle": "Version {{ version }}",
-    "noun": "versions"
+    "currentEntryTitle": "Version {{ version }} (current)",
+    "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} previous versions",
+    "showingAll": "Showing {{ count }} versions",
+    "showingOne": "Showing 1 version",
+    "accept": "Accept now",
+    "accepting": "Accepting…",
+    "revoke": "Withdraw my acceptance",
+    "close": "Close",
+    "noun": "versions",
+    "help": {
+      "title": "Versions",
+      "step1": "Public history of every version of the Terms and Conditions."
+    }
   },
   "myTermsHistory": {
     "title": "Acceptance history",
-    "summary": "A log of when you accepted or revoked each version.",
+    "help": {
+      "title": "Acceptance history",
+      "step1": "A log of when you accepted or revoked each version."
+    },
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
     "entryVersion": "Version {{ version }}",
     "noun": "events",
+    "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} events",
+    "showingAll": "Showing {{ count }} events",
+    "showingOne": "Showing 1 event",
     "events": {
       "ACCEPTED": "You accepted",
-      "REVOKED": "You revoked"
+      "REVOKED": "You revoked",
+      "CANCELLED": "Cancelled"
     }
   },
   "errors": {
@@ -467,7 +494,53 @@
       },
       "binary": "BIN",
       "showMore": "Show more lines",
-      "loadingLines": "Loading lines…"
+      "loadingLines": "Loading lines…",
+      "review": {
+        "label": "Review of the submission",
+        "none": "No pending review.",
+        "pending": "Pending",
+        "pendingOne": "Pending review · {{ count }} comment",
+        "pendingMany": "Pending review · {{ count }} comments",
+        "publish": "Publish review",
+        "publishHint": "Add at least one comment to publish the review.",
+        "publishTitle": "Publish review",
+        "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
+        "summaryLabel": "Summary (optional)",
+        "summaryHint": "A general message for the whole review.",
+        "commentLine": "Comment on line {{ line }}",
+        "lineTitle": "Line {{ line }}",
+        "rangeTitle": "Lines {{ start }} to {{ end }}",
+        "editing": "Edit comment",
+        "publishedOn": "Published on {{ date }}",
+        "reviewer": "Teacher",
+        "bodyLabel": "Comment",
+        "suggest": "Suggest change",
+        "removeSuggestion": "Remove suggestion",
+        "suggestionLabel": "Suggested code",
+        "suggestionHint": "Replaces the commented lines. Leave empty to delete them.",
+        "suggested": "Suggested change",
+        "add": "Add comment",
+        "saveEdit": "Save changes",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "fields": {
+          "body": "Write the comment before saving it.",
+          "suggestion": "The suggested change is not valid."
+        },
+        "errors": {
+          "validation": "Check the comment data.",
+          "forbidden": "You are not allowed to review this submission.",
+          "notFound": "We could not find the submission or the comment. Reload the page.",
+          "conflictSave": "The submission is not available for comments.",
+          "conflictPublish": "There are no comments to publish.",
+          "serviceDown": "The membership service is not responding. Try again in a moment.",
+          "failed": "The action could not be completed. Try again."
+        },
+        "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
+        "deleteTitle": "Delete comment",
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone."
+      }
     },
     "teacher": {
       "back": "Back to tracking",
@@ -2443,7 +2516,8 @@
       "themeToDark": "Switch to dark theme",
       "signOut": "Sign out",
       "signOutConfirmTitle": "Sign out?",
-      "signOutConfirmText": "Are you sure you want to sign out?"
+      "signOutConfirmText": "Are you sure you want to sign out?",
+      "aiKeys": "My AI keys"
     },
     "roles": {
       "STUDENT": "Student",
@@ -2481,8 +2555,9 @@
       }
     },
     "acceptTerms": {
-      "title": "Terms and conditions",
-      "lead": "To continue, you have to accept or reject the current terms and conditions.",
+      "cardLabel": "Terms and Conditions. Press Enter to read them.",
+      "title": "Terms and Conditions",
+      "lead": "Accept the current version to enter the platform.",
       "accept": "Accept",
       "reject": "I don't accept",
       "errors": {
@@ -2955,7 +3030,7 @@
       "lead": "Academic code of conduct and use of the virtual campus.",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
-      "close": "Close terms",
+      "close": "Close",
       "version": "Version {{ version }}",
       "loading": "Loading the terms…",
       "loadError": "We couldn't load the terms. Try again in a few seconds.",
@@ -2963,10 +3038,6 @@
       "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
       "graceAccept": "Accept now",
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
-      "currentNoticeTitle": "New version in force ({{ version }})",
-      "currentNoticeBody": "This version is already in force and does not block your use. You can read it below, accept it or mark it as seen.",
-      "currentNoticeDismiss": "Got it",
-      "currentNoticeAccept": "Accept now",
       "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
@@ -2976,7 +3047,9 @@
       "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
       "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
       "upcomingRead": "Read",
-      "upcomingHide": "Hide",
+      "upcomingOptionalNote": "Accepting it is optional: you can keep using the platform with the version you already accepted.",
+      "upcomingRequiredNote": "To keep using the platform, accept it before {{ deadline }}.",
+      "upcomingDrawerTitle": "Version {{ version }}",
       "upcomingAccept": "Accept now",
       "upcomingDismiss": "Dismiss for now",
       "upcomingAlreadyAccepted": "You already accepted this version. It will take effect on the date shown.",
@@ -3346,6 +3419,10 @@
         "title": "Trusted devices",
         "step1": "On these browsers we do not ask for the verification code when you sign in."
       }
+    },
+    "aiKeys": {
+      "title": "My AI keys",
+      "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     }
   },
   "levelHud": {
@@ -6055,6 +6132,31 @@
         "noStudents": "This course has no enrolled students.",
         "pickCourseFirst": "Pick a course to see its students.",
         "unnamedStudent": "Unnamed student",
+        "list": {
+          "tab": "Manual alerts",
+          "caption": "Manual alerts sent",
+          "columns": {
+            "title": "Alert",
+            "course": "Course",
+            "recipients": "Recipients",
+            "notices": "Notices",
+            "sentAt": "Sent",
+            "author": "Author"
+          },
+          "recipients": {
+            "allCourse": "Whole course",
+            "selected": "Chosen students"
+          },
+          "noticesCount": "{{ count }} notices",
+          "noticesCountOne": "{{ count }} notice",
+          "unnamedCourse": "Unnamed course",
+          "unnamedAuthor": "Unnamed user",
+          "emptyTitle": "No manual alerts sent yet",
+          "emptyDescription": "A manual alert is a notice you write for the students of a course, with no threshold behind it.",
+          "noun": "alerts",
+          "loadErrorTitle": "The manual alerts could not be loaded",
+          "loadErrorBody": "Try again in a few seconds."
+        },
         "cancel": "Cancel",
         "send": "Send alert",
         "sending": "Sending…",
@@ -6157,6 +6259,67 @@
         "templateNamePlaceholder": "E.g.: Weekly course pass rate",
         "favorite": "Mark as favorite",
         "saveTemplate": "Save template"
+      }
+    },
+    "reportExport": {
+      "title": "Export reports",
+      "description": "The file is generated on the server. We will let you know here when it is ready and you will be able to download it for 24 hours.",
+      "fields": {
+        "report": "Report",
+        "course": "Course",
+        "format": "Format"
+      },
+      "types": {
+        "cohortSummary": "Course summary",
+        "teacherPanel": "Teacher panel",
+        "studentsAtRisk": "Students at risk",
+        "dynamicMetrics": "Dynamic metrics",
+        "parametersAudit": "Parameters audit"
+      },
+      "platformOnlyHint": "This report covers the whole platform.",
+      "courseRequired": "The course is required for this report.",
+      "wholePlatform": "The whole platform",
+      "unnamedCourse": "Unnamed course",
+      "submit": {
+        "generate": "Generate {{ format }}",
+        "generating": "Generating…"
+      },
+      "ready": {
+        "title": "Your file is ready",
+        "availableUntil": "available until",
+        "download": "Download now",
+        "dismiss": "Dismiss notice",
+        "downloadLabel": "Download now {{ report }} · {{ course }} ({{ format }})"
+      },
+      "jobs": {
+        "label": "Exports of this session",
+        "availableUntil": "Available until",
+        "download": "Download",
+        "downloading": "Downloading…",
+        "downloadLabel": "Download {{ report }} · {{ course }} ({{ format }})"
+      },
+      "error": {
+        "title": "The export could not be completed"
+      },
+      "errors": {
+        "forbiddenCourse": "You do not have access to the reports of that course.",
+        "forbiddenReport": "You do not have permission to export this report.",
+        "notFound": "We could not find that export. Generate it again.",
+        "generic": "We could not complete the request. Try again in a few seconds.",
+        "stillRunning": "The export is still running. Generate it again in a few minutes.",
+        "expired": "The download link has expired. Generate the file again."
+      },
+      "failedDetail": "We could not generate the file. Try again in a few seconds.",
+      "toast": {
+        "ready": "Your {{ format }} is ready",
+        "failed": "The {{ format }} could not be generated"
+      },
+      "status": {
+        "pending": "Pending",
+        "processing": "Processing",
+        "completed": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
       }
     },
     "parameterEditor": {
@@ -6279,7 +6442,10 @@
       "loading": "Loading versions…",
       "loadError": "We couldn't load the versions. Try again in a few seconds.",
       "scheduledTitle": "There's already a scheduled version",
-      "scheduledBody": "Version {{ version }} becomes active on {{ date }}. Cancel it to schedule another one.",
+      "scheduledBody": "Version {{ version }} becomes active on {{ date }}.",
+      "scheduledRequiresApproval": "Requires explicit acceptance.",
+      "scheduledNoApproval": "Does not require explicit acceptance: users may accept it voluntarily.",
+      "scheduledGrace": "Grace period until {{ date }}.",
       "cancelSchedule": "Cancel schedule",
       "status": {
         "DRAFT": "Draft",
@@ -6290,22 +6456,90 @@
       "newDraft": "New version",
       "draftsTitle": "Drafts",
       "noDrafts": "There are no drafts yet.",
+      "nounDrafts": "drafts",
+      "nounVersions": "versions",
+      "help": {
+        "drafts": {
+          "title": "Drafts",
+          "step1": "Versions that are not out yet. You can edit, schedule or delete them; once scheduled, a draft stops being one."
+        },
+        "versions": {
+          "title": "Published versions",
+          "step1": "The scheduled one, the current one and the retired ones. You can read each text by role and language, and cancel the scheduled one."
+        }
+      },
       "publishedTitle": "Published versions",
       "noPublished": "No version has been published yet.",
-      "regressiveHint": "Can't be scheduled: there's already an active version newer than this one.",
       "edit": "Edit",
       "view": "View",
       "schedule": "Schedule",
       "delete": "Delete draft",
       "editDraft": "Edit draft",
       "versionCode": "Version code",
-      "versionCodeHint": "Format X.Y.Z (e.g. 1.2.0). It has to be higher than the current version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x) - but going straight to v2.x.x, or raising minor/patch freely, is fine. Can't be changed after the version is created.",
+      "versionCodeScheduleHint": "Format X.Y.Z (e.g. 1.2.0): X and Y a single digit, Z up to two. It has to be higher than every published version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x), but raising minor or patch is fine. It is chosen here so drafts never hold on to reserved numbers.",
+      "allRoles": "All",
+      "draftUntitled": "Draft without a summary",
+      "audit": {
+        "title": "Audit",
+        "help": {
+          "title": "Audit",
+          "step1": "A record of what was done with the versions (drafts, schedules, cancellations, activations) and of what each person did with their acceptance (accept, withdraw, decline).",
+          "step2": "It can only be read and filtered: no entry can be edited or deleted."
+        },
+        "loading": "Loading the audit…",
+        "loadError": "We couldn't load the audit. Try again in a few seconds.",
+        "empty": "No entries match the filters.",
+        "noun": "entries",
+        "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
+        "filterAction": "Entry",
+        "allActions": "All",
+        "filterVersion": "Version",
+        "filterVersionPlaceholder": "E.g. 1.0.4",
+        "filterUser": "Person",
+        "filterUserPlaceholder": "Name or email",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "clear": "Clear filters",
+        "system": "System",
+        "draftOf": "Draft {{ id }}",
+        "about": "about {{ person }}",
+        "details": {
+          "signUp": "On sign-up",
+          "backfill": "Recorded before the audit existed",
+          "replaced": "Replaced by {{ version }}",
+          "launch": "Effective: {{ start }} · Deadline to accept: {{ deadline }}",
+          "launchNoDeadline": "Effective: {{ start }} · No explicit acceptance required"
+        },
+        "actions": {
+          "VERSION_DRAFT_CREATED": "Draft created",
+          "VERSION_DRAFT_EDITED": "Draft edited",
+          "VERSION_DRAFT_DELETED": "Draft deleted",
+          "VERSION_SCHEDULED": "Version scheduled",
+          "VERSION_SCHEDULE_CANCELLED": "Schedule cancelled",
+          "VERSION_ACTIVATED": "Version activated",
+          "VERSION_RETIRED": "Version retired",
+          "ACCEPTED": "Accepted",
+          "ACCEPTED_EARLY": "Accepted before it took effect",
+          "REVOKED": "Withdrew their acceptance",
+          "EARLY_ACCEPTANCE_WITHDRAWN": "Withdrew the early acceptance",
+          "EARLY_ACCEPTANCE_VOIDED": "Early acceptance voided",
+          "REJECTED": "Declined"
+        }
+      },
+      "readDraftChanges": "Read this version's changes",
+      "draftChangesTitle": "This version's changes",
+      "draftCreated": "Created on {{ date }}",
+      "draftEdited": "Edited on {{ date }}",
+      "rowActions": "Actions for {{ version }}",
+      "scheduleDraft": "Draft to schedule",
+      "back": "Back",
       "changeSummary": "Change summary",
       "locale": "Language",
       "readingRegion": "Text of version {{ version }} for {{ role }}",
       "role": "Role",
       "close": "Close",
       "missingLocales": "Missing content in: {{ locales }}. The fallback language will show until you fill it in.",
+      "acceptSection": "Accept",
       "localeMissingHint": "There's no text in this language yet. The fallback language will show instead.",
       "sectionContent": "Content",
       "sectionSummaryMissing": "Missing text in this language",
@@ -6317,9 +6551,10 @@
       "effectiveFrom": "Becomes active",
       "effectiveFromHint": "Pick a date between tomorrow and the next 30 days. If the current version took effect less than {{ days }} day(s) ago, you'll need to wait out that period before scheduling a new one.",
       "requiresApproval": "Requires explicit approval",
-      "requiresApprovalHint": "If on, you'll be able to pick a deadline to accept it. Until then it's just a notice; from then on, whoever hasn't accepted gets blocked. If off, this version is auto-approved for everyone and they just get a notification.",
+      "requiresApprovalHint": "On: whoever hasn't accepted by the deadline is blocked until they do (until then it's just a notice, and they can accept early). Off: nobody is blocked; they keep using the platform with the version they already accepted and can accept the new one whenever they like, from their profile.",
       "enforcementDate": "Deadline to accept",
       "enforcementDateHint": "From this date on, whoever hasn't accepted gets blocked. Before it, it's just a notice, with the option to accept early. Defaults to the active date (immediate blocking); pick a later one to give a grace period.",
+      "saveAndSchedule": "Save and schedule",
       "confirmSchedule": "Schedule",
       "scheduleConfirmTitle": "Schedule and notify every user?",
       "scheduleConfirmText": "This will let every active user on the platform know a new Terms and Conditions version has been scheduled. Double-check the dates before confirming.",
@@ -6335,10 +6570,10 @@
         "cancelScheduleFailed": "We couldn't cancel the schedule. Try again in a few seconds.",
         "deleteFailed": "We couldn't delete the draft. Try again in a few seconds.",
         "effectiveFromOutOfRange": "The active date has to be between tomorrow and 30 days from now (and respect the cooldown since the last version).",
-        "versionCodeInvalidFormat": "The format has to be X.Y.Z (e.g. 1.2.0).",
+        "versionCodeInvalidFormat": "The format has to be X.Y.Z (e.g. 1.2.0), with X and Y a single digit and Z up to two.",
+        "versionCodeInUse": "That version code is already used by another version. Pick another.",
         "versionCodeRegressive": "That version isn't higher than the current one. Pick a later one.",
         "versionCodeMajorSkip": "You can't skip a major version number directly. The next allowed major is v{{ nextMajor }}.0.0 (or raise minor/patch within the current major).",
-        "versionRegressiveSchedule": "This version isn't higher than the active one ({{ active }}). It can't be scheduled.",
         "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
         "enforcementDateRequired": "Set the deadline to accept.",
         "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
@@ -7277,6 +7512,20 @@
         "actor": {
           "system": "System"
         },
+        "page": {
+          "title": "Audit",
+          "description": "History of administrative actions.",
+          "loadErrorTitle": "The audit could not be loaded",
+          "exportPartialTitle": "Partial export",
+          "exportErrorTitle": "The audit could not be exported",
+          "noun": "records",
+          "navLabel": "Audit pagination"
+        },
+        "export": {
+          "label": "Export",
+          "exporting": "Exporting…",
+          "groupLabel": "Export the filtered audit, up to {{ max }} records"
+        },
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
@@ -7419,17 +7668,38 @@
         },
         "card": {
           "actions": "Actions",
-          "active": "Active",
           "createdAt": "Loaded on {{ date }}",
           "rotatedAt": "Rotated on {{ date }}",
-          "noKey": "No key needed",
           "edit": "Edit",
           "rotate": "Rotate key",
           "test": "Test connection",
           "remove": "Remove provider",
+          "detail": "See details",
+          "notInUse": "Not in use",
+          "inUseOne": "Used by {{ count }} function",
+          "inUseMany": "Used by {{ count }} functions"
+        },
+        "status": {
+          "active": "Active",
+          "disabled": "Disabled",
+          "unknown": "Status: {{ state }}",
+          "lastTest": "Last test: {{ result }}"
+        },
+        "detail": {
+          "subtitle": "Provider details",
+          "protocol": "Protocol",
+          "destination": "Destination",
+          "baseUrl": "Base URL",
+          "key": "Key",
+          "noKey": "No key needed",
+          "keyDate": "Last key update",
+          "models": "Registered models",
+          "noModels": "No models registered yet.",
+          "kindChat": "Chat",
+          "kindEmbedding": "Embeddings",
           "usedBy": "Used by",
           "inCourse": "(in a course)",
-          "unused": "No function. Available models: {{ count }}."
+          "noUsage": "No function uses this provider."
         },
         "drawer": {
           "addTitle": "Add provider",
@@ -7511,8 +7781,8 @@
           "removedBody": "Its key was deleted from the vault."
         },
         "mineTitle": "My keys",
-        "mineLede": "Your API keys. You use them in any course you teach, and only you see and manage them.",
-        "mineNote": "Rotating a key changes it in every course that uses it. Usage with your keys counts against each course's AI budget.",
+        "mineLede": "Your personal API keys. Only you see and manage them, and they are used only in the courses where you turn them on.",
+        "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
@@ -7625,44 +7895,6 @@
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}"
-      },
-      "setup": {
-        "open": "Use a key in this course",
-        "openHint": "Pick one of your keys, the model and the functions in one step.",
-        "title": "Use in this course",
-        "subtitle": "One of your keys, the model and the functions that use it",
-        "noKeysTitle": "You have not added keys yet",
-        "noKeysBody": "Add a key in My keys and come back to this step.",
-        "key": "Key",
-        "keyPlaceholder": "Pick one of your keys",
-        "keyHint": "Only your keys show up. Another teacher's key cannot be used here.",
-        "addKey": "Add a new key",
-        "newKey": "{{ name }} (new, saved when applied)",
-        "model": "Model",
-        "modelPlaceholder": "Pick a model",
-        "modelHint": "The ones you registered and the ones the provider offers with that key.",
-        "noModels": "This key has no models yet. Test the connection in My keys.",
-        "functions": "Functions that use it",
-        "uses": {
-          "TUTOR": "Answers the students' questions.",
-          "MODERATOR": "Reviews messages before they reach the tutor.",
-          "EVALUATOR": "Grades attempts; it stays pending until it is calibrated.",
-          "EMBEDDING": "Indexes the course material to search it."
-        },
-        "evaluatorTitle": "The evaluator needs calibration",
-        "evaluatorBody": "It stays pending until it passes the course calibration. Meanwhile the course keeps its previous evaluator.",
-        "failedTitle": "Nothing was applied",
-        "allOrNothing": "Everything is applied together: if something fails, nothing changes.",
-        "apply": "Use in this course",
-        "applying": "Applying…",
-        "done": "Done: the course uses {{ model }}",
-        "doneBody": "For {{ functions }}.",
-        "doneEvaluator": "For {{ functions }}. The evaluator stays pending calibration.",
-        "errors": {
-          "key": "Pick one of your keys.",
-          "model": "Pick a model of that key.",
-          "functions": "Pick at least one function."
-        }
       }
     },
     "calibration": {
@@ -10070,7 +10302,8 @@
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
-      "settings": "Settings"
+      "settings": "Settings",
+      "parameters": "Parameters"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -10122,7 +10355,7 @@
       },
       "aiSettings": {
         "title": "Course AI",
-        "description": "AI keys and models of the course"
+        "description": "Your personal key and the AI your students use"
       },
       "calibrationCase": {
         "description": "Conversation, context and human scores of a reference case.",
@@ -10171,6 +10404,14 @@
       "calibrationShadow": {
         "title": "Shadow runs",
         "description": "Compare a candidate rubric with the active one"
+      },
+      "calibrationOverlays": {
+        "title": "Challenge own rubric",
+        "description": "Versions of the own rubric of a challenge"
+      },
+      "calibrationOverlay": {
+        "title": "Challenge rubric editor",
+        "description": "Dimensions, weights and publishing of the own rubric of a challenge"
       }
     },
     "archiveErrors": {
@@ -10190,11 +10431,6 @@
     },
     "settings": {
       "title": "Course settings",
-      "tabsAria": "Cohort settings sections",
-      "tabs": {
-        "settings": "Settings",
-        "parameters": "Course parameters"
-      },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
         "ACTIVE": "Active",
@@ -10448,8 +10684,7 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
-      "createChallenge": "Create challenge",
-      "addChallenge": "Add challenge",
+      "challenge": "Challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -11456,6 +11691,7 @@
         "columns": {
           "index": "No.",
           "student": "Student",
+          "studentNumber": "Student ID",
           "status": "Status",
           "observation": "Notes",
           "alerts": "Alerts"
@@ -11482,6 +11718,12 @@
         "saving": "Saving…",
         "saved": "Attendance saved.",
         "discard": "Back",
+        "leave": {
+          "title": "Leave without saving",
+          "body": "You have unsaved changes in the attendance. If you leave, they will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
         "nextKey": {
           "label": "Key to move to the next student",
           "change": "Next student: {{ key }} (change)",
@@ -11505,6 +11747,7 @@
           "flagged": "Students flagged"
         },
         "columns": {
+          "studentNumber": "Student ID",
           "student": "Student",
           "absences": "Absences",
           "attendance": "Attendance",
@@ -11551,12 +11794,14 @@
         "cellAria": "Your status in the class of {{ date }}: {{ status }}",
         "stats": {
           "attendance": "My attendance",
-          "absences": "My absences"
+          "absences": "My absences",
+          "ofClasses": "of {{ count }} classes"
         },
         "columns": {
           "date": "Date",
           "method": "Type",
-          "status": "Status"
+          "status": "Status",
+          "observation": "Note"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11656,6 +11901,12 @@
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "close": "Close class",
         "reopen": "Reopen class",
+        "leave": {
+          "title": "Leave the QR attendance",
+          "body": "If you leave, the class will be closed and students will no longer be able to register their attendance with the code.",
+          "stay": "Stay in the class",
+          "confirm": "Close class and leave"
+        },
         "tabPanel": "Professor panel",
         "tabProjector": "Projector view",
         "live": "Live",
@@ -12000,8 +12251,57 @@
     },
     "aiSettings": {
       "title": "Course AI",
-      "intro": "API keys of this course and which model each AI function uses in it.",
-      "loading": "Loading the course…"
+      "intro": "Your personal key in this course and which AI your students use.",
+      "loading": "Loading the course…",
+      "personal": {
+        "title": "Your key in this course",
+        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The @agent, the material chat, moderation, embeddings and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
+        "manage": "Manage my keys",
+        "add": "Add a key",
+        "noKeysTitle": "You have not added a personal key yet",
+        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noModels": "Your keys do not offer chat models yet.",
+        "model": "Model of your key",
+        "modelPlaceholder": "Pick a model",
+        "use": "Use my key",
+        "using": "Turning on…",
+        "stop": "Stop using my key",
+        "stopOther": "Go back to the platform AI",
+        "stopping": "Saving…",
+        "platform": "Uses the platform AI.",
+        "mineActive": "Uses your key: {{ key }} · {{ model }}",
+        "otherActive": "Uses the personal key of another teacher of the course.",
+        "unavailable": "Your key or its model is no longer available: the platform AI is used.",
+        "statusPlatform": "Platform",
+        "statusMine": "Your key",
+        "statusOther": "Another teacher",
+        "uses": {
+          "generator": {
+            "title": "What you generate",
+            "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
+          },
+          "tutor": {
+            "title": "Your students’ tutor",
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
+          }
+        },
+        "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
+        "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "activated": "Your key is on",
+        "stopped": "Back to the platform AI",
+        "keyAdded": "Your key is saved in your account",
+        "loadError": "Your key in this course could not be loaded."
+      },
+      "functions": {
+        "title": "What your students use",
+        "lede": "The student functions use the platform AI. Only the administration changes them.",
+        "platform": "Platform",
+        "course": "Picked for this course",
+        "pending": "Waiting for the course calibration",
+        "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
+        "unknownModel": "Platform model",
+        "loadError": "The course functions could not be loaded."
+      }
     },
     "grades": {
       "heading": "Grades",
@@ -12335,6 +12635,11 @@
           "rebased": "Draft updated to the current course calibration.",
           "passed": "The challenge calibration passed.",
           "failed": "The challenge calibration did not pass."
+        },
+        "rubric": {
+          "title": "Challenge rubric",
+          "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
+          "link": "View or edit the challenge rubric"
         }
       },
       "caseEditor": {
@@ -13117,6 +13422,56 @@
           "noActive": "The course has no active calibration to compare with.",
           "invalid": "The server rejected the run: check that the candidate is not the active rubric and that the number of cases is not over the maximum.",
           "notFound": "The chosen rubric or Golden Set no longer exists in the course."
+        }
+      },
+      "overlays": {
+        "title": "Challenge own rubric",
+        "intro": "A challenge can have its own rubric with the dimensions you define, instead of the course ones. It starts from a published course rubric and is published in versions.",
+        "back": "Back to the versions",
+        "createTitle": "New challenge rubric",
+        "name": "Name",
+        "baseline": "Source course rubric",
+        "baselineHint": "Only published course rubrics are offered.",
+        "noBaseline": "The course needs at least one published rubric to create a challenge rubric.",
+        "create": "Create draft",
+        "listTitle": "Versions",
+        "empty": "This challenge has no own rubric yet",
+        "emptyBody": "Create a draft to define its dimensions.",
+        "loadError": "The versions of this challenge could not be loaded.",
+        "loadOneError": "This version could not be loaded.",
+        "baselineLoadError": "The course rubrics could not be loaded.",
+        "leave": {
+          "title": "Leave without saving the rubric?",
+          "body": "The changes you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
+        "editor": {
+          "title": "Challenge rubric",
+          "intro": "Define one or more dimensions, each with a criterion, a weight and the three anchors (behavior, example and score). To publish, the weights must add up to 100.",
+          "general": "General data",
+          "userPrompt": "Message for the grading",
+          "userPromptHint": "Optional. Guides the evaluator on what to look at in this challenge.",
+          "noDimensions": "The rubric has no dimensions yet.",
+          "keyHint": "Unique in this rubric. It identifies the score of the dimension.",
+          "save": "Save draft",
+          "saving": "Saving…",
+          "saved": "Draft saved",
+          "publish": "Publish",
+          "publishing": "Publishing…",
+          "published": "Rubric published"
+        },
+        "effective": {
+          "title": "Effective profile",
+          "summary": "What applies to this challenge with this version",
+          "error": "The effective profile could not be loaded."
+        },
+        "errors": {
+          "noDimensions": "Add at least one dimension to publish.",
+          "invalid": "The server rejected the rubric: {{ detail }}",
+          "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
+          "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state."
         }
       }
     },
@@ -14085,6 +14440,8 @@
     "create": "Create challenge and add {{ count }} questions to the quiz"
   },
   "avatarPanel": {
+    "saveFailedTitle": "We could not save your avatar",
+    "saveFailedDetail": "It is only saved in this browser for now. Check your connection and make another change to retry.",
     "class": {
       "Knight": "Knight",
       "Barbarian": "Barbarian",
@@ -14795,6 +15152,8 @@
         "PRACTICAL": "Practical"
       }
     },
+    "createChallenge": "Create a new challenge",
+    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
@@ -17729,6 +18088,7 @@
     "thread": {
       "back": "Back to community",
       "answersCount": "Answers ({{ count }})",
+      "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
       "answerPlaceholder": "Write your answer here...",
@@ -17778,7 +18138,56 @@
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
       "loadingMore": "Loading more answers...",
-      "tagsAria": "Post tags"
+      "tagsAria": "Post tags",
+      "actions": {
+        "postLabel": "Post actions",
+        "answerLabel": "Answer actions",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "edit": {
+        "title": "Edit post",
+        "answerTitle": "Edit answer",
+        "titleLabel": "Title",
+        "titleHint": "Between 10 and 255 characters.",
+        "tagsLabel": "Tags",
+        "tagsHint": "Between 1 and 5, comma-separated.",
+        "contentLabel": "Content",
+        "reasonLabel": "Edit reason",
+        "reasonHint": "Mandatory when editing someone else's content.",
+        "save": "Save changes",
+        "saving": "Saving...",
+        "cancel": "Cancel",
+        "errors": {
+          "titleRequired": "Title cannot be empty.",
+          "titleLength": "Title must be between 10 and 255 characters.",
+          "tagsCount": "Must include between 1 and 5 tags.",
+          "contentRequired": "Content cannot be empty.",
+          "contentLength": "Content cannot exceed 30,000 characters.",
+          "reasonRequired": "Reason is required when editing third-party content.",
+          "reasonLength": "Reason cannot exceed 500 characters.",
+          "validationFailed": "Please review the information entered in the edit form."
+        },
+        "summary": {
+          "title": "Review the following fields:"
+        },
+        "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
+        "successPost": "Post updated successfully.",
+        "successAnswer": "Answer updated successfully.",
+        "error": "Could not save changes. Please try again later."
+      },
+      "deleteConfirm": {
+        "postTitle": "Delete post?",
+        "postMessage": "Are you sure you want to delete this post? Existing answers will be kept, but the post content will no longer be visible.",
+        "answerTitle": "Delete answer?",
+        "answerMessage": "Are you sure you want to delete this answer? This action cannot be undone.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "successPost": "Post deleted successfully.",
+        "successAnswer": "Answer deleted successfully.",
+        "error": "Could not delete content. Please try again later."
+      },
+      "deletedContent": "Deleted content"
     },
     "votes": {
       "upvote": "Upvote",

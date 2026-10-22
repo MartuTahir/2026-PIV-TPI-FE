@@ -425,36 +425,8 @@
                     </div>
                   </generic-callout>
                 }
-                @if (currentUnacknowledged(); as current) {
-                  <generic-callout
-                    tone="info"
-                    [title]="
-                      'profile.terms.currentNoticeTitle' | t: { version: current.versionCode }
-                    "
-                  >
-                    <p>{{ 'profile.terms.currentNoticeBody' | t }}</p>
-                    @if (currentNoticeError()) {
-                      <generic-callout tone="danger">{{ currentNoticeError() }}</generic-callout>
-                    }
-                    <div class="row start">
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="currentNoticeDismissing()"
-                        (click)="dismissCurrentNotice()"
-                      >
-                        {{ 'profile.terms.currentNoticeDismiss' | t }}
-                      </generic-button>
-                      <generic-button
-                        variant="primary"
-                        size="sm"
-                        [disabled]="currentNoticeAccepting()"
-                        (click)="acceptCurrentNotice()"
-                      >
-                        {{ 'profile.terms.currentNoticeAccept' | t }}
-                      </generic-button>
-                    </div>
-                  </generic-callout>
+                @if (currentNoticeError()) {
+                  <generic-callout tone="danger">{{ currentNoticeError() }}</generic-callout>
                 }
                 @if (upcomingTerms(); as upcoming) {
                   <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
@@ -475,19 +447,23 @@
                             }
                     "
                   >
+                    <!-- Said outright: a student should know whether this one has to be accepted. -->
+                    <p>
+                      {{
+                        (upcomingOptional()
+                          ? 'profile.terms.upcomingOptionalNote'
+                          : 'profile.terms.upcomingRequiredNote'
+                        ) | t: { deadline: deadline ?? '' }
+                      }}
+                    </p>
                     @if (upcomingAlreadyAccepted()) {
                       <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
                     } @else if (upcomingDismissed()) {
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
                     }
                     <div class="row start">
-                      <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
-                        {{
-                          (readingUpcoming()
-                            ? 'profile.terms.upcomingHide'
-                            : 'profile.terms.upcomingRead'
-                          ) | t
-                        }}
+                      <generic-button variant="ghost" size="sm" (click)="openUpcoming()">
+                        {{ 'profile.terms.upcomingRead' | t }}
                       </generic-button>
                       @if (!upcomingAlreadyAccepted() && !upcomingDismissed()) {
                         <generic-button
@@ -505,8 +481,27 @@
                         </generic-button>
                       }
                     </div>
+                  </generic-callout>
 
-                    @if (readingUpcoming()) {
+                  <!-- Reading, accepting and withdrawing live in one place, like the current terms. -->
+                  @if (readingUpcoming()) {
+                    <generic-drawer
+                      [open]="true"
+                      size="xl"
+                      [title]="
+                        'profile.terms.upcomingDrawerTitle' | t: { version: upcoming.versionCode }
+                      "
+                      [closeLabel]="'profile.terms.close' | t"
+                      (closed)="closeUpcoming()"
+                    >
+                      <p class="muted">
+                        {{
+                          (upcomingOptional()
+                            ? 'profile.terms.upcomingOptionalNote'
+                            : 'profile.terms.upcomingRequiredNote'
+                          ) | t: { deadline: deadline ?? '' }
+                        }}
+                      </p>
                       <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
                       @if (upcomingDocResource.isLoading()) {
                         <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
@@ -515,15 +510,21 @@
                           {{ 'profile.terms.loadError' | t }}
                         </generic-callout>
                       } @else if (upcomingDocResource.value(); as doc) {
+                        <app-terms-section-change
+                          [role]="me.role"
+                          [from]="currentTermsResource.value()"
+                          [to]="doc"
+                        />
                         <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
                       }
-                      <!-- Acting on the version sits with its text, like the current terms. -->
-                      <div class="row end">
+                      @if (upcomingActionError()) {
+                        <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
+                      }
+                      <div footer class="confirm-actions">
                         @if (upcomingAlreadyAccepted()) {
                           <generic-button
-                            [block]="true"
                             variant="ghost"
-                            size="md"
+                            size="sm"
                             [destructive]="true"
                             [disabled]="upcomingWithdrawing()"
                             (click)="requestWithdrawUpcoming()"
@@ -537,9 +538,8 @@
                           </generic-button>
                         } @else {
                           <generic-button
-                            [block]="true"
                             variant="primary"
-                            size="md"
+                            size="sm"
                             [disabled]="upcomingAccepting()"
                             (click)="acceptUpcoming()"
                           >
@@ -551,33 +551,22 @@
                             }}
                           </generic-button>
                         }
+                        <generic-button variant="ghost" size="sm" (click)="closeUpcoming()">
+                          {{ 'profile.terms.close' | t }}
+                        </generic-button>
                       </div>
-                    }
-
-                    @if (upcomingActionError()) {
-                      <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
-                    }
-                  </generic-callout>
+                    </generic-drawer>
+                  }
                 }
-                <app-terms-acceptance
+                <app-terms-history
                   [role]="me.role"
-                  [showCheckbox]="false"
-                  [summaryInside]="true"
-                >
-                  <div class="row end">
-                    <generic-button
-                      [block]="true"
-                      variant="ghost"
-                      size="md"
-                      [destructive]="true"
-                      [disabled]="revoking()"
-                      (click)="requestRevoke()"
-                    >
-                      {{ (revoking() ? 'profile.busy.withdrawing' : 'profile.terms.revoke') | t }}
-                    </generic-button>
-                  </div>
-                </app-terms-acceptance>
-                <app-terms-history [role]="me.role" />
+                  [revocable]="true"
+                  [acceptable]="currentAcceptable()"
+                  [accepting]="currentNoticeAccepting()"
+                  (revokeRequested)="requestRevoke()"
+                  (acceptRequested)="acceptCurrent()"
+                  (currentOpened)="markCurrentSeen()"
+                />
                 <app-my-terms-history />
               </section>
             </generic-card>

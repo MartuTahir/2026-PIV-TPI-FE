@@ -174,6 +174,29 @@ Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
   o "por otro docente"): gana la última asignación.
 - Mientras un evaluador nuevo espera su calibración, el curso sigue con el anterior.
 
+### 3.5 La key personal solo para lo que genera el docente y el tutor (decisión del 21/10, OpenAPI 4.5.0)
+
+Reemplaza a 3.4 en lo que dice de "Usar en este curso" y de los selectores del curso.
+
+- **Curso → Configuración → pestaña "IA"** (al lado de "Ajustes" y "Parámetros del curso") explica
+  qué hay y abre la IA del curso (`/courses/:cohortId/settings/ai`).
+- **"Tu key en este curso"** (docente): dos filas, "Lo que generás vos" (generador, solo los pedidos de
+  ese docente) y "El tutor de tus alumnos" (uno por curso; si otro docente activa su key, reemplaza la
+  anterior). Cada fila dice si usa la plataforma, tu key o la de otro docente, deja elegir un modelo de
+  chat de mis keys (los registrados y los que ofrece el proveedor; si no está registrado, se registra
+  antes) y "Usar mi key" / "Dejar de usar" (o "Volver a la IA de la plataforma" si es de otro docente).
+  Llama a `GET`/`PUT`/`DELETE /llm/courses/{courseId}/personal-keys[/{generator|tutor}]`. Si la key
+  falló en las últimas 24 h, el dueño ve el aviso (`last_failure_at`).
+- **"Mis claves"** sigue en la misma página, plegado en un `GenericDisclosure`, para cargar una key sin
+  salir del curso; la key queda en la cuenta. También está en **Perfil → Mis keys de IA**
+  (`/profile/ai-keys`, capacidad `managePersonalAiKeys`, enlace en el menú del avatar).
+- **"Lo que usan tus alumnos"**: tutor, moderación, evaluador y embeddings, solo lectura, con el origen
+  (Plataforma o Elegido para este curso) y el modelo. Si un docente puso su key en el tutor, lo dice.
+  Solo un ADMIN ve las tarjetas editables de 3.3 en esta página.
+- Ya no existe "Usar una clave en este curso" ni su drawer: el back responde 422 a `ai-setup`, deja de
+  listar modelos de keys personales en `model-deployments` y responde 403 al docente que cambia una
+  función del curso.
+
 ## 4. Errores que la UI tiene que contemplar
 
 | HTTP                           | Quién       | Cuándo                                                           | Qué muestra el front                                        |

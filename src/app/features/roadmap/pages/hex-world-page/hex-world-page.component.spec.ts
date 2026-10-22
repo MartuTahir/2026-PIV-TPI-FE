@@ -17,6 +17,7 @@ import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
@@ -77,8 +78,20 @@ function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
 }
 
 describe('PlayComponent', () => {
+  // The world only needs the avatar lookup to resolve; the global avatar itself is covered by
+  // `avatar-modular-save.spec.ts` and the harbor specs.
+  const avatarStub = {
+    load: vi.fn().mockResolvedValue(undefined),
+    read: vi.fn().mockReturnValue(null),
+    buildAvatar: vi.fn().mockResolvedValue('Knight'),
+  };
+
   // The HUD renders the level through the t pipe (HU-38).
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), { provide: AvatarModularService, useValue: avatarStub }],
+    }),
+  );
 
   beforeEach(() => {
     localStorage.clear();

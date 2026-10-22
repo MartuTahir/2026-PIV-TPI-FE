@@ -915,9 +915,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.localPassed.set(this.visits.passed(id));
 
     // Character created in the avatar editor (modular config); without config, legacy Knight.
-    // The avatar is scoped to the course: load what the backend has for it before building.
+    // The avatar is global: load the student's one before building, whatever the course.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
-    await this.avatarModular.useCourse(id);
+    await this.avatarModular.load();
     const saved = this.avatarModular.read();
     if (saved) {
       this.avatarName.set(saved.characterClass);

@@ -202,6 +202,20 @@ export interface CreateAnswerRequest {
   contentMarkdown: string;
 }
 
+/** Body of PATCH /api/community/posts/{postId}. */
+export interface UpdatePostRequest {
+  title?: string;
+  tags?: string[];
+  contentMarkdown?: string;
+  reason?: string;
+}
+
+/** Body of PATCH /api/community/answers/{answerId}. */
+export interface UpdateAnswerRequest {
+  contentMarkdown?: string;
+  reason?: string;
+}
+
 // --- Reports and moderation (HU-C6.1, HU-C6.2) ---------------------------------------
 
 /** Kinds of content that can be reported or moderated. */

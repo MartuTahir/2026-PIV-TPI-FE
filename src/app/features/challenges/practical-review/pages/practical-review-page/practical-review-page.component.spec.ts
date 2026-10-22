@@ -196,66 +196,66 @@ describe('PracticalReviewPageComponent', () => {
     challengeBody = { id: 'c1', language: 'JAVA' };
   });
 
+  const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
+
+  /** The teacher route: the same page, with the cohort the tracking was opened for. */
+  const openTeacher = async (patch: Record<string, unknown> = DELIVERED): Promise<void> => {
+    await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+    http.expectOne(MOTOR('a1')).flush(motor(patch));
+    await answerTeacherReads();
+    await tick();
+  };
+
+  /** Answers the history and the progress of the student, the only reads of the list. */
+  const answerTeacherReads = async (rows: unknown[] = []): Promise<void> => {
+    await tick();
+    http.expectOne(TEACHER_HISTORY).flush(rows);
+    http.expectOne(TEACHER_PROGRESS).flush({ content: [], page: 0, total_pages: 1 });
+    await tick();
+  };
+
+  const tabLabels = (): string[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).map(
+      tab => tab.textContent?.trim() ?? '',
+    );
+
+  /** The evidence summary of the attempt, which names the student and the cohort. */
+  const summaryBody = (): Record<string, unknown> => ({
+    attemptId: 'a1',
+    studentId: 'student-1',
+    courseCohortId: 'cohort-1',
+    chainVerdict: 'OK',
+    sessions: [],
+    gaps: [],
+    flags: [],
+    capturers: [],
+    confidenceCounts: {},
+    anchors: [],
+  });
+
+  const answerSummary = async (): Promise<void> => {
+    http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summaryBody());
+    await tick();
+  };
+
+  /** Answers the cohort lookup that names the student. */
+  const answerName = async (content: unknown[] = []): Promise<void> => {
+    http
+      .expectOne(req => req.url.includes('/participants'))
+      .flush({ page: 0, totalPages: 1, content });
+    await tick();
+  };
+
+  /** Answers the Practical reads of a delivered attempt. */
+  const answerDelivery = async (): Promise<void> => {
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+  };
+
   describe('teacher mode', () => {
-    const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
-
-    /** The teacher route: the same page, with the cohort the tracking was opened for. */
-    const openTeacher = async (patch: Record<string, unknown> = DELIVERED): Promise<void> => {
-      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
-      http.expectOne(MOTOR('a1')).flush(motor(patch));
-      await answerTeacherReads();
-      await tick();
-    };
-
-    /** Answers the history and the progress of the student, the only reads of the list. */
-    const answerTeacherReads = async (rows: unknown[] = []): Promise<void> => {
-      await tick();
-      http.expectOne(TEACHER_HISTORY).flush(rows);
-      http.expectOne(TEACHER_PROGRESS).flush({ content: [], page: 0, total_pages: 1 });
-      await tick();
-    };
-
-    const tabLabels = (): string[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).map(
-        tab => tab.textContent?.trim() ?? '',
-      );
-
-    /** The evidence summary of the attempt, which names the student and the cohort. */
-    const summaryBody = (): Record<string, unknown> => ({
-      attemptId: 'a1',
-      studentId: 'student-1',
-      courseCohortId: 'cohort-1',
-      chainVerdict: 'OK',
-      sessions: [],
-      gaps: [],
-      flags: [],
-      capturers: [],
-      confidenceCounts: {},
-      anchors: [],
-    });
-
-    const answerSummary = async (): Promise<void> => {
-      http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summaryBody());
-      await tick();
-    };
-
-    /** Answers the cohort lookup that names the student. */
-    const answerName = async (content: unknown[] = []): Promise<void> => {
-      http
-        .expectOne(req => req.url.includes('/participants'))
-        .flush({ page: 0, totalPages: 1, content });
-      await tick();
-    };
-
-    /** Answers the Practical reads of a delivered attempt. */
-    const answerDelivery = async (): Promise<void> => {
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
-      http
-        .expectOne(PRACTICAL('a1', 'submission'))
-        .flush({ attempt_id: 'a1', files_available: true });
-      await tick();
-    };
-
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
       await openTeacher();
       await answerDelivery();
@@ -474,6 +474,7 @@ describe('PracticalReviewPageComponent', () => {
     component.selectTab('technical');
     await tick();
     http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+    http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
     await tick();
     const code = root.querySelector('app-submission-code-viewer');
     expect(code).not.toBeNull();
@@ -780,6 +781,67 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
   });
 
+  describe('code review', () => {
+    const REVIEWS = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
+
+    it('reads the published rounds from the student route, never the teacher one', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      http.expectNone(PRACTICAL('a1', 'code-reviews'));
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectNone(REVIEWS);
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({
+        published: [{ summary: null, published_at: '2026-10-20T12:00:00Z', comments: [] }],
+      });
+      await tick();
+
+      expect(fixture.componentInstance.reviewList()?.draft).toBeUndefined();
+      expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
+    });
+
+    it('keeps the code readable when the student cannot read the comments', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http
+        .expectOne(PRACTICAL('a1', 'code-reviews'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await tick();
+
+      expect(fixture.componentInstance.reviewList()).toBeNull();
+      expect(fixture.componentInstance.diff.value()).toBeDefined();
+    });
+
+    it('reads the code review for the teacher once the code is open', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectNone(REVIEWS);
+
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [], draft: null });
+      await tick();
+      expect(fixture.componentInstance.reviewList()).toEqual({ published: [], draft: null });
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectNone(PRACTICAL('a1', 'code-reviews'));
+      await tick();
+    });
+  });
+
   describe('code section', () => {
     const openCode = async (): Promise<void> => {
       await openReady();
@@ -789,6 +851,8 @@ describe('PracticalReviewPageComponent', () => {
         .flush({ attempt_id: 'a1', files_available: true });
       await tick();
       fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
       await tick();
     };
 
@@ -804,6 +868,7 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
       await tick();
       expect(text()).toContain('practicalReview.code.readOnly');
       http.expectNone(PRACTICAL('a1', 'submission/files'));
