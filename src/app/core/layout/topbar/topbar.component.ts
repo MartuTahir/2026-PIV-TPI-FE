@@ -41,6 +41,7 @@ import { AccountPreferencesComponent } from '../account-preferences/account-pref
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
+import { PermissionsService } from '../../services/permissions.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -107,6 +108,7 @@ export class TopbarComponent {
   protected readonly chatPanel = inject(ChatPanelStateService);
   private readonly chatPolling = inject(ChatUnreadPollingService);
   private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
   protected readonly unreadTotal = this.chatPolling.total;
   protected readonly unreadLabel = computed(() => {
     const total = this.unreadTotal();
@@ -181,6 +183,12 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+
+  /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
+  protected readonly managesAiKeys = computed(() => {
+    this.user();
+    return this.permissions.can('managePersonalAiKeys');
+  });
 
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 

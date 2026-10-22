@@ -21,7 +21,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
 
   const render = (entry: AuditEntry | null): HTMLElement => {
     fixture.componentRef.setInput('entry', entry);
-    fixture.componentRef.setInput('title', entry?.summaryLabel ?? '');
+    fixture.componentRef.setInput('heading', entry?.summaryLabel ?? '');
     fixture.componentRef.setInput('subtitle', 'Cambio de parámetro · 20/10/2026 14:30');
     fixture.detectChanges();
     return document.body;

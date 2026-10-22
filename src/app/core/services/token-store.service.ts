@@ -7,6 +7,22 @@ import { organizationLoginTree } from '../organization/organization-route.util';
 const BROADCAST_CHANNEL_NAME = 'fu-auth';
 const SESSION_CLEARED = 'session-cleared';
 const SESSION_CHANGED = 'session-changed';
+/**
+ * Browser-local hint about whether the HttpOnly session cookies are worth trying at boot. It is not
+ * a credential and carries no data: '1' = a session was established here, '0' = the server said
+ * there is none (or the user signed out), absent = never decided (fresh browser, or a session
+ * created before the hint existed). It is the one reviewed exception to FORBIDDEN #10 (AGENTS.md),
+ * allowed only because it is a data-less flag. Do not store anything else auth-related here.
+ *
+ * MIGRATION: everything that depends on where this lives is `sessionHint()` and
+ * `writeSessionHint()`. If the gateway ever sends a presence cookie (non-HttpOnly, same expiry as
+ * the refresh cookie), read it in `sessionHint()`, delete `writeSessionHint()` and its callers,
+ * and drop the eslint-disable in it plus the exception in AGENTS.md #10.
+ */
+const SESSION_HINT_KEY = 'fu-session-hint';
+
+/** What the browser knows before asking the server: see SESSION_HINT_KEY. */
+export type SessionHint = 'signed-in' | 'signed-out' | 'unknown';
 
 function claimsFromMe(me: MeResponse): SessionClaims {
   return {
@@ -25,14 +41,16 @@ function claimsFromMe(me: MeResponse): SessionClaims {
 }
 
 /**
- * In-memory session state — never persisted. Tokens travel in HttpOnly
+ * In-memory session state — never persisted (the only thing kept in the browser is the
+ * SESSION_HINT_KEY flag, which is not a credential). Tokens travel in HttpOnly
  * cookies (fu_at/fu_rt): the browser attaches them on every request and JS
  * can't read, write or delete them. There's nothing to store here and no JWT
  * to decode.
  *
  * Consequence: on page reload there's no synchronous way to know whether
  * there's a session — the server has to be asked (GET /api/users/me).
- * AuthService.restoreSession() does that on app boot (see app.config.ts).
+ * AuthService.restoreSessionOnBoot() does that on app boot (see app.config.ts), skipping the
+ * request only when sessionHint() says the server already answered "no session" here.
  *
  * Gate claims (est/pwd/onb) reflect the state as of the last call to /me
  * (login, refresh, or the bootstrap), not necessarily the current instant —
@@ -117,6 +135,28 @@ export class TokenStoreService {
       organizationId: me.organizationId ?? null,
       organizationSlug: me.organizationSlug ?? null,
     });
+    this.writeSessionHint(true);
+  }
+
+  /**
+   * What this browser remembers about the session. Only 'signed-out' lets the boot skip the
+   * server: 'unknown' covers fresh browsers and sessions that predate the hint, and both must ask.
+   */
+  sessionHint(): SessionHint {
+    try {
+      const stored = localStorage.getItem(SESSION_HINT_KEY);
+      if (stored === '1') return 'signed-in';
+      if (stored === '0') return 'signed-out';
+      return 'unknown';
+    } catch {
+      // Storage blocked: ask the server, as before the hint existed.
+      return 'unknown';
+    }
+  }
+
+  /** The server answered that there is no session here: the next boot won't ask again. */
+  rememberSignedOut(): void {
+    this.writeSessionHint(false);
   }
 
   /**
@@ -130,6 +170,7 @@ export class TokenStoreService {
    */
   markSessionEstablished(): void {
     this._authenticated.set(true);
+    this.writeSessionHint(true);
   }
 
   /** Partial merge with no network call — optimistic shortcut after finishing onboarding. */
@@ -148,12 +189,13 @@ export class TokenStoreService {
    * change-password.ts. That's why clear() doesn't navigate: it only notifies
    * the other tabs, and clearRemote() is what does it for them.
    */
-  clear(options: { broadcast?: boolean } = {}): void {
+  clear(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
     if (this._claims() || this._authenticated()) {
       this._scopeRevision.update(revision => revision + 1);
     }
     this._claims.set(null);
     this._authenticated.set(false);
+    if (!options.keepHint) this.writeSessionHint(false);
     if (options.broadcast ?? true) {
       this.channel?.postMessage(SESSION_CLEARED);
     }
@@ -211,5 +253,14 @@ export class TokenStoreService {
 
   private identityKey(claims: SessionClaims | null): string | null {
     return claims ? `${claims.organizationId ?? 'platform'}:${claims.sub}` : null;
+  }
+
+  private writeSessionHint(signedIn: boolean): void {
+    try {
+      // eslint-disable-next-line no-restricted-syntax -- FORBIDDEN #10 reviewed exception (AGENTS.md): data-less flag, no token/role/claim
+      localStorage.setItem(SESSION_HINT_KEY, signedIn ? '1' : '0');
+    } catch {
+      /* storage blocked: the boot falls back to asking the server */
+    }
   }
 }

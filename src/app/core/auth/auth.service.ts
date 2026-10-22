@@ -20,6 +20,7 @@ import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { API } from '../config/api.config';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
+import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
@@ -146,12 +147,16 @@ export class AuthService {
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
-  refresh(options: { silent?: boolean; namespace?: 'platform' } = {}): Observable<SessionResponse> {
+  refresh(
+    options: { silent?: boolean; boot?: boolean; namespace?: 'platform' } = {},
+  ): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
     }
 
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, options.silent ?? false);
+    const context = new HttpContext()
+      .set(SILENT_AUTH_CHECK, options.silent ?? false)
+      .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(
       context,
       options.namespace ?? this.sessionNamespace(),
@@ -210,7 +215,7 @@ export class AuthService {
     );
   }
 
-  clearLocalSession(options: { broadcast?: boolean } = {}): void {
+  clearLocalSession(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
     if (this.silentRefreshTimer) {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
@@ -223,9 +228,26 @@ export class AuthService {
     clearDevGatewayIdentity();
   }
 
-  /** Restores the cookie-backed session without failing application startup. */
+  /**
+   * App boot: restores the session unless the server already answered "no session" for this
+   * browser, which would only produce two 401s (`/me`, refresh) in every cold load. A browser with
+   * no recorded answer (first visit, or a session that predates the hint) asks once and records the
+   * result. Flows that receive cookies the server just set (magic links, invitations) call
+   * restoreSession() directly instead. Any future flow that returns to the app by redirect with
+   * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
+   * restoreSession()) must do the same, or mark the session established, before the next boot.
+   */
+  restoreSessionOnBoot(): Observable<void> {
+    return this.tokenStore.sessionHint() === 'signed-out' ? of(undefined) : this.restoreSession();
+  }
+
+  /**
+   * Restores the cookie-backed session without failing application startup. Only a 401 from the
+   * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
+   * tries again once the backend is back.
+   */
   restoreSession(): Observable<void> {
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
+    const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
     return this.http.get<MeResponse>(API.me, { context }).pipe(
       tap(me => this.storeCurrentUser(me)),
       switchMap(() => this.silentRefresh()),
@@ -240,10 +262,13 @@ export class AuthService {
           return this.silentRefresh();
         }
 
-        return this.refresh({ silent: true }).pipe(
+        return this.refresh({ silent: true, boot: true }).pipe(
           map(() => undefined),
-          catchError(() => {
-            this.clearLocalSession({ broadcast: false });
+          catchError((refreshError: unknown) => {
+            this.clearLocalSession({
+              broadcast: false,
+              keepHint: httpStatusOf(refreshError) !== 401,
+            });
             return of(undefined);
           }),
         );

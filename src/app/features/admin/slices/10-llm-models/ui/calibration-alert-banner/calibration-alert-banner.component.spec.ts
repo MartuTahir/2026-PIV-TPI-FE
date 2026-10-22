@@ -2,6 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { it } from 'vitest';
 
 import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n, spanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
   CalibrationRunSummary,
   CalibrationTolerance,
   toVerdictView,
@@ -20,10 +30,13 @@ const FAILED_RUN: CalibrationRunSummary = {
 
 describe('CalibrationAlertBannerComponent (#284)', () => {
   let fixture: ComponentFixture<CalibrationAlertBannerComponent>;
+  let settings: SystemSettingsStub;
 
   beforeEach(async () => {
+    settings = createSystemSettingsStub();
     await TestBed.configureTestingModule({
       imports: [CalibrationAlertBannerComponent],
+      providers: [provideSwitchableI18n(), { provide: SystemSettingsService, useValue: settings }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CalibrationAlertBannerComponent);
@@ -34,7 +47,7 @@ describe('CalibrationAlertBannerComponent (#284)', () => {
   }
 
   function show(run: CalibrationRunSummary | null): void {
-    fixture.componentRef.setInput('view', toVerdictView(run, TOLERANCE));
+    fixture.componentRef.setInput('view', toVerdictView(run, TOLERANCE, spanishI18n(), 'es-AR'));
     fixture.detectChanges();
   }
 
@@ -45,6 +58,15 @@ describe('CalibrationAlertBannerComponent (#284)', () => {
     expect(alert?.textContent).toContain('Evaluador fuera de tolerancia');
     expect(alert?.textContent).toContain('Error promedio: 6,2 puntos (máximo 5 puntos).');
     expect(alert?.textContent).toContain('Peor caso: 12 puntos (máximo 10 puntos).');
+  });
+
+  it('leaves no double space when the run reported no measure', () => {
+    show({ ...FAILED_RUN, maeFinal: null, maxIndividualError: null });
+
+    const details = fixture.componentInstance.details();
+    expect(details).toBe(spanishI18n().t('admin.calibration.verdict.outOfToleranceBody'));
+    expect(details.startsWith(' ')).toBe(false);
+    expect(details).not.toContain('  ');
   });
 
   it('never says the model was switched: the admin does it', () => {
@@ -68,6 +90,20 @@ describe('CalibrationAlertBannerComponent (#284)', () => {
     button.click();
 
     expect(asked).toBe(1);
+  });
+
+  it('renders the alert and crossed limits in English with SYS-04 number formatting', async () => {
+    show(FAILED_RUN);
+    await TestBed.inject(I18nPort).setLang('en');
+    settings.settings.set({ ...DEFAULT_SYSTEM_SETTINGS, numberLocale: 'en-US' });
+    fixture.detectChanges();
+
+    const alert = host().querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('Evaluator out of tolerance.');
+    expect(alert).toContain('Average error: 6.2 points (maximum 5 points).');
+    expect(alert).toContain('Worst case: 12 points (maximum 10 points).');
+    expect(alert).toContain('The model remains active');
+    expect(host().textContent).toContain('See reserve models');
   });
 
   it.each<[string, CalibrationRunSummary | null]>([

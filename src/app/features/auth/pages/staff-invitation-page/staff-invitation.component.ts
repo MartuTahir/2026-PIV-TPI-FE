@@ -21,6 +21,7 @@ import {
 
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import {
@@ -58,6 +59,7 @@ function passwordsMatch(group: {
     GenericInput,
     GenericPageLoading,
     TPipe,
+    PasswordStrength,
     TermsAcceptanceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

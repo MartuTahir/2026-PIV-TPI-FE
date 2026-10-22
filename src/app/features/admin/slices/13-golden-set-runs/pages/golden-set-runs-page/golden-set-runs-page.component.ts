@@ -55,9 +55,10 @@ const SCORE_FORMAT = '1.0-2';
  * calibration of the evaluator candidate and sees the runs and their
  * per-dimension errors. llm-service (T07) runs the calibration.
  */
+// UI-070/071: runs are compared, not browsed, and a page takes the whole shell width (standards §1, §2).
+// ui-review: UI-070 and UI-071 are justified in the line above.
 @Component({
   selector: 'app-golden-set-runs-page',
-  standalone: true,
   imports: [
     GenericButton,
     GenericCallout,
@@ -94,7 +95,8 @@ export class GoldenSetRunsPageComponent {
     { key: 'verdict', header: this.column('state') },
     { key: 'mae', header: this.column('mae') },
     { key: 'date', header: this.column('date') },
-    { key: 'actions', header: '' },
+    // ui-review: UI-044; one action is a ghost sm button in its cell (standards.md §2), named per run.
+    { key: 'actions', header: this.column('actions'), align: 'right' },
   ]);
 
   /** Normalized run rows for the table. */
@@ -202,7 +204,10 @@ export class GoldenSetRunsPageComponent {
    * @param index position of the run in `runRows`.
    */
   showDetailAt(index: unknown): void {
-    const run = this.runRows()[Number(index)];
+    if (typeof index !== 'number') {
+      return;
+    }
+    const run = this.runRows()[index];
     if (run) {
       this.showDetail(run);
     }

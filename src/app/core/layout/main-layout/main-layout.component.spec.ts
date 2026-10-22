@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
@@ -14,6 +14,7 @@ import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { MainLayoutComponent } from './main-layout.component';
 
 @Component({ standalone: true, template: '<p>page</p>' })
@@ -71,6 +72,7 @@ describe('MainLayoutComponent', () => {
           useValue: {
             roles: signal<Role[]>([role]),
             userId: signal('user-1'),
+            organizationId: signal<string | null>(null),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
             // The shell reads this for the account dots; no pending notice by default.
@@ -79,7 +81,7 @@ describe('MainLayoutComponent', () => {
         },
         {
           provide: TermsNoticeSyncService,
-          useValue: { serverChanges: signal(0), isBusy: (): boolean => false, check: termsCheck },
+          useValue: { serverChanges: signal(0), check: termsCheck },
         },
       ],
     });
@@ -179,19 +181,50 @@ describe('MainLayoutComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/login');
   });
 
-  it('asks in the background whether the terms have news, so the dots need no reload', () => {
+  it('asks whether the terms have news when the shell starts, with no timer', () => {
     vi.useFakeTimers();
     try {
       create();
       // One read when the shell starts, so later changes are told apart from what was already there.
       expect(termsCheck).toHaveBeenCalledTimes(1);
 
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(3_600_000);
 
-      expect(termsCheck).toHaveBeenCalledTimes(2);
+      expect(termsCheck).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('looks again when the live notifications stream (re)connects', () => {
+    create();
+    expect(termsCheck).toHaveBeenCalledTimes(1);
+
+    const opens = (
+      TestBed.inject(NotificationsService) as unknown as {
+        streamOpensState: WritableSignal<number>;
+      }
+    ).streamOpensState;
+    opens.update(count => count + 1);
+    fixture.detectChanges();
+
+    expect(termsCheck).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks again at once when a terms notice arrives on the live notifications stream', () => {
+    create();
+    expect(termsCheck).toHaveBeenCalledTimes(1);
+
+    // The stream parser is private: stand in for it by moving the counter it moves.
+    const arrivals = (
+      TestBed.inject(NotificationsService) as unknown as {
+        termsNoticesState: WritableSignal<number>;
+      }
+    ).termsNoticesState;
+    arrivals.update(count => count + 1);
+    fixture.detectChanges();
+
+    expect(termsCheck).toHaveBeenCalledTimes(2);
   });
 
   it('shows no terms banner, and no dot on the account chip when nothing is pending', () => {

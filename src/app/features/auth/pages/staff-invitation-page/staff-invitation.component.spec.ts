@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -144,12 +145,21 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
-  it('shows the current terms text next to the acceptance checkbox', () => {
+  it('words the acceptance as a sentence whose "Términos y Condiciones" open the current terms', () => {
     create();
     continueFromLink();
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Resumen de cambios.');
-    expect(text).toContain('Ver términos vigentes (2026-1)');
+    const host = fixture.nativeElement as HTMLElement;
+    // First version this person sees: no "what changed" to show.
+    expect(host.textContent).not.toContain('Resumen de cambios.');
+    expect(host.querySelector('.accept-row')?.textContent).toContain(
+      'Acepto los Términos y Condiciones',
+    );
+    expect(host.querySelector('generic-drawer')).toBeNull();
+
+    host.querySelector<HTMLButtonElement>('.terms-link button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-drawer')?.textContent).toContain('Versión vigente 2026-1');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {
@@ -183,6 +193,31 @@ describe('StaffInvitationComponent', () => {
       passwordConfirmation: 'StrongPassword42',
       termsVersion: '2026-1',
     });
+  });
+
+  it('warns when the password is built on the name typed in the form', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { patchValue(value: unknown): void };
+    };
+    const warning = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.strength-warning')
+        ?.textContent?.trim();
+
+    const refresh = (): void => {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+    };
+
+    component.form.patchValue({ password: 'MaximilianoPerez1234' });
+    refresh();
+    expect(warning()).toBeUndefined();
+
+    component.form.patchValue({ firstNames: 'Maximiliano', lastNames: 'Perez' });
+    refresh();
+    expect(warning()).toBeTruthy();
   });
 
   it('creates the account after OTP and offers organization sign-in without adopting the session', () => {
@@ -479,5 +514,19 @@ describe('StaffInvitationComponent', () => {
         passwordConfirmation: 'StrongPassword42',
       }),
     );
+  });
+
+  it('warns about a predictable password without blocking the registration', () => {
+    create();
+    continueFromLink();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('input[type="password"]');
+    input!.value = 'Juan123456789';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.strength-warning')?.textContent).toContain(
+      'contiene una secuencia',
+    );
+    expect(root.querySelector('.strength-warning')?.textContent).toContain('Podés usarla igual');
   });
 });

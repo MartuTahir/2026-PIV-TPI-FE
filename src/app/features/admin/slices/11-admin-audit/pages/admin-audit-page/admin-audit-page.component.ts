@@ -12,7 +12,13 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
 
-import { GenericCallout, GenericPagination, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericPagination,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -61,13 +67,18 @@ export function auditExportFileName(today: Date = new Date()): string {
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
  * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
  * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
+ * Default view: a table only (list-views allows it for dense admin data such as the audit).
  */
+// UI-070: audit records are compared, not browsed (ui-standardization §13, decision 8).
+// UI-071: a page takes no max-width (standards §1). UI-072: skeleton, empty message, error callout.
+// ui-review: UI-070, UI-071 and UI-072 are justified in the two lines above.
 @Component({
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
     GenericSkeleton,
+    GenericButton,
     GenericCallout,
     GenericPagination,
     GenericTitle,

@@ -3,7 +3,6 @@ import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
-  AppearanceService,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -151,7 +150,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         } @else {
           <app-student-courses
             [courses]="studentCourses()"
-            [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
@@ -534,7 +532,6 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
-  private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -593,16 +590,6 @@ export class CourseListPageComponent {
         : undefined;
       return toStudentCourse(cohort, acc, professors, undefined, currentUser);
     });
-  });
-
-  /** Appearance wording of the card action (mock formal/gamer labels). */
-  readonly enterLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.appearance.appearance() === 'arcade'
-        ? 'courses.list.student.enterArcade'
-        : 'courses.list.student.enterFormal',
-    );
   });
 
   statusLabel(status: string): string {

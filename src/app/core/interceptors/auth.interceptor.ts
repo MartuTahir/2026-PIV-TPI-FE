@@ -90,6 +90,20 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
+/**
+ * Marks the requests of the session check made at app boot (AuthService.restoreSession). A 401
+ * there is the expected answer for a visitor with no session, so the logging interceptor keeps it
+ * out of the error stream. Narrower than SILENT_AUTH_CHECK on purpose: the scheduled background
+ * refresh is also silent, but a 401 there means a session was lost and must stay an error.
+ */
+export const BOOT_SESSION_CHECK = new HttpContextToken<boolean>(() => false);
+
+/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
+export function httpStatusOf(error: unknown): number | null {
+  if (error instanceof ApiError) return error.problem.status;
+  if (error instanceof HttpErrorResponse) return error.status;
+  return null;
+}
 function isProblemDetails(value: unknown): value is ProblemDetails {
   return (
     !!value &&

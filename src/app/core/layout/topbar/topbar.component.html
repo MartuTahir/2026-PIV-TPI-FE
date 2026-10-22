@@ -119,6 +119,14 @@
                 }
               </a>
             </li>
+            @if (managesAiKeys()) {
+              <li>
+                <a class="menu-item" routerLink="/profile/ai-keys" (click)="closeMenu()">
+                  <generic-icon name="key" [size]="18" />
+                  {{ 'navbar.account.aiKeys' | t }}
+                </a>
+              </li>
+            }
             @if (isStudent()) {
               <li>
                 <a

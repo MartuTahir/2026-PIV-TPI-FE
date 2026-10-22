@@ -69,6 +69,14 @@
       (focusout)="form.controls.password.markAsTouched()"
       [error]="fieldError('password')"
     />
+    <app-password-strength
+      [password]="form.controls.password.value"
+      [userInputs]="[
+        form.controls.firstNames.value,
+        form.controls.lastNames.value,
+        invitation()?.email ?? '',
+      ]"
+    />
     <generic-input
       [label]="'auth.staffInvitation.confirmPassword' | t"
       type="password"

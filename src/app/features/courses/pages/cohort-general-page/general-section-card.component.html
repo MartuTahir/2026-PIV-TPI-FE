@@ -1,5 +1,5 @@
 <article
-  class="section-card tpi-studs"
+  class="section-card tpi-card tpi-studs"
   [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
   [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
   [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
@@ -25,10 +25,10 @@
               </generic-badge>
             }
           </span>
-          <span
+          <app-rich-content
             class="section-description"
-            [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
-          ></span>
+            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+          />
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -146,10 +146,10 @@
               </generic-badge>
             }
           </span>
-          <span
+          <app-rich-content
             class="section-description"
-            [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
-          ></span>
+            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+          />
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -198,10 +198,10 @@
           <div class="section-body">
             @if (section().settings.content.html) {
               @if (section().settings.content.format.toUpperCase() === 'HTML') {
-                <div
-                  class="section-content rich-content"
-                  [innerHTML]="section().settings.content.html"
-                ></div>
+                <app-rich-content
+                  class="section-content"
+                  [html]="section().settings.content.html"
+                />
               } @else {
                 <p class="section-content plain-text">
                   {{ section().settings.content.html }}

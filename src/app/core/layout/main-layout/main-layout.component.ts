@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,6 +19,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { TPipe } from '../../i18n';
 import { OrganizationContextService } from '../../organization/organization-context.service';
 import { organizationBrandName } from '../../organization/organization.models';
@@ -27,7 +29,6 @@ import {
   scopeOrganizationPath,
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
-import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
@@ -39,9 +40,6 @@ import {
 } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
-
-/** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
-const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
@@ -310,6 +308,7 @@ export class MainLayoutComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly organizationContext = inject(OrganizationContextService);
+  private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
@@ -404,12 +403,14 @@ export class MainLayoutComponent {
   });
 
   constructor() {
-    // An admin scheduling a version must reach people who are already inside: read the flag
-    // again, silently, so the dots show up without a reload.
-    this.termsSync.check();
-    pollEvery(() => this.termsSync.check(), {
-      intervalMs: TERMS_SYNC_MS,
-      isBusy: this.termsSync.isBusy,
+    // An admin scheduling a version must reach people who are already inside, so the dots show up
+    // without a reload. No timer: read the flag when the shell starts, when the live notifications
+    // stream (re)connects (it may have missed something while it was down) and the moment a terms
+    // notice arrives on it.
+    effect(() => {
+      this.notifications.termsNotices();
+      this.notifications.streamOpens();
+      untracked(() => this.termsSync.check());
     });
     if (typeof globalThis.matchMedia === 'function') {
       const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);

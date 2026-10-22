@@ -19,6 +19,11 @@ import { TokenStoreService } from './token-store.service';
  */
 const RULES = {
   requestWhitelist: ['PROFESSOR'],
+  /**
+   * "Mis keys de IA": the personal API keys of a teacher (llm-service `/me/provider-credentials`
+   * answers a teacher role or GESTOR, never an ADMIN).
+   */
+  managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   authorChallenges: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
