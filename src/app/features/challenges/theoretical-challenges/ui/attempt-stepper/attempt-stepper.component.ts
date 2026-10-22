@@ -46,6 +46,7 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
 
       @for (current of [question()]; track current.itemVersionId) {
         <app-theory-question-answer
+          [itemVersionId]="current.itemVersionId"
           [index]="position()"
           [statement]="current.statement"
           [type]="current.type"

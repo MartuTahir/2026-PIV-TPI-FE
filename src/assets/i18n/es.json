@@ -5317,6 +5317,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoreo activo",
+        "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
+      },
       "nav": {
         "label": "Preguntas del cuestionario",
         "title": "Preguntas",

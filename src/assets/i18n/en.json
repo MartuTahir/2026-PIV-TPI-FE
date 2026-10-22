@@ -5317,6 +5317,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoring is active",
+        "body": "While you answer, the system records tab and answer events for review. It does not store text pasted from your clipboard."
+      },
       "nav": {
         "label": "Quiz questions",
         "title": "Questions",
