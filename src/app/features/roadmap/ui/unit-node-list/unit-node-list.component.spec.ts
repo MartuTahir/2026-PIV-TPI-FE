@@ -324,18 +324,18 @@ describe('UnitNodeListComponent', () => {
       ]);
     });
 
-    it('tells the done node from the pending ones by a text and by fill, not by color', () => {
+    it('says done in a badge and frames what is still required with a dotted line, not a color', () => {
       const el = render([done, open, waiting({ rule, missing })]);
 
       const badges = Array.from(el.querySelectorAll('app-missing-rule generic-badge'));
-      const outlined = (name: string): boolean | undefined =>
-        badges
-          .find(badge => badge.textContent?.includes(name))
-          ?.querySelector('.tpi-badge')
-          ?.classList.contains('tpi-badge-outline');
-      expect(outlined('Variables')).toBe(false);
-      expect(outlined('Condicionales')).toBe(true);
-      expect(el.querySelectorAll('app-missing-rule .visually-hidden')).toHaveLength(2);
+      const dotted = Array.from(el.querySelectorAll('app-missing-rule .rule-pending'));
+      expect(badges.map(badge => badge.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Variables · cumplido',
+      ]);
+      expect(dotted.map(chip => chip.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Condicionales (pendiente)',
+        'otro nodo (pendiente)',
+      ]);
     });
 
     it('says how much XP is missing, alone or together with the nodes', () => {

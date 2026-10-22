@@ -16,8 +16,8 @@ import { formatRule } from '../../domain/rule-tree';
 /**
  * What the student lacks to unlock a node (HU-59 CA4, T-59.3): the node's rule in words with what is
  * already done marked, then what is left and the XP missing. Done nodes are a filled neutral badge
- * that says «done», pending ones an outlined one with a hidden «pending» text, so nothing depends
- * on color. A node the student cannot see by name reads as a neutral «another node», never its id.
+ * that says «done»; pending ones (and the XP missing) get a dotted frame with a hidden «pending»
+ * text, so nothing depends on color. A node the student cannot see by name reads as a neutral «another node», never its id.
  */
 @Component({
   selector: 'app-missing-rule',
@@ -33,6 +33,13 @@ import { formatRule } from '../../domain/rule-tree';
     }
     .rule-line {
       line-height: 2;
+    }
+    /* What is still required: a dotted frame, no fill and no color. */
+    .rule-pending {
+      padding: 0 var(--space-1);
+      border: 1px dashed var(--text-muted);
+      border-radius: var(--tpi-radius-sm);
+      font-weight: 600;
     }
     .visually-hidden {
       position: absolute;
@@ -66,10 +73,10 @@ import { formatRule } from '../../domain/rule-tree';
                 {{ ' · ' + ('missingRule.done' | t) }}
               </generic-badge>
             } @else if (piece.met === false) {
-              <generic-badge tone="neutral" appearance="outline" size="sm">
+              <span class="rule-pending">
                 {{ piece.name }}
                 <span class="visually-hidden">{{ ' (' + ('missingRule.pending' | t) + ')' }}</span>
-              </generic-badge>
+              </span>
             } @else {
               <span>{{ piece.name }}</span>
             }
@@ -82,9 +89,7 @@ import { formatRule } from '../../domain/rule-tree';
     }
     @if (missingXp() > 0) {
       <span>
-        <generic-badge tone="neutral" size="sm">
-          {{ 'missingRule.missingXp' | t: { xp: missingXp() } }}
-        </generic-badge>
+        <span class="rule-pending">{{ 'missingRule.missingXp' | t: { xp: missingXp() } }}</span>
       </span>
     }
   `,
