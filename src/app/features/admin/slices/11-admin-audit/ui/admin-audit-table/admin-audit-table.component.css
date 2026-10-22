@@ -8,7 +8,7 @@
 
 /* ui-review: UI-004; TODO(ui-kit): GenericTable row height (K3). 'table' matches the kit's specificity. */
 :host ::ng-deep table td {
-  padding-block: var(--space-2);
+  padding-block: var(--space-1);
 }
 
 /* ui-review: UI-004; TODO(ui-kit): GenericTable minimum height for a full page (K3). */
