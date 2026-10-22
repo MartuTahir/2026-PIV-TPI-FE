@@ -6399,20 +6399,21 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
-      "csv": {
-        "download": "Descargar CSV",
-        "downloading": "Descargando..."
+      "export": {
+        "button": "Descargar",
+        "buttonDownloading": "Descargando…",
+        "platformName": "toda la plataforma"
       },
       "toast": {
         "downloaded": {
           "title": "Reporte descargado",
-          "body": "Se descargó el CSV del curso {{ course }}"
+          "body": "Se descargó el archivo de KPIs de {{ course }}"
         },
         "downloadFailed": {
           "title": "Error al descargar",
-          "emptyFile": "El reporte CSV está vacío.",
-          "notCsv": "No se pudo generar el reporte CSV.",
-          "requestFailed": "No se pudo descargar el reporte CSV"
+          "emptyFile": "El archivo está vacío.",
+          "notFile": "No se pudo generar el archivo.",
+          "requestFailed": "No se pudo descargar el archivo"
         },
         "saveFailed": {
           "title": "Error al guardar",

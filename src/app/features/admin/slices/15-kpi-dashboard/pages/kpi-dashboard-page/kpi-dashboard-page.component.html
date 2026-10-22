@@ -72,12 +72,9 @@
               <app-course-kpi-card
                 [kpi]="entry"
                 [courseName]="courseName(entry.courseId)"
-                [from]="fromDate()"
-                [to]="toDate()"
-                [periodInvalid]="isPeriodInvalid()"
                 [disabled]="isDownloading()"
                 [downloading]="downloadingCourseId() === entry.courseId"
-                (download)="downloadCourseCsv($event)"
+                (download)="downloadExport($event)"
               />
             </li>
           }
@@ -100,16 +97,12 @@
               (valueChange)="course.set($event)"
             />
           </div>
-          @if (activeCourseId(); as courseId) {
-            <app-course-csv-button
-              [courseId]="courseId"
-              [from]="fromDate()"
-              [to]="toDate()"
-              [disabled]="isPeriodInvalid()"
-              [downloading]="isDownloading()"
-              (download)="downloadCourseCsv($event)"
-            />
-          }
+          <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+          <app-kpi-export-menu
+            [courseId]="course() === '' ? null : course()"
+            [downloading]="isDownloading()"
+            (exportRequested)="downloadExport($event)"
+          />
         </div>
       }
 
