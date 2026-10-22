@@ -103,6 +103,28 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
+  it('explains the page and each block with one help beside its heading', async () => {
+    // GIVEN
+    // WHEN the page shows the month
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN
+    const buttons = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Resumen del mes',
+      'Ayuda: Datos del mes',
+      'Ayuda: Uso del techo mensual',
+      'Ayuda: Saldo total de proveedores',
+    ]);
+    for (const button of buttons) {
+      expect(button.closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    }
+  });
+
   it('opens with its own title and groups the filters in a fieldset with a legend', async () => {
     // GIVEN
     // WHEN
