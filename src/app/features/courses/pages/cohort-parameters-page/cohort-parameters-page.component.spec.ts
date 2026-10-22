@@ -29,8 +29,13 @@ class CoursesServiceStub {
       cohortId: () => string | null | undefined,
     ): HttpResourceRef<CohortParametersConfiguration | undefined> => {
       this.requestedIds.push(cohortId());
+      // Like httpResource: value() throws while the resource is in an error state.
       return {
-        value: this.value,
+        value: () => {
+          if (this.error()) throw new Error('Resource is currently in an error state');
+          return this.value();
+        },
+        hasValue: () => !this.error() && this.value() !== undefined,
         isLoading: this.loading,
         error: this.error,
         reload: this.reload,
@@ -264,6 +269,29 @@ describe('CohortParametersPageComponent', () => {
 
     service.error.set(new Error('offline'));
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.generic'));
+  });
+
+  it('shows the load error instead of breaking when the backend is unavailable', () => {
+    service.error.set(new HttpErrorResponse({ status: 503 }));
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+
+    expect(component.parametersConfiguration()).toBeUndefined();
+    expect(editor()!.loading()).toBe(false);
+    expect(editor()!.error()).toBe(es.t('courses.parameters.errors.unavailable'));
+    expect(text()).toContain(es.t('courses.parameters.errorTitle'));
+    expect(text()).not.toContain(es.t('courses.parameters.loading'));
+  });
+
+  it('shows the parameters again once a retry succeeds', () => {
+    service.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    service.error.set(null);
+    fixture.detectChanges();
+
+    expect(component.parametersConfiguration()?.revision).toBe(3);
+    expect(component.parametersError()).toBeNull();
   });
 
   it('locks the parameters of an archived cohort and explains why', () => {

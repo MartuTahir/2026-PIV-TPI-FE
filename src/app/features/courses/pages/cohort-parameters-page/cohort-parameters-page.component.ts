@@ -66,7 +66,10 @@ export class CohortParametersPageComponent {
   readonly cohort = this.facade.cohort;
 
   readonly parametersResource = this.service.getCohortParametersResource(() => this.cohort()?.id);
-  readonly parametersConfiguration = linkedSignal(() => this.parametersResource.value());
+  /** A failed load throws on value(), which would break the page instead of showing the error. */
+  readonly parametersConfiguration = linkedSignal(() =>
+    this.parametersResource.hasValue() ? this.parametersResource.value() : undefined,
+  );
   readonly isSavingParameters = signal(false);
   readonly parametersMutationError = signal<string | null>(null);
   readonly parametersError = computed(
