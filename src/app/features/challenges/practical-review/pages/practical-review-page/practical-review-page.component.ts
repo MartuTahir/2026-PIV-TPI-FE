@@ -31,6 +31,11 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
+import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
+import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
+import { ResolutionMode } from '../../../practical-challenges/data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -182,6 +187,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
+    InlineResultComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -382,6 +388,30 @@ export class PracticalReviewPageComponent {
   private readonly technicalId = computed(() =>
     this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
   );
+
+  // ---- Inline attempts (bug hunting, completion, SQL): no engine correction, their result is inline/result ----
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly inlineApi = inject(InlineAttemptService);
+  private readonly attemptContext = this.challenges.attemptContextResource(() =>
+    this.isTeacher ? undefined : this.technicalId(),
+  );
+  /** Whether the student reviews an attempt that was solved in the browser. */
+  readonly isInline = computed(() => {
+    const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
+    return detail?.id === this.attemptId() && detail?.resolutionMode === ResolutionMode.Inline;
+  });
+  private readonly inlineResultResource = this.inlineApi.resultResource(() =>
+    this.isInline() ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The grade of an inline attempt, with the verdict of each item. */
+  readonly inlineResult = computed(() => {
+    const wire = this.inlineResultResource.hasValue()
+      ? this.inlineResultResource.value()
+      : undefined;
+    return wire?.attempt_id === this.attemptId() && wire?.status === 'GRADED'
+      ? toInlineResult(wire)
+      : undefined;
+  });
 
   // ---- Practical: correction, submission and code ----
   readonly correction = this.service.correction(this.technicalId);
