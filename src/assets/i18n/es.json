@@ -16774,6 +16774,23 @@
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "limits": {
+        "title": "Límites de ejecución",
+        "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
+        "step2": "Podés elegir hasta el tope que permite el perfil."
+      },
+      "dryRun": {
+        "title": "Probar con la solución modelo",
+        "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
+        "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
+        "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
+      },
+      "target": {
+        "title": "Destino de ejecución",
+        "step1": "Es el CI donde se corren las pruebas de este desafío: Jenkins o GitHub Actions.",
+        "step2": "Si no elegís uno, se usa el destino por defecto.",
+        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo."
       }
     },
     "timeout": "Límite de tiempo",
@@ -16976,6 +16993,26 @@
       "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
       "neverPublishedTitle": "Todavía no hay una versión guardada",
       "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
+    },
+    "limitsEdit": {
+      "title": "Perfil y límites",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "dirty": "Tenés cambios sin guardar",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
+      "discard": "Descartar",
+      "keepEditing": "Seguir editando"
+    },
+    "target": {
+      "label": "Destino de ejecución",
+      "summaryDefault": "Por defecto: {{ name }}",
+      "kind": {
+        "JENKINS": "Jenkins",
+        "GITHUB_ACTIONS": "GitHub Actions"
+      },
+      "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
+      "saveFailed": "No se pudo guardar el destino. Probá de nuevo."
     }
   },
   "studentAttempts": {
