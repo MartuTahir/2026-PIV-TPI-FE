@@ -61,6 +61,16 @@ export interface BugFixBaseline {
   readonly completedAt: string | null;
 }
 
+export interface BugFixPreview {
+  readonly previewId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
 /**
  * Lifecycle of the GitHub repository behind a challenge (contract C2). The
  * backend only reports it when asynchronous provisioning is enabled; a missing

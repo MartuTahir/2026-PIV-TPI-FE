@@ -60,11 +60,30 @@
 }
 
 .challenge-actions {
-  display: flex;
+  display: grid;
   grid-column: 2;
   grid-row: 2;
   align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-4);
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.action-group-status {
+  justify-self: center;
+}
+
+.action-group-tests {
+  justify-self: start;
+}
+
+.action-group-save {
+  justify-self: end;
 }
 
 .status {
@@ -217,7 +236,14 @@
   }
 
   .challenge-actions {
-    flex-wrap: wrap;
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .action-group-status,
+  .action-group-tests,
+  .action-group-save {
+    justify-self: start;
   }
 
   .editor-layout {
@@ -246,6 +272,10 @@
 @media (width <= 35rem) {
   .challenge-actions {
     gap: 0.25rem;
+  }
+
+  .action-group {
+    flex-wrap: wrap;
   }
 
   .status {

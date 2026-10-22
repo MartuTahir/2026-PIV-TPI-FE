@@ -8,6 +8,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 
 import {
   BugFixBaseline,
+  BugFixPreview,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
@@ -67,6 +68,9 @@ export const contentStatusEndpoint = (challengeId: string): string =>
 export const bugFixBaselineEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/bug-fix-baseline`;
 
+export const bugFixPreviewEndpoint = (challengeId: string, previewId: string): string =>
+  `${bugFixBaselineEndpoint(challengeId)}/previews/${previewId}`;
+
 /**
  * Endpoint that reports the repository provisioning state of a challenge.
  * @param challengeId challenge identifier
@@ -99,6 +103,7 @@ export class ChallengeAuthoringService {
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
+  private readonly bugFixPreviewId = signal<string | undefined>(undefined);
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -176,6 +181,17 @@ export class ChallengeAuthoringService {
       : undefined;
   });
 
+  readonly bugFixPreview = this.httpService.resource<BugFixPreview>(() => {
+    const id = this.challengeId();
+    const previewId = this.bugFixPreviewId();
+    return id && previewId
+      ? {
+          url: bugFixPreviewEndpoint(id, previewId),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
   /**
    * Selects the challenge to author. Repeated selections of the same identifier
    * are safe: they resolve to the same single context.
@@ -193,6 +209,7 @@ export class ChallengeAuthoringService {
     this.templateFiles.reload();
     this.contentStatus.reload();
     this.bugFixBaseline.reload();
+    this.bugFixPreview.reload();
   }
 
   /**
@@ -201,12 +218,28 @@ export class ChallengeAuthoringService {
    * is the way out of a run that failed or stayed pending.
    * @returns the new run, still pending
    */
-  rerunBugFixBaseline(): Observable<BugFixBaseline> {
+  retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
+    const id = this.challengeId();
+    if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
+    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {}).pipe(
+      tap(() => this.bugFixBaseline.reload()),
+    );
+  }
+
+  rerunBugFixBaseline(files: readonly WorkspaceFileDto[]): Observable<BugFixPreview> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
-    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {});
+    this.bugFixPreviewId.set(undefined);
+    return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
+      files,
+    }).pipe(
+      tap(preview => {
+        this.bugFixPreviewId.set(preview.previewId);
+        this.bugFixPreview.reload();
+      }),
+    );
   }
 
   /**

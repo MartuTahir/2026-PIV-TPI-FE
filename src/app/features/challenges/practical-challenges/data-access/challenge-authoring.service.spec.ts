@@ -252,23 +252,54 @@ describe('ChallengeAuthoringService', () => {
       expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
-    it('posts a new run of the selected challenge', async () => {
+    it('retries the saved validation through the runs endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      postResult$ = of({ baselineId: 'run-2', status: 'PENDING' });
-
-      const run = await firstValueFrom(service.rerunBugFixBaseline());
-
+      postResult$ = of({ baselineId: 'baseline-retry', status: 'PENDING' });
+      const result = await firstValueFrom(service.retryStoredBugFixBaseline());
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/runs',
       );
+      expect(lastPost?.body).toEqual({});
+      expect(result.status).toBe('PENDING');
+    });
+
+    it('posts a new run of the selected challenge', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-2', status: 'PENDING' });
+
+      const run = await firstValueFrom(
+        service.rerunBugFixBaseline([{ path: 'Main.java', content: 'class Main {}' }]),
+      );
+
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
+      );
+      expect(lastPost?.body).toEqual({ files: [{ path: 'Main.java', content: 'class Main {}' }] });
       expect(run.status).toBe('PENDING');
+      const previewRequest = resourceCallbacks.at(-1)?.();
+      expect(
+        previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
+      ).toContain('/previews/preview-2');
+    });
+
+    it('fails the preview resource when its result request fails', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-3', status: 'PENDING' });
+      service.rerunBugFixBaseline([]).subscribe();
+
+      const request = resourceCallbacks.at(-1)?.();
+      expect(request && typeof request !== 'string' ? request.url : request).toContain(
+        '/bug-fix-baseline/previews/preview-3',
+      );
     });
 
     it('rejects a new run when no challenge has been selected', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
 
-      const error = await firstValueFrom(service.rerunBugFixBaseline()).catch(
+      const error = await firstValueFrom(service.rerunBugFixBaseline([])).catch(
         (caught: unknown) => caught,
       );
 

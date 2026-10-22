@@ -425,6 +425,23 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       // cut by the pane bounds.
       fixedOverflowWidgets: true,
     });
+    // Capture before Monaco consumes the shortcut: the minimal bundle omits its Tab-focus action.
+    let tabFocusMode = false;
+    const keyboardListener = (event: KeyboardEvent): void => {
+      const toggle =
+        event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'm';
+      if (event.key !== 'Escape' && !toggle) return;
+      tabFocusMode = toggle ? !tabFocusMode : true;
+      this.editor?.updateOptions({ tabFocusMode });
+      if (toggle) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    host.addEventListener('keydown', keyboardListener, { capture: true });
+    this.editorDisposables.push({
+      dispose: () => host.removeEventListener('keydown', keyboardListener, { capture: true }),
+    });
     this.refreshHighlights();
     this.refreshLineMarks();
     this.wireSelectionAction(this.editor);

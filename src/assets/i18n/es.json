@@ -15972,6 +15972,15 @@
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
+      "retryStored": "Reintentar validación guardada",
+      "status": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válido",
+        "INVALID": "Inválido",
+        "FAILED": "Falló la ejecución"
+      },
       "title": {
         "READY": "Los tests detectan el bug",
         "INVALID": "Ningún test detecta el bug",
@@ -15981,12 +15990,15 @@
       "body": {
         "READY": "{{ passing }} test/s pasan exitosamente (en verde) y {{ failing }} deben ser corregidos por el alumno (en rojo).",
         "INVALID": "Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte.",
-        "FAILED": "Corregí el problema y guardá, o volvé a correr los tests. Detalle: {{ reason }}",
+        "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
         "LOAD_FAILED": "Revisá tu conexión y volvé a abrir el desafío."
       },
       "rerun": "Volver a correr los tests",
       "running": "Corriendo los tests…",
       "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
+      "previewFinished": "Vista previa de los tests finalizada",
+      "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
       "markPassing": "✓ Ya pasa con el código original"
     },

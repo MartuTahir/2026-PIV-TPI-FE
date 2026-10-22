@@ -24,6 +24,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericBadge,
   GenericPageLoading,
   GenericInput,
   GenericText,
@@ -81,6 +82,8 @@ import { isInlineType } from '../../data-access/inline-attempt.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   bugFixBaselineNotice,
+  bugFixPreviewNotice,
+  bugFixRunStatus,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
@@ -109,6 +112,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericBadge,
     GenericPageLoading,
     GenericSpinner,
     GenericText,
@@ -150,70 +154,97 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
-            <span class="status" [class.status-dirty]="headerDirty()">
-              <span class="status-dot" aria-hidden="true"></span>
-              {{
-                (headerDirty()
-                  ? headerPending() === 1
-                    ? 'practicalAuthoringV2.pendingChange'
-                    : 'practicalAuthoringV2.pendingChanges'
-                  : 'practicalAuthoringV2.unchanged'
-                ) | t: { count: headerPending() }
-              }}
-            </span>
-            @if (autoGradingSaveReason(); as reason) {
-              <generic-text
-                size="sm"
-                class="save-disabled-reason"
-                data-testid="save-disabled-reason"
-              >
-                {{ reason }}
-              </generic-text>
-            }
             @if (isBugFixing()) {
+              <div class="action-group action-group-tests" data-testid="action-group-tests">
+                <generic-button
+                  class="rerun-baseline"
+                  variant="ghost"
+                  size="md"
+                  [disabled]="
+                    !canPreviewBugFix() ||
+                    rerunningBaseline() ||
+                    bugFixPreviewPending() ||
+                    bugFixBaselinePending() ||
+                    bugFixBaselineNotRun()
+                  "
+                  (click)="rerunBugFixBaseline()"
+                >
+                  {{
+                    (rerunningBaseline() || bugFixPreviewPending() || bugFixBaselinePending()
+                      ? 'practicalAuthoringV2.bugFixBaseline.running'
+                      : 'practicalAuthoringV2.bugFixBaseline.rerun'
+                    ) | t
+                  }}
+                </generic-button>
+                <generic-badge
+                  [tone]="bugFixRunStatus().tone"
+                  [appearance]="bugFixRunStatus().appearance"
+                  data-testid="bug-fix-run-status"
+                >
+                  {{ bugFixRunStatus().labelKey | t }}
+                </generic-badge>
+                @if (bugFixBaseline()?.status === 'FAILED') {
+                  <generic-button
+                    variant="ghost"
+                    size="md"
+                    [disabled]="rerunningBaseline() || bugFixPreviewPending()"
+                    (click)="retryStoredBugFixBaseline()"
+                  >
+                    {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
+                  </generic-button>
+                }
+              </div>
+            }
+            <div class="action-group action-group-status" data-testid="action-group-status">
+              <span class="status" [class.status-dirty]="headerDirty()">
+                <span class="status-dot" aria-hidden="true"></span>
+                {{
+                  (headerDirty()
+                    ? headerPending() === 1
+                      ? 'practicalAuthoringV2.pendingChange'
+                      : 'practicalAuthoringV2.pendingChanges'
+                    : 'practicalAuthoringV2.unchanged'
+                  ) | t: { count: headerPending() }
+                }}
+              </span>
+            </div>
+            <div class="action-group action-group-save" data-testid="action-group-save">
               <generic-button
-                class="rerun-baseline"
                 variant="ghost"
                 size="md"
-                [disabled]="
-                  rerunningBaseline() || bugFixBaselinePending() || bugFixBaselineNotRun()
-                "
-                (click)="rerunBugFixBaseline()"
+                [disabled]="!headerDirty() || headerSaving()"
+                (click)="cancelHeader()"
+              >
+                {{ 'practicalAuthoringV2.cancel' | t }}
+              </generic-button>
+              @if (!onRubric() && saveHint(); as hint) {
+                <span id="save-hint" class="status">{{ hint }}</span>
+              }
+              @if (autoGradingSaveReason(); as reason) {
+                <generic-text
+                  size="sm"
+                  class="save-disabled-reason"
+                  data-testid="save-disabled-reason"
+                >
+                  {{ reason }}
+                </generic-text>
+              }
+              <button
+                genericButton
+                type="button"
+                variant="primary"
+                size="md"
+                class="save-button"
+                [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
+                [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
+                [disabled]="saveNativeDisabled()"
+                (click)="saveHeader()"
               >
                 {{
-                  (rerunningBaseline() || bugFixBaselinePending()
-                    ? 'practicalAuthoringV2.bugFixBaseline.running'
-                    : 'practicalAuthoringV2.bugFixBaseline.rerun'
-                  ) | t
+                  (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
                 }}
-              </generic-button>
-            }
-            <generic-button
-              variant="ghost"
-              size="md"
-              [disabled]="!headerDirty() || headerSaving()"
-              (click)="cancelHeader()"
-            >
-              {{ 'practicalAuthoringV2.cancel' | t }}
-            </generic-button>
-            @if (!onRubric() && saveHint(); as hint) {
-              <span id="save-hint" class="status">{{ hint }}</span>
-            }
-            <button
-              genericButton
-              type="button"
-              variant="primary"
-              size="md"
-              class="save-button"
-              [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
-              [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
-              [disabled]="saveNativeDisabled()"
-              (click)="saveHeader()"
-            >
-              {{
-                (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
-              }}
-            </button>
+              </button>
+            </div>
           </div>
         </header>
         <generic-tabs
@@ -817,6 +848,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.hasValue() &&
       this.service.challenge.value()?.type === ChallengeType.BugFixing,
   );
+  readonly canPreviewBugFix = computed(() => this.isBugFixing() && this.language().code === 'JAVA');
   /** Last run against the original code, read only when the resource holds one. */
   readonly bugFixBaseline = computed(() =>
     this.service.bugFixBaseline.hasValue() ? this.service.bugFixBaseline.value() : null,
@@ -829,6 +861,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     () => !!this.service.bugFixBaseline.error() && !this.bugFixBaselineNotRun(),
   );
   readonly rerunningBaseline = signal(false);
+  readonly bugFixPreview = computed(() =>
+    this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value() : null,
+  );
+  readonly bugFixPreviewPending = computed(() => this.bugFixPreview()?.status === 'PENDING');
+  readonly bugFixRunStatus = computed(() =>
+    bugFixRunStatus(
+      this.bugFixBaseline(),
+      this.bugFixPreview(),
+      this.bugFixBaselineNotRun(),
+      this.bugFixBaselineLoadFailed(),
+    ),
+  );
+  private announcedPreview: string | null = null;
   /** Whether the last run against the original code is still running. */
   readonly bugFixBaselinePending = computed(() => this.bugFixBaseline()?.status === 'PENDING');
   /** The run and outcome last told in a toast, so each one is told once. */
@@ -996,6 +1041,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       };
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+    effect(onCleanup => {
+      const preview = this.bugFixPreview();
+      if (!preview?.status || preview.status !== 'PENDING') return;
+      this.service.bugFixPreview.value();
+      const timer = setTimeout(() => this.service.bugFixPreview.reload(), BUG_FIX_BASELINE_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+    effect(() => {
+      const preview = this.bugFixPreview();
+      const notice = bugFixPreviewNotice(preview);
+      if (!notice || notice.key === this.announcedPreview) return;
+      this.announcedPreview = notice.key;
+      untracked(() =>
+        this.toast.show(
+          notice.kind,
+          this.i18n.t(notice.titleKey),
+          this.i18n.t(notice.detailKey, notice.params),
+          notice.kind === 'error' ? 8000 : 6000,
+        ),
+      );
     });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
@@ -1432,13 +1498,31 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * Runs the hidden tests against the original code of a bug-fixing challenge again, and reads
    * the new run so the panel follows it until it ends.
    */
+  retryStoredBugFixBaseline(): void {
+    if (this.rerunningBaseline() || this.bugFixBaseline()?.status !== 'FAILED') return;
+    this.rerunningBaseline.set(true);
+    this.service.retryStoredBugFixBaseline().subscribe({
+      next: () => this.rerunningBaseline.set(false),
+      error: () => {
+        this.rerunningBaseline.set(false);
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+      },
+    });
+  }
+
   rerunBugFixBaseline(): void {
     if (this.rerunningBaseline()) return;
     this.rerunningBaseline.set(true);
-    this.service.rerunBugFixBaseline().subscribe({
+    const files = this.draftFiles().filter(
+      file =>
+        !file.path
+          .replaceAll('\\', '/')
+          .split('/')
+          .some(part => part === 'tests'),
+    );
+    this.service.rerunBugFixBaseline(files).subscribe({
       next: () => {
         this.rerunningBaseline.set(false);
-        this.service.bugFixBaseline.reload();
       },
       error: () => {
         this.rerunningBaseline.set(false);

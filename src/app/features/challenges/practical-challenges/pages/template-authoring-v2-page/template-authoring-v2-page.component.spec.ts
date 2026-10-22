@@ -186,7 +186,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     templateFiles: resource(),
     contentStatus: resource(),
     bugFixBaseline: resource(),
-    rerunBugFixBaseline: vi.fn((): Observable<unknown> => of({ status: 'PENDING' })),
+    bugFixPreview: resource(),
+    retryStoredBugFixBaseline: vi.fn(() => of({ status: 'PENDING' })),
+    rerunBugFixBaseline: vi.fn(
+      (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
+        of({ status: 'PENDING' }),
+    ),
     select: vi.fn(),
     reload: vi.fn(),
     templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
@@ -266,7 +271,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.bugFixBaseline = resource();
+    api.bugFixPreview = resource();
     api.rerunBugFixBaseline.mockClear();
+    api.retryStoredBugFixBaseline.mockClear();
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockClear();
@@ -734,6 +741,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('generic-callout.baseline'),
       ).toBeNull();
+      const page = fixture.nativeElement as HTMLElement;
+      expect(
+        page.querySelector('[data-testid="action-group-tests"] .rerun-baseline'),
+      ).not.toBeNull();
+      expect(
+        page.querySelector('[data-testid="action-group-tests"] [data-testid="bug-fix-run-status"]'),
+      ).not.toBeNull();
+      expect(page.querySelector('[data-testid="action-group-save"] .save-button')).not.toBeNull();
+      expect(page.querySelector('[data-testid="action-group-status"] .status')).not.toBeNull();
     });
 
     it('warns when no test detects the bug', () => {
@@ -828,6 +844,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ]);
     });
 
+    it('can retry the saved validation after a failed or expired run without saving edits', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      fixture.componentInstance.editContent('class Main { int unsaved; }');
+      fixture.componentInstance.retryStoredBugFixBaseline();
+      expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
     it('reads the run again after each save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing();
@@ -842,11 +869,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
       renderBugFixing();
+      fixture.componentInstance.editContent('class Main { int changed; }');
 
       rerunButton()?.click();
 
       expect(api.rerunBugFixBaseline).toHaveBeenCalledTimes(1);
-      expect(api.bugFixBaseline.reload).toHaveBeenCalled();
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([
+        { path: 'Main.java', content: 'class Main { int changed; }' },
+      ]);
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
 

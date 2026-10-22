@@ -25,6 +25,29 @@ describe('MonacoEditorComponent reactive options', () => {
     vi.spyOn(monaco.editor, 'setModelLanguage').mockImplementation(mocked.setModelLanguage);
   });
   afterEach(() => vi.restoreAllMocks());
+  it('allows Tab to leave after Escape and toggles Tab focus with Control+M', () => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.detectChanges();
+    const host = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.monaco-host')!;
+    mocked.updateOptions.mockClear();
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
+    const toggle = new KeyboardEvent('keydown', {
+      key: 'm',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    host.dispatchEvent(toggle);
+    expect(toggle.defaultPrevented).toBe(true);
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: false });
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', ctrlKey: true, bubbles: true }));
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
+    fixture.destroy();
+    mocked.updateOptions.mockClear();
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(mocked.updateOptions).not.toHaveBeenCalled();
+  });
   it('unlocks the existing editor after a file is opened from the read-only empty state', () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('readOnly', true);
