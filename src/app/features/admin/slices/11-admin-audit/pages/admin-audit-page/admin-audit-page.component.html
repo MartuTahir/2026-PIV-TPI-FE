@@ -49,7 +49,7 @@
           <p class="detail">{{ error.detail }}</p>
         }
         @if (error.retryable) {
-          <generic-button variant="ghost" size="sm" (click)="retry()">
+          <generic-button action variant="ghost" size="sm" (click)="retry()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         }
