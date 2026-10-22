@@ -145,7 +145,7 @@ export class HelpHintComponent {
       const isOpen = this.open();
       const hasRoot = !!this.root();
       const isWide = this.wide();
-      if (isOpen && isWide) {
+      if (isOpen && hasRoot && isWide) {
         untracked(() => this.mascotSource.load?.());
       }
       const pet = this.pet();
