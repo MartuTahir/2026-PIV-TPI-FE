@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, of } from 'rxjs';
@@ -9,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
@@ -33,10 +35,17 @@ const diffBody = (): Record<string, unknown> => ({
   ],
 });
 
+/** The teacher reads the history and the progress of the student who owns the attempt. */
+const TEACHER_HISTORY =
+  '/api/engine-challenge/challenges/c1/attempts?courseId=course&studentId=student-1';
+const TEACHER_PROGRESS =
+  '/api/engine-challenge/courses/course/progress?studentId=student-1&page=0&size=48';
+
 const motor = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
   attempt_id: 'a1',
   challenge_id: 'c1',
   course_id: 'course',
+  student_id: 'student-1',
   attempt_number: 1,
   status: 'COMPLETED',
   score: 8,
@@ -99,6 +108,9 @@ describe('PracticalReviewPageComponent', () => {
   let fixture: ComponentFixture<PracticalReviewPageComponent>;
   let attemptParam: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
+  /** What Practical answers for the challenge; a test may give it a title. */
+  let challengeBody: Record<string, unknown> = { id: 'c1', language: 'JAVA' };
+
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   /** Lets effects and resources run; never waits for a pending HTTP request. */
@@ -110,10 +122,13 @@ describe('PracticalReviewPageComponent', () => {
     fixture.detectChanges();
     http
       .match('/api/practical-challenge/challenges/c1')
-      .forEach(request => request.flush({ id: 'c1', language: 'JAVA' }));
+      .forEach(request => request.flush(challengeBody));
   };
 
-  const open = async (query: Record<string, string> = { challengeId: 'c1' }): Promise<void> => {
+  const open = async (
+    query: Record<string, string> = { challengeId: 'c1' },
+    data: Record<string, unknown> = {},
+  ): Promise<void> => {
     attemptParam = new BehaviorSubject(convertToParamMap({ attemptId: 'a1' }));
     TestBed.configureTestingModule({
       providers: [
@@ -131,6 +146,7 @@ describe('PracticalReviewPageComponent', () => {
             snapshot: {
               paramMap: convertToParamMap({ attemptId: 'a1' }),
               queryParamMap: convertToParamMap(query),
+              data,
             },
             paramMap: attemptParam,
             queryParamMap: of(convertToParamMap(query)),
@@ -175,7 +191,267 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
   };
 
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  afterEach(() => {
+    http.verify({ ignoreCancelled: true });
+    challengeBody = { id: 'c1', language: 'JAVA' };
+  });
+
+  describe('teacher mode', () => {
+    const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
+
+    /** The teacher route: the same page, with the cohort the tracking was opened for. */
+    const openTeacher = async (patch: Record<string, unknown> = DELIVERED): Promise<void> => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(MOTOR('a1')).flush(motor(patch));
+      await answerTeacherReads();
+      await tick();
+    };
+
+    /** Answers the history and the progress of the student, the only reads of the list. */
+    const answerTeacherReads = async (rows: unknown[] = []): Promise<void> => {
+      await tick();
+      http.expectOne(TEACHER_HISTORY).flush(rows);
+      http.expectOne(TEACHER_PROGRESS).flush({ content: [], page: 0, total_pages: 1 });
+      await tick();
+    };
+
+    const tabLabels = (): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).map(
+        tab => tab.textContent?.trim() ?? '',
+      );
+
+    /** The evidence summary of the attempt, which names the student and the cohort. */
+    const summaryBody = (): Record<string, unknown> => ({
+      attemptId: 'a1',
+      studentId: 'student-1',
+      courseCohortId: 'cohort-1',
+      chainVerdict: 'OK',
+      sessions: [],
+      gaps: [],
+      flags: [],
+      capturers: [],
+      confidenceCounts: {},
+      anchors: [],
+    });
+
+    const answerSummary = async (): Promise<void> => {
+      http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summaryBody());
+      await tick();
+    };
+
+    /** Answers the cohort lookup that names the student. */
+    const answerName = async (content: unknown[] = []): Promise<void> => {
+      http
+        .expectOne(req => req.url.includes('/participants'))
+        .flush({ page: 0, totalPages: 1, content });
+      await tick();
+    };
+
+    /** Answers the Practical reads of a delivered attempt. */
+    const answerDelivery = async (): Promise<void> => {
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+    };
+
+    it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(tabLabels()).toEqual([
+        'practicalReview.teacher.tabs.summary.title',
+        'practicalReview.teacher.tabs.review.title',
+        'practicalReview.teacher.tabs.delivery.title',
+        'practicalReview.teacher.tabs.telemetry.title',
+      ]);
+      expect(fixture.debugElement.query(By.directive(EvidencePanelPageComponent))).toBeNull();
+
+      fixture.componentInstance.selectTab('telemetry');
+      await tick();
+
+      const embedded = fixture.debugElement.query(By.directive(EvidencePanelPageComponent));
+      expect(embedded).not.toBeNull();
+      const page = embedded.componentInstance as EvidencePanelPageComponent;
+      expect(page.intentoId()).toBe('a1');
+      expect(page.embedded()).toBe(true);
+      // The embedded panel's own reads are covered by its spec; only those are left unanswered.
+      http.match(req => req.url.includes('/evidence/') || req.url.includes('/participants'));
+    });
+
+    it('shows only the grade and the telemetry when the attempt has no delivery', async () => {
+      await openTeacher({ status: 'IN_PROGRESS', score: null, verdict: null, submitted_at: null });
+      await answerSummary();
+      await answerName();
+
+      expect(tabLabels()).toEqual([
+        'practicalReview.teacher.tabs.summary.title',
+        'practicalReview.teacher.tabs.telemetry.title',
+      ]);
+      expect(text()).toContain('evidencePanel.summary.studentUnavailable');
+    });
+
+    it('shows no name and no unavailable text while the name is still loading', async () => {
+      await openTeacher();
+      await answerDelivery();
+
+      expect(fixture.componentInstance.studentNameLoading()).toBe(true);
+      expect(text()).not.toContain('evidencePanel.summary.studentUnavailable');
+
+      await answerSummary();
+      expect(fixture.componentInstance.studentNameLoading()).toBe(true);
+      expect(text()).not.toContain('evidencePanel.summary.studentUnavailable');
+
+      await answerName([{ userId: 'student-1', fullName: 'Ana Pérez' }]);
+      expect(fixture.componentInstance.studentNameLoading()).toBe(false);
+      expect(text()).toContain('Ana Pérez');
+    });
+
+    it('shows the unavailable text when the evidence summary cannot be read', async () => {
+      await openTeacher();
+      await answerDelivery();
+      http
+        .expectOne(req => req.url.endsWith('/evidence/summary'))
+        .flush({}, { status: 403, statusText: 'Forbidden' });
+      await tick();
+
+      expect(fixture.componentInstance.studentNameLoading()).toBe(false);
+      expect(text()).toContain('evidencePanel.summary.studentUnavailable');
+    });
+
+    it('shows the student name of the attempt when the cohort resolves it', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName([{ userId: 'student-1', fullName: 'Ana Pérez' }]);
+
+      expect(fixture.componentInstance.studentName()).toBe('Ana Pérez');
+      expect(text()).toContain('Ana Pérez');
+      expect(text()).not.toContain('evidencePanel.summary.studentUnavailable');
+    });
+
+    it('falls back to the unavailable-name text when the cohort has no such student', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.studentName()).toBeNull();
+      expect(text()).toContain('evidencePanel.summary.studentUnavailable');
+    });
+
+    it('falls back to the unavailable-name text when the lookup fails', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      http
+        .expectOne(req => req.url.includes('/participants'))
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await tick();
+
+      expect(fixture.componentInstance.studentName()).toBeNull();
+      expect(text()).toContain('evidencePanel.summary.studentUnavailable');
+    });
+
+    it('goes back to the tracking of the challenge in its cohort, with no names in the URL', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.backUrl()).toBe('/challenges/c1/tracking');
+      expect(fixture.componentInstance.backQuery()).toEqual({ cohortId: 'cohort-1' });
+    });
+
+    it('names the page with the challenge title, which the teacher history does not carry', async () => {
+      challengeBody = { id: 'c1', language: 'JAVA', title: 'Árbol binario' };
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.title()).toBe('Árbol binario');
+    });
+
+    it('reads the history and the progress of the student, never the own lists or the mark', async () => {
+      await openTeacher();
+
+      http.expectNone(
+        req =>
+          req.url.includes('/attempts/me') ||
+          req.url.includes('/review-mark') ||
+          (req.url.includes('/progress') && !req.url.includes('studentId=')),
+      );
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+
+    it('requests no history and no progress when the result names no student', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(MOTOR('a1')).flush(motor({ student_id: null }));
+      await tick();
+
+      http.expectNone(
+        req =>
+          req.url.includes('/engine-challenge/challenges/c1/attempts') ||
+          req.url.includes('/engine-challenge/courses/'),
+      );
+      expect(fixture.componentInstance.list()).toBeNull();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+  });
+
+  it('keeps the student tabs and no telemetry for the student route', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(root.querySelector('app-evidence-panel-page')).toBeNull();
+  });
+
+  it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
+    await open();
+    http.expectOne(MOTOR('a1')).flush(motor());
+    await tick();
+    http
+      .expectOne(req => req.url.includes('/attempts/me?page=0'))
+      .flush({ content: [], page: 0, size: 48, total_elements: 0, total_pages: 1 });
+    http
+      .expectOne('/api/engine-challenge/courses/course/progress?page=0&size=48')
+      .flush({ content: [], page: 0, total_pages: 1 });
+    http
+      .expectOne(req => req.url.endsWith('/review-mark'))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+  });
+
+  it('never reads the evidence summary or the student name in student mode', async () => {
+    await openReady();
+
+    expect(fixture.componentInstance.studentName()).toBeNull();
+    expect(
+      http.match(req => req.url.includes('/evidence/summary') || req.url.includes('/participants')),
+    ).toHaveLength(0);
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+  });
 
   it('provides three associated panels and preserves the code selection when switching tabs', async () => {
     await openReady();

@@ -6,7 +6,7 @@
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .title,
@@ -25,13 +25,13 @@
 .state {
   display: flex;
   justify-content: center;
-  padding: 1.5rem;
+  padding: var(--space-5);
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,8 +40,8 @@
 .item {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem;
+  gap: var(--space-3);
+  padding: var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control, 4px);
@@ -51,20 +51,20 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .item-name {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.6rem;
+  gap: var(--space-1) var(--space-2);
 }
 
 .value-block {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .section-label {
@@ -75,7 +75,7 @@
 }
 
 .value-card {
-  padding: 0.65rem 0.85rem;
+  padding: var(--space-3);
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control, 4px);
@@ -84,28 +84,17 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .errors {
   margin: 0;
-  padding-left: 1.1rem;
+  padding-left: var(--space-4);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  gap: var(--space-3);
 }

@@ -95,6 +95,7 @@ function cohortYear(startDate: string): number {
       </div>
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
+        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
@@ -509,7 +510,9 @@ function cohortYear(startDate: string): number {
                     [(checked)]="aiEnabled"
                   />
                   @if (!canEnableAi()) {
-                    <span class="error-msg">{{ 'courses.cohortForm.aiBlocked' | t }}</span>
+                    <span class="error-msg">
+                      {{ 'courses.cohortForm.aiBlocked' | t }}
+                    </span>
                   }
                 </div>
 
@@ -1352,6 +1355,14 @@ function cohortYear(startDate: string): number {
       font-size: 0.75rem;
       color: var(--tpi-danger);
     }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     /* Same foot as GenericTextarea (hint on the left, count on the right); the kit styles
        .tpi-hint only inside a .tpi-field, hence the wrapper. */
     .name-foot {
@@ -1434,6 +1445,24 @@ export class CourseCohortFormModalComponent {
       this.initialCohort() ? 'courses.cohortForm.titles.edit' : 'courses.cohortForm.titles.create',
     );
   });
+
+  /**
+   * One polite region for the whole form: the hand-made field errors, said together when they
+   * change. An alert per field would interrupt on every date the person picks.
+   */
+  readonly errorSummary = computed(() =>
+    [
+      this.originCohortIdError(),
+      this.courseBaseIdError(),
+      this.startDateError(),
+      this.endDateError(),
+      this.enrollmentDeadlineError(),
+      this.maxStudentsError(),
+      this.canEnableAi() ? '' : this.i18n.t('courses.cohortForm.aiBlocked'),
+    ]
+      .filter(message => message !== '')
+      .join(' '),
+  );
 
   readonly cohortNameError = computed(() => {
     if (this.creationMode() !== 'CLONE') return '';

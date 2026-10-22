@@ -44,6 +44,7 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
@@ -138,9 +139,8 @@ interface FilterTabItem {
  * request from the "save as template" dialog and the template picked to load;
  * it never calls the backend. Each field follows `preset`, so loading a
  * template refills the form.
- * Text, date and select fields are native controls with a `<label for>`: the
- * UI kit's GenericInput draws a label that is not associated with its input
- * (WCAG 1.3.1 / 4.1.2).
+ * Text and date fields are `GenericInput`s: the kit ties each label to its input and its
+ * error message (WCAG 1.3.1 / 4.1.2).
  */
 @Component({
   selector: 'app-report-config-form',
@@ -154,6 +154,7 @@ interface FilterTabItem {
     GenericDrawer,
     GenericSelect,
     GenericTabs,
+    TPipe,
   ],
   templateUrl: './report-config-form.component.html',
   styleUrl: './report-config-form.component.css',
@@ -402,11 +403,6 @@ export class ReportConfigFormComponent {
     if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
       this.activeTab.set(tab.id);
     }
-  }
-
-  /** Reads the value of a native date control that fired an input event. */
-  readDate(event: Event): string {
-    return (event.target as HTMLInputElement).value;
   }
 
   /** Refreshes the today cap, so a form left open across midnight keeps working. */

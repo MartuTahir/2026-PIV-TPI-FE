@@ -7,7 +7,6 @@ import {
   GenericCallout,
   GenericInput,
   GenericProgress,
-  GenericSpinner,
   GenericText,
 } from '@2026-p4-fe/ui';
 
@@ -50,7 +49,6 @@ const PASSWORD_STRENGTH_LABELS = ['Muy débil', 'Débil', 'Regular', 'Buena', 'F
     GenericCallout,
     GenericInput,
     GenericProgress,
-    GenericSpinner,
     GenericText,
   ],
   templateUrl: './change-password-form.component.html',

@@ -86,7 +86,7 @@ import { RecentCoursesComponent } from '../recent-courses/recent-courses.compone
           @if (attempts.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (attempts.error()) {
-            <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+            <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
           } @else if (completed().length === 0 && inProgress().length === 0) {
             <generic-empty-state [description]="'homeSummary.student.noAttempts' | t" />
           } @else {

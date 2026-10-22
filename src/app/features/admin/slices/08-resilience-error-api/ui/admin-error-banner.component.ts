@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericCallout, type GenericCalloutTone } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
+
 import { AdminNotification } from '../data-access/error-api.model';
 
 const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTone>> = {
@@ -18,13 +20,13 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
 @Component({
   selector: 'app-admin-error-banner',
   standalone: true,
-  imports: [GenericCallout, GenericButton],
+  imports: [GenericCallout, GenericButton, TPipe],
   template: `
     <div
       class="admin-error-banner"
       aria-live="polite"
       role="region"
-      aria-label="Notificaciones administrativas"
+      [attr.aria-label]="'admin.backoffice.notifications.region' | t"
     >
       @for (item of notifications(); track item.id) {
         <generic-callout [tone]="toneByType[item.type]" [title]="item.title">
@@ -36,47 +38,16 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
               type="button"
               class="banner-dismiss"
               (click)="dismissed.emit(item.id)"
-              [attr.aria-label]="'Descartar ' + item.title"
+              [ariaLabel]="'admin.backoffice.notifications.dismissNamed' | t: { title: item.title }"
             >
-              Descartar
+              {{ 'admin.backoffice.notifications.dismiss' | t }}
             </generic-button>
           </div>
         </generic-callout>
       }
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .admin-error-banner {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        margin-bottom: 1rem;
-      }
-
-      .banner-body {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .banner-message {
-        margin: 0;
-        font-size: 0.875rem;
-        line-height: 1.4;
-        overflow-wrap: break-word;
-      }
-
-      .banner-dismiss {
-        flex-shrink: 0;
-      }
-    `,
-  ],
+  styleUrl: './admin-error-banner.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminErrorBannerComponent {

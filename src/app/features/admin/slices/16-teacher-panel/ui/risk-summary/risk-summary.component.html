@@ -1,6 +1,6 @@
-<ul class="summary" aria-label="Resumen del curso">
+<ul class="summary" [attr.aria-label]="'admin.teacherPanel.summary.label' | t">
   <li>
-    <generic-stat label="Alumnos" [value]="total()" />
+    <generic-stat [label]="'admin.teacherPanel.summary.students' | t" [value]="total()" />
   </li>
   @for (card of levels(); track card.level) {
     <li>
@@ -8,12 +8,24 @@
     </li>
   }
   <li>
-    <generic-stat label="Tasa de aprobación" [value]="approvalText()" tone="primary" />
+    <generic-stat
+      [label]="'admin.teacherPanel.summary.approvalRate' | t"
+      [value]="approvalText()"
+      tone="primary"
+    />
   </li>
   <li>
-    <generic-stat label="Empeoraron" [value]="worsened()" tone="danger" />
+    <generic-stat
+      [label]="'admin.teacherPanel.summary.worsened' | t"
+      [value]="worsened()"
+      tone="danger"
+    />
   </li>
   <li>
-    <generic-stat label="Mejoraron" [value]="improved()" tone="success" />
+    <generic-stat
+      [label]="'admin.teacherPanel.summary.improved' | t"
+      [value]="improved()"
+      tone="success"
+    />
   </li>
 </ul>

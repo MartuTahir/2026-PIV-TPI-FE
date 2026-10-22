@@ -86,6 +86,7 @@ import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.c
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -264,6 +265,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 @Component({
   selector: 'app-ranking-page',
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     GenericAvatar,
     GenericBadge,

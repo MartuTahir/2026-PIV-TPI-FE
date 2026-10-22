@@ -1,9 +1,18 @@
-import '@angular/compiler';
-import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
+
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
   CohortCommunity,
@@ -13,7 +22,9 @@ import {
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
-import { CommunityService } from './community.service';
+
+/** Arguments HttpGenericService.post / patch receive. */
+type MutationCall = [string, unknown, { context: HttpContext }];
 
 describe('CommunityService', () => {
   let service: CommunityService;
@@ -21,6 +32,7 @@ describe('CommunityService', () => {
     get: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
+    patch: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
 
@@ -79,10 +91,11 @@ describe('CommunityService', () => {
       get: vi.fn(),
       put: vi.fn(),
       post: vi.fn(),
+      patch: vi.fn(),
       delete: vi.fn(),
     };
 
-    const injector = Injector.create({
+    TestBed.configureTestingModule({
       providers: [
         CommunityService,
         {
@@ -92,7 +105,7 @@ describe('CommunityService', () => {
       ],
     });
 
-    service = injector.get(CommunityService);
+    service = TestBed.inject(CommunityService);
   });
 
   it('fetches community by cohortId', () => {
@@ -141,6 +154,37 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('creates a forum with POST on the cohort forums collection', () => {
+    httpMock.post.mockReturnValue(of(mockForums[0]));
+    const request = { title: 'General', description: 'Dudas', displayOrder: 2 };
+    let created: Forum | undefined;
+
+    service.createForum(mockCohortId, request).subscribe(forum => (created = forum));
+
+    expect(created).toEqual(mockForums[0]);
+    expect(httpMock.post).toHaveBeenCalledTimes(1);
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/forums`);
+    expect(body).toEqual(request);
+    // The form shows the error inline, so the global toast must not fire as well
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('updates a forum with PATCH on the forum resource', () => {
+    httpMock.patch.mockReturnValue(of(mockForums[0]));
+    const request = { title: 'Nuevo', isArchived: true };
+    let updated: Forum | undefined;
+
+    service.updateForum('f-1', request).subscribe(forum => (updated = forum));
+
+    expect(updated).toEqual(mockForums[0]);
+    expect(httpMock.patch).toHaveBeenCalledTimes(1);
+    const [url, body, options] = httpMock.patch.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/forums/f-1');
+    expect(body).toEqual(request);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('calls PUT /community/posts/{postId}/vote with expected value', () => {

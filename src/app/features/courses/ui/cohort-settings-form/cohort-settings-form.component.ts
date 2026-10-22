@@ -17,6 +17,8 @@ import {
   GenericDisclosure,
   GenericIconName,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -117,6 +119,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
     GenericButton,
     GenericDisclosure,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -172,11 +175,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 </div>
               </div>
 
-              <generic-select
+              <generic-radio-group
+                name="cohort-visibility"
                 [label]="'courses.settingsForm.visibility' | t"
                 [options]="visibilityOptions()"
-                [disabled]="locked()"
-                [value]="selectsReady() ? visibility() : ''"
+                [value]="visibility()"
                 (valueChange)="onVisibilityChange($event)"
               />
             </div>
@@ -717,11 +720,12 @@ export class CohortSettingsFormComponent {
     this.i18n.lang();
     return COHORT_MODALITY_OPTIONS.map(option => ({ ...option, label: this.i18n.t(option.label) }));
   });
-  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+  readonly visibilityOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return COHORT_VISIBILITY_OPTIONS.map(option => ({
       ...option,
       label: this.i18n.t(option.label),
+      disabled: this.locked(),
     }));
   });
 
@@ -781,7 +785,7 @@ export class CohortSettingsFormComponent {
     }
   }
 
-  onVisibilityChange(value: string): void {
+  onVisibilityChange(value: string | undefined): void {
     if (value === 'PUBLIC' || value === 'PRIVATE') {
       this.visibility.set(value);
     }

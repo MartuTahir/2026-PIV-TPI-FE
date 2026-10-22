@@ -13,12 +13,14 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** The caller's own ACCEPTED/REVOKED terms acceptance log, oldest first (DEC-T13/T14). */
 @Component({
   selector: 'app-my-terms-history',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     GenericBadge,
     GenericCallout,

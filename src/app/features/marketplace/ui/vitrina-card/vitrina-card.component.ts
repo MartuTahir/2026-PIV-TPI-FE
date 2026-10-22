@@ -1,7 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -16,22 +27,19 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { cohortTimeline } from '../../data-access/cohort-timeline';
 
-interface CourseProgress {
-  readonly percent: number;
-  readonly text: string;
-}
-
 /**
  * Presentational card of the professor's "Vitrinas" screen: one cohort with
- * its status, period and role, offers summary, course progress and the call
- * to action that leads to its catalog (read-only cohorts view it, they do not
- * manage it). The `list` view lays the same content
- * out as a compact row. Framed with the kit's `tpi-card tpi-studs` classes.
+ * its status, offers summary as the key figure, a meta line (period, course
+ * progress, role, last update) and the action that leads to its catalog
+ * (read-only cohorts view it, they do not manage it). The whole card is one
+ * link: the title link stretches over it and the action label describes it.
+ * The `list` view lays the same content out as a compact row. Framed with the
+ * kit's `tpi-card tpi-studs` classes.
  */
 @Component({
   selector: 'app-vitrina-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericIcon, GenericProgress, TPipe],
+  imports: [RouterLink, GenericBadge, GenericIcon, GenericTooltip, TPipe],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -40,7 +48,17 @@ interface CourseProgress {
     >
       <div class="vit-head">
         <h2 class="vit-name" [id]="titleId()">
-          <a [routerLink]="['/marketplace/manage', cohort().id]">{{ displayName() }}</a>
+          <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
+          <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
+            <!-- Stretched over the whole card: its only link, described by the action label. -->
+            <a
+              #titleLink
+              [routerLink]="['/marketplace/manage', cohort().id]"
+              [attr.aria-describedby]="actionId()"
+            >
+              {{ displayName() }}
+            </a>
+          </generic-tooltip>
         </h2>
         <div class="vit-tags">
           <generic-badge
@@ -61,97 +79,60 @@ interface CourseProgress {
         </div>
       </div>
 
-      <p class="vit-period">
-        <generic-icon name="calendar" [size]="16" />
-        <span>{{ period() }}</span>
-        <span class="vit-role">{{ roleLabel() }}</span>
-      </p>
-
-      @if (summary() !== undefined) {
-        <div class="vit-stock">
-          <generic-icon class="vit-stock-icon" name="bag" [size]="16" />
-          @if (summary(); as figures) {
-            @if (hasOffers()) {
-              <span>
-                <b>{{ figures.activeOffers }}</b>
+      <!-- Always rendered, empty while the summary loads, so the blocks below never move. -->
+      <p class="vit-stock">
+        @if (summary(); as figures) {
+          @if (hasOffers()) {
+            <span class="vit-figure">
+              <b>{{ figures.activeOffers }}</b>
+              {{
+                (figures.activeOffers === 1
+                  ? 'marketplace.misc.vitrina.activeOfferOne'
+                  : 'marketplace.misc.vitrina.activeOfferMany'
+                ) | t
+              }}
+            </span>
+            @if (figures.inactiveOffers > 0) {
+              <span class="vit-paused">
+                <b>{{ figures.inactiveOffers }}</b>
                 {{
-                  (figures.activeOffers === 1
-                    ? 'marketplace.misc.vitrina.activeOfferOne'
-                    : 'marketplace.misc.vitrina.activeOfferMany'
+                  (figures.inactiveOffers === 1
+                    ? 'marketplace.misc.vitrina.pausedOne'
+                    : 'marketplace.misc.vitrina.pausedMany'
                   ) | t
                 }}
-                @if (figures.inactiveOffers > 0) {
-                  ·
-                  <b>{{ figures.inactiveOffers }}</b>
-                  {{
-                    (figures.inactiveOffers === 1
-                      ? 'marketplace.misc.vitrina.pausedOne'
-                      : 'marketplace.misc.vitrina.pausedMany'
-                    ) | t
-                  }}
-                }
               </span>
-            } @else {
-              <span>{{ 'marketplace.misc.vitrina.noOffers' | t }}</span>
-            }
-            @if (updatedLabel(); as updated) {
-              <span class="vit-muted vit-updated">{{ updated }}</span>
             }
           } @else {
-            <span aria-hidden="true">—</span>
-            <span class="tpi-sr-only">
-              {{ 'marketplace.misc.vitrina.summaryUnavailable' | t }}
-            </span>
+            <span class="vit-figure">{{ 'marketplace.misc.vitrina.noOffers' | t }}</span>
           }
-        </div>
-      }
+        } @else if (summary() === null) {
+          <span aria-hidden="true">—</span>
+          <span class="tpi-sr-only">
+            {{ 'marketplace.misc.vitrina.summaryUnavailable' | t }}
+          </span>
+        }
+      </p>
 
-      @if (progress(); as p) {
-        <div
-          class="vit-progress"
-          role="group"
-          [attr.aria-label]="'marketplace.misc.vitrina.progressAria' | t"
-        >
-          <!-- ui-review: named by the labelled group; the kit label would add visible text the card design hides -->
-          <generic-progress
-            size="lg"
-            tone="gold"
-            [value]="p.percent"
-            [max]="100"
-            [showPercent]="true"
-          />
-          <span class="vit-muted vit-progress-text">{{ p.text }}</span>
-        </div>
-      }
+      <p class="vit-meta">
+        <generic-icon name="calendar" [size]="14" />
+        <span class="vit-period">{{ period() }}</span>
+        @if (progressText(); as progress) {
+          <span class="vit-progress-text">{{ progress }}</span>
+        }
+        @if (roleLabel(); as role) {
+          <span class="vit-role">{{ role }}</span>
+        }
+        @if (updatedLabel(); as updated) {
+          <span class="vit-updated">{{ updated }}</span>
+        }
+      </p>
 
       <div class="vit-cta">
-        @if (canManage()) {
-          <a
-            genericButton
-            size="sm"
-            [variant]="isEmpty() ? 'primary' : 'secondary'"
-            [routerLink]="['/marketplace/manage', cohort().id]"
-          >
-            {{
-              (isEmpty() ? 'marketplace.misc.vitrina.build' : 'marketplace.misc.vitrina.manage') | t
-            }}
-            <!-- ui-kit#103: no arrow-right icon -->
-            <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m12 5 7 7-7 7" />
-            </svg>
-          </a>
-        } @else {
-          <a
-            genericButton
-            size="sm"
-            variant="ghost"
-            [routerLink]="['/marketplace/manage', cohort().id]"
-          >
-            <generic-icon name="eye" [size]="16" />
-            {{ 'marketplace.misc.vitrina.view' | t }}
-          </a>
-        }
+        <span class="vit-action" [id]="actionId()">
+          {{ actionLabel() | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </span>
       </div>
     </article>
   `,
@@ -168,7 +149,13 @@ export class VitrinaCardComponent {
 
   readonly view = input<'cards' | 'list'>('cards');
 
+  private readonly titleLink = viewChild.required<ElementRef<HTMLElement>>('titleLink');
+
+  /** Whether the two-line clamp cuts the name, measured after every resize or rename of the title. */
+  readonly isClamped = signal(false);
+
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
+  readonly actionId = computed(() => `vitrina-action-${this.cohort().id}`);
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly statusLabel = computed(() => {
     this.i18n.lang();
@@ -201,17 +188,22 @@ export class VitrinaCardComponent {
 
   readonly canManage = computed(() => catalogManageEligibility(this.cohort()).canManage);
 
+  /** One action style for every card; only its words change. */
+  readonly actionLabel = computed(() => {
+    if (!this.canManage()) {
+      return 'marketplace.misc.vitrina.view';
+    }
+    return this.isEmpty() ? 'marketplace.misc.vitrina.build' : 'marketplace.misc.vitrina.manage';
+  });
+
   /**
    * How far the course has run. Status leads over the dates: a draft has not
    * started and an archived cohort is over, even if its dates say otherwise.
    */
-  readonly progress = computed<CourseProgress | null>(() => {
+  readonly progressText = computed<string | null>(() => {
     this.i18n.lang();
     const { status, startDate, endDate } = this.cohort();
-    const finished: CourseProgress = {
-      percent: 100,
-      text: this.i18n.t('marketplace.misc.vitrina.courseFinished'),
-    };
+    const finished = this.i18n.t('marketplace.misc.vitrina.courseFinished');
     if (status === 'ARCHIVED') {
       return finished;
     }
@@ -222,13 +214,31 @@ export class VitrinaCardComponent {
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
       const [year, month, day] = startDate.slice(0, 10).split('-');
-      return {
-        percent: 0,
-        text: this.i18n.t('marketplace.misc.vitrina.startsOn', { date: `${day}/${month}/${year}` }),
-      };
+      return this.i18n.t('marketplace.misc.vitrina.startsOn', { date: `${day}/${month}/${year}` });
     }
-    return timeline.phase === 'finished'
-      ? finished
-      : { percent: timeline.percent, text: timeline.label };
+    return timeline.phase === 'finished' ? finished : timeline.label;
   });
+
+  constructor() {
+    effect(onCleanup => {
+      const link = this.titleLink().nativeElement;
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.measureClamp(link));
+      observer.observe(link);
+      onCleanup(() => observer.disconnect());
+    });
+
+    // The title keeps a fixed two-line box, so a rename does not resize it: measure it again.
+    afterRenderEffect(() => {
+      this.displayName();
+      this.measureClamp(this.titleLink().nativeElement);
+    });
+  }
+
+  private measureClamp(link: HTMLElement): void {
+    // Heights are rounded on their own, so at a fractional zoom an exact fit can read 1px over.
+    this.isClamped.set(link.scrollHeight - link.clientHeight > 1);
+  }
 }
