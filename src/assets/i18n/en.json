@@ -5072,6 +5072,17 @@
     }
   },
   "chat": {
+    "emoji": {
+      "trigger": "Choose an emoji",
+      "panel": "Emoji picker",
+      "removed": "Only the emojis from the picker are allowed.",
+      "groups": {
+        "faces": "Faces",
+        "sad": "Sad and upset",
+        "gestures": "Gestures",
+        "hearts": "Hearts and symbols"
+      }
+    },
     "channel": {
       "send": "Send",
       "saveAndResend": "Save and resend",
