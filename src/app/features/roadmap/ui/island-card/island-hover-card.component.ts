@@ -77,8 +77,8 @@ import type { Section } from '../../domain/world-gen/world-types';
       position: fixed;
       z-index: 30;
       width: 18rem;
-      padding: 0.875rem;
-      border-radius: 1rem;
+      padding: calc(var(--space-3) + (var(--space-1) / 2));
+      border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--tpi-bg) 90%, transparent);
       border: 1px solid color-mix(in srgb, var(--accent-gold) 50%, transparent);
       backdrop-filter: blur(12px);
@@ -90,7 +90,7 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     .hover-card.above {
       transform: translate(-50%, -100%);
-      margin-top: -1rem;
+      margin-top: -var(--space-4);
     }
     .hover-card.below {
       margin-top: var(--space-4);
@@ -98,7 +98,7 @@ import type { Section } from '../../domain/world-gen/world-types';
     .hover-head {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
+      gap: calc(var(--space-2) + (var(--space-1) / 2));
       margin-bottom: var(--space-2);
     }
     .emoji-tile {
@@ -106,8 +106,8 @@ import type { Section } from '../../domain/world-gen/world-types';
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      padding: 0.375rem;
-      border-radius: 0.75rem;
+      padding: calc(var(--space-1) * 1.5);
+      border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
       border: 1px solid color-mix(in srgb, var(--tpi-text) 15%, transparent);
       box-shadow: inset 0 2px 4px color-mix(in srgb, var(--tpi-text) 15%, transparent);
@@ -129,8 +129,8 @@ import type { Section } from '../../domain/world-gen/world-types';
     .hover-tags {
       display: flex;
       align-items: center;
-      gap: 0.375rem;
-      margin-top: 0.125rem;
+      gap: calc(var(--space-1) * 1.5);
+      margin-top: calc(var(--space-1) / 2);
     }
     .hover-desc {
       display: -webkit-box;
@@ -148,7 +148,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       align-items: center;
       justify-content: space-between;
       gap: var(--space-2);
-      padding-top: 0.375rem;
+      padding-top: calc(var(--space-1) * 1.5);
       border-top: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
       font-family: var(--font-ui);
       font-size: 0.6875rem;
@@ -167,9 +167,9 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     .hover-cta {
       margin-top: var(--space-2);
-      padding: 0.125rem 0;
+      padding: calc(var(--space-1) / 2) 0;
       border: 1px solid color-mix(in srgb, var(--accent-primary) 20%, transparent);
-      border-radius: 0.25rem;
+      border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-bg) 40%, transparent);
       font-family: var(--font-ui);
       font-size: 0.6875rem;

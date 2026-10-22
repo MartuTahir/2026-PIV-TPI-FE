@@ -75,10 +75,10 @@ interface NodeRow {
     .node-row {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
-      padding: 0.625rem 0.75rem;
+      gap: calc(var(--space-2) + (var(--space-1) / 2));
+      padding: calc(var(--space-2) + (var(--space-1) / 2)) var(--space-3);
       border: 1px solid var(--border-subtle);
-      border-radius: 4px;
+      border-radius: var(--radius-control);
       background: var(--bg-surface);
       color: var(--text-primary);
       text-decoration: none;

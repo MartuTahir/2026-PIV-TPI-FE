@@ -60,9 +60,9 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
     }
 
     .market-access-key {
-      padding: 0.1rem 0.4rem;
+      padding: var(--space-1) var(--space-2);
       border: 1px solid var(--accent-primary);
-      border-radius: 0.25rem;
+      border-radius: var(--radius-control);
       font-family: var(--font-ui);
       color: var(--accent-primary);
     }

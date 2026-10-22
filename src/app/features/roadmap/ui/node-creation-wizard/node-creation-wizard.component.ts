@@ -575,7 +575,7 @@ const NODE_NAME_MIN = 2;
     }
     .review {
       display: grid;
-      gap: 0.375rem;
+      gap: calc(var(--space-1) * 1.5);
       margin: 0;
     }
     .review div {

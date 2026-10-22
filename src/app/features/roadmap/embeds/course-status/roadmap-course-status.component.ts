@@ -80,7 +80,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
     }
     .retired-list {
       margin: var(--space-2) 0 0;
-      padding-left: 1.25rem;
+      padding-left: calc(var(--space-4) + var(--space-1));
     }
   `,
 })

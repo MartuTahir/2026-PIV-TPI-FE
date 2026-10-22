@@ -86,7 +86,7 @@ type MaterialMode = 'view' | 'download' | 'external';
       margin: var(--space-3) 0 0;
       padding: var(--space-3);
       border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
+      border-radius: var(--radius-control);
       font-size: 0.875rem;
       color: var(--tpi-text);
     }

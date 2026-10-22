@@ -167,9 +167,9 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      padding: 0.375rem 0.875rem;
+      padding: calc(var(--space-1) * 1.5) calc(var(--space-3) + (var(--space-1) / 2));
       border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
-      border-radius: 0.75rem;
+      border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--color-base-100) 7500%, transparent);
       backdrop-filter: blur(12px);
       box-shadow: 0 20px 25px -5px color-mix(in srgb, var(--color-base-100) 3000%, transparent);
@@ -215,14 +215,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     .shop-side {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
+      gap: calc(var(--space-2) + (var(--space-1) / 2));
     }
 
     .shop-kbd {
       display: none;
       padding: 0 var(--space-1);
       border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
-      border-radius: 0.25rem;
+      border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--color-base-100) 4000%, transparent);
       font-size: 0.75rem;
     }
@@ -287,7 +287,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         font-size: 0.75rem;
       }
       .shop-sign {
-        padding: 0.625rem 2rem;
+        padding: calc(var(--space-2) + (var(--space-1) / 2)) var(--space-6);
       }
       .shop-sign-icon {
         font-size: 1.25rem;

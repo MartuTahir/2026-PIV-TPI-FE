@@ -231,7 +231,7 @@ function supportsWebgl(): boolean {
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
-      padding: 0.625rem 1rem;
+      padding: calc(var(--space-2) + (var(--space-1) / 2)) var(--space-4);
       background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
@@ -243,10 +243,10 @@ function supportsWebgl(): boolean {
 
     .worlds-group-pick {
       display: grid;
-      gap: 1rem;
+      gap: var(--space-4);
       max-width: 28rem;
       margin: 0 auto;
-      padding: 3rem 1.5rem;
+      padding: var(--space-7) var(--space-5);
     }
 
     .worlds-heading {
@@ -257,7 +257,7 @@ function supportsWebgl(): boolean {
 
     .worlds-back {
       padding: var(--space-1) var(--space-2);
-      border-radius: var(--tpi-radius-sm, 0.25rem);
+      border-radius: var(--radius-control);
       font-family: var(--font-ui);
       font-size: var(--fs-body-sm);
       line-height: 1;
@@ -273,7 +273,7 @@ function supportsWebgl(): boolean {
     .worlds-title {
       display: flex;
       align-items: center;
-      gap: 0.375rem;
+      gap: calc(var(--space-1) * 1.5);
       font-family: var(--font-display);
       font-size: var(--fs-h4);
       font-weight: 700;
@@ -309,8 +309,8 @@ function supportsWebgl(): boolean {
       top: var(--tpi-space-3, 0.75rem);
       left: var(--tpi-space-3, 0.75rem);
       z-index: 10;
-      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
-      border-radius: var(--tpi-radius-md, 0.5rem);
+      padding: var(--space-1) calc(var(--space-2) + (var(--space-1) / 2));
+      border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
       backdrop-filter: blur(4px);
       font-family: var(--font-ui);
@@ -326,7 +326,7 @@ function supportsWebgl(): boolean {
       z-index: 20;
       display: flex;
       align-items: center;
-      gap: var(--tpi-space-2, 0.5rem);
+      gap: var(--space-2);
       pointer-events: auto;
     }
 
@@ -340,7 +340,7 @@ function supportsWebgl(): boolean {
       gap: var(--space-2);
       padding: var(--space-2) var(--space-4);
       border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
-      border-radius: var(--tpi-radius-lg, 0.75rem);
+      border-radius: var(--radius-card);
       background: var(--accent-primary-fill);
       box-shadow: var(--shadow-card);
       backdrop-filter: blur(4px);

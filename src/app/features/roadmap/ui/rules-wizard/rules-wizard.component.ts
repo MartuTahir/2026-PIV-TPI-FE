@@ -345,7 +345,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       gap: var(--space-2);
       padding: var(--space-3);
       border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
+      border-radius: var(--radius-control);
       background: var(--tpi-surface);
     }
     .group-head {
@@ -373,7 +373,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .issues {
       margin: 0;
-      padding-left: 1.25rem;
+      padding-left: calc(var(--space-4) + var(--space-1));
     }
     .visually-hidden {
       position: absolute;
@@ -392,7 +392,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .review {
       display: grid;
-      gap: 0.375rem;
+      gap: calc(var(--space-1) * 1.5);
       margin: 0;
     }
     .review div {

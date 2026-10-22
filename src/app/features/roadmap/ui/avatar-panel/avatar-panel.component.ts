@@ -343,7 +343,7 @@ const GROUPS: readonly Group[] = [
       gap: var(--space-5);
       align-items: stretch;
       max-width: 64rem;
-      margin: 3rem auto 0;
+      margin: var(--space-7) auto 0;
     }
 
     .stage {
@@ -351,7 +351,7 @@ const GROUPS: readonly Group[] = [
       flex-direction: column;
       gap: var(--space-2);
       padding: var(--space-3);
-      border-radius: var(--radius-card, 12px);
+      border-radius: var(--radius-card);
       background: var(--bg-surface-alt);
     }
 
@@ -360,7 +360,7 @@ const GROUPS: readonly Group[] = [
       width: 100%;
       min-height: 24rem;
       border: 0;
-      border-radius: var(--radius-control, 8px);
+      border-radius: var(--radius-control);
       background: var(--tpi-surface);
       touch-action: none;
       cursor: grab;
@@ -379,7 +379,7 @@ const GROUPS: readonly Group[] = [
     .stage-fallback {
       margin: 0;
       padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-control, 8px);
+      border-radius: var(--radius-control);
       background: var(--bg-surface);
       color: var(--text-muted);
       font-size: var(--fs-small);
@@ -416,14 +416,14 @@ const GROUPS: readonly Group[] = [
       grid-template-columns: minmax(0, 1fr) 11rem;
       gap: var(--space-2) var(--space-4);
       align-items: end;
-      padding: 0.875rem 0;
+      padding: calc(var(--space-3) + (var(--space-1) / 2)) 0;
       border-bottom: 1px solid var(--border-subtle);
     }
 
     .stepper {
       display: flex;
       align-items: flex-end;
-      gap: 0.375rem;
+      gap: calc(var(--space-1) * 1.5);
     }
 
     .stepper svg {

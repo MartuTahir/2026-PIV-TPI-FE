@@ -196,7 +196,7 @@ interface ProgressLine {
       gap: var(--page-gap);
     }
     .page-head p {
-      margin-top: 0.25rem;
+      margin-top: var(--space-1);
       color: var(--tpi-text-secondary);
     }
     .picker {
@@ -204,7 +204,7 @@ interface ProgressLine {
     }
     .detail-container {
       display: grid;
-      gap: 1.25rem;
+      gap: calc(var(--space-4) + var(--space-1));
     }
     .detail-container:focus {
       outline: none;
@@ -224,7 +224,7 @@ interface ProgressLine {
       white-space: nowrap;
     }
     .note {
-      margin: 0 0 0.5rem;
+      margin: 0 0 var(--space-2);
     }
     .note-link {
       color: var(--tpi-primary);

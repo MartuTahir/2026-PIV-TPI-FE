@@ -58,7 +58,7 @@ const STATUS_TONE = {
       display: block;
       padding: var(--space-4);
       border: 2px solid var(--border-subtle);
-      border-radius: 0.5rem;
+      border-radius: var(--radius-control);
       background: var(--bg-surface-alt);
     }
     .head {
@@ -85,7 +85,7 @@ const STATUS_TONE = {
     .meta-row {
       display: flex;
       align-items: baseline;
-      gap: 0.375rem;
+      gap: calc(var(--space-1) * 1.5);
     }
     dt {
       font-size: 0.625rem;
