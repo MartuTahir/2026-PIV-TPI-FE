@@ -13041,6 +13041,7 @@
     "trueShort": "V",
     "falseShort": "F",
     "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+    "penaltyShort": "Restar si responde mal",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -13061,6 +13062,7 @@
     "addOption": "+ Agregar Opción",
     "addOptionLower": "+ Agregar opción",
     "matchingColumns": "Columnas de emparejamiento",
+    "matchingHelp": "A la izquierda va el concepto y a la derecha la definición; pueden estar mezcladas. Debajo ponés la relación entre cada par.",
     "leftColumn": "Columna Izquierda (Conceptos)",
     "removeConcept": "Eliminar el concepto {{ n }}",
     "addConcept": "+ Agregar Concepto",
@@ -13154,22 +13156,26 @@
       "SINGLE": {
         "label": "Una correcta",
         "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si elige una incorrecta"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
-        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)",
+        "penaltyShort": "Permitir que reste"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
         "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
         "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       }
     },
     "clozeType": {
@@ -15158,6 +15164,49 @@
     "serverValidation": "Error de validación en el servidor"
   },
   "theoryBankUi": {
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "El alumno elige entre varias opciones; vos marcás las correctas y elegís cómo se corrige."
+        },
+        "TRUE_FALSE": {
+          "step1": "El alumno decide si la afirmación es verdadera o falsa."
+        },
+        "MATCHING": {
+          "step1": "El alumno une cada elemento con su pareja."
+        },
+        "ORDERING": {
+          "step1": "Cargás los elementos en el orden correcto; el alumno los ve desordenados y los ordena."
+        },
+        "SHORT_ANSWER": {
+          "step1": "El alumno escribe una respuesta breve; vale cualquiera de las que cargues, sin distinguir mayúsculas."
+        },
+        "NUMERIC": {
+          "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
+        },
+        "MISSING_WORD": {
+          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+        },
+        "OPEN_ANSWER": {
+          "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
+        },
+        "CLOZE": {
+          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+        },
+        "CALCULATED": {
+          "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Como la calculada, pero el alumno elige entre el resultado y opciones falsas calculadas."
+        }
+      },
+      "categories": {
+        "title": "Categorías",
+        "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
+        "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+      }
+    },
     "title": "Banco de preguntas",
     "countOne": "{{ n }} pregunta",
     "countMany": "{{ n }} preguntas",
@@ -15265,6 +15314,7 @@
       "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
       "add": "Agregar",
       "listLabel": "Tus categorías",
+      "noun": "categorías",
       "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
       "loadFailed": "No se pudieron cargar las categorías",
       "countOne": "1 pregunta",
@@ -15291,15 +15341,17 @@
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
-      "chosenCount": "{{ n }} de {{ max }} elegidas",
+      "chosenCount": "{{ n }} de {{ max }}",
+      "chosenSuffix": "categorías elegidas",
+      "moreChosen": "+{{ n }} elegidas",
+      "moreMatchesLabel": "Ver las otras {{ n }} categorías que coinciden con «{{ q }}»",
+      "matchesTitle": "Coinciden con «{{ q }}»",
+      "moreChosenLabel": "Ver las otras {{ n }} categorías elegidas",
+      "chosenTitle": "Categorías elegidas",
       "searchLabel": "Buscar categoría",
       "searchPlaceholder": "Buscar entre tus {{ n }} categorías…",
       "searchClear": "Borrar búsqueda",
-      "suggestedHint": "Las {{ shown }} más usadas de tus {{ total }} categorías. Escribí para buscar las demás.",
-      "searchHint": "Escribí para buscar entre tus {{ total }} categorías.",
-      "matchesAll": "Son todas las que coinciden con «{{ q }}».",
-      "matchesSome": "Hay {{ hidden }} más que coinciden con «{{ q }}»: seguí escribiendo para acotar.",
-      "noMatch": "Ninguna categoría coincide con «{{ q }}».",
+      "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
     },
