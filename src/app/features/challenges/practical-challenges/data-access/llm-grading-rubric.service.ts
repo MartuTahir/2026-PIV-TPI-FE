@@ -1,0 +1,153 @@
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+
+import { Observable, catchError, map, throwError } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+
+import { challengeEndpoint, PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
+import {
+  GradingEvaluator,
+  LlmGradingCriteria,
+  LlmGradingEvaluator,
+  LlmGradingRubric,
+  LlmGradingRubricRequest,
+} from './llm-grading-rubric.models';
+import {
+  WriteHttpError,
+  WriteHttpErrorDetails,
+  WriteHttpResponseError,
+  toWriteHttpError,
+} from './write-http-error';
+
+/** Editable starting content; reading it creates no version and enables nothing. */
+export const LLM_RUBRIC_TEMPLATE_ENDPOINT = `${PRACTICAL_CHALLENGE_API_PATH}/llm-grading-rubric-template`;
+
+/** @returns the creator-owned rubric of a challenge */
+export const llmRubricEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/llm-grading-rubric`;
+
+/** @returns the evaluator new attempts of the challenge pin */
+export const llmEvaluatorEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/llm-grading-evaluator`;
+
+/** @returns the public criteria fixed for an attempt when it started */
+export const attemptLlmCriteriaEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encodeURIComponent(attemptId)}/llm-grading-rubric/criteria`;
+
+/** Authoring failures are explained by the screen, so the global toast stays off. */
+const silent = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/**
+ * Challenge-owned LLM grading rubric: the editable template, the creator's configuration, the
+ * evaluator selection and the public criteria pinned to an attempt.
+ *
+ * Reads are declarative resources, disabled while no id is given, so opening the rubric tab is the
+ * only thing that hits the backend. A `204` means "no rubric selected yet": it is a value of
+ * `null`, never an error, and the UI starts from the template.
+ */
+@Injectable({ providedIn: 'root' })
+export class LlmGradingRubricService {
+  private readonly http = inject(HttpGenericService);
+
+  /** Editable starting content; a read never selects a version. */
+  readonly template = this.http.resource<LlmGradingRubricRequest>(() => ({
+    url: LLM_RUBRIC_TEMPLATE_ENDPOINT,
+    context: silent(),
+  }));
+
+  /** @param challengeId selected challenge, or undefined while none is */
+  rubric(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<LlmGradingRubric | null | undefined> {
+    return this.http.resource<LlmGradingRubric | null>(() => {
+      const id = challengeId();
+      return id ? { url: llmRubricEndpoint(id), context: silent() } : undefined;
+    });
+  }
+
+  /** @param challengeId selected challenge, or undefined while none is */
+  evaluator(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<LlmGradingEvaluator | undefined> {
+    return this.http.resource<LlmGradingEvaluator>(() => {
+      const id = challengeId();
+      return id ? { url: llmEvaluatorEndpoint(id), context: silent() } : undefined;
+    });
+  }
+
+  /** @param attemptId attempt whose pinned criteria are read, or undefined while none is */
+  attemptCriteria(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<LlmGradingCriteria | null | undefined> {
+    return this.http.resource<LlmGradingCriteria | null>(() => {
+      const id = attemptId();
+      return id ? { url: attemptLlmCriteriaEndpoint(id), context: silent() } : undefined;
+    });
+  }
+
+  /**
+   * Replaces the rubric of the challenge. The version is immutable: earlier attempts keep the
+   * criteria they pinned.
+   * @param challengeId owning challenge
+   * @param request complete criteria and private sections
+   * @returns the stored version
+   */
+  save(challengeId: string, request: LlmGradingRubricRequest): Observable<LlmGradingRubric> {
+    const path = llmRubricEndpoint(challengeId);
+    const operation = `PUT ${path}`;
+    return this.http.put<LlmGradingRubric>(path, request, { context: silent() }).pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new WriteHttpResponseError('empty-body', operation);
+        }
+        return value;
+      }),
+    );
+  }
+
+  /**
+   * Selects the evaluator for new attempts. `LLM` requires saved rubric content and course AI
+   * permission; the backend refuses it otherwise and the caller explains that answer.
+   * @param challengeId owning challenge
+   * @param evaluator `INTERNAL` or `LLM`
+   * @returns the effective selection
+   */
+  selectEvaluator(
+    challengeId: string,
+    evaluator: GradingEvaluator,
+  ): Observable<LlmGradingEvaluator> {
+    const path = llmEvaluatorEndpoint(challengeId);
+    const operation = `PUT ${path}`;
+    return this.http.put<LlmGradingEvaluator>(path, { evaluator }, { context: silent() }).pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new WriteHttpResponseError('empty-body', operation);
+        }
+        return value;
+      }),
+    );
+  }
+
+  private toWriteError(
+    error: unknown,
+    operation: string,
+  ): LlmRubricWriteError | WriteHttpResponseError {
+    return toWriteHttpError(
+      error,
+      operation,
+      (status, message, details) => new LlmRubricWriteError(status, message, details),
+    );
+  }
+}
+
+/** Failure of a rubric or evaluator write; carries the HTTP status the screen branches on. */
+export class LlmRubricWriteError extends WriteHttpError {
+  constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
+    super(status, message, details);
+    this.name = 'LlmRubricWriteError';
+  }
+}
