@@ -73,6 +73,7 @@ const FORUM_QUERY_PARAM = 'foro';
     RouterLink,
     TPipe,
   ],
+  providers: [CommunityFeedStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
