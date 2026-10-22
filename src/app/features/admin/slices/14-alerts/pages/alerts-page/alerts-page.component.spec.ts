@@ -161,6 +161,64 @@ describe('AlertsPageComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('help', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>(
+          '.page-head app-help-hint button[aria-haspopup]',
+        ),
+      );
+
+    it('putsTheHelpBesideThePageHeading_outOfTheHeadingItself', () => {
+      // GIVEN / WHEN the page is shown
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Alertas y umbrales de monitoreo',
+      ]);
+      expect(host().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('replacesTheLineUnderTheHeading', () => {
+      // GIVEN / WHEN
+      const text = host().textContent ?? '';
+
+      // THEN
+      expect(host().querySelector('.page-description')).toBeNull();
+      expect(text).not.toContain('Configuración de umbrales cuantitativos');
+    });
+
+    it('keepsTheHelpOnEveryTab', () => {
+      // GIVEN / WHEN the threshold alerts tab is open
+      component.activeTab.set('alerts');
+      fixture.detectChanges();
+
+      // THEN the help of the page stays above the tabs
+      expect(triggers().length).toBe(1);
+      expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+    });
+
+    it('opensTheHelp_andReadsItsFirstStep', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Alertas y umbrales de monitoreo');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Un umbral fija el rango aceptable de un indicador.',
+      );
+    });
+  });
+
   describe('course names', () => {
     const course = 'CURS-9';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
