@@ -302,8 +302,8 @@ describe('AttendanceSettingsPageComponent', () => {
       entryMode: 'CHECKS',
       nextStudentKey: 'Enter',
       absenceThresholdType: 'COUNT',
-      absenceThresholdCount: 3,
-      absenceThresholdPercent: 25,
+      absenceThresholdCount: 10,
+      absenceThresholdPercent: 50,
       qrStepSeconds: 4,
       alertRules: [...DEFAULT_ALERT_RULES],
     });

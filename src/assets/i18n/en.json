@@ -11717,6 +11717,7 @@
         "columns": {
           "index": "No.",
           "student": "Student",
+          "studentNumber": "Student ID",
           "status": "Status",
           "observation": "Notes",
           "alerts": "Alerts"
@@ -11743,6 +11744,12 @@
         "saving": "Saving…",
         "saved": "Attendance saved.",
         "discard": "Back",
+        "leave": {
+          "title": "Leave without saving",
+          "body": "You have unsaved changes in the attendance. If you leave, they will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
         "nextKey": {
           "label": "Key to move to the next student",
           "change": "Next student: {{ key }} (change)",
@@ -11766,6 +11773,7 @@
           "flagged": "Students flagged"
         },
         "columns": {
+          "studentNumber": "Student ID",
           "student": "Student",
           "absences": "Absences",
           "attendance": "Attendance",
@@ -11812,12 +11820,14 @@
         "cellAria": "Your status in the class of {{ date }}: {{ status }}",
         "stats": {
           "attendance": "My attendance",
-          "absences": "My absences"
+          "absences": "My absences",
+          "ofClasses": "of {{ count }} classes"
         },
         "columns": {
           "date": "Date",
           "method": "Type",
-          "status": "Status"
+          "status": "Status",
+          "observation": "Note"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11917,6 +11927,12 @@
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "close": "Close class",
         "reopen": "Reopen class",
+        "leave": {
+          "title": "Leave the QR attendance",
+          "body": "If you leave, the class will be closed and students will no longer be able to register their attendance with the code.",
+          "stay": "Stay in the class",
+          "confirm": "Close class and leave"
+        },
         "tabPanel": "Professor panel",
         "tabProjector": "Projector view",
         "live": "Live",
