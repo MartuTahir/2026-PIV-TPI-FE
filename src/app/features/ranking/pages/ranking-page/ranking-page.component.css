@@ -32,7 +32,6 @@
 
 .head-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -107,9 +106,11 @@
   color: var(--tpi-text);
 }
 
+/* Same height as a kit control (38px), so it lines up with the fields of the toolbar. */
 .scope-toggle {
   display: inline-flex;
   align-items: center;
+  min-height: 2.375rem;
   gap: var(--space-1);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
@@ -176,7 +177,7 @@
 .ranking-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3);
@@ -188,7 +189,7 @@
 .toolbar-filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-3);
   flex: 1 1 auto;
 }
@@ -203,7 +204,9 @@
   min-width: 10rem;
 }
 
+/* No label above it: it takes the height of a kit control (38px) to line up with the fields. */
 .toolbar-end {
+  min-height: 2.375rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

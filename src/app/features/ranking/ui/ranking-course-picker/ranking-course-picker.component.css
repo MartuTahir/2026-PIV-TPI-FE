@@ -31,8 +31,15 @@
   min-width: 13rem;
 }
 
-.archived {
-  align-self: center;
+/*
+ * The switch and the view toggle carry no label above: they take the height of a kit control
+ * (38px) and center in it, so they sit on the same line as the fields.
+ */
+.archived,
+.view {
+  display: flex;
+  align-items: center;
+  min-height: 2.375rem;
 }
 
 .view {
@@ -179,9 +186,13 @@
   align-self: center;
 }
 
-.pagination {
-  display: flex;
-  justify-content: center;
+/*
+ * The kit pager has no width of its own (container-type: inline-size): centered with flex it
+ * shrank to nothing and stacked its controls. Taking the full row, its grid centers them.
+ */
+.pagination generic-pagination {
+  display: block;
+  width: 100%;
 }
 
 @media (width <= 40rem) {

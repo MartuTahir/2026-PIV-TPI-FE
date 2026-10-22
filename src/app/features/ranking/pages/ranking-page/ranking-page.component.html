@@ -1,5 +1,6 @@
 <section class="ranking-page">
-  <!-- Like the wallet: the course picker on the row of the title, a short description below. -->
+  <!-- Like the wallet: the course picker on the row of the title, a short description below.
+       The order of the ranking is a filter-bar field (staff). -->
   <header class="page-header">
     <div class="head-row">
       <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
@@ -13,16 +14,6 @@
               (courseChange)="onCourseChange($event)"
             />
           }
-        }
-        @if (staff() && roadmapId()) {
-          <app-ranking-order-selector
-            [currentOrder]="currentOrder()"
-            [saving]="isOrderSaving()"
-            [error]="orderError()"
-            (orderSelected)="onOrderSelected($event)"
-            (retry)="onOrderRetry()"
-            (cancelled)="onOrderCancel()"
-          />
         }
       </div>
     </div>
@@ -45,6 +36,7 @@
           <generic-search-field
             class="filter-search"
             [label]="'ranking.page.filter.searchLabel' | t"
+            [showLabel]="true"
             [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
             [value]="searchQuery()"
             (valueChange)="onSearchChange($event)"
@@ -64,6 +56,17 @@
             [options]="selectOptions()"
             [value]="selectedGroup()"
             (valueChange)="onGroupChange($event)"
+          />
+        }
+        @if (staff() && roadmapId()) {
+          <app-ranking-order-selector
+            class="filter-select"
+            [currentOrder]="currentOrder()"
+            [saving]="isOrderSaving()"
+            [error]="orderError()"
+            (orderSelected)="onOrderSelected($event)"
+            (retry)="onOrderRetry()"
+            (cancelled)="onOrderCancel()"
           />
         }
         @if (!staff() && me()) {
