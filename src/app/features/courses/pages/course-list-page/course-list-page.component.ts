@@ -166,7 +166,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
-            @if (isGestor()) {
+            @if (canCreateSubject()) {
               <generic-button
                 variant="primary"
                 [disabled]="isLoadingInstitution()"
@@ -178,15 +178,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 }}
               </generic-button>
             }
-            <generic-button
-              variant="gold"
-              [disabled]="isLoadingCohortData()"
-              (click)="openCreateCohortModal()"
-            >
-              {{
-                (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse') | t
-              }}
-            </generic-button>
+            @if (canCreateCohort()) {
+              <generic-button
+                variant="gold"
+                [disabled]="isLoadingCohortData()"
+                (click)="openCreateCohortModal()"
+              >
+                {{
+                  (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse')
+                    | t
+                }}
+              </generic-button>
+            }
           </div>
         </header>
 
@@ -637,6 +640,9 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
+  readonly isAdmin = this.facade.isAdmin;
+  readonly canCreateSubject = this.facade.isGestor;
+  readonly canCreateCohort = computed(() => !this.isAdmin());
 
   // Toolbar state
   readonly search = signal('');
@@ -857,6 +863,9 @@ export class CourseListPageComponent {
   }
 
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -901,6 +910,9 @@ export class CourseListPageComponent {
   }
 
   createCourseCohort(payload: CreateCourseCohortRequest): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -919,6 +931,9 @@ export class CourseListPageComponent {
   }
 
   cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
