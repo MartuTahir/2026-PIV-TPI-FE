@@ -8,22 +8,37 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericFilterChipOption, GenericFilterChips, GenericSearchField } from '@2026-p4-fe/ui';
+import {
+  GenericFilterChipOption,
+  GenericFilterChips,
+  GenericPopover,
+  GenericSearchField,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 /** Up to this many categories they are all shown; with more, they are found by searching. */
 export const SEARCH_FROM = 12;
 
+/** Chosen categories in sight at most; the rest are listed in the «+N» panel beside them. */
+export const VISIBLE_CHOSEN = 6;
+
 /** Categories offered at once, so the list never pushes the form out of the window. */
 export const VISIBLE_MATCHES = 4;
 
-/** Lowercase and without accents, so «logica» finds «Lógica». */
+/**
+ * Lowercase, without accents and with every dash as a hyphen, so «logica» finds «Lógica» and
+ * «java -» finds «Java – básico» (names often carry an en dash the keyboard does not type).
+ */
 function normalize(text: string): string {
   return text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
+    .replace(/\p{Dash_Punctuation}|−/gu, '-')
+    .replace(/\s+/g, ' ')
     .toLowerCase()
     .trim();
 }
@@ -31,26 +46,33 @@ function normalize(text: string): string {
 /**
  * HU110: picks the categories of one question among the professor's, who may have a hundred.
  * Everything stays on the page, with no dropdown or modal: the chosen categories come first,
- * followed by the most used ones while the search is empty, or by the first matches while
- * searching (all of them, when they are few). A line under them always says what is shown and how
- * to find the rest. Each category is a toggle button with its name as text, so the choice never
+ * (six at most; the rest in a «+N» panel beside them), followed by the most used ones while the search is empty, or by the first matches while
+ * searching (all of them, when they are few). While searching, a short line says how many more
+ * match or that nothing does; the help beside the heading explains the rest. Each category is a toggle button with its name as text, so the choice never
  * depends on color; a live line says how many are chosen. Once the question has the most
  * categories it can hold, the rest are disabled.
  */
 @Component({
   selector: 'app-item-category-picker',
-  imports: [GenericFilterChips, GenericSearchField, TPipe],
+  imports: [GenericFilterChips, GenericPopover, GenericSearchField, HelpHintComponent, TPipe],
   template: `
     @if (categories().length === 0) {
       @if (heading()) {
-        <h2 class="picker-heading">{{ heading() }}</h2>
+        <!-- The help sits beside the heading, never inside it, so the heading keeps its name. -->
+        <div class="picker-title">
+          <h2 class="picker-heading">{{ heading() }}</h2>
+          <app-help-hint [topic]="help.categories" [iconSize]="20" />
+        </div>
       }
       <p class="picker-empty">{{ 'theoryBankUi.categories.pickerEmpty' | t }}</p>
     } @else {
       <!-- Title, search and how many are chosen share one row, to keep the form short. -->
       <div class="picker-head">
         @if (heading()) {
-          <h2 class="picker-heading">{{ heading() }}</h2>
+          <div class="picker-title">
+            <h2 class="picker-heading">{{ heading() }}</h2>
+            <app-help-hint [topic]="help.categories" [iconSize]="20" />
+          </div>
         }
         @if (searchable()) {
           <generic-search-field
@@ -64,21 +86,74 @@ function normalize(text: string): string {
             [(value)]="query"
           />
         }
-        <p class="picker-count" aria-live="polite">
-          {{ 'theoryBankUi.categories.chosenCount' | t: { n: selected().length, max: max } }}
+        <!-- Green, then yellow and red as the question nears the most categories it can hold. -->
+        <p class="picker-count" [class]="'picker-count is-' + fill()" aria-live="polite">
+          {{ 'theoryBankUi.categories.chosenCount' | t: { n: chosen().length, max: max } }}
+          <span class="tpi-sr-only">{{ 'theoryBankUi.categories.chosenSuffix' | t }}</span>
         </p>
       </div>
-      <generic-filter-chips
-        [multiple]="true"
-        [label]="label()"
-        [options]="options()"
-        [value]="chosenValues()"
-        (valueChange)="onChange($event)"
-      />
-      @if (searchable()) {
-        <!-- What the chips show and how to find the rest, so the search is never a guess. -->
-        <p class="picker-hint" aria-live="polite">{{ hint() }}</p>
-      }
+      <!-- A few chosen ones in sight; past them, «+N» opens every chosen one, to take any out. -->
+      <div class="picker-chips">
+        <generic-filter-chips
+          [multiple]="true"
+          [label]="label()"
+          [options]="options()"
+          [value]="visibleValues()"
+          (valueChange)="onChange($event)"
+        />
+        <!-- More matches than the suggestions: «+N» lists them all, so nothing is a guess. -->
+        @if (moreMatches() > 0) {
+          <generic-popover
+            placement="bottom"
+            [width]="360"
+            [triggerLabel]="
+              'theoryBankUi.categories.moreMatchesLabel'
+                | t: { n: moreMatches(), q: query().trim() }
+            "
+            [panelLabel]="'theoryBankUi.categories.matchesTitle' | t: { q: query().trim() }"
+          >
+            <span popoverTrigger class="more-chip">+{{ moreMatches() }}</span>
+            <div class="chosen-panel">
+              <p class="chosen-title">
+                {{ 'theoryBankUi.categories.matchesTitle' | t: { q: query().trim() } }}
+              </p>
+              <generic-filter-chips
+                [multiple]="true"
+                [label]="'theoryBankUi.categories.matchesTitle' | t: { q: query().trim() }"
+                [options]="allMatchOptions()"
+                [value]="chosenValues()"
+                (valueChange)="onMatchesChange($event)"
+              />
+            </div>
+          </generic-popover>
+        }
+        @if (hiddenChosen().length > 0) {
+          <generic-popover
+            placement="bottom"
+            [width]="360"
+            [triggerLabel]="
+              'theoryBankUi.categories.moreChosenLabel' | t: { n: hiddenChosen().length }
+            "
+            [panelLabel]="'theoryBankUi.categories.chosenTitle' | t"
+          >
+            <span popoverTrigger class="more-chip more-chosen">
+              {{ 'theoryBankUi.categories.moreChosen' | t: { n: hiddenChosen().length } }}
+            </span>
+            <div class="chosen-panel">
+              <p class="chosen-title">{{ 'theoryBankUi.categories.chosenTitle' | t }}</p>
+              <generic-filter-chips
+                [multiple]="true"
+                [label]="'theoryBankUi.categories.chosenTitle' | t"
+                [options]="chosenOptions()"
+                [value]="chosenValues()"
+                (valueChange)="onChosenChange($event)"
+              />
+            </div>
+          </generic-popover>
+        }
+      </div>
+      <!-- Only while searching, and only when nothing matches. -->
+      <p class="picker-hint" aria-live="polite">{{ hint() }}</p>
     }
   `,
   styles: [
@@ -96,6 +171,47 @@ function normalize(text: string): string {
         gap: var(--space-2) var(--space-3);
       }
 
+      .picker-title {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .picker-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      /* Looks like one more chip: the trigger of a panel with more categories. */
+      .more-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: var(--space-1) var(--space-3);
+        border: 1px dashed var(--tpi-border);
+        border-radius: var(--tpi-radius-md);
+        color: var(--tpi-text);
+        font-weight: 600;
+      }
+
+      .chosen-panel {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+      }
+
+      .chosen-title {
+        margin: 0;
+        font-weight: 600;
+      }
+
+      .picker-hint:empty {
+        display: none;
+      }
+
       .picker-heading {
         margin: 0;
         font-size: var(--fs-body);
@@ -109,13 +225,30 @@ function normalize(text: string): string {
 
       .picker-count {
         margin-left: auto;
+        font-weight: 600;
+      }
+
+      .picker-count.is-low {
+        color: var(--tpi-success);
+      }
+
+      .picker-count.is-mid {
+        color: var(--tpi-warning);
+      }
+
+      .picker-count.is-high {
+        color: var(--tpi-danger);
+      }
+
+      .picker-empty,
+      .picker-hint {
+        color: var(--tpi-text-secondary);
       }
 
       .picker-empty,
       .picker-hint,
       .picker-count {
         margin-block: 0;
-        color: var(--tpi-text-secondary);
         font-size: var(--fs-small);
       }
     `,
@@ -140,6 +273,12 @@ export class ItemCategoryPickerComponent {
   /** Most categories a question can be in. */
   protected readonly max = MAX_CATEGORIES_PER_ITEM;
 
+  /** How full the question is: under half, under 85 % of the most it can hold, or near it. */
+  protected readonly fill = computed(() => {
+    const ratio = this.chosen().length / MAX_CATEGORIES_PER_ITEM;
+    return ratio < 0.5 ? 'low' : ratio < 0.85 ? 'mid' : 'high';
+  });
+
   /** Too many categories to show them all: they are found by searching. */
   protected readonly searchable = computed(() => this.categories().length > SEARCH_FROM);
 
@@ -159,32 +298,38 @@ export class ItemCategoryPickerComponent {
   private readonly searching = computed(() => this.query().trim() !== '');
 
   /**
-   * The categories offered to choose: all when they are few; else the first matches of the
-   * search, or the most used ones while it is empty.
+   * The suggestions: the first matches of the search, or the most used categories while it is
+   * empty. They are picked among every category, chosen or not, so choosing one takes it out of
+   * the suggestions without another one taking its place.
    */
-  private readonly offered = computed((): readonly ItemCategory[] => {
-    if (!this.searchable()) {
-      return this.matches();
-    }
+  private readonly suggestions = computed((): readonly ItemCategory[] => {
     if (this.searching()) {
-      return this.matches().slice(0, VISIBLE_MATCHES);
+      const query = normalize(this.query());
+      return this.categories()
+        .filter(category => normalize(category.name).includes(query))
+        .slice(0, VISIBLE_MATCHES);
     }
-    return [...this.matches()]
+    return [...this.categories()]
       .sort((a, b) => b.itemCount - a.itemCount || a.name.localeCompare(b.name))
       .slice(0, VISIBLE_MATCHES);
   });
 
-  /** What the chips show and how to find the rest. */
+  /** The categories offered to choose: all when they are few, else the suggestions not chosen. */
+  private readonly offered = computed((): readonly ItemCategory[] => {
+    if (!this.searchable()) {
+      return this.matches();
+    }
+    const chosen = new Set(this.selected());
+    return this.suggestions().filter(category => !chosen.has(category.id));
+  });
+
+  /** That nothing matches the search; else nothing (the «+N» lists the matches left out). */
   protected readonly hint = computed(() => {
     this.i18n.lang();
-    const shown = this.offered().length;
-    const total = this.categories().length;
-    if (!this.searching()) {
-      return shown > 0
-        ? this.i18n.t('theoryBankUi.categories.suggestedHint', { shown, total })
-        : this.i18n.t('theoryBankUi.categories.searchHint', { total });
-    }
     const q = this.query().trim();
+    if (!this.searchable() || !q) {
+      return '';
+    }
     const n = this.matches().length;
     if (n === 0) {
       // Only the chosen ones may match: they are already in sight.
@@ -192,24 +337,80 @@ export class ItemCategoryPickerComponent {
       const anyChosen = this.categories().some(
         category => chosen.has(category.id) && normalize(category.name).includes(normalize(q)),
       );
-      return this.i18n.t(`theoryBankUi.categories.${anyChosen ? 'matchesAll' : 'noMatch'}`, { q });
+      return anyChosen ? '' : this.i18n.t('theoryBankUi.categories.noMatch', { q });
     }
-    return shown < n
-      ? this.i18n.t('theoryBankUi.categories.matchesSome', { hidden: n - shown, q })
-      : this.i18n.t('theoryBankUi.categories.matchesAll', { q });
+    return '';
   });
 
-  /** The chosen ids as the chips read them. */
-  protected readonly chosenValues = computed(() => this.selected().map(String));
+  /** Every category matching the search, chosen or not, in the professor's order. */
+  private readonly allMatches = computed((): readonly ItemCategory[] => {
+    if (!this.searching()) {
+      return [];
+    }
+    const query = normalize(this.query());
+    return this.categories().filter(category => normalize(category.name).includes(query));
+  });
+
+  /** Matches beyond the suggestions, which the «+N» beside them lists. */
+  protected readonly moreMatches = computed(() =>
+    Math.max(0, this.allMatches().length - this.suggestions().length),
+  );
+
+  /** Every match, for the «+N» panel; past the limit only the chosen ones stay enabled. */
+  protected readonly allMatchOptions = computed((): GenericFilterChipOption[] => {
+    const chosen = new Set(this.selected());
+    const full = chosen.size >= MAX_CATEGORIES_PER_ITEM;
+    return this.allMatches().map(category => ({
+      value: String(category.id),
+      label: category.name,
+      disabled: full && !chosen.has(category.id),
+    }));
+  });
+
+  /** The help of the categories, beside the heading. */
+  protected readonly help = THEORY_HELP_TOPICS;
+
+  /** The chosen categories, the last one chosen first, so a category just tapped stays in sight. */
+  protected readonly chosen = computed(() => {
+    const byId = new Map(this.categories().map(category => [category.id, category]));
+    return [...new Set(this.selected())]
+      .reverse()
+      .map(id => byId.get(id))
+      .filter((category): category is ItemCategory => category !== undefined);
+  });
+
+  /** Chosen categories in sight: all when they are few, else the last six chosen. */
+  private readonly visibleChosen = computed(() =>
+    this.searchable() ? this.chosen().slice(0, VISIBLE_CHOSEN) : this.chosen(),
+  );
+
+  /** Chosen categories left out of sight, listed in the «+N» panel. */
+  protected readonly hiddenChosen = computed(() =>
+    this.chosen().slice(this.visibleChosen().length),
+  );
+
+  /** Every chosen category, for the «+N» panel, where a tap takes one out. */
+  protected readonly chosenOptions = computed((): GenericFilterChipOption[] =>
+    this.chosen().map(category => ({ value: String(category.id), label: category.name })),
+  );
+
+  /** Every chosen id, as the chips of the «+N» panel read them. */
+  protected readonly chosenValues = computed(() =>
+    this.chosen().map(category => String(category.id)),
+  );
+
+  /** The chosen ids in sight, as the chips read them: the hidden ones are not among the chips. */
+  protected readonly visibleValues = computed(() =>
+    this.visibleChosen().map(category => String(category.id)),
+  );
 
   /**
    * The chosen categories first, then the offered ones. Past the limit only the chosen ones
    * stay enabled, to take them out.
    */
   protected readonly options = computed((): GenericFilterChipOption[] => {
-    const chosen = new Set(this.selected());
-    const full = chosen.size >= MAX_CATEGORIES_PER_ITEM;
-    const picked = this.categories().filter(category => chosen.has(category.id));
+    const full = this.chosen().length >= MAX_CATEGORIES_PER_ITEM;
+    const picked = this.visibleChosen();
     const offered = this.offered();
     return [
       ...picked.map(category => ({ value: String(category.id), label: category.name })),
@@ -227,6 +428,34 @@ export class ItemCategoryPickerComponent {
    */
   protected onChange(values: string[]): void {
     const known = new Set(this.categories().map(category => category.id));
-    this.selected.set(values.map(Number).filter(id => known.has(id)));
+    const pressed = new Set(values.map(Number).filter(id => known.has(id)));
+    // Only the chips in sight can change: the hidden chosen ones stay, the new ones go last.
+    const removed = this.visibleChosen()
+      .map(category => category.id)
+      .filter(id => !pressed.has(id));
+    const kept = [...new Set(this.selected())].filter(id => !removed.includes(id));
+    const added = [...pressed].filter(id => !kept.includes(id));
+    this.selected.set([...kept, ...added]);
+  }
+
+  /**
+   * Chooses or takes out the matches ticked in the «+N» panel; the other chosen ones stay.
+   * @param values the chip values ticked in the panel
+   */
+  protected onMatchesChange(values: string[]): void {
+    const ticked = new Set(values.map(Number));
+    const inPanel = new Set(this.allMatches().map(category => category.id));
+    const kept = [...new Set(this.selected())].filter(id => !inPanel.has(id) || ticked.has(id));
+    const added = [...ticked].filter(id => inPanel.has(id) && !kept.includes(id));
+    this.selected.set([...kept, ...added]);
+  }
+
+  /**
+   * Keeps the chosen categories still ticked in the «+N» panel.
+   * @param values the chosen chip values left in the panel
+   */
+  protected onChosenChange(values: string[]): void {
+    const left = new Set(values.map(Number));
+    this.selected.set([...new Set(this.selected())].filter(id => left.has(id)));
   }
 }

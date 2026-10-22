@@ -58,13 +58,19 @@ describe('ItemCategoryPickerComponent', () => {
     expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
   });
 
-  it('offers the most used ones while the search is empty, and says so', () => {
+  it('offers the most used ones while the search is empty, with nothing else to read', () => {
     const host = render([...many()].reverse());
 
     expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
-    expect(hint(host)).toBe(
-      'Las 4 más usadas de tus 20 categorías. Escribí para buscar las demás.',
-    );
+    expect(hint(host)).toBe('');
+  });
+
+  it('explains the categories in the help beside the heading, not inside it', () => {
+    const host = render(many());
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Categorías');
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('keeps the chosen ones first and says how many more match the search', () => {
@@ -79,17 +85,17 @@ describe('ItemCategoryPickerComponent', () => {
       'Lógica – tema 5',
       'Lógica – tema 7',
     ]);
-    expect(hint(host)).toBe('Hay 4 más que coinciden con «logica»: seguí escribiendo para acotar.');
+    expect(hint(host)).toBe('4 más: seguí escribiendo');
   });
 
-  it('says when every match is in sight, and when nothing matches', () => {
+  it('says nothing when every match is in sight, and says when nothing matches', () => {
     const host = render(many());
 
     search(host, 'tema 15');
-    expect(hint(host)).toBe('Son todas las que coinciden con «tema 15».');
+    expect(hint(host)).toBe('');
 
     search(host, 'redes');
-    expect(hint(host)).toBe('Ninguna categoría coincide con «redes».');
+    expect(hint(host)).toBe('Sin resultados para «redes»');
   });
 
   it('does not say nothing matches when the match is already chosen', () => {
@@ -98,6 +104,6 @@ describe('ItemCategoryPickerComponent', () => {
     search(host, 'testing');
 
     expect(chips(host)).toEqual(['Testing']);
-    expect(hint(host)).toBe('Son todas las que coinciden con «testing».');
+    expect(hint(host)).toBe('');
   });
 });
