@@ -7,6 +7,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { CourseBalance, UserAccounting } from './accounting.models';
+import { levelFromXp } from './level-curve';
+import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
 import {
   BackendCourseEnrollment,
   CourseEnrollmentsApiService,
@@ -31,6 +33,7 @@ export class AccountingService {
   private readonly enrollments = inject(CourseEnrollmentsApiService);
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
+  private readonly roadmap = inject(RoadmapProgressApiService);
 
   /** Balances of the current user across all of their courses. */
   readonly userAccounting = resource<UserAccounting, string | undefined>({
@@ -47,22 +50,37 @@ export class AccountingService {
       return { userId, courses: [] };
     }
     const balances = await firstValueFrom(
-      forkJoin(enrollments.map(enrollment => this.loadBalance(enrollment))),
+      forkJoin(enrollments.map(enrollment => this.loadBalance(enrollment, userId))),
     );
     return { userId, courses: balances.filter(b => b !== null) };
   }
 
   /** Balance of one enrolled course; `null`, leaving the course out, when it fails. */
-  private loadBalance(enrollment: BackendCourseEnrollment): Observable<CourseBalance | null> {
+  private loadBalance(
+    enrollment: BackendCourseEnrollment,
+    userId?: string,
+  ): Observable<CourseBalance | null> {
     const courseId = enrollment.cohortId;
-    return this.api.getMyAccount(courseId).pipe(
-      map(account => ({
-        courseId,
-        courseName: enrollment.courseBaseName,
-        coins: account.availableBalance,
-        lives: account.currentLives,
-        maxLives: account.maxLives,
-      })),
+    const account$ = this.api.getMyAccount(courseId);
+    const xp$ = userId
+      ? this.roadmap.getCourseXp(courseId, userId).pipe(catchError(() => of(null)))
+      : of(null);
+
+    return forkJoin({ account: account$, xp: xp$ }).pipe(
+      map(({ account, xp }) => {
+        const metrics = xp !== null && xp !== undefined ? levelFromXp(xp) : undefined;
+        return {
+          courseId,
+          courseName: enrollment.courseBaseName,
+          coins: account.availableBalance,
+          lives: account.currentLives,
+          maxLives: account.maxLives,
+          xp,
+          ...(metrics
+            ? { level: metrics.level, currentXp: metrics.currentXp, levelXp: metrics.levelXp }
+            : {}),
+        };
+      }),
       catchError((error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : undefined;
         this.logger.warn('Accounting account unavailable, course left out', { courseId, status });

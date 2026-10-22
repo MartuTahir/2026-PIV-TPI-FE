@@ -560,14 +560,7 @@ export class CourseListPageComponent {
     const staffByCohort = this.teachingStaff.value();
 
     return this.studentCohorts().map(cohort => {
-      const acc = courseAccountingMap.get(cohort.id) ?? {
-        courseId: cohort.id,
-        courseName: cohort.courseBaseName,
-        lives: 5,
-        maxLives: 5,
-        coins: 0,
-        xp: 0,
-      };
+      const acc = courseAccountingMap.get(cohort.id);
       const staff = staffByCohort?.get(cohort.id);
       const professors = staff
         ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>

@@ -15,7 +15,7 @@
 :host(.grid) .gamification-hud {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  align-items: center;
+  align-items: start;
 }
 
 :host(.row) .gamification-hud {
@@ -29,7 +29,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.2rem;
+  gap: 0.35rem;
   min-width: 0;
   width: 100%;
 }
@@ -45,6 +45,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
+  min-height: 1.25rem;
+  line-height: 1.25rem;
   max-width: 100%;
   font-size: var(--fs-micro);
   font-weight: 500;
@@ -60,14 +62,38 @@
 
 .hud-hearts {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem 0.35rem;
+  gap: 0.2rem;
   max-width: 100%;
 }
 
 :host(.row) .hud-hearts {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.hud-hearts generic-progress {
+  display: flex;
+  justify-content: center;
+  max-width: 80px;
+}
+
+:host(.row) .hud-hearts generic-progress {
+  justify-content: flex-start;
+}
+
+:host ::ng-deep .hud-hearts .tpi-hearts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  max-width: 80px;
+}
+
+:host(.row) ::ng-deep .hud-hearts .tpi-hearts {
   justify-content: flex-start;
 }
 

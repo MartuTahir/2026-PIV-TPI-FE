@@ -14,6 +14,7 @@ import {
   BackendCourseEnrollment,
   CourseEnrollmentsApiService,
 } from './course-http/course-enrollments-api.service';
+import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
 
 const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'student' };
 
@@ -59,6 +60,7 @@ describe('AccountingService', () => {
         { provide: AccountingApiService, useValue: { getMyAccount } },
         { provide: AuthService, useValue: { currentUser } },
         { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments } },
+        { provide: RoadmapProgressApiService, useValue: { getCourseXp: vi.fn(() => of(150)) } },
       ],
     });
     const service = TestBed.inject(AccountingService);
@@ -102,7 +104,19 @@ describe('AccountingService', () => {
 
     expect(service.userAccounting.value()).toEqual({
       userId: 's-1',
-      courses: [{ courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3 }],
+      courses: [
+        {
+          courseId: 'c-1',
+          courseName: 'MSI',
+          coins: 70,
+          lives: 2,
+          maxLives: 3,
+          xp: 150,
+          level: 1,
+          currentXp: 150,
+          levelXp: 500,
+        },
+      ],
     });
   });
 
