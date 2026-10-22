@@ -99,9 +99,13 @@ export class TheoryBankService {
   private readonly sortOrder = signal<BankSort | undefined>(undefined);
   private readonly course = signal<string | undefined>(undefined);
   private readonly categoryFilter = signal<string | undefined>(undefined);
+  private readonly pageLength = signal(BANK_LIST_PAGE_SIZE);
 
   /** Question type currently used to filter the bank, if any. */
   readonly selectedType = this.typeFilter.asReadonly();
+
+  /** Questions per page: as many as fit the bank page without scrolling. */
+  readonly pageSize = this.pageLength.asReadonly();
 
   /** Zero-based page of the bank currently listed. */
   readonly currentPage = this.pageIndex.asReadonly();
@@ -123,7 +127,7 @@ export class TheoryBankService {
     bankPageRequest({
       type: this.typeFilter(),
       page: this.pageIndex(),
-      size: BANK_LIST_PAGE_SIZE,
+      size: this.pageLength(),
       q: this.searchText(),
       sort: this.sortOrder(),
       cohortId: this.course(),
@@ -186,6 +190,19 @@ export class TheoryBankService {
   goToPage(page: number): void {
     if (page >= 0) {
       this.pageIndex.set(page);
+    }
+  }
+
+  /**
+   * Lists as many questions per page as fit, keeping in sight the first one listed now.
+   * @param size questions per page, from 1 to the most the service serves
+   */
+  setPageSize(size: number): void {
+    const next = Math.min(Math.max(Math.floor(size), 1), BANK_MAX_PAGE_SIZE);
+    const previous = this.pageLength();
+    if (next !== previous) {
+      this.pageIndex.set(Math.floor((this.pageIndex() * previous) / next));
+      this.pageLength.set(next);
     }
   }
 

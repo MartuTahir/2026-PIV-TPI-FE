@@ -128,6 +128,23 @@ describe('TheoryBankService', () => {
     expect(listing().params).toEqual({ page: 0, size: 8, type: 'ORDERING' });
   });
 
+  it('asks for as many questions as fit, keeping in sight the first one listed', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const listing = resourceCallbacks[0];
+    service.goToPage(2);
+
+    service.setPageSize(5);
+
+    // Page 3 of 8 starts at the 17th question, which is on page 4 of 5.
+    expect(service.currentPage()).toBe(3);
+    expect(listing().params).toEqual({ page: 3, size: 5 });
+
+    service.setPageSize(500);
+    expect(service.pageSize()).toBe(50);
+    service.setPageSize(0);
+    expect(service.pageSize()).toBe(1);
+  });
+
   it('ignores a negative page', () => {
     const service = TestBed.inject(TheoryBankService);
     service.goToPage(1);
