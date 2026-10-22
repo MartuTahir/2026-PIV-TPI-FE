@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
@@ -60,6 +61,7 @@ describe('StaffInvitationComponent', () => {
     currentUrl = '/staff-invitation',
   ): void {
     location = { path: vi.fn(() => currentUrl), replaceState: vi.fn() };
+    const organizationSlug = /^\/o\/([^/]+)/.exec(currentUrl)?.[1] ?? null;
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -79,6 +81,10 @@ describe('StaffInvitationComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        {
+          provide: OrganizationContextService,
+          useValue: { slug: (): string | null => organizationSlug },
+        },
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
@@ -103,6 +109,29 @@ describe('StaffInvitationComponent', () => {
     const component = fixture.componentInstance as unknown as { continueFromLink(): void };
     component.continueFromLink();
     fixture.detectChanges();
+  }
+
+  function startRegistration(): {
+    otpForm: { controls: { code: { setValue(value: string): void } } };
+    verifyOtp(): void;
+  } {
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    fixture.detectChanges();
+    return component;
   }
 
   it('wipes the fragment on open and peeks only after a click', () => {
@@ -218,6 +247,68 @@ describe('StaffInvitationComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
+  it('offers organization sign-in after OTP succeeds but session adoption fails', () => {
+    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
+    const component = startRegistration();
+    adoptSession.mockReturnValue(throwError(() => new Error('session unavailable')));
+    component.otpForm.controls.code.setValue('123456');
+
+    component.verifyOtp();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
+    expect(host.textContent).toContain('Tu cuenta se creó. Iniciá sesión para continuar.');
+    expect(host.textContent).not.toContain('El enlace de invitación no es válido o venció.');
+    expect(host.querySelector<HTMLAnchorElement>('a[genericButton]')?.getAttribute('href')).toBe(
+      '/o/tup/login',
+    );
+  });
+
+  it('shows an invalid-link message when OTP verification reports an invalid invitation token', () => {
+    create();
+    const component = startRegistration();
+    api.verifyOtp.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/invalid-invitation',
+              title: 'Invalid invitation',
+              status: 404,
+              detail: 'The invitation token is invalid or expired.',
+              instance: '/staff-invitations/verify-otp',
+              requestId: 'req-2',
+            },
+            'invalid-invitation',
+          ),
+      ),
+    );
+    component.otpForm.controls.code.setValue('123456');
+
+    component.verifyOtp();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('El enlace de invitación no es válido o venció.');
+    expect(text).not.toContain('Tu cuenta se creó. Iniciá sesión para continuar.');
+  });
+
+  it('keeps non-token OTP failures in the verification step', () => {
+    create();
+    const component = startRegistration();
+    api.verifyOtp.mockReturnValue(throwError(() => new Error('OTP rejected')));
+    component.otpForm.controls.code.setValue('123456');
+
+    component.verifyOtp();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos continuar con la invitación. Probá de nuevo.');
+    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
+    expect(text).toContain('Verificá tu correo');
+  });
+
   it('resends only with the invitation token and uses a generic response', () => {
     create();
     continueFromLink();
@@ -260,10 +351,25 @@ describe('StaffInvitationComponent', () => {
     expect(api.register).not.toHaveBeenCalled();
   });
 
-  it('uses the same invalid-link message when peek fails', () => {
+  it('uses the invalid-link message when peek reports an invalid invitation', () => {
     location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     api = {
-      peek: vi.fn(() => throwError(() => new Error('invalid'))),
+      peek: vi.fn(() =>
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi.utn.frc/errors/invalid-invitation',
+                title: 'Invalid invitation',
+                status: 404,
+                detail: 'The invitation token is invalid or expired.',
+                instance: '/staff-invitations/peek',
+                requestId: 'req-3',
+              },
+              'invalid-invitation',
+            ),
+        ),
+      ),
       register: vi.fn(),
       verifyOtp: vi.fn(),
       resendOtp: vi.fn(),
@@ -273,6 +379,7 @@ describe('StaffInvitationComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: OrganizationContextService, useValue: { slug: (): null => null } },
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
@@ -288,6 +395,53 @@ describe('StaffInvitationComponent', () => {
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+  });
+
+  it('does not call a peek outage an invalid invitation', () => {
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
+    api = {
+      peek: vi.fn(() => throwError(() => new Error('gateway unavailable'))),
+      register: vi.fn(),
+      verifyOtp: vi.fn(),
+      resendOtp: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [StaffInvitationComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: OrganizationContextService, useValue: { slug: (): null => null } },
+        { provide: Location, useValue: location },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { fragment: 'token=private-token', queryParamMap: convertToParamMap({}) },
+          },
+        },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: stubTermsService() },
+        { provide: StaffInvitationService, useValue: api },
+      ],
+    });
+    fixture = TestBed.createComponent(StaffInvitationComponent);
+    fixture.detectChanges();
+
+    continueFromLink();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos continuar con la invitación. Probá de nuevo.');
+    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
+  });
+
+  it('does not call an unexpected peek response an invalid invitation', () => {
+    create();
+    api.peek.mockReturnValue(of({ nextStep: 'unexpected' }));
+
+    continueFromLink();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos continuar con la invitación. Probá de nuevo.');
+    expect(text).not.toContain('El enlace de invitación no es válido o venció.');
   });
 
   it('handles malformed fragment encoding without sending a request', () => {

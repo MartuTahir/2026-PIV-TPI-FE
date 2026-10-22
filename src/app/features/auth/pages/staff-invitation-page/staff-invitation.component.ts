@@ -1,5 +1,12 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -19,12 +26,17 @@ import {
 } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
+import {
+  invitationErrorMessage,
+  isFatalInvitationError,
+} from '../../data-access/invitation-errors';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
   StaffInvitationService,
 } from '../../data-access/staff-invitation.service';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
@@ -63,9 +75,15 @@ export class StaffInvitationComponent {
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
   private readonly authService = inject(AuthService);
+  private readonly organizationContext = inject(OrganizationContextService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
-  protected readonly loginUrl = authScopedPath(this.router, 'login');
+  protected readonly loginUrl = computed(() => {
+    const organizationSlug = this.organizationContext.slug();
+    return organizationSlug
+      ? `/o/${encodeURIComponent(organizationSlug)}/login`
+      : authScopedPath(this.router, 'login');
+  });
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
 
@@ -128,6 +146,7 @@ export class StaffInvitationComponent {
   protected continueFromLink(): void {
     if (!this.token || this.busy()) return;
     this.busy.set(true);
+    this.message.set('');
     this.state.set('loading');
     this.invitationService.peek(this.token).subscribe({
       next: response => {
@@ -135,11 +154,19 @@ export class StaffInvitationComponent {
         this.invitation.set(response);
         if (response.nextStep === 'register') this.state.set('register');
         else if (response.nextStep === 'sign_in') this.state.set('signIn');
-        else this.showInvalid();
+        else {
+          this.state.set('error');
+          this.showRequestError();
+        }
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.showInvalid();
+        if (error instanceof ApiError && error.slug === 'invalid-invitation') {
+          this.showInvalid();
+          return;
+        }
+        this.state.set('error');
+        this.showRequestError(error);
       },
     });
   }
@@ -159,6 +186,7 @@ export class StaffInvitationComponent {
       return;
     }
     this.busy.set(true);
+    this.message.set('');
     const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
     this.invitationService
       .register({
@@ -180,7 +208,12 @@ export class StaffInvitationComponent {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
             return;
           }
-          this.showInvalid();
+          if (error instanceof ApiError && error.slug === 'invalid-invitation') {
+            this.showInvalid();
+            return;
+          }
+          if (isFatalInvitationError(error)) this.state.set('error');
+          this.showRequestError(error);
         },
       });
   }
@@ -191,6 +224,7 @@ export class StaffInvitationComponent {
       return;
     }
     this.busy.set(true);
+    this.message.set('');
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
         if (step.nextStep === 'portal' && step.expiresIn != null) {
@@ -201,7 +235,8 @@ export class StaffInvitationComponent {
             },
             error: () => {
               this.busy.set(false);
-              this.showInvalid();
+              this.message.set(this.i18n.t('auth.staffInvitation.accountCreated'));
+              this.state.set('signIn');
             },
           });
           return;
@@ -212,11 +247,16 @@ export class StaffInvitationComponent {
           return;
         }
         this.busy.set(false);
-        this.showInvalid();
+        this.showRequestError();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.showInvalid();
+        if (error instanceof ApiError && error.slug === 'invalid-invitation') {
+          this.showInvalid();
+          return;
+        }
+        if (isFatalInvitationError(error)) this.state.set('error');
+        this.showRequestError(error);
       },
     });
   }
@@ -254,5 +294,15 @@ export class StaffInvitationComponent {
   private showInvalid(): void {
     this.state.set('error');
     this.message.set(this.i18n.t('auth.staffInvitation.errors.invalid'));
+  }
+
+  private showRequestError(error?: unknown): void {
+    this.message.set(
+      invitationErrorMessage(
+        error,
+        this.i18n.t('auth.staffInvitation.errors.unavailable'),
+        this.i18n,
+      ),
+    );
   }
 }
