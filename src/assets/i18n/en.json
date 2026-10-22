@@ -6423,6 +6423,19 @@
           "title": "Could not save",
           "body": "The file could not be saved in the browser."
         }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "Satisfaction KPIs",
+          "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
+          "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
+          "step3": "A course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
+        },
+        "starDistribution": {
+          "title": "Distribution by stars",
+          "step1": "It shows how many answers each score received, from 1 to 5 stars.",
+          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
+        }
       }
     },
     "courseCatalog": {
@@ -7283,7 +7296,21 @@
           "retry": "Retry",
           "emptyTitle": "No history",
           "emptyBody": "No additional changes are recorded for {{ key }}.",
-          "loadError": "The parameter history could not be loaded."
+          "loadError": "The parameter history could not be loaded.",
+          "pageTitle": "History",
+          "inForce": "Current",
+          "loadedBy": "Loaded by",
+          "initialValue": "Initial value",
+          "noReason": "No reason",
+          "unchanged": "Unchanged: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Version history",
+              "step1": "Each version is a value saved for the parameter; the top one, “Current”, is the one in use today.",
+              "step2": "Each version shows when and who loaded it and the reason. When its value can be compared, it also shows what changed from the previous one.",
+              "step3": "The first version shows the “Initial value”; versions are never edited or deleted."
+            }
+          }
         },
         "catalog": {
           "loading": "Loading parameters catalog...",
@@ -18398,9 +18425,32 @@
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
         "search": "The search is not valid. Try other words.",
+        "challengeId": "Please enter a valid challenge ID.",
+        "postTitle": "The title must be between 10 and 255 characters.",
+        "content": "Content cannot be empty (up to 30,000 characters).",
+        "tags": "Enter between 1 and 5 valid tags separated by commas.",
+        "postType": "The selected post type is not valid.",
+        "forumId": "Please select a target forum.",
         "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
         "expiresAt": "The expiry must be a future date. Pick another date or time.",
         "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "publish": {
+        "offline": "Could not publish: no connection to server. Check your internet connection and try again.",
+        "session": "Your session expired before publishing. Please sign in again to continue.",
+        "forbidden": "You do not have permission to publish in this cohort.",
+        "notFound": "The target forum does not exist or is no longer available.",
+        "conflict": "The selected forum is archived or the community is in read-only mode.",
+        "readOnly": "The community is archived: new posts cannot be created.",
+        "invalid": "Could not publish with provided data. Please review the highlighted fields and try again.",
+        "tooMany": "You made too many posts in a short time. Please wait a few seconds and try again.",
+        "unavailable": "The community service is currently unavailable. Please try again in a few minutes.",
+        "server": "The server encountered an error while publishing content. Please try again later.",
+        "contract": "This version of the application cannot publish to the server. Reload the page; if it persists, contact support.",
+        "resolutionNotAllowed": "You cannot publish a resolution until your attempt is closed or the challenge deadline has passed.",
+        "challengeNotFound": "The specified challenge does not exist in the catalog.",
+        "challengeNotPublished": "The specified challenge is not published yet.",
+        "unexpected": "An unexpected error prevented publishing. Reload the page and try again; if it persists, contact support."
       },
       "assign": {
         "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
@@ -18650,6 +18700,43 @@
         "readOnly": "The community is in read-only mode.",
         "forbidden": "You do not have permission to vote in this cohort."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Ask a Question",
+      "titleResolution": "Publish Challenge Resolution",
+      "subtitle": "Share your question or challenge resolution with your cohort",
+      "typeLabel": "Post type",
+      "typeQuestion": "Question",
+      "typeResolution": "Challenge Resolution",
+      "challengeLabel": "Challenge",
+      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Unique identifier of the challenge being resolved.",
+      "forumLabel": "Target forum",
+      "forumPlaceholder": "Select a forum",
+      "titleInputLabel": "Title",
+      "titleInputPlaceholder": "What is your question or the objective of your resolution?",
+      "titleHint": "Between 10 and 255 characters.",
+      "contentLabel": "Content",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
+      "tabWrite": "Write",
+      "tabPreview": "Preview",
+      "tabsAriaLabel": "Content editor",
+      "previewEmpty": "No content to preview.",
+      "challengeSelectLabel": "Select challenge",
+      "challengeSelectPlaceholder": "Choose the corresponding challenge",
+      "challengeManualToggle": "Enter ID manually",
+      "challengeListToggle": "Choose from my challenges",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "java, spring, algorithms",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "submitQuestion": "Publish question",
+      "submitResolution": "Publish resolution",
+      "submitting": "Publishing...",
+      "cancel": "Cancel",
+      "validationSummary": "Please check the errors before submitting:",
+      "successToastTitle": "Post published",
+      "successQuestionBody": "Your question was successfully published.",
+      "successResolutionBody": "Your resolution was successfully published."
     }
   },
   "homeSummary": {
