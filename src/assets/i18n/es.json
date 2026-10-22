@@ -18507,6 +18507,9 @@
       "forbidden": "No tenés permiso para ver el resumen de este desafío.",
       "errorTitle": "No pudimos cargar el resumen",
       "errorMessage": "La tabla de ejecuciones sigue disponible."
+    },
+    "results": {
+      "title": "Ejecuciones"
     }
   }
 }

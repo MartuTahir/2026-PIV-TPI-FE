@@ -18507,6 +18507,9 @@
       "forbidden": "You do not have permission to see the summary of this challenge.",
       "errorTitle": "We could not load the summary",
       "errorMessage": "The executions table is still available."
+    },
+    "results": {
+      "title": "Executions"
     }
   }
 }

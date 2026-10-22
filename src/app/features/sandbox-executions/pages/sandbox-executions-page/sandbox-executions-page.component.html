@@ -1,0 +1,143 @@
+<section class="page" aria-labelledby="executions-title">
+  <header class="header">
+    <generic-title id="executions-title" [level]="1">
+      {{ 'sandboxExecutions.title' | t }}
+    </generic-title>
+    <generic-subtitle>{{ 'sandboxExecutions.subtitle' | t }}</generic-subtitle>
+  </header>
+
+  @if (isSimulated) {
+    <generic-callout tone="info" [title]="'sandboxExecutions.simulated.title' | t">
+      {{ 'sandboxExecutions.simulated.message' | t }}
+    </generic-callout>
+  }
+
+  @if (challenges.error()) {
+    <generic-callout tone="danger" [title]="'sandboxExecutions.challenges.errorTitle' | t">
+      {{ 'sandboxExecutions.challenges.errorMessage' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="challenges.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  <app-execution-filters
+    [challengeOptions]="challengeOptions()"
+    [challengeId]="challengeId()"
+    [challengesLoading]="challenges.isLoading()"
+    [status]="status()"
+    [from]="from()"
+    [to]="to()"
+    [total]="listState() === 'ready' ? total() : null"
+    (challengeChange)="onChallenge($event)"
+    (statusChange)="onStatus($event)"
+    (fromChange)="onFrom($event)"
+    (toChange)="onTo($event)"
+    (cleared)="clearFilters()"
+  />
+
+  @if (challengeId() !== '') {
+    <app-execution-summary
+      [state]="summaryState()"
+      [statistics]="statistics()"
+      (retry)="summary.reload()"
+    />
+  }
+
+  <section
+    class="results"
+    aria-labelledby="results-title"
+    [attr.aria-busy]="listState() === 'loading' ? 'true' : null"
+  >
+    <generic-title #resultsHeading id="results-title" tabindex="-1" [level]="2">
+      {{ 'sandboxExecutions.results.title' | t }}
+    </generic-title>
+
+    <p class="tpi-sr-only" role="status">
+      @if (listState() === 'loading') {
+        {{ 'sandboxExecutions.states.loading' | t }}
+      }
+    </p>
+
+    @switch (listState()) {
+      @case ('choose') {
+        <generic-empty-state
+          [title]="'sandboxExecutions.states.chooseTitle' | t"
+          [description]="'sandboxExecutions.states.chooseDescription' | t"
+        />
+      }
+      @case ('loading') {
+        <div class="skeleton" aria-hidden="true">
+          @for (row of skeletonRows; track row) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
+      }
+      @case ('error') {
+        <app-error-state
+          [title]="'sandboxExecutions.loadError.title' | t"
+          [description]="loadErrorDescription()"
+          [retryLabel]="canRetryList() ? ('common.actions.retry' | t) : null"
+          (retry)="executions.reload()"
+        />
+      }
+      @case ('empty') {
+        <generic-empty-state
+          [title]="'sandboxExecutions.states.emptyTitle' | t"
+          [description]="'sandboxExecutions.states.emptyDescription' | t"
+        />
+      }
+      @case ('filteredEmpty') {
+        <generic-empty-state
+          [title]="'common.states.filtered.title' | t"
+          [description]="'common.states.filtered.description' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'common.actions.clearFilters' | t }}
+          </generic-button>
+        </generic-empty-state>
+      }
+      @case ('ready') {
+        <app-execution-table
+          [executions]="items()"
+          [challengeTitle]="challengeTitle()"
+          [regradingId]="regradingId()"
+          (regradeRequested)="onRegradeRequested($event)"
+        />
+
+        @if (total() > pageSize) {
+          <div class="pagination">
+            <generic-pagination
+              appAnnouncePagination
+              [page]="page()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="total()"
+              [noun]="'sandboxExecutions.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              (pageChange)="onPage($event)"
+            />
+          </div>
+        }
+      }
+    }
+  </section>
+
+  <generic-confirm-modal
+    [(open)]="confirmOpen"
+    [title]="'sandboxExecutions.regrade.confirmTitle' | t"
+    [message]="
+      'sandboxExecutions.regrade.confirmMessage' | t: { attempt: pending()?.attemptId ?? '' }
+    "
+    [confirmLabel]="'sandboxExecutions.regrade.confirmLabel' | t"
+    [cancelLabel]="'sandboxExecutions.regrade.cancelLabel' | t"
+    (confirmed)="onRegradeConfirmed()"
+    (cancelled)="onRegradeCancelled()"
+  />
+</section>
