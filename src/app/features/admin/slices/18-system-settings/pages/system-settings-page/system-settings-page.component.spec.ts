@@ -68,7 +68,11 @@ describe('SystemSettingsPageComponent', () => {
   let trustedReload: ReturnType<typeof vi.fn>;
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
+  /** What the stubbed PermissionsService answers for every capability. */
+  let canEditGlobalConfig: boolean;
+
   beforeEach(() => {
+    canEditGlobalConfig = true;
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
@@ -100,7 +104,7 @@ describe('SystemSettingsPageComponent', () => {
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
         { provide: ParametersService, useValue: parametersService },
-        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditGlobalConfig } },
         {
           provide: GitLinkSettingsService,
           useValue: {
@@ -1124,6 +1128,25 @@ describe('SystemSettingsPageComponent', () => {
         'admin.settings.errors.unexpected',
       );
     }
+  });
+
+  describe('permission to edit the global configuration', () => {
+    const createButton = (root: HTMLElement): Element | undefined =>
+      Array.from(root.querySelectorAll('generic-button')).find(b =>
+        b.textContent?.includes('Crear parámetro'),
+      );
+
+    it('offers the create parameter action to who can edit it', () => {
+      expect(createButton(element)).toBeDefined();
+    });
+
+    it('hides the create parameter action from who cannot edit it', () => {
+      canEditGlobalConfig = false;
+      const readOnly = TestBed.createComponent(SystemSettingsPageComponent);
+      readOnly.detectChanges();
+
+      expect(createButton(readOnly.nativeElement as HTMLElement)).toBeUndefined();
+    });
   });
 
   describe('parameter creation drawer integration', () => {
