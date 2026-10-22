@@ -1,4 +1,5 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
@@ -7,7 +8,14 @@ import { GenericPopover } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
-import { HelpSources, HelpStepKeys, HelpTopic } from './help-hint.models';
+import {
+  HELP_MASCOT_SOURCE,
+  HelpMascot,
+  HelpSources,
+  HelpStepKeys,
+  HelpTopic,
+} from './help-hint.models';
+import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 
 const DICTIONARY: Record<string, string> = {
   'core.helpHint.trigger': 'Ayuda: {{ topic }}',
@@ -39,12 +47,34 @@ const XP: HelpTopic = {
 
 describe('HelpHintComponent', () => {
   let fixture: ComponentFixture<HelpHintComponent>;
+  const stage = {
+    show: vi.fn<HelpMascotStage['show']>(() => Promise.resolve()),
+    hide: vi.fn<HelpMascotStage['hide']>(() => Promise.resolve()),
+    hop: vi.fn<HelpMascotStage['hop']>(),
+    cheer: vi.fn<HelpMascotStage['cheer']>(),
+    speak: vi.fn<HelpMascotStage['speak']>(),
+  };
+  let loadSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadSpy = vi.fn();
+  });
 
   afterEach(() => vi.restoreAllMocks());
 
-  function create(options: { topic?: HelpTopic } = {}): void {
-    const { topic = COINS } = options;
-    TestBed.configureTestingModule({ providers: [provideFakeI18n(DICTIONARY)] });
+  function create(options: { topic?: HelpTopic; mascot?: HelpMascot | null } = {}): void {
+    const { topic = COINS, mascot = null } = options;
+    TestBed.configureTestingModule({
+      providers: [
+        provideFakeI18n(DICTIONARY),
+        {
+          provide: HELP_MASCOT_SOURCE,
+          useValue: { mascot: signal(mascot), load: loadSpy },
+        },
+        { provide: HelpMascotStage, useValue: stage },
+      ],
+    });
     fixture = TestBed.createComponent(HelpHintComponent);
     fixture.componentRef.setInput('topic', topic);
     fixture.detectChanges();
@@ -452,6 +482,149 @@ describe('HelpHintComponent', () => {
     expect(stepText()).toBe('Un solo paso.');
     expect(panel()!.querySelectorAll('.dot').length).toBe(1);
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
+  });
+
+  describe('mascot', () => {
+    function gapOfPopover(): number {
+      const popover = fixture.debugElement.query(By.directive(GenericPopover));
+      return (popover.componentInstance as GenericPopover).gap();
+    }
+
+    it('requests the mascot lazily only when the help opens, and puts it on stage', async () => {
+      create({ mascot: { kind: 'chicken', variant: 'B' } });
+      expect(loadSpy).not.toHaveBeenCalled();
+
+      await open();
+
+      expect(loadSpy).toHaveBeenCalledTimes(1);
+      expect(stage.show).toHaveBeenCalledTimes(1);
+      expect(stage.show.mock.calls[0][0].kind).toBe('chicken');
+      expect(stage.show.mock.calls[0][0].variant).toBe('B');
+    });
+
+    it('leaves room for it between the button and the pop', () => {
+      create({ mascot: { kind: 'fox' } });
+
+      expect(gapOfPopover()).toBe(120);
+    });
+
+    it('takes it down when the help closes', async () => {
+      create({ mascot: { kind: 'fox' } });
+      await open();
+
+      await press('Escape');
+
+      expect(stage.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('hops when the step changes and cheers on the last one', async () => {
+      create({ mascot: { kind: 'fox' } });
+      await open();
+
+      await press('Enter');
+      expect(stage.hop).toHaveBeenCalledTimes(1);
+      expect(stage.cheer).not.toHaveBeenCalled();
+
+      await press('Enter');
+      expect(stage.cheer).toHaveBeenCalledTimes(1);
+    });
+
+    it('talks for about as long as the step takes to read', async () => {
+      create({ mascot: { kind: 'fox' } });
+      await open();
+      await press('Enter');
+
+      const calls = stage.speak.mock.calls;
+      const seconds = calls[calls.length - 1][0];
+
+      expect(seconds).toBeGreaterThanOrEqual(0.8);
+      expect(seconds).toBeLessThanOrEqual(2.4);
+    });
+
+    describe('where it stands', () => {
+      const rect = (left: number, width: number): DOMRect =>
+        ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
+
+      async function areaWith(button: DOMRect, pop: DOMRect): Promise<unknown> {
+        create({ mascot: { kind: 'fox' } });
+        await open();
+        vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue(button);
+        vi.spyOn(panel()!, 'getBoundingClientRect').mockReturnValue(pop);
+        return stage.show.mock.calls[0][0].area();
+      }
+
+      it('stands between the button and the pop when the pop opens to the right', async () => {
+        expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
+          left: 132,
+          top: 200,
+          width: 112,
+          height: 180,
+        });
+      });
+
+      it('stands between them too when the pop flips to the left of the button', async () => {
+        expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
+          left: 580,
+          top: 200,
+          width: 112,
+          height: 180,
+        });
+      });
+
+      it('has no place when the pop opens above or below the button', async () => {
+        expect(await areaWith(rect(300, 24), rect(200, 360))).toBeNull();
+      });
+
+      it('has no place when the column would fall outside the screen', async () => {
+        expect(await areaWith(rect(0, 24), rect(100, 360))).toBeNull();
+      });
+    });
+
+    it('takes it down when the window gets too narrow and brings it back once when wide', async () => {
+      const original = window.innerWidth;
+      const resizeTo = async (width: number): Promise<void> => {
+        Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+        window.dispatchEvent(new Event('resize'));
+        await settle();
+      };
+      create({ mascot: { kind: 'fox' } });
+      try {
+        await open();
+        expect(stage.show).toHaveBeenCalledTimes(1);
+
+        await resizeTo(400);
+        expect(stage.hide).toHaveBeenCalledTimes(1);
+
+        await resizeTo(1024);
+        expect(stage.show).toHaveBeenCalledTimes(2);
+        await resizeTo(1100);
+        expect(stage.show).toHaveBeenCalledTimes(2);
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { value: original, configurable: true });
+      }
+    });
+
+    it('shows no mascot for a legacy pet outside the 20-pet catalog', async () => {
+      create({ mascot: { kind: 'dog' } });
+
+      await open();
+
+      expect(stage.show).not.toHaveBeenCalled();
+      expect(gapOfPopover()).toBe(8);
+      expect(stepText()).toBe('Primer paso.');
+    });
+
+    it('does not touch the stage at all while there is no mascot', async () => {
+      create();
+
+      await open();
+      await press('Enter');
+      await press('Escape');
+
+      expect(stage.show).not.toHaveBeenCalled();
+      expect(stage.hop).not.toHaveBeenCalled();
+      expect(stage.hide).not.toHaveBeenCalled();
+    });
   });
 
   it('only allows one to three steps and at least one source (compile-time rules)', () => {
