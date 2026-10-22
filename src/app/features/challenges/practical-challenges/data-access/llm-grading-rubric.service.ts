@@ -51,11 +51,17 @@ const silent = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 export class LlmGradingRubricService {
   private readonly http = inject(HttpGenericService);
 
-  /** Editable starting content; a read never selects a version. */
-  readonly template = this.http.resource<LlmGradingRubricRequest>(() => ({
-    url: LLM_RUBRIC_TEMPLATE_ENDPOINT,
-    context: silent(),
-  }));
+  /**
+   * Editable starting content; a read never selects a version. It is a method, not a field, so
+   * injecting the service (for the evaluator or the attempt criteria) does not fire this request:
+   * only the LLM rubric tab, when it mounts, asks for the template.
+   */
+  templateResource(): HttpResourceRef<LlmGradingRubricRequest | undefined> {
+    return this.http.resource<LlmGradingRubricRequest>(() => ({
+      url: LLM_RUBRIC_TEMPLATE_ENDPOINT,
+      context: silent(),
+    }));
+  }
 
   /** @param challengeId selected challenge, or undefined while none is */
   rubric(

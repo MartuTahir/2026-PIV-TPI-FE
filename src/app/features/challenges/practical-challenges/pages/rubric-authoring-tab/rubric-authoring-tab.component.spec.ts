@@ -61,7 +61,7 @@ describe('RubricAuthoringTabComponent', () => {
   };
   let evaluatorResource: FakeResource;
   let llm: {
-    template: FakeResource;
+    templateResource: ReturnType<typeof vi.fn>;
     rubric: ReturnType<typeof vi.fn>;
     evaluator: ReturnType<typeof vi.fn>;
     attemptCriteria: ReturnType<typeof vi.fn>;
@@ -91,7 +91,7 @@ describe('RubricAuthoringTabComponent', () => {
     };
     evaluatorResource = resource();
     llm = {
-      template: resource(),
+      templateResource: vi.fn(() => resource()),
       rubric: vi.fn(() => resource()),
       evaluator: vi.fn(() => evaluatorResource),
       attemptCriteria: vi.fn(() => resource()),

@@ -74,7 +74,7 @@ describe('LlmGradingRubricTabComponent', () => {
   let rubricResource: FakeResource;
   let templateResource: FakeResource;
   let service: {
-    template: FakeResource;
+    templateResource: ReturnType<typeof vi.fn>;
     rubric: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
   };
@@ -95,7 +95,7 @@ describe('LlmGradingRubricTabComponent', () => {
     rubricResource = mutableResource(null);
     templateResource = mutableResource(template);
     service = {
-      template: templateResource,
+      templateResource: vi.fn(() => templateResource),
       rubric: vi.fn(() => rubricResource),
       save: vi.fn(() => of(stored)),
     };

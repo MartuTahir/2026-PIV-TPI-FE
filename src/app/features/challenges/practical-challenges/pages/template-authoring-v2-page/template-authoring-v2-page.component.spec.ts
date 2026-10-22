@@ -212,7 +212,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   /** The LLM rubric tab reads the evaluator; the spec only checks the internal rubric flow. */
   const llmRubricApi = {
-    template: resource(),
+    templateResource: vi.fn(() => resource()),
     rubric: vi.fn(() => resource()),
     evaluator: vi.fn(() => resource()),
     attemptCriteria: vi.fn(() => resource()),

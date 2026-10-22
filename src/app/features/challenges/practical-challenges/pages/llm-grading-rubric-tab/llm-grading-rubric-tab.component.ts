@@ -376,7 +376,7 @@ export class LlmGradingRubricTabComponent {
   readonly weightTotal = LLM_RUBRIC_WEIGHT_TOTAL;
 
   readonly rubric = this.service.rubric(() => this.challengeId());
-  readonly template = this.service.template;
+  readonly template = this.service.templateResource();
 
   readonly loading = computed(() => {
     if (this.rubric.error() || this.template.error()) return false;
