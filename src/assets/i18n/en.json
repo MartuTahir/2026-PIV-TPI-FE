@@ -18239,6 +18239,42 @@
         "generic": "We could not apply the action. Try again in a moment."
       }
     },
+    "duplicate": {
+      "title": "Mark as duplicate",
+      "subtitle": "Find the original question in the cohort",
+      "closeLabel": "Close panel",
+      "searchLabel": "Search original question",
+      "searchPlaceholder": "Type part of the title or the text",
+      "searchClear": "Clear search",
+      "searchHint": "Type at least 2 letters to search.",
+      "searching": "Searching questions",
+      "searchError": "We could not search questions. Try again in a moment.",
+      "noResults": {
+        "title": "No results",
+        "description": "No question in the cohort matches that search."
+      },
+      "originalLabel": "Original question",
+      "originalRequired": "Pick the original question",
+      "resultMeta": "{{ author }} · {{ count }} answers",
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the history and the author can see it.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "submit": "Mark as duplicate",
+      "submitting": "Marking...",
+      "toast": "Question marked as duplicate.",
+      "errors": {
+        "conflict": "That question is already hidden or marked as a duplicate. It was refreshed so you can see the result.",
+        "invalid": "That original does not work: it has to be another visible question of the same cohort that is not a duplicate itself. Pick another one.",
+        "forbidden": "You do not have permission to mark duplicates in this cohort.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question or its original no longer exists.",
+        "generic": "We could not mark the question. Try again in a moment."
+      },
+      "notice": "This question already has an answer in:",
+      "noticeFallback": "the original question",
+      "noticeLabel": "Duplicate question notice"
+    },
     "decision": {
       "title": {
         "hide": "Hide content",
@@ -18568,6 +18604,7 @@
         "answerLabel": "Answer actions",
         "edit": "Edit",
         "delete": "Delete",
+        "duplicate": "Mark as duplicate",
         "close": "Close",
         "reopen": "Reopen",
         "lock": "Lock",

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import type { Subscription } from 'rxjs';
 
 import {
   GenericAvatar,
@@ -36,6 +37,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   PostAttachment,
+  FeedItem,
   PostDetail,
   PostModerationAction,
   PostStatus,
@@ -52,6 +54,10 @@ import { acceptsAnswers, availableStatusActions } from '../../data-access/post-m
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
+import {
+  PostDuplicateDrawerComponent,
+  type DuplicateSelection,
+} from '../../ui/post-duplicate-drawer/post-duplicate-drawer.component';
 import { PostModerationModalComponent } from '../../ui/post-moderation-modal/post-moderation-modal.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
@@ -62,6 +68,9 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
  */
 /** Prefix of the menu item ids that run a status action on the post. */
 const MODERATION_ITEM_PREFIX = 'moderate:';
+
+/** Menu item id that opens the mark-as-duplicate drawer. */
+const DUPLICATE_ITEM_ID = 'duplicate';
 
 @Component({
   selector: 'app-thread-page',
@@ -85,6 +94,7 @@ const MODERATION_ITEM_PREFIX = 'moderate:';
     GenericTooltip,
     HelpHintComponent,
     PostAttachmentsComponent,
+    PostDuplicateDrawerComponent,
     PostModerationModalComponent,
     RelativeTimePipe,
     VoteButtonsComponent,
@@ -229,7 +239,24 @@ export class ThreadPageComponent implements OnInit {
         label: this.i18n.t(`community.thread.actions.${action.toLowerCase()}`),
       });
     }
+    if (this.canMarkDuplicate(post)) {
+      items.push({
+        id: DUPLICATE_ITEM_ID,
+        label: this.i18n.t('community.thread.actions.duplicate'),
+      });
+    }
     return items;
+  }
+
+  /** Whether the viewer can mark the post as a duplicate of another question. */
+  private canMarkDuplicate(post: PostDetail): boolean {
+    return (
+      (this.store.me()?.permissions.canMarkDuplicates ?? false) &&
+      post.postType === 'QUESTION' &&
+      post.status !== 'DUPLICATE' &&
+      !post.isDeleted &&
+      !this.store.isReadOnly()
+    );
   }
 
   /** State changes the viewer can apply to the post, by permission and current status. */
@@ -746,6 +773,124 @@ export class ThreadPageComponent implements OnInit {
       });
   }
 
+  /** Whether the mark-as-duplicate drawer is open. */
+  readonly isDuplicateOpen = signal(false);
+
+  /** Questions the last duplicate search found, without the post being marked. */
+  readonly duplicateResults = signal<FeedItem[]>([]);
+
+  /** Whether a duplicate search is running. */
+  readonly isSearchingDuplicates = signal(false);
+
+  /** Whether the last duplicate search failed. */
+  readonly duplicateSearchFailed = signal(false);
+
+  /** Whether the duplicate mark is being sent. */
+  readonly isMarkingDuplicate = signal(false);
+
+  /** i18n key of the failure the last duplicate mark answered, or `null`. */
+  readonly duplicateErrorKey = signal<string | null>(null);
+
+  /** Search in flight; a newer query replaces it. */
+  private duplicateSearch: Subscription | null = null;
+
+  private openDuplicateDrawer(): void {
+    this.duplicateErrorKey.set(null);
+    this.isDuplicateOpen.set(true);
+  }
+
+  onDuplicateOpenChange(open: boolean): void {
+    this.isDuplicateOpen.set(open);
+  }
+
+  /** Forgets the search once the drawer is dismissed, so the next one starts empty. */
+  onDuplicateClosed(): void {
+    if (this.isMarkingDuplicate()) return;
+    this.duplicateSearch?.unsubscribe();
+    this.duplicateResults.set([]);
+    this.isSearchingDuplicates.set(false);
+    this.duplicateSearchFailed.set(false);
+    this.duplicateErrorKey.set(null);
+    this.restorePostFocus();
+  }
+
+  /** Looks for the original question among the cohort's; `''` clears the results. */
+  onDuplicateSearch(query: string): void {
+    this.duplicateSearch?.unsubscribe();
+    this.duplicateSearchFailed.set(false);
+    if (!query) {
+      this.duplicateResults.set([]);
+      this.isSearchingDuplicates.set(false);
+      return;
+    }
+    this.isSearchingDuplicates.set(true);
+    this.duplicateSearch = this.communityService
+      .searchPosts(this.cohortId(), query)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: page => {
+          const currentId = this.post()?.id;
+          this.duplicateResults.set(
+            page.items.filter(item => item.id !== currentId && item.status !== 'DUPLICATE'),
+          );
+          this.isSearchingDuplicates.set(false);
+        },
+        error: () => {
+          this.duplicateResults.set([]);
+          this.duplicateSearchFailed.set(true);
+          this.isSearchingDuplicates.set(false);
+        },
+      });
+  }
+
+  /** Marks the post as a duplicate of the chosen original. */
+  confirmDuplicate(selection: DuplicateSelection): void {
+    const post = this.post();
+    if (!post || this.isMarkingDuplicate()) return;
+
+    this.isMarkingDuplicate.set(true);
+    this.duplicateErrorKey.set(null);
+    this.communityService
+      .moderate('POST', post.id, {
+        action: 'DUPLICATE',
+        reason: selection.reason,
+        reportId: null,
+        canonicalPostId: selection.canonicalPostId,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isMarkingDuplicate.set(false);
+          this.isDuplicateOpen.set(false);
+          this.onDuplicateClosed();
+          this.toastService.success(this.i18n.t('community.duplicate.toast'));
+          this.refreshPostState(post.id);
+        },
+        error: err => {
+          this.isMarkingDuplicate.set(false);
+          this.duplicateErrorKey.set(this.resolveDuplicateErrorKey(err));
+          if (err instanceof ApiError && err.problem.status === 409) {
+            this.refreshPostState(post.id);
+          }
+        },
+      });
+  }
+
+  private resolveDuplicateErrorKey(error: unknown): string {
+    const base = 'community.duplicate.errors.';
+    if (!(error instanceof ApiError)) return `${base}generic`;
+    const slug = (error.problem.type ?? '').split('/').pop() ?? '';
+    const status = error.problem.status;
+    if (slug === 'community-read-only') return `${base}readOnly`;
+    if (slug === 'conflict' || status === 409) return `${base}conflict`;
+    if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
+    if (status === 404) return `${base}notFound`;
+    if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
+      return `${base}invalid`;
+    }
+    return `${base}generic`;
+  }
+
   /** Re-reads the post and keeps only the fields a moderation action can change. */
   private refreshPostState(id: string): void {
     this.communityService
@@ -760,6 +905,7 @@ export class ThreadPageComponent implements OnInit {
                   status: fresh.status,
                   isFeatured: fresh.isFeatured,
                   canonicalPostId: fresh.canonicalPostId,
+                  canonicalPost: fresh.canonicalPost,
                   updatedAt: fresh.updatedAt,
                 }
               : current,
@@ -790,6 +936,8 @@ export class ThreadPageComponent implements OnInit {
       this.startEditPost();
     } else if (item.id === 'delete') {
       this.requestDeletePost(p);
+    } else if (item.id === DUPLICATE_ITEM_ID) {
+      this.openDuplicateDrawer();
     } else if (item.id.startsWith(MODERATION_ITEM_PREFIX)) {
       this.moderationErrorKey.set(null);
       this.moderationAction.set(

@@ -14,7 +14,7 @@ try {
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PostDetail, ThreadAnswer } from '../../data-access/community.models';
+import { FeedItem, PostDetail, ThreadAnswer } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ThreadPageComponent } from './thread-page.component';
@@ -36,6 +36,7 @@ describe('ThreadPageComponent', () => {
     updateAnswer: ReturnType<typeof vi.fn>;
     deleteAnswer: ReturnType<typeof vi.fn>;
     moderate: ReturnType<typeof vi.fn>;
+    searchPosts: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -251,6 +252,7 @@ describe('ThreadPageComponent', () => {
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
       deleteAnswer: vi.fn().mockReturnValue(of(void 0)),
       moderate: vi.fn().mockReturnValue(of({ action: 'CLOSE', hidden: false })),
+      searchPosts: vi.fn().mockReturnValue(of({ items: [], page: 0, size: 8, total: 0 })),
     };
 
     toastService = {
@@ -1262,6 +1264,190 @@ describe('ThreadPageComponent', () => {
 
       expect(component.statusBadgeTone('CLOSED')).toBe('neutral');
       expect(component.statusBadgeTone('LOCKED')).toBe('danger');
+    });
+  });
+
+  describe('mark as duplicate', () => {
+    const feedItem = (id: string, status: 'OPEN' | 'DUPLICATE' = 'OPEN'): FeedItem => ({
+      id,
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      title: `Pregunta ${id}`,
+      status,
+      author: { userId: 'u-9', displayName: 'Grace' },
+      tags: [],
+      score: 0,
+      answersCount: 0,
+      isFeatured: false,
+      hasAcceptedAnswer: false,
+      createdAt: '2026-10-19T10:00:00Z',
+    });
+
+    const asModerator = (canMarkDuplicates: boolean): void => {
+      const me = store.me();
+      if (!me) throw new Error('store.me() not seeded');
+      store.setMe({
+        ...me,
+        userId: 'user-moderator',
+        cohortRole: 'PROFESSOR',
+        permissions: { ...me.permissions, canMarkDuplicates },
+      });
+    };
+
+    const load = async (post: PostDetail): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const hasDuplicateItem = (): boolean =>
+      component.getPostMenuItems(component.post()!).some(item => item.id === 'duplicate');
+
+    it('offers the action only with the permission', async () => {
+      asModerator(true);
+      await load(mockPost);
+      expect(hasDuplicateItem()).toBe(true);
+
+      asModerator(false);
+      await load(mockPost);
+      expect(hasDuplicateItem()).toBe(false);
+    });
+
+    it('does not offer it on a question that is already a duplicate', async () => {
+      asModerator(true);
+      await load({ ...mockPost, status: 'DUPLICATE' });
+
+      expect(hasDuplicateItem()).toBe(false);
+    });
+
+    it('opens the drawer from the menu', async () => {
+      asModerator(true);
+      const compiled = await load(mockPost);
+
+      component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
+      fixture.detectChanges();
+
+      expect(component.isDuplicateOpen()).toBe(true);
+      expect(compiled.querySelector('app-community-post-duplicate-drawer')).not.toBeNull();
+    });
+
+    it('searches the cohort and leaves the question itself out of the results', async () => {
+      asModerator(true);
+      await load(mockPost);
+      communityService.searchPosts.mockReturnValue(
+        of({
+          items: [feedItem('post-1'), feedItem('post-2'), feedItem('post-3', 'DUPLICATE')],
+          page: 0,
+          size: 8,
+          total: 3,
+        }),
+      );
+
+      component.onDuplicateSearch('recursión');
+
+      expect(communityService.searchPosts).toHaveBeenCalledWith('c-100', 'recursión');
+      expect(component.duplicateResults().map(item => item.id)).toEqual(['post-2']);
+      expect(component.isSearchingDuplicates()).toBe(false);
+    });
+
+    it('clears the results when the search is emptied', async () => {
+      asModerator(true);
+      await load(mockPost);
+      communityService.searchPosts.mockReturnValue(
+        of({ items: [feedItem('post-2')], page: 0, size: 8, total: 1 }),
+      );
+      component.onDuplicateSearch('recursión');
+      communityService.searchPosts.mockClear();
+
+      component.onDuplicateSearch('');
+
+      expect(component.duplicateResults()).toEqual([]);
+      expect(communityService.searchPosts).not.toHaveBeenCalled();
+    });
+
+    it('flags a failed search', async () => {
+      asModerator(true);
+      await load(mockPost);
+      communityService.searchPosts.mockReturnValue(throwError(() => new Error('down')));
+
+      component.onDuplicateSearch('recursión');
+
+      expect(component.duplicateSearchFailed()).toBe(true);
+      expect(component.isSearchingDuplicates()).toBe(false);
+    });
+
+    it('sends DUPLICATE with the original and refreshes the post', async () => {
+      asModerator(true);
+      await load(mockPost);
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          status: 'DUPLICATE',
+          canonicalPostId: 'post-2',
+          canonicalPost: { id: 'post-2', title: 'Pregunta original' },
+        }),
+      );
+      component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
+
+      component.confirmDuplicate({ canonicalPostId: 'post-2', reason: 'Misma duda' });
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'post-1', {
+        action: 'DUPLICATE',
+        reason: 'Misma duda',
+        reportId: null,
+        canonicalPostId: 'post-2',
+      });
+      expect(component.post()?.status).toBe('DUPLICATE');
+      expect(component.post()?.canonicalPost?.title).toBe('Pregunta original');
+      expect(component.isDuplicateOpen()).toBe(false);
+      expect(toastService.success).toHaveBeenCalledWith('community.duplicate.toast');
+    });
+
+    it('keeps the drawer open and explains an invalid original', async () => {
+      asModerator(true);
+      await load(mockPost);
+      communityService.moderate.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/validation',
+                title: 'Validation failed',
+                status: 422,
+                detail: 'La pregunta original debe ser de la misma cohorte',
+                instance: '/posts/post-1/moderation',
+                requestId: 'req-duplicate',
+              },
+              'validation',
+            ),
+        ),
+      );
+      component.onPostMenuSelect({ id: 'duplicate', label: 'Marcar como duplicada' });
+
+      component.confirmDuplicate({ canonicalPostId: 'post-2', reason: 'Misma duda' });
+
+      expect(component.duplicateErrorKey()).toBe('community.duplicate.errors.invalid');
+      expect(component.isDuplicateOpen()).toBe(true);
+      expect(component.isMarkingDuplicate()).toBe(false);
+    });
+
+    it('warns on a duplicate with a router link to the original', async () => {
+      const compiled = await load({
+        ...mockPost,
+        status: 'DUPLICATE',
+        canonicalPostId: 'post-2',
+        canonicalPost: { id: 'post-2', title: 'Pregunta original' },
+      });
+
+      const link = compiled.querySelector<HTMLAnchorElement>('.thread-notice a');
+      expect(compiled.querySelector('.thread-notice')?.textContent).toContain(
+        'community.duplicate.notice',
+      );
+      expect(link?.textContent?.trim()).toBe('Pregunta original');
+      expect(link?.getAttribute('href')).toBe('/courses/c-100/community/posts/post-2');
     });
   });
 });

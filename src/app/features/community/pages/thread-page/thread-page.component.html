@@ -35,6 +35,22 @@
     <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
     @let p = post()!;
 
+    @if (p.status === 'DUPLICATE' && p.canonicalPost; as original) {
+      <div class="thread-notice">
+        <generic-callout tone="info" role="status">
+          {{ 'community.duplicate.notice' | t }}
+          <a
+            genericButton
+            variant="link"
+            size="sm"
+            [routerLink]="['/courses', cohortId(), 'community', 'posts', original.id]"
+          >
+            {{ original.title }}
+          </a>
+        </generic-callout>
+      </div>
+    }
+
     <article class="thread-main-card">
       <header class="thread-header">
         <div class="thread-header-content">
@@ -574,6 +590,19 @@
       (confirmed)="confirmModeration($event)"
     />
   }
+
+  <app-community-post-duplicate-drawer
+    [open]="isDuplicateOpen()"
+    (openChange)="onDuplicateOpenChange($event)"
+    (closed)="onDuplicateClosed()"
+    [results]="duplicateResults()"
+    [searching]="isSearchingDuplicates()"
+    [searchFailed]="duplicateSearchFailed()"
+    [submitting]="isMarkingDuplicate()"
+    [errorKey]="duplicateErrorKey()"
+    (searched)="onDuplicateSearch($event)"
+    (confirmed)="confirmDuplicate($event)"
+  />
 
   <generic-confirm-modal
     [open]="isDeleteConfirmOpen()"
