@@ -6143,6 +6143,7 @@
         "body": "Results are shown aggregated by course; who answered is never published."
       },
       "period": {
+        "title": "CSV period",
         "from": "From",
         "to": "To"
       },
@@ -6217,6 +6218,24 @@
         "saveFailed": {
           "title": "Could not save",
           "body": "The file could not be saved in the browser."
+        }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "Satisfaction KPIs",
+          "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
+          "step2": "Responses are the answers that were given. Abstentions are counted apart and do not enter the percentages.",
+          "step3": "Percentages are hidden if there are fewer responses than the minimum (5 by default) or if the survey has not closed yet."
+        },
+        "starDistribution": {
+          "title": "Distribution by stars",
+          "step1": "It shows how many answers each score received, from 1 to 5 stars.",
+          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
+        },
+        "csvPeriod": {
+          "title": "CSV period",
+          "step1": "From and To set the period of the CSV you download. The percentages on the screen do not change with it.",
+          "step2": "By default it is the last 30 days, and the period cannot be shorter than 7 days."
         }
       }
     },

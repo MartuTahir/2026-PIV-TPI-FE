@@ -6143,6 +6143,7 @@
         "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
       },
       "period": {
+        "title": "Período del CSV",
         "from": "Desde",
         "to": "Hasta"
       },
@@ -6217,6 +6218,24 @@
         "saveFailed": {
           "title": "Error al guardar",
           "body": "No se pudo guardar el archivo en el navegador."
+        }
+      },
+      "help": {
+        "satisfactionKpis": {
+          "title": "KPIs de satisfacción",
+          "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
+          "step2": "Respuestas son las que se emitieron. Las abstenciones se cuentan aparte y no entran en los porcentajes.",
+          "step3": "Los porcentajes se ocultan si hay menos respuestas que el mínimo (5 por defecto) o si la encuesta todavía no cerró."
+        },
+        "starDistribution": {
+          "title": "Distribución por estrellas",
+          "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
+        },
+        "csvPeriod": {
+          "title": "Período del CSV",
+          "step1": "Desde y Hasta fijan el período del CSV que descargás. Los porcentajes de la pantalla no cambian con él.",
+          "step2": "Por defecto son los últimos 30 días y el período no puede ser menor a 7 días."
         }
       }
     },
