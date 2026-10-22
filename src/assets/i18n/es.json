@@ -2487,7 +2487,8 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Economía",
+      "economy": "Billetera",
+      "wallet": "Billetera",
       "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
