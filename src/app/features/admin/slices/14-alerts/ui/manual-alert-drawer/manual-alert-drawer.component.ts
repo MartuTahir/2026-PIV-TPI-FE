@@ -84,8 +84,14 @@ export class ManualAlertDrawerComponent {
   /** True while the students of the chosen course load. */
   readonly loadingStudents = input(false);
 
+  /** True when the student list could not be fetched. */
+  readonly studentsLoadFailed = input(false);
+
   /** The course changed: the page loads its students. */
   readonly courseChange = output<string>();
+
+  /** The admin asks the page to retry loading students. */
+  readonly retryStudents = output<void>();
 
   /** A valid alert to send. */
   readonly submitted = output<ManualAlertRequest>();
@@ -125,9 +131,17 @@ export class ManualAlertDrawerComponent {
   readonly titleError = computed(() => this.errorWhen(this.title().trim() === '', 'title'));
   readonly messageError = computed(() => this.errorWhen(this.message().trim() === '', 'message'));
   readonly courseError = computed(() => this.errorWhen(this.courseId() === '', 'course'));
-  readonly studentsError = computed(() =>
-    this.errorWhen(this.recipients() === 'SELECTED' && this.selected().size === 0, 'students'),
-  );
+  readonly studentsError = computed(() => {
+    const listReady =
+      this.courseId() !== '' &&
+      !this.loadingStudents() &&
+      !this.studentsLoadFailed() &&
+      this.students().length > 0;
+    return this.errorWhen(
+      this.recipients() === 'SELECTED' && listReady && this.selected().size === 0,
+      'students',
+    );
+  });
 
   constructor() {
     // Every opening starts a new, empty alert.
@@ -174,8 +188,16 @@ export class ManualAlertDrawerComponent {
       return;
     }
     this.showErrors.set(true);
+    const needsStudentSelection = this.recipients() === 'SELECTED';
+    const unavailableSelection =
+      needsStudentSelection &&
+      (this.courseId() === '' ||
+        this.loadingStudents() ||
+        this.studentsLoadFailed() ||
+        this.students().length === 0 ||
+        this.selected().size === 0);
     const invalid =
-      this.titleError() || this.messageError() || this.courseError() || this.studentsError();
+      this.titleError() || this.messageError() || this.courseError() || unavailableSelection;
     if (invalid) {
       afterNextRender(
         () =>

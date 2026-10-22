@@ -6002,6 +6002,8 @@
         "students": "Alumnos del curso",
         "selectedCount": "Alumnos elegidos: {{ count }}",
         "loadingStudents": "Cargando los alumnos del curso…",
+        "studentsLoadError": "No pudimos cargar los alumnos del curso. Reintentá.",
+        "retryStudents": "Reintentar",
         "noStudents": "Este curso no tiene alumnos inscriptos.",
         "pickCourseFirst": "Elegí un curso para ver sus alumnos.",
         "unnamedStudent": "Alumno sin nombre",

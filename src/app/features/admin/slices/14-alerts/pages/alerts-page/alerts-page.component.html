@@ -97,7 +97,9 @@
     [error]="manualAlertError()"
     [students]="manualAlertStudents()"
     [loadingStudents]="courseStudentsResource.isLoading()"
+    [studentsLoadFailed]="courseStudentsResource.error() !== undefined"
     (courseChange)="manualAlertCourse.set($event)"
+    (retryStudents)="courseStudentsResource.reload()"
     (submitted)="sendManualAlert($event)"
     (closed)="closeManualAlert()"
   />

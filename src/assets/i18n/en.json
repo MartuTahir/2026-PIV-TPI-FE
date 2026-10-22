@@ -6002,6 +6002,8 @@
         "students": "Students of the course",
         "selectedCount": "Chosen students: {{ count }}",
         "loadingStudents": "Loading the students of the course…",
+        "studentsLoadError": "We couldn't load the students of the course. Try again.",
+        "retryStudents": "Retry",
         "noStudents": "This course has no enrolled students.",
         "pickCourseFirst": "Pick a course to see its students.",
         "unnamedStudent": "Unnamed student",

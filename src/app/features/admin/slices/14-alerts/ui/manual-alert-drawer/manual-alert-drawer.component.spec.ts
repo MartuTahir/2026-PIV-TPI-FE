@@ -177,6 +177,27 @@ describe('ManualAlertDrawerComponent', () => {
     expect(root().textContent).toContain('Este curso no tiene alumnos inscriptos.');
   });
 
+  it('chosenStudents_whenLoadingFails_showsRetryInsteadOfEmptyState', () => {
+    // GIVEN
+    const retry = vi.fn();
+    component.retryStudents.subscribe(retry);
+    component.setCourse('c-1');
+    component.setRecipients('SELECTED');
+    fixture.componentRef.setInput('studentsLoadFailed', true);
+    fixture.detectChanges();
+
+    // WHEN
+    const retryButton = Array.from(
+      root().querySelectorAll<HTMLButtonElement>('generic-button button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+    retryButton?.click();
+
+    // THEN
+    expect(root().textContent).toContain('No pudimos cargar los alumnos del curso. Reintentá.');
+    expect(root().textContent).not.toContain('Este curso no tiene alumnos inscriptos.');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it('sending_disablesBothButtonsAndIgnoresAnotherSubmit', () => {
     // GIVEN
     fillValidAlert();

@@ -60,7 +60,13 @@
       />
 
       @if (recipients() === 'SELECTED') {
-        <fieldset class="students" [attr.aria-busy]="loadingStudents()">
+        <fieldset
+          class="students"
+          [attr.aria-busy]="loadingStudents()"
+          [attr.aria-invalid]="studentsError() || studentsLoadFailed() ? 'true' : null"
+          [attr.aria-describedby]="studentsError() ? 'manual-alert-students-error' : null"
+          tabindex="-1"
+        >
           <legend>{{ 'admin.alerts.manual.students' | t }}</legend>
           <p class="tpi-sr-only" role="status">
             @if (loadingStudents()) {
@@ -71,6 +77,13 @@
             <p class="students-note">{{ 'admin.alerts.manual.pickCourseFirst' | t }}</p>
           } @else if (loadingStudents()) {
             <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+          } @else if (studentsLoadFailed()) {
+            <generic-callout tone="danger">
+              <p role="alert">{{ 'admin.alerts.manual.studentsLoadError' | t }}</p>
+            </generic-callout>
+            <generic-button variant="secondary" type="button" (click)="retryStudents.emit()">
+              {{ 'admin.alerts.manual.retryStudents' | t }}
+            </generic-button>
           } @else if (students().length === 0) {
             <p class="students-note">{{ 'admin.alerts.manual.noStudents' | t }}</p>
           } @else {
@@ -90,7 +103,9 @@
             </p>
           }
           @if (studentsError(); as studentsMessage) {
-            <p class="students-error" role="alert">{{ studentsMessage }}</p>
+            <p id="manual-alert-students-error" class="students-error" role="alert">
+              {{ studentsMessage }}
+            </p>
           }
         </fieldset>
       }
