@@ -24,7 +24,7 @@ const RETRY_DELAY_MS = 2000;
 const MIN_REFETCH_MS = 1000;
 
 /** Refresh rate of the countdown bar. */
-const COUNTDOWN_TICK_MS = 200;
+const COUNTDOWN_TICK_MS = 100;
 
 /**
  * What goes on the classroom projector: the rotating QR, a countdown and the big counter. It
@@ -46,6 +46,7 @@ const COUNTDOWN_TICK_MS = 200;
           />
         }
         <generic-progress
+          class="countdown"
           size="sm"
           [value]="remainingSeconds()"
           [max]="windowSeconds()"
@@ -65,6 +66,17 @@ const COUNTDOWN_TICK_MS = 200;
     </div>
   `,
   styles: `
+    /* The bar slides between two ticks, so it reads as continuous. */
+    :host ::ng-deep .countdown .tpi-bar > span {
+      transition: width 100ms linear;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :host ::ng-deep .countdown .tpi-bar > span {
+        transition: none;
+      }
+    }
+
     .projector {
       display: grid;
       grid-template-columns: minmax(16rem, 28rem) 1fr;

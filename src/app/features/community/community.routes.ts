@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { I18nPort } from '../../core/i18n';
+import { canCreatePostGuard } from './data-access/can-create-post.guard';
 import { communityAccessGuard } from './data-access/community-access.guard';
 import { CommunityAccessDeniedPageComponent } from './pages/community-access-denied-page/community-access-denied-page.component';
 import { CommunityPageComponent } from './pages/community-page/community-page.component';
@@ -15,6 +16,21 @@ export const COMMUNITY_ROUTES: Routes = [
     title: () => inject(I18nPort).t('community.title'),
     canActivate: [communityAccessGuard],
     component: CommunityPageComponent,
+  },
+  {
+    path: 'new',
+    title: () => inject(I18nPort).t('community.postEditor.titleQuestion'),
+    canActivate: [communityAccessGuard, canCreatePostGuard],
+    loadComponent: () =>
+      import('./pages/post-editor-page/post-editor-page.component').then(
+        m => m.PostEditorPageComponent,
+      ),
+  },
+  {
+    path: 'posts/:postId',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
   },
   {
     // Moderation tray of the cohort. The access guard fills the community store with the

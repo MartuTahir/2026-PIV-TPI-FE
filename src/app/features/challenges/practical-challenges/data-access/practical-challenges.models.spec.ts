@@ -23,6 +23,7 @@ describe('Practical challenge models', () => {
       'BUG_FIXING',
       'VIRTUAL_PEER_CODE_REVIEW',
       'SOKOBAN_CODE_GATES',
+      'SQL_QUERY',
     ]);
   });
 

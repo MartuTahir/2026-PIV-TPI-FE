@@ -65,11 +65,13 @@ describe('DryRunSectionComponent', () => {
   const dryRun = signal<DryRunState>(IDLE);
   const disabledReason = signal<DryRunDisabledReason | null>(null);
   const stale = signal(false);
+  const canPublish = signal(false);
   const cards = signal<TestCard[]>([CARD]);
   const storeMock = {
     dryRun,
     dryRunDisabledReason: disabledReason,
     isDryRunStale: stale,
+    canPublishCorrection: canPublish,
     cards,
     start: vi.fn(),
     resume: vi.fn(),
@@ -83,6 +85,7 @@ describe('DryRunSectionComponent', () => {
     dryRun.set(IDLE);
     disabledReason.set(null);
     stale.set(false);
+    canPublish.set(false);
     cards.set([CARD]);
     TestBed.configureTestingModule({
       imports: [DryRunSectionComponent],
@@ -200,5 +203,30 @@ describe('DryRunSectionComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('configuración anterior');
+  });
+
+  it('keepsPublishingBlockedUntilTheStoreUnlocksIt', () => {
+    fixture.detectChanges();
+    const publish = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-publish"]')!;
+    expect(publish().disabled).toBe(true);
+
+    canPublish.set(true);
+    fixture.detectChanges();
+
+    expect(publish().disabled).toBe(false);
+  });
+
+  it('forwardsThePublishRequestAndTheStateOfThePublish', () => {
+    let emitted = 0;
+    fixture.componentInstance.publish.subscribe(() => emitted++);
+    canPublish.set(true);
+    fixture.componentRef.setInput('publishState', 'published');
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-publish"]')!.click();
+
+    expect(emitted).toBe(1);
+    expect(host.textContent).toContain('La corrección quedó publicada');
   });
 });

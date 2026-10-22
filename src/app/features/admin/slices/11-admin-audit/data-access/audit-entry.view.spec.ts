@@ -1,4 +1,5 @@
-import { formatDate } from '@angular/common';
+import { formatDate, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 
 import { AuditEntry } from './admin-audit.models';
 import {
@@ -25,6 +26,8 @@ const entry: AuditEntry = {
   correlationId: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
   payload: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
 };
+
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('toAuditExportRow', () => {
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {

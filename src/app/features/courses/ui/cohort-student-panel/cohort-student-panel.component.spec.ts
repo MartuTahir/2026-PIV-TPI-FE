@@ -1,0 +1,89 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { StudentCourseStats } from '../../data-access/student-courses.models';
+import { CohortStudentPanelComponent } from './cohort-student-panel.component';
+
+describe('CohortStudentPanelComponent', () => {
+  let fixture: ComponentFixture<CohortStudentPanelComponent>;
+
+  const stats: StudentCourseStats = {
+    lives: 3,
+    maxLives: 5,
+    coins: 1250,
+    xp: 120,
+    level: 2,
+    currentXp: 120,
+    levelXp: 300,
+  };
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** The backpack and badges links, in the order the panel draws them. */
+  function links(): HTMLAnchorElement[] {
+    return Array.from(host().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a'));
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortStudentPanelComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortStudentPanelComponent);
+    fixture.componentRef.setInput('courseId', 'cohort-1');
+    fixture.detectChanges();
+  });
+
+  it('draws the backpack and the badges as kit buttons, so they follow the appearance', () => {
+    expect(links().length).toBe(2);
+    for (const link of links()) {
+      expect(link.classList).toContain('tpi-btn');
+      expect(link.classList).toContain('tpi-btn-secondary');
+      expect(link.classList).toContain('tpi-btn-sm');
+    }
+  });
+
+  it('opens the backpack of this course and the badges of this course', () => {
+    const [backpack, badges] = links();
+
+    expect(backpack.getAttribute('href')).toBe('/accounting/inventory?course=cohort-1');
+    expect(badges.getAttribute('href')).toBe('/roadmap/badges/cohort-1');
+  });
+
+  it('names each link by the text it shows, with no native tooltip', () => {
+    const [backpack, badges] = links();
+
+    expect(backpack.textContent?.trim()).toBe('Mochila');
+    expect(badges.textContent?.trim()).toBe('Mis insignias');
+    for (const link of links()) {
+      expect(link.hasAttribute('aria-label')).toBe(false);
+      expect(link.hasAttribute('title')).toBe(false);
+    }
+  });
+
+  it('keeps the links while the course economy has not answered yet', () => {
+    expect(host().querySelector('generic-progress')).toBeNull();
+    expect(links().length).toBe(2);
+  });
+
+  it('shows the lives, the coins and the level once the economy answers', () => {
+    fixture.componentRef.setInput('stats', stats);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-progress')).not.toBeNull();
+    expect(host().textContent).toContain('3/5');
+    expect(host().textContent).toContain('1.250');
+    expect(host().querySelector('.xp-fill')?.getAttribute('style')).toContain('width: 40%');
+  });
+
+  it('leaves out the level bar when the course does not report the level', () => {
+    fixture.componentRef.setInput('stats', { lives: 1, maxLives: 3, coins: 0, xp: 0 });
+    fixture.detectChanges();
+
+    expect(host().querySelector('.xp-item')).toBeNull();
+    expect(host().textContent).toContain('1/3');
+  });
+});

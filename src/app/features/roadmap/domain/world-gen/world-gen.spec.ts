@@ -17,6 +17,7 @@ import {
   withCourseMentor,
   WORLD_BIOMES,
 } from './world-gen';
+import { zombieThin } from './zombie-assets';
 import { LIBRARIAN } from '../npc/npc-dialogue';
 import { DEFAULT_MENTOR_LOOK } from '../npc/mentor-look';
 
@@ -599,36 +600,37 @@ describe('world-gen v2 (world per section)', () => {
     expect(wP.ridge.some(m => m.model.includes('/zombie/'))).toBe(false);
   });
 
-  it('zombie: rooted zombies beside the road and animated campfires, only in zombie', () => {
+  it('zombie: rooted zombies a few tiles from the road and animated campfires, only in zombie', () => {
     const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
     const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
       (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
     const zombies = wZ.decor.filter(
-      d => d.model.includes('/zombie/characters/') && d.wander === undefined,
+      d => d.model.includes('/zombie/characters/') && wZ.streets.every(s => s.r !== d.r),
     );
     expect(zombies.length).toBeGreaterThanOrEqual(3);
-    for (const z of zombies) expect(wZ.roads.some(r => dd(r, z) <= 2)).toBe(true);
+    // Never beside the path: at least two tiles away from every road tile
+    for (const z of zombies) expect(wZ.roads.every(r => dd(r, z) >= 2)).toBe(true);
     expect(wZ.decor.filter(d => d.model === 'proc:fogata').length).toBeGreaterThanOrEqual(1);
     const wP = genSectionWorld(section(), 'a1');
     expect(wP.decor.some(d => d.model === 'proc:fogata')).toBe(false);
   });
 
-  it('zombie: a few walkers pace the street, only in zombie', () => {
+  it('zombie: every zombie stands still, off the street and away from the path', () => {
     const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
-    const walkers = wZ.decor.filter(d => d.wander !== undefined);
-    expect(walkers.length).toBeGreaterThanOrEqual(2);
-    expect(walkers.length).toBeLessThanOrEqual(4);
+    const zombies = wZ.decor.filter(d => d.model.includes('/zombie/characters/'));
+    expect(zombies.length).toBeGreaterThanOrEqual(3);
     const streetRows = new Set(wZ.streets.map(s => s.r));
-    for (const w of walkers) {
-      expect(w.model.includes('/zombie/characters/')).toBe(true);
-      expect(w.wander).toBeGreaterThan(0);
-      expect(streetRows.has(w.r)).toBe(true);
-      // They pace along the street (east-west), never across it
-      expect(Math.abs(Math.sin(w.rotY))).toBeCloseTo(1, 5);
+    for (const z of zombies) {
+      expect(z.wander).toBeUndefined();
+      expect(streetRows.has(z.r)).toBe(false);
     }
     expect(genSectionWorld(section({ biome: 'zombie' }), 'a1')).toEqual(wZ);
-    const wP = genSectionWorld(section(), 'a1');
-    expect(wP.decor.some(d => d.wander !== undefined)).toBe(false);
+  });
+
+  it('zombie: carries 15% fewer props than the plain biome', () => {
+    expect(zombieThin(40)).toBe(34);
+    expect(zombieThin(82)).toBe(70);
+    expect(zombieThin(1)).toBe(1);
   });
 
   it('cyberpunk: deterministic, only kit GLBs on buildings/decor, floating decks, no volcanoes', () => {

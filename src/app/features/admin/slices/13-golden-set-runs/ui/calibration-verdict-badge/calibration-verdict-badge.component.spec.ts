@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CalibrationVerdictBadgeComponent } from './calibration-verdict-badge.component';
 
 describe('CalibrationVerdictBadgeComponent', () => {
@@ -9,6 +10,7 @@ describe('CalibrationVerdictBadgeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CalibrationVerdictBadgeComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CalibrationVerdictBadgeComponent);

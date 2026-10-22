@@ -23,6 +23,7 @@ describe('MonacoEditorComponent reactive options', () => {
     vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
     vi.spyOn(monaco.editor, 'create').mockReturnValue(editor);
     vi.spyOn(monaco.editor, 'setModelLanguage').mockImplementation(mocked.setModelLanguage);
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
   it('allows Tab to leave after Escape and toggles Tab focus with Control+M', () => {
@@ -81,6 +82,7 @@ describe('MonacoEditorComponent selection action', () => {
     removeContentWidget: vi.fn(),
     layoutContentWidget: vi.fn(),
     executeEdits: vi.fn(),
+    pushUndoStop: vi.fn(),
     addAction: vi.fn(() => ({ dispose: vi.fn() })),
     createDecorationsCollection: vi.fn(),
     onDidChangeCursorSelection: vi.fn((listener: () => void) => {
@@ -117,6 +119,7 @@ describe('MonacoEditorComponent selection action', () => {
     vi.spyOn(monaco.editor, 'create').mockReturnValue(
       editor as unknown as ReturnType<typeof monaco.editor.create>,
     );
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -182,6 +185,7 @@ describe('MonacoEditorComponent selection action', () => {
     expect(editor.executeEdits).toHaveBeenCalledWith('app.selection-action', [
       expect.objectContaining({ text: '/*@blank id=blank-1@*/' }),
     ]);
+    expect(editor.pushUndoStop).toHaveBeenCalledTimes(2);
   });
 
   it('highlights every fragment that matches the pattern', () => {
@@ -211,6 +215,7 @@ describe('MonacoEditorComponent line marks', () => {
     dispose: vi.fn(),
     addOverlayWidget: vi.fn(),
     removeOverlayWidget: vi.fn(),
+    layoutOverlayWidget: vi.fn(),
     getOption: vi.fn(() => font),
     getLayoutInfo: vi.fn(() => ({ width: 500, height: 300, verticalScrollbarWidth: 14 })),
     getTopForLineNumber: vi.fn((line: number) => (line - 1) * font.lineHeight),
@@ -250,6 +255,7 @@ describe('MonacoEditorComponent line marks', () => {
     vi.spyOn(monaco.editor, 'create').mockReturnValue(
       editor as unknown as ReturnType<typeof monaco.editor.create>,
     );
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -281,6 +287,7 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.left).toBe('478px');
     expect(tag.style.fontSize).toBe('14px');
     expect(tag.style.lineHeight).toBe('20px');
+    expect(widget.getPosition()).toEqual({ preference: { top: 20, left: 478 } });
   });
 
   it('colors a mark and its tag by its tone, warning when it has none', () => {

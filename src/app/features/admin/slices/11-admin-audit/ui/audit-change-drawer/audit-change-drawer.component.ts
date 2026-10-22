@@ -16,12 +16,15 @@ import {
   GenericDrawer,
   GenericIcon,
   GenericIconButton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { hasChange } from '../../data-access/audit-diff.view';
+import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
 /** i18n prefix of the drawer texts. */
@@ -46,6 +49,8 @@ export const COPIED_FEEDBACK_MS = 2000;
     GenericDrawer,
     GenericIcon,
     GenericIconButton,
+    GenericTitle,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
     AuditDiffComponent,
@@ -55,17 +60,26 @@ export const COPIED_FEEDBACK_MS = 2000;
       [open]="entry() !== null"
       side="right"
       size="md"
-      [title]="title()"
+      [title]="heading()"
       [subtitle]="subtitle()"
       [closeLabel]="'admin.backoffice.audit.diff.close' | t"
       (closed)="closed.emit()"
     >
       @if (entry(); as current) {
         @if (showsChange()) {
+          <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
+          <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
+               of the page; with the keyboard (Tab to the "i", Enter) the focus does go in. -->
+          <div class="title-row">
+            <generic-title [level]="3">
+              {{ 'admin.backoffice.audit.diff.heading' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.beforeAfter" />
+          </div>
           <app-audit-diff
             [oldValue]="current.oldValue"
             [newValue]="current.newValue"
-            [subject]="title()"
+            [subject]="heading()"
           />
         } @else {
           <p class="no-detail">{{ 'admin.backoffice.audit.diff.noDetail' | t }}</p>
@@ -95,7 +109,7 @@ export const COPIED_FEEDBACK_MS = 2000;
                 @if (copied() === item.value) {
                   <generic-icon name="check" [size]="16" />
                 } @else {
-                  <!-- TODO(ui-kit): the kit has no copy icon yet. -->
+                  <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
                   <svg
                     class="tpi-icon"
                     viewBox="0 0 24 24"
@@ -128,10 +142,12 @@ export const COPIED_FEEDBACK_MS = 2000;
 export class AuditChangeDrawerComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
+
   /** Entry whose detail is shown; null keeps the drawer closed. */
   readonly entry = input<AuditEntry | null>(null);
   /** Readable name of what changed (its current name, never a UUID). */
-  readonly title = input('');
+  readonly heading = input('');
   /** Event and moment of the change, already in the active language and format. */
   readonly subtitle = input('');
 

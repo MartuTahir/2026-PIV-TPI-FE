@@ -18,6 +18,12 @@
   justify-self: start;
 }
 
+.count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .version {
   font-size: var(--fs-ui);
 }
@@ -25,4 +31,16 @@
 .when {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
+}
+
+/* The help button is laid over the collapsible's header, right after its title. */
+.with-hint {
+  position: relative;
+}
+
+/* Placed by `appHelpHintBesideTitle`; hidden until it knows where the title ends. */
+.hint {
+  position: absolute;
+  visibility: hidden;
+  margin-left: var(--space-1);
 }

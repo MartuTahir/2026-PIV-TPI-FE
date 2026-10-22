@@ -1,11 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import {
-  ModelKind,
-  NewProvider,
-  ProviderCard,
-} from '../../09-llm-providers/data-access/llm-provider.models';
+import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-provider.models';
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
 export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
@@ -210,25 +206,30 @@ export interface CourseAssignment {
   readonly assignedAt?: string | null;
 }
 
-/**
- * "Usar en este curso": one of my keys, or a new one typed in the setup, a model of it and the
- * functions that use it. A new key is saved together with the rest, all or nothing.
- */
-export interface CourseSetup {
-  /** One of my keys; null when the key is new. */
-  readonly credentialId: string | null;
-  /** The key typed in the setup; it lives only until the setup is applied or closed. */
-  readonly newCredential?: NewProvider | null;
-  readonly modelId: string;
-  readonly kind: ModelKind | null;
-  readonly functions: readonly LlmFunction[];
-}
+/** What a personal key can be activated for in a course (decision of 2026-10-21). */
+export type PersonalKeyUse = 'generator' | 'tutor';
 
-/** What `POST /llm/courses/{id}/ai-setup` answers. */
-export interface CourseSetupResult {
-  readonly credentialId: string;
-  readonly model: { readonly id: string; readonly modelId: string; readonly kind: ModelKind };
-  readonly functions: readonly CourseAssignment[];
+/**
+ * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
+ * one per teacher (only the requests of that teacher use it); the tutor is one per course (the
+ * students use it). Another teacher only sees whose tutor it is, never key data.
+ */
+export interface PersonalKeyActivation {
+  readonly function: PersonalKeyUse;
+  readonly ownerUserId: string;
+  readonly mine: boolean;
+  /** `UNAVAILABLE` when the key or the model was disabled or removed: the platform answers. */
+  readonly status: 'ACTIVE' | 'UNAVAILABLE';
+  /** Only for its owner. */
+  readonly model?: {
+    readonly modelDeploymentId: string;
+    readonly modelId: string;
+    readonly credentialId: string;
+    readonly credentialName: string;
+  } | null;
+  /** Last failed call with the key in the course in the last 24 h (ISO-8601), only for its owner. */
+  readonly lastFailureAt?: string | null;
+  readonly updatedAt: string;
 }
 
 /** A chat moderation provider (`GET /llm/admin/moderation/providers`). */
@@ -272,9 +273,12 @@ export interface CourseDeployment {
   readonly credentialId?: string;
   /** Name of the key the model comes from ("Groq A"). */
   readonly credentialName?: string;
-  /** `GLOBAL` (platform), `COURSE` (legacy course key) or `USER` (one of my keys). */
+  /**
+   * `GLOBAL` (platform) or `COURSE` (course key). Since 2026-10-21 the back no longer lists `USER`
+   * (personal keys); the type keeps it to drop one if an older back sends it.
+   */
   readonly credentialScope?: 'GLOBAL' | 'COURSE' | 'USER';
-  /** The key is the caller's own. */
+  /** Deprecated: always false since the back stopped listing personal keys. */
   readonly mine?: boolean;
 }
 
@@ -296,8 +300,9 @@ export function courseChoicesOf(
 ): ModelChoice[] {
   const own = choicesOf(courseCards, discovered, 'course');
   const ownIds = new Set(own.map(choice => choice.deploymentId).filter(Boolean));
+  // The course functions never use a personal key (decision of 2026-10-21).
   const platform = deployments
-    .filter(deployment => !ownIds.has(deployment.id))
+    .filter(deployment => !ownIds.has(deployment.id) && deployment.credentialScope !== 'USER')
     .map(deployment => ({
       ref: `platform|${deployment.id}`,
       // Grouped by key, not by protocol: Groq A and OpenAI are both `openai-compatible`.

@@ -40,6 +40,7 @@ export enum ChallengeType {
   BugFixing = 'BUG_FIXING',
   VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
   SokobanCodeGates = 'SOKOBAN_CODE_GATES',
+  SqlQuery = 'SQL_QUERY',
 }
 
 /**

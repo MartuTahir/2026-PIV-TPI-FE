@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -15,6 +15,7 @@ import {
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { environment } from '../../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -29,6 +30,10 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  SAMPLE_CHALLENGE_MAIN_PATH,
+  buildSampleChallenge,
+} from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
@@ -44,6 +49,7 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { PublishState } from '../../auto-grading/data-access/publish-state';
 import { DryRunSectionComponent } from '../../auto-grading/pages/dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
@@ -64,6 +70,8 @@ class TestCardsSectionStubComponent {
 @Component({ selector: 'app-dry-run-section', template: '' })
 class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly publishState = input<PublishState>('idle');
+  readonly publish = output<void>();
 }
 
 describe('TemplateAuthoringV2PageComponent', () => {
@@ -140,6 +148,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     allTouched: autoGradingAllTouchedSignal,
     markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     setLanguage: vi.fn(),
+    compiledYaml: signal('schemaVersion: 1\nprofile: java21-junit\n'),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -923,6 +932,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();
     expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  describe('publishCorrection', () => {
+    beforeEach(() => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    });
+
+    it('syncsTheWorkingCopyAndReportsItAsPublished', () => {
+      fixture.componentInstance.editContent('class Main { int x; }');
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int x; }' }],
+        [],
+      );
+      expect(fixture.componentInstance.publishState()).toBe('published');
+    });
+
+    it('reportsAFailedSyncAndKeepsTheDraft', () => {
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int x; }');
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(fixture.componentInstance.publishState()).toBe('failed');
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('isPublishedWithoutSyncingWhenThereIsNothingLeftToSave', () => {
+      api.syncTemplate.mockClear();
+
+      fixture.componentInstance.publishCorrection();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.publishState()).toBe('published');
+    });
+
+    it('goesBackToIdleWhenTheWorkingCopyChangesAfterPublishing', () => {
+      fixture.componentInstance.publishCorrection();
+
+      fixture.componentInstance.editContent('class Main { int y; }');
+
+      expect(fixture.componentInstance.publishState()).toBe('idle');
+    });
   });
 
   it('keeps the editor when the entry was standalone', () => {
@@ -2224,5 +2279,88 @@ describe('TemplateAuthoringV2PageComponent', () => {
     } finally {
       challenge.language = 'JAVA';
     }
+  });
+
+  describe('dev sample challenge button', () => {
+    const SAMPLE_LABEL = 'Cargar desafío de ejemplo (dev)';
+    const originalProduction = environment.production;
+    afterEach(() => {
+      environment.production = originalProduction;
+    });
+    const sampleButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        `button[aria-label="${SAMPLE_LABEL}"]`,
+      );
+    const clickSampleButton = (): void => {
+      sampleButton()!.click();
+      fixture.detectChanges();
+    };
+
+    it('is visible in dev and replaces an empty draft without asking', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+
+      expect(sampleButton()).not.toBeNull();
+      clickSampleButton();
+
+      const component = fixture.componentInstance;
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(component.draftFiles().map(file => file.path)).toEqual(
+        buildSampleChallenge().map(file => file.path),
+      );
+      expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('is hidden in production builds', async () => {
+      environment.production = true;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+
+      expect(fixture.componentInstance.devToolsEnabled).toBe(false);
+      expect(sampleButton()).toBeNull();
+      await fixture.componentInstance.loadSample();
+      expect(fixture.componentInstance.draftFiles()).toEqual([]);
+    });
+
+    it('asks for confirmation before replacing existing files and keeps them on cancel', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+      clickSampleButton();
+
+      const component = fixture.componentInstance;
+      expect(component.sampleConfirmOpen()).toBe(true);
+      expect(component.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+
+      component.cancelSampleLoad();
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(component.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+    });
+
+    it('replaces the draft when the confirmation is accepted and leaves saving to the normal flow', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'edited' }]);
+      fixture.componentInstance.editContent('edited again', 'Main.java');
+
+      clickSampleButton();
+      const host = fixture.nativeElement as HTMLElement;
+      const confirm = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      ).find(button => button.textContent?.includes('Reemplazar archivos'));
+      expect(confirm).toBeDefined();
+      confirm!.click();
+
+      const component = fixture.componentInstance;
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      fixture.detectChanges();
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(host.querySelector('generic-confirm-modal')).toBeNull();
+      expect(component.draftFiles().some(file => file.path === 'Main.java')).toBe(false);
+      expect(component.draftFiles().some(file => file.path === 'tests/grading.yml')).toBe(true);
+      expect(component.isDirty()).toBe(true);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
   });
 });
