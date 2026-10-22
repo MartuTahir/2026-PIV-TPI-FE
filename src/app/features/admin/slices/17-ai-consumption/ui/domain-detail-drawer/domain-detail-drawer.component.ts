@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericDrawer, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { AiDomain, DomainDetail } from '../../data-access/ai-consumption.models';
@@ -53,7 +54,7 @@ import { EstimatedAmountsNoteComponent } from '../estimated-amounts-note/estimat
         @if (detail(); as data) {
           <div class="drawer-content">
             <section class="kpi-section" aria-labelledby="drawer-kpi-heading">
-              <h3 id="drawer-kpi-heading" class="sr-only">
+              <h3 id="drawer-kpi-heading" class="tpi-sr-only">
                 {{ 'admin.aiConsumption.domainDetail.metricsTitle' | t }}
               </h3>
 
@@ -121,61 +122,7 @@ import { EstimatedAmountsNoteComponent } from '../estimated-amounts-note/estimat
       </app-consumption-state>
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-    .drawer-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-    .kpi-section {
-      display: block;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 1rem;
-    }
-    .latency-section {
-      display: block;
-    }
-    .latency-grid {
-      display: flex;
-      gap: 2rem;
-      flex-wrap: wrap;
-    }
-    .latency-item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .latency-label {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-    }
-    .latency-val {
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .font-mono {
-      font-family: var(--font-arcade, monospace);
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  `,
+  styleUrl: './domain-detail-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainDetailDrawerComponent {

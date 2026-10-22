@@ -6109,6 +6109,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
         "create": "New alert",

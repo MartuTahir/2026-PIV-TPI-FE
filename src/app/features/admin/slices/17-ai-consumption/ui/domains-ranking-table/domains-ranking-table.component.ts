@@ -33,8 +33,6 @@ export interface DomainsRankingRow extends GenericTableRow {
   errorsFormatted: string;
 }
 
-const ROW_ACTIONS: GenericTableAction[] = [{ id: 'detail', label: 'Ver detalle' }];
-
 /**
  * Presentational table displaying the domain consumption ranking, preserving the order
  * given by the backend (highest cost first). Uses institutional GenericTable with filtering
@@ -59,7 +57,7 @@ const ROW_ACTIONS: GenericTableAction[] = [{ id: 'detail', label: 'Ver detalle' 
         actionsMode="menu"
         actionsLabelKey="label"
         [actionsHeader]="'admin.aiConsumption.domainsRanking.actions' | t"
-        [actions]="rowActions"
+        [actions]="rowActions()"
         (actionClick)="onActionClick($any($event.row), $event.action)"
       >
         <ng-template genericTableCell="domain" let-row>
@@ -108,9 +106,14 @@ export class DomainsRankingTableComponent {
   /** Emitted when the user requests the detail drawer for a domain. */
   readonly detailRequested = output<string>();
 
-  protected readonly rowActions = ROW_ACTIONS;
-
   private readonly i18n = inject(I18nPort);
+
+  protected readonly rowActions = computed<GenericTableAction[]>(() => [
+    {
+      id: 'detail',
+      label: this.i18n.t('admin.aiConsumption.domainsRanking.viewDetail'),
+    },
+  ]);
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {

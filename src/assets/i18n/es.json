@@ -6109,6 +6109,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",

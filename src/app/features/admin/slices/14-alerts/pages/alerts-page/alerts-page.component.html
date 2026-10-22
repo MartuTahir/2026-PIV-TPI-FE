@@ -14,7 +14,7 @@
       </generic-button>
       @if (activeTab() === 'thresholds') {
         <generic-button variant="primary" size="md" (click)="openCreateModal()">
-          Nuevo umbral
+          {{ 'admin.alerts.createThreshold' | t }}
         </generic-button>
       }
     </div>

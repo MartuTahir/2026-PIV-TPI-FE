@@ -25,15 +25,15 @@
 .page-subtitle {
   font-size: var(--fs-ui, 0.875rem);
   color: var(--tpi-text-secondary);
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .toolbar-row {
   display: flex;
   align-items: flex-end;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
-  padding: 1rem;
+  padding: var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card, 6px);
@@ -52,7 +52,7 @@
 }
 
 .chart-section {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
   border-top: 1px solid var(--tpi-border);
 }
