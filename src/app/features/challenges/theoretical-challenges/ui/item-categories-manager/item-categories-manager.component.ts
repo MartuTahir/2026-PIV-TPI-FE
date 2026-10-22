@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   linkedSignal,
   model,
@@ -22,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { arrowPaging } from '../arrow-paging';
 import { CATEGORY_NAME_MAX_LENGTH, ItemCategory } from '../../data-access/item-category.models';
 
 /** Height of one category row and the space between rows, as drawn. */
@@ -341,6 +343,28 @@ export class ItemCategoriesManagerComponent {
   }
 
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // ← and → page the categories while the keys come from the drawer they live in.
+    arrowPaging({
+      step: delta => this.stepPage(delta),
+      within: () => this.host.nativeElement.closest('[role="dialog"]'),
+    });
+  }
+
+  /**
+   * Moves one page back or forward, when there is one.
+   * @param delta -1 for the previous page, 1 for the next one
+   */
+  protected stepPage(delta: -1 | 1): void {
+    const pages = Math.ceil(this.categories().length / this.pageSize());
+    const next = this.page() + delta;
+    if (next >= 0 && next < pages) {
+      this.page.set(next);
+    }
+  }
 
   /** Moves the focus back to the list, e.g. after a deletion closes its confirmation. */
   focusList(): void {
