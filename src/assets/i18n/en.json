@@ -535,11 +535,29 @@
           "conflictSave": "The submission is not available for comments.",
           "conflictPublish": "There are no comments to publish.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
-          "failed": "The action could not be completed. Try again."
+          "failed": "The action could not be completed. Try again.",
+          "regrade": {
+            "conflict": "Could not re-grade this review. Check the submission and its suggestions before trying again.",
+            "notFound": "Re-grading is not available right now.",
+            "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
+            "validation": "Choose a published review to re-grade."
+          }
         },
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
         "deleteTitle": "Delete comment",
-        "deleteConfirm": "The comment is removed from the review. This cannot be undone."
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
+        "regrade": {
+          "action": "Re-grade with suggestions",
+          "hint": "Publish a review with at least one suggested change to re-grade the delivery with it.",
+          "pending": "Re-grading the delivery with the suggestions…",
+          "completed": "Grade with the suggestions: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Passed",
+            "notPassed": "Not passed"
+          },
+          "noCompile": "The delivery does not compile with the suggestions applied.",
+          "error": "The re-grade could not finish. Try again."
+        }
       }
     },
     "teacher": {
@@ -5098,11 +5116,10 @@
       "send": "Send",
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
-      "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
+      "blockedNotice": "Your message was not sent because it breaks the community rules.",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
-      "actionAppeal": "Request an appeal",
       "actionReport": "Report",
       "actionReply": "Reply",
       "actionCopy": "Copy",
@@ -5110,49 +5127,6 @@
       "copied": "Message copied",
       "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review"
-    },
-    "appeal": {
-      "title": "Request review",
-      "subtitle": "A teacher will review why the message was blocked.",
-      "reviewNoticeTitle": "Before sending",
-      "reviewNotice": "Briefly explain why you think the message should be reviewed. Do not include sensitive data.",
-      "reasonLabel": "Review reason",
-      "reasonPlaceholder": "Example: The message was part of an academic explanation and was not meant to break the rules.",
-      "help": "Use between 10 and 500 characters. You can submit with Ctrl + Enter.",
-      "cancel": "Cancel",
-      "submit": "Send review",
-      "submitting": "Sending...",
-      "pendingLabel": "Message under review",
-      "removedLabel": "Message removed because it breaks the community rules.",
-      "successToast": "Your appeal request was sent to the teacher in charge",
-      "errorTitle": "Could not request review",
-      "errorTooShort": "Write at least 10 characters.",
-      "errorTooLong": "The reason can be up to 500 characters.",
-      "errorConflict": "A pending review already exists for this message.",
-      "errorGeneric": "Could not send the request. Try again."
-    },
-    "appealResolution": {
-      "acceptTitle": "Approve the message and publish it in the room",
-      "acceptConsequence": "The message is enabled in the chat room and the incident is closed.",
-      "acceptConfirm": "Confirm and enable in the room",
-      "rejectTitle": "Keep the message blocked",
-      "rejectConsequence": "The message stays blocked and the sanction is confirmed.",
-      "rejectConfirm": "Confirm and keep it blocked",
-      "commentLabel": "Teaching rationale for the verdict",
-      "commentHint": "Explain your decision in 5 to 500 characters. The student who appealed receives this feedback.",
-      "commentPlaceholder": "Write the teaching rationale…",
-      "errorTooShort": "The comment must have at least 5 characters.",
-      "errorTooLong": "The comment cannot exceed 500 characters.",
-      "cancel": "Cancel",
-      "submitting": "Sending verdict…",
-      "errorTitle": "The verdict could not be sent",
-      "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
-      "errorTimeout": "The server took too long to answer. Refresh the list to see whether the verdict was saved.",
-      "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
-      "discardTitle": "Discard the rationale?",
-      "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
-      "discardConfirm": "Discard and open",
-      "discardCancel": "Keep writing"
     },
     "report": {
       "title": "Report message",
@@ -5182,98 +5156,6 @@
       "errorConflict": "This message has already been reported and is under review.",
       "errorGeneric": "An error occurred while submitting the report. Please try again.",
       "errorCommentTooLong": "The comment cannot exceed 500 characters."
-    },
-    "moderationQueue": {
-      "title": "Teacher Moderation Inbox",
-      "subtitle": "Management of appeals and student-reported messages in course channels.",
-      "tabAppeals": "Blocked Appeals",
-      "tabReports": "Channel Reports",
-      "tabHistory": "History",
-      "emptyHistoryTitle": "No closed appeals",
-      "emptyHistoryDescription": "When you accept or block a message, the result will appear here.",
-      "historyPassed": "Allowed",
-      "historyBlocked": "Blocked",
-      "emptyReportsTitle": "No pending reports",
-      "emptyReportsDescription": "There are no reported messages pending teacher review in this course.",
-      "reportedMessage": "Reported message",
-      "reportedBy": "Reported by",
-      "author": "Message author",
-      "reason": "Reason",
-      "aiDiagnostic": "AI Diagnostic",
-      "aiDecision": "AI Decision",
-      "aiSeverity": "Severity",
-      "aiCategory": "Category",
-      "legend": "Severity Legend",
-      "adjacentContext": "Conversation context (-2 messages)",
-      "resolveAction": "Review verdict",
-      "resolveConfirmTitle": "Verdict on reported message",
-      "resolveConfirmDescription": "Do you want to confirm the sanction (permanent block) or dismiss the report keeping the message?",
-      "actionBlock": "Confirm sanction",
-      "actionDismiss": "Dismiss report",
-      "resolveSuccess": "Verdict registered successfully.",
-      "resolveError": "Could not register report verdict.",
-      "courseLabel": "Course / Section ID:",
-      "coursePlaceholder": "Course section UUID (e.g. 3fa85f64...)",
-      "refresh": "Refresh",
-      "retry": "Retry",
-      "accessDeniedTitle": "Access Denied (BR-01)",
-      "accessDeniedMessage": "This screen is restricted to users with the Teacher role assigned to the course or platform Administrators.",
-      "selectCourseTitle": "Select a course section",
-      "selectCourseDescription": "Enter the course identifier above to check its pending moderation queue.",
-      "loadingAppeals": "Loading moderation appeals...",
-      "errorAppealsTitle": "Error loading appeals queue",
-      "errorAppealsDescription": "Could not load the appeals list for this course. Verify that the chat service is available and that you have teacher permissions.",
-      "emptyAppealsTitle": "No pending appeals",
-      "emptyAppealsDescription": "All caught up! There are no blocked messages requiring teacher review in this course.",
-      "pendingAppealSingular": "pending appeal",
-      "pendingAppealPlural": "pending appeals",
-      "loadingReports": "Loading channel reports...",
-      "errorReportsTitle": "Error loading reports",
-      "errorReportsDescription": "Could not load the reports list for this course. Verify that the chat service is available and that you have teacher permissions.",
-      "pendingReportSingular": "pending report",
-      "pendingReportPlural": "pending reports",
-      "severityHigh": "High Severity",
-      "severityMedium": "Medium Severity",
-      "severityLow": "Low Severity",
-      "showContext": "▼ View prior context (-2 messages)",
-      "hideContext": "▲ Hide prior context",
-      "emptyContext": "No previous messages recorded in the immediate context.",
-      "cardAriaLabel": "Report on message by {{ author }}, reported by {{ reporter }}, reason {{ reason }}",
-      "closeModal": "Close report resolution dialog",
-      "modalSanctionTitle": "Confirm sanction on message",
-      "modalDismissTitle": "Dismiss report",
-      "modalSanctionSubtitle": "The reported message will remain blocked and the infraction will be confirmed.",
-      "modalDismissSubtitle": "The report will be dismissed and the message will remain visible in the channel.",
-      "resolveErrorTitle": "Error recording verdict",
-      "resolutionCommentLabel": "Teacher comment / Justification (optional)",
-      "resolutionCommentHint": "Enter an observation or pedagogical justification for the moderation log (maximum 500 characters).",
-      "resolutionCommentPlaceholder": "Write justification or feedback here...",
-      "resolutionCommentError": "Comment cannot exceed 500 characters.",
-      "submittingVerdict": "Submitting verdict...",
-      "studentLegajo": "File ID: {{ legajo }}",
-      "studentDescargo": "Student Justification",
-      "showAppealContext": "▼ View adjacent context",
-      "hideAppealContext": "▲ Hide adjacent context",
-      "prevMessage": "Previous message:",
-      "blockedMessageLabel": "Blocked message:",
-      "nextMessage": "Subsequent message:",
-      "startOfConversation": "(Beginning of conversation / No previous message)",
-      "endOfConversation": "(End of conversation / No subsequent message)",
-      "actionAllow": "Allow message",
-      "actionKeepBlocked": "Block message",
-      "appealCardAriaLabel": "Appeal from {{ student }}, file ID {{ legajo }}, category {{ category }}",
-      "actionResolve": "Resolve report",
-      "modalResolveTitle": "Resolve message report",
-      "modalResolveSubtitle": "The incident will be closed and pedagogical notes recorded by the teacher will be saved.",
-      "resolutionNotesLabel": "Teacher resolution notes (optional)",
-      "resolutionNotesHint": "You can record pedagogical observations about the incident resolution (up to 500 characters).",
-      "resolutionNotesPlaceholder": "Write teacher notes or instructions here...",
-      "submittingResolution": "Resolving report...",
-      "statusResolved": "Resolved",
-      "defaultAuthor": "Message author",
-      "defaultReporter": "Reporter",
-      "roleProfessor": "Professor",
-      "roleStudent": "Student"
     },
     "courseChannel": {
       "title": "Group room",
@@ -5380,9 +5262,6 @@
         "ADMIN": "Admins",
         "GESTOR": "Managers"
       },
-      "appeals": {
-        "open": "Appeals"
-      },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",
       "error": {
@@ -5460,6 +5339,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoring is active",
+        "body": "While you answer, the system records tab and answer events for review. It does not store text pasted from your clipboard."
+      },
       "nav": {
         "label": "Quiz questions",
         "title": "Questions",
@@ -6361,7 +6244,6 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
-      "subtitle": "CSAT metrics, consolidated and aggregated by course.",
       "anonymity": {
         "title": "Anonymity protected",
         "body": "Results are shown aggregated by course; who answered is never published."
@@ -14951,7 +14833,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
       "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
-      "hitFog": "🌫️ Complete this stretch to move on",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
@@ -15488,7 +15369,8 @@
       "name": "Name",
       "primary": "Primary",
       "xp": "XP mode",
-      "actions": "Actions"
+      "actions": "Actions",
+      "audience": "Seen by"
     },
     "scope": {
       "COURSE": "Adds to the course",
@@ -15544,7 +15426,25 @@
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",
       "notFound": "That roadmap no longer exists or was archived. The list was refreshed.",
       "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
-      "unknown": "The change could not be completed. Try again in a moment."
+      "unknown": "The change could not be completed. Try again in a moment.",
+      "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
+      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list."
+    },
+    "audience": {
+      "all": "All students",
+      "someGroups": "Groups: {{ count }}",
+      "field": "Who sees it",
+      "allLabel": "All the students of the course",
+      "allHint": "Also the ones who join the course later.",
+      "groupsLabel": "Only some groups",
+      "groupsHint": "Students of other groups neither see it nor can open it.",
+      "groups": "Groups",
+      "loading": "Loading the groups of the course…",
+      "loadError": "The groups of the course could not be loaded.",
+      "noGroups": "The course has no groups yet. Create them in Courses to assign the roadmap to one.",
+      "withDeleted": "{{ names }} (deleted: {{ count }})",
+      "onlyDeleted": "Deleted groups: {{ count }}",
+      "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
     }
   },
   "courseBuilder": {
@@ -18359,6 +18259,24 @@
         "gone": "No longer exists"
       }
     },
+    "report": {
+      "action": "Report",
+      "title": "Report content",
+      "subtitle": "{{ kind }} by {{ author }}",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Pick a reason",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Required when you pick “Other”.",
+      "descriptionPlaceholder": "Tell us what happened…",
+      "descriptionRequired": "Tell us what happened: it is required when you pick “Other”.",
+      "submit": "Send",
+      "cancel": "Cancel",
+      "success": "Thanks, we will look into it",
+      "duplicate": {
+        "title": "You already reported this content",
+        "description": "It is under review. There is no need to report it again."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Hide content",
@@ -18404,6 +18322,20 @@
     },
     "errors": {
       "readOnly": "The community is archived",
+      "report": {
+        "offline": "We could not send the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before the report was sent. Sign in again and report it again.",
+        "forbidden": "You cannot report in this cohort because you are not an active member.",
+        "notFound": "This content no longer exists (it was deleted), so there is nothing to report.",
+        "conflict": "You already reported this content",
+        "readOnly": "The community is archived and no longer takes reports.",
+        "invalid": "Check the reason and the description: if you picked “Other”, describe what is wrong.",
+        "tooMany": "You sent many reports in a row. Wait a few seconds and try again.",
+        "unavailable": "The community service is not available right now and your report was not sent. Try again in a few minutes.",
+        "server": "The server had a problem saving your report and it was not sent. Try again in a while.",
+        "contract": "This version of the app cannot send reports to the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
       "hide": {
         "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
@@ -18461,6 +18393,8 @@
         "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
       },
       "field": {
+        "reportReason": "Pick one of the reasons in the list.",
+        "description": "Describe what is wrong: the description is required when the reason is “Other”.",
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
         "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
@@ -18470,9 +18404,32 @@
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
         "search": "The search is not valid. Try other words.",
+        "challengeId": "Please enter a valid challenge ID.",
+        "postTitle": "The title must be between 10 and 255 characters.",
+        "content": "Content cannot be empty (up to 30,000 characters).",
+        "tags": "Enter between 1 and 5 valid tags separated by commas.",
+        "postType": "The selected post type is not valid.",
+        "forumId": "Please select a target forum.",
         "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
         "expiresAt": "The expiry must be a future date. Pick another date or time.",
         "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "publish": {
+        "offline": "Could not publish: no connection to server. Check your internet connection and try again.",
+        "session": "Your session expired before publishing. Please sign in again to continue.",
+        "forbidden": "You do not have permission to publish in this cohort.",
+        "notFound": "The target forum does not exist or is no longer available.",
+        "conflict": "The selected forum is archived or the community is in read-only mode.",
+        "readOnly": "The community is archived: new posts cannot be created.",
+        "invalid": "Could not publish with provided data. Please review the highlighted fields and try again.",
+        "tooMany": "You made too many posts in a short time. Please wait a few seconds and try again.",
+        "unavailable": "The community service is currently unavailable. Please try again in a few minutes.",
+        "server": "The server encountered an error while publishing content. Please try again later.",
+        "contract": "This version of the application cannot publish to the server. Reload the page; if it persists, contact support.",
+        "resolutionNotAllowed": "You cannot publish a resolution until your attempt is closed or the challenge deadline has passed.",
+        "challengeNotFound": "The specified challenge does not exist in the catalog.",
+        "challengeNotPublished": "The specified challenge is not published yet.",
+        "unexpected": "An unexpected error prevented publishing. Reload the page and try again; if it persists, contact support."
       },
       "assign": {
         "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
@@ -18722,6 +18679,43 @@
         "readOnly": "The community is in read-only mode.",
         "forbidden": "You do not have permission to vote in this cohort."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Ask a Question",
+      "titleResolution": "Publish Challenge Resolution",
+      "subtitle": "Share your question or challenge resolution with your cohort",
+      "typeLabel": "Post type",
+      "typeQuestion": "Question",
+      "typeResolution": "Challenge Resolution",
+      "challengeLabel": "Challenge",
+      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Unique identifier of the challenge being resolved.",
+      "forumLabel": "Target forum",
+      "forumPlaceholder": "Select a forum",
+      "titleInputLabel": "Title",
+      "titleInputPlaceholder": "What is your question or the objective of your resolution?",
+      "titleHint": "Between 10 and 255 characters.",
+      "contentLabel": "Content",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
+      "tabWrite": "Write",
+      "tabPreview": "Preview",
+      "tabsAriaLabel": "Content editor",
+      "previewEmpty": "No content to preview.",
+      "challengeSelectLabel": "Select challenge",
+      "challengeSelectPlaceholder": "Choose the corresponding challenge",
+      "challengeManualToggle": "Enter ID manually",
+      "challengeListToggle": "Choose from my challenges",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "java, spring, algorithms",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "submitQuestion": "Publish question",
+      "submitResolution": "Publish resolution",
+      "submitting": "Publishing...",
+      "cancel": "Cancel",
+      "validationSummary": "Please check the errors before submitting:",
+      "successToastTitle": "Post published",
+      "successQuestionBody": "Your question was successfully published.",
+      "successResolutionBody": "Your resolution was successfully published."
     }
   },
   "homeSummary": {

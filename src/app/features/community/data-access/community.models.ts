@@ -86,8 +86,12 @@ export interface VoteResponse {
   myVote: UserVote;
 }
 
+// --- Posts and resolutions (HU-C2.2, HU-C7.1) ---------------------------------------
+
+/** Types of posts accepted by the community microservice. */
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
+/** Lifecycle status of a question or resolution post. */
 export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
 
 export interface PostAuthor {
@@ -95,11 +99,36 @@ export interface PostAuthor {
   displayName?: string | null;
   avatarUrl?: string | null;
 }
-
 export interface PostTag {
   id: number;
   name: string;
   slug: string;
+}
+
+/** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
+export interface CreatePostRequest {
+  title: string;
+  contentMarkdown: string;
+  tags: string[];
+  postType: PostType;
+  challengeId?: string | null;
+}
+
+/** Newly persisted question or resolution post returned by the creation endpoint. */
+export interface PostResponse {
+  id: string;
+  forumId: string;
+  cohortId: string;
+  authorUserId: string;
+  postType: PostType;
+  challengeId: string | null;
+  title: string;
+  contentMarkdown: string;
+  status: PostStatus;
+  score: number;
+  answersCount: number;
+  createdAt: string;
+  tags: PostTag[];
 }
 
 export interface PostAttachment {
@@ -233,6 +262,15 @@ export type ModerationAction = 'HIDE' | 'RESTORE';
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
 
+/** Body of `POST /cohorts/{cohortId}/reports`. */
+export interface CreateReportRequest {
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly reason: ReportReason;
+  /** Free text detail; the backend answers 422 when `OTHER` leaves it empty. */
+  readonly description: string | null;
+}
+
 /** Report as returned by the creation endpoint. */
 export interface ReportResponse {
   readonly id: string;
@@ -318,6 +356,9 @@ export interface ModerationActionResponse {
   readonly reportId: string | null;
   readonly reportStatus: ReportStatus | null;
 }
+
+/** Longest description the report modal accepts; the backend column is unbounded. */
+export const MAX_REPORT_DESCRIPTION_LENGTH = 500;
 
 /** Longest moderation reason the backend accepts. */
 export const MAX_MODERATION_REASON_LENGTH = 500;

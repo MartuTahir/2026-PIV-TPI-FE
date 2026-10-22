@@ -263,6 +263,15 @@ describe('KpiDashboardPageComponent', () => {
     );
   });
 
+  it('leaves the explanation of the page to its help, with no subtitle under the title', () => {
+    // GIVEN / WHEN: the page as it renders
+
+    // THEN: the help beside the h1 replaces the line that used to describe the screen
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+    expect(host().textContent).not.toContain('Métricas CSAT consolidadas y agregadas por curso.');
+    expect(host().querySelector('.title-row app-help-hint')).not.toBeNull();
+  });
+
   it('writes the star in the singular only for the first row of the distribution', () => {
     const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
       (term.textContent ?? '').trim(),
@@ -471,6 +480,31 @@ describe('KpiDashboardPageComponent', () => {
       component.downloadExport({ courseId: 'C-101', format: 'PDF' });
 
       expect(downloadKpisExportMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks the General menu without saying "Descargando…" while a course card downloads', () => {
+      // GIVEN the whole platform on General and a course download running
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      // WHEN a course card asks for its file
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
+      fixture.detectChanges();
+
+      // THEN the General menu is blocked but keeps its label
+      expect(generalMenu().downloading()).toBe(false);
+      expect(generalMenu().disabled()).toBe(true);
+      expect(generalMenu().triggerLabel()).toBe('Descargar');
+    });
+
+    it('says "Descargando…" in the General menu while its own file downloads', () => {
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      component.downloadExport({ courseId: null, format: 'PDF' });
+      fixture.detectChanges();
+
+      expect(generalMenu().downloading()).toBe(true);
     });
   });
 
@@ -758,7 +792,7 @@ describe('KpiDashboardPageComponent', () => {
         );
 
         expect(text).toContain('Satisfaction KPIs');
-        expect(text).toContain('CSAT metrics, consolidated and aggregated by course.');
+        expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
         expect(text).toContain('Anonymity protected');
         expect(text).toContain('Results are shown aggregated by course');
         expect(labels.join('|')).toContain('From');

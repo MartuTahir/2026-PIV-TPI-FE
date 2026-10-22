@@ -1,6 +1,8 @@
+import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { DomainDetail } from '../../data-access/ai-consumption.models';
 import { DomainDetailDrawerComponent } from './domain-detail-drawer.component';
@@ -38,9 +40,13 @@ describe('DomainDetailDrawerComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DomainDetailDrawerComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSwitchableI18n()],
     }).compileComponents();
 
+    const i18n = TestBed.inject(I18nPort);
+    const translate = i18n.t.bind(i18n);
+    // Production t() translates once without tracking the active language.
+    i18n.t = (key, params): string => untracked(() => translate(key, params));
     fixture = TestBed.createComponent(DomainDetailDrawerComponent);
     component = fixture.componentInstance;
   });
@@ -72,5 +78,13 @@ describe('DomainDetailDrawerComponent', () => {
 
     component.closed.emit();
     expect(closed).toBe(true);
+  });
+  it('updates the domain title when the language changes without recreating the drawer', async () => {
+    fixture.componentRef.setInput('domain', 'platform');
+    expect(component.title()).toBe('Plataforma');
+
+    await TestBed.inject(I18nPort).setLang('en');
+
+    expect(component.title()).toBe('Platform');
   });
 });

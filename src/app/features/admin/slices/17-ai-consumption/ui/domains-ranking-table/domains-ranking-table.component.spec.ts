@@ -1,8 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { DomainConsumption } from '../../data-access/ai-consumption.models';
 import { DomainsRankingTableComponent } from './domains-ranking-table.component';
@@ -37,8 +39,12 @@ describe('DomainsRankingTableComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [DomainsRankingTableComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [provideRouter([]), provideSwitchableI18n()],
     });
+    const i18n = TestBed.inject(I18nPort);
+    const translate = i18n.t.bind(i18n);
+    // Production t() translates once without tracking the active language.
+    i18n.t = (key, params): string => untracked(() => translate(key, params));
     fixture = TestBed.createComponent(DomainsRankingTableComponent);
     component = fixture.componentInstance;
   });
@@ -97,5 +103,26 @@ describe('DomainsRankingTableComponent', () => {
     actionItem?.click();
 
     expect(emittedDomain).toBe('tutor');
+  });
+  it('updates the row action label when the language changes without recreating the table', async () => {
+    fixture.componentRef.setInput('items', SAMPLE_ITEMS);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const menuButton = host.querySelector<HTMLButtonElement>('tbody tr generic-dropdown button')!;
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    menuButton.click();
+    fixture.detectChanges();
+    expect(overlay.textContent).toContain('Ver detalle');
+    overlay.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    fixture.detectChanges();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+    menuButton.click();
+    fixture.detectChanges();
+
+    expect(overlay.textContent).toContain('View detail');
+    expect(overlay.textContent).not.toContain('Ver detalle');
   });
 });

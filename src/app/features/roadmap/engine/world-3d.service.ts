@@ -2,7 +2,7 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { CameraController } from './camera-controller';
-import { CharacterController, type Collider, type FogFrontier } from './character-controller';
+import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
@@ -39,6 +39,7 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
+import { fogAnchorsOf, fogNodeOf } from '../domain/world-gen/fog-spots';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
   biomeAccessory,
@@ -502,6 +503,11 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
+/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
+const FOG_PUFFS_DENSE = 8;
+const FOG_PUFFS_LIGHT = 3;
+/** Hard cap of fog sprites alive at once (a world with every node still blocked). */
+const FOG_POOL_MAX = 200;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -509,12 +515,13 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
-  onHitFogBarrier: () => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
-  isOpenGroup: (group: string) => boolean;
-  /** First tower still under the fog (its stretch anchors the wall); null = nothing hidden. */
-  frontierTowerId: () => string | null;
+  /**
+   * Whether a node is revealed: a tower by its own prerequisite graph and progress, a chest by its
+   * own rule when it has one and by its tower otherwise.
+   */
+  isOpenNode: (nodeId: string) => boolean;
 }
 
 @Injectable()
@@ -557,7 +564,6 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
-  private frontier: FogFrontier | null = null;
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -2760,49 +2766,6 @@ export class World3dService {
       await this.initPirateSeas(layout);
     }
 
-    // Fluffy, volumetric and organic war fog (strictly confined to the playable road)
-    {
-      const tex = this.fogTexture();
-      const PUFF_COUNT = 32;
-      for (let i = 0; i < PUFF_COUNT; i++) {
-        const s = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: tex,
-            transparent: true,
-            opacity: 0.62,
-            depthWrite: false,
-            rotation: (i * 1.618 * Math.PI) % (Math.PI * 2),
-          }),
-        );
-        // Varied and rounded sizes (between 4.6 and 6.8 wide, 2.8 and 4.2 high)
-        const sw = 4.6 + (i % 5) * 0.55;
-        const sh = 2.8 + (i % 4) * 0.45;
-        s.scale.set(sw, sh, 1);
-        s.visible = false;
-
-        // Three-dimensional organic distribution extended along the whole playable road:
-        // - oz: from -3.2 (left side) to +10.0 (completely wrapping the curve toward the right)
-        const tZ = i / (PUFF_COUNT - 1);
-        const oz = -3.2 + tZ * 13.2 + (((i * 7) % 5) - 2) * 0.35;
-        // - ox: depth along the stretch (0.3 to 5.6), accompanying the road's course
-        const ox = 0.3 + (i % 4) * 1.1 + tZ * 1.6;
-        // - oy: multi-layer grazing height between 0.48 and 1.18 units
-        const oy = 0.5 + ((i * 5) % 4) * 0.22;
-        s.userData = {
-          ox,
-          oz,
-          oy,
-          bx: 0,
-          bz: 0,
-          by: oy,
-          ph: i * 0.85,
-          rotSpeed: (0.015 + ((i * 3) % 4) * 0.01) * (i % 2 === 0 ? 1 : -1),
-        };
-        this.scene.add(s);
-        this.fogWall.push(s);
-      }
-    }
-
     this.refreshVisibility();
     this.walk = new Set([...layout.tiles, ...layout.roads].map(t => `${t.q},${t.r}`));
     this.roadKeys = new Set(layout.roads.map(t => `${t.q},${t.r}`));
@@ -2999,28 +2962,29 @@ export class World3dService {
     if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
     if (!spot) return 'nowhere';
-    if (!this.callbacks?.isOpenGroup(spot.group)) return 'fogged';
+    if (!this.callbacks?.isOpenNode(spot.fogNode)) return 'fogged';
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
     return 'walking';
   }
 
-  /** Where the character stands to reach a node, the fog stretch it belongs to and who to wave. */
+  /** Where the character stands to reach a node, the node whose fog gates it and who to wave. */
   private nodeSpot(
     nodeId: string,
-  ): { group: string; x: number; z: number; npcModuleId?: string } | null {
+  ): { fogNode: string; x: number; z: number; npcModuleId?: string } | null {
     const chest = this.layout?.attachments.find(x => x.attachmentId === nodeId);
     if (chest) {
+      const fogNode = fogNodeOf(chest, chest.moduleId);
       // Space: no chests; the student goes to the character holding the annex
       if (this.layout?.annexesByNpc) {
         const holder = this.holderOf(chest.moduleId);
         if (!holder) return null;
         const n = holder.ctl.root.position;
         const npcModuleId = holder.spot.moduleId;
-        return { group: chest.moduleId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
+        return { fogNode, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
       }
       const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-      return { group: chest.moduleId, ...this.standBy(px, pz, this.outsideCollider()) };
+      return { fogNode, ...this.standBy(px, pz, this.outsideCollider()) };
     }
     const m = this.layout?.modules.find(x => x.moduleId === nodeId);
     if (!m || nodeId.startsWith('__')) return null;
@@ -3028,10 +2992,14 @@ export class World3dService {
       const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
       if (!keeper) return null;
       const n = keeper.ctl.root.position;
-      return { group: nodeId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId: nodeId };
+      return {
+        fogNode: nodeId,
+        ...this.standBy(n.x, n.z, NPC_STAND_RING),
+        npcModuleId: nodeId,
+      };
     }
     const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-    return { group: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
+    return { fogNode: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
   }
 
   /** The character's own radius in the collision check (CharacterController pushes out to r + this). */
@@ -3049,32 +3017,28 @@ export class World3dService {
   }
 
   /**
-   * A point at `ring` from a target where the character can actually stand: on a walkable hex,
-   * outside every collider and on this side of the fog. Without one (should not happen) it falls
-   * back to the target itself, which `walkTo` never teleports onto when it is not walkable.
+   * A point at `ring` from a target where the character can actually stand: on a walkable hex and
+   * outside every collider. Without one (should not happen) it falls back to the target itself,
+   * which `walkTo` never teleports onto when it is not walkable.
    */
   private standBy(x: number, z: number, ring: number): GroundPoint {
     const ctl = this.charController;
     const char = ctl?.char;
     if (!ctl || !char) return { x, z };
-    const frontier = this.frontier;
     const from = { x: char.position.x, z: char.position.z };
     return (
       standSpot({ x, z }, ring, from, p => {
         if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
-        if (insideAny(p, this.colliders, this.charPad())) return false;
-        return (
-          !frontier || (p.x - frontier.x) * frontier.dx + (p.z - frontier.z) * frontier.dz <= 0
-        );
+        return !insideAny(p, this.colliders, this.charPad());
       }) ?? { x, z }
     );
   }
 
   /**
-   * Walks to a point following the hexes of the road (it prefers road tiles and never crosses the
-   * fog barrier), instead of a straight line that would get stuck on the void or a building. With
-   * no walkable way there it places the character on the spot, but only if that spot is walkable:
-   * otherwise every step would be reverted and the character would stay stuck there.
+   * Walks to a point following the hexes of the road (it prefers road tiles), instead of a straight
+   * line that would get stuck on the void or a building. With no walkable way there it places the
+   * character on the spot, but only if that spot is walkable: otherwise every step would be
+   * reverted and the character would stay stuck there.
    */
   private walkTo(x: number, z: number): void {
     const ctl = this.charController;
@@ -3084,16 +3048,9 @@ export class World3dService {
       const [q, r] = ctl.hexAt(px, pz).split(',').map(Number);
       return { q, r };
     };
-    const frontier = this.frontier;
     const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
       walkable: this.walk,
       road: this.roadKeys,
-      blocked: frontier
-        ? (t): boolean => {
-            const [cx, cz] = this.ax(t.q, t.r);
-            return (cx - frontier.x) * frontier.dx + (cz - frontier.z) * frontier.dz > 0;
-          }
-        : undefined,
     });
     if (!path) {
       ctl.clearTarget();
@@ -3474,59 +3431,84 @@ export class World3dService {
   refreshVisibility(): void {
     if (!this.callbacks || !this.layout) return;
 
-    for (const [k, objs] of this.groups) {
-      const v = this.callbacks.isOpenGroup(k);
+    // Every stretch stays visible and the road stays walkable: the fog marks the blocked nodes
+    // instead of walling the way to them.
+    for (const [, objs] of this.groups) {
       for (const o of objs) {
-        if (v && !o.visible && this.booted && !this.grow.some(g => g.o === o)) {
+        if (o.visible) continue;
+        if (this.booted && !this.grow.some(g => g.o === o)) {
           o.visible = true;
           const base = o.scale.clone();
           o.scale.setScalar(0.01);
           this.grow.push({ o, base, t0: performance.now() / 1000 });
         } else {
-          o.visible = v;
+          o.visible = true;
         }
       }
     }
     this.booted = true;
+    this.layoutFog();
+  }
 
-    const frontierId = this.callbacks.frontierTowerId();
-    const frontierTower = frontierId
-      ? this.layout.modules.find(m => m.moduleId === frontierId)
-      : undefined;
-    if (frontierTower && this.fogWall.length) {
-      const lockedRoads = this.layout.roads.filter(r => r.group === frontierId);
-      let minX = Infinity;
-      let targetRoad = lockedRoads[0];
-      for (const r of lockedRoads) {
-        const [rx] = this.ax(r.q, r.r);
-        if (rx < minX) {
-          minX = rx;
-          targetRoad = r;
-        }
+  /**
+   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
+   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
+   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   */
+  private layoutFog(): void {
+    if (!this.layout || !this.callbacks) return;
+    const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
+    const puffs = anchors.flatMap(anchor =>
+      Array.from({ length: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT }, (_, puff) => ({
+        anchor,
+        puff,
+      })),
+    );
+    this.ensureFogPool(Math.min(puffs.length, FOG_POOL_MAX));
+    this.fogWall.forEach((sprite, index) => {
+      const item = puffs[index];
+      if (!item) {
+        sprite.visible = false;
+        return;
       }
-      const [cutX, roadZ] = targetRoad
-        ? this.ax(targetRoad.q, targetRoad.r)
-        : this.ax(frontierTower.q, frontierTower.r);
+      const { anchor, puff } = item;
+      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const count = anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT;
+      const angle = (puff / count) * Math.PI * 2 + anchor.q + anchor.r;
+      const spread = anchor.dense ? 1.5 : 0.7;
+      const radius = spread * (0.3 + ((puff * 7) % 5) / 8);
+      const bx = x + Math.cos(angle) * radius;
+      const bz = z + Math.sin(angle) * radius;
+      const by = anchor.dense ? 0.75 + (puff % 3) * 0.35 : 0.45 + (puff % 2) * 0.25;
+      const scale = anchor.dense ? 2.3 + (puff % 3) * 0.3 : 1.3 + (puff % 2) * 0.2;
+      sprite.userData['bx'] = bx;
+      sprite.userData['by'] = by;
+      sprite.userData['bz'] = bz;
+      sprite.userData['ph'] = puff * 0.85 + anchor.q;
+      sprite.userData['rotSpeed'] = (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1);
+      sprite.scale.set(scale, scale * 0.7, 1);
+      sprite.material.opacity = anchor.dense ? 0.62 : 0.32;
+      sprite.position.set(bx, by, bz);
+      sprite.visible = true;
+    });
+  }
 
-      // Invisible physical barrier at the entrance of the stretch
-      this.frontier = { x: cutX - this.sx * 0.3, z: roadZ, dx: 1, dz: 0 };
-
-      // Positioning of the fluffy flakes in volume over the blocked road
-      this.fogWall.forEach(s => {
-        const ox = (s.userData['ox'] as number) || 0;
-        const oz = (s.userData['oz'] as number) || 0;
-        const oy = (s.userData['oy'] as number) || 0.8;
-        const bx = cutX + ox;
-        const bz = roadZ + oz;
-        s.userData['bx'] = bx;
-        s.userData['bz'] = bz;
-        s.userData['by'] = oy;
-        s.position.set(bx, oy, bz);
-        s.visible = true;
-      });
-    } else {
-      this.fogWall.forEach(s => (s.visible = false));
-      this.frontier = null;
+  /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
+  private ensureFogPool(size: number): void {
+    if (this.fogWall.length >= size) return;
+    const tex = this.fogTexture();
+    while (this.fogWall.length < size) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false,
+          rotation: (this.fogWall.length * 1.618 * Math.PI) % (Math.PI * 2),
+        }),
+      );
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.fogWall.push(sprite);
     }
   }
 
@@ -3583,10 +3565,8 @@ export class World3dService {
         this.colliders,
         this.walk,
         layout.boundR * this.sx,
-        this.frontier,
-        () => {
-          this.ngZone.run(() => this.callbacks?.onHitFogBarrier());
-        },
+        null,
+        undefined,
         this.camController.view,
       );
 
@@ -3801,7 +3781,7 @@ export class World3dService {
       let bestAttachment: AttachmentMarker | null = null;
       let bd = 1.7 * this.sx * 0.6;
       for (const x of layout.attachments) {
-        if (layout.annexesByNpc || !this.callbacks?.isOpenGroup(x.moduleId)) continue;
+        if (layout.annexesByNpc || !this.callbacks?.isOpenNode(fogNodeOf(x, x.moduleId))) continue;
         const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < bd) {
@@ -3819,7 +3799,7 @@ export class World3dService {
       let bestTower: ModulePlaced | null = null;
       let td = 2.2;
       for (const m of layout.modules) {
-        if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenGroup(m.moduleId)) continue;
+        if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenNode(m.moduleId)) continue;
         if (this.isNpcChallenge(m)) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);

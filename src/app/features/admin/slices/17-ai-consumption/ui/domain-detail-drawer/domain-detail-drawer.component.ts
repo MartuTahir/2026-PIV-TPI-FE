@@ -150,6 +150,7 @@ export class DomainDetailDrawerComponent {
   readonly retry = output<void>();
 
   readonly title = computed(() => {
+    this.i18n.lang();
     const d = this.domain();
     return d ? this.i18n.t(domainLabelKey(d)) : '';
   });

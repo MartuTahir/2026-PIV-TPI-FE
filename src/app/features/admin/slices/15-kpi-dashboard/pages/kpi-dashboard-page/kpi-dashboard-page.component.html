@@ -6,7 +6,6 @@
         <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
         <app-help-hint [topic]="help.satisfactionKpis" />
       </div>
-      <p class="page-subtitle">{{ 'admin.kpiDashboard.subtitle' | t }}</p>
     </div>
   </header>
 
@@ -103,8 +102,9 @@
           </div>
           <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
           <app-kpi-export-menu
-            [courseId]="course() === '' ? null : course()"
-            [downloading]="isDownloading()"
+            [courseId]="generalExportCourseId()"
+            [disabled]="isDownloading()"
+            [downloading]="generalDownloading()"
             (exportRequested)="downloadExport($event)"
           />
         </div>

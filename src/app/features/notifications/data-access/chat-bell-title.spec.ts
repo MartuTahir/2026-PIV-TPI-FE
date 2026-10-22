@@ -29,16 +29,14 @@ describe('chat bell title', () => {
     );
   });
 
-  it('names an appeal without the student id', () => {
-    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, 'Ana Paz')).toBe(
-      'Ana Paz pidió una revisión',
-    );
+  it('renders a stored appeal alert as a generic chat notice', () => {
+    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, 'Ana Paz')).toBe('Novedad en el chat');
     expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, null)).not.toContain(USER_ID);
   });
 
-  it('names a verdict without saying a new message arrived', () => {
+  it('renders a stored verdict as a generic chat notice', () => {
     expect(chatNotificationTitle(`chat:direct:${USER_ID}`, 'Ana Paz', 'APPEAL_RESOLUTION')).toBe(
-      'Ana Paz resolvió tu revisión',
+      'Novedad en el chat',
     );
   });
 

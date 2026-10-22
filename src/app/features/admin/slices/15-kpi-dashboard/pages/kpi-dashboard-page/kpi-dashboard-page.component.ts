@@ -35,12 +35,12 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
-import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import {
   KpiDashboardService,
   KpiExportRequest,
   kpiExportFileName,
 } from '../../data-access/kpi-dashboard.service';
+import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
@@ -57,10 +57,10 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 /**
  * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
  * sample-insufficient and course-close warnings, plus the per-star distribution and the
- * "Descargar" menu (CSV, PDF, Excel) of the course on screen or of the whole platform. The "General" tab shows the consolidated ones of the platform until the admin
- * picks a course by its name, which shows that course's; the "Cursos" tab shows one card per
- * course. Data comes from the Backoffice platform endpoint, which already answers one entry per
- * course.
+ * "Descargar" menu (CSV, PDF, Excel) of the course on screen or of the whole platform. The
+ * "General" tab shows the consolidated ones of the platform until the admin picks a course by
+ * its name, which shows that course's; the "Cursos" tab shows one card per course. Data comes
+ * from the Backoffice platform endpoint, which already answers one entry per course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
@@ -122,6 +122,14 @@ export class KpiDashboardPageComponent {
       .courseKpis()
       .map(entry => entry.courseId)
       .filter((id): id is string => id !== null),
+  );
+
+  /** Course the "General" menu downloads: the one picked, or null for the whole platform. */
+  readonly generalExportCourseId = computed(() => (this.course() === '' ? null : this.course()));
+
+  /** Whether the file of the "General" menu is the one on its way, not a card's. */
+  readonly generalDownloading = computed(
+    () => this.isDownloading() && this.downloadingCourseId() === this.generalExportCourseId(),
   );
 
   /** CSAT KPIs on screen: the ones of the course picked, or the consolidated ones of the platform. */
