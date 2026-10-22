@@ -41,6 +41,7 @@ import {
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
+import { isSqlUnsupported } from '../../data-access/sql-attempt.models';
 import { writeHttpFailure } from '../../data-access/write-http-error';
 import {
   AttemptDetail,
@@ -50,6 +51,7 @@ import {
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
+import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
 /** Delay between the last edit and its autosave, in milliseconds. */
 export const AUTOSAVE_DELAY_MS = 1500;
@@ -108,6 +110,7 @@ interface CodeSegment {
     GenericSelect,
     GenericPageLoading,
     GenericStatusIcon,
+    SqlAttemptComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,6 +128,10 @@ interface CodeSegment {
       </generic-callout>
     } @else if (notInline() || (attemptDetail() && !inlineMode())) {
       <app-attempt-entry [attemptId]="attemptId()" />
+    } @else if (sqlUnsupported()) {
+      <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
+        <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
+      </generic-callout>
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -132,6 +139,9 @@ interface CodeSegment {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
+    } @else if (isSql()) {
+      <!-- An SQL attempt reads its statement, schema and script from /sql, not from /inline. -->
+      <app-sql-attempt [attemptId]="attemptId()" />
     } @else if (view(); as attempt) {
       <section class="attempt" aria-labelledby="inline-title">
         <header class="attempt-header">
@@ -372,6 +382,15 @@ export class PracticalAttemptPageComponent {
     return wire && wire.attempt_id === this.attemptId() ? this.api.toView(wire) : undefined;
   });
 
+  /** Whether the attempt is an SQL one, which has its own workspace. */
+  readonly isSql = computed(() => this.view()?.challengeType === ChallengeType.SqlQuery);
+
+  /** Whether the inline read failed because SQL challenges are switched off. */
+  readonly sqlUnsupported = computed(() => {
+    const error = this.viewResource.error();
+    return error !== undefined && isSqlUnsupported(error);
+  });
+
   /** The answer being edited; reset when the attempt is read again. */
   readonly answer = linkedSignal<InlineAnswer>(() => this.view()?.answer ?? EMPTY_ANSWER);
 
@@ -406,7 +425,13 @@ export class PracticalAttemptPageComponent {
   readonly resultResource = this.api.resultResource(() => {
     const id = this.attemptId();
     const attempt = this.view();
-    if (!id || attempt?.attemptId !== id || this.submittedResult() || this.submitting())
+    if (
+      !id ||
+      attempt?.attemptId !== id ||
+      this.isSql() ||
+      this.submittedResult() ||
+      this.submitting()
+    )
       return undefined;
     return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id

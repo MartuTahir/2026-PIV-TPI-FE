@@ -166,6 +166,16 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
+  it('shows a skeleton, announced as a status, while the world loads', async () => {
+    const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
+    const el = fixture.nativeElement as HTMLElement;
+
+    const status = el.querySelector('.hex-overlay [role="status"][aria-busy="true"]');
+    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(status?.textContent?.trim()).toBe('Cargando…');
+    expect(el.querySelector('generic-spinner')).toBeNull();
+  });
+
   it('never shows the loader error to the user and offers to retry', async () => {
     const { fixture } = await mountStudentWorld(() =>
       Promise.reject(new Error('WebGL: shader compilation failed at 0x1f')),

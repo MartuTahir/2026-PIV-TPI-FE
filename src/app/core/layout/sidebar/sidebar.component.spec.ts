@@ -31,6 +31,7 @@ describe('SidebarComponent', () => {
         provideFakeI18n({
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
+          'navbar.items.wallet': 'Billetera',
         }),
       ],
     });
@@ -47,6 +48,16 @@ describe('SidebarComponent', () => {
 
     const { primary, secondary } = NAVIGATION_BY_ROLE.PROFESSOR;
     expect(railLinks()).toHaveLength(primary.length + secondary.length);
+  });
+
+  it('gives the wallet link a wallet icon and tooltip for students', () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
+    fixture.detectChanges();
+
+    const wallet = railLinks().find(link => link.getAttribute('href') === '/accounting');
+    expect(wallet?.getAttribute('aria-label')).toBe('Billetera');
+    expect(wallet?.getAttribute('data-tooltip')).toBe('Billetera');
+    expect(wallet?.querySelector('use')?.getAttribute('href')).toBe('#nav-wallet');
   });
 
   it('gives every icon-only link an accessible name and a tooltip', () => {
