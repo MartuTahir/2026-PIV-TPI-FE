@@ -18186,7 +18186,36 @@
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
       },
-      "deletedContent": "Contenido eliminado"
+      "deletedContent": "Contenido eliminado",
+      "comments": {
+        "add": "Comentar",
+        "toggleAria": "Comentar. Comentarios: {{ count }}",
+        "countAria": "Comentarios: {{ count }}",
+        "listLabel": "Comentarios",
+        "deleted": "Comentario eliminado",
+        "hidden": "Comentario oculto por moderación",
+        "delete": "Eliminar comentario",
+        "composerLabel": "Tu comentario",
+        "placeholder": "Escribí un comentario...",
+        "submit": "Comentar",
+        "submitting": "Publicando...",
+        "cancel": "Cancelar",
+        "success": "Comentario publicado.",
+        "errors": {
+          "required": "Escribí un comentario antes de enviarlo.",
+          "submitFailed": "No se pudo publicar el comentario. Probá de nuevo en unos minutos.",
+          "locked": "La publicación está cerrada y no admite comentarios.",
+          "readOnly": "La comunidad está en modo solo lectura.",
+          "accessDenied": "No tenés permiso para comentar en esta cohorte.",
+          "notFound": "El contenido que querés comentar ya no está disponible.",
+          "validationFailed": "Revisá el comentario: debe tener entre 1 y 1000 caracteres."
+        },
+        "deleteConfirm": {
+          "title": "¿Eliminar comentario?",
+          "message": "Tu comentario dejará de mostrarse y en su lugar se verá «Comentario eliminado». No se puede deshacer.",
+          "success": "Comentario eliminado."
+        }
+      }
     },
     "votes": {
       "upvote": "Votar a favor",

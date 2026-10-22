@@ -18186,7 +18186,36 @@
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
       },
-      "deletedContent": "Deleted content"
+      "deletedContent": "Deleted content",
+      "comments": {
+        "add": "Comment",
+        "toggleAria": "Comment. Comments: {{ count }}",
+        "countAria": "Comments: {{ count }}",
+        "listLabel": "Comments",
+        "deleted": "Comment deleted",
+        "hidden": "Comment hidden by moderation",
+        "delete": "Delete comment",
+        "composerLabel": "Your comment",
+        "placeholder": "Write a comment...",
+        "submit": "Comment",
+        "submitting": "Posting...",
+        "cancel": "Cancel",
+        "success": "Comment posted.",
+        "errors": {
+          "required": "Write a comment before sending it.",
+          "submitFailed": "The comment could not be posted. Try again in a few minutes.",
+          "locked": "This post is closed and does not accept comments.",
+          "readOnly": "The community is in read-only mode.",
+          "accessDenied": "You do not have permission to comment in this cohort.",
+          "notFound": "The content you want to comment on is no longer available.",
+          "validationFailed": "Check the comment: it must be between 1 and 1000 characters long."
+        },
+        "deleteConfirm": {
+          "title": "Delete comment?",
+          "message": "Your comment will stop being shown and “Comment deleted” will appear in its place. This cannot be undone.",
+          "success": "Comment deleted."
+        }
+      }
     },
     "votes": {
       "upvote": "Upvote",
