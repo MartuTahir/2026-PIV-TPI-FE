@@ -2516,7 +2516,8 @@
       "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión",
       "signOutConfirmTitle": "¿Cerrar sesión?",
-      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?",
+      "aiKeys": "Mis keys de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -3418,6 +3419,10 @@
         "title": "Dispositivos de confianza",
         "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
+    },
+    "aiKeys": {
+      "title": "Mis keys de IA",
+      "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     }
   },
   "levelHud": {
@@ -7776,8 +7781,8 @@
           "removedBody": "Se borró su clave del vault."
         },
         "mineTitle": "Mis claves",
-        "mineLede": "Tus claves de API. Las usás en cualquier curso donde seas docente, y solo vos las ves y las administrás.",
-        "mineNote": "Si rotás una clave, cambia en todos los cursos que la usan. El consumo con tus claves descuenta del presupuesto de IA de cada curso.",
+        "mineLede": "Tus claves de API personales. Solo vos las ves y las administrás, y se usan únicamente en los cursos donde las actives.",
+        "mineNote": "Si rotás una clave, cambia en todos los cursos donde está activada. Lo que gastes con tus claves no cuenta contra el presupuesto de IA del curso.",
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
@@ -7890,44 +7895,6 @@
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
         "assignedByOther": "Asignado por otro docente el {{ date }}"
-      },
-      "setup": {
-        "open": "Usar una clave en este curso",
-        "openHint": "Elegí una de tus claves, el modelo y las funciones en un solo paso.",
-        "title": "Usar en este curso",
-        "subtitle": "Una de tus claves, el modelo y las funciones que lo usan",
-        "noKeysTitle": "Todavía no cargaste claves",
-        "noKeysBody": "Cargá una clave en Mis claves y volvé a este paso.",
-        "key": "Clave",
-        "keyPlaceholder": "Elegí una de tus claves",
-        "keyHint": "Solo aparecen tus claves. La clave de otro docente no se puede usar acá.",
-        "addKey": "Cargar una clave nueva",
-        "newKey": "{{ name }} (nueva, se guarda al aplicar)",
-        "model": "Modelo",
-        "modelPlaceholder": "Elegí un modelo",
-        "modelHint": "Los que ya registraste y los que ofrece el proveedor con esa clave.",
-        "noModels": "Esta clave todavía no tiene modelos. Probá la conexión en Mis claves.",
-        "functions": "Funciones que lo usan",
-        "uses": {
-          "TUTOR": "Responde las consultas de los alumnos.",
-          "MODERATOR": "Revisa los mensajes antes de que lleguen al tutor.",
-          "EVALUATOR": "Evalúa los intentos; queda pendiente hasta calibrarlo.",
-          "EMBEDDING": "Indexa el material del curso para buscar en él."
-        },
-        "evaluatorTitle": "El evaluador necesita calibración",
-        "evaluatorBody": "Queda pendiente hasta que pase la calibración del curso. Mientras tanto sigue el evaluador que tenía el curso.",
-        "failedTitle": "No se aplicó nada",
-        "allOrNothing": "Se aplica todo junto: si algo falla, no cambia nada.",
-        "apply": "Usar en este curso",
-        "applying": "Aplicando…",
-        "done": "Listo: el curso usa {{ model }}",
-        "doneBody": "Para {{ functions }}.",
-        "doneEvaluator": "Para {{ functions }}. El evaluador queda pendiente de calibración.",
-        "errors": {
-          "key": "Elegí una de tus claves.",
-          "model": "Elegí un modelo de esa clave.",
-          "functions": "Elegí al menos una función."
-        }
       }
     },
     "calibration": {
@@ -10388,7 +10355,7 @@
       },
       "aiSettings": {
         "title": "IA del curso",
-        "description": "Claves y modelos de IA del curso"
+        "description": "Tu key personal y la IA que usan tus alumnos"
       },
       "calibrationCase": {
         "description": "Conversación, contexto y notas humanas de un caso de referencia.",
@@ -12285,8 +12252,57 @@
     },
     "aiSettings": {
       "title": "IA del curso",
-      "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "loading": "Cargando el curso…"
+      "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
+      "loading": "Cargando el curso…",
+      "personal": {
+        "title": "Tu key en este curso",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "manage": "Administrar mis keys",
+        "add": "Cargar una key",
+        "noKeysTitle": "Todavía no cargaste una key personal",
+        "noKeysBody": "Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
+        "noModels": "Tus keys todavía no ofrecen modelos de chat.",
+        "model": "Modelo de tu key",
+        "modelPlaceholder": "Elegí un modelo",
+        "use": "Usar mi key",
+        "using": "Activando…",
+        "stop": "Dejar de usar mi key",
+        "stopOther": "Volver a la IA de la plataforma",
+        "stopping": "Guardando…",
+        "platform": "Usa la IA de la plataforma.",
+        "mineActive": "Usa tu key: {{ key }} · {{ model }}",
+        "otherActive": "Usa la key personal de otro docente del curso.",
+        "unavailable": "Tu key o su modelo ya no están disponibles: se usa la IA de la plataforma.",
+        "statusPlatform": "Plataforma",
+        "statusMine": "Tu key",
+        "statusOther": "Otro docente",
+        "uses": {
+          "generator": {
+            "title": "Lo que generás vos",
+            "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
+          },
+          "tutor": {
+            "title": "El tutor de tus alumnos",
+            "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
+          }
+        },
+        "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
+        "failedTutor": "Tu key falló el {{ date }}: tus alumnos siguieron con el tutor de la plataforma.",
+        "activated": "Tu key quedó activada",
+        "stopped": "Volvió a la IA de la plataforma",
+        "keyAdded": "Tu key quedó guardada en tu cuenta",
+        "loadError": "No se pudo cargar tu key en este curso."
+      },
+      "functions": {
+        "title": "Lo que usan tus alumnos",
+        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "platform": "Plataforma",
+        "course": "Elegido para este curso",
+        "pending": "Espera la calibración del curso",
+        "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
+        "unknownModel": "Modelo de la plataforma",
+        "loadError": "No se pudieron cargar las funciones del curso."
+      }
     },
     "grades": {
       "heading": "Calificaciones",
