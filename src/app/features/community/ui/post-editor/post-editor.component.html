@@ -34,21 +34,59 @@
       <generic-segmented
         [label]="'community.postEditor.typeLabel' | t"
         [options]="typeOptions()"
-        [(value)]="selectedType"
+        [value]="selectedType()"
+        (valueChange)="onTypeChange($event)"
       />
     </div>
 
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
     @if (isResolution()) {
       <div class="field-group">
-        <generic-input
-          [label]="'community.postEditor.challengeLabel' | t"
-          [placeholder]="'community.postEditor.challengePlaceholder' | t"
-          [hint]="'community.postEditor.challengeHint' | t"
-          [(value)]="challengeId"
-          [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
-          [required]="true"
-        />
+        @if (hasChallengeOptions() && !manualChallengeInput()) {
+          <generic-select
+            [label]="'community.postEditor.challengeSelectLabel' | t"
+            [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
+            [options]="challengeOptions()"
+            [value]="challengeId()"
+            (valueChange)="challengeId.set($event)"
+            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+            [required]="true"
+          />
+          <div class="challenge-mode-toggle">
+            <button
+              genericButton
+              type="button"
+              variant="link"
+              size="sm"
+              (click)="manualChallengeInput.set(true)"
+            >
+              {{ 'community.postEditor.challengeManualToggle' | t }}
+            </button>
+          </div>
+        } @else {
+          <generic-input
+            [label]="'community.postEditor.challengeLabel' | t"
+            [placeholder]="'community.postEditor.challengePlaceholder' | t"
+            [hint]="'community.postEditor.challengeHint' | t"
+            [value]="challengeId()"
+            (valueChange)="challengeId.set($event)"
+            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+            [required]="true"
+          />
+          @if (hasChallengeOptions()) {
+            <div class="challenge-mode-toggle">
+              <button
+                genericButton
+                type="button"
+                variant="link"
+                size="sm"
+                (click)="manualChallengeInput.set(false)"
+              >
+                {{ 'community.postEditor.challengeListToggle' | t }}
+              </button>
+            </div>
+          }
+        }
       </div>
     }
 
@@ -58,7 +96,8 @@
         [label]="'community.postEditor.forumLabel' | t"
         [placeholder]="'community.postEditor.forumPlaceholder' | t"
         [options]="forumOptions()"
-        [(value)]="forumId"
+        [value]="forumId()"
+        (valueChange)="forumId.set($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
       />
@@ -70,55 +109,65 @@
         [label]="'community.postEditor.titleInputLabel' | t"
         [placeholder]="'community.postEditor.titleInputPlaceholder' | t"
         [hint]="'community.postEditor.titleHint' | t"
-        [(value)]="title"
+        [value]="title()"
+        (valueChange)="title.set($event)"
         [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
         [required]="true"
       />
     </div>
 
-    <!-- Markdown Content Editor with Write / Preview Tabs (ui-kit#N) -->
+    <!-- Markdown Content Editor with Write / Preview Tabs -->
     <div class="field-group markdown-editor-group">
       <generic-tabs
+        #editorTabsRef
+        idPrefix="post-editor"
         [tabs]="editorTabs()"
-        [(activeId)]="activeTab"
-        ariaLabel="Editor de contenido"
+        [activeId]="activeTab()"
+        (activeIdChange)="activeTab.set($event)"
+        [ariaLabel]="'community.postEditor.tabsAriaLabel' | t"
       />
 
-      @if (activeTab() === 'write') {
-        <generic-textarea
-          [label]="'community.postEditor.contentLabel' | t"
-          [placeholder]="'community.postEditor.contentPlaceholder' | t"
-          [(value)]="content"
-          [error]="hasAttemptedSubmit() ? (contentError() ?? '') : ''"
-          [maxLength]="30000"
-          [showCount]="true"
-          [required]="true"
-        />
-      } @else {
-        <!-- ui-kit#N: visual markdown preview box -->
-        <div class="markdown-preview" role="tabpanel">
-          @if (content().trim(); as text) {
-            <pre class="preview-text">{{ text }}</pre>
-          } @else {
-            <p class="preview-empty">{{ 'community.postEditor.previewEmpty' | t }}</p>
-          }
-        </div>
-      }
+      <div
+        role="tabpanel"
+        [id]="editorTabsRef.panelId(activeTab())"
+        [attr.aria-labelledby]="editorTabsRef.tabId(activeTab())"
+        class="tabpanel-content"
+      >
+        @if (activeTab() === 'write') {
+          <generic-textarea
+            [label]="'community.postEditor.contentLabel' | t"
+            [placeholder]="'community.postEditor.contentPlaceholder' | t"
+            [value]="content()"
+            (valueChange)="content.set($event)"
+            [error]="hasAttemptedSubmit() ? (contentError() ?? '') : ''"
+            [maxLength]="30000"
+            [showCount]="true"
+            [required]="true"
+          />
+        } @else {
+          <div class="markdown-preview">
+            @if (content().trim(); as text) {
+              <app-community-markdown [source]="text" />
+            } @else {
+              <p class="preview-empty">{{ 'community.postEditor.previewEmpty' | t }}</p>
+            }
+          </div>
+        }
+      </div>
     </div>
 
-    <!-- Tags Input with Autocomplete Badges (ui-kit#N) -->
+    <!-- Tags Input with Badges -->
     <div class="field-group tags-field-wrapper">
-      <!-- ui-kit#N -->
       <generic-input
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
-        [(value)]="tagsInput"
+        [value]="tagsInput()"
+        (valueChange)="tagsInput.set($event)"
         [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
         [required]="true"
       />
       @if (parsedTags().length > 0) {
-        <!-- ui-kit#N -->
         <div class="tag-badges" aria-live="polite">
           @for (tag of parsedTags(); track tag) {
             <generic-badge tone="neutral">{{ tag }}</generic-badge>

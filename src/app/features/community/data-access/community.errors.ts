@@ -22,9 +22,6 @@ export type CommunityFailureCause =
   | 'unavailable'
   | 'server'
   | 'contract'
-  | 'resolutionNotAllowed'
-  | 'challengeNotFound'
-  | 'challengeNotPublished'
   | 'unexpected';
 
 /**
@@ -33,7 +30,6 @@ export type CommunityFailureCause =
  */
 const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
   'community-read-only': 'readOnly',
-  'forum-archived': 'conflict',
   conflict: 'conflict',
   'edit-conflict': 'conflict',
   'access-denied': 'forbidden',
@@ -54,9 +50,16 @@ const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
   'method-not-allowed': 'contract',
   'not-acceptable': 'contract',
   'unsupported-media-type': 'contract',
+};
+
+/**
+ * Specific slugs for post publishing that translate directly into tailored publish messages.
+ */
+const PUBLISH_SLUG_MAP: Readonly<Record<string, string>> = {
   'resolution-not-allowed-yet': 'resolutionNotAllowed',
   'challenge-not-found': 'challengeNotFound',
   'challenge-not-published': 'challengeNotPublished',
+  'forum-archived': 'conflict',
 };
 
 /**
@@ -102,14 +105,7 @@ interface FieldError {
 
 /** Problem slug of the failure, or `null` when it carries no problem+json body. */
 function wireSlug(error: unknown): string | null {
-  if (error instanceof ApiError) return error.slug;
-  if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
-    const type = (error.error as { type?: unknown }).type;
-    if (typeof type === 'string') {
-      return type.split('/').pop() ?? null;
-    }
-  }
-  return null;
+  return error instanceof ApiError ? error.slug : null;
 }
 
 /** HTTP status of the failure, `0` when the request never reached the backend, or `null`. */
@@ -171,6 +167,12 @@ function invalidField(error: unknown): string | null {
  * @returns Key under `community.errors.*` holding the user-facing message.
  */
 export function describeCommunityFailure(error: unknown, action: CommunityAction): string {
+  if (action === 'publish') {
+    const slug = wireSlug(error);
+    if (slug && slug in PUBLISH_SLUG_MAP) {
+      return `community.errors.publish.${PUBLISH_SLUG_MAP[slug]}`;
+    }
+  }
   const cause = communityFailureCause(error);
   if (cause === 'invalid') {
     const field = invalidField(error);

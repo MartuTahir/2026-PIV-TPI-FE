@@ -17897,10 +17897,7 @@
         "unavailable": "The community service is not available right now and the content is still visible. Try again in a few minutes.",
         "server": "The server had a problem and the content is still visible. Try again in a while.",
         "contract": "This version of the app cannot hide content on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team.",
-        "resolutionNotAllowed": "Cannot hide: the challenge attempt does not meet closure requirements.",
-        "challengeNotFound": "The challenge associated with this content does not exist in the catalog.",
-        "challengeNotPublished": "The associated challenge has not been published yet."
+        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
       },
       "dismiss": {
         "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
@@ -17914,10 +17911,7 @@
         "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
         "server": "The server had a problem and the report is still pending. Try again in a while.",
         "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team.",
-        "resolutionNotAllowed": "Cannot dismiss: the challenge attempt does not meet required conditions.",
-        "challengeNotFound": "Cannot dismiss: the associated challenge does not exist in the catalog.",
-        "challengeNotPublished": "Cannot dismiss: the associated challenge has not been published yet."
+        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
       },
       "restore": {
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
@@ -17931,10 +17925,7 @@
         "unavailable": "The community service is not available right now and the content is still hidden. Try again in a few minutes.",
         "server": "The server had a problem and the content is still hidden. Try again in a while.",
         "contract": "This version of the app cannot restore content on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team.",
-        "resolutionNotAllowed": "Cannot restore: the challenge attempt does not meet closure requirements.",
-        "challengeNotFound": "The challenge associated with this content does not exist in the catalog.",
-        "challengeNotPublished": "The associated challenge has not been published yet."
+        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team."
       },
       "load": {
         "offline": "We could not load the reports: there is no connection to the server. Check your internet and retry.",
@@ -17948,10 +17939,7 @@
         "unavailable": "The community service is not available right now. Retry in a few minutes.",
         "server": "The server had a problem reading the reports. Retry in a while.",
         "contract": "This version of the app cannot read the tray from the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team.",
-        "resolutionNotAllowed": "You cannot view this content because your attempt is not closed and the deadline has not passed.",
-        "challengeNotFound": "The requested challenge does not exist in the catalog.",
-        "challengeNotPublished": "The requested challenge has not been published."
+        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
       },
       "field": {
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
@@ -18258,7 +18246,12 @@
       "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
       "tabWrite": "Write",
       "tabPreview": "Preview",
+      "tabsAriaLabel": "Content editor",
       "previewEmpty": "No content to preview.",
+      "challengeSelectLabel": "Select challenge",
+      "challengeSelectPlaceholder": "Choose the corresponding challenge",
+      "challengeManualToggle": "Enter ID manually",
+      "challengeListToggle": "Choose from my challenges",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
       "tagsHint": "Between 1 and 5, separated by commas.",

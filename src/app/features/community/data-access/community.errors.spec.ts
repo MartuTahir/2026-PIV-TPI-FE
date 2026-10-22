@@ -37,9 +37,6 @@ const CAUSES: readonly CommunityFailureCause[] = [
   'unavailable',
   'server',
   'contract',
-  'resolutionNotAllowed',
-  'challengeNotFound',
-  'challengeNotPublished',
   'unexpected',
 ];
 
@@ -57,7 +54,6 @@ function spanish(key: string): unknown {
 describe('communityFailureCause', () => {
   for (const row of [
     ['community-read-only', 409, 'readOnly'],
-    ['forum-archived', 409, 'conflict'],
     ['conflict', 409, 'conflict'],
     ['access-denied', 403, 'forbidden'],
     ['not-authenticated', 401, 'session'],
@@ -72,9 +68,6 @@ describe('communityFailureCause', () => {
     ['route-not-found', 404, 'contract'],
     ['method-not-allowed', 405, 'contract'],
     ['unsupported-media-type', 415, 'contract'],
-    ['resolution-not-allowed-yet', 403, 'resolutionNotAllowed'],
-    ['challenge-not-found', 422, 'challengeNotFound'],
-    ['challenge-not-published', 422, 'challengeNotPublished'],
   ] as const) {
     const [slug, status, cause] = row;
     it(`reads the "${slug}" problem type as ${cause}`, () => {
@@ -189,6 +182,7 @@ describe('describeCommunityFailure', () => {
     const resolutionError = apiError(403, 'resolution-not-allowed-yet');
     const challengeNotFound = apiError(422, 'challenge-not-found');
     const challengeNotPublished = apiError(422, 'challenge-not-published');
+    const forumArchived = apiError(409, 'forum-archived');
 
     expect(describeCommunityFailure(resolutionError, 'publish')).toBe(
       'community.errors.publish.resolutionNotAllowed',
@@ -198,6 +192,16 @@ describe('describeCommunityFailure', () => {
     );
     expect(describeCommunityFailure(challengeNotPublished, 'publish')).toBe(
       'community.errors.publish.challengeNotPublished',
+    );
+    expect(describeCommunityFailure(forumArchived, 'publish')).toBe(
+      'community.errors.publish.conflict',
+    );
+  });
+
+  it('keeps other actions safe when receiving challenge slugs', () => {
+    const resolutionError = apiError(403, 'resolution-not-allowed-yet');
+    expect(describeCommunityFailure(resolutionError, 'load')).toBe(
+      'community.errors.load.forbidden',
     );
   });
 

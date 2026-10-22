@@ -60,20 +60,22 @@
   box-sizing: border-box;
 }
 
-.preview-text {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  color: var(--tpi-text, var(--text-primary));
-  font-family: inherit;
-  font-size: var(--fs-body);
-}
-
 .preview-empty {
   color: var(--tpi-text-secondary, var(--text-secondary));
   font-size: var(--fs-small);
   font-style: italic;
   margin: 0;
+}
+
+.challenge-mode-toggle {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-1, 0.25rem));
+}
+
+.tabpanel-content {
+  display: flex;
+  flex-direction: column;
 }
 
 .form-actions {

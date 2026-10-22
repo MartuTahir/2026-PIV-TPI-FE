@@ -191,7 +191,7 @@ describe('PostEditorComponent', () => {
     });
   });
 
-  it('switches between write and preview tabs', () => {
+  it('switches between write and preview tabs and renders markdown through CommunityMarkdownComponent', () => {
     component.content.set('### Encabezado en markdown');
     fixture.detectChanges();
 
@@ -200,13 +200,50 @@ describe('PostEditorComponent', () => {
     expect(compiled.querySelector('generic-textarea')).toBeTruthy();
     expect(compiled.querySelector('.markdown-preview')).toBeFalsy();
 
+    const tabpanel = compiled.querySelector('[role="tabpanel"]');
+    expect(tabpanel).toBeTruthy();
+    expect(tabpanel?.id).toBe('post-editor-panel-write');
+    expect(tabpanel?.getAttribute('aria-labelledby')).toBe('post-editor-tab-write');
+
     component.activeTab.set('preview');
     fixture.detectChanges();
 
     expect(compiled.querySelector('generic-textarea')).toBeFalsy();
     const preview = compiled.querySelector('.markdown-preview');
     expect(preview).toBeTruthy();
-    expect(preview?.textContent).toContain('### Encabezado en markdown');
+    expect(compiled.querySelector('app-community-markdown')).toBeTruthy();
+
+    const previewPanel = compiled.querySelector('[role="tabpanel"]');
+    expect(previewPanel?.id).toBe('post-editor-panel-preview');
+    expect(previewPanel?.getAttribute('aria-labelledby')).toBe('post-editor-tab-preview');
+  });
+
+  it('renders challenge generic-select when challenge options are provided', () => {
+    fixture.componentRef.setInput('challenges', [
+      { id: '123e4567-e89b-12d3-a456-426614174000', title: 'Desafío 1: BFS' },
+      { id: '223e4567-e89b-12d3-a456-426614174000', title: 'Desafío 2: DFS' },
+    ]);
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    fixture.detectChanges();
+
+    expect(component.hasChallengeOptions()).toBe(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-select')).toBeTruthy();
+  });
+
+  it('allows toggling between challenge select dropdown and manual UUID input', () => {
+    fixture.componentRef.setInput('challenges', [
+      { id: '123e4567-e89b-12d3-a456-426614174000', title: 'Desafío 1: BFS' },
+    ]);
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    fixture.detectChanges();
+
+    expect(component.manualChallengeInput()).toBe(false);
+
+    component.manualChallengeInput.set(true);
+    fixture.detectChanges();
+
+    expect(component.manualChallengeInput()).toBe(true);
   });
 
   it('emits cancelled event when clicking cancel', () => {

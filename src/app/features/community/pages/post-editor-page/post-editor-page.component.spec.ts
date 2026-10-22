@@ -1,10 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpGenericService } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortMe, Forum, PostResponse } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
@@ -16,6 +17,7 @@ describe('PostEditorPageComponent', () => {
   let fixture: ComponentFixture<PostEditorPageComponent>;
   let component: PostEditorPageComponent;
   let communityServiceMock: { createPost: ReturnType<typeof vi.fn> };
+  let httpGenericServiceMock: { get: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -92,9 +94,33 @@ describe('PostEditorPageComponent', () => {
     createdAt: '2026-10-21T12:00:00Z',
   };
 
+  const createApiError = (status: number, slug: string): ApiError =>
+    new ApiError(
+      {
+        type: `https://api.tpi.com/errors/${slug}`,
+        title: 'Error',
+        status,
+        detail: 'detail',
+        instance: '/community',
+        requestId: 'req-1',
+      },
+      slug as never,
+    );
+
   beforeEach(async () => {
     communityServiceMock = {
       createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
+    };
+
+    httpGenericServiceMock = {
+      get: vi.fn().mockReturnValue(
+        of({
+          content: [
+            { challengeId: 'chal-1', title: 'Desafío 1' },
+            { challengeId: 'chal-2', title: 'Desafío 2' },
+          ],
+        }),
+      ),
     };
 
     routerMock = {
@@ -128,6 +154,7 @@ describe('PostEditorPageComponent', () => {
         provideSpanishI18n(),
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
+        { provide: HttpGenericService, useValue: httpGenericServiceMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
@@ -232,16 +259,9 @@ describe('PostEditorPageComponent', () => {
   });
 
   it('handles backend 403 resolution-not-allowed-yet error and exposes user-friendly message', () => {
-    const errorResponse = new HttpErrorResponse({
-      status: 403,
-      error: {
-        type: 'https://api.tpi.com/errors/resolution-not-allowed-yet',
-        title: 'Forbidden',
-        detail: 'User has not closed attempt yet',
-      },
-    });
+    const error = createApiError(403, 'resolution-not-allowed-yet');
 
-    communityServiceMock.createPost.mockReturnValue(throwError(() => errorResponse));
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
 
     const payload: SubmitPostEvent = {
       forumId: 'f-2',
@@ -262,15 +282,9 @@ describe('PostEditorPageComponent', () => {
   });
 
   it('handles backend 422 challenge-not-found error', () => {
-    const errorResponse = new HttpErrorResponse({
-      status: 422,
-      error: {
-        type: 'https://api.tpi.com/errors/challenge-not-found',
-        title: 'Unprocessable Entity',
-      },
-    });
+    const error = createApiError(422, 'challenge-not-found');
 
-    communityServiceMock.createPost.mockReturnValue(throwError(() => errorResponse));
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
 
     const payload: SubmitPostEvent = {
       forumId: 'f-2',
@@ -288,15 +302,9 @@ describe('PostEditorPageComponent', () => {
   });
 
   it('handles backend 409 community-read-only error', () => {
-    const errorResponse = new HttpErrorResponse({
-      status: 409,
-      error: {
-        type: 'https://api.tpi.com/errors/community-read-only',
-        title: 'Conflict',
-      },
-    });
+    const error = createApiError(409, 'community-read-only');
 
-    communityServiceMock.createPost.mockReturnValue(throwError(() => errorResponse));
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
 
     const payload: SubmitPostEvent = {
       forumId: 'f-1',
@@ -316,5 +324,23 @@ describe('PostEditorPageComponent', () => {
   it('navigates back to community feed upon cancellation', () => {
     component.onCancel();
     expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
+  });
+
+  it('loads available challenges from attempts and automatically switches initialType to CHALLENGE_RESOLUTION when challengeId query param is present', () => {
+    expect(component.challengesList().length).toBe(2);
+    expect(component.challengesList()[0]).toEqual({ id: 'chal-1', title: 'Desafío 1' });
+
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'desafio' || key === 'challengeId') return 'chal-999';
+      if (key === 'desafioTitulo' || key === 'challengeTitle') return 'Mi Desafío Favorito';
+      return null;
+    });
+
+    const newFixture = TestBed.createComponent(PostEditorPageComponent);
+    const newComponent = newFixture.componentInstance;
+
+    expect(newComponent.routeChallengeId()).toBe('chal-999');
+    expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
+    expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
   });
 });

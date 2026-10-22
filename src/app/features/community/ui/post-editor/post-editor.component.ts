@@ -5,7 +5,6 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
   signal,
 } from '@angular/core';
@@ -28,9 +27,16 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CreatePostRequest, Forum, PostType } from '../../data-access/community.models';
+import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAG_REGEX = /^[a-z0-9_-]+$/i;
+
+/** Selectable challenge option for resolution posts. */
+export interface ChallengeOption {
+  id: string;
+  title: string;
+}
 
 /** Payload emitted when the user submits a valid post. */
 export interface SubmitPostEvent extends CreatePostRequest {
@@ -55,6 +61,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericBadge,
     GenericCallout,
     GenericButtonStyle,
+    CommunityMarkdownComponent,
     TPipe,
   ],
   templateUrl: './post-editor.component.html',
@@ -73,6 +80,12 @@ export class PostEditorComponent {
   /** Initial post type ('QUESTION' or 'CHALLENGE_RESOLUTION'). */
   readonly initialType = input<PostType>('QUESTION');
 
+  /** List of available challenges for selection in resolution posts. */
+  readonly challenges = input<ChallengeOption[]>([]);
+
+  /** Initial challenge identifier if pre-selected via navigation. */
+  readonly initialChallengeId = input<string>('');
+
   /** Whether the creation request is currently in-flight. */
   readonly loading = input(false);
 
@@ -85,14 +98,15 @@ export class PostEditorComponent {
   /** Emitted when the user chooses to cancel editing. */
   readonly cancelled = output<void>();
 
-  // Two-way bound form fields
-  readonly selectedType = model<string>('QUESTION');
-  readonly challengeId = model<string>('');
-  readonly forumId = model<string>('');
-  readonly title = model<string>('');
-  readonly content = model<string>('');
-  readonly activeTab = model<string>('write');
-  readonly tagsInput = model<string>('');
+  // Internal reactive form state
+  readonly selectedType = signal<PostType>('QUESTION');
+  readonly challengeId = signal<string>('');
+  readonly forumId = signal<string>('');
+  readonly title = signal<string>('');
+  readonly content = signal<string>('');
+  readonly activeTab = signal<string>('write');
+  readonly tagsInput = signal<string>('');
+  readonly manualChallengeInput = signal(false);
 
   /** Tracks whether submit was triggered at least once. */
   readonly hasAttemptedSubmit = signal(false);
@@ -108,6 +122,12 @@ export class PostEditorComponent {
   readonly forumOptions = computed<GenericSelectOption[]>(() =>
     this.forums().map(f => ({ value: f.id, label: f.title })),
   );
+
+  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
+    this.challenges().map(c => ({ value: c.id, label: c.title })),
+  );
+
+  readonly hasChallengeOptions = computed(() => this.challengeOptions().length > 0);
 
   readonly editorTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -201,6 +221,13 @@ export class PostEditorComponent {
     });
 
     effect(() => {
+      const initialChal = this.initialChallengeId();
+      if (initialChal) {
+        this.challengeId.set(initialChal);
+      }
+    });
+
+    effect(() => {
       const preferred = this.selectedForumId();
       if (preferred) {
         this.forumId.set(preferred);
@@ -208,6 +235,10 @@ export class PostEditorComponent {
         this.forumId.set(this.forums()[0].id);
       }
     });
+  }
+
+  onTypeChange(val: string): void {
+    this.selectedType.set(val === 'CHALLENGE_RESOLUTION' ? 'CHALLENGE_RESOLUTION' : 'QUESTION');
   }
 
   onSubmit(): void {
@@ -218,7 +249,7 @@ export class PostEditorComponent {
 
     const payload: SubmitPostEvent = {
       forumId: this.forumId(),
-      postType: this.selectedType() as PostType,
+      postType: this.selectedType(),
       challengeId: this.isResolution() ? this.challengeId().trim() : null,
       title: this.title().trim(),
       contentMarkdown: this.content().trim(),
