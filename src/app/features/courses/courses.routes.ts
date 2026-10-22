@@ -50,10 +50,6 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
-    path: ':cohortId/community',
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: 'surveys',
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
@@ -95,6 +91,10 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.general'),
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
+      },
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {

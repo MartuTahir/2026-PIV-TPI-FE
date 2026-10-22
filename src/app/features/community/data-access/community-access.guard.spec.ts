@@ -3,7 +3,7 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, Router, UrlTree } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -100,6 +100,10 @@ describe('communityAccessGuard', () => {
       createdAt: '2026-10-19T00:00:00Z',
     },
   ];
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
 
   beforeEach(() => {
     communityServiceMock = {

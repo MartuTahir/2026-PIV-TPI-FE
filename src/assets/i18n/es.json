@@ -10398,7 +10398,8 @@
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
       "settings": "Configuración",
-      "parameters": "Parámetros"
+      "parameters": "Parámetros",
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -18658,6 +18659,59 @@
         "conflict": "Esta publicación se encuentra cerrada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "forbidden": "No tenés permiso para votar en esta cohorte."
+      }
+    },
+    "feed": {
+      "tabs": {
+        "popular": "Populares",
+        "recent": "Recientes",
+        "unanswered": "Sin respuesta",
+        "featured": "Destacadas",
+        "resolutions": "Resoluciones"
+      },
+      "status": {
+        "resolved": "Resuelta",
+        "answered": "Respondida",
+        "unanswered": "Sin respuesta"
+      },
+      "card": {
+        "featured": "Destacada",
+        "hidden": "Oculta",
+        "tags": "Etiquetas",
+        "filterByTag": "Filtrar por la etiqueta {{ tag }}",
+        "moreTags": "{{ count }} etiquetas más",
+        "votes": "votos",
+        "answers": "respuestas"
+      },
+      "search": {
+        "label": "Buscar en el foro",
+        "placeholder": "Buscar preguntas",
+        "clear": "Borrar la búsqueda"
+      },
+      "activeTag": "Etiqueta:",
+      "clearTag": "Quitar",
+      "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
+      "view": {
+        "group": "Vista del foro",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
+      "loading": "Cargando las preguntas…",
+      "noun": "preguntas",
+      "error": {
+        "title": "No pudimos cargar las preguntas.",
+        "description": "Revisá tu conexión y probá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "filteredOut": {
+        "title": "No encontramos preguntas con esos filtros.",
+        "description": "Probá con otras palabras u otra etiqueta.",
+        "clear": "Limpiar filtros"
+      },
+      "empty": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
       }
     }
   },

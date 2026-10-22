@@ -5,6 +5,9 @@ import { CohortCommunity, CohortMe, Forum } from './community.models';
 /**
  * Signal-based store holding the contextual state of the active cohort community.
  */
+/** Pattern ensuring only valid hex colors are accepted for cohort styling. */
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -21,6 +24,12 @@ export class CommunityStore {
   readonly isReadOnly = computed(
     () => this.community()?.status === 'READ_ONLY' || this.me()?.isReadOnly === true,
   );
+
+  /** Color of the cohort for the accent of the cards, or null for the neutral border. */
+  readonly cohortColor = computed<string | null>(() => {
+    const color = this.community()?.cohortColor;
+    return color && HEX_COLOR.test(color) ? color : null;
+  });
 
   /** Whether the user can create official forums in this cohort. */
   readonly canCreateForums = computed(

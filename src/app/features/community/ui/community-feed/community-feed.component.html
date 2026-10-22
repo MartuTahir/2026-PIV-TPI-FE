@@ -1,0 +1,144 @@
+<generic-tabs
+  #tabs
+  class="tabs"
+  [idPrefix]="tabsIdPrefix"
+  [tabs]="[
+    { id: 'popular', label: 'community.feed.tabs.popular' | t },
+    { id: 'recent', label: 'community.feed.tabs.recent' | t },
+    { id: 'unanswered', label: 'community.feed.tabs.unanswered' | t },
+    { id: 'featured', label: 'community.feed.tabs.featured' | t },
+    { id: 'resolutions', label: 'community.feed.tabs.resolutions' | t },
+  ]"
+  [activeId]="query().tab"
+  (tabChange)="onTabChange($event.id)"
+/>
+
+<div
+  class="panel"
+  role="tabpanel"
+  [id]="tabs.panelId(query().tab)"
+  [attr.aria-labelledby]="tabs.tabId(query().tab)"
+>
+  <div class="toolbar">
+    <generic-search-field
+      class="search"
+      [(value)]="searchText"
+      [label]="'community.feed.search.label' | t"
+      [placeholder]="'community.feed.search.placeholder' | t"
+      [clearLabel]="'community.feed.search.clear' | t"
+    />
+
+    @if (query().tag; as tag) {
+      <p class="active-tag">
+        <span>{{ 'community.feed.activeTag' | t }}</span>
+        <strong class="active-tag-name">{{ tag }}</strong>
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
+          (click)="tagCleared.emit()"
+        >
+          {{ 'community.feed.clearTag' | t }}
+        </button>
+      </p>
+    }
+
+    <generic-view-toggle
+      class="view-toggle"
+      [mode]="viewMode()"
+      (modeChange)="viewModeChange.emit($event)"
+      [groupLabel]="'community.feed.view.group' | t"
+      [cardsLabel]="'community.feed.view.cards' | t"
+      [cardsTitle]="'community.feed.view.cards' | t"
+      [listLabel]="'community.feed.view.list' | t"
+      [listTitle]="'community.feed.view.list' | t"
+    />
+  </div>
+
+  <p class="results-summary visually-hidden" aria-live="polite">
+    @if (!isLoading() && !hasError()) {
+      {{ 'community.feed.summary' | t: range() }}
+    }
+  </p>
+
+  <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
+    @if (isLoading() && !hasPosts()) {
+      <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
+      <ul class="skeleton-grid" aria-hidden="true">
+        @for (skeleton of skeletons; track skeleton) {
+          <li><generic-skeleton variant="card" /></li>
+        }
+      </ul>
+    } @else if (hasError()) {
+      <generic-empty-state
+        [title]="'community.feed.error.title' | t"
+        [description]="'community.feed.error.description' | t"
+      >
+        <div class="state-action" action>
+          <button genericButton variant="secondary" type="button" (click)="retry.emit()">
+            {{ 'community.feed.error.retry' | t }}
+          </button>
+        </div>
+      </generic-empty-state>
+    } @else if (!hasPosts() && isFiltered()) {
+      <generic-empty-state
+        [title]="'community.feed.filteredOut.title' | t"
+        [description]="'community.feed.filteredOut.description' | t"
+      >
+        <div class="state-action" action>
+          <button genericButton variant="secondary" type="button" (click)="clearFilters.emit()">
+            {{ 'community.feed.filteredOut.clear' | t }}
+          </button>
+        </div>
+      </generic-empty-state>
+    } @else if (!hasPosts()) {
+      <generic-empty-state
+        [title]="'community.feed.empty.title' | t"
+        [description]="'community.feed.empty.description' | t"
+      >
+        @if (canAskQuestion()) {
+          <div class="state-action" action>
+            <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
+              {{ 'community.askQuestion' | t }}
+            </button>
+          </div>
+        }
+      </generic-empty-state>
+    } @else {
+      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
+        @for (card of cards(); track card.id) {
+          <li>
+            <app-community-post-card
+              [card]="card"
+              [cohortId]="cohortId()"
+              [accentColor]="accentColor()"
+              (tagSelected)="tagSelected.emit($event)"
+            />
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  @if (hasPosts()) {
+    <generic-pagination
+      class="pagination"
+      [page]="query().page"
+      (pageChange)="onPageChange($event)"
+      [pageSize]="query().size"
+      (pageSizeChange)="pageSizeChange.emit($event)"
+      [pageSizeOptions]="pageSizes"
+      [total]="total()"
+      [noun]="'community.feed.noun' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'common.pagination.pageSize' | t"
+      [navLabel]="'common.pagination.nav' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+    />
+  }
+</div>

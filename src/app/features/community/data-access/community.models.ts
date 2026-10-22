@@ -18,6 +18,7 @@ export interface CohortCommunity {
   status: CommunityStatus;
   createdAt: string;
   archivedAt: string | null;
+  cohortColor?: string | null;
 }
 
 /**

@@ -1,18 +1,4 @@
 <div class="community-page-container">
-  <!-- Back navigation without full page reload -->
-  <div class="navigation-bar">
-    <a
-      genericButton
-      variant="ghost"
-      size="sm"
-      [routerLink]="['/courses', cohortId(), 'general']"
-      [attr.aria-label]="'community.backToCohort' | t"
-    >
-      <generic-icon name="arrow-left" [size]="16" />
-      <span>{{ 'community.backToCohort' | t }}</span>
-    </a>
-  </div>
-
   <!-- Header with title and contextual help button -->
   <header class="header-row">
     <div class="title-with-help">
@@ -109,7 +95,27 @@
           @if (forum.description) {
             <p class="forum-description">{{ forum.description }}</p>
           }
-          <p class="forum-feed-placeholder">{{ 'community.feedPlaceholder' | t }}</p>
+          <app-community-feed
+            [cohortId]="cohortId()"
+            [query]="feed.query()"
+            [cards]="feed.cards()"
+            [total]="feed.total()"
+            [isLoading]="feed.feed.isLoading()"
+            [hasError]="!!feed.feed.error()"
+            [viewMode]="feed.viewMode()"
+            [canAskQuestion]="canAskInForum()"
+            [accentColor]="cohortColor()"
+            [(searchText)]="feed.searchText"
+            (tabChange)="feed.setTab($event)"
+            (tagSelected)="feed.setTag($event)"
+            (tagCleared)="feed.clearTag()"
+            (clearFilters)="feed.clearFilters()"
+            (viewModeChange)="feed.setViewMode($event)"
+            (pageChange)="feed.setPage($event)"
+            (pageSizeChange)="feed.setPageSize($event)"
+            (retry)="feed.reload()"
+            (askQuestion)="onAskQuestion()"
+          />
         </generic-card>
       }
     }

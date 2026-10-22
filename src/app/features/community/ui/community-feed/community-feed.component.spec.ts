@@ -1,0 +1,317 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+
+import {
+  GenericPagination,
+  GenericSearchField,
+  GenericTabs,
+  GenericViewToggle,
+} from '@2026-p4-fe/ui';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { FeedCard, FeedQuery } from '../../data-access/feed-view';
+import { CommunityFeedComponent } from './community-feed.component';
+
+const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
+  id,
+  title: `Pregunta ${id}`,
+  status: 'unanswered',
+  isFeatured: false,
+  isHidden: false,
+  tags: ['java'],
+  extraTagCount: 0,
+  authorName: 'Ana',
+  createdAt: '2026-10-17T12:00:00Z',
+  createdAgo: 'hace 2 horas',
+  score: 0,
+  answersCount: 0,
+  ...overrides,
+});
+
+const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+
+describe('CommunityFeedComponent', () => {
+  let fixture: ComponentFixture<CommunityFeedComponent>;
+  let feed: CommunityFeedComponent;
+
+  function render(inputs: Partial<Record<string, unknown>> = {}): HTMLElement {
+    const defaults: Record<string, unknown> = {
+      cohortId: 'c1',
+      query: QUERY,
+      cards: [card('p1'), card('p2')],
+      total: 2,
+      isLoading: false,
+      hasError: false,
+      viewMode: 'cards',
+      canAskQuestion: true,
+      ...inputs,
+    };
+    for (const [name, value] of Object.entries(defaults)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const emitted = <T>(subscribe: (next: (value: T) => void) => unknown): T[] => {
+    const values: T[] = [];
+    subscribe(value => values.push(value));
+    return values;
+  };
+
+  const kit = <T>(type: new (...args: never[]) => T): T =>
+    fixture.debugElement.query(By.directive(type)).componentInstance as T;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CommunityFeedComponent],
+      providers: [provideRouter([]), provideFakeI18n()],
+    });
+    fixture = TestBed.createComponent(CommunityFeedComponent);
+    feed = fixture.componentInstance;
+  });
+
+  describe('tabs', () => {
+    it('offers the five tabs in order, with the active one from the query', () => {
+      render({ query: { ...QUERY, tab: 'unanswered' } });
+      const tabs = kit(GenericTabs);
+
+      expect(tabs.tabs().map(tab => tab.id)).toEqual([
+        'popular',
+        'recent',
+        'unanswered',
+        'featured',
+        'resolutions',
+      ]);
+      expect(tabs.tabs().map(tab => tab.label)).toEqual([
+        'community.feed.tabs.popular',
+        'community.feed.tabs.recent',
+        'community.feed.tabs.unanswered',
+        'community.feed.tabs.featured',
+        'community.feed.tabs.resolutions',
+      ]);
+      expect(tabs.activeId()).toBe('unanswered');
+    });
+
+    it('renders the tab panel the tabs point at', () => {
+      const host = render({ query: { ...QUERY, tab: 'featured' } });
+      const tabs = kit(GenericTabs);
+      const panel = host.querySelector('[role="tabpanel"]');
+
+      expect(panel?.id).toBe(tabs.panelId('featured'));
+      expect(panel?.getAttribute('aria-labelledby')).toBe(tabs.tabId('featured'));
+    });
+
+    it('emits the tab the person picks', () => {
+      render();
+      const picked = emitted<string>(next => feed.tabChange.subscribe(next));
+
+      kit(GenericTabs).tabChange.emit({ id: 'popular', label: 'x' });
+
+      expect(picked).toEqual(['popular']);
+    });
+  });
+
+  describe('toolbar', () => {
+    it('has a labelled search field bound two ways to the search text', () => {
+      render();
+      const field = kit(GenericSearchField);
+
+      expect(field.label()).toBe('community.feed.search.label');
+      field.value.set('spring');
+      expect(feed.searchText()).toBe('spring');
+
+      feed.searchText.set('jpa');
+      fixture.detectChanges();
+      expect(field.value()).toBe('jpa');
+    });
+
+    it('shows the tag filter with a way to clear it', () => {
+      const host = render({ query: { ...QUERY, tag: 'spring' } });
+      const cleared = emitted<void>(next => feed.tagCleared.subscribe(next));
+
+      expect(host.querySelector('.active-tag')?.textContent).toContain('spring');
+      host.querySelector<HTMLButtonElement>('.active-tag button')?.click();
+
+      expect(cleared).toHaveLength(1);
+    });
+
+    it('has no tag filter when none is active', () => {
+      expect(render().querySelector('.active-tag')).toBeNull();
+    });
+
+    it('switches between cards and list with the same posts', () => {
+      const host = render({ viewMode: 'cards' });
+      const modes = emitted<string>(next => feed.viewModeChange.subscribe(next));
+      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
+
+      kit(GenericViewToggle).mode.set('list');
+      expect(modes).toEqual(['list']);
+
+      render({ viewMode: 'list' });
+      expect(host.querySelector('ul.cards')).toBeNull();
+      expect(host.querySelectorAll('ul.list > li')).toHaveLength(2);
+    });
+  });
+
+  describe('states', () => {
+    it('loading: skeletons and a busy results area', () => {
+      const host = render({ isLoading: true, cards: [] });
+
+      expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+      expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
+      expect(host.querySelector('ul.cards')).toBeNull();
+    });
+
+    it('error: says it in plain words and offers to retry', () => {
+      const host = render({ hasError: true, cards: [] });
+      const retries = emitted<void>(next => feed.retry.subscribe(next));
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.error.title',
+      );
+      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
+
+      expect(retries).toHaveLength(1);
+    });
+
+    it('empty: invites to ask the first question', () => {
+      const host = render({ cards: [], total: 0 });
+      const asks = emitted<void>(next => feed.askQuestion.subscribe(next));
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.empty.title',
+      );
+      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
+
+      expect(asks).toHaveLength(1);
+    });
+
+    it('empty without permission to ask: no button', () => {
+      const host = render({ cards: [], total: 0, canAskQuestion: false });
+
+      expect(host.querySelector('.state-action button')).toBeNull();
+    });
+
+    it.each([
+      ['a search', { q: 'nada' }],
+      ['a tag', { tag: 'cobol' }],
+    ])('filtered out by %s: different words and a way to clear the filters', (_name, filters) => {
+      const host = render({ cards: [], total: 0, query: { ...QUERY, ...filters } });
+      const clears = emitted<void>(next => feed.clearFilters.subscribe(next));
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.filteredOut.title',
+      );
+      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
+
+      expect(clears).toHaveLength(1);
+    });
+  });
+
+  describe('list', () => {
+    it('is a list of cards, each one passing its tag up', () => {
+      const host = render();
+      const tags = emitted<string>(next => feed.tagSelected.subscribe(next));
+
+      host.querySelector<HTMLButtonElement>('app-community-post-card .tags button')?.click();
+
+      expect(host.querySelector('ul.cards')?.getAttribute('role')).toBe('list');
+      expect(tags).toEqual(['java']);
+    });
+
+    it('announces the range shown', () => {
+      const host = render({ total: 57, query: { ...QUERY, page: 1 } });
+
+      expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
+      expect(host.querySelector('.results-summary')?.textContent).toContain(
+        'community.feed.summary',
+      );
+    });
+  });
+
+  describe('pagination', () => {
+    it('pages with the kit pagination, 10, 12 or 20 per page', () => {
+      render({ total: 57, query: { ...QUERY, page: 1, size: 12 } });
+      const pagination = kit(GenericPagination);
+
+      expect(pagination.total()).toBe(57);
+      expect(pagination.page()).toBe(1);
+      expect(pagination.pageSize()).toBe(12);
+      expect(pagination.pageSizeOptions()).toEqual([10, 12, 20]);
+      expect(pagination.navLabel()).toBe('common.pagination.nav');
+    });
+
+    it('emits page and page size changes', () => {
+      render({ total: 57 });
+      const pages = emitted<number>(next => feed.pageChange.subscribe(next));
+      const sizes = emitted<number>(next => feed.pageSizeChange.subscribe(next));
+      const pagination = kit(GenericPagination);
+
+      pagination.page.set(2);
+      pagination.pageSize.set(10);
+
+      expect(pages).toEqual([2]);
+      expect(sizes).toEqual([10]);
+    });
+
+    it('is not there without posts', () => {
+      render({ cards: [], total: 0 });
+
+      expect(fixture.debugElement.query(By.directive(GenericPagination))).toBeNull();
+    });
+  });
+
+  describe('focus after a page change', () => {
+    const spyOnResultsFocus = (host: HTMLElement): MockInstance<HTMLElement['focus']> =>
+      vi.spyOn(host.querySelector<HTMLElement>('.results')!, 'focus');
+
+    it('does not move while the page it replaces is still on screen', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      // The container has not yet told that it is loading: the old page is all there is.
+      kit(GenericPagination).page.set(1);
+      fixture.detectChanges();
+
+      expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('moves to the top of the results once the new page is in', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      kit(GenericPagination).page.set(1);
+      fixture.componentRef.setInput('isLoading', true);
+      fixture.detectChanges();
+      expect(focus).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('cards', [card('p3'), card('p4')]);
+      fixture.componentRef.setInput('isLoading', false);
+      fixture.detectChanges();
+
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves only once per page change', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      kit(GenericPagination).page.set(1);
+      fixture.componentRef.setInput('cards', [card('p3')]);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('cards', [card('p5')]);
+      fixture.detectChanges();
+
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays put when the posts change without the person turning the page', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      fixture.componentRef.setInput('cards', [card('p3')]);
+      fixture.detectChanges();
+
+      expect(focus).not.toHaveBeenCalled();
+    });
+  });
+});

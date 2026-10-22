@@ -39,6 +39,8 @@ import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
@@ -66,6 +68,7 @@ const FORUM_QUERY_PARAM = 'foro';
     OverlayFocusDirective,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
+    CommunityFeedComponent,
     CommunityForumSelectorComponent,
     RouterLink,
     TPipe,
@@ -76,6 +79,7 @@ const FORUM_QUERY_PARAM = 'foro';
 })
 export class CommunityPageComponent {
   readonly store = inject(CommunityStore);
+  readonly feed = inject(CommunityFeedStore);
   private readonly communityService = inject(CommunityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -101,6 +105,12 @@ export class CommunityPageComponent {
   readonly isReadOnly = this.store.isReadOnly;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
+  readonly cohortColor = this.store.cohortColor;
+
+  /** Asking needs the permission, a writable community and a forum that is not archived. */
+  readonly canAskInForum = computed(
+    () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
+  );
   readonly canManageForums = this.store.canManageForums;
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
@@ -145,6 +155,10 @@ export class CommunityPageComponent {
       if (resolvedId !== requested) this.navigateToForum(resolvedId);
     });
   });
+
+  onAskQuestion(): void {
+    // Intentionally empty until the question editor route is implemented.
+  }
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
