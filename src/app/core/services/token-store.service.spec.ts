@@ -137,12 +137,13 @@ describe('TokenStoreService', () => {
     });
 
     it('stores a plain flag under the fixed key, never a token or a role', () => {
+      const writes = vi.spyOn(Storage.prototype, 'setItem');
+
       service.setFromMe(meFor({ role: 'ADMIN' }));
 
       expect(localStorage.getItem(HINT_KEY)).toBe('1');
-      const stored = JSON.stringify({ ...localStorage });
-      expect(stored).not.toContain('ADMIN');
-      expect(stored).not.toContain('u1');
+      // Other features may already have stored data; verify every write made by this service.
+      expect(writes.mock.calls).toEqual([[HINT_KEY, '1']]);
     });
 
     it('is unknown, so the boot asks the server, when the storage is blocked', () => {
