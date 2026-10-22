@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { expect, type MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
@@ -14,6 +15,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { EditGoalPageComponent } from './edit-goal-page.component';
 
 describe('EditGoalPageComponent', () => {
@@ -147,6 +149,231 @@ describe('EditGoalPageComponent', () => {
 
     expect(successSpy).toHaveBeenCalledWith('Cambios guardados.');
     expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+  });
+
+  describe('save and publish a draft goal (Task-11816)', () => {
+    const draftGoal: GoalProfessorView = {
+      ...sampleGoal,
+      status: 'DRAFT',
+      confirmedAmount: 0,
+      committedAmount: 0,
+      contributorsCount: 0,
+      hasContributions: false,
+    };
+    const goalUrl = '/api/market/courses/C1/goals/10';
+    const changes = { title: 'Meta lista', targetAmount: 400 };
+
+    async function renderDraft(goal: GoalProfessorView = draftGoal): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(goalUrl).flush(goal);
+      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+    }
+
+    function spies(): {
+      success: MockInstance<ToastService['success']>;
+      error: MockInstance<ToastService['error']>;
+      navigate: MockInstance<Router['navigate']>;
+    } {
+      const toast = TestBed.inject(ToastService);
+      return {
+        success: vi.spyOn(toast, 'success'),
+        error: vi.spyOn(toast, 'error'),
+        navigate: vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true),
+      };
+    }
+
+    it('saves and publishes the goal in one PATCH', async () => {
+      await renderDraft();
+      const { success, navigate } = spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      fixture.detectChanges();
+
+      const patch = http.expectOne(goalUrl);
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ ...changes, publish: true });
+      http.expectNone(`${goalUrl}/publish`);
+      expect(navigate).not.toHaveBeenCalled();
+      patch.flush({ ...draftGoal, ...changes, status: 'OPEN' });
+      await settle();
+
+      http.expectNone(`${goalUrl}/publish`);
+      expect(success).toHaveBeenCalledWith('Meta publicada.');
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    });
+
+    it('does not publish when saving fails', async () => {
+      await renderDraft();
+      const { success, navigate } = spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      http.expectOne(goalUrl).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      http.expectNone(`${goalUrl}/publish`);
+      expect(fixture.componentInstance.errorDetail()).toBeDefined();
+      expect(fixture.componentInstance.isSubmitting()).toBe(false);
+      expect(success).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('retries the atomic save and publish when it fails', async () => {
+      await renderDraft();
+      const { success, navigate } = spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      http.expectOne(goalUrl).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(fixture.componentInstance.errorDetail()).toBeDefined();
+      expect(fixture.componentInstance.isSubmitting()).toBe(false);
+      expect(success).not.toHaveBeenCalledWith('Meta publicada.');
+      expect(navigate).not.toHaveBeenCalled();
+
+      fixture.componentInstance.retry();
+      const retry = http.expectOne(goalUrl);
+      expect(retry.request.method).toBe('PATCH');
+      expect(retry.request.body).toEqual({ ...changes, publish: true });
+      retry.flush({ ...draftGoal, ...changes, status: 'OPEN' });
+      await settle();
+
+      http.expectNone(`${goalUrl}/publish`);
+      expect(success).toHaveBeenCalledWith('Meta publicada.');
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    });
+
+    it('sends nothing twice while a save and publish is in flight', async () => {
+      await renderDraft();
+      spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      fixture.componentInstance.onSubmit({ request: changes });
+
+      const patch = http.expectOne(goalUrl);
+      expect(patch.request.body).toEqual({ ...changes, publish: true });
+      patch.flush({ ...draftGoal, ...changes, status: 'OPEN' });
+      await settle();
+      http.expectNone(`${goalUrl}/publish`);
+    });
+
+    it('is wired to the form: its saveAndPublish output starts the save', async () => {
+      await renderDraft();
+      spies();
+
+      const form = fixture.debugElement.query(By.directive(GoalFormComponent))
+        .componentInstance as GoalFormComponent;
+      form.saveAndPublish.emit(changes);
+
+      const patch = http.expectOne(goalUrl);
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ ...changes, publish: true });
+      http.expectNone(`${goalUrl}/publish`);
+      patch.flush(null, { status: 500, statusText: 'Server Error' });
+    });
+
+    it('does not publish another goal when route inputs change during the PATCH', async () => {
+      await renderDraft();
+      const { success, navigate } = spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      const patch = http.expectOne(goalUrl);
+      expect(patch.request.body).toEqual({ ...changes, publish: true });
+      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals/11/edit')).toBe(true);
+
+      fixture.componentRef.setInput('goalId', '11');
+      fixture.detectChanges();
+      http.expectOne('/api/market/courses/C1/goals/11').flush({ ...draftGoal, goalId: 11 });
+      await settle();
+
+      patch.flush({ ...draftGoal, ...changes, status: 'OPEN' });
+      await settle();
+
+      http.expectNone(request => request.method !== 'GET');
+      expect(fixture.componentInstance.goal()?.goalId).toBe(11);
+      expect(fixture.componentInstance.goal()?.status).toBe('DRAFT');
+      expect(success).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a previous goal publication after the route changes', async () => {
+      await renderDraft();
+      spies();
+
+      fixture.componentInstance.onSaveAndPublish({ request: changes });
+      const patch = http.expectOne(goalUrl);
+      fixture.componentRef.setInput('goalId', '11');
+      fixture.detectChanges();
+      http.expectOne('/api/market/courses/C1/goals/11').flush({ ...draftGoal, goalId: 11 });
+      await settle();
+
+      patch.flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+      fixture.componentInstance.retry();
+
+      http.expectNone(request => request.method !== 'GET');
+      expect(fixture.componentInstance.errorDetail()).toBeUndefined();
+      expect(fixture.componentInstance.isSubmitting()).toBe(false);
+    });
+
+    it('keeps the original reward baseline when a publication fails and the reward is restored', async () => {
+      const reward = {
+        templateId: 'tpl-shield',
+        itemType: 'SHIELD' as const,
+        customName: 'Original shield',
+        customDescription: 'Original description',
+        configuration: { charges: 1 },
+      };
+      const goal: GoalProfessorView = {
+        ...draftGoal,
+        benefitType: 'ITEM',
+        externalBenefit: undefined,
+        rewardItem: reward,
+      };
+      await renderAs('PROFESSOR');
+      http.expectOne(goalUrl).flush(goal);
+      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http.expectOne('/api/market/templates').flush([
+        {
+          templateId: 'tpl-shield',
+          name: 'Shield',
+          itemType: 'SHIELD',
+          defaultCoinPrice: 100,
+          parameters: [],
+          defaultConfiguration: {},
+        },
+      ]);
+      await settle();
+      const { success } = spies();
+      const form = fixture.debugElement.query(By.directive(GoalFormComponent))
+        .componentInstance as GoalFormComponent;
+
+      form.rewardCustomName.set('Changed shield');
+      form.submitSaveAndPublish();
+      const failed = http.expectOne(goalUrl);
+      expect(failed.request.body).toMatchObject({
+        publish: true,
+        rewardItem: { customName: 'Changed shield' },
+      });
+      failed.flush(null, { status: 422, statusText: 'Unprocessable Entity' });
+      await settle();
+
+      expect(form.initialGoal()?.rewardItem).toEqual(reward);
+      expect(form.rewardCustomName()).toBe('Changed shield');
+      expect(success).not.toHaveBeenCalled();
+      form.rewardCustomName.set('Original shield');
+      form.submitSaveAndPublish();
+      const restored = http.expectOne(goalUrl);
+      expect(restored.request.body).toMatchObject({ publish: true });
+      expect(restored.request.body).not.toHaveProperty('rewardItem');
+      restored.flush({ ...goal, status: 'OPEN' });
+      await settle();
+
+      http.expectNone(`${goalUrl}/publish`);
+      expect(success).toHaveBeenCalledWith('Meta publicada.');
+    });
   });
 
   describe('load failures', () => {

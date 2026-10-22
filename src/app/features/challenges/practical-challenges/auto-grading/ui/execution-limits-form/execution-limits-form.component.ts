@@ -56,10 +56,20 @@ export class ExecutionLimitsFormComponent {
   readonly profileServerError = input('');
   readonly timeoutServerError = input('');
   readonly memoryServerError = input('');
+  /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
+  readonly targetOptions = input<GenericSegmentedOption[]>([]);
+  /** Value of the chosen CI. */
+  readonly selectedTarget = input('');
+  /** Whether the target can no longer change, and why (real student submissions exist). */
+  readonly targetLockedReason = input('');
+  /** Why the assignment failed, as text. */
+  readonly targetError = input('');
 
   readonly profileChange = output<string>();
   readonly timeoutChange = output<number>();
   readonly memoryChange = output<number>();
+  /** The teacher chose another CI. */
+  readonly targetChange = output<string>();
 
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.

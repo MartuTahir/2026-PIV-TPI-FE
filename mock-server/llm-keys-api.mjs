@@ -13,7 +13,11 @@
  * - names and base URLs are unique per scope (409 `credential_duplicated` with `field`);
  * - a provider holds 3 registered models at most (409 `model_limit`);
  * - removing a provider or a model in use answers 409 `credential_in_use` with `usages`;
- * - `LLM_KEYS_MOCK_SCENARIO=vault-down` makes the Vault unreachable (status + 503 on writes).
+ * - `LLM_KEYS_MOCK_SCENARIO=vault-down` makes the Vault unreachable (status + 503 on writes);
+ * - since 2026-10-21 a personal key ("Mis claves") is turned on per course only for the teacher's
+ *   generator and the course tutor (`/personal-keys`); the course functions never list nor accept
+ *   it, a teacher cannot change them (403; `LLM_KEYS_MOCK_SCENARIO=admin` lets the mock act as an
+ *   ADMIN there) and the one-step `ai-setup` answers 422.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -214,6 +218,15 @@ export function registerLlmKeysMock(app, { requireSession }) {
     state.credentials.flatMap(c => c.models.map(m => ({ ...m, credential: c })));
   const deployment = id => allDeployments().find(d => d.id === id);
   const courseState = courseId => (state.courses[courseId] ??= {});
+  // Personal key activations per course: `generator` (the mock teacher's) and `tutor`.
+  const personalState = courseId => ((state.personal ??= {})[courseId] ??= {});
+  const dropPersonal = deploymentIds => {
+    for (const course of Object.values(state.personal ?? {})) {
+      for (const use of Object.keys(course)) {
+        if (deploymentIds.includes(course[use].deployment)) delete course[use];
+      }
+    }
+  };
 
   /** Who uses each model, platform-wide and in every course. */
   function usagesOf(credential) {
@@ -431,6 +444,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
           });
         }
         state.credentials = state.credentials.filter(c => c !== credential);
+        dropPersonal(credential.models.map(m => m.id));
         return send(res, 200, { id: credential.id });
       }),
     );
@@ -465,6 +479,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
           return problem(res, 409, 'credential_in_use', 'Una función usa este modelo.');
         }
         owner.models = owner.models.filter(m => m.id !== req.params.id);
+        dropPersonal([req.params.id]);
         return send(res, 204);
       }),
     );
@@ -597,12 +612,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
     route((req, res) =>
       send(res, 200, {
         items: allDeployments()
-          .filter(
-            d =>
-              d.credential.course === null ||
-              d.credential.course === MINE ||
-              d.credential.course === req.params.courseId,
-          )
+          .filter(d => d.credential.course === null || d.credential.course === req.params.courseId)
           .map(d => ({
             id: d.id,
             provider: d.credential.provider_key,
@@ -612,13 +622,8 @@ export function registerLlmKeysMock(app, { requireSession }) {
             kind: d.kind ?? 'chat',
             credential_id: d.credential.id,
             credential_name: d.credential.display_name,
-            credential_scope:
-              d.credential.course === null
-                ? 'GLOBAL'
-                : d.credential.course === MINE
-                  ? 'USER'
-                  : 'COURSE',
-            mine: d.credential.course === MINE,
+            credential_scope: d.credential.course === null ? 'GLOBAL' : 'COURSE',
+            mine: false,
           })),
       }),
     ),
@@ -629,9 +634,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
       send(res, 200, { items: FUNCTIONS.map(fn => courseView(req.params.courseId, fn)) }),
     ),
   );
+  const adminOnly = res =>
+    problem(res, 403, 'forbidden', 'Solo un ADMIN cambia la IA de la plataforma en un curso');
   app.put(
     '/api/llm/courses/:courseId/model-assignments/:fn',
     route((req, res) => {
+      // The mock answers as a teacher: since 2026-10-21 only an ADMIN changes these.
+      if (scenario !== 'admin') return adminOnly(res);
       const fn = req.params.fn.toUpperCase();
       const backups = (req.body.backups ?? []).map(b => b.model_deployment_id);
       if (fn !== 'TUTOR' && backups.length)
@@ -645,83 +654,96 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, courseView(req.params.courseId, fn));
     }),
   );
-  // "Usar en este curso": one of my keys (or a new one), its model and the functions, all or
-  // nothing. The same Idempotency-Key gets the first answer back.
-  const setupReplies = new Map();
+  // "Usar en este curso" is deprecated (2026-10-21): it answers 422 without changing anything.
   app.post(
     '/api/llm/courses/:courseId/ai-setup',
+    route((req, res) =>
+      problem(
+        res,
+        422,
+        'validation_error',
+        'El paso único ya no existe: las funciones del curso usan la IA de la plataforma y tu key personal se activa en "Tu key en este curso"',
+      ),
+    ),
+  );
+
+  // "Tu key en este curso": the generator is the mock teacher's; the tutor is one per course.
+  const PERSONAL_USES = ['generator', 'tutor'];
+  const activationView = (use, a) => {
+    const d = deployment(a.deployment);
+    const mine = a.owner === MOCK_TEACHER;
+    const usable = !!d && d.credential.state === 'ACTIVE';
+    return {
+      function: use,
+      owner_user_id: a.owner,
+      mine,
+      status: usable ? 'ACTIVE' : 'UNAVAILABLE',
+      ...(mine && d
+        ? {
+            model: {
+              model_deployment_id: d.id,
+              model_id: d.model_id,
+              credential_id: d.credential.id,
+              credential_name: d.credential.display_name,
+            },
+          }
+        : {}),
+      updated_at: a.updated_at,
+    };
+  };
+  app.get(
+    '/api/llm/courses/:courseId/personal-keys',
     route((req, res) => {
-      const attempt = req.get('Idempotency-Key');
-      if (attempt && setupReplies.has(attempt)) return send(res, 200, setupReplies.get(attempt));
-      const fresh = req.body.new_credential;
-      if (fresh && req.body.credential_id)
+      const course = personalState(req.params.courseId);
+      send(res, 200, {
+        items: PERSONAL_USES.filter(use => course[use]).map(use =>
+          activationView(use, course[use]),
+        ),
+      });
+    }),
+  );
+  app.put(
+    '/api/llm/courses/:courseId/personal-keys/:use',
+    route((req, res) => {
+      const use = req.params.use;
+      if (!PERSONAL_USES.includes(use))
         return problem(
           res,
           422,
           'validation_error',
-          'Elegí una de tus keys o cargá una nueva, no las dos',
+          `La key personal solo se usa para el generador y el tutor: ${use}`,
         );
-      let credential = state.credentials.find(
-        c => c.course === MINE && c.id === req.body.credential_id,
-      );
-      if (fresh) {
-        const configuration = camelMap(fresh.configuration);
-        const secrets = camelMap(fresh.secrets);
-        if (!tryConnection(res, fresh.provider_key, configuration, secrets)) return undefined;
-        credential = {
-          id: randomUUID(),
-          provider_key: fresh.provider_key,
-          display_name: fresh.display_name.trim(),
-          configuration,
-          mask: secrets.apiKey ? mask(secrets.apiKey) : 'No necesita clave',
-          secret: secrets.apiKey ?? null,
-          state: 'ACTIVE',
-          created_at: new Date().toISOString(),
-          rotated_at: null,
-          course: MINE,
-          models: [],
-        };
-      }
-      if (!credential) return problem(res, 404, 'not_found', 'El proveedor no existe.');
-      const functions = (req.body.functions ?? []).map(fn => fn.toUpperCase());
-      if (!functions.length)
-        return problem(res, 422, 'validation_error', 'Elegí al menos una función');
-      let model = credential.models.find(m => m.model_id === req.body.model_id);
-      const kind = model?.kind ?? req.body.kind ?? 'chat';
-      const wrongKind = functions.some(fn => (fn === 'EMBEDDING') !== (kind === 'embedding'));
-      if (wrongKind)
+      const d = deployment(req.body.model_deployment_id);
+      if (!d) return problem(res, 422, 'validation_error', 'El modelo no existe');
+      if (d.credential.course !== MINE)
         return problem(
           res,
           422,
           'validation_error',
-          'Embeddings solo admite modelos de embeddings',
+          'Elegí un modelo de una de tus keys personales',
         );
-      if (fresh) state.credentials.push(credential);
-      if (!model) {
-        model = { id: randomUUID(), model_id: req.body.model_id, kind };
-        credential.models.push(model);
-      }
-      const assignedAt = new Date().toISOString();
-      for (const fn of functions) {
-        courseState(req.params.courseId)[fn] = {
-          principal: model.id,
-          backups: [],
-          activation_state: fn === 'EVALUATOR' ? 'PENDING_CALIBRATION' : 'ACTIVE',
-          assigned_at: assignedAt,
-        };
-      }
-      const reply = {
-        credential_id: credential.id,
-        model,
-        functions: functions.map(fn => courseView(req.params.courseId, fn)),
+      if ((d.kind ?? 'chat') === 'embedding')
+        return problem(res, 422, 'validation_error', 'Esta función necesita un modelo de chat');
+      const activation = {
+        owner: MOCK_TEACHER,
+        deployment: d.id,
+        updated_at: new Date().toISOString(),
       };
-      if (attempt) setupReplies.set(attempt, reply);
-      return send(res, 200, reply);
+      personalState(req.params.courseId)[use] = activation;
+      return send(res, 200, activationView(use, activation));
+    }),
+  );
+  app.delete(
+    '/api/llm/courses/:courseId/personal-keys/:use',
+    route((req, res) => {
+      delete personalState(req.params.courseId)[req.params.use];
+      send(res, 204);
     }),
   );
   app.delete(
     '/api/llm/courses/:courseId/model-assignments/:fn',
     route((req, res) => {
+      if (scenario !== 'admin') return adminOnly(res);
       const fn = req.params.fn.toUpperCase();
       delete courseState(req.params.courseId)[fn];
       send(res, 200, courseView(req.params.courseId, fn));

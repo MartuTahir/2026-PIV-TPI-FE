@@ -16,6 +16,7 @@ import {
   NewActivity,
   NodeBlockReason,
   NodeDetail,
+  MissingRule,
   NodeProgress,
   NodeRules,
   RuleGroup,
@@ -40,6 +41,7 @@ import {
   BackendNodeMaterial,
   BackendUnitMaterial,
   BackendIconKey,
+  BackendMissingRule,
   BackendNodeDetail,
   BackendNodePatch,
   BackendNodeRequest,
@@ -420,6 +422,16 @@ export function effectiveModeOf(activity: Pick<Activity, 'prerequisiteMode'>): P
   return prerequisiteModeOf(activity);
 }
 
+/** Backend remaining part of a rule -> front one; lists the backend omits read as empty. */
+export function backendMissingToMissingRule(dto: BackendMissingRule): MissingRule {
+  return {
+    op: dto.op,
+    missingXp: dto.missingXp ?? 0,
+    missingElements: [...(dto.missingElements ?? [])],
+    missingGroups: (dto.missingGroups ?? []).map(backendMissingToMissingRule),
+  };
+}
+
 /**
  * Backend progress -> front progress. `readingsContent` has no backend counterpart
  * (it was the mock's own bookkeeping of `markContentRead` calls) and stays undefined.
@@ -447,6 +459,12 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
       }
       if (node.hidden !== null && node.hidden !== undefined) {
         res.hidden = node.hidden;
+      }
+      if (node.missing) {
+        res.missing = backendMissingToMissingRule(node.missing);
+      }
+      if (node.unitMissing) {
+        res.unitMissing = backendMissingToMissingRule(node.unitMissing);
       }
       return res;
     }),

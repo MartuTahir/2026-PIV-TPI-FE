@@ -310,6 +310,13 @@ describe('DryRunPanelComponent', () => {
     expect(status?.textContent?.trim()).not.toBe('');
   });
 
+  it('explainsTheDryRunWithAnInfoHintBesideTheSectionTitle', () => {
+    render({});
+
+    const hint = host.querySelector('.dry-run-panel-heading app-help-hint');
+    expect(hint).not.toBeNull();
+  });
+
   describe('publish', () => {
     it('isThePrimaryActionAndStaysDisabledWithoutAFullScoreRun', () => {
       render({ canPublish: false });

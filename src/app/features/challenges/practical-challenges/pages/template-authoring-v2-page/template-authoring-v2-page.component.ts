@@ -86,6 +86,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { PublishState } from '../../auto-grading/data-access/publish-state';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
@@ -461,6 +462,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [testFiles]="draftFiles()"
                 [publishedGradingYaml]="publishedGradingYamlPreview()"
                 [publishState]="publishState()"
+                [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
                 (publish)="publishCorrection()"
               />
@@ -775,6 +777,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saveError = signal('');
   /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
   readonly publishState = signal<PublishState>('idle');
+  /** Where the tests of this challenge live, which the execution target is assigned to. */
+  readonly testsScope = computed(() =>
+    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  );
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
   private readonly seededSource = signal<TemplateSource>('REPOSITORY');
