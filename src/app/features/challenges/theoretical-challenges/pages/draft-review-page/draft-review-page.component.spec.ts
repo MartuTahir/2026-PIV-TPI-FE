@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import { GenericButton, GenericSelect } from '@2026-p4-fe/ui';
 
@@ -52,6 +53,21 @@ const draftOf = (questions: DraftQuestion[], overrides: Partial<DraftView> = {})
   questions,
   ...overrides,
 });
+
+/** What the page gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 const conflict = (body: object): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: body });
@@ -226,6 +242,19 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     expect(text(fixture)).toContain('ya se regeneró 3 veces');
     expect(cards(fixture)[0]?.question().regenerationsLeft).toBe(3);
+  });
+
+  it('HU92 - a regeneration in a course without AI says so, behind authInterceptor', () => {
+    generator['regenerateQuestion'].mockReturnValue(
+      throwError(() => apiError(409, { error: 'ai_disabled', code: 'AI_DISABLED' })),
+    );
+    const fixture = render(draftOf([question()]));
+
+    cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('no usa IA');
+    expect(text(fixture)).not.toContain('cambió');
   });
 
   it('reads the draft again when the gateway cuts a regeneration (504)', () => {

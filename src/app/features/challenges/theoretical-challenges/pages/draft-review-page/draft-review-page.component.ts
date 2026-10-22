@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -40,6 +39,7 @@ import {
   DraftView,
 } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+import { httpFailureOf } from '../../data-access/question-generator.rules';
 import {
   ImportResult,
   QuestionImportService,
@@ -615,7 +615,7 @@ export class DraftReviewPageComponent {
       error: (error: unknown) => {
         this.setBusy(question.id, false);
         // A regeneration cut by the gateway (504) may still have finished: read the draft again.
-        if (error instanceof HttpErrorResponse && error.status === 504) {
+        if (httpFailureOf(error)?.status === 504) {
           this.draftResource.reload();
         }
         this.actionError.set(describeDraftError(error, this.t));

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -46,6 +45,7 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -763,7 +763,7 @@ export class QuestionGeneratorPageComponent {
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        const status = error instanceof HttpErrorResponse ? error.status : undefined;
+        const status = httpFailureOf(error)?.status;
         if (origin === 'retry') {
           // The service checks a retry like any request: 400 means it cannot be repeated as it is.
           // Only the message is kept: the violations may quote the professor's instructions.
