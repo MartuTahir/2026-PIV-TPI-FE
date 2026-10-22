@@ -137,8 +137,6 @@ export interface BackendNodeRequest {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
-  prerequisiteMode?: PrerequisiteMode;
-  prerequisiteNodeIds?: string[];
 }
 
 /** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */

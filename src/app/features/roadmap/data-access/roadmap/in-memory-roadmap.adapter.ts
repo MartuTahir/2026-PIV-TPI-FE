@@ -230,14 +230,6 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     // Keep the mock's order contiguous, like a renumbered backend.
     section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
-    if (dto.prerequisiteMode !== undefined || dto.prerequisiteNodeIds !== undefined) {
-      this.applyRules(
-        courseCohortId,
-        activity.id,
-        dto.prerequisiteMode ?? 'AND',
-        dto.prerequisiteNodeIds ?? [],
-      ).subscribe();
-    }
     return of(structuredClone(activity));
   }
 

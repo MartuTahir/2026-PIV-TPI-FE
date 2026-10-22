@@ -793,17 +793,17 @@ export class RoadmapStore {
 
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
-    const createDto: NewActivity = previousId
-      ? { ...dto, prerequisiteMode: 'AND', prerequisiteNodeIds: [previousId] }
-      : dto;
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(courseCohortId, sectionId, createDto, targetOrder)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
+          if (previousId) {
+            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
+          }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);
           if (nextId && nextCombined) {
             // A rule with groups is never flattened: the new node takes the place of the previous

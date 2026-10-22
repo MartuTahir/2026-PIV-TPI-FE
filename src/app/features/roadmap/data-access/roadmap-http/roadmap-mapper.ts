@@ -295,8 +295,6 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.positionX !== undefined) body.positionX = dto.positionX;
   if (dto.positionY !== undefined) body.positionY = dto.positionY;
   if (dto.biome !== undefined) body.biome = dto.biome;
-  if (dto.prerequisiteMode !== undefined) body.prerequisiteMode = dto.prerequisiteMode;
-  if (dto.prerequisiteNodeIds !== undefined) body.prerequisiteNodeIds = dto.prerequisiteNodeIds;
   return body;
 }
 
