@@ -17350,6 +17350,16 @@
         "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
         "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
         "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
+      },
+      "answers": {
+        "title": "Community answers",
+        "step1": "All answers are listed here sorted by score and relevance.",
+        "step2": "The question author or a teacher can mark the answer that solves the issue."
+      },
+      "yourAnswer": {
+        "title": "How to answer",
+        "step1": "Write your answer clearly and respectfully.",
+        "step2": "You can include detailed explanations and code snippets to help your peers."
       }
     },
     "moderation": {
@@ -17710,6 +17720,75 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
+      }
+    },
+    "thread": {
+      "back": "Back to community",
+      "answersCount": "Answers ({{ count }})",
+      "answersTitle": "Answers",
+      "yourAnswerTitle": "Your answer",
+      "answerPlaceholder": "Write your answer here...",
+      "submitAnswer": "Post answer",
+      "submitting": "Posting...",
+      "answerRequired": "Answer cannot be empty",
+      "noAnswers": "No answers yet. Be the first to answer!",
+      "acceptedBadge": "Accepted answer",
+      "teacherValidatedBadge": "Teacher validated",
+      "acceptAsSolution": "Accept answer",
+      "unacceptSolution": "Unaccept answer",
+      "lockedNotice": "This post is locked. New answers are not allowed.",
+      "readOnlyNotice": "The community is currently in read-only mode.",
+      "deletedPost": "This post has been deleted.",
+      "deletedAnswer": "This answer has been deleted.",
+      "status": {
+        "OPEN": "Open",
+        "ANSWERED": "Answered",
+        "SOLVED": "Solved",
+        "LOCKED": "Locked",
+        "DUPLICATE": "Duplicate"
+      },
+      "badgeFeatured": "Featured",
+      "attachments": {
+        "title": "Attachments",
+        "download": "Download",
+        "downloadAria": "Download {{ filename }}",
+        "delete": "Delete",
+        "deleteAria": "Delete attachment {{ filename }}",
+        "deleteConfirmTitle": "Delete attachment",
+        "deleteConfirmMessage": "Are you sure you want to delete \"{{ filename }}\"? This action cannot be undone.",
+        "deleteConfirm": "Delete",
+        "deleteCancel": "Cancel",
+        "deleteSuccess": "Attachment successfully deleted.",
+        "deleteError": "Could not delete the attachment. Please try again later.",
+        "downloadError": "Could not retrieve the download link. Please try again later."
+      },
+      "errors": {
+        "submitFailed": "Could not post your answer. Please try again later.",
+        "acceptFailed": "Could not update the solution status. Please try again later.",
+        "locked": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "accessDenied": "You do not have permission to perform this action.",
+        "notAuthor": "Only the question author or a teacher can accept a solution."
+      },
+      "report": "Report",
+      "reportSent": "Report sent for moderation.",
+      "loadMore": "Load more answers",
+      "loadingMore": "Loading more answers...",
+      "tagsAria": "Post tags"
+    },
+    "votes": {
+      "upvote": "Upvote",
+      "downvote": "Downvote",
+      "cancelUpvote": "Remove upvote",
+      "cancelDownvote": "Remove downvote",
+      "score": "Post score: {{ score }}",
+      "errors": {
+        "selfVote": "You cannot vote on your own content.",
+        "locked": "This post is locked and does not accept votes.",
+        "generic": "Could not register your vote. Please try again later.",
+        "conflict": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "forbidden": "You do not have permission to vote in this cohort."
       }
     }
   },

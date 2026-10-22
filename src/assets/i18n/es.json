@@ -17350,6 +17350,16 @@
         "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
         "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
         "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
+      },
+      "answers": {
+        "title": "Respuestas de la comunidad",
+        "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
+        "step2": "El autor de la pregunta o un docente pueden marcar la respuesta que resuelve la duda."
+      },
+      "yourAnswer": {
+        "title": "Cómo responder",
+        "step1": "Escribí tu respuesta de forma clara y respetuosa.",
+        "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
       }
     },
     "moderation": {
@@ -17710,6 +17720,75 @@
         "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
         "confirm": "Archivar",
         "cancel": "Cancelar"
+      }
+    },
+    "thread": {
+      "back": "Volver a la comunidad",
+      "answersCount": "Respuestas ({{ count }})",
+      "answersTitle": "Respuestas",
+      "yourAnswerTitle": "Tu respuesta",
+      "answerPlaceholder": "Escribe tu respuesta aquí...",
+      "submitAnswer": "Publicar respuesta",
+      "submitting": "Publicando...",
+      "answerRequired": "La respuesta no puede estar vacía",
+      "noAnswers": "Todavía no hay respuestas. ¡Sé el primero en responder!",
+      "acceptedBadge": "Respuesta aceptada",
+      "teacherValidatedBadge": "Validada por el docente",
+      "acceptAsSolution": "Aceptar respuesta",
+      "unacceptSolution": "Quitar aceptación",
+      "lockedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
+      "deletedPost": "Esta publicación fue eliminada.",
+      "deletedAnswer": "Esta respuesta fue eliminada.",
+      "status": {
+        "OPEN": "Abierta",
+        "ANSWERED": "Respondida",
+        "SOLVED": "Resuelta",
+        "LOCKED": "Cerrada",
+        "DUPLICATE": "Duplicada"
+      },
+      "badgeFeatured": "Destacada",
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "download": "Descargar",
+        "downloadAria": "Descargar {{ filename }}",
+        "delete": "Eliminar",
+        "deleteAria": "Eliminar archivo adjunto {{ filename }}",
+        "deleteConfirmTitle": "Eliminar archivo adjunto",
+        "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.",
+        "deleteConfirm": "Eliminar",
+        "deleteCancel": "Cancelar",
+        "deleteSuccess": "Archivo adjunto eliminado correctamente.",
+        "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde."
+      },
+      "errors": {
+        "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
+        "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
+        "locked": "Esta publicación está cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "accessDenied": "No tenés permisos para realizar esta acción.",
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+      },
+      "report": "Reportar",
+      "reportSent": "Reporte enviado para moderación.",
+      "loadMore": "Cargar más respuestas",
+      "loadingMore": "Cargando más respuestas...",
+      "tagsAria": "Etiquetas de la publicación"
+    },
+    "votes": {
+      "upvote": "Votar a favor",
+      "downvote": "Votar en contra",
+      "cancelUpvote": "Quitar voto a favor",
+      "cancelDownvote": "Quitar voto en contra",
+      "score": "Puntuación de la publicación: {{ score }}",
+      "errors": {
+        "selfVote": "No podés votar tu propio contenido.",
+        "locked": "Esta publicación está cerrada y no acepta votos.",
+        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde.",
+        "conflict": "Esta publicación se encuentra cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "forbidden": "No tenés permiso para votar en esta cohorte."
       }
     }
   },

@@ -5,18 +5,25 @@ import { forkJoin, Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
+  AttachmentDownloadUrl,
   CohortCommunity,
   CohortMe,
+  CreateAnswerRequest,
   CreateForumRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  PostDetail,
   ReportItem,
   ReportPage,
   ReportPageQuery,
   ReportTargetType,
   ResolveReportRequest,
+  ThreadAnswer,
   UpdateForumRequest,
+  VoteRequest,
+  VoteResponse,
+  VoteValue,
 } from './community.models';
 
 const COMMUNITY_BASE = '/community';
@@ -166,5 +173,76 @@ export class CommunityService {
       body,
       INLINE_FAILURE,
     );
+  }
+
+  /**
+   * Casts or toggles a vote on a post.
+   * Sending the same vote value cancels it.
+   */
+  votePost(postId: string, value: VoteValue): Observable<VoteResponse> {
+    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/posts/${postId}/vote`, {
+      value,
+    });
+  }
+
+  /**
+   * Casts or toggles a vote on an answer.
+   * Sending the same vote value cancels it.
+   */
+  voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
+    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/answers/${answerId}/vote`, {
+      value,
+    });
+  }
+
+  /**
+   * Retrieves the full thread of a post with ordered answers.
+   */
+  getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
+    return this.http.get<PostDetail>(`${COMMUNITY_BASE}/posts/${postId}`, {
+      params: { page, size },
+    });
+  }
+
+  /**
+   * Posts an answer to an existing question post thread.
+   */
+  createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
+    return this.http.post<ThreadAnswer, CreateAnswerRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/answers`,
+      { contentMarkdown },
+    );
+  }
+
+  /**
+   * Accepts, toggles off, or replaces the accepted answer of a question.
+   */
+  acceptAnswer(answerId: string, page = 0, size = 50): Observable<PostDetail> {
+    return this.http.post<PostDetail, null>(`${COMMUNITY_BASE}/answers/${answerId}/accept`, null, {
+      params: { page, size },
+    });
+  }
+
+  /**
+   * Retrieves a signed download URL valid for 1 hour for the specified attachment.
+   *
+   * @param attachmentId UUID of the attachment.
+   * @returns Observable with the download URL and expiration timestamp.
+   */
+  getAttachmentDownloadUrl(attachmentId: string): Observable<AttachmentDownloadUrl> {
+    return this.http.get<AttachmentDownloadUrl>(
+      `${COMMUNITY_BASE}/attachments/${attachmentId}/download-url`,
+    );
+  }
+
+  /**
+   * Deletes an attachment permanently from Garage storage and database.
+   * Only the author can perform this operation.
+   *
+   * @param attachmentId UUID of the attachment to delete.
+   * @returns Observable completing when deleted.
+   */
+  deleteAttachment(attachmentId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
   }
 }

@@ -17,6 +17,12 @@ export const COMMUNITY_ROUTES: Routes = [
     component: CommunityPageComponent,
   },
   {
+    path: 'posts/:postId',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
+  },
+  {
     // Moderation tray of the cohort. The access guard fills the community store with the
     // caller's permissions; the page itself explains when the caller may not moderate,
     // so there is no second guard hiding it behind a redirect that never says why.
