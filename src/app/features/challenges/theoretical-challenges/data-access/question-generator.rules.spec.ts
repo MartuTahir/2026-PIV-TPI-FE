@@ -16,6 +16,7 @@ import {
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
+  generationMood,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -183,6 +184,23 @@ describe('failureMessage (HU85 CA6)', () => {
     expect(failureMessage('SOMETHING_NEW')).toBe(
       'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.',
     );
+  });
+});
+
+describe('generationMood', () => {
+  it('thinks while the request is not finished', () => {
+    expect(generationMood('PENDING')).toBe('thinking');
+    expect(generationMood('GENERATING')).toBe('thinking');
+  });
+
+  it('is happy when the draft is ready', () => {
+    expect(generationMood('READY')).toBe('happy');
+  });
+
+  it('is switched off when the course does not use AI and startled by any other failure', () => {
+    expect(generationMood('FAILED', 'AI_DISABLED')).toBe('offline');
+    expect(generationMood('FAILED', 'GENERATION_FAILED')).toBe('oops');
+    expect(generationMood('FAILED')).toBe('oops');
   });
 });
 

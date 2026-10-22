@@ -8,8 +8,11 @@ import {
   viewChild,
 } from '@angular/core';
 
-/** Mood of the mascot: idle, covering its eyes, happy or startled by an error. */
-export type MascotMood = 'idle' | 'shy' | 'happy' | 'oops';
+/**
+ * Mood of the mascot: idle, covering its eyes, happy or startled by an error. `thinking` (waiting
+ * for an LLM answer) and `offline` (AI turned off) are the two LLM moods.
+ */
+export type MascotMood = 'idle' | 'shy' | 'happy' | 'oops' | 'thinking' | 'offline';
 
 /** Distance (px) at which the mascot looks fully towards the pointer. */
 const FULL_LOOK_DISTANCE = 260;

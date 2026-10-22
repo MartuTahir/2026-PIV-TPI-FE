@@ -28,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -46,6 +47,7 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  generationMood,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -108,6 +110,7 @@ export const followedStatusMessage = (
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    MascotComponent,
     TheoryNavComponent,
   ],
   template: `
@@ -230,39 +233,42 @@ export const followedStatusMessage = (
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
             @if (followedRequest(); as request) {
-              <!-- Not live: #followed-status already announces this message. -->
-              <generic-callout
-                [tone]="followedTone()"
-                [title]="statusLabels[request.status] | t"
-                [live]="false"
-              >
-                <p>{{ followedMessage() }}</p>
-                @if (request.status === 'READY') {
-                  <generic-button action variant="primary" (click)="review(request)">
-                    {{ 'theoretical.generator.review' | t }}
-                  </generic-button>
-                }
-                @if (retryPayload() && !retryError()?.rejected) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="submitting()"
-                    (click)="retry()"
-                  >
-                    {{ 'theoretical.generator.retryRequest' | t }}
-                  </generic-button>
-                }
-                @if (failureAdjustReason(); as reason) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="submitting()"
-                    (click)="adjust(reason)"
-                  >
-                    {{ 'theoretical.generator.adjustRequest' | t }}
-                  </generic-button>
-                }
-              </generic-callout>
+              <!-- Decorative: #followed-status already announces this message. -->
+              <div class="followed">
+                <app-mascot class="followed-mascot" [mood]="followedMood()" />
+                <generic-callout
+                  [tone]="followedTone()"
+                  [title]="statusLabels[request.status] | t"
+                  [live]="false"
+                >
+                  <p>{{ followedMessage() }}</p>
+                  @if (request.status === 'READY') {
+                    <generic-button action variant="primary" (click)="review(request)">
+                      {{ 'theoretical.generator.review' | t }}
+                    </generic-button>
+                  }
+                  @if (retryPayload() && !retryError()?.rejected) {
+                    <generic-button
+                      action
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="retry()"
+                    >
+                      {{ 'theoretical.generator.retryRequest' | t }}
+                    </generic-button>
+                  }
+                  @if (failureAdjustReason(); as reason) {
+                    <generic-button
+                      action
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="adjust(reason)"
+                    >
+                      {{ 'theoretical.generator.adjustRequest' | t }}
+                    </generic-button>
+                  }
+                </generic-callout>
+              </div>
             }
             @if (followedError(); as failure) {
               <generic-callout tone="danger" [title]="'theoretical.generator.followedError' | t">
@@ -343,6 +349,22 @@ export const followedStatusMessage = (
       .section {
         display: grid;
         gap: 0.75rem;
+      }
+
+      .followed {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 1rem;
+      }
+
+      .followed generic-callout {
+        flex: 1 1 18rem;
+      }
+
+      .followed-mascot {
+        width: 5.5rem;
+        flex: none;
       }
 
       .section-title {
@@ -490,6 +512,11 @@ export class QuestionGeneratorPageComponent {
           this.failureAdjustReason() !== undefined,
         )
       : '';
+  });
+
+  protected readonly followedMood = computed(() => {
+    const request = this.followedRequest();
+    return request ? generationMood(request.status, request.failureCode) : 'idle';
   });
 
   protected readonly followedTone = computed(() => {

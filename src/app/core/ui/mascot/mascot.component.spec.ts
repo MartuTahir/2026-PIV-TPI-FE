@@ -48,6 +48,15 @@ describe('MascotComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('exposes the LLM moods as attributes', () => {
+    create();
+    for (const mood of ['thinking', 'offline'] as const) {
+      fixture.componentRef.setInput('mood', mood);
+      fixture.detectChanges();
+      expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe(mood);
+    }
+  });
+
   it('exposes its mood and the hanging pose as attributes', () => {
     create();
     expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from './theory-translate';
 
 import {
@@ -251,6 +252,27 @@ export const failureMessage = (
       return t('theoretical.generator.failure.aiDisabled');
     default:
       return t('theoretical.generator.failure.generic');
+  }
+};
+
+/**
+ * How the mascot looks while a request is followed: thinking until it is done, happy when the
+ * draft is ready, switched off when the course does not use AI and startled by any other failure.
+ * @param status the current status of the request
+ * @param failureCode why it failed, when it did
+ * @returns the mood of the mascot
+ */
+export const generationMood = (
+  status: GenerationRequest['status'],
+  failureCode?: string,
+): MascotMood => {
+  switch (status) {
+    case 'READY':
+      return 'happy';
+    case 'FAILED':
+      return failureCode === 'AI_DISABLED' ? 'offline' : 'oops';
+    default:
+      return 'thinking';
   }
 };
 
