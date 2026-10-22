@@ -112,7 +112,9 @@ function normalize(text: string): string {
             "
             [panelLabel]="'theoryBankUi.categories.matchesTitle' | t: { q: query().trim() }"
           >
-            <span popoverTrigger class="more-chip">+{{ moreMatches() }}</span>
+            <span popoverTrigger class="more-chip">
+              {{ 'theoryBankUi.categories.moreToChoose' | t: { n: moreMatches() } }}
+            </span>
             <div class="chosen-panel">
               <p class="chosen-title">
                 {{ 'theoryBankUi.categories.matchesTitle' | t: { q: query().trim() } }}
@@ -178,12 +180,20 @@ function normalize(text: string): string {
         gap: var(--space-1);
       }
 
+      /* The chips centered under the search, the «+N» triggers right after them. */
       .picker-chips {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         align-items: flex-start;
         gap: var(--space-2);
         min-width: 0;
+      }
+
+      .picker-chips > generic-filter-chips {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
       }
 
       /* Looks like one more chip: the trigger of a panel with more categories. */

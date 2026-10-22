@@ -15344,6 +15344,7 @@
       "chosenCount": "{{ n }} de {{ max }}",
       "chosenSuffix": "categorías elegidas",
       "moreChosen": "+{{ n }} elegidas",
+      "moreToChoose": "+{{ n }} para elegir",
       "moreMatchesLabel": "Ver las otras {{ n }} categorías que coinciden con «{{ q }}»",
       "matchesTitle": "Coinciden con «{{ q }}»",
       "moreChosenLabel": "Ver las otras {{ n }} categorías elegidas",
