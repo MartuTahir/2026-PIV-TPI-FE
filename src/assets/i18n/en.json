@@ -6463,6 +6463,30 @@
           "title": "Estimated amounts",
           "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
           "step2": "That is why they may differ from what the provider charges."
+        },
+        "monthSummary": {
+          "title": "Month summary",
+          "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
+          "step3": "Courses with AI turned off are not counted."
+        },
+        "monthMetrics": {
+          "title": "Month data",
+          "step1": "Cost of the month is the estimated AI spending and Calls, the number of times it was used.",
+          "step2": "Input tokens are what is sent to the model; output tokens, what it answers.",
+          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month."
+        },
+        "ceilingUsage": {
+          "title": "Monthly ceiling usage",
+          "step1": "The monthly ceiling is the AI spending limit for the month. The percentage is the cost of the month over that limit and can exceed 100%.",
+          "step2": "Normal usage goes up to 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
+          "step3": "The bar fills up to 100% at most, even if usage is higher."
+        },
+        "providersBalance": {
+          "title": "Total balance of the providers",
+          "step1": "It adds up the providers that had usage. Funded is the declared total; Consumed, what was spent; Remaining, the difference.",
+          "step2": "It does not depend on the month you choose.",
+          "step3": "If they spent more than was funded, the remaining amount goes negative; with no funds it reads \"No funds provided\"."
         }
       },
       "state": {

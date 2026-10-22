@@ -12,6 +12,30 @@ const ESTIMATED_NOTE =
 /** The definition was written and approved by the owner of the screen. */
 const OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-20';
 
+/** The definitions of the month summary were written and approved by the owner of that screen. */
+const SUMMARY_OWNER = 'defined by Joaquín Cortez (Group 06, Backoffice), 2026-10-22';
+
+/** Contract of the llm-service (Tema 07) for the consumption endpoints, at the commit it was read. */
+const CONTRACT = 'tpi-llm@edb705d9b:docs/contracts/llm-service.openapi.yaml';
+
+/** Slice of the screens, at the commit the definitions were checked against. */
+const SLICE = '2026-PIV-TPI-FE@6396c24bc:src/app/features/admin/slices/17-ai-consumption';
+
+/** Page of the month summary: the month selector and the filters it sends. */
+const SUMMARY_PAGE = `${SLICE}/pages/ai-consumption-summary/ai-consumption-summary.component.ts`;
+
+/** Helpers of the month: which months are offered and how the service is asked for one. */
+const SUMMARY_MONTH = `${SLICE}/data-access/summary-month.ts`;
+
+/** Block with the figures of the month: cost, calls, tokens, ceiling and projection. */
+const MONTH_METRICS = `${SLICE}/ui/month-metrics/month-metrics.component.ts`;
+
+/** Thresholds of the ceiling semaphore, decided by the Backoffice. */
+const CEILING_LEVEL = `${SLICE}/data-access/ceiling-level.ts`;
+
+/** Block with the funded, consumed and remaining amounts of the providers. */
+const FUNDS_BALANCE = `${SLICE}/ui/funds-balance/funds-balance.component.ts`;
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -22,4 +46,18 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   Record<keyof typeof AI_CONSUMPTION_HELP_TOPICS, HelpSources>
 > = {
   estimatedAmounts: [MODELS, ESTIMATED_NOTE, OWNER],
+  monthSummary: [
+    `${CONTRACT} (L47-48, L1680-1682)`,
+    `${SUMMARY_PAGE} (L27-30)`,
+    `${SUMMARY_MONTH} (L4-6, L12-13, L53-57)`,
+    SUMMARY_OWNER,
+  ],
+  // The meaning of the tokens is not in any document: it is the person's definition.
+  monthMetrics: [`${CONTRACT} (L1681-1683)`, `${MONTH_METRICS} (L13-16, L48)`, SUMMARY_OWNER],
+  ceilingUsage: [`${CONTRACT} (L1683, L3054)`, `${CEILING_LEVEL} (L7-26, L43-60)`, SUMMARY_OWNER],
+  providersBalance: [
+    `${CONTRACT} (L1683-1684, L1698-1699)`,
+    `${FUNDS_BALANCE} (L12-19, L64)`,
+    SUMMARY_OWNER,
+  ],
 };
