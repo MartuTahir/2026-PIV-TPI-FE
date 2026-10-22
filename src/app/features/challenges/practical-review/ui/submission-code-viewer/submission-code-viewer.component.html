@@ -48,11 +48,13 @@
         {{ 'practicalReview.code.review.publish' | t }}
       </generic-button>
     </div>
-    @if (regradeResult(); as result) {
-      <p class="regrade-result" role="status">{{ result }}</p>
-    } @else if (!regradeAvailable()) {
-      <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
-    }
+    <div class="regrade-status" role="status">
+      @if (regradeResult(); as result) {
+        <p class="regrade-result">{{ result }}</p>
+      } @else if (!regradeAvailable()) {
+        <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
+      }
+    </div>
     @if (barNotice(); as key) {
       <generic-callout tone="danger" density="compact" class="review-notice">
         {{ key | t }}

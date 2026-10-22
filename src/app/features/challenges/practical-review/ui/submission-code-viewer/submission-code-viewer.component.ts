@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -872,7 +872,7 @@ export class SubmissionCodeViewerComponent {
           ? 'notPassed'
           : null;
     const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
-      quality: quality === null ? '—' : String(quality),
+      quality: quality === null ? '—' : formatNumber(quality, this.i18n.locale(), '1.0-2'),
     });
     return verdict === null
       ? base

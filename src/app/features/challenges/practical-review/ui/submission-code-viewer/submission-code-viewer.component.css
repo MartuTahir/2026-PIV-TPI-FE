@@ -363,6 +363,10 @@
   margin: 0;
 }
 
+.regrade-status {
+  flex-basis: 100%;
+}
+
 .regrade-result,
 .regrade-hint {
   flex-basis: 100%;

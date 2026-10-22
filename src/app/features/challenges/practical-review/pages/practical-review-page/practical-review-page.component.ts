@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -11,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -61,6 +61,7 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  RegradeList,
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
@@ -80,10 +81,10 @@ import {
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
-/** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
 
+/** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
 
 /** Route ids are opaque tokens; anything else is treated as "not available". */
@@ -511,27 +512,42 @@ export class PracticalReviewPageComponent {
     const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
     return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
   });
+  /**
+   * The last list read. A failed poll leaves the resource in error, where `hasValue()` is false,
+   * so the last known list is kept: a pending re-correction must survive a transient failure.
+   */
+  private readonly knownRegrades = linkedSignal<RegradeList | undefined, RegradeList | null>({
+    source: () => (this.regrades.hasValue() ? this.regrades.value() : undefined),
+    computation: (list, previous) => list ?? previous?.value ?? null,
+  });
   /** The newest re-correction of that round; an older round's result is not shown. */
   readonly latestRegrade = computed(() => {
     const round = this.regradeRound();
-    if (!round || !this.regrades.hasValue()) return null;
+    if (!round) return null;
     return (
-      this.regrades.value()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
+      this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
     );
   });
-  /** A pending re-correction is asked again until it ends; the back gives it up after 30 minutes. */
-  private readonly regradePoll = setInterval(() => {
-    if (
-      this.latestRegrade()?.status === 'PENDING' &&
-      document.visibilityState === 'visible' &&
-      !this.regrades.isLoading()
-    ) {
-      this.regrades.reload();
-    }
-  }, REGRADE_POLL_MS);
-  private readonly stopRegradePoll = inject(DestroyRef).onDestroy(() =>
-    clearInterval(this.regradePoll),
-  );
+  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
+  readonly regradeOffered = computed(() => {
+    const error = this.regrades.error();
+    return (
+      this.regradeRound() !== null && !(error instanceof HttpErrorResponse && error.status === 404)
+    );
+  });
+  /**
+   * Asks again only while the last known state is pending (the back gives it up after 30 minutes);
+   * the timer exists only then, and a failed read does not stop it.
+   */
+  private readonly regradePoll = effect(onCleanup => {
+    if (this.latestRegrade()?.status !== 'PENDING') return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.regrades.isLoading()) {
+        this.regrades.reload();
+      }
+    }, REGRADE_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
 
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);

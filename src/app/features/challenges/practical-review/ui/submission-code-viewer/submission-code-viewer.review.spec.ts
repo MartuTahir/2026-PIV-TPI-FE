@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../../core/i18n';
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
 import {
@@ -282,12 +283,17 @@ describe('SubmissionCodeViewerComponent review', () => {
 
     it('shows the grade with the suggestions and the verdict', () => {
       setup(true, withDraft);
+      const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
       fixture.componentRef.setInput('regradeAvailable', true);
       fixture.componentRef.setInput(
         'regrade',
         regrade('COMPLETED', { quality: '72.50', verdict: 'NOT_PASSED' }),
       );
       flush();
+
+      expect(translate).toHaveBeenCalledWith('practicalReview.code.review.regrade.completed', {
+        quality: '72,5',
+      });
 
       expect(text()).toContain('practicalReview.code.review.regrade.completed');
       expect(text()).toContain('practicalReview.code.review.regrade.verdict.notPassed');

@@ -957,6 +957,49 @@ describe('PracticalReviewPageComponent', () => {
       http.expectNone(REGRADES);
     });
 
+    it('keeps asking while the last known state is pending, even if one read fails', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await openTeacherCode([round('return total;')], [regradeBody('PENDING')]);
+
+      vi.advanceTimersByTime(5000);
+      await tick();
+      http.expectOne(REGRADES).flush(null, { status: 502, statusText: 'Bad Gateway' });
+      await tick();
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
+
+      vi.advanceTimersByTime(5000);
+      await tick();
+      http.expectOne(REGRADES).flush({ regrades: [regradeBody('COMPLETED', { quality: 80 })] });
+      await tick();
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+    });
+
+    it('does not run a timer while nothing is pending', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await openTeacherCode([round('return total;')], [regradeBody('COMPLETED', { quality: 80 })]);
+
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(15000);
+      await tick();
+      http.expectNone(REGRADES);
+    });
+
+    it('offers no re-grade when the feature is off and the list answers 404', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http.expectOne(REGRADES).flush(null, { status: 404, statusText: 'Not Found' });
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+
+      expect(fixture.componentInstance.regradeRound()).not.toBeNull();
+      expect(fixture.componentInstance.regradeOffered()).toBe(false);
+    });
+
     it('keeps the refusal of a re-grade for the viewer', async () => {
       await openTeacherCode([round('return total;')]);
 
