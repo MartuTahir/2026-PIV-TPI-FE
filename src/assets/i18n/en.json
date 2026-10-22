@@ -7515,15 +7515,15 @@
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "It is the history of the global parameters: every saved version and every parameter created from the catalog.",
-            "step2": "«Parameter created» is a new one an administrator created; «Parameter change», every new version of a value.",
-            "step3": "The values the platform loaded at the start show as changes made by «System»."
+            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
+            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved, the first one included.",
+            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
-            "step1": "«Before» is the value of the previous version and «After», the one this change left.",
-            "step2": "If the value has parts, each one gets its own row and the ones that changed say «Changed».",
-            "step3": "A new parameter has no previous value: its fields say «new record»."
+            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “new record”."
           }
         },
         "page": {
