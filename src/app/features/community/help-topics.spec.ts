@@ -26,7 +26,12 @@ describe('COMMUNITY_HELP_TOPICS', () => {
   const topics = Object.values(COMMUNITY_HELP_TOPICS);
 
   it('has a help for exactly the concepts that exist', () => {
-    expect(Object.keys(COMMUNITY_HELP_TOPICS).sort()).toEqual(['community', 'moderators']);
+    expect(Object.keys(COMMUNITY_HELP_TOPICS).sort()).toEqual([
+      'answers',
+      'community',
+      'moderators',
+      'yourAnswer',
+    ]);
   });
 
   for (const topic of topics) {

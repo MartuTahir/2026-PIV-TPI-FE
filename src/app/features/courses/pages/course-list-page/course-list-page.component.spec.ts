@@ -408,6 +408,12 @@ describe('CourseListPageComponent', () => {
       studentFixture.detectChanges();
     };
 
+    // The simplified card only shows the name: the staff is checked on the data it gets.
+    const professorNames = (): string[] =>
+      studentFixture.componentInstance
+        .studentCourses()
+        .flatMap(course => (course.professors ?? []).map(prof => prof.name));
+
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
       expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
@@ -433,13 +439,13 @@ describe('CourseListPageComponent', () => {
       );
       studentFixture.detectChanges();
 
-      expect(studentEl.textContent).toContain('Prof. Nueva');
+      expect(professorNames()).toContain('Prof. Nueva');
     });
 
     it('keeps the professors saved on creation while the staff is not loaded', () => {
       setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
 
-      expect(studentEl.textContent).toContain('Prof. Original');
+      expect(professorNames()).toContain('Prof. Original');
     });
 
     it('drops a saved professor the staff reports as withdrawn', () => {
@@ -451,7 +457,7 @@ describe('CourseListPageComponent', () => {
       );
       studentFixture.detectChanges();
 
-      expect(studentEl.textContent).not.toContain('Prof. Original');
+      expect(professorNames()).not.toContain('Prof. Original');
     });
 
     it('loads every cohort in one page with the ALL filter', () => {
@@ -480,12 +486,10 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      // The Adventure button only shows once the student turns the switch on
+      // The whole card opens Adventure Mode once the student turns the switch on
       studentEl.querySelector<HTMLInputElement>('generic-switch input')!.click();
       studentFixture.detectChanges();
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-        .click();
+      studentEl.querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });

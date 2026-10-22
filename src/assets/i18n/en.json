@@ -467,7 +467,53 @@
       },
       "binary": "BIN",
       "showMore": "Show more lines",
-      "loadingLines": "Loading lines…"
+      "loadingLines": "Loading lines…",
+      "review": {
+        "label": "Review of the submission",
+        "none": "No pending review.",
+        "pending": "Pending",
+        "pendingOne": "Pending review · {{ count }} comment",
+        "pendingMany": "Pending review · {{ count }} comments",
+        "publish": "Publish review",
+        "publishHint": "Add at least one comment to publish the review.",
+        "publishTitle": "Publish review",
+        "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
+        "summaryLabel": "Summary (optional)",
+        "summaryHint": "A general message for the whole review.",
+        "commentLine": "Comment on line {{ line }}",
+        "lineTitle": "Line {{ line }}",
+        "rangeTitle": "Lines {{ start }} to {{ end }}",
+        "editing": "Edit comment",
+        "publishedOn": "Published on {{ date }}",
+        "reviewer": "Teacher",
+        "bodyLabel": "Comment",
+        "suggest": "Suggest change",
+        "removeSuggestion": "Remove suggestion",
+        "suggestionLabel": "Suggested code",
+        "suggestionHint": "Replaces the commented lines. Leave empty to delete them.",
+        "suggested": "Suggested change",
+        "add": "Add comment",
+        "saveEdit": "Save changes",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "fields": {
+          "body": "Write the comment before saving it.",
+          "suggestion": "The suggested change is not valid."
+        },
+        "errors": {
+          "validation": "Check the comment data.",
+          "forbidden": "You are not allowed to review this submission.",
+          "notFound": "We could not find the submission or the comment. Reload the page.",
+          "conflictSave": "The submission is not available for comments.",
+          "conflictPublish": "There are no comments to publish.",
+          "serviceDown": "The membership service is not responding. Try again in a moment.",
+          "failed": "The action could not be completed. Try again."
+        },
+        "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
+        "deleteTitle": "Delete comment",
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone."
+      }
     },
     "teacher": {
       "back": "Back to tracking",
@@ -4719,6 +4765,7 @@
           "publishGoal": "Publish goal",
           "saveDraft": "Save draft",
           "saveChanges": "Save changes",
+          "saveAndPublish": "Save and publish",
           "cancel": "Cancel",
           "validation": {
             "titleRequired": "Title is required.",
@@ -9342,10 +9389,6 @@
     "emptyDescription": "Manage your courses from My Courses.",
     "recentCourses": {
       "title": "My active courses",
-      "prev": "Previous courses",
-      "next": "Next courses",
-      "scrollLeft": "Scroll left",
-      "scrollRight": "Scroll right",
       "emptyTitle": "No active courses",
       "emptyDescription": "You are not enrolled in any active course yet.",
       "continue": "Continue course"
@@ -10039,9 +10082,7 @@
       "classroom": "Classroom: {{ value }}",
       "studentStatsAria": "Your stats in this subject",
       "inventoryTitle": "Course backpack and inventory",
-      "inventoryLink": "View the course inventory and equipment",
       "myBadges": "My badges",
-      "myBadgesTitle": "View earned badges",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
