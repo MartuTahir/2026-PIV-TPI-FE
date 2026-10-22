@@ -1,4 +1,4 @@
-<div class="visibility-selector">
+<div class="field-with-help">
   <generic-radio-group
     [name]="name()"
     [label]="'grading.visibility.label' | t"
@@ -7,5 +7,5 @@
     [error]="error()"
     (valueChange)="onValueChange($event)"
   />
-  <app-help-hint [topic]="help.visibility" />
+  <app-help-hint class="field-help-slot" [topic]="help.visibility" />
 </div>

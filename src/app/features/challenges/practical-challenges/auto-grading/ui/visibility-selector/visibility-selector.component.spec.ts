@@ -115,6 +115,10 @@ describe('VisibilitySelectorComponent', () => {
 
     expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Visibilidad para el alumno');
     expect(trigger?.closest('legend, label, fieldset')).toBeNull();
+    expect(trigger?.closest('app-help-hint')?.classList).toContain('field-help-slot');
+    expect(
+      trigger?.closest('.field-with-help')?.querySelector('generic-radio-group'),
+    ).not.toBeNull();
     expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
       'Visibilidad para el alumno',
     );

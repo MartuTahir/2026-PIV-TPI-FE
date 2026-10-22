@@ -92,7 +92,7 @@
             (valueChange)="onNameChange($event)"
             (focusout)="markTouched('name')"
           />
-          <div class="test-card-field-with-help">
+          <div class="field-with-help">
             <generic-input
               [label]="'autoGrading.cards.fields.id' | t"
               [hint]="'autoGrading.cards.fields.idHint' | t"
@@ -104,7 +104,7 @@
               (valueChange)="onIdChange($event)"
               (focusout)="markTouched('id')"
             />
-            <app-help-hint [topic]="help.id" />
+            <app-help-hint class="field-help-slot" [topic]="help.id" />
           </div>
           <generic-input
             type="number"
@@ -118,7 +118,7 @@
             (valueChange)="onPointsChange($event)"
             (focusout)="markTouched('points')"
           />
-          <div class="test-card-field-with-help">
+          <div class="field-with-help">
             <generic-select
               [label]="'autoGrading.cards.fields.scoring' | t"
               [options]="scoringOptions()"
@@ -128,7 +128,7 @@
               (valueChange)="onScoringChange($event)"
               (focusout)="markTouched('scoring')"
             />
-            <app-help-hint [topic]="help.scoring" />
+            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
           </div>
         </div>
 

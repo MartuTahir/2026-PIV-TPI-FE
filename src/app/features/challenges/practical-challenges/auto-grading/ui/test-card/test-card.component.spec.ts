@@ -259,7 +259,14 @@ describe('TestCardComponent', () => {
     ]);
     for (const trigger of triggers) {
       expect(trigger.closest('label, h1, h2, h3, h4, h5, h6')).toBeNull();
+      expect(trigger.closest('app-help-hint')?.classList).toContain('field-help-slot');
     }
+    const fieldOf = (trigger: HTMLButtonElement): Element | null | undefined =>
+      trigger.closest('.field-with-help')?.querySelector('generic-input, generic-select');
+    expect(fieldOf(triggers[0])?.querySelector('label')?.textContent?.trim()).toBe('ID');
+    expect(fieldOf(triggers[1])?.querySelector('label')?.textContent?.trim()).toBe(
+      'Modo de puntaje',
+    );
     expect(inputByLabel('ID')).not.toBeNull();
     const scoringLabel = Array.from(host.querySelectorAll('generic-select label')).map(label =>
       label.textContent?.trim(),

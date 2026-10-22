@@ -27,7 +27,8 @@ Objective: the teacher picks what the student sees of each test card with a `Gen
   group, two steps), `id` ("ID") and `classMethods` ("Clase de prueba", one help for class and
   methods), under `autoGrading.help.<topic>.title|step1..3` in `es.json` and `en.json`, with the
   approved texts verbatim and their sources in `help-sources.ts`. The (i) never goes inside a kit
-  label, legend or heading.
+  label, legend or heading. Field helps sit on their field's label line, at its top-right corner
+  (L7); the `tests` help stays beside the heading.
 
 Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of the proposed
 `…/grading/cards/`.
@@ -47,8 +48,10 @@ Location adjusted to the repo: `auto-grading/ui/visibility-selector/` instead of
       (`grading.visibility.summary.*`), visibility field moved after the class/methods selector.
       Route: delegated writer. Commit `b1d1dfe3c`.
 - [x] T5 — S2, S10: five help topics, the (i) buttons beside their fields and the new radio
-      descriptions. Route: delegated writer. Commit: the `feat(auto-grading)` commit right after
-      `b1d1dfe3c`.
+      descriptions. Route: delegated writer. Commit `64051915a`.
+- [x] T6 — S10: field helps on each field's label line (`.field-with-help` +
+      `.field-help-slot`, L7). Route: delegated writer. Commit: the `fix(auto-grading)` commit right
+      after `64051915a`.
 
 ## Log
 
@@ -110,3 +113,16 @@ docs/skills/ui-review/reports/challenges-2026-10-21.md` (kit 0.10.0; the report 
   ("Métodos específicos de una clase", "Clase completa") come untranslated from the Sandbox catalog
   (`card_types[].label`), so the English step 2 of `classMethods` quotes them as the screen shows
   them.
+- L7 (22/10/2026, user, visual check): "los botones de (i) parecen desencuadrados respecto a lo que
+  dan ayuda, deberían estar pegados al nombre del campo al que refieren". Choice: "vamos con la 1
+  dale". Rationale: the kit labels have no slot for a button, and `GenericInput` has no `ariaLabel`
+  input, so the ID field cannot get a label of our own. The repo precedent
+  (`challenge-create-page` and `challenge-settings-form`) wraps the kit field in `.field-with-help`
+  (`position: relative`) and places the help as `.field-help-slot` (`position: absolute`, top right),
+  on the label line and over the field box, so the field keeps its full width. Applied to `id`,
+  `scoring`, `classMethods` (list and typed modes) and `visibility` (legend line). The lift is
+  `calc(var(--space-1) / -2)` (the precedent's `-0.125rem`, from a kit token). Label room at 320 px,
+  read from the CSS: the field grid columns are at least 14rem and the help trigger is 1.5rem wide;
+  the longest labels ("Modo de puntaje" / "Scoring mode", "Clase de prueba" / "Test class",
+  "Visibilidad para el alumno" / "Visibility for the student", the last one over the whole card
+  width) end well before the button. Not checked in a browser.

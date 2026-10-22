@@ -1,7 +1,7 @@
 <div class="class-methods-selector">
   @switch (treeStatus()) {
     @case ('tree') {
-      <div class="class-methods-selector-class">
+      <div class="field-with-help">
         <generic-select
           [label]="'autoGrading.testTree.classLabel' | t"
           [placeholder]="'autoGrading.testTree.classPlaceholder' | t"
@@ -13,7 +13,7 @@
           (valueChange)="onClassChange($event)"
           (focusout)="markTouched('className')"
         />
-        <app-help-hint [topic]="help.classMethods" />
+        <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
       </div>
       @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
         <fieldset
@@ -55,7 +55,7 @@
       <generic-callout tone="warning" [live]="false">
         {{ 'autoGrading.testTree.manualNotice' | t }}
       </generic-callout>
-      <div class="class-methods-selector-class">
+      <div class="field-with-help">
         <generic-input
           [label]="'autoGrading.testTree.classLabel' | t"
           [hint]="'autoGrading.testTree.classManualHint' | t"
@@ -66,7 +66,7 @@
           (valueChange)="onClassChange($event)"
           (focusout)="markTouched('className')"
         />
-        <app-help-hint [topic]="help.classMethods" />
+        <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
       </div>
       @if (selectsMethods()) {
         <generic-input

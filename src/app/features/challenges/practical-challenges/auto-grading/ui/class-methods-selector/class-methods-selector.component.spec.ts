@@ -56,6 +56,11 @@ describe('ClassMethodsSelectorComponent', () => {
       expect(triggers.length).toBe(1);
       expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de prueba y métodos');
       expect(triggers[0].closest('label, legend, h1, h2, h3, h4, h5, h6')).toBeNull();
+      expect(triggers[0].closest('app-help-hint')?.classList).toContain('field-help-slot');
+      const field = triggers[0]
+        .closest('.field-with-help')
+        ?.querySelector('generic-select, generic-input');
+      expect(field?.querySelector('label')?.textContent?.trim()).toBe('Clase de prueba');
     });
   }
 
