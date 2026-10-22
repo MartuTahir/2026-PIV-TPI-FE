@@ -117,7 +117,7 @@ describe('PostEditorPageComponent', () => {
     data: [
       {
         challengeId: 'chal-1',
-        courseId: 'course-1',
+        courseId: 'cohort-100',
         title: 'Desafío 1',
         type: 'PRACTICAL',
         detail: {
@@ -137,7 +137,7 @@ describe('PostEditorPageComponent', () => {
       },
       {
         challengeId: 'chal-2',
-        courseId: 'course-1',
+        courseId: 'cohort-100',
         title: 'Desafío 2',
         type: 'PRACTICAL',
         detail: {
@@ -156,9 +156,9 @@ describe('PostEditorPageComponent', () => {
         },
       },
       {
-        challengeId: 'chal-other-course',
-        courseId: 'other-course-999',
-        title: 'Desafío Otro Curso',
+        challengeId: 'chal-other-cohort',
+        courseId: 'cohort-other-999',
+        title: 'Desafío Otra Cohorte',
         type: 'PRACTICAL',
         detail: {
           attemptId: 'att-3',
@@ -177,7 +177,7 @@ describe('PostEditorPageComponent', () => {
       },
       {
         challengeId: 'chal-open',
-        courseId: 'course-1',
+        courseId: 'cohort-100',
         title: 'Desafío En Curso',
         type: 'PRACTICAL',
         detail: {
@@ -420,12 +420,13 @@ describe('PostEditorPageComponent', () => {
     expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
   });
 
-  it('loads available challenges using MyAttemptsService, filters by cohort course and COMPLETED status, and adds route challenge if present', () => {
+  it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
     expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
     expect(lastAttemptsQuery?.status).toBe('COMPLETED');
 
-    // Only chal-1 and chal-2 (course-1 + COMPLETED) are included.
-    // chal-other-course (other-course-999) and chal-open (STARTED) are filtered out.
+    // Only chal-1 and chal-2 (cohort-100 + COMPLETED) are included.
+    // chal-other-cohort (cohort-other-999) and chal-open (STARTED) are filtered out.
+    // Note: community has courseBaseId: 'course-1' != cohortId: 'cohort-100', verifying that attempt.courseId is matched against cohortId.
     expect(component.challengesList().length).toBe(2);
     expect(component.challengesList().map(c => c.id)).toEqual(['chal-1', 'chal-2']);
 

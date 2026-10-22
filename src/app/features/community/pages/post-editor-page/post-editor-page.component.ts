@@ -101,7 +101,7 @@ export class PostEditorPageComponent {
   readonly challengesList = computed<ChallengeOption[]>(() => {
     const fromRouteId = this.routeChallengeId();
     const fromRouteTitle = this.routeChallengeTitle();
-    const cohortCourseId = this.store.community()?.courseBaseId;
+    const currentCohortId = this.cohortId();
 
     const attempts = this.attemptsResource.hasValue()
       ? (this.attemptsResource.value()?.data ?? [])
@@ -121,7 +121,7 @@ export class PostEditorPageComponent {
       if (attempt.detail?.status && attempt.detail.status !== 'COMPLETED') {
         continue;
       }
-      if (cohortCourseId && attempt.courseId && attempt.courseId !== cohortCourseId) {
+      if (currentCohortId && attempt.courseId && attempt.courseId !== currentCohortId) {
         continue;
       }
       if (!seen.has(attempt.challengeId)) {
