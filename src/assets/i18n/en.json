@@ -16688,6 +16688,9 @@
       "previous": "Previous",
       "next": "Next"
     },
+    "keyboard": {
+      "escape": "Esc"
+    },
     "states": {
       "loading": "Loading…",
       "filtered": {
@@ -18863,10 +18866,5 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
-  },
-  "common": {
-    "keyboard": {
-      "escape": "Esc"
-    }
   }
 }

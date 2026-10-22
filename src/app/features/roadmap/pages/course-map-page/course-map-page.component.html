@@ -36,7 +36,8 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [attr.aria-label]="'courseMap.cancelConnect' | t"
+          iconOnly
+          [ariaLabel]="'courseMap.cancelConnect' | t"
           (click)="cancelConnectMode()"
         >
           <generic-icon name="close" [size]="16" />
@@ -412,7 +413,8 @@
           <generic-button
             variant="ghost"
             size="sm"
-            [attr.aria-label]="'courseMap.closePanel' | t"
+            iconOnly
+            [ariaLabel]="'courseMap.closePanel' | t"
             (click)="selectedEdgeId.set(null)"
           >
             <generic-icon name="close" [size]="16" />
@@ -452,7 +454,8 @@
           <generic-button
             variant="ghost"
             size="sm"
-            [attr.aria-label]="'courseMap.closePanel' | t"
+            iconOnly
+            [ariaLabel]="'courseMap.closePanel' | t"
             (click)="select('')"
           >
             <generic-icon name="close" [size]="16" />
