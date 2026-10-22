@@ -68,6 +68,8 @@ export const COPIED_FEEDBACK_MS = 2000;
       @if (entry(); as current) {
         @if (showsChange()) {
           <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
+          <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
+               of the page; with the keyboard (Tab to the "i", Enter) the focus does go in. -->
           <div class="title-row">
             <generic-title [level]="3">
               {{ 'admin.backoffice.audit.diff.heading' | t }}

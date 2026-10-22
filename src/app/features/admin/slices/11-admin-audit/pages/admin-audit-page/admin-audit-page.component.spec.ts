@@ -185,6 +185,7 @@ describe('AdminAuditPageComponent', () => {
     const triggers = Array.from(
       element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
     );
+    expect(triggers.length).toBe(1);
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual(['Ayuda: Auditoría']);
     expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
     expect(element().textContent).not.toContain('Historial de acciones administrativas.');
