@@ -1,6 +1,9 @@
 import { Directive, HostListener, inject, input, OnDestroy } from '@angular/core';
 import { IntegrityTelemetryService } from '../data-access/integrity-telemetry.service';
 
+/** Longest INPUT_DELTA window the telemetry contract accepts. */
+const INPUT_WINDOW_MS = 2000;
+
 /** Captures answer-field interactions without changing the form's event flow. */
 @Directive({ selector: '[appIntegrityCapture]', standalone: true })
 export class IntegrityCaptureDirective implements OnDestroy {
@@ -64,7 +67,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
     stats.lastValue = value;
     stats.changedAt ??= Date.now();
     if (!stats.timer) {
-      const timer = setTimeout(() => this.emitDelta(stats, timer), 2000);
+      const timer = setTimeout(() => this.emitDelta(stats, timer), INPUT_WINDOW_MS);
       stats.timer = timer;
       this.timers.add(timer);
     }
@@ -130,7 +133,8 @@ export class IntegrityCaptureDirective implements OnDestroy {
         inserted: stats.inserted,
         deleted: stats.deleted,
         keystrokes: stats.keystrokes,
-        windowMs: Math.max(now - (stats.changedAt ?? now), 1),
+        // A timer always fires a few ms late; the contract caps the window at 2 s and rejects the batch above it.
+        windowMs: Math.min(Math.max(now - (stats.changedAt ?? now), 1), INPUT_WINDOW_MS),
       },
       this.integrityItemVersionId(),
     );

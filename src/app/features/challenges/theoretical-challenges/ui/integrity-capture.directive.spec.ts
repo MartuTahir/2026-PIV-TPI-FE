@@ -97,4 +97,15 @@ describe('IntegrityCaptureDirective', () => {
       12,
     );
   });
+
+  it('never reports an input window above the 2 s the back accepts, even if the timer fires late', () => {
+    vi.useFakeTimers();
+    const field = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    field.value = 'abc';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.setSystemTime(Date.now() + 2_500);
+    vi.advanceTimersByTime(2000);
+    const delta = record.mock.calls.find(([type]) => type === 'INPUT_DELTA');
+    expect(delta?.[1]).toEqual(expect.objectContaining({ windowMs: 2000 }));
+  });
 });
