@@ -17236,6 +17236,34 @@
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
       },
+      "tests": {
+        "title": "Pruebas",
+        "step1": "Una prueba es un grupo de tests de los tests privados del desafío que se corrigen juntos y valen un puntaje.",
+        "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
+        "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
+      },
+      "scoring": {
+        "title": "Modo de puntaje",
+        "step1": "El modo de puntaje define cómo se calcula el puntaje de la prueba a partir de sus tests.",
+        "step2": "Proporcional: da la parte del puntaje que corresponde a los tests aprobados (por ejemplo, 3 de 4 dan el 75 %).",
+        "step3": "Todo o nada: da el puntaje completo solo si aprueban todos los tests; si falla uno, da 0."
+      },
+      "visibility": {
+        "title": "Visibilidad para el alumno",
+        "step1": "Define cuánto ve el alumno del resultado de esta prueba.",
+        "step2": "Sirve para tener tests ocultos: con \"solo puntaje\", el alumno no puede deducir qué se evalúa mirando los nombres de los tests."
+      },
+      "id": {
+        "title": "ID",
+        "step1": "El ID identifica la prueba en el grading.yml y en el resultado de cada entrega.",
+        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
+      },
+      "classMethods": {
+        "title": "Clase de prueba y métodos",
+        "step1": "La clase de prueba es una clase JUnit de los tests privados de la plantilla del desafío.",
+        "step2": "Con \"Métodos específicos de una clase\" elegís qué métodos @Test cuentan para esta prueba; con \"Clase completa\" se corren todos los de la clase.",
+        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
+      },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
@@ -18310,6 +18338,23 @@
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
+    },
+    "visibility": {
+      "label": "Visibilidad para el alumno",
+      "options": {
+        "tests": "Detalle por test",
+        "status": "Solo estado",
+        "score": "Solo puntaje"
+      },
+      "help": {
+        "tests": "Ve cada test aprobado o no.",
+        "status": "Ve si la prueba aprobó y su puntaje.",
+        "score": "Ve únicamente el puntaje."
+      },
+      "summary": {
+        "status": "Visibilidad: solo estado",
+        "score": "Visibilidad: solo puntaje"
+      }
     }
   },
   "breadcrumb": {

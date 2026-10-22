@@ -17236,6 +17236,34 @@
         "step1": "A profile is the environment where your challenge's tests run.",
         "step2": "It sets the image, the time and memory limits and the test types you can add."
       },
+      "tests": {
+        "title": "Tests",
+        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
+        "step3": "The scores of all the tests must add up to exactly 100."
+      },
+      "scoring": {
+        "title": "Scoring mode",
+        "step1": "The scoring mode sets how the test's score is computed from its tests.",
+        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
+        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+      },
+      "visibility": {
+        "title": "Visibility for the student",
+        "step1": "It sets how much of this test's result the student sees.",
+        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names."
+      },
+      "id": {
+        "title": "ID",
+        "step1": "The ID identifies the test in the grading.yml and in the result of each submission.",
+        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores."
+      },
+      "classMethods": {
+        "title": "Test class and methods",
+        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
+        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step3": "If the class is not in the list, you can type its name by hand."
+      },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
@@ -18310,6 +18338,23 @@
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
       "UNSPECIFIED": "The Sandbox rejected this value."
+    },
+    "visibility": {
+      "label": "Visibility for the student",
+      "options": {
+        "tests": "Per-test detail",
+        "status": "Status only",
+        "score": "Score only"
+      },
+      "help": {
+        "tests": "Sees each test, passed or not.",
+        "status": "Sees whether the test passed and its score.",
+        "score": "Sees only the score."
+      },
+      "summary": {
+        "status": "Visibility: status only",
+        "score": "Visibility: score only"
+      }
     }
   },
   "breadcrumb": {
