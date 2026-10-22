@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  TemplateRef,
-} from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -20,7 +12,6 @@ import {
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  IntegrityFlag,
   IntegrityReviewEvent,
   IntegrityReviewQuestion,
 } from '../../data-access/integrity-review.models';
@@ -32,7 +23,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
   selector: 'app-integrity-review-detail-page',
   standalone: true,
   imports: [
-    NgTemplateOutlet,
     GenericBadge,
     GenericButton,
     GenericCard,
@@ -92,15 +82,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                       <generic-badge tone="gold" appearance="outline">
                         {{ flagLabel(flag.code) }}
                       </generic-badge>
-                      @if (flagActions(); as actions) {
-                        <ng-container
-                          [ngTemplateOutlet]="actions"
-                          [ngTemplateOutletContext]="{
-                            $implicit: flag,
-                            evaluationId: attempt.evaluationId,
-                          }"
-                        />
-                      }
                     </section>
                   }
                   @if (question.events.length) {
@@ -185,10 +166,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
   ],
 })
 export class IntegrityReviewDetailPageComponent {
-  readonly flagActions = input<TemplateRef<{
-    $implicit: IntegrityFlag;
-    evaluationId: string;
-  }> | null>(null);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly evaluationId = toSignal(
