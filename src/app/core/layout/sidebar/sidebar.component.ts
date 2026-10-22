@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
-import { scopeOrganizationPath } from '../../organization/organization-route.util';
+import { isPlatformRoute, scopeOrganizationPath } from '../../organization/organization-route.util';
 import {
   injectCurrentUrl,
   isNavItemActive,
@@ -33,11 +33,20 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
           [organizationName]="brandName()"
           [organizationLogoUrl]="brandLogoUrl()"
         />
+      } @else if (isPlatform()) {
+        <a
+          class="brand"
+          [routerLink]="homePath()"
+          [attr.aria-label]="'organization.platform.navigation.brand' | t"
+        >
+          {{ 'organization.platform.navigation.brand' | t }}
+        </a>
       } @else if (logoEnabled) {
         <app-organization-brand class="brand" [homePath]="homePath()" />
       } @else {
-        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
-        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+          {{ brandName() || 'TUP' }}
+        </a>
       }
 
       <ul class="group" role="list">
@@ -88,6 +97,7 @@ export class SidebarComponent {
   readonly routePrefix = input('');
 
   private readonly url = injectCurrentUrl();
+  protected readonly isPlatform = computed(() => isPlatformRoute(this.url()));
 
   protected isActive(item: NavItem): boolean {
     return isNavItemActive(item, this.url());

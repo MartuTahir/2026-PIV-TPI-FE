@@ -17701,6 +17701,7 @@
       "navigation": {
         "organizations": "Organizaciones",
         "label": "Administración de plataforma",
+        "brand": "Plataforma",
         "permissions": "Roles y permisos",
         "accounts": "Cuentas de plataforma"
       },
