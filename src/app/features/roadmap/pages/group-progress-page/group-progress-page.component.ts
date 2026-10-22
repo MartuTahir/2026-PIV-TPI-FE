@@ -14,10 +14,10 @@ import {
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
+  GenericPageLoading,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -63,9 +63,9 @@ interface ProgressLine {
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
+    GenericPageLoading,
     GenericProgress,
     GenericSelect,
-    GenericSpinner,
     GenericTable,
     GenericTableCell,
     GroupComparisonTableComponent,
@@ -80,7 +80,7 @@ interface ProgressLine {
       </header>
 
       @if (groups.isLoading()) {
-        <generic-spinner [label]="'groupProgress.loadingGroups' | t" />
+        <generic-page-loading [title]="'groupProgress.loadingGroups' | t" [level]="2" />
       } @else if (groups.error()) {
         <generic-empty-state
           role="status"
@@ -118,7 +118,7 @@ interface ProgressLine {
           @if (!groupId()) {
             <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
           } @else if (progress.isLoading()) {
-            <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
+            <generic-page-loading [title]="'groupProgress.loadingProgress' | t" [level]="2" />
           } @else if (progress.error()) {
             <generic-empty-state
               role="status"

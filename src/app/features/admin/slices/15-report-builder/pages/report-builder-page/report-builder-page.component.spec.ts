@@ -301,7 +301,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -318,7 +318,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 3,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -441,7 +441,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: { ...CONFIG, groupBy: ['WEEK'] },
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -704,7 +704,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 50 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -744,7 +744,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN
     const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 50 });
+    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
     nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
     await settle();
     expect(text()).toContain('Mostrando 51–100 de 120 filas');

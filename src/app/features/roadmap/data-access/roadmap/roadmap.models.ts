@@ -376,6 +376,21 @@ export type NodeBlockReason =
   | 'group_restricted'
   | 'unknown';
 
+/**
+ * What the student still lacks of a combined rule (HU-59 CA4), as the backend evaluates it: only the
+ * parts that are not met. A met leaf or group is simply absent, so it is read against the full rule.
+ */
+export interface MissingRule {
+  /** How the missing elements combine: all of them (AND) or any one (OR). */
+  op: PrerequisiteMode;
+  /** XP still needed to reach the group's minimum; 0 when it has none or it is reached. */
+  missingXp: number;
+  /** Nodes (or units) of the group not passed yet. */
+  missingElements: string[];
+  /** Child groups that are not met. */
+  missingGroups: MissingRule[];
+}
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
@@ -385,6 +400,10 @@ export interface NodeProgress {
   availableAt?: string;
   /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
   hidden?: boolean;
+  /** What is left of the node's own rule; only with `prerequisite_pending`, absent on an older backend (T-59.5). */
+  missing?: MissingRule;
+  /** What is left of the rule of the node's unit; only with `unit_prerequisite_pending` (T-59.5). */
+  unitMissing?: MissingRule;
 }
 
 export interface Progress {

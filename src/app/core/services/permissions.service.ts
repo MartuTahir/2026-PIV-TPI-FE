@@ -18,6 +18,11 @@ import { TokenStoreService } from './token-store.service';
 const RULES = {
   requestWhitelist: ['PROFESSOR'],
   /**
+   * "Mis keys de IA": the personal API keys of a teacher (llm-service `/me/provider-credentials`
+   * answers a teacher role or GESTOR, never an ADMIN).
+   */
+  managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
+  /**
    * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */

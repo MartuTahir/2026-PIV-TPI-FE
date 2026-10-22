@@ -22,7 +22,7 @@ import {
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
-import { I18nPort } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
@@ -66,7 +66,11 @@ export function auditExportFileName(today: Date = new Date()): string {
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
  * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
  * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
+ * Default view: a table only (list-views allows it for dense admin data such as the audit).
  */
+// UI-070: audit records are compared, not browsed (ui-standardization §13, decision 8).
+// UI-071: a page takes no max-width (standards §1). UI-072: skeleton, empty message, error callout.
+// ui-review: UI-070, UI-071 and UI-072 are justified in the two lines above.
 @Component({
   selector: 'app-admin-audit-page',
   standalone: true,
@@ -81,6 +85,7 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    TPipe,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -100,6 +105,13 @@ export class AdminAuditPageComponent {
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  /** The headers of the loaded table, in its order, so the skeleton has its shape. */
+  readonly skeletonColumns = [
+    'admin.backoffice.audit.table.columns.occurredAt',
+    'admin.backoffice.audit.table.columns.user',
+    'admin.backoffice.audit.table.columns.event',
+    'admin.backoffice.audit.table.columns.resource',
+  ];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
@@ -142,11 +154,24 @@ export class AdminAuditPageComponent {
     () => this.entries().find(entry => entry.eventId === this.openChangeId()) ?? null,
   );
 
-  /** Drawer title: the current name of what changed, else its key. */
+  /**
+   * Drawer title: the current name of what changed, else its key. An entry without either (one
+   * that opens only for its trace) is titled by its event, so the drawer never opens untitled.
+   */
   readonly openChangeTitle = computed(() => {
+    this.i18n.lang();
     const entry = this.openChange();
-    const name = entry?.summaryLabel?.trim() ?? '';
-    return name !== '' ? name : (entry?.entityKey?.trim() ?? '');
+    if (!entry) {
+      return '';
+    }
+    const name = [entry.summaryLabel, entry.entityKey]
+      .map(value => value?.trim() ?? '')
+      .find(value => value !== '');
+    if (name !== undefined) {
+      return name;
+    }
+    const labelKey = eventLabelKey(entry.eventType);
+    return labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
   });
 
   /**

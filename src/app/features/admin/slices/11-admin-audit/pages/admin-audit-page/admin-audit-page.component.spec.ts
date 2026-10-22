@@ -165,6 +165,33 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
 
+  it('init_showsOneVisibleLevelOneTitle', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Auditoría');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
+  });
+
+  it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the skeleton has the four columns of the loaded table, with no native table
+    const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
+      cell.textContent?.trim(),
+    );
+    expect(headers).toEqual(['Cuándo', 'Usuario', 'Evento', 'Recurso y detalle']);
+    expect(element().querySelector('table')).toBeNull();
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Cargando el historial de auditoría…',
+    );
+  });
+
   describe('before/after drawer (S3-15)', () => {
     const change: AuditEntry = {
       ...entry,
@@ -189,6 +216,20 @@ describe('AdminAuditPageComponent', () => {
       // The key goes first: the title is the name, and the filter and the CSV use the key.
       expect(page.openChangeSubtitle()).toBe('PAR-13 · Cambio de parámetro · 26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
+    });
+
+    it('showChange_entryWithoutNameOrKey_titlesTheDrawerByItsEvent', async () => {
+      // GIVEN an entry that opens only for its trace: no current name and no key
+      const traced: AuditEntry = { ...entry, correlationId: 'req-9f2c' };
+      await createFixture({ value: { items: [traced], total: 1, nextOffset: null } });
+
+      // WHEN
+      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Cambio de parámetro');
+      expect(document.body.querySelector('.trace-id')?.textContent?.trim()).toBe('req-9f2c');
     });
 
     it('closeChange_openDrawer_closesIt', async () => {

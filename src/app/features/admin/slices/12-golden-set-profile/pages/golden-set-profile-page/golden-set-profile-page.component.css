@@ -9,7 +9,7 @@
 
 .page-head {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .page-subtitle {
@@ -21,15 +21,15 @@
   display: grid;
   margin: 0;
   border: 1px solid var(--tpi-border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-card);
   background: var(--tpi-surface);
 }
 
 .profile-row {
   display: grid;
   grid-template-columns: minmax(10rem, 1fr) 2fr;
-  gap: 0.75rem;
-  padding: 0.625rem 1rem;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--tpi-border);
 }
 
@@ -50,19 +50,19 @@
 .page-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 @media (width <= 40rem) {
   .profile-row {
     grid-template-columns: 1fr;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 }
 
 .notice-detail {
-  margin: 0.25rem 0 0.5rem;
-  font-size: 0.8125rem;
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
 }

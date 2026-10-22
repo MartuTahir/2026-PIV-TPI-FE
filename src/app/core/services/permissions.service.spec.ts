@@ -35,6 +35,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   PROFESSOR: [
     'requestWhitelist',
+    'managePersonalAiKeys',
     'authorChallenges',
     'correctAttempts',
     'manageCourseCatalog',
@@ -48,6 +49,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   GESTOR: [
+    'managePersonalAiKeys',
     'manageUsers',
     'manageWhitelist',
     'editCourseCatalog',

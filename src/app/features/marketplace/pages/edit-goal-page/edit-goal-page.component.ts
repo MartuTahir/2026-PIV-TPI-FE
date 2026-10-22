@@ -143,6 +143,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
             (saveChanges)="onSubmit({ request: $event })"
+            (saveAndPublish)="onSaveAndPublish({ request: $event })"
             (cancelled)="goBack()"
           />
         }
@@ -287,6 +288,9 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
       this.goalId();
       this.submitForbidden.set(false);
       this.closedByServer.set(false);
+      this.lastPayload = null;
+      this.errorDetail.set(undefined);
+      this.fieldErrors.set({});
     });
   }
 
@@ -300,6 +304,11 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
     this.sendUpdate(event.request);
   }
 
+  /** Saves and publishes in one transaction, so a publication failure saves no partial changes. */
+  onSaveAndPublish(event: { request: GoalUpdateRequest }): void {
+    this.onSubmit({ request: { ...event.request, publish: true } });
+  }
+
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendUpdate(this.lastPayload);
@@ -307,33 +316,43 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
   }
 
   private sendUpdate(req: GoalUpdateRequest): void {
+    const courseId = this.courseId();
+    const goalId = this.goalId();
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
 
-    this.goalsService.update(this.courseId(), Number(this.goalId()), req).subscribe({
+    this.goalsService.update(courseId, Number(goalId), req).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.saved'));
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.toast.success(
+          this.i18n.t(
+            req.publish
+              ? 'marketplace.goals.manage.toasts.published'
+              : 'marketplace.goals.manage.toasts.saved',
+          ),
+        );
+        this.leave.leaveAfterSave(['/marketplace/manage', courseId, 'goals']);
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
-        if (isCourseClosedError(err)) {
-          this.closedByServer.set(true);
-        } else if (isMarketForbidden(err)) {
-          this.submitForbidden.set(true);
-        } else {
-          this.errorDetail.set(
-            marketErrorMessage(
-              this.i18n,
-              err,
-              this.i18n.t('marketplace.goals.manage.toasts.error'),
-            ),
-          );
-          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
-        }
+        if (this.courseId() !== courseId || this.goalId() !== goalId) return;
+        this.onRequestError(err);
       },
     });
+  }
+
+  private onRequestError(err: unknown): void {
+    if (isCourseClosedError(err)) {
+      this.closedByServer.set(true);
+    } else if (isMarketForbidden(err)) {
+      this.submitForbidden.set(true);
+    } else {
+      this.errorDetail.set(
+        marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
+      );
+      this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+    }
   }
 }

@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { AuditChangeDrawerComponent } from './audit-change-drawer.component';
+import { AuditChangeDrawerComponent, COPIED_FEEDBACK_MS } from './audit-change-drawer.component';
 
 const CHANGE: AuditEntry = {
   eventId: 'evt-1',
@@ -21,7 +21,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
 
   const render = (entry: AuditEntry | null): HTMLElement => {
     fixture.componentRef.setInput('entry', entry);
-    fixture.componentRef.setInput('title', entry?.summaryLabel ?? '');
+    fixture.componentRef.setInput('heading', entry?.summaryLabel ?? '');
     fixture.componentRef.setInput('subtitle', 'Cambio de parámetro · 20/10/2026 14:30');
     fixture.detectChanges();
     return document.body;
@@ -67,6 +67,101 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     expect(page.querySelector('app-audit-diff')).toBeNull();
     expect(page.textContent).toContain('Esta entrada no trae el detalle del cambio.');
+  });
+
+  describe('trace', () => {
+    const TRACEPARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
+    afterEach(() => {
+      vi.useRealTimers();
+      if (originalClipboard) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    });
+
+    /** Replaces the read-only `navigator.clipboard` of jsdom with a spy. */
+    function stubClipboard(): ReturnType<typeof vi.fn> {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      return writeText;
+    }
+
+    it('entryWithTrace_showsItWhole', () => {
+      // GIVEN
+      const entry: AuditEntry = { ...CHANGE, correlationId: TRACEPARENT };
+
+      // WHEN
+      const page = render(entry);
+
+      // THEN: support needs the whole id, not a preview
+      expect(page.querySelector('.trace-id')?.textContent?.trim()).toBe(TRACEPARENT);
+      expect(page.textContent).toContain('Traza');
+    });
+
+    it('entryWithoutTrace_saysNoneWasRecorded', () => {
+      // GIVEN
+      const entry: AuditEntry = { ...CHANGE, correlationId: '  ' };
+
+      // WHEN
+      const page = render(entry);
+
+      // THEN
+      expect(page.querySelector('.trace-id')).toBeNull();
+      expect(page.textContent).toContain('Sin traza registrada');
+    });
+
+    it('copyButton_click_copiesTheTraceAndAnnouncesIt', async () => {
+      // GIVEN
+      vi.useFakeTimers();
+      const writeText = stubClipboard();
+      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
+      const button = page.querySelector<HTMLButtonElement>('.trace button');
+
+      // WHEN
+      button?.click();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      // THEN
+      expect(button?.getAttribute('aria-label')).toBe('Copiar traza');
+      expect(writeText).toHaveBeenCalledWith(TRACEPARENT);
+      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Traza copiada');
+    });
+
+    it('copyButton_clipboardRefusesTheWrite_announcesNothing', async () => {
+      // GIVEN
+      const writeText = stubClipboard();
+      writeText.mockRejectedValue(new Error('NotAllowedError'));
+      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
+
+      // WHEN
+      await fixture.componentInstance.copyTrace(TRACEPARENT);
+      fixture.detectChanges();
+
+      // THEN: "copied" is never said for a trace the clipboard did not take
+      expect(fixture.componentInstance.copied()).toBeNull();
+      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    });
+
+    it('copyButton_afterTheFeedbackTime_goesBackToCopy', async () => {
+      // GIVEN
+      vi.useFakeTimers();
+      stubClipboard();
+      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
+      page.querySelector<HTMLButtonElement>('.trace button')?.click();
+      await Promise.resolve();
+
+      // WHEN
+      vi.advanceTimersByTime(COPIED_FEEDBACK_MS);
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.copied()).toBeNull();
+      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    });
   });
 
   it('closingTheDrawer_emitsClosed', () => {

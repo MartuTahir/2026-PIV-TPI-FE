@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { injectVerdictView } from '../../data-access/calibration-verdict-view';
 import { CalibrationVerdictView } from '../../data-access/calibration-verdict.models';
 
 // The task was planned as an "automatic switch" banner, but llm-service never activates a model
@@ -13,18 +15,17 @@ import { CalibrationVerdictView } from '../../data-access/calibration-verdict.mo
  */
 @Component({
   selector: 'app-calibration-alert-banner',
-  imports: [GenericButton, GenericCallout],
+  imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @if (visible()) {
       <!-- Empty kit title: its default "Error" fails WCAG AA contrast on the dark theme. -->
       <generic-callout tone="danger" [title]="''">
         <p role="alert">
-          <strong>Evaluador fuera de tolerancia.</strong>
-          {{ crossedLimits() }} El modelo sigue activo: elegí un modelo de reserva y conmutalo desde
-          la lista.
+          <strong>{{ 'admin.calibration.verdict.outOfToleranceTitle' | t }}</strong>
+          {{ details() }}
         </p>
         <generic-button variant="ghost" size="sm" (click)="reviewReserves.emit()">
-          Ver modelos de reserva
+          {{ 'admin.calibration.verdict.reviewReserves' | t }}
         </generic-button>
       </generic-callout>
     }
@@ -32,19 +33,34 @@ import { CalibrationVerdictView } from '../../data-access/calibration-verdict.mo
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationAlertBannerComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Verdict of the last run of the active evaluator. */
   readonly view = input.required<CalibrationVerdictView>();
 
   /** Emits when the admin asks to see the models a switch can go to. */
   readonly reviewReserves = output<void>();
 
-  readonly visible = computed(() => this.view().verdict === 'OUT_OF_TOLERANCE');
+  /** The verdict in the active language and SYS-04 number format. */
+  private readonly resolvedView = injectVerdictView(this.view);
 
-  /** "Error promedio: 6,2 puntos (máximo 5 puntos)." for each crossed limit. */
-  readonly crossedLimits = computed(() =>
-    this.view()
+  readonly visible = computed(() => this.resolvedView().verdict === 'OUT_OF_TOLERANCE');
+
+  /**
+   * What follows the title: "Error promedio: 6,2 puntos (máximo 5 puntos)." for each crossed
+   * limit, then what the admin can do. Each sentence comes whole from the dictionary, so a
+   * translation can reorder it, and a verdict without measures leaves no double space.
+   */
+  readonly details = computed(() => {
+    const crossed = this.resolvedView()
       .measures.filter(measure => measure.exceeded)
-      .map(measure => `${measure.label}: ${measure.value} (${measure.limit}).`)
-      .join(' '),
-  );
+      .map(measure =>
+        this.i18n.t('admin.calibration.verdict.crossedLimit', {
+          label: measure.label,
+          value: measure.value,
+          limit: measure.limit,
+        }),
+      );
+    return [...crossed, this.i18n.t('admin.calibration.verdict.outOfToleranceBody')].join(' ');
+  });
 }

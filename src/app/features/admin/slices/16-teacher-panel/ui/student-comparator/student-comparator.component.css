@@ -5,14 +5,14 @@
 .comparator-layout {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--space-5);
 }
 
 .comparator-selectors {
   display: flex;
   align-items: flex-end;
-  gap: 1rem;
-  padding: 1rem;
+  gap: var(--space-4);
+  padding: var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md, 0.5rem);
@@ -23,13 +23,13 @@
 }
 
 .swap-action {
-  padding-bottom: 0.25rem;
+  padding-bottom: var(--space-1);
 }
 
 .comparison-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--space-5);
 }
 
 @media (width >= 48rem) {
@@ -41,8 +41,8 @@
 .student-column {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.25rem;
+  gap: var(--space-4);
+  padding: var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md, 0.5rem);
@@ -51,15 +51,15 @@
 .student-header {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding-bottom: 1rem;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--tpi-border);
 }
 
 .student-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .student-name {
@@ -70,15 +70,15 @@
 .metric-block {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  gap: var(--space-2);
+  padding: var(--space-3);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-sm, 0.25rem);
 }
 
 .metric-block h5 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-1);
   text-transform: uppercase;
   color: var(--accent-secondary, var(--tpi-primary));
 }
@@ -86,14 +86,14 @@
 .gamif-metrics {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .hearts-row {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: var(--space-1);
 }
 
 .heart-icon {
@@ -108,15 +108,15 @@
 .perf-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .chips {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .mini-timeline {
@@ -125,14 +125,14 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .mini-timeline li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .action-ts {
@@ -145,6 +145,6 @@
 }
 
 .empty-comparator {
-  padding: 3rem 1rem;
+  padding: var(--space-7) var(--space-4);
   text-align: center;
 }

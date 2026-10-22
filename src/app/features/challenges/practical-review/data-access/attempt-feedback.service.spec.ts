@@ -217,4 +217,82 @@ describe('AttemptFeedbackService', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.attempts.map(a => a.attemptId)).toEqual(['a']);
   });
+
+  it('reads the history of one student for the teacher route and maps it to the attempt list', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.studentChallengeAttempts(() => ({
+        challengeId: 'c1',
+        courseId: 'course',
+        studentId: 's1',
+      })),
+    );
+    TestBed.tick();
+    http
+      .expectOne('/api/engine-challenge/challenges/c1/attempts?courseId=course&studentId=s1')
+      .flush([
+        {
+          attempt_id: 'a2',
+          attempt_number: 2,
+          status: 'COMPLETED',
+          started_at: '2026-10-09T11:00:00',
+          completed_at: '2026-10-09T11:30:00',
+          score: 6,
+          effective_score: 4.5,
+          verdict: 'PASSED',
+          closure_reason: null,
+          late: false,
+        },
+        {
+          attempt_id: 'a1',
+          attempt_number: 1,
+          status: 'COMPLETED',
+          started_at: '2026-10-09T10:00:00',
+          completed_at: '2026-10-09T10:30:00',
+          score: 8,
+          effective_score: 8,
+          verdict: 'PASSED',
+          closure_reason: null,
+          late: null,
+        },
+      ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.courseId).toBe('course');
+    expect(resource.value()?.title).toBeNull();
+    expect(resource.value()?.attempts.map(a => a.attemptId)).toEqual(['a1', 'a2']);
+    expect(resource.value()?.attempts[0]).toEqual({
+      attemptId: 'a1',
+      attemptNumber: 1,
+      status: 'COMPLETED',
+      startedAt: '2026-10-09T10:00:00',
+      completedAt: '2026-10-09T10:30:00',
+      score: 8,
+      effectiveScore: 8,
+      verdict: 'PASSED',
+      closureReason: null,
+      late: false,
+    });
+    expect(resource.value()?.attempts[1]?.effectiveScore).toBe(4.5);
+  });
+
+  it('does not request the teacher history without a student', () => {
+    TestBed.runInInjectionContext(() => service.studentChallengeAttempts(() => undefined));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('reads the progress of one student through studentId, apart from the own progress', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.progress(() => ({ courseId: 'course', challengeId: 'c1', studentId: 's1' })),
+    );
+    TestBed.tick();
+    http
+      .expectOne('/api/engine-challenge/courses/course/progress?studentId=s1&page=0&size=48')
+      .flush({
+        content: [{ challenge_id: 'c1', attempts_used: 2, attempts_left: 1, counted_score: 7 }],
+        page: 0,
+        total_pages: 1,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()).toEqual({ attemptsUsed: 2, attemptsLeft: 1, countedScore: 7 });
+  });
 });

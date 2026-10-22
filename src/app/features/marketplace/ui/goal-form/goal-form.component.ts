@@ -249,6 +249,7 @@ function parseAmount(raw: string): number | undefined {
 
                 <generic-textarea
                   [label]="'marketplace.goals.manage.form.customDescription' | t"
+                  [placeholder]="templateDescription()"
                   [error]="fieldError('rewardCustomDescription')"
                   [hint]="
                     hasContributions()
@@ -518,6 +519,16 @@ function parseAmount(raw: string): number | undefined {
             {{ 'marketplace.goals.manage.form.publishGoal' | t }}
           </generic-button>
         } @else {
+          @if (isDraft()) {
+            <generic-button
+              variant="secondary"
+              [disabled]="submitting()"
+              (click)="submitSaveAndPublish()"
+            >
+              {{ 'marketplace.goals.manage.form.saveAndPublish' | t }}
+            </generic-button>
+          }
+
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
             {{ 'marketplace.goals.manage.form.saveChanges' | t }}
           </generic-button>
@@ -541,9 +552,12 @@ export class GoalFormComponent {
   readonly saveDraft = output<GoalCreateRequest>();
   readonly publishGoal = output<GoalCreateRequest>();
   readonly saveChanges = output<GoalUpdateRequest>();
+  readonly saveAndPublish = output<GoalUpdateRequest>();
   readonly cancelled = output<void>();
 
   readonly isEdit = computed(() => !!this.initialGoal());
+  /** Only a draft can still be published, so the edit form offers it just then. */
+  readonly isDraft = computed(() => this.initialGoal()?.status === 'DRAFT');
   readonly hasContributions = computed(() => {
     const goal = this.initialGoal();
     if (!goal) return false;
@@ -817,6 +831,12 @@ export class GoalFormComponent {
   readonly selectedTemplateItemType = computed((): ItemType | undefined => {
     const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
     return tpl?.itemType;
+  });
+
+  /** An empty custom description is saved as the template's, so the field shows it as a hint. */
+  readonly templateDescription = computed(() => {
+    const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
+    return tpl?.description ?? '';
   });
 
   readonly benefitTypeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1294,9 +1314,21 @@ export class GoalFormComponent {
   }
 
   submitUpdate(): void {
+    const patch = this.validUpdatePatch();
+    if (patch) this.saveChanges.emit(patch);
+  }
+
+  submitSaveAndPublish(): void {
+    if (!this.isDraft()) return;
+    const patch = this.validUpdatePatch();
+    if (patch) this.saveAndPublish.emit(patch);
+  }
+
+  /** The PATCH for the edit form, or undefined (focusing the first invalid field) when it fails validation. */
+  private validUpdatePatch(): GoalUpdateRequest | undefined {
     this.touched.set(true);
     const initial = this.initialGoal();
-    if (!initial) return;
+    if (!initial) return undefined;
 
     const payload = this.currentCreatePayload();
     const hasContribs = this.hasContributions();
@@ -1324,9 +1356,9 @@ export class GoalFormComponent {
     const errors = validateGoalUpdate(initial, patch);
     if (Object.keys(errors).length > 0) {
       this.focusFirstInvalid();
-      return;
+      return undefined;
     }
 
-    this.saveChanges.emit(patch);
+    return patch;
   }
 }

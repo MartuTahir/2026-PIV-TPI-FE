@@ -92,7 +92,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
     EvidenceTelemetryComponent,
   ],
   template: `
-    @if (cohortId() && studentId() && challengeId()) {
+    @if (!embedded() && cohortId() && studentId() && challengeId()) {
       <app-back-link
         [to]="['/courses', cohortId(), 'grades']"
         [queryParams]="{ studentId: studentId(), challengeId: challengeId() }"
@@ -152,6 +152,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
           @if (summary(); as data) {
             <app-evidence-summary-header
               [summary]="data"
+              [embedded]="embedded()"
               [studentName]="studentName()"
               [timeRange]="selectedRange()"
               (flagClicked)="onFlagClicked($event)"
@@ -451,6 +452,11 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
 export class EvidencePanelPageComponent {
   /** The attempt id, from the route (`withComponentInputBinding`). */
   readonly intentoId = input<string | undefined>(undefined);
+  /**
+   * Inside the teacher review of an attempt, which already shows its own header and back link:
+   * this panel then hides its page header, the summary title and the back link.
+   */
+  readonly embedded = input(false);
   readonly cohortId = input<string>();
   readonly studentId = input<string>();
   readonly challengeId = input<string>();

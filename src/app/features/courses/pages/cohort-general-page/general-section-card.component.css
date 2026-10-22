@@ -21,14 +21,17 @@
   border: 0;
 }
 
+/* The kit's tpi-card/tpi-studs carry the look of each appearance: square with studs and a hard
+   shadow in arcade, rounded in sober. The unit keeps its own padding and the accent on the left. */
 .section-card {
   --section-accent: var(--tpi-primary);
 
   position: relative;
+  padding: 0;
   border: 1px solid var(--tpi-border);
   border-left: 5px solid var(--section-accent);
-  border-radius: 9px;
-  background: var(--tpi-bg);
+  border-radius: var(--radius-card);
+  background-color: var(--tpi-bg);
   overflow: visible;
 }
 
@@ -36,8 +39,23 @@
   z-index: 10;
 }
 
+/* Arcade adopts the kit's square geometry, studs and hard shadow while the sober
+   appearance keeps the existing rounded, low-emphasis surface. */
+:root:not([data-appearance='sober']) .section-card {
+  border: var(--border-width) solid var(--section-accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+:root:not([data-appearance='sober']) .section-card:focus-within {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
 .section-card.banner {
-  background: linear-gradient(
+  background-color: var(--tpi-bg);
+  background-image: linear-gradient(
     100deg,
     color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
     var(--tpi-bg)
@@ -206,6 +224,13 @@
   line-height: 1.25;
 }
 
+:root:not([data-appearance='sober']) .section-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-title-3);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
 .section-description,
 .section-content {
   color: var(--tpi-text-secondary);
@@ -263,6 +288,19 @@
   top: 0.5rem;
   right: 0.5rem;
   z-index: 5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-appearance='sober']) .section-card {
+    transition:
+      transform 120ms var(--ease-out),
+      box-shadow 120ms var(--ease-out);
+  }
+
+  :root:not([data-appearance='sober']) .section-card:hover {
+    box-shadow: 5px 5px 0 var(--tpi-text);
+    transform: translate(-2px, -2px);
+  }
 }
 
 @media (width <= 560px) {
