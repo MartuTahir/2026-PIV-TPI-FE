@@ -129,14 +129,6 @@ export class HelpMascotStage {
     const delta = Math.min(Math.max(time - this.lastTime, 0.001), 0.05);
     this.lastTime = time;
 
-    const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
-    if (
-      this.canvas &&
-      (this.canvas.parentElement !== container || container.lastElementChild !== this.canvas)
-    ) {
-      container.appendChild(this.canvas);
-    }
-
     const pose = this.motion.update(time);
     const requests = this.motion.takeClipRequests();
     const area = this.request.area() ?? this.lastArea;
@@ -193,29 +185,44 @@ export class HelpMascotStage {
     if (this.canvas) return this.canvas;
     const canvas = this.document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
-    // Inline style: the canvas lives on `.cdk-overlay-container` (or `document.body`), outside any component view encapsulation.
-    // Set to 99999 and re-promoted to the end of container so the mascot renders in front of overlays and popovers.
+    // Inline style: the canvas lives on `document.body`, outside any component view encapsulation.
+    // The CDK opens the help pop as a native `popover` (browser top layer), which no z-index can
+    // beat. So the canvas is a manual popover too: shown after the pop, it is drawn above it.
+    // The reset (margin, border, background...) undoes the browser's default popover styles.
     canvas.style.cssText =
-      'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999';
+      'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;' +
+      'margin:0;padding:0;border:0;background:transparent;overflow:visible;' +
+      'pointer-events:none;z-index:99999';
+    if (this.supportsPopover(canvas)) canvas.setAttribute('popover', 'manual');
     canvas.hidden = true;
-    const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
-    container.appendChild(canvas);
+    this.document.body.appendChild(canvas);
     this.canvas = canvas;
     return canvas;
   }
 
+  /** Shows the canvas on top of everything, including the pop already open in the top layer. */
   private raise(): void {
-    if (this.canvas) {
-      this.canvas.hidden = false;
-      const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
-      if (this.canvas.parentElement !== container || container.lastElementChild !== this.canvas) {
-        container.appendChild(this.canvas);
-      }
+    const canvas = this.canvas;
+    if (!canvas) return;
+    canvas.hidden = false;
+    if (!this.supportsPopover(canvas)) {
+      if (this.document.body.lastElementChild !== canvas) this.document.body.appendChild(canvas);
+      return;
     }
+    // Re-entering the top layer puts it last, i.e. above the popover opened before it.
+    if (canvas.matches(':popover-open')) canvas.hidePopover();
+    canvas.showPopover();
   }
 
   private lower(): void {
-    if (this.canvas) this.canvas.hidden = true;
+    const canvas = this.canvas;
+    if (!canvas) return;
+    if (this.supportsPopover(canvas) && canvas.matches(':popover-open')) canvas.hidePopover();
+    canvas.hidden = true;
+  }
+
+  private supportsPopover(canvas: HTMLCanvasElement): boolean {
+    return typeof canvas.showPopover === 'function' && typeof canvas.hidePopover === 'function';
   }
 
   /** Vector from the center of the mascot's spot to the info button, in scene units. */
