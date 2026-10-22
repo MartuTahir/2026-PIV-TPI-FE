@@ -449,6 +449,70 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     );
   });
 
+  describe('the mascot of the empty and error states', () => {
+    const moods = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): (string | null)[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.state-mascot [data-mood]'),
+      ).map(element => element.getAttribute('data-mood'));
+
+    it('rests on an empty history, the only empty state of a course with material', () => {
+      expect(moods(render())).toEqual(['idle']);
+    });
+
+    it('is startled when the courses cannot be loaded, and keeps the retry', () => {
+      cohorts.value.set(undefined);
+      cohorts.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('rests when the user has no course to ask in', () => {
+      cohorts.value.set({ content: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle']);
+    });
+
+    it('rests when the course has no material, next to the history', () => {
+      material.value.set({ items: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle', 'idle']);
+      expect(text(fixture)).toContain('Este curso no tiene material para generar preguntas');
+    });
+
+    it('is startled when the material cannot be loaded, and keeps the retry', () => {
+      material.value.set(undefined);
+      material.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toContain('oops');
+      expect(text(fixture)).toContain('No pudimos cargar el material del curso');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is startled when the history cannot be loaded, and keeps the retry', () => {
+      requests.value.set(undefined);
+      requests.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus pedidos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is decorative: it never replaces the message of the state', () => {
+      const fixture = render();
+
+      const svg = (fixture.nativeElement as HTMLElement).querySelector('.state-mascot svg');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(text(fixture)).toContain('Todavía no pediste preguntas en este curso');
+    });
+  });
+
   describe('the steps of the followed request', () => {
     const steps = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement[] =>
       Array.from(
