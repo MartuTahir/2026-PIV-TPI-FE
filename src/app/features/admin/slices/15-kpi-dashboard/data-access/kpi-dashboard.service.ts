@@ -3,34 +3,61 @@ import { Injectable, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 import { CsatKpi } from './csat-kpi.models';
 
 /** Endpoint of the platform CSAT KPIs owned by the Backoffice (ADMIN, HU13). */
 export const KPI_ENDPOINT = '/backoffice/reports/platform';
 
+/** Endpoint to download the platform KPIs: the consolidated and one row per course (ADMIN). */
+export const PLATFORM_KPIS_EXPORT_ENDPOINT = '/backoffice/reports/platform/kpis/export';
+
 /**
- * Builds the endpoint to download a course's KPI report as CSV (HU22 / S3-26).
+ * Builds the endpoint to download a course's KPIs in any format (HU22).
  *
  * @param courseId course identifier
  * @returns the relative endpoint URL
  */
-export function courseKpisCsvEndpoint(courseId: string): string {
-  return `/backoffice/reports/courses/${encodeURIComponent(courseId)}/kpis.csv`;
+export function courseKpisExportEndpoint(courseId: string): string {
+  return `/backoffice/reports/courses/${encodeURIComponent(courseId)}/kpis/export`;
+}
+
+/** Extension of the saved file per format; a new format adds its entry here. */
+export const KPI_EXPORT_EXTENSIONS: Readonly<Record<ReportExportFormat, string>> = {
+  CSV: 'csv',
+  PDF: 'pdf',
+  XLSX: 'xlsx',
+};
+
+/** What a KPI download asks for: a course, or the platform when the id is null. */
+export interface KpiExportRequest {
+  /** Course to download; null downloads the platform. */
+  courseId: string | null;
+  format: ReportExportFormat;
 }
 
 /**
- * File name of a downloaded course KPI report, e.g. `kpis-curso-curs-2w2.csv`.
+ * Name of a saved KPI file, e.g. `kpis-curso_20261022.pdf`. It never carries the course id,
+ * which can be a UUID: the course is in the file itself, by its name.
  *
- * @param courseId the course identifier
- * @returns readable CSV filename
+ * @param scope whether the file is of one course or of the platform
+ * @param format file format
+ * @param today day of the download, for the date in the name
+ * @returns the file name, with the extension of the format
  */
-export function courseKpiCsvFileName(courseId: string): string {
-  const safeId = courseId
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-');
-  return `kpis-curso-${safeId}.csv`;
+export function kpiExportFileName(
+  scope: 'course' | 'platform',
+  format: ReportExportFormat,
+  today: Date,
+): string {
+  const day = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('');
+  const prefix = scope === 'course' ? 'kpis-curso' : 'kpis-plataforma';
+  return `${prefix}_${day}.${KPI_EXPORT_EXTENSIONS[format]}`;
 }
 
 /**
@@ -66,25 +93,16 @@ export class KpiDashboardService {
   });
 
   /**
-   * Downloads the CSV export for a course's KPIs (HU22 / S3-26).
+   * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no
+   * period, so no date travels with the request.
    *
-   * @param courseId course identifier
-   * @param dateRange optional date range filter (SYS-05 / S3-24)
-   * @returns an Observable emitting the CSV file content as a Blob
+   * @param courseId course identifier; null downloads the platform
+   * @param format file format
+   * @returns an Observable emitting the file as a Blob
    */
-  downloadCourseKpisCsv(
-    courseId: string,
-    dateRange?: { from?: string; to?: string },
-  ): Observable<Blob> {
-    const params: Record<string, string> = {};
-    if (dateRange?.from) {
-      params['from'] = dateRange.from;
-    }
-    if (dateRange?.to) {
-      params['to'] = dateRange.to;
-    }
-    return this.httpService.getBlob(courseKpisCsvEndpoint(courseId), {
-      params: Object.keys(params).length > 0 ? params : undefined,
-    });
+  downloadKpisExport(courseId: string | null, format: ReportExportFormat): Observable<Blob> {
+    const endpoint =
+      courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
+    return this.httpService.getBlob(endpoint, { params: { format } });
   }
 }
