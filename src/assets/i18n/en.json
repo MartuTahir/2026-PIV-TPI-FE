@@ -10684,8 +10684,7 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
-      "createChallenge": "Create challenge",
-      "addChallenge": "Add challenge",
+      "challenge": "Challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -15153,6 +15152,8 @@
         "PRACTICAL": "Practical"
       }
     },
+    "createChallenge": "Create a new challenge",
+    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",

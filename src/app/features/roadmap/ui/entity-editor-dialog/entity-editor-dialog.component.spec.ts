@@ -708,6 +708,7 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
     fixture.componentRef.setInput('initialChallengeId', initialChallengeId);
     fixture.componentRef.setInput('challengePool', pool);
+    fixture.componentRef.setInput('canCreateChallenge', true);
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -724,6 +725,47 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
       imports: [EntityEditorDialogComponent],
       providers: [provideSpanishI18n()],
     });
+  });
+
+  it('offers authoring a new challenge from the node draft and hands over what was typed', async () => {
+    await openNode(EMPTY_POOL);
+    component.title.set('Nuevo desafío');
+    component.description.set('Enunciado');
+    fixture.detectChanges();
+    let result: EditorResult | undefined;
+    component.createChallenge.subscribe(r => (result = r));
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(b => b.textContent?.includes('Crear un desafío nuevo'));
+
+    button?.click();
+    fixture.detectChanges();
+
+    expect(result?.title).toBe('Nuevo desafío');
+    expect(result?.description).toBe('Enunciado');
+    expect(result?.nodeType).toBe('theoretical-challenge');
+  });
+
+  it('does not offer authoring a challenge when the role cannot complete the flow', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', false);
+    fixture.detectChanges();
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).map(b => b.textContent ?? '');
+
+    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
+  });
+
+  it('does not offer it when editing a node that already exists', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('isNew', false);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).map(b => b.textContent ?? '');
+    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
   });
 
   it('does not offer saving when the Motor has no challenge of that type', async () => {
