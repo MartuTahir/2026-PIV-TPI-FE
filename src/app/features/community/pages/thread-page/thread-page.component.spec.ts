@@ -145,7 +145,6 @@ describe('ThreadPageComponent', () => {
     'community.thread.deleteConfirm.successAnswer': 'Respuesta eliminada correctamente.',
     'community.thread.deleteConfirm.error':
       'No se pudo eliminar el contenido. Intenta de nuevo más tarde.',
-    'community.thread.deletedByAuthor': 'Eliminado por su autor',
     'community.thread.deletedContent': 'Contenido eliminado',
   };
 

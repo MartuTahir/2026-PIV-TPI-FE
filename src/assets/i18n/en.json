@@ -18170,7 +18170,6 @@
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
       },
-      "deletedByAuthor": "Deleted by author",
       "deletedContent": "Deleted content"
     },
     "votes": {
