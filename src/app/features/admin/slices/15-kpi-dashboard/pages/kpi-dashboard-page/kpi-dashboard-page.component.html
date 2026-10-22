@@ -1,7 +1,11 @@
 <section class="kpi-dashboard-page">
   <header class="page-head">
     <div class="head-titles">
-      <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.satisfactionKpis" />
+      </div>
       <p class="page-subtitle">{{ 'admin.kpiDashboard.subtitle' | t }}</p>
     </div>
   </header>
@@ -147,9 +151,12 @@
 
         @if (!insufficientSample() && !availableAfterCourseClose()) {
           <div class="kpi-distribution">
-            <generic-title [level]="2">
-              {{ 'admin.kpiDashboard.distribution.title' | t }}
-            </generic-title>
+            <div class="title-row">
+              <generic-title [level]="2">
+                {{ 'admin.kpiDashboard.distribution.title' | t }}
+              </generic-title>
+              <app-help-hint [topic]="help.starDistribution" />
+            </div>
             <dl class="star-distribution">
               @for (star of stars; track star) {
                 <div class="star-row">

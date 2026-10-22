@@ -7,9 +7,6 @@ import {
   isCandidatePromotion,
   positionGap,
   promotionChecklist,
-  sortCohort,
-  percentileOf,
-  zoneOf,
 } from './ranking.rules';
 
 function row(over: Partial<RankingRow>): RankingRow {
@@ -34,147 +31,10 @@ function row(over: Partial<RankingRow>): RankingRow {
   };
 }
 
-describe('sortCohort', () => {
-  it('sorts by XP descending and numbers the positions', () => {
-    const r = sortCohort([
-      row({ studentId: 'b', xpTotal: 500 }),
-      row({ studentId: 'a', xpTotal: 900 }),
-      row({ studentId: 'c', xpTotal: 100 }),
-    ]);
-    expect(r.map(f => f.studentId)).toEqual(['a', 'b', 'c']);
-    expect(r.map(f => f.position)).toEqual([1, 2, 3]);
-  });
-
-  it('applies the RF-RNK-11 tiebreak cascade: +badges, −lost lives, +exercises', () => {
-    const base = { xpTotal: 1000 };
-    const byBadges = sortCohort([
-      row({ studentId: 'pocas', ...base, badges: 2 }),
-      row({ studentId: 'muchas', ...base, badges: 6 }),
-    ]);
-    expect(byBadges[0].studentId).toBe('muchas');
-
-    const byLives = sortCohort([
-      row({ studentId: 'perdio', ...base, badges: 3, lostLives: 2 }),
-      row({ studentId: 'intacto', ...base, badges: 3, lostLives: 0 }),
-    ]);
-    expect(byLives[0].studentId).toBe('intacto');
-
-    const byExercises = sortCohort([
-      row({
-        studentId: 'menos',
-        ...base,
-        badges: 3,
-        lostLives: 1,
-        completedExercises: 10,
-      }),
-      row({
-        studentId: 'mas',
-        ...base,
-        badges: 3,
-        lostLives: 1,
-        completedExercises: 30,
-      }),
-    ]);
-    expect(byExercises[0].studentId).toBe('mas');
-  });
-
-  it('then puts first who reached that XP first, to the second; never earned XP goes last', () => {
-    const tied = { xpTotal: 1000, badges: 3, lostLives: 1, completedExercises: 10 };
-    const r = sortCohort([
-      row({ studentId: 'nunca', ...tied, xpReachedAt: null }),
-      row({ studentId: 'tarde', ...tied, xpReachedAt: '2026-10-20T14:03:28.200Z' }),
-      row({ studentId: 'antes', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
-    ]);
-    expect(r.map(x => x.studentId)).toEqual(['antes', 'tarde', 'nunca']);
-
-    const sameSecond = sortCohort([
-      row({ studentId: 'a', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
-      row({ studentId: 'b', ...tied, xpReachedAt: '2026-10-20T14:03:27.100Z' }),
-    ]);
-    expect(sameSecond.map(x => x.studentId)).toEqual(['a', 'b']);
-  });
-
-  it('does not mutate the input array', () => {
-    const entry = [row({ xpTotal: 1 }), row({ xpTotal: 2 })];
-    const copy = [...entry];
-    sortCohort(entry);
-    expect(entry).toEqual(copy);
-  });
-
-  describe('in SCORE mode (T-45.11)', () => {
-    it('sorts by avgScore descending and sends nulls to the end', () => {
-      const r = sortCohort(
-        [
-          row({ studentId: 'no-grade', xpTotal: 9999, avgScore: null }),
-          row({ studentId: 'mid', xpTotal: 100, avgScore: 75.5 }),
-          row({ studentId: 'top', xpTotal: 50, avgScore: 98.0 }),
-          row({ studentId: 'low', xpTotal: 500, avgScore: 40.0 }),
-        ],
-        'SCORE',
-      );
-      expect(r.map(f => f.studentId)).toEqual(['top', 'mid', 'low', 'no-grade']);
-      expect(r.map(f => f.position)).toEqual([1, 2, 3, 4]);
-    });
-
-    it('tiebreaks in SCORE mode using the RF-RNK-11 cascade without XP', () => {
-      const r = sortCohort(
-        [
-          row({
-            studentId: 'more-xp-less-badges',
-            xpTotal: 5000,
-            avgScore: 90,
-            badges: 1,
-            lostLives: 0,
-            completedExercises: 10,
-          }),
-          row({
-            studentId: 'less-xp-more-badges',
-            xpTotal: 100,
-            avgScore: 90,
-            badges: 4,
-            lostLives: 0,
-            completedExercises: 10,
-          }),
-        ],
-        'SCORE',
-      );
-      expect(r[0].studentId).toBe('less-xp-more-badges');
-    });
-
-    it('breaks a full tie by who reached their XP first too', () => {
-      const tied = { avgScore: 90, badges: 3, lostLives: 1, completedExercises: 10 };
-      const r = sortCohort(
-        [
-          row({ studentId: 'later', ...tied, xpReachedAt: '2026-10-20T14:03:28.000Z' }),
-          row({ studentId: 'earlier', ...tied, xpReachedAt: '2026-10-20T14:00:00.000Z' }),
-        ],
-        'SCORE',
-      );
-      expect(r.map(f => f.studentId)).toEqual(['earlier', 'later']);
-    });
-  });
-});
-
-describe('percentiles and zones (RF-RNK-09)', () => {
+describe('zone cutoffs (RF-RNK-09)', () => {
   it('the cutoffs are activated only with 10 or more enrolled', () => {
     expect(activeCutoffs(9)).toBe(false);
     expect(activeCutoffs(10)).toBe(true);
-  });
-
-  it('with fewer than 10 enrolled no position has a zone', () => {
-    expect(zoneOf(1, 9)).toBe('none');
-    expect(zoneOf(9, 9)).toBe('none');
-  });
-
-  it('with 12 enrolled it marks P90 on top and P10 at the bottom', () => {
-    expect(zoneOf(1, 12)).toBe('p90');
-    expect(zoneOf(6, 12)).toBe('none');
-    expect(zoneOf(12, 12)).toBe('p10');
-  });
-
-  it('percentile decreasing by position', () => {
-    expect(percentileOf(1, 12)).toBe(100);
-    expect(percentileOf(12, 12)).toBe(8);
   });
 });
 

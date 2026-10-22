@@ -19,6 +19,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { METHODS_CARD_TYPE_ID } from '../../data-access/cards/test-card.model';
 import {
   MethodsError,
@@ -26,6 +27,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { parseMethodList } from '../../data-access/test-tree/java-names';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSelectorId = 0;
 
@@ -37,13 +39,14 @@ let nextSelectorId = 0;
 @Component({
   selector: 'app-class-methods-selector',
   standalone: true,
-  imports: [GenericCallout, GenericCheckbox, GenericInput, GenericSelect, TPipe],
+  imports: [GenericCallout, GenericCheckbox, GenericInput, GenericSelect, HelpHintComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './class-methods-selector.component.html',
   styleUrl: './class-methods-selector.component.css',
 })
 export class ClassMethodsSelectorComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);

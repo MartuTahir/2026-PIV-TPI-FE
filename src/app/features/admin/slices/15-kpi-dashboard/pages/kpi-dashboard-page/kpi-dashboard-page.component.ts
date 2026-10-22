@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -31,7 +32,7 @@ import {
 } from '../../../../utils/date-range.util';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import {
@@ -39,6 +40,7 @@ import {
   KpiExportRequest,
   kpiExportFileName,
 } from '../../data-access/kpi-dashboard.service';
+import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
@@ -72,6 +74,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     KpiExportMenuComponent,
     KpiStatCardComponent,
     TPipe,
@@ -88,6 +91,9 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help of the heading of the page and of the distribution. */
+  protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;

@@ -31,6 +31,9 @@
 }
 
 .rules-fieldset {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
   margin: 0;
   padding: var(--space-3, 0.75rem) var(--space-4, 1rem) var(--space-4, 1rem);
   border: 1px solid var(--tpi-border);
@@ -38,10 +41,11 @@
   background: var(--tpi-surface);
 }
 
-.rules-legend {
-  padding: 0 var(--space-2, 0.5rem);
-  font-weight: 600;
-  color: var(--tpi-text);
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .numeric-rules-grid {
