@@ -9,6 +9,7 @@ import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
 import { DryRunResult, DryRunStatus } from '../../data-access/dry-run/dry-run.models';
 import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
+import { PublishState } from '../../data-access/publish-state';
 import { DryRunSuiteView } from '../../data-access/dry-run/join-suites';
 import { DryRunPanelComponent } from './dry-run-panel.component';
 
@@ -61,6 +62,8 @@ describe('DryRunPanelComponent', () => {
     error?: DryRunError | null;
     stale?: boolean;
     canResume?: boolean;
+    canPublish?: boolean;
+    publishState?: PublishState;
   }): void {
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
@@ -71,6 +74,8 @@ describe('DryRunPanelComponent', () => {
   const text = (): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
   const startButton = (): HTMLButtonElement =>
     host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]')!;
+  const publishButton = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-publish"]')!;
   const liveRegions = (): Element[] => Array.from(host.querySelectorAll('[aria-live]'));
 
   it('rendersTheSectionTitleAsALevelTwoHeading', () => {
@@ -303,5 +308,64 @@ describe('DryRunPanelComponent', () => {
     const status = host.querySelector('[data-testid="dry-run-status"]');
     expect(status?.querySelector('generic-status-icon')).not.toBeNull();
     expect(status?.textContent?.trim()).not.toBe('');
+  });
+
+  it('explainsTheDryRunWithAnInfoHintBesideTheSectionTitle', () => {
+    render({});
+
+    const hint = host.querySelector('.dry-run-panel-heading app-help-hint');
+    expect(hint).not.toBeNull();
+  });
+
+  describe('publish', () => {
+    it('isThePrimaryActionAndStaysDisabledWithoutAFullScoreRun', () => {
+      render({ canPublish: false });
+
+      const button = fixture.debugElement
+        .query(By.css('[data-testid="dry-run-publish"]'))
+        .injector.get(GenericButtonStyle);
+      expect(button.variant()).toBe('primary');
+      expect(publishButton().disabled).toBe(true);
+    });
+
+    it('explainsWhyPublishingIsBlockedAndLinksItToTheButton', () => {
+      render({ canPublish: false });
+
+      const reason = host.querySelector('[data-testid="dry-run-publish-reason"]');
+      expect(reason?.textContent).toContain('100/100');
+      expect(publishButton().getAttribute('aria-describedby')).toBe(reason?.id);
+    });
+
+    it('emitsPublishWhenAFullScoreRunUnlockedIt', () => {
+      let emitted = 0;
+      fixture.componentInstance.publish.subscribe(() => emitted++);
+      render({ canPublish: true });
+
+      publishButton().click();
+
+      expect(publishButton().disabled).toBe(false);
+      expect(host.querySelector('[data-testid="dry-run-publish-reason"]')).toBeNull();
+      expect(emitted).toBe(1);
+    });
+
+    it('disablesTheButtonWhilePublishing', () => {
+      render({ canPublish: true, publishState: 'publishing' });
+
+      expect(publishButton().disabled).toBe(true);
+      expect(publishButton().textContent?.trim()).toBe('Publicando…');
+    });
+
+    it('confirmsAPublishedCorrection', () => {
+      render({ canPublish: true, publishState: 'published' });
+
+      expect(text()).toContain('La corrección quedó publicada');
+    });
+
+    it('reportsAFailedPublish', () => {
+      render({ canPublish: true, publishState: 'failed' });
+
+      expect(text()).toContain('No se pudo publicar la corrección');
+      expect(text()).toContain('Los cambios siguen como borrador');
+    });
   });
 });

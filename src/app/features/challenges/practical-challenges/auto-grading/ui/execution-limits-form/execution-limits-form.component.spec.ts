@@ -53,6 +53,7 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.memory': 'Límite de memoria',
           'autoGrading.memoryUnit': '{{ n }} MB',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
+          'autoGrading.target.label': 'Destino de ejecución',
         }),
       ],
     });
@@ -392,6 +393,83 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(component.executionForm.profileId().disabled()).toBe(true);
       expect(component.executionForm.timeoutSec().disabled()).toBe(true);
       expect(component.executionForm.memoryMb().disabled()).toBe(true);
+    });
+  });
+
+  describe('execution target', () => {
+    const KINDS = [
+      { value: 'JENKINS', label: 'Jenkins' },
+      { value: 'GITHUB_ACTIONS', label: 'GitHub Actions', disabled: true },
+    ];
+    const segmented = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-segmented"]');
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(segmented()?.querySelectorAll('button') ?? []);
+
+    it('hidesTheFieldUntilThereAreTargets', () => {
+      fixture.detectChanges();
+
+      expect(segmented()).toBeNull();
+    });
+
+    it('showsOneButtonPerCiAndMarksTheChosenOne', () => {
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      expect(buttons().map(b => b.textContent?.trim())).toEqual(['Jenkins', 'GitHub Actions']);
+      expect(segmented()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe(
+        'Jenkins',
+      );
+    });
+
+    it('emitsTheChosenCi', () => {
+      let chosen: string | null = null;
+      component.targetChange.subscribe(value => (chosen = value));
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      buttons()
+        .find(b => b.textContent?.trim() === 'GitHub Actions')
+        ?.click();
+
+      expect(chosen).toBe('GITHUB_ACTIONS');
+    });
+
+    it('disablesTheCiWithoutAnActiveTarget', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.detectChanges();
+
+      expect(buttons().find(b => b.textContent?.trim() === 'GitHub Actions')?.disabled).toBe(true);
+    });
+
+    it('explainsWhyTheTargetCannotChangeWhenItIsLocked', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-locked"]')
+          ?.textContent,
+      ).toContain('Ya hay entregas de alumnos.');
+    });
+
+    it('showsTheErrorOfAFailedAssignment', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetError', 'No se pudo guardar el destino.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-error"]')
+          ?.textContent,
+      ).toContain('No se pudo guardar el destino.');
     });
   });
 });

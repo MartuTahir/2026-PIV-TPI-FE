@@ -14,9 +14,12 @@ import {
 import { I18nPort } from '../../../../../../core/i18n';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
 import { DryRunResult } from '../../data-access/dry-run/dry-run.models';
 import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
+import { PublishState } from '../../data-access/publish-state';
 import { DryRunSuiteView } from '../../data-access/dry-run/join-suites';
 
 /**
@@ -78,6 +81,7 @@ function validationTarget(field: string | undefined): 'gradingConfig' | 'target'
     GenericStatusIcon,
     GenericText,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,8 +94,11 @@ export class DryRunPanelComponent {
   private readonly panelId = nextPanelId++;
   /** Id of the section title, unique per instance. */
   readonly titleId = `dry-run-panel-${this.panelId}-title`;
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
   /** Id of the disabled reason, which describes the button. */
   readonly reasonId = `dry-run-panel-${this.panelId}-reason`;
+  /** Id of the reason publishing is blocked, which describes the publish button. */
+  readonly publishReasonId = `dry-run-panel-${this.panelId}-publish-reason`;
 
   readonly phase = input<DryRunPhase>('idle');
   readonly disabledReason = input<DryRunDisabledReason | null>(null);
@@ -102,13 +109,33 @@ export class DryRunPanelComponent {
   readonly stale = input(false);
   /** Whether there is a dry-run to keep waiting for. */
   readonly canResume = input(false);
+  /** Whether the last run scored full marks on the current form, which unlocks publishing. */
+  readonly canPublish = input(false);
+  /** Outcome of the last publish, written back by the authoring page. */
+  readonly publishState = input<PublishState>('idle');
 
   /** The teacher asks to run the model solution (not named `start`, a native DOM event). */
   readonly run = output<void>();
   /** The teacher asks to keep waiting for the same dry-run. */
   readonly keepWaiting = output<void>();
+  /** The teacher asks to publish the correction. */
+  readonly publish = output<void>();
 
   readonly inFlight = computed(() => this.disabledReason() === 'inFlight');
+
+  readonly publishing = computed(() => this.publishState() === 'publishing');
+
+  /** Label of the publish button, which follows the state of the last publish. */
+  readonly publishLabelKey = computed(() => {
+    switch (this.publishState()) {
+      case 'publishing':
+        return 'autoGrading.dryRun.publish.publishing';
+      case 'published':
+        return 'autoGrading.dryRun.publish.published';
+      default:
+        return 'autoGrading.dryRun.publish.action';
+    }
+  });
 
   /** Why the button is disabled; an in-flight run is explained by the status instead. */
   readonly reasonKey = computed(() => {

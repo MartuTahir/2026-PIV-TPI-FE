@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
@@ -632,18 +633,27 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly. It is not
-   * persisted: it depends on the roadmap's current rules, so it is derived on each read.
+   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly, and what is
+   * left of the node's rule when that is the reason (T-59.5). It is not persisted: it depends on the
+   * roadmap's current rules, so it is derived on each read.
    */
   private withBlockReasons(courseCohortId: string, progress: Progress): Progress {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return progress;
+    const completed = new Set(
+      progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
+    );
     const nodes = progress.nodes.map(node => {
       if (node.status !== 'locked') return node;
       const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
-      return { ...node, blockReason: blockReasonOf(roadmap, section, activity, progress) };
+      const blockReason = blockReasonOf(roadmap, section, activity, progress);
+      const missing =
+        blockReason === 'prerequisite_pending' && activity.rule
+          ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
+          : null;
+      return { ...node, blockReason, ...(missing ? { missing } : {}) };
     });
     return { ...progress, nodes };
   }

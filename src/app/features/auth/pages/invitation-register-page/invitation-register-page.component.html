@@ -61,7 +61,10 @@
             : ''
         "
       />
-      <app-password-strength [password]="form.controls.password.value" />
+      <app-password-strength
+        [password]="form.controls.password.value"
+        [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
+      />
       <p class="hint">{{ 'invitation.register.passwordHint' | t }}</p>
     </div>
 

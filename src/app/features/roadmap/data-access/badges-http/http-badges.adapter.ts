@@ -146,4 +146,10 @@ export class HttpBadgesAdapter extends BadgesDataPort {
         this.fail('update'),
       );
   }
+
+  override remove(courseCohortId: string, badgeId: string): Observable<void> {
+    return this.http
+      .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`)
+      .pipe(this.fail('remove'));
+  }
 }
