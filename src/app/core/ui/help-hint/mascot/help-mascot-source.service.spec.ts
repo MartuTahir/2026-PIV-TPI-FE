@@ -21,6 +21,8 @@ const STUDENT_ME: MeResponse = {
   accountStatus: 'ACTIVE',
   mustChangePassword: false,
   firstLogin: false,
+  guidedTourCompleted: true,
+  emailVerified: true,
 };
 
 const PROFESSOR_ME: MeResponse = {
