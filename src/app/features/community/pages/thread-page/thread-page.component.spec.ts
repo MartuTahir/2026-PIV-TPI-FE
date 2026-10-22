@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
@@ -17,6 +18,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { PostComment, PostDetail, ThreadAnswer } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
@@ -1497,6 +1499,82 @@ describe('ThreadPageComponent', () => {
       component.confirmDeleteComment(myComment);
       component.requestDeleteComment(myComment);
       expect(component.commentDeleteFailure()).toBeNull();
+    });
+  });
+
+  describe('HU-C6.1-T2: report action', () => {
+    const reportButtons = (): ReportButtonComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent);
+
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('offers the report action on third-party content only', async () => {
+      // The viewer wrote the question, Alan Turing wrote the answer.
+      await render();
+
+      const buttons = reportButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].targetType()).toBe('ANSWER');
+      expect(buttons[0].targetId()).toBe('answer-1');
+      expect(buttons[0].cohortId()).toBe('c-100');
+      expect(buttons[0].author()).toBe('Alan Turing');
+    });
+
+    it('offers the report action on the question when someone else wrote it', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      await render();
+
+      const post = reportButtons().find(button => button.targetType() === 'POST');
+      expect(post?.targetId()).toBe('post-1');
+      expect(post?.author()).toBe('Ada Lovelace');
+      expect(reportButtons()).toHaveLength(2);
+    });
+
+    it('hides the report action on deleted content', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          isDeleted: true,
+          answers: [{ ...mockPost.answers[0], isDeleted: true }],
+        }),
+      );
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('hides the report action when the community is read-only', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('keeps the report action next to the answer actions menu', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+      await render();
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector(
+        '#answer-answer-1 .answer-header-actions',
+      );
+      expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
     });
   });
 });

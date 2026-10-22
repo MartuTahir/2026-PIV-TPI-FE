@@ -162,6 +162,51 @@ describe('CommunityService', () => {
     expect(httpMock.get).toHaveBeenCalledTimes(3);
   });
 
+  it('posts a new question or challenge resolution to the forum', () => {
+    httpMock.post = vi.fn().mockReturnValue(
+      of({
+        id: 'post-1',
+        forumId: 'f-1',
+        cohortId: mockCohortId,
+        authorUserId: 'u-1',
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        status: 'OPEN',
+        score: 0,
+        answersCount: 0,
+        createdAt: '2026-10-21T18:00:00Z',
+        tags: [{ id: 1, name: 'java', slug: 'java' }],
+      }),
+    );
+
+    service
+      .createPost('f-1', {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      })
+      .subscribe(res => {
+        expect(res.id).toBe('post-1');
+        expect(res.postType).toBe('CHALLENGE_RESOLUTION');
+      });
+
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/forums/f-1/posts',
+      {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      },
+      expect.any(Object),
+    );
+  });
+
   it('creates a forum with POST on the cohort forums collection', () => {
     httpMock.post.mockReturnValue(of(mockForums[0]));
     const request = { title: 'General', description: 'Dudas', displayOrder: 2 };

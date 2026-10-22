@@ -7,6 +7,8 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
@@ -79,6 +81,7 @@ describe('ParameterHistoryPageComponent', () => {
             },
           },
         },
+        provideSwitchableI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -180,6 +183,28 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelectorAll('.after').length).toBe(1);
   });
 
+  it('should mark the first version as the initial value also when its value is a list', async () => {
+    // GIVEN a parameter whose value is a list (like PAR-26), which the list cannot compare
+    await createFixture({
+      value: [
+        {
+          ...entry,
+          version: 2,
+          value: ['frc.utn.edu.ar', 'utn.edu.ar'],
+          previousValue: ['frc.utn.edu.ar'],
+        },
+        { ...entry, version: 1, value: ['frc.utn.edu.ar'], previousValue: null },
+      ],
+    });
+
+    // WHEN
+    const items = Array.from(element().querySelectorAll('ol.version-list > li'));
+
+    // THEN only the first version is the initial value, as the help says
+    expect(items[1].textContent).toContain('Valor inicial');
+    expect(items[0].textContent).not.toContain('Valor inicial');
+  });
+
   it('should show the backend message and reload on retry', async () => {
     await createFixture({
       error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),
@@ -252,10 +277,50 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelector('.unchanged')?.textContent).toContain('Medio, Difícil');
   });
 
-  it('should count the versions in the subtitle', async () => {
+  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [entry] });
 
-    expect(element().textContent).toContain('1 versión');
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07)
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 Historial');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+
+    // AND the help replaces the line that described the screen
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      ),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Historial de versiones',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(element().textContent).not.toContain('el historial no se puede editar');
+  });
+
+  it('should follow a language change in the title and in the words of each version', async () => {
+    // GIVEN the version in force with no reason and the first version
+    await createFixture({
+      value: [
+        { ...entry, reason: '' },
+        { ...entry, version: 1, previousValue: null },
+      ],
+    });
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN the words the help quotes are the ones on screen
+    const text = element().textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('PAR-13 History');
+    expect(text).toContain('Current');
+    expect(text).toContain('Initial value');
+    expect(text).toContain('Loaded by');
+    expect(text).toContain('No reason');
+    expect(text).not.toContain('Vigente');
   });
 
   it('should render the author full name, email and tooltip when users-service knows the account', async () => {

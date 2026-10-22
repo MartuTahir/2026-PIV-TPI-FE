@@ -11,13 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  GenericPopover,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -57,9 +51,6 @@ export interface CourseChannelMessage {
   readonly status: LocalMessageDeliveryStatus;
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
-  readonly appealPending?: boolean;
-  /** The teacher kept the block after the review. */
-  readonly appealRemoved?: boolean;
   /** Names of the people the message mentions, marked in the text (HU3/16). */
   readonly mentions?: readonly string[];
   /** The message a mention notification opened the room on. */
@@ -69,8 +60,8 @@ export interface CourseChannelMessage {
 }
 
 /**
- * One chat bubble. A blocked send replaces the original text with the red notice
- * and offers the appeal. A teacher's bubble takes the course colour.
+ * One chat bubble. A blocked send replaces the original text with the red notice.
+ * A teacher's bubble takes the course colour.
  *
  * Mentions (HU3/16): each `@Name` is a focusable mark announced as "mención a {name}" and
  * styled with weight and an underline, not only colour. The message a notification opened
@@ -82,7 +73,6 @@ export interface CourseChannelMessage {
   imports: [
     TPipe,
     GenericBadge,
-    GenericButton,
     GenericButtonStyle,
     GenericIcon,
     GenericPopover,
@@ -130,19 +120,7 @@ export interface CourseChannelMessage {
         }
       </div>
       @if (isBlocked()) {
-        <p class="message__text">
-          {{
-            (message().appealRemoved ? 'chat.appeal.removedLabel' : 'chat.channel.blockedNotice')
-              | t
-          }}
-        </p>
-        @if (message().appealPending) {
-          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
-        } @else if (canAppeal() && !message().appealRemoved) {
-          <generic-button variant="danger" size="sm" type="button" (click)="appeal.emit()">
-            {{ 'chat.channel.actionAppeal' | t }}
-          </generic-button>
-        }
+        <p class="message__text">{{ 'chat.channel.blockedNotice' | t }}</p>
       } @else {
         @if (message().replyTo; as quote) {
           <div class="message__quote" [class.message__quote--unavailable]="!quote.available">
@@ -475,8 +453,6 @@ export class ChannelMessageItemComponent {
   readonly message = input.required<CourseChannelMessage>();
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);
-  /** Appeal of the author's own blocked message (HU 4/7). */
-  readonly appeal = output<void>();
   /** Report of someone else's message to LLM moderation and teaching staff (HU 5/3). */
   readonly report = output<void>();
   /** The person picked "Responder". The reply itself is built by a later feature. */
@@ -521,20 +497,14 @@ export class ChannelMessageItemComponent {
 
   readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 
-  readonly canAppeal = computed(
-    () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),
-  );
-
   /** Only a message the server has stored can be answered: the backend refuses a parent it does not know. */
   private readonly canReply = computed(() => SERVER_MESSAGE_ID.test(this.message().id));
 
-  /** A message the dictionary let through can be reported with the same appeal. */
+  /** A delivered message from someone else that the server stored can be reported. */
   readonly canReport = computed(
     () =>
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
-      !this.message().appealPending &&
-      !this.message().appealRemoved &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
 

@@ -54,6 +54,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
 /**
@@ -85,6 +86,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     HelpHintComponent,
     PostAttachmentsComponent,
     RelativeTimePipe,
+    ReportButtonComponent,
     VoteButtonsComponent,
   ],
   templateUrl: './thread-page.component.html',
@@ -203,6 +205,15 @@ export class ThreadPageComponent implements OnInit {
     if (answer.isDeleted || this.store.isReadOnly()) return false;
     const isAnswerAuthor = answer.authorUserId === this.currentUserId();
     return isAnswerAuthor || this.isStaff();
+  }
+
+  /**
+   * Whether the viewer can report content by the given author: the backend refuses
+   * reports in a read-only community, and reporting your own content makes no sense.
+   */
+  canReport(authorUserId: string): boolean {
+    if (this.store.isReadOnly() || !this.store.me()) return false;
+    return authorUserId !== this.currentUserId();
   }
 
   /** Gets menu items for post ⋮ dropdown. */

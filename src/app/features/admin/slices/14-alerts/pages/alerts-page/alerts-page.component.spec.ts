@@ -546,6 +546,21 @@ describe('AlertsPageComponent', () => {
     );
   });
 
+  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
+    component.activeTab.set('thresholds');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const findNuevoUmbral = () =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
+        btn.textContent?.includes('Nuevo umbral'),
+      );
+    expect(findNuevoUmbral()).toBeDefined();
+
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(findNuevoUmbral()).toBeUndefined();
+  });
+
   describe('manual alert (#11865)', () => {
     const request: ManualAlertRequest = {
       courseId: 'c-1',
