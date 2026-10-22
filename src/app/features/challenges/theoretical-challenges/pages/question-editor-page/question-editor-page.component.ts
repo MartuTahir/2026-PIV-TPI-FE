@@ -38,6 +38,7 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
+import { windowFitHeight } from '../../ui/window-fit';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -93,7 +94,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'data-fit-viewport': '', '(window:resize)': 'measureFrame()' },
+  host: { 'data-fit-viewport': '' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -103,7 +104,6 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly categoryService = inject(ItemCategoryService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Optional itemId input from route param (e.g. /questions/:itemId/edit).
@@ -206,32 +206,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     }));
   });
 
-  /**
-   * What the window leaves below the course header and tabs, minus the spacing the layouts
-   * keep under the editor: it takes exactly that, so the page never scrolls, only the form.
-   */
-  readonly frameHeight = signal<number | null>(null);
-
-  constructor() {
-    afterNextRender(() => this.measureFrame());
-  }
-
-  measureFrame(): void {
-    const element = this.host.nativeElement;
-    let bottomGap = 0;
-    for (let node: HTMLElement | null = element; node && node !== document.body;) {
-      const style = getComputedStyle(node);
-      bottomGap += parseFloat(style.marginBottom) || 0;
-      node = node.parentElement;
-      if (node) {
-        const parent = getComputedStyle(node);
-        bottomGap +=
-          (parseFloat(parent.paddingBottom) || 0) + (parseFloat(parent.borderBottomWidth) || 0);
-      }
-    }
-    const top = element.getBoundingClientRect().top + window.scrollY;
-    this.frameHeight.set(window.innerHeight - top - bottomGap);
-  }
+  /** The editor takes what the window leaves below the course header: the page never scrolls. */
+  readonly frameHeight = windowFitHeight();
 
   ngOnInit(): void {
     const id = this.itemId();
