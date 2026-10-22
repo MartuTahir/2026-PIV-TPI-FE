@@ -287,8 +287,9 @@ export class RankingCoursePickerComponent {
     return groups;
   });
 
+  /** Something narrows the list: a search (also while it is still being typed), a year or archived. */
   protected readonly hasFilters = computed(
-    () => !!this.query() || !!this.year() || this.showArchived(),
+    () => !!this.searchText().trim() || !!this.year() || this.showArchived(),
   );
 
   protected onSort(value: string): void {

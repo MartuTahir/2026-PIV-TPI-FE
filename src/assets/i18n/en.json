@@ -8718,6 +8718,29 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "groups": {
+      "viewLabel": "View",
+      "students": "Students",
+      "groups": "Groups",
+      "listLabel": "Ranking of groups",
+      "searchPlaceholder": "Search group...",
+      "emptyTitle": "No groups to compare",
+      "emptyBody": "No group matches the search, or the groups have no students yet.",
+      "open": "Open the group {{ name }}",
+      "member": "1 member",
+      "members": "{{ count }} members",
+      "size": "Members",
+      "avgXp": "Average XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "detailTitle": "Group detail",
+      "place": "Place {{ position }} of {{ total }} groups",
+      "membersTitle": "Members",
+      "membersHint": "Each member with their place in the course. The average XP counts everyone; the grade, only those who have one.",
+      "export": {
+        "name": "Group"
+      }
+    },
     "order": {
       "label": "Order",
       "xp": "XP",
@@ -8775,11 +8798,6 @@
         "student": "Your place in the course against your classmates, who show under an anonymous name.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
       },
-      "shortcuts": {
-        "label": "By zone",
-        "promo": "Promotion candidates: {{ count }}",
-        "risk": "In the risk zone: {{ count }}"
-      },
       "export": {
         "csv": "Export CSV",
         "position": "Place",
@@ -8829,7 +8847,6 @@
       "meBarValue": "{{ xp }} of {{ target }} XP",
       "meBarScore": "Progress to the next position",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
-      "goToMe": "Go to my position",
       "zoneGap": {
         "behind": "{{ xp }} XP to go to enter the promotion zone",
         "level": "You are level with the promotion zone cutoff: the tiebreak decides"
@@ -8896,7 +8913,8 @@
         "standingAll": "All statuses",
         "standingPromo": "Promoted",
         "standingRegular": "Regular",
-        "standingRisk": "At risk"
+        "standingRisk": "At risk",
+        "clear": "Clear filters"
       },
       "emptyFiltered": {
         "title": "No students found",
@@ -8905,9 +8923,11 @@
       },
       "topThree": {
         "title": "Honor podium",
-        "first": "1st place · Gold",
-        "second": "2nd place · Silver",
-        "third": "3rd place · Bronze",
+        "place": "Place {{ position }} · {{ medal }}",
+        "gold": "Gold",
+        "silver": "Silver",
+        "bronze": "Bronze",
+        "empty": "Free place: nobody reached it yet.",
         "shared": "+{{ count }} sharing this place"
       },
       "card": {
@@ -8923,9 +8943,7 @@
         "medalBronze": "Bronze medal"
       },
       "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
-      "personalProgress": "Your mandatory progress: {{ pct }}% completed",
-      "scopeFull": "Full ranking",
-      "scopeNearby": "My nearby peers",
+      "mandatoryShort": "Mandatory passed: {{ pct }} %",
       "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
       "metricTooltip": {
         "xp": "Experience points earned by completing activities and challenges.",
@@ -8995,7 +9013,7 @@
     "help": {
       "promo": {
         "title": "Promotion requirements",
-        "step1": "Be in the top XP decile of the course (P90 zone).",
+        "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
         "step2": "Have 100% of the assigned mandatory activities completed.",
         "step3": "Have 0 lost lives in challenges with attempt limits."
       }

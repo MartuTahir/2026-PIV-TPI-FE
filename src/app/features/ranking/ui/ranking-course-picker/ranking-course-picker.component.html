@@ -30,6 +30,15 @@
         [label]="'ranking.picker.showArchived' | t"
       />
     }
+    <generic-button
+      class="clear-filters"
+      variant="ghost"
+      size="sm"
+      [disabled]="!hasFilters()"
+      (click)="clearFilters()"
+    >
+      {{ 'ranking.picker.clearFilters' | t }}
+    </generic-button>
     <!-- Same toggle, icons and order as the course list. -->
     <generic-view-toggle
       class="view"
@@ -47,13 +56,7 @@
     <generic-empty-state
       [title]="'ranking.picker.emptySearchTitle' | t"
       [description]="'ranking.picker.emptySearchBody' | t"
-    >
-      @if (hasFilters()) {
-        <generic-button action variant="secondary" size="sm" (click)="clearFilters()">
-          {{ 'ranking.picker.clearFilters' | t }}
-        </generic-button>
-      }
-    </generic-empty-state>
+    />
   } @else {
     <div class="groups">
       @for (group of groups(); track group.year) {

@@ -155,14 +155,15 @@ describe('RankingCoursePickerComponent', () => {
     });
 
     expect(el.textContent).toContain('Sin resultados');
-    const clear = [...el.querySelectorAll('button')].find(b =>
-      b.textContent?.includes('Limpiar filtros'),
-    )!;
+    // The button lives in the bar, next to the search.
+    const clear = el.querySelector<HTMLButtonElement>('.toolbar .clear-filters button')!;
+    expect(clear.disabled).toBe(false);
     clear.click();
     fixture.detectChanges();
 
     expect(url()).toEqual({});
     expect(titles(el)).toEqual(['Algoritmos']);
+    expect(clear.disabled).toBe(true);
   });
 
   it('hides the archived courses until the switch shows them; a student never sees them', () => {

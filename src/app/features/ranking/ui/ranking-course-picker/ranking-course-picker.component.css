@@ -103,7 +103,14 @@
   transition: box-shadow var(--duration-fast) ease;
 }
 
-.course:hover {
+.course-card {
+  display: block;
+  height: 100%;
+}
+
+.course:hover .course-card,
+.course:focus-visible .course-card {
+  border-radius: var(--radius-card);
   box-shadow:
     0 0 0 1px var(--tpi-primary),
     var(--shadow-card);
@@ -112,11 +119,6 @@
 .course:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
-}
-
-.course-card {
-  display: block;
-  height: 100%;
 }
 
 .course-body {
@@ -203,4 +205,23 @@
   .view {
     margin-left: 0;
   }
+}
+
+/*
+ * Every card of the grid has the same height, so the rows line up and the hover matches the
+ * border: the name takes two lines at most and the tag line is kept even when there is no tag.
+ */
+.grid .course .course-body {
+  height: 7.5rem;
+}
+
+.grid .course .course-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: calc(2 * 1.3em);
+}
+
+.grid .course .course-tags {
+  min-height: 1.5rem;
 }

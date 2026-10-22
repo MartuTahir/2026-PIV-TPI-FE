@@ -2,7 +2,12 @@
 // Pure functions, without Angular or rxjs: tested directly with Vitest. The backend sorts the
 // cohort and assigns positions and zones; the page only reads them with these rules.
 
-import { RankingOrder, RankingRow } from '../data-access/ranking.models';
+import {
+  RankingGroupMembers,
+  RankingOrder,
+  RankingRow,
+  TiebreakCriterion,
+} from '../data-access/ranking.models';
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
@@ -100,4 +105,119 @@ export function promotionChecklist(row: PromotionData, totalEnrolled: number): P
     lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'pending',
     mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
   };
+}
+
+/** Fields the RF-RNK-11 cascade reads; an anonymous row keeps all of them. */
+export type RankData = Pick<RankingRow, 'xpTotal' | 'badges' | 'lostLives' | 'completedExercises'> &
+  Partial<Pick<RankingRow, 'avgScore' | 'xpReachedAt'>>;
+
+/** Where a row lands: its index in the input, its place and what settled a tie on the metric. */
+export interface RankedPlace {
+  index: number;
+  position: number;
+  /** Criterion that told it apart from a row with the same metric; null when none was needed. */
+  tiebreak: TiebreakCriterion | null;
+}
+
+/** Second of the last XP movement; a row that never earned XP goes after everyone. */
+function reachedAt(row: RankData): number {
+  const time = row.xpReachedAt ? Date.parse(row.xpReachedAt) : NaN;
+  return isNaN(time) ? Number.MAX_SAFE_INTEGER : Math.floor(time / 1000);
+}
+
+/** The RF-RNK-11 cascade, in order: each one compares two rows and puts the better one first. */
+const CASCADE: readonly [TiebreakCriterion, (a: RankData, b: RankData) => number][] = [
+  ['badges', (a, b): number => b.badges - a.badges],
+  ['lostLives', (a, b): number => (a.lostLives ?? 0) - (b.lostLives ?? 0)],
+  ['completedExercises', (a, b): number => b.completedExercises - a.completedExercises],
+  ['reachedFirst', (a, b): number => reachedAt(a) - reachedAt(b)],
+];
+
+/**
+ * Places a cohort by XP or by grade (rows without a grade after the rest), and breaks a tie on
+ * that metric with the RF-RNK-11 cascade: more badges, fewer lost lives, more completed
+ * exercises, first to reach that XP. Every row gets its own place (1, 2, 3, 4...): rows equal on
+ * all of it keep the order they came in, and their note says nothing (no criterion told them
+ * apart). `tiebreak` is the criterion that put a row behind the one above with its same metric.
+ */
+export function rankBy(rows: readonly RankData[], order: RankingOrder): RankedPlace[] {
+  const metric = (r: RankData): number =>
+    order === 'SCORE' ? (r.avgScore ?? Number.NEGATIVE_INFINITY) : r.xpTotal;
+  const settledBy = (a: RankData, b: RankData): TiebreakCriterion | null => {
+    for (const [criterion, compare] of CASCADE) if (compare(a, b) !== 0) return criterion;
+    return null;
+  };
+  const indexes = rows.map((_, i) => i);
+  indexes.sort((i, j) => {
+    const a = rows[i];
+    const b = rows[j];
+    if (metric(a) !== metric(b)) return metric(b) - metric(a);
+    for (const [, compare] of CASCADE) {
+      const cmp = compare(a, b);
+      if (cmp !== 0) return cmp;
+    }
+    return i - j;
+  });
+  return indexes.map((index, at) => {
+    const row = rows[index];
+    const previous = at > 0 ? rows[indexes[at - 1]] : null;
+    const next = at + 1 < indexes.length ? rows[indexes[at + 1]] : null;
+    let tiebreak: TiebreakCriterion | null = null;
+    if (previous && metric(previous) === metric(row)) tiebreak = settledBy(previous, row);
+    else if (next && metric(next) === metric(row)) tiebreak = settledBy(row, next);
+    return { index, position: at + 1, tiebreak };
+  });
+}
+
+/** A group in the ranking of groups: its place, its averages and its members by course place. */
+export interface RankedGroup {
+  id: string;
+  name: string;
+  position: number;
+  /** Members found in the ranking (a member that is not enrolled any more does not count). */
+  size: number;
+  /** XP of every member over their number: one who has not started lowers it. */
+  avgXp: number;
+  /** Grade of the members that have one; null when none has a grade yet (no grade is not a 0). */
+  avgScore: number | null;
+  members: RankingRow[];
+}
+
+/** One decimal, as the ranking shows its grades. */
+function oneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Ranking of the groups of a course: each group with the average XP of all its members and the
+ * average grade of those that have one, by XP or by grade (then by the other metric, then by name),
+ * each group with a place of its own. A group with no member in the ranking is left out.
+ */
+export function rankGroups(
+  rows: readonly RankingRow[],
+  groups: readonly RankingGroupMembers[],
+  order: RankingOrder,
+): RankedGroup[] {
+  const byId = new Map(rows.map(row => [row.studentId, row]));
+  const built = groups.flatMap(group => {
+    const members = group.memberIds
+      .map(id => byId.get(id))
+      .filter((row): row is RankingRow => row !== undefined)
+      .sort((a, b) => a.position - b.position);
+    if (members.length === 0) return [];
+    const graded = members.filter(m => m.avgScore !== null && m.avgScore !== undefined);
+    const avgXp = oneDecimal(members.reduce((sum, m) => sum + m.xpTotal, 0) / members.length);
+    const avgScore = graded.length
+      ? oneDecimal(graded.reduce((sum, m) => sum + (m.avgScore ?? 0), 0) / graded.length)
+      : null;
+    return [{ id: group.id, name: group.name, size: members.length, avgXp, avgScore, members }];
+  });
+  const score = (g: { avgScore: number | null }): number => g.avgScore ?? Number.NEGATIVE_INFINITY;
+  built.sort((a, b) => {
+    const first = order === 'SCORE' ? score(b) - score(a) : b.avgXp - a.avgXp;
+    if (first !== 0) return first;
+    const second = order === 'SCORE' ? b.avgXp - a.avgXp : score(b) - score(a);
+    return second || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+  return built.map((group, i) => ({ ...group, position: i + 1 }));
 }

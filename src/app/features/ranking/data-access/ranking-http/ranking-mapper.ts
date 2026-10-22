@@ -73,13 +73,20 @@ function toIdentified(
 ): RankingRow {
   const mine = studentId === self.id;
   const known = mine ? null : people?.get(studentId);
+  // The profile the ranking brings (Users, with the scope that lets it read the file number)
+  // fills what Courses and Users did not give the front.
+  const profile = mine ? null : row.profile;
+  const filled = (...values: (string | null | undefined)[]): string | undefined =>
+    values.find(value => !!value?.trim()) ?? undefined;
   return {
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
-    name: mine ? self.name : (known?.name ?? UNKNOWN_NAME),
-    lastName: mine ? self.lastName : (known?.lastName ?? studentId.slice(0, SHORT_ID_LENGTH)),
-    fileNumber: mine ? self.fileNumber : (known?.fileNumber ?? ''),
-    photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? null),
+    name: mine ? self.name : (filled(known?.name, profile?.firstNames) ?? UNKNOWN_NAME),
+    lastName: mine
+      ? self.lastName
+      : (filled(known?.lastName, profile?.lastNames) ?? studentId.slice(0, SHORT_ID_LENGTH)),
+    fileNumber: mine ? self.fileNumber : (filled(known?.fileNumber, profile?.fileNumber) ?? ''),
+    photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? profile?.avatarUrl ?? null),
   };
 }
 

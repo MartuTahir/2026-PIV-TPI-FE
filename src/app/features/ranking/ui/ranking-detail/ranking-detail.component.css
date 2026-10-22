@@ -58,6 +58,25 @@
   color: var(--text-muted);
 }
 
+/* Lives and streak are drawn (hearts, flame), so each sits in a stat-like cell of its own. */
+.rk-detail-lives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.rk-detail-lives-label {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rk-detail-lives-value {
+  font-size: var(--fs-h3);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Streak HUD (T-73.3): it is a flame plus its text, so it sits in a stat-like cell. */
 .rk-detail-streak {
   display: flex;

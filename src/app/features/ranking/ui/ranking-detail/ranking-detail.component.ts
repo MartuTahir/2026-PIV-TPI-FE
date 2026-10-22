@@ -28,6 +28,7 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
+import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -66,6 +67,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericStat,
     GenericAvatar,
     GenericTitle,
+    LivesComponent,
     StreakComponent,
     TPipe,
   ],

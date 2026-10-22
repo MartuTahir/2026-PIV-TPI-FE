@@ -7,6 +7,8 @@ import {
   isCandidatePromotion,
   positionGap,
   promotionChecklist,
+  rankBy,
+  rankGroups,
 } from './ranking.rules';
 
 function row(over: Partial<RankingRow>): RankingRow {
@@ -153,5 +155,114 @@ describe('promotionChecklist (RF-RNK-05 one condition at a time)', () => {
     expect(
       promotionChecklist({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 }, 24).lostLives,
     ).toBe('unknown');
+  });
+});
+
+describe('rankBy (RF-RNK-11 cascade in another order)', () => {
+  const r = (over: Partial<RankingRow>): RankingRow => row({ xpTotal: 0, ...over });
+
+  it('places by XP and breaks a tie with the cascade, saying which criterion did it', () => {
+    const places = rankBy(
+      [
+        r({ xpTotal: 100, badges: 1 }),
+        r({ xpTotal: 300 }),
+        r({ xpTotal: 100, badges: 3 }),
+        r({ xpTotal: 100, badges: 3, lostLives: 2 }),
+      ],
+      'XP',
+    );
+
+    expect(places.map(p => [p.index, p.position, p.tiebreak])).toEqual([
+      [1, 1, null],
+      [2, 2, 'lostLives'],
+      // Same badges as the row above: the lost lives settle it.
+      [3, 3, 'lostLives'],
+      [0, 4, 'badges'],
+    ]);
+  });
+
+  it('uses the completed exercises and then who reached that XP first', () => {
+    const places = rankBy(
+      [
+        r({ xpTotal: 50, completedExercises: 2, xpReachedAt: '2026-10-01T10:00:00Z' }),
+        r({ xpTotal: 50, completedExercises: 2, xpReachedAt: '2026-10-01T09:00:00Z' }),
+        r({ xpTotal: 50, completedExercises: 4 }),
+      ],
+      'XP',
+    );
+
+    expect(places.map(p => p.index)).toEqual([2, 1, 0]);
+    expect(places[2].tiebreak).toBe('reachedFirst');
+  });
+
+  it('gives each row its own place, in the order they came, when nothing tells them apart', () => {
+    const places = rankBy(
+      [r({ xpTotal: 900 }), r({ xpTotal: 100 }), r({ xpTotal: 100 }), r({ xpTotal: 50 })],
+      'XP',
+    );
+
+    expect(places.map(p => [p.index, p.position])).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ]);
+    expect(places.map(p => p.tiebreak)).toEqual([null, null, null, null]);
+  });
+
+  it('places by grade with the rows without a grade last', () => {
+    const places = rankBy(
+      [r({ avgScore: 60 }), r({ avgScore: null }), r({ avgScore: 95 })],
+      'SCORE',
+    );
+
+    expect(places.map(p => p.index)).toEqual([2, 0, 1]);
+  });
+});
+
+describe('rankGroups (ranking of groups)', () => {
+  const r = (id: string, over: Partial<RankingRow>): RankingRow =>
+    row({ studentId: id, xpTotal: 0, avgScore: null, ...over });
+  const rows = [
+    r('a', { position: 1, xpTotal: 900, avgScore: 80 }),
+    r('b', { position: 2, xpTotal: 300, avgScore: null }),
+    r('c', { position: 3, xpTotal: 600, avgScore: 60 }),
+    r('d', { position: 4, xpTotal: 0, avgScore: 90 }),
+  ];
+  const groups = [
+    { id: 'g1', name: 'Equipo 1', memberIds: ['a', 'b'] },
+    { id: 'g2', name: 'Equipo 2', memberIds: ['c', 'd', 'gone'] },
+    { id: 'g3', name: 'Vacío', memberIds: ['gone'] },
+  ];
+
+  it('averages the XP of every member and the grade of those that have one', () => {
+    const [first, second] = rankGroups(rows, groups, 'XP');
+
+    expect(first).toMatchObject({ id: 'g1', position: 1, size: 2, avgXp: 600, avgScore: 80 });
+    // A member not in the ranking any more does not count.
+    expect(second).toMatchObject({ id: 'g2', position: 2, size: 2, avgXp: 300, avgScore: 75 });
+    expect(first.members.map(m => m.studentId)).toEqual(['a', 'b']);
+  });
+
+  it('orders by grade in grade mode, and leaves out a group with no member', () => {
+    const ranked = rankGroups(rows, groups, 'SCORE');
+
+    expect(ranked.map(g => [g.id, g.position])).toEqual([
+      ['g1', 1],
+      ['g2', 2],
+    ]);
+    expect(rankGroups(rows, [groups[2]], 'XP')).toEqual([]);
+  });
+
+  it('gives each group a place of its own, by name when the averages are level', () => {
+    const level = [
+      { id: 'z', name: 'Zeta', memberIds: ['a'] },
+      { id: 'y', name: 'Alfa', memberIds: ['a'] },
+    ];
+
+    expect(rankGroups(rows, level, 'XP').map(g => [g.name, g.position])).toEqual([
+      ['Alfa', 1],
+      ['Zeta', 2],
+    ]);
   });
 });

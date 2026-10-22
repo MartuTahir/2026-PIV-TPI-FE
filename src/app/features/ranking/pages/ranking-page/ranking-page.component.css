@@ -87,37 +87,6 @@
   line-height: 1.5;
 }
 
-.promo-personal-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  background: var(--tpi-bg);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-}
-
-.promo-progress-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-/* Same height as a kit control (38px), so it lines up with the fields of the toolbar. */
-.scope-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.375rem;
-  gap: var(--space-1);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  padding: var(--space-1);
-}
-
 .me-callout ::ng-deep generic-status-icon {
   display: none;
 }
@@ -214,25 +183,50 @@
   margin-left: auto;
 }
 
-.zone-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .podium-section {
   margin: var(--space-2) 0;
 }
 
-/* Each step keeps its width: with one or two steps they stay centered instead of stretching. */
-.podium-compact-strip {
+/*
+ * A podium: silver, gold, bronze, with gold in the middle and taller, the steps resting on one
+ * line. Narrow screens stack them in place order (gold first).
+ */
+.podium-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 18.5rem));
-  justify-content: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: var(--space-4);
-  max-width: 58rem;
-  margin-inline: auto;
-  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.podium-step.step-silver {
+  order: 1;
+}
+
+.podium-step.step-gold {
+  order: 2;
+}
+
+.podium-step.step-bronze {
+  order: 3;
+}
+
+.podium-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+@media (width <= 40rem) {
+  .podium-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .podium-step.step-gold {
+    order: 0;
+  }
 }
 
 .podium-card {
@@ -267,6 +261,16 @@
   background: color-mix(in srgb, var(--tpi-warning) 6%, var(--tpi-surface));
 }
 
+.podium-step.step-gold .podium-card {
+  min-height: 14.5rem;
+}
+
+/* A place nobody reached yet keeps its step, quiet. */
+.podium-card.empty {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
 .podium-card-content {
   display: flex;
   flex-direction: column;
@@ -278,17 +282,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-
-.podium-medal-tag {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.podium-medal {
-  font-size: var(--fs-h2);
-  line-height: 1;
 }
 
 .podium-xp-pill {
@@ -353,8 +346,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-width: 58rem;
-  margin-inline: auto;
   width: 100%;
 }
 
@@ -777,6 +768,20 @@ td.center {
 tr.me td {
   background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
   font-weight: 700;
+}
+
+/* Places skipped in a student's list (the top, their own place, the bottom): a dashed rule. */
+.rank-gap {
+  list-style: none;
+  height: var(--space-4);
+  margin-inline: var(--space-6);
+  border-top: 2px dashed var(--tpi-border);
+}
+
+tr.rank-gap td {
+  height: var(--space-3);
+  padding: 0;
+  border-top: 2px dashed var(--tpi-border);
 }
 
 tr.zone td {

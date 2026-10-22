@@ -47,11 +47,22 @@
       <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
     }
     <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
-    <generic-stat
-      [label]="'ranking.detail.lives' | t"
-      [value]="row().lives ?? '—'"
-      [of]="row().lives === null || maxLives() === null ? '' : '/ ' + maxLives()"
-    />
+    <!-- Lives with the hearts of the world and the inventory; the number while the maximum of the
+         course is unknown, a dash while the lives themselves are. -->
+    <div class="rk-detail-lives">
+      <span class="rk-detail-lives-label">{{ 'ranking.detail.lives' | t }}</span>
+      @if (row().lives; as lives) {
+        @if (maxLives(); as max) {
+          <app-lives [current]="lives" [max]="max" [size]="18" />
+        } @else {
+          <strong class="rk-detail-lives-value">{{ lives }}</strong>
+        }
+      } @else if (row().lives === 0) {
+        <app-lives [current]="0" [max]="maxLives() ?? 3" [size]="18" />
+      } @else {
+        <strong class="rk-detail-lives-value">—</strong>
+      }
+    </div>
     <!-- The streak is private to the student (HU-73): only their own row shows it, never staff
          nor another student's row. -->
     @if (isMe()) {

@@ -93,6 +93,34 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('builds who is in each group from the participants it already reads', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http
+      .expectOne(URL)
+      .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({
+      content: [
+        {
+          user_id: 'u1',
+          groups: [
+            { id: 'g1', name: 'Equipo 1' },
+            { id: 'c1', name: 'Com. 1' },
+          ],
+        },
+        { user_id: 'u2', groups: [{ id: 'g1', name: 'Equipo 1' }] },
+        { user_id: 'u3', groups: [] },
+      ],
+    });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.groupMembers).toEqual([
+      { id: 'g1', name: 'Equipo 1', memberIds: ['u1', 'u2'] },
+      { id: 'c1', name: 'Com. 1', memberIds: ['u1'] },
+    ]);
+  });
+
   it('reads the current lives of a student from their progress', async () => {
     const pending = firstValueFrom(adapter.getCurrentLives(COURSE, ME));
 

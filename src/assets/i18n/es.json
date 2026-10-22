@@ -8718,6 +8718,29 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "groups": {
+      "viewLabel": "Ver",
+      "students": "Alumnos",
+      "groups": "Grupos",
+      "listLabel": "Ranking de grupos",
+      "searchPlaceholder": "Buscar grupo...",
+      "emptyTitle": "No hay grupos para comparar",
+      "emptyBody": "Ningún grupo coincide con la búsqueda, o los grupos todavía no tienen alumnos.",
+      "open": "Ver el grupo {{ name }}",
+      "member": "1 integrante",
+      "members": "{{ count }} integrantes",
+      "size": "Integrantes",
+      "avgXp": "XP promedio",
+      "avgScore": "Nota promedio",
+      "noScore": "Sin nota",
+      "detailTitle": "Detalle del grupo",
+      "place": "Puesto {{ position }} de {{ total }} grupos",
+      "membersTitle": "Integrantes",
+      "membersHint": "Cada integrante con su puesto en el curso. El XP promedio cuenta a todos; la nota, solo a quienes ya tienen una.",
+      "export": {
+        "name": "Grupo"
+      }
+    },
     "order": {
       "label": "Orden",
       "xp": "XP",
@@ -8775,11 +8798,6 @@
         "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
       },
-      "shortcuts": {
-        "label": "Ver por zona",
-        "promo": "Candidatos a promoción: {{ count }}",
-        "risk": "En zona de riesgo: {{ count }}"
-      },
       "export": {
         "csv": "Exportar CSV",
         "position": "Puesto",
@@ -8829,7 +8847,6 @@
       "meBarValue": "{{ xp }} de {{ target }} XP",
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
-      "goToMe": "Ir a mi posición",
       "zoneGap": {
         "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
         "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
@@ -8896,7 +8913,8 @@
         "standingAll": "Todos los estados",
         "standingPromo": "Promocionados",
         "standingRegular": "Regulares",
-        "standingRisk": "En riesgo"
+        "standingRisk": "En riesgo",
+        "clear": "Limpiar filtros"
       },
       "emptyFiltered": {
         "title": "No se encontraron estudiantes",
@@ -8905,9 +8923,11 @@
       },
       "topThree": {
         "title": "Podio de honor",
-        "first": "1.º puesto · Oro",
-        "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce",
+        "place": "{{ position }}.º puesto · {{ medal }}",
+        "gold": "Oro",
+        "silver": "Plata",
+        "bronze": "Bronce",
+        "empty": "Puesto libre: todavía nadie llegó.",
         "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
@@ -8923,8 +8943,7 @@
         "medalBronze": "Medalla de bronce"
       },
       "promoRequirement": "Requisito de promoción: Estar en P90, 100% de obligatorios aprobados y 0 vidas perdidas.",
-      "personalProgress": "Tu avance obligatorio: {{ pct }}% completado",
-      "scopeNearby": "Mi entorno cercano",
+      "mandatoryShort": "Obligatorios aprobados: {{ pct }} %",
       "howPromoSummaryBlock": "La promoción premia la consistencia académica: requiere ubicarse en el decil superior de XP (P90), aprobar todas las actividades obligatorias y no haber perdido vidas.",
       "metricTooltip": {
         "xp": "Puntos de experiencia acumulados por completar actividades y desafíos.",
@@ -8933,7 +8952,6 @@
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada."
       },
-      "scopeFull": "Ranking completo",
       "zoneBadgePromo": "{{ count }} estudiantes destacados",
       "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
       "zoneBadgeRegular": "{{ count }} estudiantes",
@@ -8995,7 +9013,7 @@
     "help": {
       "promo": {
         "title": "Requisitos de promoción",
-        "step1": "Ubicarse en el decil superior de XP del curso (zona P90).",
+        "step1": "Ubicarse en el decil superior de XP del curso (zona P90). Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
         "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }

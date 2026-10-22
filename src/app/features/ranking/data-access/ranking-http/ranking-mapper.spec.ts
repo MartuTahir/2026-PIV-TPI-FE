@@ -221,6 +221,27 @@ describe('toRankingView — staff view', () => {
     expect(view.rows[0].avatar).toEqual(placeholderAvatar(OTHER));
   });
 
+  it('fills the names and the file number from the profile the ranking brings', () => {
+    const withProfile = {
+      ...staff,
+      rows: staff.rows.map((r, i) =>
+        i === 0
+          ? {
+              ...r,
+              profile: { firstNames: 'Camila', lastNames: 'Sosa', fileNumber: '404909' },
+            }
+          : r,
+      ),
+    };
+    const view = toRankingView(withProfile, { ...SELF, id: null }) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({
+      name: 'Camila',
+      lastName: 'Sosa',
+      fileNumber: '404909',
+    });
+  });
+
   it('keeps the data status and when the view was built (T-45.7)', () => {
     const at = '2026-10-16T12:00:00Z';
     const built = { dataStatus: 'STALE', generatedAt: at } as const;
