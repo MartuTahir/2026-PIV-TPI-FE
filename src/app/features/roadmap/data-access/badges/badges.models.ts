@@ -19,7 +19,8 @@ export type BadgeCriterion =
   | 'SPECIFIC_MANDATORY_NODE'
   | 'OPTIONAL_NODE_COMPLETED'
   | 'SECTION_IN_ONE_DAY'
-  | 'FIRST_ON_NODE';
+  | 'FIRST_ON_NODE'
+  | 'MAX_STREAK';
 
 export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   MIN_XP: 'XP mínimo acumulado',
@@ -32,13 +33,30 @@ export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   OPTIONAL_NODE_COMPLETED: 'Nodo opcional completado',
   SECTION_IN_ONE_DAY: 'Sección completa en un día',
   FIRST_ON_NODE: 'Primero en completar un nodo',
+  MAX_STREAK: 'Racha máxima alcanzada',
 };
 
 /** Criteria that additionally require a numeric value (e.g. "Minimum XP: 500"). */
-export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>(['MIN_XP', 'LEVEL_REACHED']);
+export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>([
+  'MIN_XP',
+  'LEVEL_REACHED',
+  'MAX_STREAK',
+]);
 
 /** The only cross-cutting criterion that actually points to a specific node, not a number. */
 export const CRITERION_SPECIFIC_NODE: BadgeCriterion = 'SPECIFIC_MANDATORY_NODE';
+
+/** Longest description the backend accepts (`BadgeValidation.DESCRIPTION_MAX_LENGTH`). */
+export const BADGE_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Whether a badge of the course can be edited from the catalog (T-30.1). The edit keeps the rule as
+ * it is, so a cross-cutting badge that came without its criterion could never be saved: the rule
+ * fields are not shown when editing, and the request needs the criterion.
+ */
+export function isBadgeEditable(badge: Pick<BadgeCatalog, 'type' | 'criterion'>): boolean {
+  return badge.type !== 'CROSS_CUTTING' || !!badge.criterion;
+}
 
 export interface BadgeCatalog {
   badgeId: string;
@@ -81,9 +99,11 @@ export interface StudentBadges {
   pending: StudentBadge[];
 }
 
-/** Creation body (`POST /api/roadmap/courses/{courseId}/badges`). */
+/** Body of a create (`POST`) or an edit (`PUT`) of a badge of the course (T-30.1). */
 export interface NewBadge {
   name: string;
+  /** Written by the teacher when editing (HU-20, T-30.1); without it, it is built from the rule. */
+  description?: string;
   /** Code from `generic-icons.ts` — never one of the 15 fixed icons of the catalog. */
   icon: string;
   type: BadgeType;
@@ -93,8 +113,8 @@ export interface NewBadge {
 }
 
 /**
- * Automatically builds the description for a badge from its configuration.
- * The teacher does not write the description manually in the creation form.
+ * Builds the description of a badge from its rule. Used on create, and on an edit whose
+ * description the teacher left blank (T-30.1).
  */
 export function describeBadge(
   dto: Pick<NewBadge, 'type' | 'criterion' | 'valueCriterion'>,

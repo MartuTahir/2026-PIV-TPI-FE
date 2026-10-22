@@ -1,6 +1,5 @@
 <section class="page" aria-labelledby="calibration-history-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
     <div class="title-row">
       <h2 id="calibration-history-title">{{ 'courses.calibration.history.title' | t }}</h2>
       <generic-button
@@ -22,6 +21,7 @@
     </div>
   } @else if (history.error() && !history.value()) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.history.loadError' | t"
     >
@@ -80,14 +80,27 @@
           <generic-badge size="sm" [tone]="stateTone(row)">{{ stateText(row) }}</generic-badge>
         </ng-template>
         <ng-template genericTableCell="detail" let-row>
-          <a class="detail-link" [routerLink]="runLink(row)">
-            {{ 'courses.calibration.history.open' | t }}
-          </a>
+          <span class="row-actions">
+            <a class="detail-link" [routerLink]="runLink(row)">
+              {{ 'courses.calibration.history.open' | t }}
+            </a>
+            @if (canReactivate(row)) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'courses.calibration.reactivation.aria' | t: { date: row['created'] }"
+                (click)="openReactivate(row)"
+              >
+                {{ 'courses.calibration.reactivation.action' | t }}
+              </generic-button>
+            }
+          </span>
         </ng-template>
       </generic-table>
     }
 
     <generic-pagination
+      appAnnouncePagination
       [page]="page()"
       [pageSize]="pageSize"
       [pageSizeOptions]="[]"
@@ -103,3 +116,14 @@
     />
   }
 </section>
+
+<app-reason-drawer
+  [open]="reactivating() !== null"
+  (openChange)="setReactivateOpen($event)"
+  [heading]="'courses.calibration.reactivation.drawerTitle' | t"
+  [description]="'courses.calibration.reactivation.drawerBody' | t"
+  [confirmLabel]="'courses.calibration.reactivation.confirm' | t"
+  [busy]="reactivateBusy()"
+  [error]="reactivateError()"
+  (confirmed)="reactivate($event)"
+/>

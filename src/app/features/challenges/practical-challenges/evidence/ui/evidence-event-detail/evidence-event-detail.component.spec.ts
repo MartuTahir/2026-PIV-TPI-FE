@@ -125,13 +125,13 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('SQUASH');
   });
 
-  it('renders a FILE_SNAPSHOT with its hash and bounded content', () => {
+  it('renders a FILE_SNAPSHOT with bounded content but no hash', () => {
     render('ready', { path: 'pom.xml', contentHash: 'sha256:abc', content: '<project />' }, null, {
       type: 'FILE_SNAPSHOT',
     });
 
     expect(text()).toContain('pom.xml');
-    expect(text()).toContain('sha256:abc');
+    expect(text()).not.toContain('sha256:abc');
     expect(text()).toContain('<project />');
   });
 
@@ -181,7 +181,7 @@ describe('EvidenceEventDetailComponent', () => {
 
     expect(text()).toContain('Compilación');
     expect(text()).toContain('./mvnw package');
-    expect(text()).toContain('java-21');
+    expect(text()).not.toContain('java-21');
   });
 
   it('renders a RUN_FINISHED with exit code, duration, termination and counts', () => {
@@ -222,7 +222,7 @@ describe('EvidenceEventDetailComponent', () => {
     );
 
     expect(text()).toContain('¿Cómo resuelvo esto?');
-    expect(text()).toContain('key-1');
+    expect(text()).not.toContain('key-1');
     expect(text()).toContain('TUTOR');
   });
 
@@ -248,7 +248,7 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('800 ms');
   });
 
-  it('renders a GIT_PUSH_ACCEPTED with shortened shas and the changed files', () => {
+  it('renders a GIT_PUSH_ACCEPTED with the changed files but no shas', () => {
     render(
       'ready',
       {
@@ -270,7 +270,7 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('A.java');
     expect(text()).toContain('B.java');
     expect(text()).toContain('Envío de la entrega');
-    expect(text()).toContain('1111111');
+    expect(text()).not.toContain('1111111');
     expect(text()).not.toContain('1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   });
 
@@ -291,12 +291,75 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Push forzado');
   });
 
-  it('renders the generic field list for an unknown type, nested values as JSON', () => {
-    render('ready', { note: 'alive', nested: { a: 1 } }, null, { type: 'HEARTBEAT' });
+  it('does not dump unclassified payload keys, UUIDs or nested metadata into the detail', () => {
+    render(
+      'ready',
+      { note: 'alive', nested: { internal_id: 'e5e00000-0000-4000-8000-000000000002' } },
+      null,
+      { type: 'FUTURE_EVENT' },
+    );
 
-    expect(text()).toContain('alive');
-    expect(text()).toContain('{"a":1}');
-    expect(text()).toContain('Información no clasificada');
+    expect(text()).toContain('todavía no tiene una vista de contenido');
+    expect(text()).not.toContain('alive');
+    expect(text()).not.toContain('internal_id');
+    expect(text()).not.toContain('e5e00000');
+  });
+
+  it('renders an EDITOR_PASTE with the pasted text and where it went', () => {
+    render(
+      'ready',
+      { file: 'src/Main.java', content: 'int x = 1;', applied: true, recordedBytes: 420 },
+      null,
+      { type: 'EDITOR_PASTE' },
+    );
+
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('int x = 1;');
+    expect(text()).toContain('Sí');
+  });
+
+  it('renders an EDITOR_COPY without inventing the copied text', () => {
+    render(
+      'ready',
+      { file: 'src/Main.java', lines: 12, characters: 340, textHash: 'sha256:xyz' },
+      null,
+      { type: 'EDITOR_COPY' },
+    );
+
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('12');
+    expect(text()).toContain('340');
+    expect(text()).toContain('no guarda el texto copiado');
+  });
+
+  it('omits identifiers and hashes from the professor detail', () => {
+    render(
+      'ready',
+      { runId: 'run-1', kind: 'TEST', toolchainAlias: 'java-21', imageDigest: 'sha256:abc' },
+      null,
+      { type: 'RUN_STARTED' },
+    );
+
+    const details = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      'generic-disclosure details',
+    );
+    expect(details).toBeNull();
+    expect(text()).not.toContain('sha256:abc');
+    expect(text()).not.toContain('run-1');
+    expect(text()).not.toContain('Detalles técnicos');
+  });
+
+  it('shows the captured content before the record context', () => {
+    render('ready', {
+      path: 'src/Main.java',
+      op: 'MODIFY',
+      linesAdded: 4,
+      linesRemoved: 2,
+      diff: '@@ -1 +1 @@',
+    });
+
+    const body = text();
+    expect(body.indexOf('@@ -1 +1 @@')).toBeLessThan(body.indexOf('Origen del registro'));
   });
 
   it('states the erasure and shows the permitted audit when it is provided', () => {
@@ -306,8 +369,8 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('La historia académica se conserva');
     expect(text()).toContain('Registro de la retirada');
     expect(text()).toContain('Exposición de credenciales');
-    expect(text()).toContain('prof-1');
-    expect(text()).toContain('2026-01-01T01:00:00Z');
+    expect(text()).not.toContain('prof-1');
+    expect(text()).not.toContain('2026-01-01T01:00:00Z');
     // The removed content (and its hash) is never rendered.
     expect(text()).not.toContain('sha256:abc');
   });

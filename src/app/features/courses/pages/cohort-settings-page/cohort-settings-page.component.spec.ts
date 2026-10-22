@@ -1,9 +1,10 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -16,9 +17,12 @@ import {
   CohortParametersPatchRequest,
 } from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
+import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
 const es = spanishI18n();
@@ -49,6 +53,24 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  readonly rosterValue = signal<CohortRosterPageResponse | undefined>({
+    content: [],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1,
+  });
+  readonly rosterLoading = signal(false);
+  readonly rosterError = signal<unknown>(null);
+  getCohortRosterResource = vi.fn(
+    (): HttpResourceRef<CohortRosterPageResponse | undefined> =>
+      ({
+        value: this.rosterValue,
+        isLoading: this.rosterLoading,
+        error: this.rosterError,
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>,
+  );
   readonly parametersResourceReload = vi.fn<() => void>();
   readonly parametersResourceValue = signal<CohortParametersConfiguration | undefined>(undefined);
   readonly parametersResourceError = signal<unknown>(null);
@@ -72,6 +94,9 @@ class CoursesServiceStub {
         payload: CohortParametersPatchRequest,
       ) => Observable<CohortParametersConfiguration>
     >();
+  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
+    of({ id: 'cohort-2' }),
+  );
   restoreCohortParameter =
     vi.fn<
       (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
@@ -149,6 +174,17 @@ describe('CohortSettingsPageComponent', () => {
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        {
+          provide: CourseAlertsService,
+          useValue: {
+            createRulesResource: () => ({
+              value: () => [],
+              isLoading: () => false,
+              error: () => null,
+              reload: vi.fn(),
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -173,30 +209,230 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
-  it('places the activation card in the configuration layout', () => {
+  it('shows the activate button only while the cohort is a draft', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.activation-card')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    const activateButton = (): Element | null =>
+      compiled.querySelector('generic-button[aria-label="Activar curso"]');
+
+    expect(activateButton()).toBeNull();
+
+    facade.setCohort({ ...cohort, status: 'DRAFT' });
+    fixture.detectChanges();
+
+    expect(activateButton()).toBeTruthy();
   });
 
-  it('shows the parameters editor in its own tab next to configuration', () => {
+  it('waits for the pending changes to be saved or discarded before activating', () => {
+    facade.setCohort({
+      ...cohort,
+      status: 'DRAFT',
+      professorRole: 'GESTOR',
+      calibrationStatus: 'APPROVED',
+    });
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+    expect(component.activationDisabled()).toBe(false);
+
+    form.aiSwitch.set(false);
+    fixture.detectChanges();
+
+    expect(component.hasUnsavedChanges()).toBe(true);
+    expect(component.activationDisabled()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.header-actions')?.textContent,
+    ).toContain('Guardá o descartá los cambios antes de activar el curso.');
+
+    form.discard();
+    fixture.detectChanges();
+
+    expect(component.activationDisabled()).toBe(false);
+  });
+
+  describe('activation requirements', () => {
+    function openActivation(overrides: Partial<CourseCohortDetail> = {}): void {
+      facade.setCohort({
+        ...cohort,
+        status: 'DRAFT',
+        professorRole: 'GESTOR',
+        calibrationStatus: 'APPROVED',
+        ...overrides,
+      });
+      component.openConfirmation();
+      fixture.detectChanges();
+    }
+
+    function states(): (string | null)[] {
+      return Array.from(document.querySelectorAll('.activation-requirements .requirement')).map(
+        item => item.getAttribute('data-state'),
+      );
+    }
+
+    it('checks every requirement and lets the activation be confirmed', () => {
+      openActivation();
+
+      expect(states()).toEqual(['met', 'met']);
+      expect(component.confirmActivationDisabled()).toBe(false);
+    });
+
+    it('marks an empty roster as missing and blocks the confirmation', () => {
+      service.rosterValue.set({ content: [], page: 0, size: 1, totalElements: 0, totalPages: 0 });
+      openActivation();
+
+      expect(states()).toEqual(['unmet', 'met']);
+      expect(component.confirmActivationDisabled()).toBe(true);
+    });
+
+    it('marks a pending calibration as missing when the cohort uses AI', () => {
+      openActivation({ calibrationStatus: 'PENDING' });
+
+      expect(states()).toEqual(['met', 'unmet']);
+      expect(component.confirmActivationDisabled()).toBe(true);
+    });
+
+    it('leaves the calibration out when the cohort does not use AI', () => {
+      openActivation({ calibrationStatus: 'PENDING', aiEnabled: false });
+
+      expect(states()).toEqual(['met']);
+      expect(component.confirmActivationDisabled()).toBe(false);
+    });
+
+    it('lets the backend decide when the roster could not be checked', () => {
+      service.rosterError.set(new HttpErrorResponse({ status: 503 }));
+      openActivation();
+
+      expect(states()).toEqual(['unknown', 'met']);
+      expect(document.querySelector('.requirement-note')?.textContent).toContain(
+        'No se pudo verificar',
+      );
+      expect(component.confirmActivationDisabled()).toBe(false);
+    });
+  });
+
+  it('shows the activation requirements in the confirmation, not on the page', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    fixture.detectChanges();
+    const onPage = (fixture.nativeElement as HTMLElement).querySelector('.activation-copy');
+
+    expect(onPage).toBeNull();
+
+    component.openConfirmation();
+    fixture.detectChanges();
+
+    expect(document.querySelector('.activation-copy')?.textContent).toContain(
+      'Al activar el curso se generará el código de invitación',
+    );
+    expect(document.querySelector('.activation-requirements')?.textContent).toContain(
+      'El padrón debe tener al menos un estudiante activo.',
+    );
+  });
+
+  it('keeps clone and activate in the header, outside the configuration sections', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT' });
+    fixture.detectChanges();
+    const header = (fixture.nativeElement as HTMLElement).querySelector('.page-header')!;
+
+    expect(header.textContent).toContain('Clonar este curso');
+    expect(header.textContent).toContain('Activar curso');
+  });
+
+  it('projects integrations, AI and the destructive actions into their sections', () => {
     const compiled = fixture.nativeElement as HTMLElement;
+    const section = (id: string): Element =>
+      compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
+
+    expect(section('integrations').querySelector('app-external-groups-panel')).toBeTruthy();
+    expect(
+      section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
+    ).toBeTruthy();
+    expect(section('danger').querySelector('app-cohort-archive-card')).toBeTruthy();
+    expect(section('danger').textContent).toContain('Dar de baja este curso');
+  });
+
+  it('counts the external groups that are ready in the integrations summary', () => {
+    const groups = TestBed.inject(ExternalGroupsService) as unknown as {
+      watch: () => unknown;
+    };
+    vi.spyOn(groups, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      value: signal({
+        telegram_ready: true,
+        telegram_join_url: 'https://t.me/+abc',
+        discord_ready: true,
+        discord_join_url: 'https://discord.gg/abc',
+      }),
+      reload: vi.fn(),
+    });
+    const withGroups = TestBed.createComponent(CohortSettingsPageComponent);
+    withGroups.detectChanges();
+
+    expect(withGroups.componentInstance.connectedGroups()).toBe(2);
+  });
+
+  it('shows the parameters editor in its own tab next to the settings', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const panelOf = (selector: string): HTMLElement =>
+      compiled.querySelector(selector)!.closest<HTMLElement>('[role="tabpanel"]')!;
 
     expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
 
     component.setActiveTab('parameters');
     fixture.detectChanges();
 
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeNull();
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(false);
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(true);
     expect(text()).toContain('Parámetros del curso');
 
     component.setActiveTab('configuration');
     fixture.detectChanges();
 
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
+    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
+  });
+
+  it('names the inner tabs without repeating the page name', () => {
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.settings-tabs [role="tab"]'),
+    ].map(tab => tab.textContent?.trim());
+
+    expect(labels).toEqual(['Ajustes', 'Parámetros del curso']);
+    expect(labels).not.toContain('Configuración');
+  });
+
+  it('links each tab panel to its tab', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const panels = [...compiled.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+
+    expect(panels.length).toBe(2);
+    for (const panel of panels) {
+      const tab = compiled.querySelector(`#${panel.getAttribute('aria-labelledby')}`);
+      expect(tab?.getAttribute('role')).toBe('tab');
+    }
+  });
+
+  it('keeps the unsaved settings when switching to the parameters tab and back', () => {
+    const form = (): CohortSettingsFormComponent =>
+      fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    form().displayName.set('Comisión editada');
+    fixture.detectChanges();
+
+    component.setActiveTab('parameters');
+    fixture.detectChanges();
+    component.setActiveTab('configuration');
+    fixture.detectChanges();
+
+    expect(form().displayName()).toBe('Comisión editada');
+    expect(component.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('ignores an unknown tab id', () => {
+    component.setActiveTab('danger');
+
+    expect(component.activeTab()).toBe('configuration');
   });
 
   it('saves parameters override and reloads the resource', () => {
@@ -286,7 +522,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.endDate).toBe('2026-08-15');
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
     expect(cohortList.reload).toHaveBeenCalled();
-    expect(text()).toContain('Los cambios se guardaron correctamente.');
+    expect(text()).toContain('Cambios guardados');
     expect(component.isSaving()).toBe(false);
   });
 
@@ -493,13 +729,15 @@ describe('CohortSettingsPageComponent', () => {
     expect(text()).toContain('Solo el Gestor o un profesor con permiso de edición');
   });
 
-  it('tells in the activation card whether the cohort will use AI', () => {
-    const copy = (): string =>
-      (fixture.nativeElement as HTMLElement).querySelector('.activation-copy')?.textContent ?? '';
+  it('tells in the activation confirmation whether the cohort will use AI', () => {
+    const copy = (): string => document.querySelector('.activation-copy')?.textContent ?? '';
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    component.openConfirmation();
+    fixture.detectChanges();
 
     expect(copy()).toContain('con el uso de IA habilitado');
 
-    facade.setCohort({ ...cohort, aiEnabled: false });
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR', aiEnabled: false });
     fixture.detectChanges();
 
     expect(copy()).toContain('sin uso de IA');
@@ -507,11 +745,14 @@ describe('CohortSettingsPageComponent', () => {
 
   it('lists the calibration as a requirement only when the cohort uses AI', () => {
     const requirements = (): string =>
-      (fixture.nativeElement as HTMLElement).querySelector('.requirements')?.textContent ?? '';
+      document.querySelector('.activation-requirements')?.textContent ?? '';
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    component.openConfirmation();
+    fixture.detectChanges();
 
     expect(requirements()).toContain('La calibración de la IA debe estar aprobada.');
 
-    facade.setCohort({ ...cohort, aiEnabled: false });
+    facade.setCohort({ ...cohort, status: 'DRAFT', aiEnabled: false });
     fixture.detectChanges();
 
     expect(requirements()).toContain('El padrón debe tener al menos un estudiante activo.');
@@ -575,85 +816,50 @@ describe('CohortSettingsPageComponent', () => {
     expect(requestedAiEnabled).toBe(false);
   });
 
-  it('turns the AI off and reflects it in the cohort context', () => {
+  it('saves the AI usage together with the rest of the configuration', () => {
     service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, aiEnabled: false }));
 
-    component.toggleAi(false);
+    component.save({ aiEnabled: false });
     fixture.detectChanges();
 
     expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
       aiEnabled: false,
     });
     expect(facade.cohort()?.aiEnabled).toBe(false);
-    expect(component.aiSwitch()).toBe(false);
-    expect(es.t(component.aiMessage())).toBe('IA deshabilitada');
-  });
-
-  it('restores the AI switch and explains the error when the change fails', () => {
-    service.updateCohortConfiguration.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 409 })),
-    );
-
-    component.aiSwitch.set(false);
-    component.toggleAi(false);
-    fixture.detectChanges();
-
-    expect(component.aiSwitch()).toBe(true);
-    expect(component.aiError()).toBe('El curso está archivado y ya no se puede modificar.');
   });
 
   it('blocks turning AI on in an active cohort until the calibration is approved', () => {
+    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
+    fixture.detectChanges();
+
+    expect(component.aiTurnOnBlocked()).toBe(true);
+    expect(component.aiCalibrationHint()).toBe(
+      'Para habilitar la IA en un curso activo, la calibración de la IA debe estar aprobada.',
+    );
+
+    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'APPROVED' });
+    fixture.detectChanges();
+
+    expect(component.aiTurnOnBlocked()).toBe(false);
+    expect(component.aiCalibrationHint()).toBe('');
+  });
+
+  it('lets a draft turn AI on before the calibration and reminds it is needed to activate', () => {
     facade.setCohort({
       ...cohort,
-      status: 'ACTIVE',
+      status: 'DRAFT',
       aiEnabled: false,
       calibrationStatus: 'PENDING',
     });
     fixture.detectChanges();
 
-    expect(component.aiBlockedReason()).toContain('la calibración de la IA debe estar aprobada');
-    expect(text()).toContain('la calibración de la IA debe estar aprobada');
-
-    component.toggleAi(true);
-
-    expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-    expect(component.aiSwitch()).toBe(false);
+    expect(component.aiTurnOnBlocked()).toBe(false);
+    expect(component.aiCalibrationHint()).toBe(
+      'Para activar el curso, la calibración de la IA debe estar aprobada.',
+    );
   });
 
-  it('turns AI on in an active cohort with an approved calibration', () => {
-    facade.setCohort({
-      ...cohort,
-      status: 'ACTIVE',
-      aiEnabled: false,
-      calibrationStatus: 'APPROVED',
-    });
-    service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, aiEnabled: true }));
-
-    expect(component.aiBlockedReason()).toBe('');
-    component.toggleAi(true);
-
-    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', { aiEnabled: true });
-    expect(facade.cohort()?.aiEnabled).toBe(true);
-  });
-
-  it('never blocks turning AI off', () => {
-    facade.setCohort({
-      ...cohort,
-      status: 'ACTIVE',
-      aiEnabled: true,
-      calibrationStatus: 'REJECTED',
-    });
-
-    expect(component.aiBlockedReason()).toBe('');
-  });
-
-  it('explains a calibration conflict returned when turning AI on', () => {
-    facade.setCohort({
-      ...cohort,
-      status: 'ACTIVE',
-      aiEnabled: false,
-      calibrationStatus: 'APPROVED',
-    });
+  it('explains a calibration conflict returned when saving AI on', () => {
     service.updateCohortConfiguration.mockReturnValueOnce(
       throwError(
         () =>
@@ -664,22 +870,11 @@ describe('CohortSettingsPageComponent', () => {
       ),
     );
 
-    component.toggleAi(true);
+    component.save({ aiEnabled: true });
 
-    expect(component.aiError()).toBe(
+    expect(component.saveError()).toBe(
       'La calibración de la IA debe estar aprobada para habilitarla en un curso activo.',
     );
-    expect(component.aiSwitch()).toBe(false);
-  });
-
-  it('does not change the AI for a professor without write access', () => {
-    withMembership(false);
-    fixture.detectChanges();
-
-    component.toggleAi(false);
-
-    expect(component.readOnlyReason()).not.toBe('');
-    expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
   it('shows the archive card and form in the configuration layout', () => {
@@ -812,6 +1007,25 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
+  it('asks with the destructive confirmation before removing the course', () => {
+    component.openDeleteModal();
+    fixture.detectChanges();
+
+    const dialog = document.querySelector<HTMLElement>(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('¿Confirmás que querés dar de baja el curso');
+    expect(dialog?.textContent).toContain('Comisión 1');
+
+    const confirm = Array.from(dialog?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Dar de baja curso'),
+    );
+    confirm?.click();
+    fixture.detectChanges();
+
+    expect(service.deactivateCourseCohort).toHaveBeenCalledWith('cohort-1');
+  });
+
   it('displays error when deactivating cohort fails', () => {
     service.deactivateCourseCohort.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 500 })),
@@ -834,5 +1048,166 @@ describe('CohortSettingsPageComponent', () => {
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
     expect(service.archiveCourseCohort).not.toHaveBeenCalled();
     expect(service.deactivateCourseCohort).not.toHaveBeenCalled();
+  });
+
+  describe('header', () => {
+    it('shows the status badge next to the title', () => {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.title-row')!;
+
+      expect(row.querySelector('h2')?.textContent).toContain('Configuración del curso');
+      expect(row.querySelector('generic-badge')?.textContent).toContain('Activo');
+    });
+
+    it('offers cloning as a bordered secondary button, not a filled one', () => {
+      const clone = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.header-buttons button',
+        ),
+      ].find(button => button.textContent?.includes('Clonar este curso'))!;
+
+      expect(clone.className).toContain('ghost');
+      expect(clone.className).not.toContain('secondary');
+    });
+  });
+
+  describe('leaving with unsaved changes', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function editForm(): void {
+      form().displayName.set('Comisión editada');
+      fixture.detectChanges();
+    }
+
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    beforeEach(() => {
+      navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('lets the page go right away when nothing changed', () => {
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+    });
+
+    it('holds the navigation and asks first when the form has changes', () => {
+      editForm();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(false);
+      expect(component.isLeaveConfirmationOpen()).toBe(true);
+    });
+
+    it('shows the leave question in a destructive confirmation', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/general');
+      fixture.detectChanges();
+
+      const dialog = document.querySelector<HTMLElement>(
+        'generic-confirm-modal.leave-confirmation [role="alertdialog"]',
+      );
+      expect(dialog?.textContent).toContain('Tenés cambios sin guardar en la configuración');
+      expect(dialog?.textContent).toContain('Salir sin guardar');
+      expect(dialog?.textContent).toContain('Seguir editando');
+    });
+
+    it('resumes the held navigation once the user accepts to leave', async () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-1/grades');
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(true);
+    });
+
+    it('stays on the page with the edits when the user keeps editing', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.cancelLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(form().displayName()).toBe('Comisión editada');
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('does not navigate when confirming without a held navigation', () => {
+      component.confirmLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the resumed navigation is cancelled by another guard', async () => {
+      navigateByUrl.mockResolvedValue(false);
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('lets the page go once the changes are discarded', () => {
+      editForm();
+      form().discard();
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('never asks while the form is read-only', () => {
+      editForm();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('does not ask after removing the course, which already leaves the page', () => {
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+      expect(component.canLeave('/courses')).toBe(true);
+    });
+
+    it('does not ask after cloning, which opens the new course', () => {
+      editForm();
+
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.canLeave('/courses/cohort-2/general')).toBe(true);
+    });
+
+    it('keeps asking when removing the course fails', () => {
+      service.deactivateCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(component.canLeave('/courses')).toBe(false);
+    });
+
+    it('asks the browser to confirm closing the tab only with unsaved changes', () => {
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      editForm();
+      const dirty = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
   });
 });

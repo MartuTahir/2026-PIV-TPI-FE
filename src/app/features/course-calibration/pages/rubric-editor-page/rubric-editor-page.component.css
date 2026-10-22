@@ -30,16 +30,9 @@
 
 .loading,
 .dimensions,
-.dimension,
-.anchor,
 .feedback {
   display: grid;
   gap: var(--space-3);
-}
-
-.weight,
-.score {
-  max-width: 12rem;
 }
 
 .balance {
@@ -50,25 +43,6 @@
 
 .balance-ok {
   color: var(--tpi-success);
-}
-
-.anchors {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-.anchors legend {
-  padding: 0 var(--space-1);
-  font-weight: 600;
-}
-
-.anchor h4 {
-  margin: 0;
-  font-size: var(--fs-ui);
 }
 
 .actions {

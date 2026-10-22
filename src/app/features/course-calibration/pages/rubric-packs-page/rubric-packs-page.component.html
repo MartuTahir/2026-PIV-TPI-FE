@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="packs-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.history.back' | t" />
     <h2 id="packs-title">{{ 'courses.calibration.packs.title' | t }}</h2>
     <p class="intro">{{ 'courses.calibration.packs.intro' | t }}</p>
   </header>
@@ -38,6 +38,7 @@
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (list.error() && !list.value()) {
       <generic-empty-state
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.packs.loadError' | t"
       >
@@ -68,7 +69,7 @@
                 'courses.calibration.packs.dimensionCount' | t: { count: pack.dimensions.length }
               }}
             </p>
-            <a genericButton variant="link" size="sm" [routerLink]="editorLink(pack.id)">
+            <a genericButton variant="quiet" size="sm" [routerLink]="editorLink(pack.id)">
               {{
                 (canWrite() && pack.state === 'DRAFT'
                   ? 'courses.calibration.packs.edit'

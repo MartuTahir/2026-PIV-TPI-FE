@@ -26,6 +26,7 @@ import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
+import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
@@ -45,7 +46,7 @@ const PRESENCE_OWNER = 'direct-conversation';
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  imports: [DirectConversationViewComponent, ChatAppealDockComponent],
+  imports: [DirectConversationViewComponent, ChatAppealDockComponent, ChatReportDockComponent],
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
@@ -65,9 +66,12 @@ const PRESENCE_OWNER = 'direct-conversation';
       (replyCancel)="cancelReply()"
       (retry)="reload()"
       (appeal)="appeals.open($event.id)"
+      (report)="reports.open($event.id)"
       (mutedChange)="setMuted($event)"
-    />
-    <app-chat-appeal-dock #appeals />
+    >
+      <app-chat-appeal-dock #appeals chatComposerTop />
+      <app-chat-report-dock #reports chatComposerTop />
+    </app-direct-conversation-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -205,6 +209,15 @@ export class DirectConversationPageComponent {
       const id = this.roomId();
       if (id) {
         this.channelState.initializeChannel(id);
+      }
+    });
+
+    // The channel state lives as long as the app: without this, the server keeps counting the
+    // person as reading the conversation after the view is gone, and sends them no notice.
+    this.destroyRef.onDestroy(() => {
+      const id = untracked(() => this.roomId());
+      if (id) {
+        this.channelState.leaveChannel(id);
       }
     });
 

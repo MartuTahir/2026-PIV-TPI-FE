@@ -39,7 +39,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
   ],
   template: `
     <article
-      class="subsection-card"
+      class="subsection-card tpi-studs"
       [class.locked-node]="studentView() && isLocked(subsection())"
       [style.--depth]="depth()"
     >
@@ -138,7 +138,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           <div class="content-actions subsection-actions">
             <generic-dropdown
               [label]="'courses.contentActions.add' | t"
-              [items]="contentActionItems(depth() < 5)"
+              [items]="contentActionItems(depth() < 5, !!subsectionResources.unit())"
               (itemSelect)="onContentAction(subsection(), $event, subsectionResources)"
             />
           </div>
@@ -187,6 +187,31 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       border-style: dashed;
       border-color: color-mix(in srgb, var(--tpi-border) 80%, transparent);
       background: color-mix(in srgb, var(--tpi-text) 2%, var(--tpi-surface));
+    }
+
+    :root:not([data-appearance='sober']) .subsection-card {
+      border-width: var(--border-width);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    :root:not([data-appearance='sober']) .subsection-title {
+      font-family: var(--font-display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-appearance='sober']) .subsection-card {
+        transition:
+          transform 120ms var(--ease-out),
+          box-shadow 120ms var(--ease-out);
+      }
+
+      :root:not([data-appearance='sober']) .subsection-card:hover {
+        box-shadow: 4px 4px 0 var(--tpi-text);
+        transform: translate(-1px, -1px);
+      }
     }
 
     .subsection-header {
@@ -446,9 +471,13 @@ export class GeneralSubsectionCardComponent {
     return visibilityConfig(section.isVisible);
   }
 
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+  /**
+   * A subsection is never mirrored as a roadmap unit by the Courses sync: it offers challenges only
+   * when a unit already carries its name.
+   */
+  contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
   }
 
   onContentAction(
@@ -456,6 +485,10 @@ export class GeneralSubsectionCardComponent {
     item: GenericMenuItem,
     resources: SectionResourcesContainerComponent,
   ): void {
+    if (item.id === 'create-challenge') {
+      resources.createChallenge();
+      return;
+    }
     if (item.id === 'add-challenge') {
       resources.addChallenge();
       return;

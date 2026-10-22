@@ -32,8 +32,9 @@ export interface CourseCardData {
   selector: 'app-course-card',
   imports: [DecimalPipe, GenericButton, GenericCard, GenericIcon, TPipe],
   template: `
+    <!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <generic-card padding="none">
-      <article class="card">
+      <article class="card" (click)="onCardClick($event)">
         <header class="banner">
           <h3 class="name" [title]="course().name">{{ course().name }}</h3>
         </header>
@@ -139,6 +140,7 @@ export interface CourseCardData {
       flex-direction: column;
       height: 100%;
       overflow: hidden;
+      cursor: pointer;
     }
 
     .body {
@@ -301,4 +303,13 @@ export class CourseCardComponent {
   readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
+
+  /** The whole card opens the course, like its "enter" button, except clicks on its own controls. */
+  protected onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    this.opened.emit(this.course().id);
+  }
 }

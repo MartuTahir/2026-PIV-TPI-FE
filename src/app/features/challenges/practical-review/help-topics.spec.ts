@@ -31,12 +31,12 @@ describe('Approved attempt review and evidence help', () => {
     })),
   ];
 
-  it('includes exactly the five approved concepts and their sources', () => {
+  it('includes the six approved concepts and their sources', () => {
     const reviewKeys = ['aiEvaluation', 'grade', 'review', 'technicalRubric'];
     expect(Object.keys(PRACTICAL_REVIEW_HELP_TOPICS).sort()).toEqual(reviewKeys);
-    expect(Object.keys(EVIDENCE_HELP_TOPICS)).toEqual(['capture']);
+    expect(Object.keys(EVIDENCE_HELP_TOPICS)).toEqual(['capture', 'reviewMarks']);
     expect(Object.keys(PRACTICAL_REVIEW_HELP_SOURCES).sort()).toEqual(reviewKeys);
-    expect(Object.keys(EVIDENCE_HELP_SOURCES)).toEqual(['capture']);
+    expect(Object.keys(EVIDENCE_HELP_SOURCES)).toEqual(['capture', 'reviewMarks']);
   });
 
   for (const { topic, sources } of topics) {
@@ -47,7 +47,13 @@ describe('Approved attempt review and evidence help', () => {
       }
       expect(topic.stepKeys.length).toBeGreaterThanOrEqual(1);
       expect(topic.stepKeys.length).toBeLessThanOrEqual(3);
-      expect(sources.some(source => source.startsWith('2026-PIV-TPI-FE@'))).toBe(true);
+      if (topic.id === 'attemptReviewMarks') {
+        expect(sources).toContain(
+          'defined by the requesting user, 2026-10-20; Spanish and English explicitly approved',
+        );
+      } else {
+        expect(sources.some(source => source.startsWith('2026-PIV-TPI-FE@'))).toBe(true);
+      }
       expect(
         sources.some(
           source =>

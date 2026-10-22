@@ -1,15 +1,18 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 
-import { Observable, catchError, map, throwError } from 'rxjs';
+import { Observable, catchError, map, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   ChallengeContentStatus,
+  ChallengeProvisioningHint,
+  ChallengeProvisioningStatusResponse,
   PracticalChallengeResponse,
   PracticalChallengeUpdateRequest,
+  TemplateSource,
   TemplateSyncRequest,
 } from './challenge-authoring.models';
 import {
@@ -61,6 +64,25 @@ export const contentStatusEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/content/status`;
 
 /**
+ * Endpoint that reports the repository provisioning state of a challenge.
+ * @param challengeId challenge identifier
+ * @returns the provisioning status endpoint
+ */
+export const provisioningStatusEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/provisioning-status`;
+
+/**
+ * Endpoint that retries the repository provisioning of a FAILED challenge.
+ * @param challengeId challenge identifier
+ * @returns the provisioning retry endpoint
+ */
+export const provisioningRetryEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/provisioning/retry`;
+
+/** Response header that says the template files come from the base template snapshot. */
+export const TEMPLATE_SOURCE_HEADER = 'X-Template-Source';
+
+/**
  * Professor authoring of a practical challenge (G05).
  *
  * Reads are declarative `httpResource` queries: the selected challenge detail,
@@ -72,6 +94,14 @@ export const contentStatusEndpoint = (challengeId: string): string =>
 export class ChallengeAuthoringService {
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
+  private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
+
+  /**
+   * Provisioning state announced by the create response (`POST /challenges`),
+   * known before the first read of the challenge returns. Undefined when the
+   * backend does not report it, which means READY.
+   */
+  readonly provisioningHint = this.provisioningHintState.asReadonly();
 
   /**
    * Selected challenge detail. Disabled while no challenge id is selected.
@@ -88,12 +118,34 @@ export class ChallengeAuthoringService {
 
   /**
    * Authoring template files of the selected challenge. Disabled while no
-   * challenge id is selected.
+   * challenge id is selected. It does not wait for the challenge detail: both
+   * reads run in parallel, and a missing challenge answers 404 on either one.
+   * That 404 is owned by the page (it redirects to the setup screen), so both
+   * reads skip the global error toast. Any other failure is reported by the page, which also
+   * shows the error state with a retry.
    */
   readonly templateFiles = this.httpService.resource<WorkspaceFileDto[]>(() => {
     const id = this.challengeId();
-    return id && this.challenge.hasValue() ? templateFilesEndpoint(id) : undefined;
+    return id
+      ? {
+          url: templateFilesEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
   });
+
+  /**
+   * Where the loaded template files came from. The backend marks the answer
+   * with `X-Template-Source: SNAPSHOT` while the repository is being created;
+   * an absent header (legacy challenge, or a proxy that strips it) means the repository. The
+   * header is only a hint: the page also treats every other sign of a repository that was not
+   * ready as a snapshot, and verifies the content once it is.
+   */
+  readonly templateSource = computed<TemplateSource>(() =>
+    this.templateFiles.headers()?.get(TEMPLATE_SOURCE_HEADER)?.toUpperCase() === 'SNAPSHOT'
+      ? 'SNAPSHOT'
+      : 'REPOSITORY',
+  );
 
   /**
    * Authoring content readiness of the selected challenge. Disabled while no
@@ -130,7 +182,7 @@ export class ChallengeAuthoringService {
    * resolve the Git configuration of the challenge template, using the cohort
    * when present and falling back to the course. The challenge type is the one
    * the professor chose in the authoring screen (Motor does not carry the
-   * practical modality); the language stays Java. The call is idempotent: a
+   * practical modality); absent language keeps the legacy Java contract. The call is idempotent: a
    * challenge that already exists is answered as it is.
    * @param challengeId challenge identifier carried by the hand-off
    * @param courseId course the professor is authoring the challenge for
@@ -144,12 +196,64 @@ export class ChallengeAuthoringService {
     courseId: string,
     type: ChallengeType,
     courseCohortId?: string,
+    language?: string,
   ): Observable<PracticalChallengeResponse> {
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
       type,
       ...(courseCohortId ? { courseCohortId } : {}),
+      ...(language ? { language } : {}),
+    }).pipe(
+      tap(created => {
+        this.provisioningHintState.set(
+          created.provisioningStatus
+            ? {
+                challengeId,
+                status: created.provisioningStatus,
+                errorCode: created.provisioningErrorCode ?? null,
+              }
+            : undefined,
+        );
+      }),
+    );
+  }
+
+  /**
+   * Reads the repository provisioning state of a challenge.
+   * @param challengeId challenge identifier
+   * @returns the current provisioning status
+   */
+  provisioningStatus(challengeId: string): Observable<ChallengeProvisioningStatusResponse> {
+    return this.httpService.get<ChallengeProvisioningStatusResponse>(
+      provisioningStatusEndpoint(challengeId),
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
+  }
+
+  /**
+   * Asks the backend to retry the repository creation of a FAILED challenge.
+   * @param challengeId challenge identifier
+   * @returns the provisioning status after the retry was accepted
+   */
+  retryProvisioning(challengeId: string): Observable<ChallengeProvisioningStatusResponse> {
+    return this.writeJson<ChallengeProvisioningStatusResponse>(
+      'POST',
+      provisioningRetryEndpoint(challengeId),
+      {},
+    );
+  }
+
+  /**
+   * Reads the template files of a challenge once, outside the declarative
+   * resource. Used after the repository is ready to compare the real content
+   * with the snapshot the editor was seeded from.
+   * @param challengeId challenge identifier
+   * @returns the template files the backend serves now
+   */
+  readTemplateFiles(challengeId: string): Observable<WorkspaceFileDto[]> {
+    return this.httpService.get<WorkspaceFileDto[]>(templateFilesEndpoint(challengeId), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
   }
 

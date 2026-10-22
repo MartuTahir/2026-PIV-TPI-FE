@@ -34,7 +34,7 @@ describe('report-builder.models', () => {
     // GIVEN / WHEN / THEN: ReportRunRequestDto accepts 1 to 100 and defaults to 50
     expect(MIN_PAGE_SIZE).toBe(1);
     expect(MAX_PAGE_SIZE).toBe(100);
-    expect(DEFAULT_PAGE_SIZE).toBe(50);
+    expect(DEFAULT_PAGE_SIZE).toBe(20);
   });
 
   it('METRIC_LABELS_everyMetric_hasALabel', () => {

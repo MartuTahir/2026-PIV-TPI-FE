@@ -8,21 +8,28 @@ describe('InvitationCodeChipComponent', () => {
   let component: InvitationCodeChipComponent;
   let host: HTMLElement;
 
-  /** The real clipboard descriptor, restored after each test so the mock never leaks. */
-  const clipboardDescriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
-
-  function stubClipboard(writeText: (text: string) => Promise<void>): void {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
-  }
-
   function render(code: string, layout: 'inline' | 'box' = 'inline'): void {
     fixture.componentRef.setInput('code', code);
     fixture.componentRef.setInput('layout', layout);
     fixture.detectChanges();
   }
+
+  /** The navigator's own clipboard before any stub, so each test leaves it as it found it. */
+  const ownClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
+  function stubClipboard(writeText: (text: string) => Promise<void>): void {
+    // defineProperty and not assignment: another spec may leave clipboard read-only.
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  }
+
+  afterEach(() => {
+    if (ownClipboard) {
+      Object.defineProperty(navigator, 'clipboard', ownClipboard);
+    } else {
+      // Drops the stub, so the prototype's clipboard shows through again.
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -33,14 +40,6 @@ describe('InvitationCodeChipComponent', () => {
     fixture = TestBed.createComponent(InvitationCodeChipComponent);
     component = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
-  });
-
-  afterEach(() => {
-    if (clipboardDescriptor) {
-      Object.defineProperty(Navigator.prototype, 'clipboard', clipboardDescriptor);
-    } else {
-      delete (navigator as { clipboard?: unknown }).clipboard;
-    }
   });
 
   it('shows the code with its caption and copy button', () => {

@@ -32,6 +32,57 @@ if (typeof document !== 'undefined') {
   );
 }
 
+/** How long a pointerdown still counts as the activation that is being handled. */
+const POINTER_ACTIVATION_WINDOW_MS = 1000;
+
+/** The latest pointer or keyboard interaction, to tell how a control was activated. */
+let lastInteraction: { kind: 'pointer' | 'key'; target: HTMLElement | null; at: number } | null =
+  null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      lastInteraction = {
+        kind: 'pointer',
+        target: event.target instanceof HTMLElement ? event.target : null,
+        at: performance.now(),
+      };
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    'keydown',
+    () => {
+      lastInteraction = { kind: 'key', target: null, at: performance.now() };
+    },
+    { capture: true },
+  );
+}
+
+/**
+ * The control the user just used to open an overlay, for focus return.
+ *
+ * A pointer activation is told apart from a keyboard one: when the latest interaction is a
+ * recent `pointerdown`, the trigger is the nearest control around it, because Safari does not
+ * focus a clicked button and `activeElement` may still be a previous, unrelated control. With a
+ * keyboard activation (Enter/Space) or no recent pointer, it is `activeElement`. The pointer
+ * record is consumed, so a stale `pointerdown` never wins over a later activation. Meant for
+ * pages that open a `GenericConfirmModal`, whose own focus return reads `activeElement`.
+ */
+export function overlayTrigger(doc: Document): HTMLElement | null {
+  const interaction = lastInteraction;
+  if (interaction?.kind === 'pointer') lastInteraction = null;
+  if (
+    interaction?.kind === 'pointer' &&
+    performance.now() - interaction.at <= POINTER_ACTIVATION_WINDOW_MS
+  ) {
+    const control = interaction.target?.closest<HTMLElement>('button, a[href], [tabindex]');
+    if (control) return control;
+  }
+  const active = doc.activeElement;
+  return active instanceof HTMLElement && active !== doc.body ? active : null;
+}
+
 /**
  * Focus management for `<generic-modal>` and `<generic-drawer>`.
  *

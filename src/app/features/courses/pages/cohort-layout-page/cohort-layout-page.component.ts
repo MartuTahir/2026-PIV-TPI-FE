@@ -13,10 +13,11 @@ import {
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -59,19 +60,15 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericPageLoading,
     TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
-      @if (isLoading() && !cohort()) {
-        <div
-          class="state-container"
-          aria-busy="true"
-          [attr.aria-label]="'courses.layout.loadingAria' | t"
-        >
-          <generic-spinner [label]="'courses.layout.loading' | t" />
-        </div>
+      @let initialLoading = isLoading() && !cohort();
+      <generic-page-loading [title]="'courses.layout.loading' | t" [loading]="initialLoading" />
+      @if (initialLoading) {
+        <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
           <generic-callout tone="red" [title]="'courses.layout.errorTitle' | t">
@@ -96,10 +93,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          (back)="goBack()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
           (manageInvitations)="goToInvitations(currentCohort.id)"
+          (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
         <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
@@ -262,9 +259,16 @@ export class CohortLayoutPageComponent {
   });
 
   private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
   readonly isNavSticky = signal(false);
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohort();
+      return cohort
+        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+        : [];
+    }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id) {
@@ -276,13 +280,18 @@ export class CohortLayoutPageComponent {
       const sentinel = this.navSentinel()?.nativeElement;
       if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
+      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
       const observer = new IntersectionObserver(
         entries => {
           for (const entry of entries) {
-            this.isNavSticky.set(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+            this.isNavSticky.set(
+              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
+            );
           }
         },
-        { threshold: [0, 1] },
+        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
       );
 
       observer.observe(sentinel);
@@ -303,6 +312,12 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses', cohortId, 'participants'], {
       queryParams: { tab: 'invitations' },
     });
+  }
+
+  /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
+  openRoadmap(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   openMarketplace(cohortId: string): void {

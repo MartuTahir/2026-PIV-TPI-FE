@@ -20,6 +20,7 @@ import {
   GenericCallout,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
@@ -71,6 +72,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
@@ -88,9 +90,11 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericConfirmModal,
     GenericDrawer,
     OverlayFocusDirective,
     GenericButtonStyle,
@@ -213,8 +217,18 @@ export class ChallengeListPageComponent {
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
+  /** Challenge whose archive request is in flight; another archive waits for it. */
+  readonly archivingChallengeId = signal<string | null>(null);
+  /** Outcome of the last archive request, announced above the catalog. */
+  readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
+  /** Draft waiting for the teacher to confirm its publication. */
+  readonly publishCandidate = signal<Challenge | null>(null);
+  readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);
+  /** Shared challenge waiting for the teacher to confirm its withdrawal. */
+  readonly unshareCandidate = signal<Challenge | null>(null);
+  readonly isUnshareConfirmOpen = computed(() => this.unshareCandidate() !== null);
 
   /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
   readonly filterCriteria = computed(
@@ -716,13 +730,46 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
   }
 
-  /** Publishes a draft from the catalog using the same Motor transition as the detail page. */
+  /**
+   * Asks for confirmation before publishing a draft: publication makes it visible
+   * to students and no transition brings it back to draft. The confirmation never
+   * opens while another publication is running.
+   */
+  requestPublish(challenge: Challenge): void {
+    if (!this.canPublishFromCatalog(challenge)) {
+      return;
+    }
+    this.publishCandidate.set(challenge);
+  }
+
+  /** Runs the publication the teacher just confirmed. */
+  confirmPublish(): void {
+    const challenge = this.publishCandidate();
+    this.dismissPublish();
+    if (challenge) {
+      this.publishChallenge(challenge);
+    }
+  }
+
+  /** Drops the pending publication without touching the draft. */
+  dismissPublish(): void {
+    this.publishCandidate.set(null);
+  }
+
+  private canPublishFromCatalog(challenge: Challenge): boolean {
+    return (
+      !this.publishingChallengeId() &&
+      challenge.status === 'DRAFT' &&
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
+    );
+  }
+
+  /**
+   * Publishes a draft from the catalog using the same Motor transition as the detail page.
+   * The template reaches it only through `requestPublish` and its confirmation.
+   */
   publishChallenge(challenge: Challenge): void {
-    if (
-      this.publishingChallengeId() ||
-      challenge.status !== 'DRAFT' ||
-      !canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
-    ) {
+    if (!this.canPublishFromCatalog(challenge)) {
       return;
     }
 
@@ -775,9 +822,33 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/practical/edit', challenge.id]);
   }
 
+  /** Opens the archive confirmation; it never opens while another archive is running. */
   openDelete(challenge: Challenge): void {
+    if (this.archivingChallengeId()) {
+      return;
+    }
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
+  }
+
+  /** The teacher confirmed the archive: the dialog closed and the request started. */
+  onArchiveStarted(): void {
+    this.archivingChallengeId.set(this.selectedDeleteChallenge()?.id ?? null);
+    this.archiveFeedback.set(null);
+  }
+
+  /** The teacher cancelled the archive confirmation. */
+  onArchiveCancelled(): void {
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+  }
+
+  /** The archive request failed: announce why and keep the challenge as it was. */
+  onArchiveFailed(message: string): void {
+    this.archiveFeedback.set({ tone: 'danger', message });
+    this.archivingChallengeId.set(null);
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
   }
 
   openStudentAttempts(challenge: Challenge): void {
@@ -852,7 +923,33 @@ export class ChallengeListPageComponent {
     this.runSharing(item, () => this.marketplace.publish(item.id), 'teacherCatalog.sharing.shared');
   }
 
-  /** Withdraws a challenge from the professors' marketplace. */
+  /**
+   * Asks for confirmation before withdrawing a challenge from the marketplace,
+   * since other professors stop finding it there. Never opens while a request runs.
+   */
+  requestUnshare(item: Challenge): void {
+    if (this.sharingBusyId()) return;
+    this.unshareCandidate.set(item);
+  }
+
+  /** Runs the withdrawal the teacher just confirmed. */
+  confirmUnshare(): void {
+    const item = this.unshareCandidate();
+    this.dismissUnshare();
+    if (item) {
+      this.onUnshare(item);
+    }
+  }
+
+  /** Drops the pending withdrawal; the challenge stays shared. */
+  dismissUnshare(): void {
+    this.unshareCandidate.set(null);
+  }
+
+  /**
+   * Withdraws a challenge from the professors' marketplace.
+   * The template reaches it only through `requestUnshare` and its confirmation.
+   */
   onUnshare(item: Challenge): void {
     this.runSharing(
       item,
@@ -894,9 +991,17 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/marketplace']);
   }
 
-  /** Reloads the catalog after deleting or archiving a challenge. */
+  /** Announces the archived challenge and reloads the catalog. */
   onChallengeDeleted(): void {
-    if (this.selectedChallenge()?.id === this.selectedDeleteChallenge()?.id) {
+    const archived = this.selectedDeleteChallenge();
+    if (archived) {
+      this.archiveFeedback.set({
+        tone: 'success',
+        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
+      });
+    }
+    this.archivingChallengeId.set(null);
+    if (this.selectedChallenge()?.id === archived?.id) {
       this.closeDrawer();
     }
     this.isDeleteModalOpen.set(false);

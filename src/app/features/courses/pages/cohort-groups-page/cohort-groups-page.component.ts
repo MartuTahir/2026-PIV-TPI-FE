@@ -19,11 +19,12 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import {
@@ -32,6 +33,7 @@ import {
 } from '../../data-access/cohort-groups.service';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function groupErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -62,10 +64,11 @@ interface MembershipChangeResult {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -73,7 +76,10 @@ interface MembershipChangeResult {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
+          <div class="title-row">
+            <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
+            <app-help-hint [topic]="help.groups" />
+          </div>
           <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
@@ -94,10 +100,17 @@ interface MembershipChangeResult {
         </generic-callout>
       }
 
+      <p class="tpi-sr-only" role="status">
+        {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
+      </p>
       @if (groupsResource.isLoading()) {
-        <div class="loading-state"><generic-spinner [label]="'courses.groups.loading' | t" /></div>
+        <div class="loading-skeleton">
+          <generic-skeleton variant="title" aria-hidden="true" />
+          <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+        </div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
+          role="status"
           [title]="'courses.groups.loadErrorTitle' | t"
           [description]="'courses.groups.loadErrorBody' | t"
         >
@@ -203,12 +216,16 @@ interface MembershipChangeResult {
         </section>
 
         @if (selectedGroup(); as group) {
+          <p class="tpi-sr-only" role="status">
+            {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
+          </p>
           @if (studentsResource.isLoading()) {
-            <div class="loading-state">
-              <generic-spinner [label]="'courses.groups.loadingStudents' | t" />
+            <div class="loading-skeleton">
+              <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
             </div>
           } @else if (studentsResource.error()) {
             <generic-empty-state
+              role="status"
               [title]="'courses.groups.studentsErrorTitle' | t"
               [description]="'courses.groups.studentsErrorBody' | t"
             >
@@ -318,6 +335,14 @@ interface MembershipChangeResult {
       border-bottom: 1px solid var(--tpi-border);
     }
 
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     .page-header h2,
     .page-title {
       margin: 0;
@@ -376,10 +401,10 @@ interface MembershipChangeResult {
       font-size: 1rem;
     }
 
-    .loading-state {
+    .loading-skeleton {
       display: grid;
-      place-items: center;
-      min-height: 12rem;
+      gap: 0.75rem;
+      padding: 1rem 0;
     }
 
     .group-actions {
@@ -423,6 +448,9 @@ export class CohortGroupsPageComponent {
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
+
+  /** Help of the groups, beside the page title. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly selectedGroupId = signal('');
   readonly pendingCreatedGroupId = signal('');
   readonly search = signal('');
@@ -590,7 +618,12 @@ export class CohortGroupsPageComponent {
           this.studentsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
-          this.deleteError.set(groupErrorMessage(error, 'courses.groups.deleteError', this.i18n)),
+          this.deleteError.set(
+            // The only conflict of a delete is a group still used by an access restriction.
+            error.status === 409
+              ? this.i18n.t('courses.groups.errors.usedByRestriction')
+              : groupErrorMessage(error, 'courses.groups.deleteError', this.i18n),
+          ),
       });
   }
 

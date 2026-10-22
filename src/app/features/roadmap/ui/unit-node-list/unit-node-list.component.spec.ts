@@ -168,6 +168,27 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Motivo: Esta unidad no está habilitada para tu comisión');
   });
 
+  it('says which units and how much XP a previous-unit lock waits for (HU-58, T-58.4)', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      locked('n-3', 'unit_prerequisite_pending', 'practical-challenge'),
+      locked('n-4', 'no_lives', 'practical-challenge'),
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'unitLockReason',
+      'Para entrar completá la unidad Fundamentos y sumá 200 XP más',
+    );
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Motivo: Para entrar completá la unidad Fundamentos y sumá 200 XP más');
+    // Any other lock keeps its own reason.
+    expect(text).not.toContain('Te falta completar una unidad anterior');
+    expect(text).toContain(`Motivo: ${reasonText('no_lives')}`);
+  });
+
   it('shows the generic reason for an unknown one', () => {
     const el = render([locked('n-3', 'unknown')]);
 
@@ -256,5 +277,31 @@ describe('UnitNodeListComponent', () => {
 
     const current = el.querySelector('a[aria-current="location"]');
     expect(current?.textContent).toContain('Condicionales');
+  });
+
+  it('displays the unlock date when locked due to date_restricted (T-49.12)', () => {
+    const dateLocked: UnitNodeEntry = {
+      id: 'n-exam',
+      type: 'boss',
+      status: 'locked',
+      isMandatory: true,
+      blockReason: 'date_restricted',
+      availableAt: '24/10/2026',
+    };
+    const el = render([dateLocked]);
+    expect(el.textContent).toContain('Se habilita el 24/10/2026');
+  });
+
+  it('displays unlock date and time when locked due to exam_date_restricted (T-49.12)', () => {
+    const examLocked: UnitNodeEntry = {
+      id: 'n-exam-time',
+      type: 'boss',
+      status: 'locked',
+      isMandatory: true,
+      blockReason: 'exam_date_restricted',
+      availableAt: '24/10/2026 14:30',
+    };
+    const el = render([examLocked]);
+    expect(el.textContent).toContain('Se habilita el 24/10/2026 a las 14:30');
   });
 });

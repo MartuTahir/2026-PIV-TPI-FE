@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 
 import {
   catchError,
@@ -16,7 +16,12 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
-import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import {
+  BOOT_SESSION_CHECK,
+  httpStatusOf,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
@@ -43,6 +48,8 @@ import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
+import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
+
 interface CurrentUser {
   id: string;
   email: string;
@@ -65,6 +72,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -73,6 +81,12 @@ export class AuthService {
 
   private refreshInFlight$: Observable<SessionResponse> | null = null;
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    // Follows the session subject, including a logout broadcast from another tab, so no
+    // student-scoped hand-over state survives an auth boundary.
+    effect(() => this.launchHandoff.bindSession(this.tokenStore.userId()));
+  }
 
   /**
    * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
@@ -119,12 +133,14 @@ export class AuthService {
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
-  refresh(options: { silent?: boolean } = {}): Observable<SessionResponse> {
+  refresh(options: { silent?: boolean; boot?: boolean } = {}): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
     }
 
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, options.silent ?? false);
+    const context = new HttpContext()
+      .set(SILENT_AUTH_CHECK, options.silent ?? false)
+      .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(context).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
@@ -178,19 +194,37 @@ export class AuthService {
     );
   }
 
-  clearLocalSession(options: { broadcast?: boolean } = {}): void {
+  clearLocalSession(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
     if (this.silentRefreshTimer) {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }
 
-  /** Restores the cookie-backed session without failing application startup. */
+  /**
+   * App boot: restores the session unless the server already answered "no session" for this
+   * browser, which would only produce two 401s (`/me`, refresh) in every cold load. A browser with
+   * no recorded answer (first visit, or a session that predates the hint) asks once and records the
+   * result. Flows that receive cookies the server just set (magic links, invitations) call
+   * restoreSession() directly instead. Any future flow that returns to the app by redirect with
+   * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
+   * restoreSession()) must do the same, or mark the session established, before the next boot.
+   */
+  restoreSessionOnBoot(): Observable<void> {
+    return this.tokenStore.sessionHint() === 'signed-out' ? of(undefined) : this.restoreSession();
+  }
+
+  /**
+   * Restores the cookie-backed session without failing application startup. Only a 401 from the
+   * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
+   * tries again once the backend is back.
+   */
   restoreSession(): Observable<void> {
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
+    const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
     return this.http.get<MeResponse>(API.me, { context }).pipe(
       tap(me => this.storeCurrentUser(me)),
       switchMap(() => this.silentRefresh()),
@@ -205,10 +239,13 @@ export class AuthService {
           return this.silentRefresh();
         }
 
-        return this.refresh({ silent: true }).pipe(
+        return this.refresh({ silent: true, boot: true }).pipe(
           map(() => undefined),
-          catchError(() => {
-            this.clearLocalSession({ broadcast: false });
+          catchError((refreshError: unknown) => {
+            this.clearLocalSession({
+              broadcast: false,
+              keepHint: httpStatusOf(refreshError) !== 401,
+            });
             return of(undefined);
           }),
         );
@@ -322,6 +359,7 @@ export class AuthService {
       legajo: me.legajo ?? null,
       avatarUrl: me.avatarUrl ?? null,
     });
+    this.launchHandoff.bindSession(me.id);
     this.applyRoleAppearance(me.role);
   }
 

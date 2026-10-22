@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
@@ -522,5 +523,80 @@ describe('RubricEditorComponent', () => {
 
       expect(emitted).toEqual([]);
     });
+  });
+  it('works for a language with no preset in the catalog: its own preset, then a custom rubric on it', () => {
+    const javascript: EvaluationRubricResponse = {
+      ...preset('javascript-correctness', {
+        correctness: 100,
+        performance: 0,
+        complexity: 0,
+        style: 0,
+      }),
+      language: 'JAVASCRIPT',
+      correctnessThreshold: 50,
+      applicableDimensions: ['correctness'],
+      availableStyleChecks: [],
+      defaultStyleChecks: [],
+      styleChecks: [],
+    };
+    render(javascript);
+
+    // The catalog only holds Java presets, so the stored one is the only preset on offer.
+    expect(fixture.componentInstance.profileOptions().map(option => option.value)).toEqual([
+      'javascript-correctness@1',
+      'custom',
+    ]);
+    expect(fixture.componentInstance.canSave()).toBe(true);
+
+    fixture.componentInstance.chooseProfile('custom');
+    fixture.componentInstance.changeWeight('performance', 40);
+    fixture.componentInstance.save();
+
+    expect(emitted).toEqual([
+      {
+        mode: 'custom',
+        presetName: 'javascript-correctness',
+        presetVersion: 1,
+        weights: { correctness: 100, performance: 0, complexity: 0, style: 0 },
+        styleChecks: [],
+      },
+    ]);
+  });
+
+  it('zeros and disables non-applicable dimensions and only sends catalog criteria', () => {
+    render({
+      ...introductory,
+      language: 'JAVASCRIPT',
+      mode: 'custom',
+      applicableDimensions: ['correctness'],
+      availableStyleChecks: [],
+      defaultStyleChecks: [],
+      styleChecks: [],
+    });
+    fixture.componentInstance.changeWeight('complexity', 90);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.displayedWeights()).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect(fixture.componentInstance.normalized()).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este lenguaje no evalúa esta dimensión',
+    );
+    fixture.componentInstance.save();
+    expect(emitted[0].weights).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect(emitted[0].styleChecks).toEqual([]);
   });
 });

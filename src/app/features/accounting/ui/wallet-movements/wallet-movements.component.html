@@ -197,6 +197,7 @@
       }
       @if (filtered().length > pageSizes[0]) {
         <generic-pagination
+          appAnnouncePagination
           class="pager"
           [noun]="'accounting.movements.pagination.noun' | t"
           [showingLabel]="'accounting.movements.pagination.showing' | t"

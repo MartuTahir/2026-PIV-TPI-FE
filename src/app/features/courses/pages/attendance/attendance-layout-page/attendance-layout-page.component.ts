@@ -4,8 +4,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 
 interface AttendanceTab {
   /** i18n key of the label. */
@@ -30,6 +32,7 @@ interface AttendanceTab {
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   providers: [AttendanceSettingsStore],
@@ -37,7 +40,10 @@ interface AttendanceTab {
   template: `
     <section class="attendance">
       <header class="page-header">
-        <generic-title [level]="2">{{ 'courses.attendance.title' | t }}</generic-title>
+        <div class="title-row">
+          <generic-title [level]="2">{{ 'courses.attendance.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.attendancePercent" />
+        </div>
         <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
           @for (tab of tabs; track tab.path) {
             <a
@@ -68,8 +74,14 @@ interface AttendanceTab {
         </generic-callout>
       }
 
+      @let loadingSettings = store.isLoading() && !store.settings();
+      <p class="tpi-sr-only" role="status">
+        {{ loadingSettings ? ('courses.attendance.loading' | t) : '' }}
+      </p>
       @if (store.isLoading() && !store.settings()) {
-        <generic-skeleton variant="card" />
+        <div class="loading">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
       } @else if (store.hasError()) {
         <generic-callout tone="danger" [title]="'courses.attendance.loadError.title' | t">
           <p>{{ 'courses.attendance.loadError.body' | t }}</p>
@@ -80,6 +92,10 @@ interface AttendanceTab {
     </section>
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     :host {
       display: block;
     }
@@ -96,6 +112,14 @@ interface AttendanceTab {
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     .tabs {
@@ -119,6 +143,8 @@ export class AttendanceLayoutPageComponent {
 
   protected readonly canWrite = this.facade.canWrite;
   protected readonly isArchived = this.facade.isArchived;
+  /** Help of the attendance percentage, beside the title every attendance tab shares. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 

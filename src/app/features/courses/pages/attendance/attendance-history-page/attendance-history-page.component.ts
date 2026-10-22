@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
 import {
@@ -46,6 +47,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
@@ -82,6 +84,7 @@ interface SelectedCell {
     AttendanceInlineNoteComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,8 +94,14 @@ interface SelectedCell {
     '(focusout)': 'onFocusOut($event)',
   },
   template: `
+    @let loadingHistory = history.isLoading() && !history.value();
+    <p class="tpi-sr-only" role="status">
+      {{ loadingHistory ? ('courses.attendance.loading' | t) : '' }}
+    </p>
     @if (history.isLoading() && !history.value()) {
-      <generic-skeleton variant="card" />
+      <div class="loading">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
@@ -138,10 +147,7 @@ interface SelectedCell {
           <section id="alerts-section" class="block" aria-labelledby="alerts-title">
             <div class="title-row">
               <h2 id="alerts-title">{{ 'courses.attendance.history.alerts.title' | t }}</h2>
-              <app-attendance-help
-                [text]="'courses.attendance.history.alerts.noteHelp' | t"
-                [label]="'courses.attendance.history.alerts.helpLabel' | t"
-              />
+              <app-help-hint [topic]="help.absenceAlert" />
             </div>
             @if (flaggedRows().length === 0) {
               <generic-empty-state
@@ -291,10 +297,14 @@ interface SelectedCell {
           }
         </section>
       </div>
-      <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+      <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
     }
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .history {
       display: flex;
       flex-direction: column;
@@ -488,22 +498,12 @@ interface SelectedCell {
       outline: 2px solid var(--accent-primary);
       outline-offset: 2px;
     }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
 })
 export class AttendanceHistoryPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
+  /** Help of the absence alert, which also says that its note reaches the student. */
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);

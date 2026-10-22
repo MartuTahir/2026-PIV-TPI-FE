@@ -17,7 +17,7 @@
 .page-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .page-subtitle,
@@ -27,28 +27,29 @@
 }
 
 .scope-item {
+  margin: 0;
   color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
 
 .results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 /* Totals and chart: more room between the blocks than inside each one. */
 .data {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  gap: var(--space-6);
   transition: filter var(--stale-transition) var(--ease-out);
 }
 
 .block {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 /* The previous answer stays while the new filters load. It is told apart by the labelled spinner
@@ -70,7 +71,7 @@
    grid parent that shrinks it to its content makes it stack the page numbers vertically. The kit
    already centres the numbers inside it. */
 .pagination {
-  padding-block: 0.25rem 0;
+  padding-block: var(--space-1) 0;
 }
 
 /* Heading on the left, the chart/table switch on the right; the switch wraps under it when narrow. */
@@ -92,7 +93,7 @@
 .block-heading:focus-within {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-control);
 }
 
 @media (prefers-reduced-motion: reduce) {

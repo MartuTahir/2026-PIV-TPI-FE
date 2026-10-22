@@ -14,11 +14,14 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   CourseSectionItem,
   RestrictionCondition,
@@ -28,6 +31,7 @@ import {
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 interface EditableRestrictionCondition extends RestrictionCondition {
   clientId: number;
@@ -41,11 +45,26 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 @Component({
   selector: 'app-section-restriction-editor',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericInput, GenericSelect, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericRadioGroup,
+    GenericSelect,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
     <section class="restriction-editor" aria-labelledby="restriction-editor-title">
+      <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
       <header class="restriction-head">
-        <h2 id="restriction-editor-title">{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+        <div class="title-row">
+          <h2 id="restriction-editor-title">
+            {{ 'courses.sectionSettings.restrictionsTitle' | t }}
+          </h2>
+          <app-help-hint [topic]="help.restrictions" />
+        </div>
         <p>{{ sectionTitle() }}</p>
       </header>
       <div class="restriction-body">
@@ -56,18 +75,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         }
 
         <div class="configuration-grid">
-          <generic-select
+          <generic-radio-group
+            name="restriction-operator"
             [label]="'courses.restrictionEditor.operator' | t"
             [options]="operatorOptions()"
-            [value]="selectsReady() ? operator() : 'ALL'"
-            [disabled]="readOnly() || saving()"
+            [value]="operator()"
             (valueChange)="setOperator($event)"
           />
-          <generic-select
+          <generic-radio-group
+            name="restriction-on-unmet"
             [label]="'courses.restrictionEditor.onUnmet' | t"
             [options]="onUnmetOptions()"
-            [value]="selectsReady() ? onUnmet() : 'LOCKED'"
-            [disabled]="readOnly() || saving()"
+            [value]="onUnmet()"
             (valueChange)="setOnUnmet($event)"
           />
         </div>
@@ -75,7 +94,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         <section class="conditions" aria-labelledby="conditions-title">
           <div class="conditions-header">
             <div>
-              <h3 id="conditions-title">{{ 'courses.restrictionEditor.conditions' | t }}</h3>
+              <div class="title-row">
+                <h3 id="conditions-title">{{ 'courses.restrictionEditor.conditions' | t }}</h3>
+                <app-help-hint [topic]="help.conditions" />
+              </div>
               <p>
                 {{
                   'courses.restrictionEditor.configuredCount' | t: { count: conditions().length }
@@ -223,6 +245,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
     </section>
   `,
   styles: `
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     .restriction-editor {
       display: grid;
       gap: 1.25rem;
@@ -270,6 +300,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
     }
     .field-error {
       color: var(--tpi-danger);
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     .add-actions {
       display: flex;
@@ -320,6 +358,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionRestrictionEditorComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly sectionTitle = input.required<string>();
   readonly configuration = input.required<SectionRestrictionConfiguration>();
   readonly availableGroups = input<readonly CohortGroup[]>([]);
@@ -328,6 +367,10 @@ export class SectionRestrictionEditorComponent {
   readonly availableSections = input<readonly CourseSectionItem[]>([]);
   readonly sectionsLoading = input(false);
   readonly sectionsError = input('');
+  /** One polite region for both fields instead of an alert per field. */
+  protected readonly errorSummary = computed(() =>
+    [this.groupsError(), this.sectionsError()].filter(message => message !== '').join(' '),
+  );
   readonly readOnly = input(false);
   readonly saving = input(false);
   readonly requestError = input('');
@@ -378,18 +421,20 @@ export class SectionRestrictionEditorComponent {
     if (!this.selectsReady()) this.selectsReady.set(true);
   }
 
-  readonly operatorOptions = computed<GenericSelectOption[]>(() => {
+  readonly operatorOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return (['ALL', 'ANY'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.restrictionEditor.operators.${value}`),
+      disabled: this.readOnly() || this.saving(),
     }));
   });
-  readonly onUnmetOptions = computed<GenericSelectOption[]>(() => {
+  readonly onUnmetOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return (['LOCKED', 'HIDDEN'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.restrictionEditor.onUnmetOptions.${value}`),
+      disabled: this.readOnly() || this.saving(),
     }));
   });
 
@@ -410,11 +455,11 @@ export class SectionRestrictionEditorComponent {
     return this.i18n.t('courses.restrictionEditor.summaryText', { combination, count, result });
   });
 
-  setOperator(value: string): void {
+  setOperator(value: string | undefined): void {
     if (value === 'ALL' || value === 'ANY') this.operator.set(value);
   }
 
-  setOnUnmet(value: string): void {
+  setOnUnmet(value: string | undefined): void {
     if (value === 'LOCKED' || value === 'HIDDEN') this.onUnmet.set(value);
   }
 

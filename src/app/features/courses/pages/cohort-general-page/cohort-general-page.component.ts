@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -64,6 +65,7 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 export interface CohortDisplayLink {
@@ -117,6 +119,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
     NodeCreationWizardComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -165,7 +168,14 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       @if (sections().length > 0 || canWrite()) {
         <header class="content-header">
           <div class="content-heading">
-            <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
+            <div class="title-row">
+              <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
+              @if (isStudent()) {
+                <app-help-hint [topic]="help.lockedSections" />
+              } @else {
+                <app-help-hint [topic]="help.sectionVisibility" />
+              }
+            </div>
             @if (contentSummary()) {
               <p class="content-summary">{{ contentSummary() }}</p>
             }
@@ -181,13 +191,6 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [items]="workspaceItems()"
                 (itemSelect)="onWorkspaceAction($event)"
               />
-            </div>
-          } @else if (isStudent() && cohortId(); as id) {
-            <!-- The student's own badges of the course: earned (why and when) and pending -->
-            <div class="content-header-actions">
-              <a genericButton variant="secondary" size="sm" [routerLink]="['/roadmap/badges', id]">
-                {{ 'courses.general.myBadges' | t }}
-              </a>
             </div>
           }
         </header>
@@ -436,6 +439,13 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       gap: 0.15rem;
       min-width: 0;
     }
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
     .content-title {
       margin: 0;
       font-size: var(--fs-h2);
@@ -557,6 +567,8 @@ export class CohortGeneralPageComponent {
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
+  /** Help of the course content: the teaching staff sees visibility, a student sees locks. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly isArchived = this.facade.isArchived;
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
@@ -564,12 +576,15 @@ export class CohortGeneralPageComponent {
 
   private readonly courseIdSignal = computed(() => this.cohortId() ?? '');
   readonly externalGroupsResource = this.externalGroupsApi.watch(this.courseIdSignal);
-  readonly telegramJoinUrl = computed(() =>
-    resolveJoinUrl(this.externalGroupsResource.value(), 'telegram'),
+  /**
+   * External groups of the course, or nothing while Notifications fails: a resource in error
+   * throws when its value is read, and that would leave the whole General tab without content.
+   */
+  private readonly externalGroups = computed(() =>
+    this.externalGroupsResource.error() ? undefined : this.externalGroupsResource.value(),
   );
-  readonly discordJoinUrl = computed(() =>
-    resolveJoinUrl(this.externalGroupsResource.value(), 'discord'),
-  );
+  readonly telegramJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'telegram'));
+  readonly discordJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'discord'));
 
   /** Aggregated links and external channels (Telegram, Discord, general course links). */
   readonly courseLinks = computed<readonly CohortDisplayLink[]>(() => {
@@ -1008,7 +1023,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
@@ -1076,7 +1091,7 @@ export class CohortGeneralPageComponent {
               { title: section.title },
             ),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionActionError.set(
@@ -1110,7 +1125,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionDeleteError.set(
@@ -1146,7 +1161,7 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) => {
           this.reorderError.set(
@@ -1154,5 +1169,10 @@ export class CohortGeneralPageComponent {
           );
         },
       });
+  }
+
+  private reloadSections(): void {
+    this.sectionsResource.reload();
+    this.roadmapStore.syncSections({ quiet: true });
   }
 }

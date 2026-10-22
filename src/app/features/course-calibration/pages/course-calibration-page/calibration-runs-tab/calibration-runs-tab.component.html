@@ -16,6 +16,7 @@
       <generic-badge tone="success">{{ 'courses.calibration.active.badge' | t }}</generic-badge>
       {{ 'courses.calibration.active.since' | t: { date: date(current.activated_at) } }}
     </p>
+    <app-calibration-verification-panel [courseId]="courseId()" [canWrite]="canWrite()" />
   } @else {
     <p class="muted">{{ 'courses.calibration.active.none' | t }}</p>
   }
@@ -106,6 +107,18 @@
           <span class="muted">{{ 'courses.calibration.start.busy' | t }}</span>
         }
       </div>
+      <p class="muted">
+        {{ 'courses.calibration.wizard.entryHint' | t }}
+        <a
+          genericButton
+          variant="link"
+          size="sm"
+          [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+          [queryParams]="{ rubricVersionId: rubricId(), goldenSetVersionId: goldenSetId() }"
+        >
+          {{ 'courses.calibration.wizard.entry' | t }}
+        </a>
+      </p>
     } @else {
       <p class="muted">{{ 'courses.calibration.start.notReady' | t }}</p>
     }
@@ -164,6 +177,7 @@
     </div>
   } @else if (groups.error() && sortedGroups().length === 0) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.errors.load' | t"
     >

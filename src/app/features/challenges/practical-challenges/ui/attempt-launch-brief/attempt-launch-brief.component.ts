@@ -2,12 +2,61 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge, GenericCallout, GenericCard, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  Difficulty,
+  PracticalChallengeDetail,
+} from '../../data-access/practical-challenges.models';
 
 /** One fact about the challenge, shown as a chip. */
 export interface LaunchBriefChip {
   readonly label: string;
   readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
+}
+
+const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
+  [Difficulty.Basic]: 'success',
+  [Difficulty.Medium]: 'gold',
+  [Difficulty.Advanced]: 'danger',
+};
+
+/**
+ * Language, difficulty and modality of a challenge as brief chips. Shared by the preparing and the
+ * attempt launch pages, so both describe the challenge the same way.
+ * @param i18n translator of the page
+ * @param challenge the challenge, once read
+ * @param languageLabel display label of the challenge language, from the language catalog
+ * @returns the chips, in display order
+ */
+export function challengeBriefChips(
+  i18n: I18nPort,
+  challenge: PracticalChallengeDetail,
+  languageLabel: string,
+): readonly LaunchBriefChip[] {
+  const labelOrKey = (key: string, fallback: string): string =>
+    i18n.has(key) ? i18n.t(key) : fallback;
+  const chips: LaunchBriefChip[] = [
+    {
+      label: languageLabel,
+      tone: 'neutral',
+    },
+  ];
+  if (challenge.difficulty) {
+    chips.push({
+      label: i18n.t('attemptLaunch.difficultyChip', {
+        level: labelOrKey(
+          `practicalLabels.difficulty.${challenge.difficulty}`,
+          challenge.difficulty,
+        ),
+      }),
+      tone: DIFFICULTY_TONES[challenge.difficulty] ?? 'neutral',
+    });
+  }
+  chips.push({
+    label: labelOrKey(`practicalLabels.modality.${challenge.type}`, challenge.type),
+    tone: 'neutral',
+  });
+  return chips;
 }
 
 /**

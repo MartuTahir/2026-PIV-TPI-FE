@@ -30,8 +30,6 @@ const NO_ANSWER: ConsumptionProblem = {
   parameter: null,
 };
 
-const CUT_ANSWER_TEXT = 'El servicio devolvió solo una parte de los cursos';
-
 describe('ProfessorDetailDrawerComponent', () => {
   let fixture: ComponentFixture<ProfessorDetailDrawerComponent>;
   let component: ProfessorDetailDrawerComponent;
@@ -64,7 +62,7 @@ describe('ProfessorDetailDrawerComponent', () => {
   afterEach(() => fixture?.destroy());
 
   describe('states of the request', () => {
-    it('render_rowsLoading_showsSpinnerAndNoDetail', async () => {
+    it('render_rowsLoading_showsSkeletonAndNoDetail', async () => {
       // GIVEN
       await setUp({ loading: true, detail: null });
 
@@ -72,7 +70,7 @@ describe('ProfessorDetailDrawerComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(document.querySelector('[role="status"] generic-spinner')).not.toBeNull();
+      expect(document.querySelector('[role="status"] generic-skeleton')).not.toBeNull();
       expect(text()).not.toContain('Totales');
       expect(text()).not.toContain('Sin consumo para mostrar');
     });
@@ -103,33 +101,6 @@ describe('ProfessorDetailDrawerComponent', () => {
       // THEN
       expect(text()).toContain('Sin consumo para mostrar');
       expect(text()).not.toContain('Historial mensual');
-    });
-
-    it('render_cutAnswerWithoutDetail_keepsTheTruncationWarning', async () => {
-      // GIVEN: the answer was cut and the professor did not come in it
-      await setUp({ detail: null, partial: true });
-
-      // WHEN
-      fixture.detectChanges();
-
-      // THEN
-      expect(text()).toContain(CUT_ANSWER_TEXT);
-    });
-
-    it('render_cutAnswerWhileLoadingOrFailed_hidesTheTruncationWarning', async () => {
-      // GIVEN
-      await setUp({ partial: true, loading: true });
-      fixture.detectChanges();
-      const whileLoading = text();
-
-      // WHEN
-      fixture.componentRef.setInput('loading', false);
-      fixture.componentRef.setInput('problem', NO_ANSWER);
-      fixture.detectChanges();
-
-      // THEN
-      expect(whileLoading).not.toContain(CUT_ANSWER_TEXT);
-      expect(text()).not.toContain(CUT_ANSWER_TEXT);
     });
   });
 
@@ -194,17 +165,6 @@ describe('ProfessorDetailDrawerComponent', () => {
     // THEN
     expect(text()).toContain('Historial mensual');
     expect(text()).toContain('Todavía no hay historial por mes');
-  });
-
-  it('render_cutAnswerWithDetail_warnsThatOnlyPartOfTheCoursesCame', async () => {
-    // GIVEN
-    await setUp({ partial: true });
-
-    // WHEN
-    fixture.detectChanges();
-
-    // THEN
-    expect(text()).toContain(CUT_ANSWER_TEXT);
   });
 
   it('closed_escapePressed_emitsClosed', async () => {

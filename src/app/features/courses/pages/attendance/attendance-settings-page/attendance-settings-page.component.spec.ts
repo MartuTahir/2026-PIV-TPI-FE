@@ -120,6 +120,20 @@ describe('AttendanceSettingsPageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('explains the statuses, the QR and the suspicion alerts beside their headings', async () => {
+    await create();
+    const labels = [...dom().querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual([
+      'Ayuda: Estados de asistencia',
+      'Ayuda: Asistencia con QR',
+      'Ayuda: Alertas de sospecha',
+    ]);
+    expect(dom().querySelector('h3 app-help-hint')).toBeNull();
+  });
+
   it('lists every alert type with its level and a switch', async () => {
     await create();
 
@@ -380,7 +394,39 @@ describe('AttendanceSettingsPageComponent', () => {
     expect(names.every(input => input.disabled)).toBe(true);
   });
 
-  it('asks before removing a status that already has records, and removes it when confirmed', async () => {
+  it('asks before removing a status and does not delete it until confirmed', async () => {
+    await create();
+    store.deleteStatus.mockReturnValueOnce(of(undefined));
+    const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
+
+    editor.triggerEventHandler('remove', 'absent');
+    fixture.detectChanges();
+
+    expect(bodyText()).toContain('¿Querés quitar el estado «Ausente»?');
+    expect(store.deleteStatus).not.toHaveBeenCalled();
+
+    buttonWithText('Quitar').click();
+    fixture.detectChanges();
+
+    expect(store.deleteStatus).toHaveBeenCalledTimes(1);
+    expect(store.deleteStatus).toHaveBeenCalledWith('absent', false);
+    expect(bodyText()).not.toContain('¿Querés quitar el estado');
+  });
+
+  it('keeps the status when the professor cancels the first question', async () => {
+    await create();
+    const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
+
+    editor.triggerEventHandler('remove', 'absent');
+    fixture.detectChanges();
+    buttonWithText('Cancelar').click();
+    fixture.detectChanges();
+
+    expect(store.deleteStatus).not.toHaveBeenCalled();
+    expect(bodyText()).not.toContain('¿Querés quitar el estado');
+  });
+
+  it('asks again when the status already has records, and removes it when confirmed', async () => {
     await create();
     store.deleteStatus
       .mockReturnValueOnce(
@@ -391,20 +437,22 @@ describe('AttendanceSettingsPageComponent', () => {
       .mockReturnValueOnce(of(undefined));
     const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
 
-    editor.triggerEventHandler('remove', 'tag-1');
+    editor.triggerEventHandler('remove', 'absent');
+    fixture.detectChanges();
+    buttonWithText('Quitar').click();
     fixture.detectChanges();
 
-    expect(store.deleteStatus).toHaveBeenCalledWith('tag-1', false);
+    expect(store.deleteStatus).toHaveBeenCalledWith('absent', false);
     expect(bodyText()).toContain('Hay asistencias con este estado');
 
     buttonWithText('Quitar').click();
     fixture.detectChanges();
 
-    expect(store.deleteStatus.mock.lastCall).toEqual(['tag-1', true]);
+    expect(store.deleteStatus.mock.lastCall).toEqual(['absent', true]);
     expect(bodyText()).not.toContain('Hay asistencias con este estado');
   });
 
-  it('keeps the status when the professor does not confirm its removal', async () => {
+  it('keeps the status when the professor does not confirm the records warning', async () => {
     await create();
     store.deleteStatus.mockReturnValueOnce(
       throwError(
@@ -413,7 +461,9 @@ describe('AttendanceSettingsPageComponent', () => {
     );
     const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
 
-    editor.triggerEventHandler('remove', 'tag-1');
+    editor.triggerEventHandler('remove', 'absent');
+    fixture.detectChanges();
+    buttonWithText('Quitar').click();
     fixture.detectChanges();
     buttonWithText('Cancelar').click();
     fixture.detectChanges();

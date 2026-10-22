@@ -2,7 +2,7 @@
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
   <header class="page-head">
     <div class="head-title-wrap">
-      <generic-title id="h-system-settings" [level]="2">
+      <generic-title id="h-system-settings" [level]="1">
         {{ 'admin.settings.title' | t }}
       </generic-title>
       <app-help-hint [topic]="help.overview" />
@@ -31,9 +31,13 @@
       [savedNote]="savedNote()"
       [help]="help"
       [gitLink]="gitLink()"
+      [trustedDevices]="trustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
       (gitLinkRetry)="retryGitLink()"
+      (trustedDevicesChange)="onTrustedDevicesChange($event)"
+      (trustedDevicesBlur)="onTrustedDevicesBlur()"
+      (trustedDevicesRetry)="retryTrustedDevices()"
       (limitChange)="onLimitChange($event)"
       (limitBlur)="onLimitBlur($event)"
       (domainBlur)="onDomainBlur()"
@@ -71,6 +75,7 @@
     </generic-confirm-modal>
   } @else if (hasLoadError()) {
     <generic-empty-state
+      role="status"
       [title]="'admin.settings.load.errorTitle' | t"
       [description]="'admin.settings.load.errorDescription' | t"
     >

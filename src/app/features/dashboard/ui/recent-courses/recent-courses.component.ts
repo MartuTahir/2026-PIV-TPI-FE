@@ -73,11 +73,6 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
       height: 100%;
     }
 
-    .recent-grid ::ng-deep generic-card,
-    .recent-grid ::ng-deep .card {
-      height: 100%;
-    }
-
     @media (width <= 1200px) {
       .recent-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));

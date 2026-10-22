@@ -52,15 +52,6 @@
             <generic-button variant="primary" (click)="openNewQuestion()">
               {{ 'myQuiz.composer.newQuestion' | t }}
             </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="selected().length < 2"
-              [title]="'myQuiz.composer.shuffleTitle' | t"
-              (click)="shuffleQuestions()"
-            >
-              {{ 'myQuiz.composer.shuffle' | t }}
-            </generic-button>
           </div>
         </header>
         <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
@@ -136,12 +127,15 @@
       [navigationOptions]="navigationOptions()"
       [navigation]="navigation()"
       [navigationHint]="navigationHint()"
+      [randomOrder]="randomOrder()"
+      [randomOrderHint]="randomOrderHint()"
       [canSave]="canSave()"
       [blockedReason]="problem()?.text ?? null"
       [blockedPosition]="problem()?.position ?? null"
       [submitError]="submitError()"
       (split)="splitPointsEvenly()"
       (navigationChange)="onNavigationChange($event)"
+      (randomOrderChange)="onRandomOrderChange($event)"
       (review)="goToStep(1)"
       (jump)="jumpToQuestion($event)"
     />
@@ -150,6 +144,7 @@
     <app-quiz-review-step
       [rows]="questionRows()"
       [navigationLabel]="navigationLabel()"
+      [randomOrderLabel]="randomOrderLabel()"
       [scoreLabel]="
         'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
       "
@@ -181,6 +176,11 @@
     [searchInput]="bankSearchInput()"
     [typeOptions]="typeOptions()"
     [typeValue]="selectedTypeValue()"
+    [categoryOptions]="categoryOptions()"
+    [categoryValue]="selectedCategoryValue()"
+    [canAddAll]="!!bankCategory()"
+    [addingAll]="addingAll()"
+    [addAllFailed]="addAllFailed()"
     [loading]="bank.isLoading() && !lastBankPage()"
     [refreshing]="bank.isLoading() && !!lastBankPage()"
     [failed]="!!bank.error() && !lastBankPage()"
@@ -193,6 +193,8 @@
     [gradeScale]="gradeScale()"
     (searchChange)="onBankSearchInput($event)"
     (typeChange)="onTypeChange($event)"
+    (categoryChange)="onCategoryChange($event)"
+    (addAll)="addAllOfFilter()"
     (add)="addItem($event)"
     (checkChange)="onBankCheck($event.item, $event.checked)"
     (addChecked)="addChecked()"
@@ -205,14 +207,16 @@
   />
 </generic-drawer>
 
-<generic-modal
+<!-- The question editor slides in from the right, so the quiz it belongs to stays in sight. -->
+<generic-drawer
+  side="right"
   size="xl"
-  class="editor-modal"
-  [open]="editor() !== null"
+  class="editor-drawer"
+  [open]="editorOpen()"
   [title]="editorTitle()"
   [subtitle]="editorSubtitle()"
   [closeLabel]="'myQuiz.composer.closeEditor' | t"
-  (closed)="closeEditor()"
+  (closed)="requestCloseEditor()"
 >
   @if (editor(); as state) {
     <div class="editor-body">
@@ -270,7 +274,7 @@
   }
   @if (editor(); as state) {
     <div footer class="editor-actions">
-      <generic-button variant="quiet" (click)="closeEditor()">
+      <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
       <generic-button variant="primary" [disabled]="!editorReady()" (click)="confirmEditor()">
@@ -278,7 +282,20 @@
       </generic-button>
     </div>
   }
-</generic-modal>
+</generic-drawer>
+
+@if (editorDiscardPending()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.composer.discardEdit.title' | t"
+    [message]="'myQuiz.composer.discardEdit.message' | t"
+    [confirmLabel]="'myQuiz.composer.discardEdit.confirm' | t"
+    [cancelLabel]="'myQuiz.composer.discardEdit.stay' | t"
+    (confirmed)="discardEditor()"
+    (cancelled)="keepEditing()"
+  />
+}
 
 @if (pendingNavigation()) {
   <generic-confirm-modal
@@ -293,4 +310,15 @@
   >
     <p>{{ 'myQuiz.leave.warning' | t }}</p>
   </generic-confirm-modal>
+}
+
+<!-- HU51 (CI-66): confirm the bank edits that recalculate grades before writing anything. -->
+@if (impact(); as summary) {
+  <app-recalculation-confirm
+    [(open)]="isConfirmOpen"
+    [impact]="summary"
+    [(reason)]="reason"
+    (confirmed)="confirmRecalculation()"
+    (cancelled)="cancelRecalculation()"
+  />
 }

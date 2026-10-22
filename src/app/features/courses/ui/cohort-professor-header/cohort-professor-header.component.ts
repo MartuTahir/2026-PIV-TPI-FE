@@ -17,6 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -27,6 +28,7 @@ import {
 } from '../../data-access/cohort-tutors.util';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortStudentPanelComponent } from '../cohort-student-panel/cohort-student-panel.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 
@@ -72,6 +74,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     GenericIcon,
     CohortStudentPanelComponent,
     CourseTeamChipsComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-professor-header.component.html',
@@ -89,15 +92,19 @@ export class CohortProfessorHeaderComponent {
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
 
-  readonly back = output<void>();
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
   /** Asks the host to open the marketplace storefront manager. */
   readonly manageVitrina = output<void>();
   /** Asks the host to jump to the invitations tab under Participants. */
   readonly manageInvitations = output<void>();
+  /** Asks the host to open the course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<void>();
 
   readonly teamExpanded = signal(false);
+
+  /** Help of the course status, beside the course name. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
 
@@ -176,10 +183,6 @@ export class CohortProfessorHeaderComponent {
   });
 
   readonly showAdminMenu = computed(() => this.adminItems().length > 0);
-
-  onBack(): void {
-    this.back.emit();
-  }
 
   toggleTeam(): void {
     this.teamExpanded.update(expanded => !expanded);

@@ -1,0 +1,229 @@
+/**
+ * Opt-in mock of the professor authoring API of tpi-practical-challenge with asynchronous
+ * repository provisioning (contract C2 of the instant-workspace feature), for local
+ * development ONLY. See `practical-authoring-api.md` for how to run it.
+ *
+ * Enabled with `PRACTICAL_AUTHORING_MOCK=1`. Wire JSON is snake_case, like the real service.
+ * State is in memory and resets on restart.
+ *
+ * Scenarios, picked by challenge id (any other id behaves as `default`):
+ * - default           create -> PROVISIONING -> READY after ~4 s (PRACTICAL_AUTHORING_MOCK_READY_MS)
+ * - demo-failed       PROVISIONING for 2 s, then FAILED; "Reintentar" -> PROVISIONING -> READY
+ * - demo-mismatch     READY with `baseline_matches=false`: the repository changed Util.java
+ * - demo-conflict     READY with `baseline_matches=false`: the repository changed Main.java
+ * - demo-ready        already READY, nothing to wait for
+ *
+ * Rules the mock reproduces:
+ * - `template/files` answers a bare array; while PROVISIONING it adds `X-Template-Source: SNAPSHOT`
+ *   and `X-Template-Snapshot-Id`;
+ * - `template/sync` answers 409 `challenge-provisioning` + `Retry-After` unless READY;
+ * - the statement `PATCH` works in every state;
+ * - `GET /challenges/:id` of an id that was never created answers 404, except the demo ids, which
+ *   are created on first touch so they can be opened directly in the editor.
+ */
+import { randomUUID } from 'node:crypto';
+
+const BASE = '/api/practical-challenge';
+const SNAPSHOT_ID = 'mock-base-commit-0001';
+const DEMO_IDS = ['demo-failed', 'demo-mismatch', 'demo-conflict', 'demo-ready'];
+
+const MAIN_PATH = 'src/main/java/ar/edu/utn/Main.java';
+const UTIL_PATH = 'src/main/java/ar/edu/utn/Util.java';
+const TEST_PATH = 'src/test/java/ar/edu/utn/visible/MainTest.java';
+const HIDDEN_PATH = 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java';
+
+const snapshotFiles = () => [
+  {
+    path: MAIN_PATH,
+    content:
+      'package ar.edu.utn;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello");\n    }\n}\n',
+  },
+  { path: UTIL_PATH, content: 'package ar.edu.utn;\n\npublic class Util {\n}\n' },
+  {
+    path: TEST_PATH,
+    content: 'package ar.edu.utn.visible;\n\nclass MainTest {\n}\n',
+  },
+  {
+    path: HIDDEN_PATH,
+    content: 'package ar.edu.utn.hidden;\n\nclass HiddenTest {\n}\n',
+  },
+];
+
+/** Files the generated repository ends up with, which may differ from the snapshot. */
+const repositoryFiles = scenario => {
+  const files = snapshotFiles();
+  const edit = (path, suffix) => {
+    const file = files.find(item => item.path === path);
+    if (file) file.content += suffix;
+  };
+  if (scenario === 'demo-mismatch') edit(UTIL_PATH, '// updated in the base template\n');
+  if (scenario === 'demo-conflict') edit(MAIN_PATH, '// updated in the base template\n');
+  return files;
+};
+
+export function registerPracticalAuthoringMock(app, { requireSession }) {
+  const readyAfterMs = Number(process.env.PRACTICAL_AUTHORING_MOCK_READY_MS ?? 4000);
+  const failAfterMs = 2000;
+  const retryReadyMs = 3000;
+  /** id -> challenge state */
+  const challenges = new Map();
+
+  const create = (id, extra = {}) => {
+    const state = {
+      id,
+      title: `Challenge ${id}`,
+      statement: 'Write a program that prints the sum of two numbers.',
+      scenario: DEMO_IDS.includes(id) ? id : 'default',
+      createdAt: Date.now(),
+      retriedAt: null,
+      committed: null,
+      courseCohortId: null,
+      ...extra,
+    };
+    if (state.scenario === 'demo-ready') state.createdAt -= readyAfterMs;
+    challenges.set(id, state);
+    return state;
+  };
+
+  /** PROVISIONING | READY | FAILED, derived from the clock so no timers are needed. */
+  const statusOf = state => {
+    const now = Date.now();
+    if (state.retriedAt !== null) {
+      return now - state.retriedAt >= retryReadyMs ? 'READY' : 'PROVISIONING';
+    }
+    if (state.scenario === 'demo-failed') {
+      return now - state.createdAt >= failAfterMs ? 'FAILED' : 'PROVISIONING';
+    }
+    return now - state.createdAt >= readyAfterMs ? 'READY' : 'PROVISIONING';
+  };
+
+  const detail = state => {
+    const status = statusOf(state);
+    return {
+      id: state.id,
+      title: state.title,
+      statement: state.statement,
+      difficulty: 'BASIC',
+      type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      language: 'JAVA',
+      repository_url: `https://github.com/mock-org/challenge-${state.id}-template`,
+      version_commit_sha: status === 'READY' ? 'mock-version-sha' : null,
+      course_cohort_id: state.courseCohortId,
+      provisioning_status: status,
+      provisioning_error_code: status === 'FAILED' ? 'GITHUB_RATE_LIMIT' : null,
+    };
+  };
+
+  const statusBody = state => {
+    const status = statusOf(state);
+    const mismatch = state.scenario === 'demo-mismatch' || state.scenario === 'demo-conflict';
+    return {
+      challenge_id: state.id,
+      status,
+      retryable: true,
+      error_code: status === 'FAILED' ? 'GITHUB_RATE_LIMIT' : null,
+      baseline_matches: status === 'READY' ? !mismatch : null,
+      updated_at: new Date().toISOString(),
+    };
+  };
+
+  const problem = (res, status, slug, detailText, headers = {}) => {
+    for (const [name, value] of Object.entries(headers)) res.set(name, String(value));
+    res
+      .status(status)
+      .type('application/problem+json')
+      .json({
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: slug,
+        status,
+        detail: detailText,
+        instance: '',
+        request_id: randomUUID(),
+      });
+  };
+
+  /** Resolves the challenge of the request, creating demo ids on first touch. */
+  const find = (req, res) => {
+    if (!requireSession(req, res)) return null;
+    const { id } = req.params;
+    const state = challenges.get(id) ?? (DEMO_IDS.includes(id) ? create(id) : null);
+    if (!state) {
+      problem(res, 404, 'challenge-not-found', 'The challenge has not been prepared.');
+      return null;
+    }
+    return state;
+  };
+
+  app.post(`${BASE}/challenges`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const id = req.body?.challenge_id;
+    if (!id) {
+      problem(res, 400, 'validation-error', 'challenge_id is required.');
+      return;
+    }
+    const state =
+      challenges.get(id) ?? create(id, { courseCohortId: req.body?.course_cohort_id ?? null });
+    res.status(201).json(detail(state));
+  });
+
+  app.get(`${BASE}/challenges/:id`, (req, res) => {
+    const state = find(req, res);
+    if (state) res.json(detail(state));
+  });
+
+  app.patch(`${BASE}/challenges/:id`, (req, res) => {
+    const state = find(req, res);
+    if (!state) return;
+    if (typeof req.body?.statement === 'string') state.statement = req.body.statement;
+    res.json(detail(state));
+  });
+
+  app.get(`${BASE}/challenges/:id/provisioning-status`, (req, res) => {
+    const state = find(req, res);
+    if (state) res.json(statusBody(state));
+  });
+
+  app.post(`${BASE}/challenges/:id/provisioning/retry`, (req, res) => {
+    const state = find(req, res);
+    if (!state) return;
+    if (statusOf(state) !== 'FAILED') {
+      problem(res, 409, 'challenge-not-failed', 'The challenge is not in FAILED state.');
+      return;
+    }
+    state.retriedAt = Date.now();
+    res.status(202).json(statusBody(state));
+  });
+
+  app.get(`${BASE}/challenges/:id/template/files`, (req, res) => {
+    const state = find(req, res);
+    if (!state) return;
+    if (statusOf(state) === 'READY') {
+      res.json(state.committed ?? repositoryFiles(state.scenario));
+      return;
+    }
+    res.set('X-Template-Source', 'SNAPSHOT').set('X-Template-Snapshot-Id', SNAPSHOT_ID);
+    res.json(state.committed ?? snapshotFiles());
+  });
+
+  app.post(`${BASE}/challenges/:id/template/sync`, (req, res) => {
+    const state = find(req, res);
+    if (!state) return;
+    if (statusOf(state) !== 'READY') {
+      problem(res, 409, 'challenge-provisioning', 'The repository is still being created.', {
+        'Retry-After': 2,
+      });
+      return;
+    }
+    state.committed = Array.isArray(req.body?.files) ? req.body.files : snapshotFiles();
+    res.json({
+      commit_sha: randomUUID().replaceAll('-', ''),
+      branch: 'main',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get(`${BASE}/challenges/:id/content/status`, (req, res) => {
+    const state = find(req, res);
+    if (state) res.json({ complete: statusOf(state) === 'READY', missing: [] });
+  });
+}

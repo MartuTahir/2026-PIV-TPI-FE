@@ -10,7 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -42,6 +42,7 @@ import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.comp
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 6;
@@ -73,7 +74,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
   selector: 'app-catalog-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -96,16 +97,6 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
     } @else {
       <section class="catalog">
         <div class="head-block">
-          <!-- ui-kit#104: GenericBackLink has no routerLink -->
-          <a class="back" routerLink="/marketplace">
-            <!-- ui-kit#103: no arrow-left icon -->
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.manage.backToShowcases' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1>{{ heading() }}</h1>
@@ -246,6 +237,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
 
           @if (displayedOffers().length > pageSize) {
             <generic-pagination
+              appAnnouncePagination
               [noun]="'marketplace.manage.noun' | t"
               [total]="displayedOffers().length"
               [pageSize]="pageSize"

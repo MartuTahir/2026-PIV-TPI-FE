@@ -60,6 +60,7 @@ import {
   isZombieBuilding,
   isZombieCharacter,
   zombieFitOf,
+  zombieThin,
   type ZombieFit,
 } from '../domain/world-gen/zombie-assets';
 import type { TileRef } from '../domain/world-gen/hex-math';
@@ -236,6 +237,10 @@ const SPACE_SCALE: Record<string, number> = {
   [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
   [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
   [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  // Castle and market come from free packs and are far from the hexagon pack's size: the rocket is
+  // ~24u raw and the lander ~1.2u tall, so each one gets its own factor (castle adds its 1.5x)
+  [`${SPACE}/rocket_ship.glb`]: 0.09,
+  [`${SPACE}/lander_a.glb`]: 0.8,
   [`${SPACE}/rover_1.glb`]: 0.174,
   [`${SPACE}/round_rover_1.glb`]: 0.155,
   [`${SPACE}/pickup_crate_1.glb`]: 0.45,
@@ -434,13 +439,6 @@ const MENTOR_PROP_MODELS: Record<
     hand: true,
     share: 0.4,
     at: [0, 0, 0],
-    turn: [0, 0, 0],
-  },
-  parrot: {
-    file: `${PIRATE}/bird.glb`,
-    hand: false,
-    share: 0.2,
-    at: [-0.17, 0.74, 0],
     turn: [0, 0, 0],
   },
 };
@@ -1996,7 +1994,7 @@ export class World3dService {
     // Skyline in depth: a far ring of towers, a middle ring that mixes towers and blocks, and a
     // near ring of low, heavily damaged blocks. Each ring is smaller and denser than the one
     // behind it, so the blocks overlap and the haze (fog) separates them like real distance.
-    const count = 46;
+    const count = zombieThin(46);
     for (let i = 0; i < count; i++) {
       const model = pool[Math.floor(jitter(i, 1) * pool.length)];
       const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
@@ -2012,7 +2010,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const midCount = 36;
+    const midCount = zombieThin(36);
     for (let i = 0; i < midCount; i++) {
       const model = pool[Math.floor(jitter(i, 51) * pool.length)];
       const a = nudge((i / midCount) * Math.PI * 2 + (jitter(i, 52) - 0.5) * 0.2);
@@ -2028,7 +2026,7 @@ export class World3dService {
       );
       if (aborted()) return release();
     }
-    const innerCount = 34;
+    const innerCount = zombieThin(34);
     for (let i = 0; i < innerCount; i++) {
       const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
       const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
@@ -2047,7 +2045,7 @@ export class World3dService {
 
     // Wasteland dressing: wrecks, dead trees, fallen poles and junk, along the avenues and loose
     let burning = 0;
-    for (let j = 0; j < 82; j++) {
+    for (let j = 0; j < zombieThin(82); j++) {
       const rnd = seededRand(900 + j);
       let x: number;
       let z: number;
@@ -2483,6 +2481,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
@@ -2949,6 +2948,45 @@ export class World3dService {
     return active;
   }
 
+  /** Current character position, orientation, and camera yaw. */
+  characterPose(): { x: number; z: number; rotY: number; camYaw: number } | null {
+    const char = this.charController?.char;
+    if (!char) return null;
+    return {
+      x: char.position.x,
+      z: char.position.z,
+      rotY: char.rotation.y,
+      camYaw: this.camController?.yaw ?? 0,
+    };
+  }
+
+  /**
+   * Places the character at a specific position if the tile is walkable, and immediately
+   * aligns the camera without swoop/interpolation from spawn.
+   */
+  placeCharacter(x: number, z: number, rotY: number, camYaw?: number): boolean {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return false;
+    if (!this.walk.has(ctl.hexAt(x, z))) return false;
+
+    ctl.clearTarget();
+    char.position.set(x, 0, z);
+    char.rotation.y = rotY;
+
+    if (this.guideIndicator?.group.visible) {
+      this.guideIndicator.group.position.set(x, 0.05, z);
+    }
+
+    if (this.camController) {
+      if (typeof camYaw === 'number') {
+        this.camController.yaw = camYaw;
+      }
+      this.camController.snapTo(char);
+    }
+    return true;
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
@@ -3380,9 +3418,9 @@ export class World3dService {
   }
 
   /**
-   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand and a
-   * parrot on the right shoulder). The pirate kit has another scale than the avatar's, so each
-   * prop is sized as a share of the guide's height, measured before the guide is scaled.
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand). The
+   * pirate kit has another scale than the avatar's, so each prop is sized as a share of the
+   * guide's height, measured before the guide is scaled.
    * @param g the guide, still unscaled
    * @param height the guide's height in its own units
    * @param props props of the biome

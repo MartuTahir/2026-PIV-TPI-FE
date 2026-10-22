@@ -1,31 +1,3 @@
 :host {
   display: contents;
 }
-
-generic-callout {
-  display: block;
-  margin-bottom: var(--space-4);
-}
-
-.modal-message {
-  display: grid;
-  gap: var(--space-3);
-  color: var(--tpi-text);
-  overflow-wrap: anywhere;
-}
-
-.modal-message p {
-  margin: 0;
-}
-
-.modal-message p:last-child {
-  color: var(--tpi-text-secondary);
-}
-
-.modal-footer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  width: 100%;
-}

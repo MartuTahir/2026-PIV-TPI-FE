@@ -30,6 +30,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
@@ -307,15 +308,17 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
-  it('shows the section visibility badge to the teaching staff', () => {
+  it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-
-    expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
-      'Visible',
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
     );
+
+    expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('gives the student a way to their own badges of the course', () => {
+  it('explains the locked sections to a student instead of the visibility', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -324,12 +327,19 @@ describe('CohortGeneralPageComponent', () => {
       canWrite: false,
     });
     fixture.detectChanges();
-    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a =>
-      a.textContent?.includes('Mis insignias'),
-    );
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+    ].map(button => button.getAttribute('aria-label'));
 
-    expect(link).toBeDefined();
-    expect(link?.getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
+    expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
+  });
+
+  it('shows the section visibility badge to the teaching staff', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
+      'Visible',
+    );
   });
 
   it('the professor reaches the badges from «Más acciones», not from the student link', () => {
@@ -714,6 +724,68 @@ describe('CohortGeneralPageComponent', () => {
     ]);
   });
 
+  describe('roadmap synchronization on section mutations', () => {
+    it('syncs sections quietly with roadmapStore after creating a section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+      });
+
+      expect(sectionsService.createSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after toggling section visibility', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.toggleSectionVisibility(sectionsService.section);
+
+      expect(sectionsService.updateSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after deleting a section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.requestSectionDelete(sectionsService.section);
+      component.confirmSectionDelete();
+
+      expect(sectionsService.deleteSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after reordering sections', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+      const section2: SectionResponse = {
+        ...sectionsService.section,
+        id: 'section-2',
+        title: 'Unidad 2',
+        orderIndex: 1,
+      };
+      sectionsService.sectionItems.set([sectionsService.section, section2]);
+      fixture.detectChanges();
+
+      component.onSectionDrop({
+        previousIndex: 0,
+        currentIndex: 1,
+      } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+      expect(sectionsService.reorderSections).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+  });
+
   it('renders the assistant wizard as a floating action button for writers', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const fab = compiled.querySelector('.assistant-fab');
@@ -770,6 +842,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Servidor oficial de Discord');
   });
 
+  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
+    const externalGroupsService = TestBed.inject(
+      ExternalGroupsService,
+    ) as unknown as ExternalGroupsServiceStub;
+    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal(new Error('502 Bad Gateway')),
+      value: () => {
+        throw new Error('Resource is currently in an error state');
+      },
+      status: signal('error'),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Unidad 1');
+    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
+  });
+
   it('does not display professor assignment actions on the general page', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
     fixture.detectChanges();
@@ -777,13 +872,6 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Asignar profesores');
     expect(compiled.querySelector('app-professor-assignment-modal')).toBeNull();
-  });
-
-  describe('teaching staff list', () => {
-    it('does not show the staff list in the general page', () => {
-      const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('app-cohort-staff-list')).toBeNull();
-    });
   });
 });
 

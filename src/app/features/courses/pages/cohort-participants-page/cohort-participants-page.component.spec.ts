@@ -6,13 +6,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import {
-  GenericEmptyState,
-  GenericSearchField,
-  GenericSelect,
-  GenericSpinner,
-  ToastService,
-} from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSearchField, GenericSelect, ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -177,6 +171,24 @@ class MockCoursesService {
       status: 'REJECTED',
       enrollmentType: 'REGULAR',
       active: false,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+
+  lastReactivated?: string;
+  failReactivate = false;
+  reactivateEnrollment(enrollmentId: string): Observable<EnrollmentResponse> {
+    this.lastReactivated = enrollmentId;
+    if (this.failReactivate) {
+      return throwError(() => new Error('Error al volver a activar'));
+    }
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'VALIDATED',
+      enrollmentType: 'REGULAR',
+      active: true,
       createdAt: '2026-03-01T10:00:00Z',
     });
   }
@@ -427,6 +439,16 @@ describe('CohortParticipantsPageComponent', () => {
     expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
   });
 
+  it('explains the participants and the invitation code next to their headings', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
   });
@@ -576,15 +598,61 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortBy()).toBe('DEFAULT');
   });
 
-  it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+  it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
     participantsService.loading.set(true);
     fixture.detectChanges();
 
-    const spinner = fixture.debugElement.query(By.directive(GenericSpinner));
-    expect(spinner).not.toBeNull();
-    expect((spinner.componentInstance as GenericSpinner).label()).toContain(
+    const host = fixture.nativeElement as HTMLElement;
+    const loading = host.querySelector<HTMLElement>('.loading-skeleton');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.querySelector('[aria-busy]')).toBeNull();
+    expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
       'Cargando nómina de participantes...',
     );
+  });
+
+  it('keeps the loading status region mounted, empties it once loaded, and stays silent on reload with visible rows (CA-4)', () => {
+    const initialRows = participantsService.mockData();
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector<HTMLElement>('[role="status"].tpi-sr-only');
+    expect(status?.textContent?.trim()).not.toBe('');
+
+    participantsService.mockData.set(initialRows);
+    participantsService.loading.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+
+    // Reload while rows are already visible: do not announce loading or hide the table
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+    expect(host.querySelector('app-cohort-participants-table')).not.toBeNull();
   });
 
   it('renders GenericEmptyState when participants query fails (CA-4)', () => {
@@ -930,6 +998,57 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.statusModalError()).toContain('Error al dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
+    });
+
+    it('opens and closes reactivate confirmation modal via GenericConfirmModal handlers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(component.isSubmittingReactivation()).toBe(false);
+
+      component.closeReactivateModal();
+      expect(component.reactivateModalParticipant()).toBeNull();
+    });
+
+    it('successfully confirms reactivation calling reactivateEnrollment and reloads resource', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(toastService.lastMessage).toContain('Participante vuelto a activar correctamente');
+      expect(component.reactivateModalParticipant()).toBeNull();
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('performs rollback on reactivation failure and displays action error', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(component.localStatusOverrides().has(student.id)).toBe(false);
+      expect(component.actionError()).toContain('Error al volver a activar');
+      expect(toastService.lastMessage).toContain('Error al volver a activar');
+    });
+
+    it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
+      // With participants present and status error
+      participantsService.error.set(new Error('Network error on reload'));
+      fixture.detectChanges();
+
+      expect(component.hasReloadError()).toBe(true);
+      expect(component.hasError()).toBe(false);
+
+      // Trigger reload from warning
+      participantsService.reloaded = false;
+      component.reloadParticipants();
+      expect(participantsService.reloaded).toBe(true);
     });
 
     it('deduplicates participants sharing the same userId or email and maintains single row', () => {

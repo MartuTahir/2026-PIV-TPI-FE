@@ -16,9 +16,11 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 
 const PAGE_SIZE = 10;
 
@@ -49,13 +51,20 @@ function normalize(text: string): string {
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="ranking" [attr.aria-label]="'courses.attendance.ranking.aria' | t">
+      @let loadingRanking = ranking.isLoading() && !ranking.value();
+      <p class="tpi-sr-only" role="status">
+        {{ loadingRanking ? ('courses.attendance.loading' | t) : '' }}
+      </p>
       @if (ranking.isLoading() && !ranking.value()) {
-        <generic-skeleton variant="card" />
+        <div class="loading">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
       } @else if (ranking.error()) {
         <generic-callout tone="danger" [title]="'courses.attendance.ranking.loadError' | t">
           <generic-button variant="secondary" size="sm" (click)="ranking.reload()">
@@ -76,9 +85,12 @@ function normalize(text: string): string {
           }
           <div class="head">
             <div class="head-left">
-              <generic-title [level]="2">
-                {{ 'courses.attendance.ranking.title' | t }}
-              </generic-title>
+              <div class="title-row">
+                <generic-title [level]="2">
+                  {{ 'courses.attendance.ranking.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.attendanceRanking" />
+              </div>
               <generic-search-field
                 class="search"
                 [placeholder]="'courses.attendance.ranking.search' | t"
@@ -127,6 +139,10 @@ function normalize(text: string): string {
     </section>
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .ranking {
       display: grid;
       gap: var(--page-gap);
@@ -138,6 +154,14 @@ function normalize(text: string): string {
       align-items: stretch;
       justify-content: space-between;
       gap: 1rem;
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     /* The title stays at the top and the search at the bottom of the height of the position card. */
@@ -186,6 +210,8 @@ function normalize(text: string): string {
   `,
 })
 export class AttendanceRankingPageComponent {
+  /** Help of the ranking, the same for the teaching staff and the students. */
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly auth = inject(AuthService);

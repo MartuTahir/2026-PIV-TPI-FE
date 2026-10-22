@@ -128,6 +128,7 @@ let nextMentionListId = 0;
                 [message]="message"
                 (appeal)="appeal.emit(message)"
                 (reply)="reply.emit(message)"
+                (report)="report.emit(message)"
               />
             }
           }
@@ -158,6 +159,9 @@ let nextMentionListId = 0;
             (dismiss)="replyCancel.emit()"
           />
         }
+
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
@@ -344,6 +348,7 @@ export class CourseChannelViewComponent {
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
   readonly replyCancel = output<void>();
+  readonly report = output<CourseChannelMessage>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
   /** Asks the container for the newest messages again, leaving the older window. */
