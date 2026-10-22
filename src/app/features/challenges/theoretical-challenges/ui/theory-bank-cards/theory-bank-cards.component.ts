@@ -41,7 +41,11 @@ interface BankCard {
   selector: 'app-theory-bank-cards',
   imports: [GenericBadge, GenericButtonStyle, GenericCard, GenericDropdown, TPipe],
   template: `
-    <ul class="cards" [attr.aria-label]="'theoryBankUi.cards.label' | t">
+    <ul
+      class="cards"
+      [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+      [attr.aria-label]="'theoryBankUi.cards.label' | t"
+    >
       @for (card of cards(); track card.item.itemId) {
         <li [class.is-marked]="card.item.itemId === selectedId()">
           <generic-card padding="md">
@@ -91,12 +95,9 @@ interface BankCard {
       :host {
         display: block;
         min-width: 0;
-        container-type: inline-size;
       }
 
-      /*
-       * 1, 2 or 4 columns, never 3 or 5: a page holds 8 questions, so every row comes out full.
-       */
+      /* As many columns as the page measured fit; one until it says. */
       .cards {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -104,18 +105,6 @@ interface BankCard {
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-
-      @container (min-width: 34rem) {
-        .cards {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      @container (min-width: 68rem) {
-        .cards {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
       }
 
       .cards > li {
@@ -169,7 +158,6 @@ interface BankCard {
        * colour, and shows it is clickable with the underline on hover and the focus ring.
        */
       .card-title .card-open {
-        display: block;
         height: auto;
         padding: 0;
         color: var(--tpi-text);
@@ -178,6 +166,12 @@ interface BankCard {
         text-decoration: none;
         white-space: normal;
         overflow-wrap: anywhere;
+        /* Two lines at most, so every card has the height the page measures. */
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
       }
 
       .card-title .card-open:hover {
@@ -218,6 +212,9 @@ export class TheoryBankCardsComponent {
 
   /** The question to mark as the current one (open, or just saved), or null. */
   readonly selectedId = input<number | null>(null);
+
+  /** Columns of the grid: as many as fit the page, which measures them. */
+  readonly columns = input(1);
 
   /** Emitted with the question whose title was clicked. */
   readonly open = output<TheoryItemSummary>();

@@ -183,6 +183,13 @@ export interface BankRowAction {
         (rowClick)="onRowClick($event)"
         (actionClick)="onAction($event.action, $event.row)"
       >
+        <!-- One line per row, so the page knows how many fit; the full text shows on hover and in the preview. -->
+        <ng-template genericTableCell="statement" let-row>
+          <span class="one-line" [attr.title]="row['statement']">{{ row['statement'] }}</span>
+        </ng-template>
+        <ng-template genericTableCell="categories" let-row>
+          <span class="one-line" [attr.title]="row['categories']">{{ row['categories'] }}</span>
+        </ng-template>
         <!-- The type and whether a question is in use, readable at a glance; always with text. -->
         <ng-template genericTableCell="type" let-row>
           <generic-badge size="sm" [tone]="toneOf(row)">{{ row['type'] }}</generic-badge>
@@ -215,6 +222,15 @@ export interface BankRowAction {
 
       .nowrap-cell {
         white-space: nowrap;
+      }
+
+      .one-line {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+        overflow: hidden;
+        overflow-wrap: anywhere;
       }
     `,
   ],
