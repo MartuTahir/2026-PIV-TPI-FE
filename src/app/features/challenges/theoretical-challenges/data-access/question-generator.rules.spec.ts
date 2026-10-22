@@ -197,6 +197,12 @@ describe('generationMood', () => {
     expect(generationMood('READY')).toBe('happy');
   });
 
+  it('does not mistake another failure code for the AI being off', () => {
+    expect(generationMood('FAILED', 'ai_disabled')).toBe('oops');
+    expect(generationMood('FAILED', '')).toBe('oops');
+    expect(generationMood('FAILED', 'INVALID_REQUEST')).toBe('oops');
+  });
+
   it('is switched off when the course does not use AI and startled by any other failure', () => {
     expect(generationMood('FAILED', 'AI_DISABLED')).toBe('offline');
     expect(generationMood('FAILED', 'GENERATION_FAILED')).toBe('oops');

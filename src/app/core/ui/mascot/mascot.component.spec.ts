@@ -57,6 +57,21 @@ describe('MascotComponent', () => {
     }
   });
 
+  it('starts in the idle mood and has the three thinking dots ready', () => {
+    create();
+    expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');
+    expect(host.querySelectorAll('.m-dots circle')).toHaveLength(3);
+  });
+
+  it('goes back to idle after an LLM mood', () => {
+    create();
+    for (const mood of ['thinking', 'offline', 'idle'] as const) {
+      fixture.componentRef.setInput('mood', mood);
+      fixture.detectChanges();
+    }
+    expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');
+  });
+
   it('exposes its mood and the hanging pose as attributes', () => {
     create();
     expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');

@@ -449,6 +449,63 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     );
   });
 
+  describe('the mascot of the followed request', () => {
+    const liveRegion = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#followed-status');
+
+    const moodOf = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string | null =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.followed-mascot [data-mood]')
+        ?.getAttribute('data-mood') ?? null;
+
+    it('is not on the page before a request is followed', () => {
+      expect(moodOf(render())).toBeNull();
+    });
+
+    it.each([
+      ['PENDING', undefined, 'thinking'],
+      ['GENERATING', undefined, 'thinking'],
+      ['READY', undefined, 'happy'],
+      ['FAILED', 'GENERATION_FAILED', 'oops'],
+      ['FAILED', 'INSUFFICIENT_MATERIAL', 'oops'],
+      ['FAILED', 'AI_DISABLED', 'offline'],
+    ] as const)('%s (%s) shows the %s mood', (status, failureCode, expected) => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status, failureCode }));
+      fixture.detectChanges();
+
+      expect(moodOf(fixture)).toBe(expected);
+    });
+
+    it('changes mood in the same element when the request moves on', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'PENDING' }));
+      fixture.detectChanges();
+      const robot = (fixture.nativeElement as HTMLElement).querySelector('.followed-mascot');
+
+      followed.value.set(request({ status: 'READY' }));
+      fixture.detectChanges();
+
+      expect(moodOf(fixture)).toBe('happy');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.followed-mascot')).toBe(robot);
+    });
+
+    it('is decorative: the status is still announced by text', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'FAILED', failureCode: 'AI_DISABLED' }));
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.followed-mascot svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(liveRegion(fixture)?.textContent?.trim()).not.toBe('');
+    });
+  });
+
   describe('when checking the followed request fails', () => {
     const CHECK_AGAIN = 'Volver a consultar';
     const unavailable = (): HttpErrorResponse => new HttpErrorResponse({ status: 503 });
