@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
+import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { teamName } from '../../data-access/team-names';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
@@ -148,6 +149,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
 })
 export class AdminDashboardHomeComponent {
   private readonly permissions = inject(PermissionsService);
+  private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
@@ -165,23 +167,46 @@ export class AdminDashboardHomeComponent {
 
   private readonly lastSatisfaction = lastLoaded(this.satisfaction);
   private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);
+  private readonly catalogCourseIds = computed(
+    () => new Set(this.courseCatalog.entries().map(course => course.id)),
+  );
 
-  /** Courses the admin can look at: the ones that already show up in the surveys or in the alerts. */
+  /** Organization admins can only select cohorts that T02 lists for their organization. */
+  private isCourseAvailable(courseId: string): boolean {
+    return (
+      this.canReadPlatformAudit ||
+      (this.courseCatalog.state() === 'ready' && this.catalogCourseIds().has(courseId))
+    );
+  }
+
+  /** Courses with data, limited to the organization catalog for an organization admin. */
   private readonly courseChoice = computed(() => {
     const alertsPerCourse = new Map<string, number>();
     for (const alert of this.status.alerts()) {
-      if (alert.courseId && alert.courseId !== PLATFORM_COURSE) {
+      if (
+        alert.courseId &&
+        alert.courseId !== PLATFORM_COURSE &&
+        this.isCourseAvailable(alert.courseId)
+      ) {
         alertsPerCourse.set(alert.courseId, (alertsPerCourse.get(alert.courseId) ?? 0) + 1);
       }
     }
     const ids = new Set<string>(alertsPerCourse.keys());
     for (const kpi of this.kpiList()) {
-      if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+      if (
+        kpi.courseId &&
+        kpi.courseId !== PLATFORM_COURSE &&
+        this.isCourseAvailable(kpi.courseId)
+      ) {
         ids.add(kpi.courseId);
       }
     }
     const busiest = [...alertsPerCourse].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    return { ids: [...ids].sort(), busiest };
+    const catalogDefault =
+      !this.canReadPlatformAudit && this.courseCatalog.state() === 'ready'
+        ? (this.courseCatalog.entries()[0]?.id ?? null)
+        : null;
+    return { ids: [...ids].sort(), busiest, catalogDefault };
   });
 
   /** Ids of the courses that already show up in the surveys or in the alerts. */
@@ -192,8 +217,8 @@ export class AdminDashboardHomeComponent {
 
   /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
   readonly selectedCourse = computed<string | null>(() => {
-    const { ids, busiest } = this.courseChoice();
-    return this.pickedCourse() ?? busiest ?? ids[0] ?? null;
+    const { ids, busiest, catalogDefault } = this.courseChoice();
+    return this.pickedCourse() ?? busiest ?? ids[0] ?? catalogDefault;
   });
 
   /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
@@ -247,14 +272,8 @@ export class AdminDashboardHomeComponent {
       (this.lastAudit() !== undefined && Boolean(this.audit?.error())),
   );
 
-  /** The queue mixes alerts and sources: it waits for both and fails if either does. */
-  readonly attentionState = computed<BlockState>(() => {
-    const states = [this.alertsState(), this.sourcesState()];
-    if (states.includes('error')) {
-      return 'error';
-    }
-    return states.includes('loading') ? 'loading' : 'ready';
-  });
+  /** Freshness has its own block; it cannot hide usable alert data from the attention queue. */
+  readonly attentionState = computed<BlockState>(() => this.alertsState());
 
   // ── Status band ───────────────────────────────────────────────────────────────────────────────
   readonly activeAlertCount = this.status.activeAlertCount;
@@ -384,6 +403,7 @@ export class AdminDashboardHomeComponent {
         kpi =>
           kpi.courseId !== null &&
           kpi.courseId !== PLATFORM_COURSE &&
+          this.isCourseAvailable(kpi.courseId) &&
           !kpi.insufficientSample &&
           kpi.satisfiedPct !== null,
       )
@@ -440,7 +460,11 @@ export class AdminDashboardHomeComponent {
     effect(() => {
       const ids = new Set(this.courseChoice().ids);
       for (const kpi of this.kpiList()) {
-        if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+        if (
+          kpi.courseId &&
+          kpi.courseId !== PLATFORM_COURSE &&
+          this.isCourseAvailable(kpi.courseId)
+        ) {
           ids.add(kpi.courseId);
         }
       }
@@ -496,8 +520,8 @@ export class AdminDashboardHomeComponent {
 
   // Arrow functions: the shared error block of the template receives them as plain callbacks.
 
-  /** Reads again the requests behind the attention queue and the freshness block. */
-  readonly reloadAttention = (): void => this.status.reload();
+  /** Reads the alerts behind the attention queue without retrying the separate freshness block. */
+  readonly reloadAttention = (): void => this.status.reloadAlerts();
 
   readonly reloadSatisfaction = (): void => {
     this.satisfaction?.reload();

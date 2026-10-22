@@ -81,12 +81,17 @@ export class BackofficeStatusService {
   readonly refreshFailed = computed(
     () =>
       (this.hasAlerts() && Boolean(this.activeAlerts?.error())) ||
-      (this.hasSources() && Boolean(this.freshness?.error())),
+      (this.canReadFreshness && this.hasSources() && Boolean(this.freshness?.error())),
   );
+
+  /** Reloads only the alerts used by the attention queue. */
+  reloadAlerts(): void {
+    this.activeAlerts?.reload();
+  }
 
   /** Reloads every signal; a request still in flight ignores it, so reads never pile up. */
   reload(): void {
-    this.activeAlerts?.reload();
+    this.reloadAlerts();
     this.freshness?.reload();
   }
 }

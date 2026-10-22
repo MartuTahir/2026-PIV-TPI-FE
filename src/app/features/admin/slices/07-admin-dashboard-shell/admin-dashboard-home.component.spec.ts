@@ -9,6 +9,8 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
 
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import {
@@ -30,7 +32,22 @@ const ALERTS = '/backoffice/reports/alerts';
 const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
+const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
 const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
+
+const courseCatalog = (courses: readonly { id: string; name: string }[]): unknown => ({
+  content: courses.map(course => ({
+    id: course.id,
+    courseBaseName: course.name,
+    status: 'ACTIVE',
+    startDate: '2026-03-02',
+    endDate: '2026-07-10',
+  })),
+  page: 0,
+  size: 100,
+  totalElements: courses.length,
+  totalPages: 1,
+});
 
 const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
   id,
@@ -81,6 +98,10 @@ const HEALTHY: Responses = {
   [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
+  [COURSE_CATALOG]: courseCatalog([
+    { id: 'C-1', name: 'Programación IV' },
+    { id: 'C-2', name: 'Redes' },
+  ]),
   [AUDIT]: {
     items: [
       { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
@@ -109,7 +130,12 @@ describe('AdminDashboardHomeComponent', () => {
         BackofficeStatusService,
         {
           provide: PermissionsService,
-          useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
+          useValue: {
+            can: (c: Capability): boolean =>
+              allowed === 'all' ||
+              allowed.includes(c) ||
+              (c === 'pickTeacherPanelCourse' && allowed.includes('editGlobalConfig')),
+          },
         },
       ],
     });
@@ -117,6 +143,12 @@ describe('AdminDashboardHomeComponent', () => {
       remove: { imports: [ManagerHomeComponent] },
       add: { imports: [ManagerHomeStub] },
     });
+    if (allowed === 'all' || allowed.includes('editGlobalConfig')) {
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: allowed === 'all' ? null : 'org-tup',
+      });
+    }
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
     fixture.detectChanges();
@@ -209,13 +241,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
     });
 
-    it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
+    it('uses catalog names in the picker, risk hint and satisfaction rows', async () => {
       create('all');
-      await settle({
-        ...HEALTHY,
-        '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
-        '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
-      });
+      await settle();
 
       expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
@@ -227,8 +255,10 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        '/course/course-cohorts/C-1': { courseBaseName: 'Zeta' },
-        '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
+        [COURSE_CATALOG]: courseCatalog([
+          { id: 'C-1', name: 'Zeta' },
+          { id: 'C-2', name: 'Alfa' },
+        ]),
       });
 
       expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
@@ -244,9 +274,29 @@ describe('AdminDashboardHomeComponent', () => {
       expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
+    it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
+      create(['editGlobalConfig']);
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [alert('legacy-alert', 'TUP-BO-FIX-2026')],
+        [PLATFORM]: [kpi(null, 90), kpi('TUP-BO-FIX-2026', 50)],
+      });
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      http.expectNone(request => request.urlWithParams.includes('TUP-BO-FIX-2026'));
+    });
+
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
-      await settle();
+      await settle({
+        ...HEALTHY,
+        [COURSE_CATALOG]: courseCatalog([
+          { id: 'C-1', name: '' },
+          { id: 'C-2', name: '' },
+        ]),
+      });
 
       expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
@@ -391,7 +441,7 @@ describe('AdminDashboardHomeComponent', () => {
           ?.closest('section')
           ?.querySelectorAll('generic-progress') ?? [],
       ).map(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim());
-      expect(rows).toEqual(['Curso sin nombre70%', 'Curso sin nombre90%']);
+      expect(rows).toEqual(['Redes70%', 'Programación IV90%']);
     });
 
     it('shows a stale source with the word that says so', async () => {
@@ -435,6 +485,33 @@ describe('AdminDashboardHomeComponent', () => {
       const queue = host().querySelector('#attention-title')?.closest('section');
       expect(queue?.textContent).toContain('No se pudieron cargar estos datos.');
       expect(queue?.textContent).not.toContain('Todo en orden. No hay nada que atender.');
+    });
+
+    it('keeps alerts visible when the independent freshness block fails', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [FRESHNESS]: FAIL });
+
+      const queue = host().querySelector('#attention-title')?.closest('section');
+      const freshness = host().querySelector('#fresh-title')?.closest('section');
+      expect(queue?.textContent).toContain('Tasa de reprobación fuera del umbral');
+      expect(queue?.textContent).not.toContain('No se pudieron cargar estos datos.');
+      expect(freshness?.textContent).toContain('No se pudieron cargar estos datos.');
+    });
+
+    it('retries only alerts from the attention queue', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+
+      host()
+        .querySelector<HTMLElement>('#attention-title')
+        ?.closest('section')
+        ?.querySelector<HTMLElement>('generic-button')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(http.match(request => request.urlWithParams.includes(ALERTS)).length).toBe(1);
+      http.expectNone(request => request.urlWithParams.includes(FRESHNESS));
+      http.match(() => true);
     });
 
     it('has no refresh button, because the overview reads itself again', async () => {
