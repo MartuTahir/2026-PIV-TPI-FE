@@ -165,7 +165,7 @@
   },
   "/api/accounting": {
     "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es un alumno fijo de prueba. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto la pantalla de Accounting muestra el error de cada consulta, nunca el mock.",
-    "target": "http://localhost:8090",
+    "target": "http://localhost:8001",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",

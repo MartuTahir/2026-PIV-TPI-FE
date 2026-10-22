@@ -967,10 +967,42 @@ export function registerCommunityMock(app) {
         {
           id: 'c-active',
           course_base_name: 'Programación IV',
+          name: 'Programación IV',
+          short_description: 'Comisión 2K6 - 2026',
           status: 'ACTIVE',
+          start_date: '2026-03-01',
+          end_date: '2026-11-30',
+          professor_role: 'STUDENT',
+          settings: {
+            displayName: 'Programación IV',
+            description: 'Comisión 2K6 - 2026',
+            color: '#3b82f6',
+            modality: 'PRESENTIAL',
+            startTime: '18:30',
+            endTime: '22:30',
+            classroom: 'Laboratorio 3',
+            tags: ['Angular', 'Spring Boot', 'TPI'],
+          },
         },
       ],
+      page: 0,
+      size: 100,
       total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
+  // Accounting mock for student balances on course card
+  app.get('/api/accounting/courses/:courseId/accounts/me', (req, res) => {
+    res.json({
+      student_id: 'user-mock-123',
+      course_id: req.params.courseId,
+      coins: 150,
+      lives: 3,
+      max_lives: 3,
+      xp: 450,
+      level: 2,
+      equipped_items: [],
     });
   });
 
