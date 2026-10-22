@@ -49,24 +49,28 @@
   }
 
   <div class="hud-item hud-inventory-item" [title]="'courses.header.inventoryTitle' | t">
+    <!-- Kit buttons: square in arcade and rounded in sober, like every other button. -->
     <a
+      genericButton
+      variant="secondary"
+      size="sm"
       class="hud-inventory-link"
       [routerLink]="['/accounting/inventory']"
       [queryParams]="{ course: courseId() }"
-      [title]="'courses.header.inventoryLink' | t"
-      [attr.aria-label]="'courses.header.inventoryLink' | t"
     >
       <generic-icon name="bag" [size]="16" />
-      <span>{{ 'courses.studentCard.backpack' | t }}</span>
+      {{ 'courses.studentCard.backpack' | t }}
     </a>
     <!-- The student's own badges of the course: earned (why and when) and pending -->
     <a
+      genericButton
+      variant="secondary"
+      size="sm"
       class="hud-inventory-link hud-badges-link"
       [routerLink]="['/roadmap/badges', courseId()]"
-      [title]="'courses.header.myBadgesTitle' | t"
     >
       <generic-icon name="medal" [size]="16" />
-      <span>{{ 'courses.header.myBadges' | t }}</span>
+      {{ 'courses.header.myBadges' | t }}
     </a>
   </div>
 </div>

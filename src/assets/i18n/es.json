@@ -4719,6 +4719,7 @@
           "publishGoal": "Publicar meta",
           "saveDraft": "Guardar borrador",
           "saveChanges": "Guardar cambios",
+          "saveAndPublish": "Guardar y publicar",
           "cancel": "Cancelar",
           "validation": {
             "titleRequired": "El título es obligatorio.",
@@ -10031,9 +10032,7 @@
       "classroom": "Aula: {{ value }}",
       "studentStatsAria": "Tus estadísticas en esta asignatura",
       "inventoryTitle": "Mochila e inventario del curso",
-      "inventoryLink": "Ver inventario y equipamiento del curso",
       "myBadges": "Mis insignias",
-      "myBadgesTitle": "Ver insignias obtenidas",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
