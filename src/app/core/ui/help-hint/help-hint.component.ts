@@ -139,6 +139,8 @@ export class HelpHintComponent {
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 
   constructor() {
+    this.mascotSource.load?.();
+
     // The mascot stands beside the open pop while there is a pet and room for it. It goes back
     // when the help closes or the window gets too narrow, and it never enters twice in a row.
     // With no pet, nothing runs.

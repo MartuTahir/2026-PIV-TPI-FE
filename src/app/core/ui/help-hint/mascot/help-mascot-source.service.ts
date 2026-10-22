@@ -82,7 +82,7 @@ export class HelpMascotSourceService implements HelpMascotSource {
     : null;
   private readonly auth = this.httpClient ? inject(AuthService, { optional: true }) : null;
 
-  private readonly _mascot = signal<HelpMascot | null>(null);
+  private readonly _mascot = signal<HelpMascot | null>(readLocalStudentPet() ?? null);
   readonly mascot = this._mascot.asReadonly();
 
   private loadedKey: string | null = null;

@@ -129,6 +129,14 @@ export class HelpMascotStage {
     const delta = Math.min(Math.max(time - this.lastTime, 0.001), 0.05);
     this.lastTime = time;
 
+    const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
+    if (
+      this.canvas &&
+      (this.canvas.parentElement !== container || container.lastElementChild !== this.canvas)
+    ) {
+      container.appendChild(this.canvas);
+    }
+
     const pose = this.motion.update(time);
     const requests = this.motion.takeClipRequests();
     const area = this.request.area() ?? this.lastArea;
@@ -185,12 +193,13 @@ export class HelpMascotStage {
     if (this.canvas) return this.canvas;
     const canvas = this.document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
-    // Inline style: the canvas lives on `document.body`, outside any component view encapsulation.
-    // Set to 99999 and re-promoted to the end of body so the mascot renders in front of overlays and popovers.
+    // Inline style: the canvas lives on `.cdk-overlay-container` (or `document.body`), outside any component view encapsulation.
+    // Set to 99999 and re-promoted to the end of container so the mascot renders in front of overlays and popovers.
     canvas.style.cssText =
       'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999';
     canvas.hidden = true;
-    this.document.body.appendChild(canvas);
+    const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
+    container.appendChild(canvas);
     this.canvas = canvas;
     return canvas;
   }
@@ -198,7 +207,10 @@ export class HelpMascotStage {
   private raise(): void {
     if (this.canvas) {
       this.canvas.hidden = false;
-      this.document.body.appendChild(this.canvas);
+      const container = this.document.querySelector('.cdk-overlay-container') ?? this.document.body;
+      if (this.canvas.parentElement !== container || container.lastElementChild !== this.canvas) {
+        container.appendChild(this.canvas);
+      }
     }
   }
 
