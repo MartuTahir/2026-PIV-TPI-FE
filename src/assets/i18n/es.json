@@ -6479,7 +6479,7 @@
         "ceilingUsage": {
           "title": "Uso del techo mensual",
           "step1": "El techo mensual es el tope de gasto de IA del mes. El porcentaje es el costo del mes sobre ese tope y puede pasar de 100 %.",
-          "step2": "Uso normal va hasta 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.",
+          "step2": "Uso normal, por debajo de 70 %; Atención: se acerca al techo, desde 70 %; Crítico: el techo está por agotarse, desde 90 %; Techo alcanzado o superado, desde 100 %.",
           "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
         },
         "providersBalance": {

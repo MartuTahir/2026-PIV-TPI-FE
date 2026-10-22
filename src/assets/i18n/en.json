@@ -6479,7 +6479,7 @@
         "ceilingUsage": {
           "title": "Monthly ceiling usage",
           "step1": "The monthly ceiling is the AI spending limit for the month. The percentage is the cost of the month over that limit and can exceed 100%.",
-          "step2": "Normal usage goes up to 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
+          "step2": "Normal usage, below 70%; Warning: getting close to the ceiling, from 70%; Critical: the ceiling is about to run out, from 90%; Ceiling reached or exceeded, from 100%.",
           "step3": "The bar fills up to 100% at most, even if usage is higher."
         },
         "providersBalance": {
