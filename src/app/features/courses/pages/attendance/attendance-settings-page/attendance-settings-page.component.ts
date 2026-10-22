@@ -69,8 +69,8 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   entryMode: 'CHECKS',
   nextStudentKey: DEFAULT_NEXT_STUDENT_KEY,
   absenceThresholdType: 'COUNT',
-  absenceThresholdCount: 3,
-  absenceThresholdPercent: 25,
+  absenceThresholdCount: 10,
+  absenceThresholdPercent: 50,
   qrStepSeconds: DEFAULT_QR_STEP_SECONDS,
   alertRules: [...DEFAULT_ALERT_RULES],
 };

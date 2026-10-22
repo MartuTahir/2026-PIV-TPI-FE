@@ -210,12 +210,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelectorAll('.alert-mark').length).toBe(0);
   });
 
-  it('marks the absences and the percentage with an alert icon once the limit is reached', () => {
+  it('marks the percentage with an alert icon once the limit is reached', () => {
     value.set({ ...history, flagged: true });
     fixture.detectChanges();
     const marks = host().querySelectorAll('.stat .alert-mark');
 
-    expect(marks.length).toBe(2);
+    expect(marks.length).toBe(1);
     expect(marks[0].querySelector('generic-icon')).not.toBeNull();
     expect(marks[0].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
       'Estás en alerta por faltas',
@@ -249,8 +249,8 @@ describe('AttendanceStudentPageComponent', () => {
       stat.textContent?.trim(),
     );
 
-    expect(labels[1]).toContain('Mis faltas');
-    expect(labels[2]).toContain('Mi asistencia');
+    expect(labels[0]).toContain('Mis faltas');
+    expect(labels[1]).toContain('Mi asistencia');
   });
 
   it('offers a retry when the history cannot be loaded', () => {
