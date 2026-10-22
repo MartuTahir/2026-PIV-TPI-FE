@@ -127,6 +127,7 @@
         </div>
 
         <app-visibility-selector
+          [cardUid]="card().uid"
           [value]="card().visibility"
           [error]="visibilityServerError()"
           (valueChange)="visibilityChange.emit($event)"

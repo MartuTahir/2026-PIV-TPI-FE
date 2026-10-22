@@ -1,21 +1,8 @@
-<div class="visibility-selector">
-  <!-- The kit segmented control names its group with `label`; this is the visible copy. -->
-  <span class="visibility-selector-label" aria-hidden="true">
-    {{ 'grading.visibility.label' | t }}
-  </span>
-  <generic-segmented
-    size="sm"
-    [label]="'grading.visibility.label' | t"
-    [options]="options()"
-    [value]="value()"
-    (valueChange)="onValueChange($event)"
-  />
-  <p class="visibility-selector-help" data-testid="visibility-help" aria-live="polite">
-    {{ helpText() }}
-  </p>
-  @if (error()) {
-    <p class="visibility-selector-error" data-testid="visibility-error" role="status">
-      {{ error() }}
-    </p>
-  }
-</div>
+<generic-radio-group
+  [name]="name()"
+  [label]="'grading.visibility.label' | t"
+  [options]="options()"
+  [value]="value()"
+  [error]="error()"
+  (valueChange)="onValueChange($event)"
+/>

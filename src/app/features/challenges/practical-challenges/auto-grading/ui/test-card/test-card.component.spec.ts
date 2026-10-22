@@ -235,16 +235,13 @@ describe('TestCardComponent', () => {
     fixture.componentInstance.visibilityChange.subscribe(value => chosen.push(value));
     render({ card: { visibility: 'status' } });
 
-    const segmented = host.querySelectorAll<HTMLButtonElement>(
-      'app-visibility-selector generic-segmented button',
+    const radios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('app-visibility-selector input[type="radio"]'),
     );
-    expect(
-      Array.from(segmented)
-        .filter(option => option.getAttribute('aria-pressed') === 'true')
-        .map(option => option.textContent?.trim()),
-    ).toEqual(['Solo estado']);
+    expect(radios.filter(radio => radio.checked).map(radio => radio.value)).toEqual(['status']);
+    expect(radios.map(radio => radio.name)).toEqual(Array(3).fill('test-card-uid-1-visibility'));
 
-    segmented[2].click();
+    radios[2].click();
 
     expect(chosen).toEqual(['score']);
     expect(patches).toEqual([]);
@@ -257,7 +254,7 @@ describe('TestCardComponent', () => {
     render();
 
     expect(
-      host.querySelector('app-visibility-selector [data-testid="visibility-error"]')?.textContent,
+      host.querySelector('app-visibility-selector generic-radio-group .tpi-err')?.textContent,
     ).toContain('Visibilidad no válida. Opciones: tests, status, score.');
     expect(host.querySelector('[data-testid="card-server-errors"]')).toBeNull();
   });

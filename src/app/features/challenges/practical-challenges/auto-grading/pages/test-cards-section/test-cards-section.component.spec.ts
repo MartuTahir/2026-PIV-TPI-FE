@@ -367,18 +367,15 @@ describe('TestCardsSectionComponent', () => {
       fixture.detectChanges();
 
       const selector = (): Element | null => cards()[0].querySelector('app-visibility-selector');
-      expect(selector()?.querySelector('[data-testid="visibility-error"]')?.textContent).toContain(
+      expect(selector()?.querySelector('.tpi-err')?.textContent).toContain(
         'Visibilidad no válida. Opciones: tests, status, score.',
       );
 
-      const score = Array.from(
-        selector()?.querySelectorAll<HTMLButtonElement>('generic-segmented button') ?? [],
-      ).find(option => option.textContent?.trim() === 'Solo puntaje');
-      score?.click();
+      selector()?.querySelector<HTMLInputElement>('input[type="radio"][value="score"]')?.click();
       fixture.detectChanges();
 
       expect(store.cards()[0].visibility).toBe('score');
-      expect(selector()?.querySelector('[data-testid="visibility-error"]')).toBeNull();
+      expect(selector()?.querySelector('.tpi-err')).toBeNull();
     });
 
     it('clears the overlap of a card when its class is edited', async () => {

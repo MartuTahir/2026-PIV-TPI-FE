@@ -10,18 +10,31 @@ import { VisibilitySelectorComponent } from './visibility-selector.component';
 
 const CardsStore = signalStore(withTestCards(signal<GradingProfile | null>(null).asReadonly()));
 
-/** Wires the selector to the cards slice the way the cards section does. */
+/** Wires two selectors to the cards slice the way the cards section does. */
 @Component({
   standalone: true,
   imports: [VisibilitySelectorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CardsStore, { provide: TEST_CARD_UID_FACTORY, useValue: (): string => 'uid-1' }],
+  providers: [
+    CardsStore,
+    {
+      provide: TEST_CARD_UID_FACTORY,
+      useFactory: (): (() => string) => {
+        let next = 0;
+        return (): string => `uid-${++next}`;
+      },
+    },
+  ],
   template: `
-    <app-visibility-selector
-      [value]="card().visibility"
-      [error]="error()"
-      (valueChange)="store.setVisibility(card().uid, $event)"
-    />
+    @for (card of store.cards(); track card.uid; let index = $index) {
+      <app-visibility-selector
+        [attr.data-testid]="'selector-' + index"
+        [cardUid]="card.uid"
+        [value]="card.visibility"
+        [error]="index === 0 ? error() : ''"
+        (valueChange)="store.setVisibility(card.uid, $event)"
+      />
+    }
   `,
 })
 class HostComponent {
@@ -31,6 +44,7 @@ class HostComponent {
 
   constructor() {
     this.store.addCard('class', 'Prueba 1');
+    this.store.addCard('class', 'Prueba 2');
   }
 }
 
@@ -48,84 +62,100 @@ describe('VisibilitySelectorComponent', () => {
     fixture.detectChanges();
   });
 
-  const options = (): HTMLButtonElement[] =>
-    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-segmented button'));
-  const option = (label: string): HTMLButtonElement => {
-    const found = options().find(button => button.textContent?.trim() === label);
+  const selector = (index = 0): HTMLElement => {
+    const found = host.querySelector<HTMLElement>(`[data-testid="selector-${index}"]`);
     if (!found) {
-      throw new Error(`option ${label} not rendered`);
+      throw new Error(`selector ${index} not rendered`);
     }
     return found;
   };
-  const pressed = (): string[] =>
-    options()
-      .filter(button => button.getAttribute('aria-pressed') === 'true')
-      .map(button => button.textContent?.trim() ?? '');
-  const help = (): string =>
-    host.querySelector('[data-testid="visibility-help"]')?.textContent?.trim() ?? '';
+  const radios = (index = 0): HTMLInputElement[] =>
+    Array.from(selector(index).querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+  const optionTexts = (): string[][] =>
+    Array.from(selector().querySelectorAll('label')).map(label =>
+      Array.from(label.querySelectorAll('.tpi-check-text > span')).map(
+        span => span.textContent?.trim() ?? '',
+      ),
+    );
+  const radio = (value: string): HTMLInputElement => {
+    const found = radios().find(input => input.value === value);
+    if (!found) {
+      throw new Error(`radio ${value} not rendered`);
+    }
+    return found;
+  };
+  const choose = (value: string): void => {
+    radio(value).click();
+    fixture.detectChanges();
+  };
 
-  it('offers the three options under its label and starts on "Detalle por test"', () => {
-    expect(options().map(button => button.textContent?.trim())).toEqual([
-      'Detalle por test',
-      'Solo estado',
-      'Solo puntaje',
-    ]);
-    expect(host.querySelector('generic-segmented [role="group"]')?.getAttribute('aria-label')).toBe(
+  it('labels the group "Qué ve el alumno" and starts on "Detalle por test"', () => {
+    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
       'Qué ve el alumno',
     );
-    expect(host.textContent).toContain('Qué ve el alumno');
+    expect(radios().map(input => input.value)).toEqual(['tests', 'status', 'score']);
     expect(fixture.componentInstance.card().visibility).toBe('tests');
-    expect(pressed()).toEqual(['Detalle por test']);
-    expect(options().every(button => button.type === 'button')).toBe(true);
+    expect(
+      radios()
+        .filter(input => input.checked)
+        .map(input => input.value),
+    ).toEqual(['tests']);
   });
 
-  it('updates the store with the chosen option', () => {
-    option('Solo estado').click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.card().visibility).toBe('status');
-    expect(pressed()).toEqual(['Solo estado']);
+  it('shows each option with its description', () => {
+    expect(optionTexts()).toEqual([
+      ['Detalle por test', 'El alumno ve el estado de cada test.'],
+      ['Solo estado', 'El alumno ve si la prueba está aprobada y su puntaje, no cada test.'],
+      [
+        'Solo puntaje',
+        'El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos).',
+      ],
+    ]);
+  });
 
-    option('Solo puntaje').click();
-    fixture.detectChanges();
+  it('updates the store with each chosen option', () => {
+    choose('status');
+    expect(fixture.componentInstance.card().visibility).toBe('status');
+    expect(radio('status').checked).toBe(true);
+
+    choose('score');
     expect(fixture.componentInstance.card().visibility).toBe('score');
 
-    option('Detalle por test').click();
-    fixture.detectChanges();
+    choose('tests');
     expect(fixture.componentInstance.card().visibility).toBe('tests');
+    expect(fixture.componentInstance.store.cards()[1].visibility).toBe('tests');
   });
 
-  it('changes the help text with the option and announces it', () => {
-    expect(help()).toBe('El alumno ve el estado de cada test.');
-    expect(host.querySelector('[data-testid="visibility-help"]')?.getAttribute('aria-live')).toBe(
-      'polite',
-    );
+  it('gives each card its own radio group', () => {
+    const first = radios(0).map(input => input.name);
+    const second = radios(1).map(input => input.name);
 
-    option('Solo estado').click();
-    fixture.detectChanges();
-    expect(help()).toBe('El alumno ve si la prueba está aprobada y su puntaje, no cada test.');
+    expect(new Set(first).size).toBe(1);
+    expect(new Set(second).size).toBe(1);
+    expect(first[0]).not.toBe(second[0]);
 
-    option('Solo puntaje').click();
-    fixture.detectChanges();
-    expect(help()).toBe(
-      'El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos).',
-    );
+    choose('score');
+    expect(
+      radios(1)
+        .filter(input => input.checked)
+        .map(input => input.value),
+    ).toEqual(['tests']);
   });
 
-  it('shows the server error under the control, after the help text', () => {
-    expect(host.querySelector('[data-testid="visibility-error"]')).toBeNull();
+  it('shows the server error under the control and marks the radios invalid', () => {
+    expect(radios().some(input => input.hasAttribute('aria-invalid'))).toBe(false);
 
     fixture.componentInstance.error.set('Visibilidad no válida. Opciones: tests, status, score.');
     fixture.detectChanges();
 
-    const error = host.querySelector('[data-testid="visibility-error"]');
+    const error = selector().querySelector('fieldset .tpi-err');
     expect(error?.textContent?.trim()).toBe(
       'Visibilidad no válida. Opciones: tests, status, score.',
     );
-    const segmented = host.querySelector('generic-segmented');
-    expect(
-      segmented && error
-        ? segmented.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING
-        : 0,
-    ).toBeTruthy();
+    for (const input of radios()) {
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toBe(error?.id);
+    }
+    expect(radios(1).some(input => input.hasAttribute('aria-invalid'))).toBe(false);
   });
 });
