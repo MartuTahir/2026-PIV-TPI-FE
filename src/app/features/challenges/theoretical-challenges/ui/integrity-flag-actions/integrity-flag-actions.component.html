@@ -1,0 +1,69 @@
+<div
+  class="integrity-actions"
+  role="group"
+  [attr.aria-label]="'integrityResolution.actionsLabel' | t"
+>
+  @if (canResolve()) {
+    <button
+      genericButton
+      type="button"
+      variant="secondary"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="ask('DISMISS')"
+    >
+      {{ 'integrityResolution.dismiss' | t }}
+    </button>
+    <button
+      genericButton
+      type="button"
+      variant="danger"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="ask('ANNUL_ITEM')"
+    >
+      {{ 'integrityResolution.annulItem' | t }}
+    </button>
+    <button
+      genericButton
+      type="button"
+      variant="danger"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="ask('ANNUL_ATTEMPT')"
+    >
+      {{ 'integrityResolution.annulAttempt' | t }}
+    </button>
+  } @else {
+    <p class="integrity-resolved">{{ 'integrityResolution.alreadyResolved' | t }}</p>
+  }
+</div>
+
+@if (failureKey(); as key) {
+  <generic-callout class="integrity-failure" tone="danger">
+    <p>{{ key | t }}</p>
+  </generic-callout>
+}
+
+<generic-confirm-modal
+  [(open)]="open"
+  [title]="dialogTitleKey() | t"
+  [message]="dialogMessageKey() | t"
+  [confirmLabel]="'integrityResolution.dialog.confirm' | t"
+  [cancelLabel]="'integrityResolution.dialog.cancel' | t"
+  [destructive]="isAnnul()"
+  (confirmed)="onConfirm()"
+  (cancelled)="onCancel()"
+>
+  <generic-textarea
+    class="integrity-reason"
+    [label]="'integrityResolution.reason.label' | t"
+    [hint]="reasonHintKey() | t"
+    [error]="reasonInvalid() ? ('integrityResolution.reason.requiredError' | t) : ''"
+    [required]="isAnnul()"
+    [maxLength]="maxReasonLength"
+    [showCount]="true"
+    [rows]="3"
+    [(value)]="reason"
+  />
+</generic-confirm-modal>
