@@ -251,6 +251,28 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
+  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
+
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      ),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Parámetros globales',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+  });
+
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
