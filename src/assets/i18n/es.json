@@ -18399,5 +18399,114 @@
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
     "close": "Esc ✕"
+  },
+  "sandboxExecutions": {
+    "title": "Ejecuciones del Sandbox",
+    "subtitle": "Revisá cómo se corrigieron las entregas de un desafío y volvé a corregir las que fallaron por un error del sistema.",
+    "simulated": {
+      "title": "Datos de ejemplo",
+      "message": "El listado de ejecuciones todavía no está disponible en el servidor. Lo que ves es de ejemplo, y «Volver a corregir» no afecta entregas reales."
+    },
+    "challenges": {
+      "loading": "Cargando tus desafíos…",
+      "errorTitle": "No pudimos cargar tus desafíos",
+      "errorMessage": "Sin la lista de desafíos no podemos mostrar las ejecuciones."
+    },
+    "filters": {
+      "label": "Filtros de ejecuciones",
+      "challenge": "Desafío",
+      "challengePlaceholder": "Buscá y elegí un desafío",
+      "challengeNoResults": "No hay desafíos con ese nombre",
+      "challengeNone": "No tenés desafíos prácticos",
+      "status": "Estado",
+      "from": "Desde",
+      "to": "Hasta",
+      "rangeInvalid": "La fecha «Desde» no puede ser posterior a «Hasta»."
+    },
+    "noun": "ejecuciones",
+    "status": {
+      "QUEUED": "En cola",
+      "RUNNING": "Corriendo",
+      "COMPLETED": "Corregida",
+      "TIMEOUT": "Tiempo agotado",
+      "MEMORY_LIMIT": "Memoria agotada",
+      "INTERNAL_ERROR": "Error del sistema"
+    },
+    "causes": {
+      "runner_unavailable": "El servicio que corre las pruebas no estaba disponible.",
+      "download_failed": "No se pudo descargar el código o las pruebas.",
+      "result_not_delivered": "El resultado de la corrección no llegó.",
+      "run_folder_unavailable": "No se pudo preparar el entorno de corrección.",
+      "unknown": "Falló por un motivo interno del sistema."
+    },
+    "table": {
+      "regionLabel": "Tabla de ejecuciones",
+      "caption": "Ejecuciones del desafío {{ challenge }}",
+      "attempt": "Intento",
+      "challenge": "Desafío",
+      "status": "Estado",
+      "duration": "Duración",
+      "date": "Fecha",
+      "cause": "Causa del error",
+      "runs": "Re-correcciones",
+      "actions": "Acciones",
+      "durationSeconds": "{{ seconds }} s",
+      "durationMinutes": "{{ minutes }} min {{ seconds }} s",
+      "notFinished": "Todavía no terminó",
+      "noCause": "Sin error"
+    },
+    "states": {
+      "chooseTitle": "Elegí un desafío",
+      "chooseDescription": "Para ver sus ejecuciones, primero elegí un desafío en el filtro.",
+      "emptyTitle": "Todavía no hay ejecuciones",
+      "emptyDescription": "Cuando los alumnos entreguen este desafío, sus ejecuciones aparecen acá.",
+      "loading": "Cargando ejecuciones…"
+    },
+    "loadError": {
+      "title": "No pudimos cargar las ejecuciones",
+      "forbidden": "No tenés permiso para ver las ejecuciones de este desafío.",
+      "notFound": "No encontramos ese desafío. Elegí otro y probá de nuevo.",
+      "network": "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.",
+      "unknown": "Algo salió mal de nuestro lado. Probá de nuevo en unos segundos."
+    },
+    "regrade": {
+      "action": "Volver a corregir",
+      "running": "Corrigiendo…",
+      "actionLabel": "Volver a corregir la ejecución del intento {{ attempt }}",
+      "confirmTitle": "¿Volver a corregir esta entrega?",
+      "confirmMessage": "Vamos a correr de nuevo la corrección del intento {{ attempt }}. No consume un intento del alumno y la ejecución vuelve a la cola.",
+      "confirmLabel": "Volver a corregir",
+      "cancelLabel": "Cancelar",
+      "success": "La ejecución del intento {{ attempt }} volvió a la cola. Actualizamos la tabla.",
+      "errors": {
+        "forbidden": "No tenés permiso para volver a corregir esta ejecución.",
+        "notFound": "Esa ejecución ya no existe. Actualizamos la tabla.",
+        "notRegradable": "Esa ejecución ya no está en error del sistema, así que no se puede volver a corregir. Actualizamos la tabla.",
+        "request": "No pudimos registrar el pedido. Probá de nuevo.",
+        "queueFull": "La cola de corrección está llena. Probá de nuevo en {{ seconds }} segundos.",
+        "queueFullNoTime": "La cola de corrección está llena. Probá de nuevo en unos minutos.",
+        "network": "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.",
+        "unknown": "No pudimos volver a corregir la ejecución. Probá de nuevo."
+      }
+    },
+    "summary": {
+      "title": "Resumen del desafío",
+      "groupLabel": "Cifras del desafío",
+      "loading": "Cargando el resumen…",
+      "graded": "Entregas corregidas",
+      "gradedHint": "{{ total }} recibidas en total; las que siguen en curso no se cuentan.",
+      "approvalRate": "Tasa de aprobación",
+      "approvalHint": "Aprobadas sobre corregidas.",
+      "approvalNone": "Todavía no hay entregas corregidas.",
+      "mostFailed": "Pruebas más falladas",
+      "mostFailedNone": "Ninguna prueba falló todavía.",
+      "failures": "{{ count }} fallas",
+      "windowFull": "Las pruebas más falladas se calculan solo con los últimos {{ window }} resultados corregidos.",
+      "windowPartial": "Las pruebas más falladas se calculan con los {{ scanned }} resultados corregidos (la ventana máxima es de {{ window }}).",
+      "unavailable": "Este desafío todavía no tiene un repositorio de pruebas, así que no hay estadísticas para mostrar.",
+      "forbidden": "No tenés permiso para ver el resumen de este desafío.",
+      "errorTitle": "No pudimos cargar el resumen",
+      "errorMessage": "La tabla de ejecuciones sigue disponible."
+    }
   }
 }

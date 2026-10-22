@@ -18399,5 +18399,114 @@
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
+  },
+  "sandboxExecutions": {
+    "title": "Sandbox executions",
+    "subtitle": "Review how the submissions of a challenge were graded and grade again the ones that failed because of a system error.",
+    "simulated": {
+      "title": "Sample data",
+      "message": "The executions list is not available on the server yet. What you see is sample data, and “Grade again” does not affect real submissions."
+    },
+    "challenges": {
+      "loading": "Loading your challenges…",
+      "errorTitle": "We could not load your challenges",
+      "errorMessage": "Without the list of challenges we cannot show the executions."
+    },
+    "filters": {
+      "label": "Execution filters",
+      "challenge": "Challenge",
+      "challengePlaceholder": "Search and pick a challenge",
+      "challengeNoResults": "No challenge has that name",
+      "challengeNone": "You have no practical challenges",
+      "status": "Status",
+      "from": "From",
+      "to": "To",
+      "rangeInvalid": "The “From” date cannot be later than the “To” date."
+    },
+    "noun": "executions",
+    "status": {
+      "QUEUED": "Queued",
+      "RUNNING": "Running",
+      "COMPLETED": "Graded",
+      "TIMEOUT": "Timed out",
+      "MEMORY_LIMIT": "Out of memory",
+      "INTERNAL_ERROR": "System error"
+    },
+    "causes": {
+      "runner_unavailable": "The service that runs the tests was not available.",
+      "download_failed": "The code or the tests could not be downloaded.",
+      "result_not_delivered": "The grading result never arrived.",
+      "run_folder_unavailable": "The grading environment could not be prepared.",
+      "unknown": "It failed for an internal reason of the system."
+    },
+    "table": {
+      "regionLabel": "Executions table",
+      "caption": "Executions of the challenge {{ challenge }}",
+      "attempt": "Attempt",
+      "challenge": "Challenge",
+      "status": "Status",
+      "duration": "Duration",
+      "date": "Date",
+      "cause": "Error cause",
+      "runs": "Re-grades",
+      "actions": "Actions",
+      "durationSeconds": "{{ seconds }} s",
+      "durationMinutes": "{{ minutes }} min {{ seconds }} s",
+      "notFinished": "Not finished yet",
+      "noCause": "No error"
+    },
+    "states": {
+      "chooseTitle": "Pick a challenge",
+      "chooseDescription": "To see its executions, first pick a challenge in the filter.",
+      "emptyTitle": "There are no executions yet",
+      "emptyDescription": "When students submit this challenge, their executions show up here.",
+      "loading": "Loading executions…"
+    },
+    "loadError": {
+      "title": "We could not load the executions",
+      "forbidden": "You do not have permission to see the executions of this challenge.",
+      "notFound": "We could not find that challenge. Pick another one and try again.",
+      "network": "We could not reach the server. Check your connection and try again.",
+      "unknown": "Something went wrong on our side. Try again in a few seconds."
+    },
+    "regrade": {
+      "action": "Grade again",
+      "running": "Grading…",
+      "actionLabel": "Grade again the execution of attempt {{ attempt }}",
+      "confirmTitle": "Grade this submission again?",
+      "confirmMessage": "We will run the grading of attempt {{ attempt }} again. It does not use one of the student’s attempts and the execution goes back to the queue.",
+      "confirmLabel": "Grade again",
+      "cancelLabel": "Cancel",
+      "success": "The execution of attempt {{ attempt }} is back in the queue. We refreshed the table.",
+      "errors": {
+        "forbidden": "You do not have permission to grade this execution again.",
+        "notFound": "That execution no longer exists. We refreshed the table.",
+        "notRegradable": "That execution is no longer in system error, so it cannot be graded again. We refreshed the table.",
+        "request": "We could not register the request. Try again.",
+        "queueFull": "The grading queue is full. Try again in {{ seconds }} seconds.",
+        "queueFullNoTime": "The grading queue is full. Try again in a few minutes.",
+        "network": "We could not reach the server. Check your connection and try again.",
+        "unknown": "We could not grade the execution again. Try again."
+      }
+    },
+    "summary": {
+      "title": "Challenge summary",
+      "groupLabel": "Challenge figures",
+      "loading": "Loading the summary…",
+      "graded": "Graded submissions",
+      "gradedHint": "{{ total }} received in total; the ones still in progress are not counted.",
+      "approvalRate": "Approval rate",
+      "approvalHint": "Approved out of graded.",
+      "approvalNone": "There are no graded submissions yet.",
+      "mostFailed": "Most failed tests",
+      "mostFailedNone": "No test has failed yet.",
+      "failures": "{{ count }} failures",
+      "windowFull": "The most failed tests only count the last {{ window }} graded results.",
+      "windowPartial": "The most failed tests count the {{ scanned }} graded results (the maximum window is {{ window }}).",
+      "unavailable": "This challenge has no tests repository yet, so there are no statistics to show.",
+      "forbidden": "You do not have permission to see the summary of this challenge.",
+      "errorTitle": "We could not load the summary",
+      "errorMessage": "The executions table is still available."
+    }
   }
 }
