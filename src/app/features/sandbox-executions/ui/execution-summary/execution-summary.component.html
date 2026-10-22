@@ -1,0 +1,100 @@
+<section
+  class="summary"
+  aria-labelledby="execution-summary-title"
+  [attr.aria-busy]="state() === 'loading' ? 'true' : null"
+>
+  <generic-title id="execution-summary-title" [level]="2">
+    {{ 'sandboxExecutions.summary.title' | t }}
+  </generic-title>
+
+  <p class="tpi-sr-only" role="status">
+    @if (state() === 'loading') {
+      {{ 'sandboxExecutions.summary.loading' | t }}
+    }
+  </p>
+
+  @switch (state()) {
+    @case ('loading') {
+      <generic-skeleton variant="card" />
+    }
+    @case ('unavailable') {
+      <generic-callout tone="info" density="compact">
+        {{ 'sandboxExecutions.summary.unavailable' | t }}
+      </generic-callout>
+    }
+    @case ('forbidden') {
+      <generic-callout tone="warning" density="compact">
+        {{ 'sandboxExecutions.summary.forbidden' | t }}
+      </generic-callout>
+    }
+    @case ('error') {
+      <generic-callout
+        tone="danger"
+        density="compact"
+        [title]="'sandboxExecutions.summary.errorTitle' | t"
+      >
+        {{ 'sandboxExecutions.summary.errorMessage' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @case ('ready') {
+      @if (statistics(); as stats) {
+        <div
+          class="stats"
+          role="group"
+          [attr.aria-label]="'sandboxExecutions.summary.groupLabel' | t"
+        >
+          <generic-stat
+            tone="primary"
+            [label]="'sandboxExecutions.summary.graded' | t"
+            [value]="stats.gradedSubmissions"
+            [hint]="'sandboxExecutions.summary.gradedHint' | t: { total: stats.totalSubmissions }"
+          />
+          <generic-stat
+            tone="success"
+            [label]="'sandboxExecutions.summary.approvalRate' | t"
+            [value]="approval()"
+            [hint]="
+              stats.approvalRate === null
+                ? ('sandboxExecutions.summary.approvalNone' | t)
+                : ('sandboxExecutions.summary.approvalHint' | t)
+            "
+          />
+        </div>
+
+        <p class="window-note">
+          @if (windowIsFull()) {
+            {{ 'sandboxExecutions.summary.windowFull' | t: { window: stats.resultsWindow } }}
+          } @else {
+            {{
+              'sandboxExecutions.summary.windowPartial'
+                | t: { scanned: stats.resultsScanned, window: stats.resultsWindow }
+            }}
+          }
+        </p>
+
+        <generic-disclosure
+          [title]="'sandboxExecutions.summary.mostFailed' | t"
+          [count]="stats.mostFailedTests.length"
+        >
+          @if (stats.mostFailedTests.length > 0) {
+            <ul class="failed" role="list">
+              @for (test of stats.mostFailedTests; track test.className + test.methodName) {
+                <li>
+                  <span class="test-name">{{ test.suite }} · {{ test.methodName }}</span>
+                  <generic-badge size="sm" tone="danger" appearance="soft">
+                    {{ 'sandboxExecutions.summary.failures' | t: { count: test.failureCount } }}
+                  </generic-badge>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="none">{{ 'sandboxExecutions.summary.mostFailedNone' | t }}</p>
+          }
+        </generic-disclosure>
+      }
+    }
+  }
+</section>

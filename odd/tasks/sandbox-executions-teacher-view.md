@@ -35,11 +35,11 @@ Filtro por `attempt_id` en la UI (el contrato lo admite; el issue lo marca opcio
 
 ## Tareas TDD (RED → GREEN)
 
-- [ ] T1: capacidad `reviewSandboxExecutions` + spec de permisos.
-- [ ] T2: modelo en `core/models` + puerto + adaptador en memoria (spec primero).
-- [ ] T3: adaptador HTTP (spec con `HttpTestingController`: parámetros, cabecera, mapeo).
-- [ ] T4: errores de re-corrección por código y `Retry-After` + almacén de claves de idempotencia.
-- [ ] T5: ámbito de tests del desafío + estadísticas (ventana de `most_failed_tests`).
+- [x] T1: capacidad `reviewSandboxExecutions` + spec de permisos.
+- [x] T2: modelo en `core/models` + puerto + adaptador en memoria (spec primero).
+- [x] T3: adaptador HTTP (spec con `HttpTestingController`: parámetros, cabecera, mapeo).
+- [x] T4: errores de re-corrección por código y `Retry-After` + almacén de claves de idempotencia.
+- [x] T5: ámbito de tests del desafío + estadísticas (ventana de `most_failed_tests`).
 - [ ] T6: componentes `ui/` (filtros, tabla, resumen) y página contenedora con sus specs de DOM.
 - [ ] T7: i18n es/en, rutas y entrada en `app.routes.ts`.
 - [ ] T8: chequeos (`ui:review`, `ui:review:pr`, scripts del harness, tests) y reporte.
