@@ -12,7 +12,6 @@ import {
   type Connection,
   type IconKey,
   type NodeType,
-  type PrerequisiteMode,
   type Section,
 } from '../../data-access/roadmap/roadmap.models';
 
@@ -53,14 +52,10 @@ export function isContentStretch(moduleId: string): boolean {
   return moduleId.startsWith(CONTENT_STRETCH_PREFIX);
 }
 
-/** Graph and progress the world uses to order the unit and to carry each node's own rule. */
+/** Prerequisite edges the world uses to order the unit and to carry each node's own rule. */
 export interface WorldSectionInput {
   /** Prerequisite edges of the roadmap (`Roadmap.connections`). */
   readonly connections?: readonly Connection[];
-  /** Nodes the student already completed (backend progress merged with the local visits). */
-  readonly completed?: ReadonlySet<string>;
-  /** Unlock mode the teacher set for a node; absent means 'AND' (`prerequisiteModeOf`). */
-  readonly modeOf?: (nodeId: string) => PrerequisiteMode;
 }
 
 /**
@@ -93,18 +88,9 @@ export function worldSectionOf(section: Section, input: WorldSectionInput = {}):
       .map(edge => edge.nodeOriginId);
     return [...new Set(ids)];
   };
-  /** Graph-only open state: `undefined` when the node has no rule to evaluate here. */
-  const openOf = (nodeId: string): boolean | undefined => {
+  const metadataOf = (nodeId: string): { prerequisites?: readonly string[] } => {
     const prerequisites = prerequisitesOf(nodeId);
-    if (prerequisites.length === 0 || !input.completed) return undefined;
-    const mode = input.modeOf?.(nodeId) ?? 'AND';
-    return mode === 'OR'
-      ? prerequisites.some(id => input.completed!.has(id))
-      : prerequisites.every(id => input.completed!.has(id));
-  };
-  const metadataOf = (nodeId: string): { prerequisites?: readonly string[]; open?: boolean } => {
-    const prerequisites = prerequisitesOf(nodeId);
-    return prerequisites.length > 0 ? { prerequisites, open: openOf(nodeId) } : {};
+    return prerequisites.length > 0 ? { prerequisites } : {};
   };
 
   const towerNodes = ordered.filter(node => TOWER_TYPES.has(node.type));

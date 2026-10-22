@@ -5,6 +5,7 @@ import type {
   NodeType,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteRuleMetOf } from '../world-unlock';
 import { isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
 import { fogNodeOf } from './fog-spots';
 import { genSectionWorld } from './world-gen';
@@ -207,9 +208,10 @@ describe('worldSectionOf (prerequisite graph)', () => {
   });
 
   it('carries a chest own prerequisite into the world and fogs it by that node', () => {
+    const connections = [edge('a', 'b')];
     const world = worldSectionOf(
       section([node('a', 'theory'), node('b', 'theory'), node('t', 'practical-challenge')]),
-      { connections: [edge('a', 'b')], completed: new Set(['a']) },
+      { connections },
     );
     const chests = world.modules[0].attachments;
     const a = chests.find(x => x.id === 'a')!;
@@ -218,19 +220,24 @@ describe('worldSectionOf (prerequisite graph)', () => {
     expect(a.prerequisites).toBeUndefined();
     expect(fogNodeOf(a, 't')).toBe('t');
     expect(b.prerequisites).toEqual(['a']);
-    expect(b.open).toBe(true);
     expect(fogNodeOf(b, 't')).toBe('b');
+    // The fog of the chest follows its own rule, not its tower: open once 'a' is completed.
+    const ruleInput = {
+      connections,
+      modeOf: () => 'AND' as const,
+      completed: new Set(['a']),
+    };
+    expect(prerequisiteRuleMetOf('b', ruleInput)).toBe(true);
+    expect(prerequisiteRuleMetOf('b', { ...ruleInput, completed: new Set<string>() })).toBe(false);
   });
 
   it('reports the whole rule of a tower and leaves a chest without its own rule on the tower', () => {
     const world = worldSectionOf(section([node('a', 'theory'), node('t', 'practical-challenge')]), {
       connections: [edge('a', 't'), edge('outside', 't')],
-      completed: new Set(['a']),
     });
     const tower = world.modules[0];
 
     expect(tower.prerequisites).toEqual(['a', 'outside']);
-    expect(tower.open).toBe(false);
     expect(world.modules[0].attachments[0].prerequisites).toBeUndefined();
   });
 });

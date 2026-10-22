@@ -1186,7 +1186,7 @@ describe('PlayComponent', () => {
       expect(component.towerIds()).toEqual([]);
       expect(layout.attachments.length).toBeGreaterThan(0);
       // Its stretch needs nothing to open, and the unit is not done before reading.
-      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.isOpenNode('__content_u1')).toBe(true);
       expect(component.allComplete()).toBe(false);
 
       for (const chest of layout.attachments) {

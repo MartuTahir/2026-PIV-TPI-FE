@@ -34,11 +34,6 @@ export interface Attachment {
    * own, so the world keeps revealing it with its tower.
    */
   prerequisites?: readonly string[];
-  /**
-   * Whether those prerequisites are met, from the graph and the student's progress. Presentation
-   * only: the backend status remains the authority over what can be attempted or read.
-   */
-  open?: boolean;
 }
 
 export interface Module {
@@ -61,11 +56,6 @@ export interface Module {
    * own and keeps the linear reveal.
    */
   prerequisites?: readonly string[];
-  /**
-   * Whether those prerequisites are met, from the graph and the student's progress. Presentation
-   * only: the backend status remains the authority over what can be attempted or read.
-   */
-  open?: boolean;
 }
 
 export interface Section {

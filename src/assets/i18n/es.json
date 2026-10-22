@@ -14793,7 +14793,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
       "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
-      "hitFog": "🌫️ Completa este tramo para avanzar",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",

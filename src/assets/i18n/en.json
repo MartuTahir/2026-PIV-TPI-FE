@@ -14793,7 +14793,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
       "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
-      "hitFog": "🌫️ Complete this stretch to move on",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",

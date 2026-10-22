@@ -1241,7 +1241,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
 
     const unreadOpen = attachments.find(
-      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+      a => this.isOpenNode(a.attachmentId) && !visited.has(a.attachmentId),
     );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
@@ -1262,7 +1262,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const derived = worldUnlockOf({
       towerIds,
       connections: this.store.connections(),
-      completed: new Set([...this.visitedIds(), ...this.passedIds()]),
+      completed: this.completedNodeIds(),
       stretchOf: (nodeId: string): string | undefined => {
         const chest = attachments.find(a => a.attachmentId === nodeId);
         if (chest) return chest.moduleId;
@@ -1288,9 +1288,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * tower names whatever outside its own stretch still blocks it.
    */
   private fogBlockerTitle(nodeId: string): string | undefined {
-    const done = new Set([...this.visitedIds(), ...this.passedIds()]);
+    const done = this.completedNodeIds();
     const pending = prerequisitesOf(this.store.connections(), nodeId).find(id => !done.has(id));
     return pending ? this.activityOf(pending)?.name : undefined;
+  }
+
+  /**
+   * Nodes the student completed: the local visits and passes of this island plus the backend
+   * progress, so a prerequisite completed in another unit also reveals the node that waits for it.
+   */
+  private completedNodeIds(): Set<string> {
+    const backend = (this.store.progress()?.nodes ?? [])
+      .filter(node => node.status === 'completed')
+      .map(node => node.nodeId);
+    return new Set([...this.visitedIds(), ...this.passedIds(), ...backend]);
   }
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
@@ -1315,17 +1326,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
       connections: this.store.connections(),
-      completed: new Set([...this.visitedIds(), ...this.passedIds()]),
+      completed: this.completedNodeIds(),
       modeOf: id => {
         const activity = this.activityOf(id);
         return activity ? prerequisiteModeOf(activity) : 'AND';
       },
     });
-  }
-
-  /** Same as {@link isOpenNode}; kept for the callers that still ask by stretch. */
-  isOpenGroup(key: string): boolean {
-    return this.isOpenNode(key);
   }
 
   /**
@@ -1704,17 +1710,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  /** The unit as the world draws it, ordered and fogged by the roadmap's own prerequisite graph. */
+  /** The unit as the world draws it, ordered and grouped by the roadmap's own prerequisite graph. */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    const completed = new Set([...this.visitedIds(), ...this.passedIds()]);
-    return worldSectionOf(section, {
-      connections,
-      completed,
-      modeOf: id => {
-        const activity = section.activities.find(node => node.id === id);
-        return activity ? prerequisiteModeOf(activity) : 'AND';
-      },
-    });
+    return worldSectionOf(section, { connections });
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
