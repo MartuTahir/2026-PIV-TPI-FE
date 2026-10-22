@@ -9216,7 +9216,8 @@
       "xpTitle": "Level and experience",
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
-      "chat": "Chat"
+      "chat": "Chat",
+      "xp": "XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",

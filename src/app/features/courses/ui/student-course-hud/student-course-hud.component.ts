@@ -41,4 +41,13 @@ export class StudentCourseHudComponent {
   protected readonly hasXpMetrics = computed(() => hasXpMetrics(this.stats()));
 
   protected readonly xpPercent = computed(() => xpPercent(this.stats()));
+
+  protected readonly displayXp = computed(() => {
+    const rawXp = this.stats().xp;
+    if (rawXp === null || rawXp === undefined) {
+      return '0 XP';
+    }
+    const formatted = new Intl.NumberFormat(this.i18n.locale()).format(rawXp);
+    return `${formatted} XP`;
+  });
 }

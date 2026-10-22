@@ -32,20 +32,7 @@
     <footer class="tile-foot summary-foot">
       <div class="summary-actions">
         <generic-button
-          class="action-enter"
-          variant="primary"
-          size="sm"
-          type="button"
-          [ariaLabel]="enterLabel() + ': ' + course().name"
-          (click)="opened.emit(course().id)"
-        >
-          {{ enterLabel() }}
-          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-        </generic-button>
-        <generic-button
+          block
           class="action-roadmap"
           variant="gold"
           size="sm"

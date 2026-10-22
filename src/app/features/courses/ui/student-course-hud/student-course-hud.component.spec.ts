@@ -55,9 +55,13 @@ describe('StudentCourseHudComponent', () => {
     expect(link?.getAttribute('href')).toContain('/accounting/inventory?course=course-1');
   });
 
-  it('hides the level bar when the course reports no XP metrics', () => {
+  it('shows simple XP text when the course reports no XP metrics', () => {
     render({ xp: null, coins: 0, lives: 3, maxLives: 3 }, 'grid');
 
     expect(host.querySelector('.xp-item')).toBeNull();
+    expect(host.querySelector('.xp-text')?.textContent).toBe('0 XP');
+
+    render({ xp: 250, coins: 0, lives: 3, maxLives: 3 }, 'grid');
+    expect(host.querySelector('.xp-text')?.textContent).toBe('250 XP');
   });
 });

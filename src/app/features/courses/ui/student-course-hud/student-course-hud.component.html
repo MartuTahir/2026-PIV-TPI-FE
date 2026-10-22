@@ -61,5 +61,13 @@
         <span class="xp-fill" [style.width.%]="xpPercent()"></span>
       </div>
     </div>
+  } @else {
+    <div class="hud-item" [title]="'courses.studentCard.xpTitle' | t">
+      <span class="hud-label">
+        <generic-icon name="star" [size]="iconSize()" />
+        {{ 'courses.studentCard.xp' | t }}
+      </span>
+      <span class="hud-val xp-text">{{ displayXp() }}</span>
+    </div>
   }
 </div>
