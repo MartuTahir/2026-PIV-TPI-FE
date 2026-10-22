@@ -15668,6 +15668,24 @@
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
   },
+  "integrityContactUi": {
+    "title": "Contact the student",
+    "help": "Write to the student about this alert. They get a notification if notices are on.",
+    "messageLabel": "Message for the student",
+    "messageHint": "What you want to clarify with the student. Leave out anything they should not see.",
+    "send": "Contact the student",
+    "sentTitle": "Notification sent",
+    "sent": "The student received the notification with your message.",
+    "recordedTitle": "Contact recorded",
+    "recorded": "The contact was saved, but the notification did not go out. The student did not receive it.",
+    "resolvedTitle": "Alert closed",
+    "resolved": "This alert was already dismissed or confirmed, so it takes no more contacts.",
+    "failedTitle": "The student could not be contacted",
+    "failed": "Check your connection and try again. Your message is still written.",
+    "historyTitle": "Contacts sent in this view",
+    "historyNotified": "Notification sent",
+    "historyRecorded": "Recorded, no notification"
+  },
   "theoryBankUi": {
     "title": "Question bank",
     "countOne": "{{ n }} question",

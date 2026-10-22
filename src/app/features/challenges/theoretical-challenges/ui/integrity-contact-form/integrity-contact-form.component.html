@@ -1,0 +1,84 @@
+<section class="contact" aria-labelledby="integrity-contact-title">
+  <h3 id="integrity-contact-title" class="contact-title">{{ 'integrityContactUi.title' | t }}</h3>
+
+  @if (resolved()) {
+    <generic-callout tone="info" [live]="false" [title]="'integrityContactUi.resolvedTitle' | t">
+      <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
+    </generic-callout>
+  } @else {
+    <p class="contact-text">{{ 'integrityContactUi.help' | t }}</p>
+
+    <generic-textarea
+      class="contact-message"
+      [label]="'integrityContactUi.messageLabel' | t"
+      [hint]="'integrityContactUi.messageHint' | t"
+      [maxLength]="maxLength"
+      [showCount]="true"
+      [rows]="3"
+      [required]="true"
+      [disabled]="sending()"
+      [(value)]="message"
+    />
+
+    <div class="contact-actions">
+      <generic-button
+        variant="primary"
+        type="button"
+        [disabled]="!canSend()"
+        [attr.aria-busy]="sending()"
+        (click)="send()"
+      >
+        {{ 'integrityContactUi.send' | t }}
+      </generic-button>
+    </div>
+  }
+
+  @if (notice(); as result) {
+    @if (result.notified) {
+      <generic-callout tone="success" [live]="true" [title]="'integrityContactUi.sentTitle' | t">
+        <p class="contact-text">{{ 'integrityContactUi.sent' | t }}</p>
+      </generic-callout>
+    } @else {
+      <generic-callout
+        tone="warning"
+        [live]="true"
+        [title]="'integrityContactUi.recordedTitle' | t"
+      >
+        <p class="contact-text">{{ 'integrityContactUi.recorded' | t }}</p>
+      </generic-callout>
+    }
+  }
+
+  @if (failure() === 'resolved') {
+    <generic-callout tone="warning" [live]="true" [title]="'integrityContactUi.resolvedTitle' | t">
+      <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
+    </generic-callout>
+  } @else if (failure() === 'unavailable') {
+    <generic-callout tone="danger" [live]="true" [title]="'integrityContactUi.failedTitle' | t">
+      <p class="contact-text">{{ 'integrityContactUi.failed' | t }}</p>
+    </generic-callout>
+  }
+
+  @if (history().length > 0) {
+    <section class="contact-history" aria-labelledby="integrity-contact-history-title">
+      <h4 id="integrity-contact-history-title" class="contact-history-title">
+        {{ 'integrityContactUi.historyTitle' | t }}
+      </h4>
+      <ol class="contact-history-list">
+        @for (entry of history(); track $index) {
+          <li class="contact-history-item">
+            <span class="contact-history-text">{{ entry.message }}</span>
+            <span class="contact-history-state">
+              {{
+                (entry.notified
+                  ? 'integrityContactUi.historyNotified'
+                  : 'integrityContactUi.historyRecorded'
+                ) | t
+              }}
+            </span>
+          </li>
+        }
+      </ol>
+    </section>
+  }
+</section>
