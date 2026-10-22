@@ -45,6 +45,7 @@ import {
   cloneErrorKey,
   type ClonedRoadmap,
   type CourseRoadmap,
+  isForSomeGroups,
   isNameError,
   PROGRESS_SCOPES,
   type ProgressScope,
@@ -317,8 +318,8 @@ export class CourseRoadmapsPageComponent {
     this.editName.set(roadmap.name);
     this.editScope.set(roadmap.progressScope);
     this.editError.set('');
-    this.editAudience.set(roadmap.visibleToAll ? AUDIENCE_ALL : AUDIENCE_GROUPS);
-    this.editGroupIds.set(roadmap.groupIds);
+    this.editAudience.set(isForSomeGroups(roadmap) ? AUDIENCE_GROUPS : AUDIENCE_ALL);
+    this.editGroupIds.set(roadmap.groupIds ?? []);
     this.editGroupsError.set('');
     this.editOpen.set(true);
   }
@@ -570,8 +571,8 @@ function audienceChanged(
   all: boolean,
   groupIds: readonly string[],
 ): boolean {
-  if (all !== roadmap.visibleToAll) return true;
+  if (all === isForSomeGroups(roadmap)) return true;
   if (all) return false;
-  const saved = new Set(roadmap.groupIds);
+  const saved = new Set(roadmap.groupIds ?? []);
   return saved.size !== groupIds.length || groupIds.some(id => !saved.has(id));
 }

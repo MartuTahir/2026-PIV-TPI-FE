@@ -14,7 +14,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import {
+  type CourseRoadmap,
+  isForSomeGroups,
+} from '../../data-access/course-roadmaps/course-roadmaps.models';
 
 /** Layout of the list: the same roadmaps and actions as a table or as cards. */
 export type RoadmapsViewMode = 'cards' | 'list';
@@ -85,10 +88,11 @@ export class CourseRoadmapsListComponent {
    * known (Courses did not answer), the number of groups.
    */
   audienceOf(roadmap: CourseRoadmap): string {
-    if (roadmap.visibleToAll) return this.i18n.t('courseRoadmaps.audience.all');
-    const names = roadmap.groupIds.map(id => this.groupNames().get(id));
+    if (!isForSomeGroups(roadmap)) return this.i18n.t('courseRoadmaps.audience.all');
+    const groupIds = roadmap.groupIds ?? [];
+    const names = groupIds.map(id => this.groupNames().get(id));
     if (names.some(name => name === undefined)) {
-      return this.i18n.t('courseRoadmaps.audience.someGroups', { count: roadmap.groupIds.length });
+      return this.i18n.t('courseRoadmaps.audience.someGroups', { count: groupIds.length });
     }
     return names.join(', ');
   }

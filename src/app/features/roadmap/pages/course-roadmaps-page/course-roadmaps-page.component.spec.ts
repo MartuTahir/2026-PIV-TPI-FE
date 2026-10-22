@@ -380,6 +380,15 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       expect(rows[1].textContent).toContain('2W1, 2W2');
     });
 
+    it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
+      const { visibleToAll: _all, groupIds: _ids, ...older } = PRACTICE;
+      await open([PRIMARY, older]);
+
+      expect(page().querySelectorAll('tbody tr')[1].textContent).toContain('Todos los alumnos');
+      click('Editar Práctico');
+      expect(component().editAudience()).toBe('all');
+    });
+
     it('says how many groups there are while Courses does not give their names', async () => {
       await open([PRIMARY, FOR_2W1], true, 'error');
 
