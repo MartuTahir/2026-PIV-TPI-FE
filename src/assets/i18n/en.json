@@ -15668,6 +15668,35 @@
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
   },
+  "integrityResolution": {
+    "actionsLabel": "Resolve the integrity alert",
+    "dismiss": "Dismiss",
+    "annulItem": "Void question",
+    "annulAttempt": "Void attempt",
+    "alreadyResolved": "This alert has already been resolved.",
+    "dialog": {
+      "dismissTitle": "Dismiss this alert?",
+      "dismissMessage": "The grade does not change. The alert is dismissed.",
+      "annulItemTitle": "Void this question?",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptTitle": "Void this attempt?",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "reason": {
+      "label": "Reason",
+      "requiredHint": "Required to void: between 10 and 500 characters.",
+      "optionalHint": "Optional.",
+      "requiredError": "To void, write a reason of at least 10 characters."
+    },
+    "errors": {
+      "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
+      "forbidden": "You are not allowed to resolve this alert.",
+      "notFound": "We could not find the alert. It may no longer exist.",
+      "generic": "The alert could not be resolved. Try again."
+    }
+  },
   "theoryBankUi": {
     "title": "Question bank",
     "countOne": "{{ n }} question",
