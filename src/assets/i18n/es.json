@@ -8042,6 +8042,14 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "help": {
+        "teacherPanel": {
+          "title": "Panel docente",
+          "step1": "El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.",
+          "step2": "El riesgo sube con los días sin actividad (desde 5, medio; más de 10, alto) y con los desafíos fallidos (desde 40 %, medio; más de 60 %, alto).",
+          "step3": "Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice \"Primera medición\"."
+        }
+      },
       "actions": {
         "passedSingle": "Aprobó 1 desafío",
         "passedPlural": "Aprobó {{ count }} desafíos",
