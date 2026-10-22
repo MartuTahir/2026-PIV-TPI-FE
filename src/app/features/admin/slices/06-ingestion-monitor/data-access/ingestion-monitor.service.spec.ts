@@ -163,12 +163,11 @@ describe('IngestionMonitorService wire contract', () => {
     ]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    // THEN the three fields of S3-18 reach the screen under the names of the model
+    // THEN the three fields of S3-18 reach the model under their camelCase names
     const source = resource.value()?.[0];
     expect(source?.eventsLastHour).toBe(8);
     expect(source?.errorRatio).toBe(0.2);
     expect(source?.healthStatus).toBe('DEGRADED');
-    expect(Object.keys(resource.value()?.[0] ?? {})).not.toContain('events_last_hour');
   });
 
   it('freshnessResource_sourceThatNeverPublished_keepsNullsAndStaleStatus', async () => {

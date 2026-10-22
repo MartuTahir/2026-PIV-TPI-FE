@@ -12,8 +12,23 @@ import { IngestionMonitorPageComponent } from './ingestion-monitor-page.componen
 const FRESHNESS_URL = '/api/backoffice/reports/health/freshness';
 
 /** One element of the S3-18 response, in snake_case as the backend sends it. */
-function wireSource(overrides: Record<string, unknown>): Record<string, unknown> {
-  return {
+interface WireSource {
+  source_team: string;
+  last_event_at: string | null;
+  events_processed: number;
+  duplicates_discarded: number;
+  dead_lettered: number;
+  stale: boolean;
+  minutes_since_last_event: number | null;
+  threshold_minutes: number;
+  events_last_hour: number;
+  error_ratio: number;
+  health_status: string;
+}
+
+/** A healthy source that published recently; each test overrides only what it is about. */
+function wireSource(overrides: Partial<WireSource>): WireSource {
+  const base: WireSource = {
     source_team: 'T03',
     last_event_at: '2026-10-22T14:58:00Z',
     events_processed: 10,
@@ -25,8 +40,8 @@ function wireSource(overrides: Record<string, unknown>): Record<string, unknown>
     events_last_hour: 10,
     error_ratio: 0,
     health_status: 'HEALTHY',
-    ...overrides,
   };
+  return { ...base, ...overrides };
 }
 
 /**
@@ -39,7 +54,7 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
   let fixture: ComponentFixture<IngestionMonitorPageComponent>;
   let httpTesting: HttpTestingController;
 
-  async function renderWith(body: Record<string, unknown>[]): Promise<void> {
+  async function renderWith(body: Partial<WireSource>[]): Promise<void> {
     TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
       providers: [
@@ -61,8 +76,15 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.source-card'));
   }
 
-  function text(card: HTMLElement): string {
-    return card.textContent?.replace(/\s+/g, ' ') ?? '';
+  function text(element: HTMLElement): string {
+    return element.textContent?.replace(/\s+/g, ' ') ?? '';
+  }
+
+  /** The light itself. The card also repeats the status in its "Ver eventos" button, so only the badge counts. */
+  function badgeText(card: HTMLElement): string {
+    const badge = card.querySelector<HTMLElement>('app-source-health-badge');
+    expect(badge).not.toBeNull();
+    return text(badge!);
   }
 
   afterEach(() => {
@@ -70,7 +92,8 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
   });
 
   it('render_backendResponseWithAllStates_showsEachLightWithItsLabelAndTheRightOrder', async () => {
-    // GIVEN the states of S3-18: late with errors (STALE wins), never published, with errors, healthy
+    // GIVEN the states of S3-18: late with errors (STALE wins), never published,
+    // with errors and healthy
     await renderWith([
       wireSource({ source_team: 'T02', events_last_hour: 10, health_status: 'HEALTHY' }),
       wireSource({
@@ -116,12 +139,16 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     expect(rendered.length).toBe(4);
     expect(states).toEqual(['STALE', 'STALE', 'DEGRADED', 'HEALTHY']);
 
-    // AND each one says its state in words, never by color alone
-    const all = rendered.map(text).join(' | ');
-    expect(all).toContain('Atrasado');
-    expect(all).toContain('Sin eventos');
-    expect(all).toContain('Con errores');
-    expect(all).toContain('Al día');
+    // AND the two late cards keep their order: T04 (late) before T09 (never published)
+    expect(badgeText(rendered[0])).toContain('Atrasado');
+    expect(badgeText(rendered[1])).toContain('Sin eventos');
+
+    // AND each light says its state in words, never by color alone
+    const badges = rendered.map(badgeText).join(' | ');
+    expect(badges).toContain('Atrasado');
+    expect(badges).toContain('Sin eventos');
+    expect(badges).toContain('Con errores');
+    expect(badges).toContain('Al día');
   });
 
   it('render_staleSourceWithManyErrors_showsLateNotDegraded', async () => {
@@ -144,13 +171,14 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     // THEN
     expect(card.classList).toContain('is-late');
     expect(card.classList).not.toContain('is-degraded');
-    expect(text(card)).toContain('Atrasado');
-    expect(text(card)).not.toContain('Con errores');
+    expect(badgeText(card)).toContain('Atrasado');
+    expect(badgeText(card)).not.toContain('Con errores');
   });
 
   it('render_ratioAroundTheFivePercentThreshold_showsTheNumberThatAgreesWithTheLight', async () => {
     // GIVEN the boundary cases the backend proves on PostgreSQL: 5001 of 100000 rounds to 0.0500
-    // (HEALTHY) and 501 of 10000 is 0.0501 (DEGRADED)
+    // (HEALTHY) and 501 of 10000 is 0.0501 (DEGRADED). The light itself comes from the backend;
+    // the front only shows the number it receives.
     await renderWith([
       wireSource({
         source_team: 'T02',
@@ -172,11 +200,12 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     const [degraded, healthy] = cards();
 
     // THEN 0.0501 reads "5,01 %" beside "Con errores", and 0.05 reads "5 %" beside "Al día"
-    expect(text(degraded)).toContain('Con errores');
+    expect(badgeText(degraded)).toContain('Con errores');
     expect(text(degraded)).toContain('5,01 % de errores');
-    expect(text(healthy)).toContain('Al día');
+    expect(text(degraded)).toContain('en la última hora');
+    expect(badgeText(healthy)).toContain('Al día');
     expect(text(healthy)).toContain('5 % de errores');
-    expect(text(healthy)).not.toContain('Con errores');
+    expect(badgeText(healthy)).not.toContain('Con errores');
   });
 
   it('render_neverPublishedSource_hidesTheRatesInsteadOfShowingZero', async () => {
@@ -198,7 +227,7 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     const [card] = cards();
 
     // THEN "Sin eventos" never sits beside "0 % de errores"
-    expect(text(card)).toContain('Sin eventos');
+    expect(badgeText(card)).toContain('Sin eventos');
     expect(text(card)).not.toContain('de errores');
     expect(text(card)).not.toContain('en la última hora');
   });
@@ -232,8 +261,8 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
     const [late, fresh] = cards();
 
     // THEN the lights still work and the new counters stay hidden
-    expect(text(late)).toContain('Atrasado');
-    expect(text(fresh)).toContain('Al día');
+    expect(badgeText(late)).toContain('Atrasado');
+    expect(badgeText(fresh)).toContain('Al día');
     expect(text(fresh)).not.toContain('de errores');
     expect(text(fresh)).not.toContain('en la última hora');
   });
