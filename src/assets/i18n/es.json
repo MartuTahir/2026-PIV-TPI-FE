@@ -2488,8 +2488,7 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Economía",
-      "community": "Comunidad",
-      "gamification": "Gamificación"
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -8720,7 +8719,7 @@
   },
   "ranking": {
     "order": {
-      "label": "Criterio de orden",
+      "label": "Orden",
       "xp": "XP",
       "score": "Notas",
       "saving": "Guardando...",
@@ -8751,20 +8750,42 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
-      "studentsCount": "{{ count }} estudiantes",
-      "searchLabel": "Buscar cursos",
-      "searchPlaceholder": "Filtrar por nombre o comisión...",
-      "sortLabel": "Ordenar por",
-      "showArchived": "Mostrar cursos archivados",
-      "emptySearchTitle": "Sin coincidencias",
-      "emptySearchBody": "No encontramos cursos con ese criterio.",
-      "clearSearch": "Limpiar búsqueda",
-      "sortYearDesc": "Año más reciente",
-      "sortName": "Nombre (A-Z)",
+      "courseCount": "1 curso",
+      "coursesCount": "{{ count }} cursos",
+      "noun": "cursos",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Nombre, comisión o año",
+      "searchClear": "Limpiar búsqueda",
+      "yearLabel": "Año",
+      "yearAll": "Todos",
+      "sortLabel": "Ordenar",
+      "sortRecent": "Más recientes primero",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
+      "showArchived": "Mostrar archivados",
+      "emptySearchTitle": "Sin resultados",
+      "emptySearchBody": "Ningún curso coincide con los filtros elegidos.",
+      "clearFilters": "Limpiar filtros",
+      "commission": "Com. {{ commission }}",
       "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
+      },
+      "shortcuts": {
+        "label": "Ver por zona",
+        "promo": "Candidatos a promoción: {{ count }}",
+        "risk": "En zona de riesgo: {{ count }}"
+      },
+      "export": {
+        "csv": "Exportar CSV",
+        "position": "Puesto",
+        "lastName": "Apellido",
+        "firstName": "Nombre"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -8809,9 +8830,12 @@
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "zoneGap": {
+        "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
+        "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
+      },
       "noScore": "Sin nota",
       "order": {
-        "label": "Orden",
         "activeXp": "Orden: XP",
         "activeScore": "Orden: Notas"
       },
@@ -8856,9 +8880,6 @@
         "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
       },
-      "course": {
-        "label": "Curso"
-      },
       "group": {
         "label": "Comisión",
         "all": "Todo el curso"
@@ -8866,11 +8887,11 @@
       "view": {
         "label": "Modo de vista",
         "cards": "Tarjetas",
-        "list": "Tabla"
+        "list": "Filas"
       },
       "filter": {
         "searchPlaceholder": "Buscar estudiante o legajo...",
-        "searchLabel": "Buscar estudiante",
+        "searchLabel": "Buscar",
         "standingLabel": "Estado",
         "standingAll": "Todos los estados",
         "standingPromo": "Promocionados",
@@ -8886,7 +8907,8 @@
         "title": "Podio de honor",
         "first": "1.º puesto · Oro",
         "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce"
+        "third": "3.º puesto · Bronce",
+        "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
         "xp": "{{ xp }} XP",

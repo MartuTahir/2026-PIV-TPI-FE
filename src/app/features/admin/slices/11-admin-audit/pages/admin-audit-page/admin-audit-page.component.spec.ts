@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,

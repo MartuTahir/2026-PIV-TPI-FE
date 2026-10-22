@@ -2488,8 +2488,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Economy",
-      "community": "Community",
-      "gamification": "Gamification"
+      "community": "Community"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -8720,7 +8719,7 @@
   },
   "ranking": {
     "order": {
-      "label": "Order criterion",
+      "label": "Order",
       "xp": "XP",
       "score": "Grades",
       "saving": "Saving...",
@@ -8751,20 +8750,42 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
-      "studentsCount": "{{ count }} students",
-      "searchLabel": "Search courses",
-      "searchPlaceholder": "Filter by name or cohort...",
-      "sortLabel": "Sort by",
-      "showArchived": "Show archived courses",
-      "emptySearchTitle": "No matches found",
-      "emptySearchBody": "No courses found matching that criteria.",
-      "clearSearch": "Clear search",
-      "sortYearDesc": "Most recent year",
-      "sortName": "Name (A-Z)",
+      "courseCount": "1 course",
+      "coursesCount": "{{ count }} courses",
+      "noun": "courses",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, commission or year",
+      "searchClear": "Clear search",
+      "yearLabel": "Year",
+      "yearAll": "All",
+      "sortLabel": "Sort",
+      "sortRecent": "Most recent first",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "showArchived": "Show archived",
+      "emptySearchTitle": "No results",
+      "emptySearchBody": "No course matches the chosen filters.",
+      "clearFilters": "Clear filters",
+      "commission": "Com. {{ commission }}",
       "noYear": "Other"
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "staff": "The places of the course, with the promotion and risk zones of each student."
+      },
+      "shortcuts": {
+        "label": "By zone",
+        "promo": "Promotion candidates: {{ count }}",
+        "risk": "In the risk zone: {{ count }}"
+      },
+      "export": {
+        "csv": "Export CSV",
+        "position": "Place",
+        "lastName": "Last name",
+        "firstName": "First name"
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {
@@ -8809,9 +8830,12 @@
       "meBarScore": "Progress to the next position",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "zoneGap": {
+        "behind": "{{ xp }} XP to go to enter the promotion zone",
+        "level": "You are level with the promotion zone cutoff: the tiebreak decides"
+      },
       "noScore": "No grade",
       "order": {
-        "label": "Order",
         "activeXp": "Order: XP",
         "activeScore": "Order: Grades"
       },
@@ -8856,9 +8880,6 @@
         "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
-      "course": {
-        "label": "Course"
-      },
       "group": {
         "label": "Group",
         "all": "Whole course"
@@ -8866,11 +8887,11 @@
       "view": {
         "label": "View mode",
         "cards": "Cards",
-        "list": "Table"
+        "list": "Rows"
       },
       "filter": {
         "searchPlaceholder": "Search student or file number...",
-        "searchLabel": "Search student",
+        "searchLabel": "Search",
         "standingLabel": "Status",
         "standingAll": "All statuses",
         "standingPromo": "Promoted",
@@ -8886,7 +8907,8 @@
         "title": "Honor podium",
         "first": "1st place · Gold",
         "second": "2nd place · Silver",
-        "third": "3rd place · Bronze"
+        "third": "3rd place · Bronze",
+        "shared": "+{{ count }} sharing this place"
       },
       "card": {
         "xp": "{{ xp }} XP",

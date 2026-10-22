@@ -96,11 +96,31 @@ describe('ExportService', () => {
       expect(result).toBe(expected);
     });
 
+    it('should separate the fields with the given delimiter, keeping commas inside the values', () => {
+      const data = [{ name: 'XP base, media', score: '66,7' }];
+
+      const result = service.convertToCsv(data, undefined, ';');
+
+      expect(result).toBe('"name";"score"\r\n"XP base, media";"66,7"');
+    });
+
     it('should properly escape quotes and commas in CSV values', () => {
       const data = [{ key: 'PAR-01', description: 'XP base, con "dificultad" media' }];
 
       const result = service.convertToCsv(data);
       expect(result).toContain('"XP base, con ""dificultad"" media"');
+    });
+
+    it('should neutralize a text that a spreadsheet would run as a formula, keeping numbers', () => {
+      const data = [
+        { name: '=HYPERLINK("http://x","y")', lastName: '+1', other: '-cmd', at: '@SUM(A1)' },
+        { name: 'Ana', lastName: 'Pérez', other: -5, at: 'a@b.com' },
+      ];
+
+      const result = service.convertToCsv(data);
+
+      expect(result).toContain(`"'=HYPERLINK(""http://x"",""y"")","'+1","'-cmd","'@SUM(A1)"`);
+      expect(result).toContain('"Ana","Pérez","-5","a@b.com"');
     });
 
     it('should handle complex object/JSON values by stringifying them', () => {
