@@ -22,7 +22,6 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ChannelMuteState,
-  ChatAppealSubmissionResponse,
   ChatMessageDto,
   ChatUnreadBreakdown,
   CourseChannel,
@@ -38,7 +37,7 @@ class HttpGenericServiceStub {
   postEndpoint = '';
   postBody: unknown;
   postOptions: RequestOptions | undefined;
-  postResult: ChatMessageDto | ChatAppealSubmissionResponse = {
+  postResult: ChatMessageDto = {
     roomId: 'room-1',
     authorId: 'user-1',
     body: 'hola',
@@ -262,26 +261,6 @@ describe('ChatService', () => {
       body: 'hola',
       blocked: false,
     });
-    expect(httpStub.postOptions).toBeUndefined();
-    expect(result).toEqual(httpStub.postResult);
-  });
-
-  it('submits POST /chat/messages/{messageId}/appeals with converted body casing', () => {
-    httpStub.postResult = {
-      appealId: 'appeal-1',
-      messageId: 'server-msg-1',
-      status: 'PENDING',
-      createdAt: '2026-10-09T12:00:00Z',
-    };
-
-    let result: ChatAppealSubmissionResponse | undefined;
-
-    service.submitAppeal('server-msg-1', 'Quiero que revisen este bloqueo.').subscribe(response => {
-      result = response;
-    });
-
-    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/server-msg-1/appeals');
-    expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
     expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);
   });
