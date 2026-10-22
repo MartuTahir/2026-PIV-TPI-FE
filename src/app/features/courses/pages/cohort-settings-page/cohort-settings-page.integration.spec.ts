@@ -47,6 +47,7 @@ class CoursesServiceStub {
     () =>
       ({
         value: signal(undefined),
+        hasValue: () => false,
         isLoading: signal(false),
         error: signal<unknown>(null),
         reload: vi.fn(),
