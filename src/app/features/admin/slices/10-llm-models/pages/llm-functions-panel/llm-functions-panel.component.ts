@@ -23,22 +23,16 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
   LlmScope,
-  NewProvider,
   ProviderProblem,
   toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import {
-  DrawerError,
-  LlmProviderDrawerComponent,
-} from '../../../09-llm-providers/ui/llm-provider-drawer/llm-provider-drawer.component';
-import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
   COURSE_FUNCTIONS,
-  CourseSetup,
   EMPTY_DRAFT,
   FunctionDraft,
   isUnassigned,
@@ -50,10 +44,6 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
-import {
-  LlmCourseSetupDrawerComponent,
-  SetupKey,
-} from '../../ui/llm-course-setup-drawer/llm-course-setup-drawer.component';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import {
   CourseFunctionState,
@@ -61,12 +51,9 @@ import {
   LlmFunctionCardComponent,
 } from '../../ui/llm-function-card/llm-function-card.component';
 
-/** The key typed in "Usar en este curso", before it is saved. */
-const NEW_KEY = 'new';
-
 /**
- * Which model each AI function uses, for the platform (ADMIN) or a course (its teacher or an
- * ADMIN), as the approved mockup shows it. The selectors offer the registered and the discovered
+ * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
+ * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
  * models of every provider; picking one that is not registered registers it on save (ADR-027).
  */
 @Component({
@@ -76,9 +63,7 @@ const NEW_KEY = 'new';
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
-    LlmCourseSetupDrawerComponent,
     LlmFunctionCardComponent,
-    LlmProviderDrawerComponent,
     TPipe,
   ],
   templateUrl: './llm-functions-panel.component.html',
@@ -93,16 +78,10 @@ export class LlmFunctionsPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
 
+  /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
-  /**
-   * Where the keys whose models can be picked live. In a course, the teacher's own keys
-   * ("Mis claves"); by default, the panel's own scope.
-   */
-  readonly keysScope = input<LlmScope | null>(null);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
-  /** "Usar en este curso" was applied: a new key of mine may now exist. */
-  readonly applied = output<void>();
 
   private readonly courseId = computed(() => {
     const scope = this.scope();
@@ -114,7 +93,7 @@ export class LlmFunctionsPanelComponent {
     this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
-  private readonly keys = computed<LlmScope>(() => this.keysScope() ?? this.scope());
+  private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
   // Platform
@@ -144,73 +123,12 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
-  readonly setupOpen = signal(false);
-  readonly setupBusy = signal(false);
-  readonly setupError = signal<string | null>(null);
-  /** "Cargar una clave nueva" inside the setup: the provider drawer, on top of it. */
-  readonly newKeyOpen = signal(false);
-  readonly newKeyBusy = signal(false);
-  readonly newKeyTest = signal<ProviderTestState | null>(null);
-  readonly newKeyError = signal<DrawerError | null>(null);
-  /**
-   * The key typed in the setup and the models it offers. It is not saved on its own: it goes with
-   * the model and the functions in one request, and it is dropped when the setup closes.
-   */
-  readonly pendingKey = signal<{
-    readonly provider: NewProvider;
-    readonly models: readonly DiscoveredModel[];
-  } | null>(null);
-  /** The key the setup opens with: the new one, right after typing it. */
-  readonly setupPreselect = signal('');
-  /** Same attempt, same key: a retry after a cut does not load the key twice. */
-  private setupAttempt: { readonly body: string; readonly key: string } | null = null;
   private readonly asked = new Set<string>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
       ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
       : choicesOf(this.cards.value(), this.discovered(), 'platform'),
-  );
-
-  /** "Usar en este curso" needs the teacher's own keys: only in a course with "Mis claves". */
-  readonly canSetup = computed(() => this.isCourse() && this.keysScope()?.kind === 'mine');
-  readonly setupKeys = computed<SetupKey[]>(() => {
-    const mine = this.cards.value().map(card => ({ id: card.id, displayName: card.displayName }));
-    const pending = this.pendingKey();
-    return pending
-      ? [
-          ...mine,
-          {
-            id: NEW_KEY,
-            displayName: this.i18n.t('admin.llm.setup.newKey', {
-              name: pending.provider.displayName,
-            }),
-          },
-        ]
-      : mine;
-  });
-  /** The models of my keys, registered or only offered by the provider, and of the new one. */
-  readonly setupModels = computed<ModelChoice[]>(() => {
-    const mine = this.choices().filter(choice => choice.origin === 'course');
-    const pending = this.pendingKey();
-    return pending
-      ? [
-          ...mine,
-          ...pending.models.map(model => ({
-            ref: `${NEW_KEY}:${model.modelId}`,
-            credentialId: NEW_KEY,
-            providerName: pending.provider.displayName,
-            modelId: model.modelId,
-            kind: model.kind,
-            deploymentId: null,
-            origin: 'course' as const,
-          })),
-        ]
-      : mine;
-  });
-  /** Protocols for a new key of mine; only fetched where the setup exists. */
-  readonly protocols = this.providers.protocolsResource(() =>
-    this.canSetup() ? (this.keysScope() ?? undefined) : undefined,
   );
 
   readonly fullProviders = computed(() =>
@@ -455,188 +373,6 @@ export class LlmFunctionsPanelComponent {
           this.toastProblem(toProviderProblem(failure));
         },
       });
-  }
-
-  openSetup(): void {
-    this.setupError.set(null);
-    this.setupPreselect.set('');
-    this.setupOpen.set(true);
-  }
-
-  /** Closing the setup drops the new key, if one was typed: nothing of it was saved. */
-  closeSetup(): void {
-    if (!this.setupBusy()) {
-      this.setupOpen.set(false);
-      this.pendingKey.set(null);
-      this.setupAttempt = null;
-    }
-  }
-
-  /** "Cargar una clave nueva": the provider drawer replaces the setup until the key is ready. */
-  openNewKey(): void {
-    this.setupOpen.set(false);
-    this.newKeyTest.set(null);
-    this.newKeyError.set(null);
-    this.newKeyOpen.set(true);
-  }
-
-  /** Back to the setup without a new key. */
-  closeNewKey(): void {
-    if (!this.newKeyBusy()) {
-      this.newKeyOpen.set(false);
-      this.setupOpen.set(true);
-    }
-  }
-
-  /** @param provider the key being typed; "Probar conexión" saves nothing */
-  testNewKey(provider: Omit<NewProvider, 'displayName'>): void {
-    const scope = this.keysScope();
-    if (!scope) {
-      return;
-    }
-    this.newKeyTest.set({ status: 'running' });
-    this.newKeyError.set(null);
-    this.providers
-      .testNew(scope, provider)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => this.newKeyTest.set({ status: 'ok', latencyMs: result.latencyMs }),
-        error: (failure: unknown) => this.failNewKey(toProviderProblem(failure)),
-      });
-  }
-
-  /**
-   * The key is tried to learn its models, and goes back to the setup without being saved: it is
-   * saved with the model and the functions, all or nothing.
-   *
-   * @param provider the new key
-   */
-  useNewKey(provider: NewProvider): void {
-    const scope = this.keysScope();
-    if (!scope) {
-      return;
-    }
-    this.newKeyBusy.set(true);
-    this.newKeyError.set(null);
-    this.providers
-      .testNew(scope, provider)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => {
-          this.newKeyBusy.set(false);
-          this.pendingKey.set({ provider, models: result.models });
-          this.setupPreselect.set(NEW_KEY);
-          this.setupError.set(null);
-          this.newKeyOpen.set(false);
-          this.setupOpen.set(true);
-        },
-        error: (failure: unknown) => {
-          this.newKeyBusy.set(false);
-          this.failNewKey(toProviderProblem(failure));
-        },
-      });
-  }
-
-  private failNewKey(problem: ProviderProblem): void {
-    this.newKeyTest.set({
-      status: 'error',
-      message: this.i18n.t(
-        problem.status === 422
-          ? 'admin.llm.providers.errors.rejectedShort'
-          : problem.status === 429
-            ? 'admin.llm.providers.errors.rateLimitedShort'
-            : 'admin.llm.providers.errors.unreachableShort',
-      ),
-    });
-    this.newKeyError.set(
-      problem.status === 422
-        ? {
-            title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
-          }
-        : {
-            title: this.i18n.t('admin.llm.common.failedTitle'),
-            body:
-              problem.status === 429
-                ? this.i18n.t('admin.llm.common.rateLimited')
-                : (problem.detail ?? this.i18n.t('admin.llm.common.unavailable')),
-          },
-    );
-  }
-
-  /** @param picked my key (or the new one), the model and the functions, applied all or nothing */
-  applySetup(picked: CourseSetup): void {
-    const courseId = this.courseId();
-    if (!courseId) {
-      return;
-    }
-    const pending = this.pendingKey();
-    const setup: CourseSetup =
-      picked.credentialId === NEW_KEY && pending
-        ? { ...picked, credentialId: null, newCredential: pending.provider }
-        : picked;
-    this.setupBusy.set(true);
-    this.setupError.set(null);
-    this.models
-      .applyCourseSetup(courseId, setup, this.attemptKey(courseId, setup))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.setupBusy.set(false);
-          this.setupOpen.set(false);
-          this.pendingKey.set(null);
-          this.setupAttempt = null;
-          this.applied.emit();
-          this.toast.success(
-            this.i18n.t('admin.llm.setup.done', { model: setup.modelId }),
-            this.i18n.t(
-              setup.functions.includes('EVALUATOR')
-                ? 'admin.llm.setup.doneEvaluator'
-                : 'admin.llm.setup.doneBody',
-              { functions: setup.functions.map(fn => this.nameOf(fn)).join(', ') },
-            ),
-          );
-          this.cards.reload();
-          this.courseAssignments.reload();
-          this.courseDeployments.reload();
-        },
-        error: (failure: unknown) => {
-          this.setupBusy.set(false);
-          const problem = toProviderProblem(failure);
-          this.setupError.set(
-            problem.detail ??
-              this.i18n.t(
-                problem.status === 0 || problem.status >= 500
-                  ? 'admin.llm.common.unavailable'
-                  : 'admin.llm.common.unexpected',
-              ),
-          );
-        },
-      });
-  }
-
-  // The same request keeps its key, so a retry after a cut gets the first answer back; a changed
-  // request is another attempt.
-  private attemptKey(courseId: string, setup: CourseSetup): string {
-    const body = JSON.stringify([courseId, setup]);
-    if (this.setupAttempt?.body !== body) {
-      this.setupAttempt = { body, key: crypto.randomUUID() };
-    }
-    return this.setupAttempt.key;
-  }
-
-  /**
-   * "Mis claves" changed on the same page: a new key offers its models, a removed one stops being
-   * selectable.
-   */
-  refreshKeys(): void {
-    this.rediscover();
-    this.cards.reload();
-    if (this.isCourse()) {
-      this.courseDeployments.reload();
-    }
   }
 
   /** Retry after the screen failed to load. */

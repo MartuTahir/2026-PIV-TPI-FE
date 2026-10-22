@@ -31,7 +31,7 @@ import {
 } from '../../../../utils/date-range.util';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';

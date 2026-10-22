@@ -409,13 +409,14 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.onWindowResize);
     }
-    this.bootHarbor();
+    void this.loadAvatarAndBoot();
   }
 
   ngOnDestroy(): void {
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.onWindowResize);
     }
+    this.avatars.flush();
     this.harbor3d.destroy();
   }
 
@@ -441,6 +442,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     this.editorMode.set(false);
     this.setSidebarWidth();
     this.harbor3d.endAvatarEditor();
+    this.avatars.flush();
   }
 
   protected onTodChange(val: string): void {
@@ -467,6 +469,17 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+  }
+
+  /**
+   * Loads the student's global avatar before the 3D stage reads it, so the harbor always starts
+   * with the same character as every course and device.
+   */
+  private async loadAvatarAndBoot(): Promise<void> {
+    this.loading3d.set(true);
+    await this.avatars.load();
+    this.avatarConfig.set(this.avatars.read() ?? sanitizeModularConfig(null));
+    this.bootHarbor();
   }
 
   private bootHarbor(): void {

@@ -39,6 +39,9 @@ export const NOTIFICATION_EVENT_SOURCE_FACTORY = new InjectionToken<Notification
 
 const NOTIFICATIONS_API = '/api/notifications';
 const NOTIFICATIONS_STREAM = '/api/notifications/stream';
+
+/** Notice types of the terms of service: `TERMS_VERSION_SCHEDULED`, `..._SCHEDULE_CANCELLED`, ... */
+const TERMS_NOTICE_PREFIX = 'TERMS_VERSION_';
 const NOTIFICATIONS_CHANNEL = 'notifications_channel';
 /** Translation key of the history load error; components render it with the `t` pipe. */
 const LOAD_ERROR_KEY = 'notifications.errors.load';
@@ -72,6 +75,8 @@ export class NotificationsService {
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
 
   private readonly unreadCountState = signal(0);
+  private readonly termsNoticesState = signal(0);
+  private readonly streamOpensState = signal(0);
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
@@ -81,6 +86,13 @@ export class NotificationsService {
   private streamSubscribersCount = 0;
 
   readonly unreadCount = this.unreadCountState.asReadonly();
+  /**
+   * Counts the terms notices the live stream delivered (a version scheduled, cancelled, published
+   * or enforced). The terms dots read it to look again right away instead of waiting for a timer.
+   */
+  readonly termsNotices = this.termsNoticesState.asReadonly();
+  /** Counts the times the live stream connected, the first one and every reconnection. */
+  readonly streamOpens = this.streamOpensState.asReadonly();
   readonly notifications = this.bellFeed.items;
   readonly hasMore = this.bellFeed.hasMore;
   readonly currentPage = this.bellFeed.currentPage;
@@ -227,6 +239,9 @@ export class NotificationsService {
     if (this.streamSubscribersCount === 1 || !this.eventSource) {
       const source = this.createEventSource(NOTIFICATIONS_STREAM, true);
       this.eventSource = source;
+      source.onopen = (): void => {
+        this.streamOpensState.update(count => count + 1);
+      };
       for (const type of STREAM_EVENT_TYPES) {
         source.addEventListener(type, (event: Event) => {
           this.consumeStreamData(readEventData(event));
@@ -383,6 +398,9 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
+    if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
+      this.termsNoticesState.update(count => count + 1);
+    }
     this.applyAppealVerdict(notification);
     if (!this.isChatNotification(notification)) {
       return;

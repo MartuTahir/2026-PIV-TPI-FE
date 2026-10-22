@@ -229,9 +229,10 @@ export class CohortGradesPageComponent {
 
   /**
    * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * Both destinations are professor-only routes, so the shortcuts follow the same capability.
+   * Both destinations are professor-only routes, so the shortcuts follow their own capability
+   * rather than the wider authoring one.
    */
-  private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
+  private readonly canCorrect = computed(() => this.permissions.can('correctAttempts'));
 
   readonly correctionsLink = computed(() => {
     const cohortId = this.cohortId();

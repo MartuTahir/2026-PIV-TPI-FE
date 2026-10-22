@@ -1,4 +1,4 @@
-import { CsvColumn } from '../../07-admin-dashboard-shell/services/export.service';
+import { CsvColumn } from '../../../../../core/services/export.service';
 
 import { GlobalParameter } from './global-parameter.model';
 

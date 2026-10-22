@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  isDevMode,
   signal,
   untracked,
   viewChild,
@@ -41,6 +42,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { environment } from '../../../../../../environments/environment';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
@@ -86,6 +88,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { PublishState } from '../../auto-grading/data-access/publish-state';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
@@ -331,6 +334,19 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
                       {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
+                    @if (devToolsEnabled) {
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                        (click)="requestSampleLoad()"
+                      >
+                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                      </button>
+                    }
                     <button
                       genericButton
                       variant="ghost"
@@ -461,6 +477,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [testFiles]="draftFiles()"
                 [publishedGradingYaml]="publishedGradingYamlPreview()"
                 [publishState]="publishState()"
+                [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
                 (publish)="publishCorrection()"
               />
@@ -526,6 +543,18 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           >
             <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
           </generic-confirm-modal>
+        }
+        @if (sampleConfirmOpen()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.loadSample.confirmTitle' | t"
+            [message]="'practicalAuthoringV2.loadSample.confirmMessage' | t"
+            [confirmLabel]="'practicalAuthoringV2.loadSample.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="loadSample()"
+            (cancelled)="cancelSampleLoad()"
+          />
         }
         @if (pendingLeave()) {
           <generic-confirm-modal
@@ -770,11 +799,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       .sort(),
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
+  /** Dev-only helpers (sample challenge loader); never available in production builds. */
+  readonly devToolsEnabled = isDevMode() && !environment.production;
+  readonly sampleConfirmOpen = signal(false);
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
   /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
   readonly publishState = signal<PublishState>('idle');
+  /** Where the tests of this challenge live, which the execution target is assigned to. */
+  readonly testsScope = computed(() =>
+    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  );
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
   private readonly seededSource = signal<TemplateSource>('REPOSITORY');
@@ -1337,6 +1373,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveError.set('');
     this.publishState.set('idle');
     this.persistDraft();
+  }
+  /** Dev-only: asks before replacing a non-empty or modified draft with the sample challenge. */
+  requestSampleLoad(): void {
+    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
+    else void this.loadSample();
+  }
+  cancelSampleLoad(): void {
+    this.sampleConfirmOpen.set(false);
+  }
+  /**
+   * Dev-only: replaces the draft with the sample challenge. It is not saved automatically. The
+   * fixture is loaded on demand so it never ships in the production bundle.
+   */
+  async loadSample(): Promise<void> {
+    this.sampleConfirmOpen.set(false);
+    if (!this.devToolsEnabled || this.saving()) return;
+    const sample = await import('../../data-access/sample-challenge.fixture');
+    if (this.saving()) return;
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.renameTarget.set(null);
+    this.contextPoint.set(null);
+    this.contextTarget.set(undefined);
+    this.selectedFolder.set('');
+    this.draftFiles.set(sample.buildSampleChallenge().map(file => ({ ...file })));
+    this.openPaths.set([]);
+    this.selectedPath.set(null);
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.publishState.set('idle');
+    this.persistDraft();
+    this.selectFile(sample.SAMPLE_CHALLENGE_MAIN_PATH);
   }
   cancelChanges(): void {
     this.draftFiles.set(this.baseline().map(file => ({ ...file })));

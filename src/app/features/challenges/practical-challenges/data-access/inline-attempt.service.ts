@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 
 import { Observable, map } from 'rxjs';
 
@@ -69,18 +69,20 @@ export class InlineAttemptService {
    * @param attemptId the attempt
    * @param revision the revision the answer was edited from
    * @param answer the answer
+   * @param quiet true when the screen explains the failure itself, so no global toast repeats it
    * @returns the new revision
    */
   saveAnswer(
     attemptId: string,
     revision: number,
     answer: InlineAnswer,
+    quiet = false,
   ): Observable<InlineAnswerSaved> {
     return this.httpService
       .put<InlineAnswerSavedWire>(
         `${this.attemptPath(attemptId)}/answer`,
         { revision, ...toInlineAnswerWire(answer) },
-        { context: skipCaseConversion() },
+        { context: this.writeContext(quiet) },
       )
       .pipe(map(saved => ({ revision: saved.revision, savedAt: saved.saved_at })));
   }
@@ -88,12 +90,13 @@ export class InlineAttemptService {
   /**
    * Submits the attempt with its stored answer.
    * @param attemptId the attempt
+   * @param quiet true when the screen explains the failure itself, so no global toast repeats it
    * @returns the grade
    */
-  submit(attemptId: string): Observable<InlineResult> {
+  submit(attemptId: string, quiet = false): Observable<InlineResult> {
     return this.httpService
       .post<InlineResultWire>(`${this.attemptPath(attemptId)}/answer/submit`, null, {
-        context: skipCaseConversion(),
+        context: this.writeContext(quiet),
       })
       .pipe(map(toInlineResult));
   }
@@ -112,6 +115,11 @@ export class InlineAttemptService {
         ? { url: `${this.attemptPath(id)}/inline/result`, context: skipCaseConversion() }
         : undefined;
     });
+  }
+
+  private writeContext(quiet: boolean): HttpContext {
+    const context = skipCaseConversion();
+    return quiet ? context.set(SKIP_ERROR_TOAST, true) : context;
   }
 
   private attemptPath(attemptId: string): string {

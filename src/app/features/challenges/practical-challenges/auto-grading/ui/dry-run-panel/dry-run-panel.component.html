@@ -1,7 +1,10 @@
 <section class="dry-run-panel" [attr.aria-labelledby]="titleId">
-  <generic-title [id]="titleId" [level]="2">
-    {{ 'autoGrading.dryRun.sectionTitle' | t }}
-  </generic-title>
+  <div class="dry-run-panel-heading">
+    <generic-title [id]="titleId" [level]="2">
+      {{ 'autoGrading.dryRun.sectionTitle' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.dryRun" />
+  </div>
 
   <div class="dry-run-panel-actions">
     <!-- Native button: the kit's generic-button does not forward aria-describedby. -->

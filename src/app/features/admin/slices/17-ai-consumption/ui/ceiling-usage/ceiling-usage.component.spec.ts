@@ -28,8 +28,9 @@ describe('CeilingUsageComponent', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const progress = (): GenericProgress =>
     fixture.debugElement.query(By.directive(GenericProgress)).componentInstance as GenericProgress;
+  // The icon of the level, not the "i" of the help beside the heading.
   const statusIcon = (): GenericStatusIcon =>
-    fixture.debugElement.query(By.directive(GenericStatusIcon))
+    fixture.debugElement.query(By.css('.level')).query(By.directive(GenericStatusIcon))
       .componentInstance as GenericStatusIcon;
   const levelText = (): string => element().querySelector('.level')?.textContent ?? '';
 
@@ -150,5 +151,17 @@ describe('CeilingUsageComponent', () => {
 
     // THEN
     expect(element().querySelector('[aria-hidden="true"] generic-status-icon')).not.toBeNull();
+  });
+
+  it('has its help beside the heading, out of the heading itself', () => {
+    // GIVEN / WHEN
+    render('25.50');
+
+    // THEN
+    const button = element().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Uso del techo mensual');
+    expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
   });
 });

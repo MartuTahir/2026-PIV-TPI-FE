@@ -1,21 +1,19 @@
 import { HttpContext, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
-import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
-import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
   BackupEntry,
   ChatModerationStatus,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
-  CourseSetup,
-  CourseSetupResult,
   EvaluatorDeployment,
   LlmFunction,
+  PersonalKeyActivation,
+  PersonalKeyUse,
   SingleAssignment,
   TutorChain,
 } from './function-models.models';
@@ -264,45 +262,51 @@ export class FunctionModelsService {
   }
 
   /**
-   * "Usar en este curso": the key (mine or a new one), the model and the functions, all or nothing.
-   * The body is sent as is: a new key carries `configuration` and `secrets` whose keys (`baseUrl`,
-   * `apiKey`) must not be converted to snake_case.
+   * "Tu key en este curso": my generator activation and the course tutor activation.
+   *
+   * @param courseId course (cohort) id
+   * @returns the activations visible to me
+   */
+  personalKeysResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<readonly PersonalKeyActivation[]> {
+    return this.http.resource<readonly PersonalKeyActivation[]>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/personal-keys`, context: quiet() } : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
+    ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * Activates a model of one of my personal keys for my generator or for the course tutor (the
+   * last tutor activation of the course replaces the previous one).
    *
    * @param courseId the course
-   * @param setup my key or a new one, the model and the functions
-   * @param idempotencyKey key of this attempt; a retry with the same one does not load the key twice
-   * @returns the key, the model and how each function stays
+   * @param use generator or tutor
+   * @param modelDeploymentId registered chat model of one of my keys
+   * @returns the activation as it stays
    */
-  applyCourseSetup(
+  activatePersonalKey(
     courseId: string,
-    setup: CourseSetup,
-    idempotencyKey: string,
-  ): Observable<CourseSetupResult> {
-    const key = setup.newCredential
-      ? {
-          new_credential: {
-            provider_key: setup.newCredential.providerKey,
-            display_name: setup.newCredential.displayName,
-            configuration: setup.newCredential.configuration,
-            secrets: setup.newCredential.secrets,
-          },
-        }
-      : { credential_id: setup.credentialId };
-    return this.http
-      .post<unknown>(
-        `${coursePath(courseId)}/ai-setup`,
-        {
-          ...key,
-          model_id: setup.modelId,
-          kind: setup.kind,
-          functions: setup.functions.map(fn => fn.toLowerCase()),
-        },
-        {
-          context: skipCaseConversion(),
-          headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
-        },
-      )
-      .pipe(map(raw => transformKeys(raw, snakeToCamel) as CourseSetupResult));
+    use: PersonalKeyUse,
+    modelDeploymentId: string,
+  ): Observable<PersonalKeyActivation> {
+    return this.http.put<PersonalKeyActivation>(`${coursePath(courseId)}/personal-keys/${use}`, {
+      modelDeploymentId,
+    });
+  }
+
+  /**
+   * Stops using a personal key: my generator, or the course tutor whoever activated it.
+   *
+   * @param courseId the course
+   * @param use generator or tutor
+   * @returns completes when nothing is activated any more
+   */
+  deactivatePersonalKey(courseId: string, use: PersonalKeyUse): Observable<unknown> {
+    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`);
   }
 
   /**

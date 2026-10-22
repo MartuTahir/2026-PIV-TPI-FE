@@ -1,34 +1,58 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
+  GenericButton,
   GenericCallout,
   GenericDisclosure,
+  GenericDrawer,
   GenericEmptyState,
+  GenericListItem,
   GenericPagination,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
+import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
- * Public, discreet, collapsed-by-default list of every retired terms version
- * (DEC-T14). Each row expands to its own full text, fetched lazily. Not a
- * primary navigation item — just a transparency drawer in the profile.
+ * Collapsed-by-default list of every terms version: the current one first, then the retired
+ * ones (DEC-T14). Each row is just its title and opens a drawer with its own full text, the
+ * retired ones fetched lazily. The current version's drawer can also offer accepting it (when the
+ * person has an older one accepted) and withdrawing the acceptance. Not a primary navigation
+ * item — just a transparency section in the profile.
  */
 @Component({
   selector: 'app-terms-history',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
+    GenericButton,
     AnnouncePaginationDirective,
     GenericCallout,
     GenericDisclosure,
+    GenericDrawer,
     GenericEmptyState,
+    GenericListItem,
     GenericPagination,
     GenericSpinner,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
+    TermsSectionChangeComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,17 +62,78 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 export class TermsHistoryComponent {
   private readonly termsService = inject(TermsService);
 
-  /** Section shown when a past version is expanded. */
+  /** Section shown when a version is opened. */
   readonly role = input.required<Role>();
+  /** Adds "withdraw my acceptance" to the footer of the current version's drawer. */
+  readonly revocable = input(false);
+  /** The person asked to withdraw their acceptance; the drawer is already closed by then. */
+  readonly revokeRequested = output<void>();
+  /** Adds "accept this version" to the footer of the current version's drawer. */
+  readonly acceptable = input(false);
+  /** The acceptance is on its way: the button waits. */
+  readonly accepting = input(false);
+  /** The person asked to accept the current version; the drawer is already closed by then. */
+  readonly acceptRequested = output<void>();
+  /** The current version's drawer was opened: reading it counts as having seen it. */
+  readonly currentOpened = output<void>();
 
   protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
+  protected readonly currentTerms = this.termsService.currentTermsResource();
 
+  /** Every version the person can open: the retired ones plus the current one. */
+  protected readonly totalVersions = computed(
+    () => (this.historyResource.value()?.totalElements ?? 0) + (this.currentTerms.value() ? 1 : 0),
+  );
+
+  protected readonly currentOpen = signal(false);
+  /** The newest retired version, the one the current one replaced; read when the current opens. */
+  private readonly previousCode = computed(() =>
+    this.page() === 0 ? (this.historyResource.value()?.content[0]?.versionCode ?? null) : null,
+  );
+  protected readonly previousResource = this.termsService.versionResource(() =>
+    this.currentOpen() ? this.previousCode() : null,
+  );
   protected readonly openVersionCode = signal<string | null>(null);
   protected readonly versionResource = this.termsService.versionResource(this.openVersionCode);
 
-  protected toggleVersion(versionCode: string, open: boolean): void {
-    this.openVersionCode.set(open ? versionCode : null);
+  /** First retired version on the page being shown, 1-based. */
+  protected rangeFrom(): number {
+    return this.page() * this.pageSize + 1;
+  }
+
+  /** Last retired version on the page being shown, 1-based. */
+  protected rangeTo(totalRetired: number): number {
+    return Math.min((this.page() + 1) * this.pageSize, totalRetired);
+  }
+
+  protected openCurrent(): void {
+    this.currentOpen.set(true);
+    this.currentOpened.emit();
+  }
+
+  /** Closes the drawer, like the withdrawal does: the outcome shows on the page, not over it. */
+  protected accept(): void {
+    this.currentOpen.set(false);
+    this.acceptRequested.emit();
+  }
+
+  protected closeCurrent(): void {
+    this.currentOpen.set(false);
+  }
+
+  /** Closes the drawer before asking: the confirmation opens over the page, not over the drawer. */
+  protected revoke(): void {
+    this.currentOpen.set(false);
+    this.revokeRequested.emit();
+  }
+
+  protected openVersion(versionCode: string): void {
+    this.openVersionCode.set(versionCode);
+  }
+
+  protected closeVersion(): void {
+    this.openVersionCode.set(null);
   }
 }

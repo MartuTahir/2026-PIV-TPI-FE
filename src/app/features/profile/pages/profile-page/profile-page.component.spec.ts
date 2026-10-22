@@ -543,7 +543,6 @@ describe('ProfilePageComponent upcoming terms notice', () => {
           provide: TermsNoticeSyncService,
           useValue: {
             serverChanges,
-            isBusy: (): boolean => false,
             check: (options?: { own?: boolean }): void => termsCheck(options),
           },
         },
@@ -587,8 +586,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     fixture.detectChanges();
   }
 
-  function findButton(text: string): HTMLButtonElement | undefined {
-    return Array.from(host.querySelectorAll('button')).find(
+  function findButton(text: string, root: ParentNode = host): HTMLButtonElement | undefined {
+    return Array.from(root.querySelectorAll('button')).find(
       button => button.textContent?.trim() === text,
     );
   }
@@ -609,66 +608,78 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(profileMe.mock.calls.length).toBeGreaterThan(meCalls);
   });
 
-  describe('a non-blocking version in force that the caller has not acknowledged', () => {
+  describe('a version in force that the caller had not accepted', () => {
     const accepted = { ...me, termsVersion: 'v0' };
 
-    it('offers to mark it as seen or accept it, since nothing else clears its dot', () => {
+    /** Opens the current version's drawer from the "Versiones" list. */
+    function openCurrentVersion(): Element | null {
+      const history = host.querySelector('app-terms-history');
+      history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+      fixture.detectChanges();
+      return history;
+    }
+
+    it('shows no banner about it: reading and accepting live in its own drawer', () => {
       createFixture(accepted);
       openSecurityTab();
 
-      expect(host.textContent).toContain('Nueva versión vigente (v1)');
-      expect(findButton('Entendido')).toBeTruthy();
+      expect(host.textContent).not.toContain('Nueva versión vigente');
+      expect(findButton('Entendido')).toBeUndefined();
+      expect(findButton('Aceptar ahora')).toBeUndefined();
     });
 
-    it('marks it as seen with the version code and lets the server decide the dots', () => {
+    it('counts opening it as seeing it, and lets the server decide the dots', () => {
       createFixture(accepted);
       openSecurityTab();
+      expect(dismissTermsNotice).not.toHaveBeenCalled();
 
-      findButton('Entendido')?.click();
-      fixture.detectChanges();
+      openCurrentVersion();
 
       expect(dismissTermsNotice).toHaveBeenCalledWith('v1');
       expect(termsCheck).toHaveBeenCalledWith({ own: true });
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
     });
 
-    it('accepts it from the notice', () => {
+    it('does not mark it again when the caller already saw it', () => {
+      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
+      openSecurityTab();
+
+      openCurrentVersion();
+
+      expect(dismissTermsNotice).not.toHaveBeenCalled();
+    });
+
+    it('offers accepting it inside its drawer, at any time, and closes the drawer', () => {
       createFixture(accepted);
       openSecurityTab();
-      const notice = Array.from(host.querySelectorAll('generic-callout')).find(callout =>
-        callout.textContent?.includes('Nueva versión vigente (v1)'),
-      );
+      const history = openCurrentVersion();
 
-      Array.from(notice?.querySelectorAll('button') ?? [])
-        .find(button => button.textContent?.trim() === 'Aceptar ahora')
-        ?.click();
+      findButton('Aceptar ahora', history ?? host)?.click();
+      fixture.detectChanges();
 
       expect(acceptTerms).toHaveBeenCalledWith('v1');
       expect(termsCheck).toHaveBeenCalledWith({ own: true });
+      expect(history?.querySelector('generic-drawer')).toBeNull();
     });
 
-    it('does not show up once the caller accepted that version or marked it as seen', () => {
-      createFixture({ ...me, termsVersion: 'v1' });
-      openSecurityTab();
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
-
-      TestBed.resetTestingModule();
-      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
-      openSecurityTab();
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
-    });
-
-    it('stays out when the version has a deadline: the grace notice covers it', () => {
-      const withDeadline = { ...currentDoc, enforcementDate: '2099-01-01T00:00:00Z' };
-      currentDoc.enforcementDate = withDeadline.enforcementDate;
+    it('offers it even when the version has a deadline, next to the grace notice', () => {
+      currentDoc.enforcementDate = '2099-01-01T00:00:00Z';
       try {
         createFixture(accepted);
         openSecurityTab();
+        const history = openCurrentVersion();
 
-        expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+        expect(findButton('Aceptar ahora', history ?? host)).toBeTruthy();
       } finally {
         currentDoc.enforcementDate = null;
       }
+    });
+
+    it('offers nothing to accept once the caller has this very version', () => {
+      createFixture({ ...me, termsVersion: 'v1' });
+      openSecurityTab();
+      const history = openCurrentVersion();
+
+      expect(findButton('Aceptar ahora', history ?? host)).toBeUndefined();
     });
   });
 
@@ -722,6 +733,78 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     );
   });
 
+  it('says outright that a version with no deadline does not have to be accepted', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Aceptarla es opcional');
+    expect(host.textContent).not.toContain('vas a tener que aceptarla');
+  });
+
+  it('says outright that a version with a deadline has to be accepted by then', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('tenés que aceptarla');
+      expect(host.textContent).toContain('15/07/2026');
+      expect(host.textContent).not.toContain('Aceptarla es opcional');
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
+  it('opens "Leer" in a drawer of its own instead of unfolding the banner', () => {
+    createFixture(me);
+    openSecurityTab();
+    expect(
+      host.querySelector('app-profile-page generic-drawer .upcoming-text, .upcoming-text'),
+    ).toBeNull();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    // The page has other drawers (the password one): this is the one holding the text.
+    const drawer = host.querySelector('.upcoming-text')?.closest('generic-drawer');
+    expect(drawer?.textContent).toContain('Versión v2');
+    expect(drawer?.textContent).toContain('Texto completo de la próxima versión.');
+    // The banner itself stays as short as before.
+    expect(host.querySelector('generic-callout .upcoming-text')).toBeNull();
+  });
+
+  it('reads the upcoming version like the others: one flow of text, then "Aceptar ahora" beside "Cerrar"', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+
+    const drawer = host.querySelector('.upcoming-text')?.closest('generic-drawer');
+    const footer = Array.from(drawer?.querySelectorAll('.confirm-actions button') ?? []);
+    // The action sits left of "Cerrar", like withdrawing does.
+    expect(footer.map(button => button.textContent?.trim())).toEqual(['Aceptar ahora', 'Cerrar']);
+    expect(drawer?.querySelector('.upcoming-text')?.getAttribute('style') ?? '').not.toContain(
+      'overflow',
+    );
+  });
+
+  it('calls the action "Aceptar ahora" whether or not the version will block', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+    TestBed.resetTestingModule();
+
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+      readUpcoming();
+      expect(findButton('Aceptar ahora')).toBeTruthy();
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
   it('shows read/accept/dismiss actions for the upcoming version', () => {
     createFixture(me);
     openSecurityTab();
@@ -746,7 +829,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
-  it('folds the text away after accepting, like tapping "Ocultar"', () => {
+  it('closes the drawer after accepting', () => {
     createFixture(me);
     openSecurityTab();
     readUpcoming();
@@ -893,16 +976,33 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
   });
 
-  it('keeps the withdraw-acceptance button inside the current terms disclosure', () => {
+  it('lists the current version first in "Versiones", with no withdraw button until it is opened', () => {
     createFixture(me);
     openSecurityTab();
 
-    const widget = host.querySelector('app-terms-acceptance');
-    const revoke = Array.from(widget?.querySelectorAll('generic-disclosure button') ?? []).find(
-      button => button.textContent?.trim() === 'Retirar mi aceptación',
-    );
+    const history = host.querySelector('app-terms-history');
+    const rows = Array.from(history?.querySelectorAll('generic-list-item') ?? []);
 
-    expect(revoke).toBeTruthy();
+    expect(rows[0]?.textContent).toContain('Versión v1 (vigente)');
+    expect(history?.querySelector('generic-drawer')).toBeNull();
+    expect(findButton('Retirar mi aceptación', history ?? host)).toBeUndefined();
+  });
+
+  it('withdraws the current acceptance from the current version drawer, closing it first', () => {
+    createFixture(me);
+    openSecurityTab();
+    const history = host.querySelector('app-terms-history');
+
+    history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+    fixture.detectChanges();
+    expect(history?.querySelector('generic-drawer')?.textContent).toContain('Texto vigente');
+
+    findButton('Retirar mi aceptación', history ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(history?.querySelector('generic-drawer')).toBeNull();
+    expect(host.textContent).toContain('Retirar mi aceptación');
+    expect(host.querySelector('generic-modal')).not.toBeNull();
   });
 
   it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
@@ -912,6 +1012,9 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Ya aceptaste esta versión');
     expect(findButton('Aceptar ahora')).toBeFalsy();
     expect(findButton('Leer')).toBeTruthy();
+
+    // The withdraw button sits with the text of the version, so it shows once that is open.
+    readUpcoming();
     expect(findButton('Retirar mi aceptación')).toBeTruthy();
   });
 
@@ -1030,7 +1133,6 @@ describe('ProfilePageComponent cancelled launch notice', () => {
           provide: TermsNoticeSyncService,
           useValue: {
             serverChanges: signal(0),
-            isBusy: (): boolean => false,
             check: (options?: { own?: boolean }): void => termsCheck(options),
           },
         },

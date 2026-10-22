@@ -1,0 +1,54 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.block,
+.version {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.header h2,
+.block h3,
+.version h4,
+.muted {
+  margin: 0;
+}
+
+.intro,
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.create,
+.version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.version-head {
+  align-items: center;
+}
+
+.versions {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version {
+  justify-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}

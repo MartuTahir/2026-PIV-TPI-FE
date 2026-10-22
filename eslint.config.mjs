@@ -85,9 +85,18 @@ export default tseslint.config(
           selector: "ImportDeclaration[source.value='zone.js']",
           message: 'FORBIDDEN #8: the app is zoneless. Do not import zone.js.',
         },
+        // The one reviewed exception (a data-less flag, `fu-session-hint`) lives in
+        // TokenStoreService.writeSessionHint() as an eslint-disable-next-line that states the reason.
+        // The second selector closes the hole where a constant hides the key from the first one.
         {
           selector:
             "CallExpression[callee.object.name='localStorage'][callee.property.name='setItem'][arguments.0.value=/token|role|jwt|session|secret/i]",
+          message:
+            'FORBIDDEN #10: never keep auth tokens or roles in localStorage (use the gateway session cookie).',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='localStorage'][callee.property.name='setItem'][arguments.0.name=/token|role|jwt|session|secret/i]",
           message:
             'FORBIDDEN #10: never keep auth tokens or roles in localStorage (use the gateway session cookie).',
         },

@@ -35,6 +35,7 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   closed = false;
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onopen: (() => void) | null = null;
   private readonly listeners = new Map<string, EventListener[]>();
 
   constructor(
@@ -279,6 +280,47 @@ describe('NotificationsService', () => {
     FakeEventSource.last?.emit('message', ': keep-alive');
     expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(0);
+  });
+
+  it('counts every time the stream connects, so a reconnection can be told apart', () => {
+    service.connectStream();
+    expect(service.streamOpens()).toBe(0);
+
+    FakeEventSource.last?.onopen?.();
+    FakeEventSource.last?.onopen?.();
+
+    expect(service.streamOpens()).toBe(2);
+  });
+
+  it('counts the terms notices that arrive on the stream, and only those', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Llegó',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/profile',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.termsNotices()).toBe(0);
+
+    arrive('n-1', 'TERMS_VERSION_SCHEDULED');
+    arrive('n-2', 'TERMS_VERSION_SCHEDULE_CANCELLED');
+    arrive('n-3', 'CHALLENGE_PUBLISHED');
+
+    expect(service.termsNotices()).toBe(2);
   });
 
   it('reads a snake_case stream event as camelCase', () => {
