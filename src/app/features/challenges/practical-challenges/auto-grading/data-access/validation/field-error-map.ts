@@ -20,6 +20,7 @@ const CARD_FIELDS: Readonly<Record<string, CardServerErrorField>> = {
   name: 'name',
   points: 'points',
   scoring: 'scoring',
+  visibility: 'visibility',
   select: 'select',
   'select.classes': 'classes',
   'select.methods': 'methods',

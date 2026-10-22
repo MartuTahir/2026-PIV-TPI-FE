@@ -1,5 +1,6 @@
 import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable, catchError, throwError } from 'rxjs';
 
@@ -16,6 +17,7 @@ import {
   ReviewAction,
   ReviewError,
   ReviewFailureKind,
+  StudentCodeReviews,
 } from './code-review.models';
 
 const encode = (value: string): string => encodeURIComponent(value);
@@ -70,6 +72,21 @@ export class CodeReviewService {
     return this.http.resource<CodeReviewList>(() => {
       const id = attemptId();
       return id ? this.base(id) : undefined;
+    });
+  }
+
+  /**
+   * Published rounds of the student's own attempt (read only). The failure is not toasted: the
+   * code stays readable without the comments, and a foreign attempt answers 404 on purpose.
+   */
+  studentReview(attemptId: () => string | undefined): ResourceRef<StudentCodeReviews | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<StudentCodeReviews>(
+          `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/code-reviews`,
+          { context: inlineErrors() },
+        ),
     });
   }
 

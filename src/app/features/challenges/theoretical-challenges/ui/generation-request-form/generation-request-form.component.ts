@@ -141,9 +141,12 @@ const sumOf = (split: object): number =>
 
       <fieldset
         class="group"
-        [attr.aria-describedby]="'type-sum' + (errors().typePercent ? ' type-error' : '')"
+        [attr.aria-describedby]="'type-hint type-sum' + (errors().typePercent ? ' type-error' : '')"
       >
         <legend>{{ 'theoretical.generator.form.typeSplit' | t }}</legend>
+        <p id="type-hint" class="hint">
+          {{ 'theoretical.generator.form.typeSplitHint' | t: { count: types.length } }}
+        </p>
         <div class="split">
           @for (type of types; track type) {
             <generic-input

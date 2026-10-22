@@ -72,11 +72,25 @@
           (save)="saveThreshold($event)"
           (modalClosed)="closeModal()"
         />
-      } @else {
+      } @else if (activeTab() === 'alerts') {
         <app-active-alerts-list
           [alerts]="alerts()"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"
+        />
+      } @else if (manualAlertsResource.error()) {
+        <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
+          <p>{{ 'admin.alerts.manual.list.loadErrorBody' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="manualAlertsResource.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <app-manual-alerts-list
+          [alerts]="manualAlerts()"
+          [courseNames]="courses.names()"
+          [authorNames]="manualAlertAuthors()"
+          (create)="openManualAlert()"
         />
       }
     }

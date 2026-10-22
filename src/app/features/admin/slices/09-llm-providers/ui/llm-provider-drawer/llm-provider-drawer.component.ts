@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   CredentialField,
@@ -87,6 +87,7 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
 })
 export class LlmProviderDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly mode = input.required<ProviderDrawerMode>();
   /** Installed protocols (add) or the card's own protocol (edit/rotate). */
@@ -226,7 +227,7 @@ export class LlmProviderDrawerComponent {
   /** "Rotada el …" or "Cargada el …" of the key being rotated. */
   readonly keyDate = computed(() => {
     const card = this.card();
-    return card ? keyDateText(card, this.i18n, formatDate) : '';
+    return card ? keyDateText(card, this.i18n, value => this.regional.date(value)) : '';
   });
 
   /** Text of the test badge: latency, or what the provider said. */

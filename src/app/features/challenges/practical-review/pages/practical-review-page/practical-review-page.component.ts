@@ -31,6 +31,11 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
+import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
+import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
+import { ResolutionMode } from '../../../practical-challenges/data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -52,7 +57,11 @@ import {
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
-import { CodeCommentDraft, ReviewError } from '../../data-access/code-review.models';
+import {
+  CodeCommentDraft,
+  CodeReviewView,
+  ReviewError,
+} from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
@@ -178,6 +187,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
+    InlineResultComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -381,6 +391,43 @@ export class PracticalReviewPageComponent {
 
   // ---- Practical: correction, submission and code ----
   readonly correction = this.service.correction(this.technicalId);
+
+  // ---- Inline attempts (bug hunting, completion, SQL) ----
+  // They have no engine correction: the read above answers 404 and their result is inline/result.
+  // Only then is the attempt asked how it was solved, so an attempt solved on the desktop reads
+  // exactly what it always did.
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly inlineApi = inject(InlineAttemptService);
+  private readonly attemptContext = this.challenges.attemptContextResource(() =>
+    !this.isTeacher && this.correctionFailure() === 'unavailable'
+      ? (this.attemptId() ?? undefined)
+      : undefined,
+  );
+  /** Whether the student reviews an attempt that was solved in the browser. */
+  readonly isInline = computed(() => {
+    const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
+    return detail?.id === this.attemptId() && detail?.resolutionMode === ResolutionMode.Inline;
+  });
+  private readonly inlineResultResource = this.inlineApi.resultResource(() =>
+    this.isInline() ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The grade of an inline attempt, with the verdict of each item. */
+  readonly inlineResult = computed(() => {
+    const wire = this.inlineResultResource.hasValue()
+      ? this.inlineResultResource.value()
+      : undefined;
+    return wire?.attempt_id === this.attemptId() && wire?.status === 'GRADED'
+      ? toInlineResult(wire)
+      : undefined;
+  });
+  /** Whether it is still being found out if the missing correction is an inline attempt. */
+  readonly inlinePending = computed(
+    () =>
+      this.correctionFailure() === 'unavailable' &&
+      !this.inlineResult() &&
+      (this.attemptContext.isLoading() ||
+        (this.isInline() && this.inlineResultResource.isLoading())),
+  );
   readonly submission = this.service.submission(this.technicalId);
   readonly detailsOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,
@@ -440,7 +487,16 @@ export class PracticalReviewPageComponent {
   readonly codeReviews = this.reviews.review(() =>
     this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
   );
-  readonly reviewList = computed(() => this.codeReviews.value() ?? null);
+  // ---- student only: the published rounds of the attempt, read only ----
+  /** Read only while the student has the code open; a teacher uses the full review above. */
+  readonly studentReviews = this.reviews.studentReview(() =>
+    !this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** `hasValue` first: reading the value of a resource in error state throws. */
+  readonly reviewList = computed<CodeReviewView | null>(() => {
+    if (this.isTeacher) return this.codeReviews.value() ?? null;
+    return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);

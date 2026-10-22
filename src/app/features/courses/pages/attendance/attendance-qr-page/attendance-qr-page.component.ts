@@ -16,8 +16,8 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericEmptyState,
+  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSearchField,
@@ -27,7 +27,10 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceMark,
@@ -48,7 +51,6 @@ import {
   DEFAULT_NEXT_STUDENT_KEY,
   attendanceStudentName,
 } from '../../../data-access/attendance/attendance.models';
-import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
@@ -77,8 +79,8 @@ interface PollKey {
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
     GenericEmptyState,
+    GenericModal,
     GenericSelect,
     GenericSearchField,
     GenericSkeleton,
@@ -88,6 +90,7 @@ interface PollKey {
     AttendanceQrProjectorComponent,
     AttendanceHelpComponent,
     AttendanceStatusChipComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -127,14 +130,6 @@ interface PollKey {
         </header>
 
         <generic-tabs [tabs]="tabs()" [(activeId)]="activeTab" />
-
-        @if (feedback(); as message) {
-          <div aria-live="polite">
-            <generic-callout tone="danger">
-              <p>{{ message }}</p>
-            </generic-callout>
-          </div>
-        }
 
         @if (activeTab() === 'panel') {
           <section
@@ -315,10 +310,45 @@ interface PollKey {
         }
       </div>
     }
+
+    <generic-modal
+      appOverlayFocus
+      size="sm"
+      [open]="leaving()"
+      [title]="'courses.attendance.qr.leave.title' | t"
+      [closeLabel]="'courses.common.close' | t"
+      (closed)="cancelLeave()"
+    >
+      <p>{{ 'courses.attendance.qr.leave.body' | t }}</p>
+      <div class="modal-actions">
+        <generic-button block variant="secondary" cdkFocusInitial (click)="cancelLeave()">
+          {{ 'courses.attendance.qr.leave.stay' | t }}
+        </generic-button>
+        <generic-button
+          block
+          variant="danger"
+          [disabled]="isChangingStatus()"
+          (click)="confirmLeave()"
+        >
+          {{ 'courses.attendance.qr.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
   `,
   styles: `
     .loading {
       display: grid;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .modal-actions generic-button {
+      flex: 1 1 0;
+      min-width: 0;
     }
 
     .qr {
@@ -468,10 +498,10 @@ interface PollKey {
     }
   `,
 })
-export class AttendanceQrPageComponent {
+export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly service = inject(AttendanceService);
-  private readonly toasts = inject(AttendanceToastService);
+  private readonly toast = inject(ToastService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
@@ -483,10 +513,12 @@ export class AttendanceQrPageComponent {
   protected readonly canWrite = this.facade.canWrite;
 
   protected readonly activeTab = signal('panel');
+  /** Whether the question about closing the class is open, because the professor is leaving. */
+  protected readonly leaving = signal(false);
+  private leaveAnswer?: (canLeave: boolean) => void;
   protected readonly levelFilter = signal<string>('');
   protected readonly networkFilter = signal<string>('');
   protected readonly isChangingStatus = signal(false);
-  protected readonly feedback = signal('');
   /** The alert list can be folded away to leave the roster in view. */
   protected readonly showAlerts = signal(false);
 
@@ -725,7 +757,7 @@ export class AttendanceQrPageComponent {
     this.service.resolveAlert(classId, alert.id, action, studentId).subscribe({
       next: () => {
         this.actionCount++;
-        this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
+        this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
@@ -740,7 +772,6 @@ export class AttendanceQrPageComponent {
     if (!classId || !present || !absent) return;
     if (sameAttendanceMark(change.mark, this.marks()[change.studentId] ?? change.mark)) return;
     const statusId = change.mark.present ? present.id : absent.id;
-    this.feedback.set('');
     this.pendingMarks.update(current => ({ ...current, [change.studentId]: change.mark }));
     this.saveQueue.next({ classId, change, statusId });
   }
@@ -754,7 +785,7 @@ export class AttendanceQrPageComponent {
     const { change, statusId, saved } = outcome;
     if (saved) {
       this.actionCount++;
-      this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
+      this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
       this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
       this.detail.set(saved);
     } else {
@@ -776,11 +807,50 @@ export class AttendanceQrPageComponent {
     });
   }
 
+  /**
+   * Asked by the route guard before any navigation leaves the page. A class still open asks first:
+   * leaving closes it, and staying keeps it running.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.canWrite() || !this.isOpen() || !this.detail.value()) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  protected cancelLeave(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(false);
+    this.leaveAnswer = undefined;
+  }
+
+  /** Closes the class and lets the navigation go on; if it cannot be closed the page stays. */
+  protected confirmLeave(): void {
+    const classId = this.classId();
+    if (!classId || this.isChangingStatus()) return;
+    this.isChangingStatus.set(true);
+    this.service.closeClass(classId).subscribe({
+      next: updated => {
+        this.isChangingStatus.set(false);
+        this.classStatus.set(updated.status);
+        this.leaving.set(false);
+        this.leaveAnswer?.(true);
+        this.leaveAnswer = undefined;
+      },
+      error: (error: unknown) => {
+        this.isChangingStatus.set(false);
+        this.showError(error);
+        this.cancelLeave();
+      },
+    });
+  }
+
   protected toggleClass(): void {
     const classId = this.classId();
     if (!classId || this.isChangingStatus()) return;
     this.isChangingStatus.set(true);
-    this.feedback.set('');
     const request = this.isOpen()
       ? this.service.closeClass(classId)
       : this.service.reopenClass(classId);
@@ -819,6 +889,6 @@ export class AttendanceQrPageComponent {
   }
 
   private showError(error: unknown): void {
-    this.feedback.set(attendanceErrorMessage(error, this.i18n));
+    this.toast.error(attendanceErrorMessage(error, this.i18n));
   }
 }
