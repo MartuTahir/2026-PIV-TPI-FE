@@ -56,6 +56,23 @@ import {
  * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
  * models of every provider; picking one that is not registered registers it on save (ADR-027).
  */
+/**
+ * Whether an optional function's card can show: hidden until the first answer and when the read
+ * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
+ *
+ * @param resource the function's assignment read
+ * @returns whether to show its card
+ */
+function readable(
+  resource: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error' | 'isLoading'>,
+): boolean {
+  const error = resource.error();
+  if (error) {
+    return isUnassigned(error);
+  }
+  return !resource.isLoading() || resource.value() !== undefined;
+}
+
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
@@ -90,12 +107,19 @@ export class LlmFunctionsPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
-   * practical generator shows only once llm-service knows the function.
+   * practical grader and generator show only while llm-service can read them.
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(
-      fn => fn.key !== 'AUTHORING' || this.authoringSupported(),
-    ),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
+      if (fn.key === 'PRACTICAL_GRADER') {
+        return readable(this.practicalGrader);
+      }
+      return fn.key !== 'AUTHORING' || readable(this.authoring);
+    }),
+  );
+  /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
+  readonly chatModerationBefore = computed<LlmFunction>(() =>
+    this.functions().some(fn => fn.key === 'PRACTICAL_GRADER') ? 'PRACTICAL_GRADER' : 'EMBEDDING',
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -104,25 +128,20 @@ export class LlmFunctionsPanelComponent {
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
-  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
-  readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   /**
-   * Read in a course too: an llm-service that does not know AUTHORING answers other than 409, and
-   * the card hides instead of failing the screen, so it stays out of `singles`.
+   * The practical grader and generator are read in a course too: an llm-service that cannot read
+   * them (does not know AUTHORING, or answers 503 for the grader) hides their card instead of
+   * failing the screen, so they stay out of `singles`.
    */
+  readonly practicalGrader = this.models.singleResource(
+    'PRACTICAL_GRADER',
+    () => this.scope().kind !== 'mine',
+  );
+  readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
-  /** Hidden until the first answer; a reload keeps the card while the last value stays. */
-  readonly authoringSupported = computed(() => {
-    const error = this.authoring.error();
-    if (error) {
-      return isUnassigned(error);
-    }
-    return !this.authoring.isLoading() || this.authoring.value() !== undefined;
-  });
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
-    this.practicalGrader,
     this.generator,
     this.embedding,
   ];

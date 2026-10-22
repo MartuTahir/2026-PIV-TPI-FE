@@ -37,7 +37,7 @@
     <div class="grid">
       @for (fn of functions(); track fn.key) {
         <!-- the chat moderator goes right before the practical grader, side by side -->
-        @if (fn.key === 'PRACTICAL_GRADER' && !isCourse()) {
+        @if (fn.key === chatModerationBefore() && !isCourse()) {
           <app-chat-moderation-card
             [loading]="chatModerationChain.isLoading()"
             [choices]="choices()"

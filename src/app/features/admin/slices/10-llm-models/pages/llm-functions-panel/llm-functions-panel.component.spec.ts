@@ -211,6 +211,19 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
+  it('aPracticalGraderThatCannotBeRead_hidesItsCardAndKeepsTheChatModerator', () => {
+    const host = render();
+    resources['practical_grader'].error.set(problem(503));
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+    expect(host.textContent).not.toContain('Corrector prácticos');
+    const moderator = host.querySelector('app-chat-moderation-card');
+    expect(moderator?.nextElementSibling?.textContent).toContain('Embeddings');
+  });
+
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
     render();
     resources['authoring'].error.set(problem(409));
