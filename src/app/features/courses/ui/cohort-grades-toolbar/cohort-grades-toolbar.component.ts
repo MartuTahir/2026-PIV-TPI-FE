@@ -18,8 +18,8 @@ import { TPipe } from '../../../../core/i18n';
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, the export action and the
- * cards/list toggle on the first row, then the labelled filters. The section filter narrows the
- * challenge columns, so a roadmap with many challenges still fits the screen.
+ * cards/list toggle on the first row, then the labelled filters. The section and challenge-type
+ * filters narrow the challenge scope across practical and theoretical challenges.
  *
  * TEMPORARY: while the challenges screen is retired, a professor reaches the manual correction
  * queue and the submission tracking of each challenge from here.
@@ -74,6 +74,7 @@ import { TPipe } from '../../../../core/i18n';
             </span>
           </generic-button>
           <generic-view-toggle
+            size="control"
             [(mode)]="viewMode"
             [groupLabel]="'courses.grades.toolbar.viewGroup' | t"
             [cardsLabel]="'courses.grades.toolbar.cards' | t"
@@ -99,6 +100,14 @@ import { TPipe } from '../../../../core/i18n';
           [label]="'courses.grades.toolbar.status' | t"
           [options]="statusOptions()"
         />
+        @if (typeOptions().length > 1) {
+          <generic-select
+            class="filter"
+            [(value)]="contentType"
+            [label]="'courses.grades.toolbar.type' | t"
+            [options]="typeOptions()"
+          />
+        }
         @if (sectionOptions().length > 2) {
           <generic-select
             class="filter"
@@ -118,6 +127,8 @@ export class CohortGradesToolbarComponent {
   readonly groupOptions = input.required<GenericSelectOption[]>();
   /** Course status options, the first one meaning "every status". */
   readonly statusOptions = input.required<GenericSelectOption[]>();
+  /** Challenge modality options (All, Practical, Theoretical). */
+  readonly typeOptions = input<GenericSelectOption[]>([]);
   /**
    * Roadmap section options, the first one meaning "every section"; shown only when the roadmap
    * has more than one section.
@@ -135,7 +146,9 @@ export class CohortGradesToolbarComponent {
   readonly groupId = model('');
   /** Selected course status, `''` for every status. */
   readonly status = model('');
-  /** Section whose challenges are shown as columns, `''` for every section. */
+  /** Selected challenge content type (`'PRACTICAL' | 'THEORETICAL'`), `''` for every type. */
+  readonly contentType = model('');
+  /** Section whose challenges are shown, `''` for every section. */
   readonly sectionId = model('');
   readonly viewMode = model<ViewMode>('list');
 

@@ -125,6 +125,7 @@ export interface CourseGradeBreakdown {
 
 /** Roadmap node fields the gradebook needs; the rest of the editor contract is ignored. */
 export interface GradebookRoadmapNodeDto {
+  type?: string | null;
   name?: string | null;
   sortOrder?: number | null;
   mandatory?: boolean | null;
@@ -153,6 +154,7 @@ export interface GradebookColumn {
   sectionName: string;
   mandatory: boolean;
   approvalThreshold: number | null;
+  contentType?: GradeContentType | null;
 }
 
 /** A student row source: a validated student of the cohort. */

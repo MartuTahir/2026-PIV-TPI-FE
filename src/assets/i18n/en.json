@@ -12326,6 +12326,10 @@
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
+        "type": "Challenge type",
+        "allTypes": "All types",
+        "typePractical": "Practical",
+        "typeTheoretical": "Theoretical",
         "viewGroup": "Grades view",
         "cards": "Cards",
         "cardsTitle": "Show as cards",
@@ -12337,10 +12341,16 @@
         "student": "Student",
         "studentNumber": "File number {{ number }}",
         "noStudentNumber": "No file number",
-        "final": "Final grade",
+        "practical": "Practical",
+        "theoretical": "Theoretical",
+        "modalityCount": "{{ passed }}/{{ total }} passed",
+        "modalityPending": "{{ count }} pending",
+        "noChallengesOfType": "No challenges",
+        "final": "Current grade",
         "status": "Status",
         "optional": "optional",
         "detail": "Breakdown",
+        "viewBreakdown": "Show the breakdown of {{ name }}",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
         "noScore": "No grade"
@@ -12386,12 +12396,16 @@
         "noun": "students",
         "nav": "Grades pagination"
       },
+      "drawer": {
+        "counter": "Student {{ index }} of {{ total }}",
+        "previousStudent": "Previous student",
+        "nextStudent": "Next student"
+      },
       "breakdown": {
         "open": "Show the breakdown of {{ name }}",
         "openShort": "Show breakdown",
         "close": "Close breakdown",
-        "hide": "Hide the breakdown of {{ name }}",
-        "hideShort": "Hide breakdown",
+        "focused": "Focused challenge",
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
@@ -12401,17 +12415,29 @@
         "threshold": "Passes above {{ threshold }}",
         "mandatory": "Mandatory",
         "optional": "Optional",
-        "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "No attempts yet.",
+        "previousAttempts": "Previous attempts ({{ count }})",
         "telemetry": "View telemetry",
         "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "correct": "Grade submission",
+        "correctNamed": "Grade {{ attempt }} in {{ challenge }}",
+        "type": {
+          "PRACTICAL": "Practical",
+          "THEORETICAL": "Theoretical"
+        },
         "backToStudent": "Back to the student's breakdown",
         "empty": "This student has no graded challenges yet.",
         "counted": "Counts toward the grade",
+        "countedHint": "The Challenge Engine picks the attempt that counts toward the grade following the course grading rules. The other attempts stay as history.",
         "attempt": "Attempt {{ number }}",
         "attemptOther": "Extra attempt",
-        "score": "Grade: {{ score }}",
-        "submittedAt": "Submitted on {{ date }}",
+        "fields": {
+          "category": "Category",
+          "submitted": "Submission",
+          "status": "Status",
+          "verdict": "Verdict",
+          "score": "Grade"
+        },
         "late": "Submitted late",
         "category": {
           "NORMAL": "Regular",
@@ -12436,7 +12462,8 @@
           "EXPIRED": "Expired",
           "CANCELLED": "Cancelled",
           "ABANDONED": "Abandoned"
-        }
+        },
+        "current": "Current grade"
       },
       "export": {
         "button": "Export CSV",
@@ -12445,7 +12472,8 @@
       },
       "csv": {
         "studentNumber": "File number"
-      }
+      },
+      "helpAria": "How grades are computed"
     },
     "calibration": {
       "reason": {
