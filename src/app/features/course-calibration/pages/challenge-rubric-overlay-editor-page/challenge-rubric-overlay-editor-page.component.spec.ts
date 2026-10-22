@@ -207,6 +207,95 @@ describe('ChallengeRubricOverlayEditorPageComponent', () => {
     ]);
   });
 
+  it('replaysThePublishKeyWhenItsAnswerWasLost', () => {
+    render({ ...OVERLAY, custom_dimensions: [dimension('a', 100)] });
+    api['publish']
+      .mockReturnValueOnce(throwError(() => failure(0)))
+      .mockReturnValueOnce(of(undefined));
+
+    page.publish();
+    page.publish();
+
+    const keys = api['publish'].mock.calls.map(call => call[1] as string);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    expect(toast.success).toHaveBeenCalledWith('courses.calibration.overlays.editor.published');
+  });
+
+  it('publishesThePendingRetryEvenWhenTheDraftIsNoLongerSaveable', () => {
+    render({ ...OVERLAY, custom_dimensions: [dimension('a', 100)] });
+    api['publish']
+      .mockReturnValueOnce(throwError(() => failure(503)))
+      .mockReturnValueOnce(of(undefined));
+    page.publish();
+    api['save'].mockReturnValue(throwError(() => failure(409)));
+
+    page.publish();
+
+    expect(api['publish']).toHaveBeenCalledTimes(2);
+    expect(page.stale()).toBe(false);
+    expect(toast.success).toHaveBeenCalledWith('courses.calibration.overlays.editor.published');
+  });
+
+  it('explainsAConflictOnTheNextVersionInsteadOfAskingToReloadTheDraft', () => {
+    render({ ...OVERLAY, state: 'PUBLISHED' });
+    api['nextVersion'].mockReturnValue(throwError(() => failure(409)));
+
+    page.createNextVersion();
+
+    expect(page.stale()).toBe(false);
+    expect(page.actionError()).toBe('courses.calibration.overlays.errors.nextConflict');
+  });
+
+  it('keepsTheErrorsOfTheFieldsThatDidNotChange', () => {
+    render({
+      ...OVERLAY,
+      name: '',
+      custom_dimensions: [dimension('a', null), dimension('b', null)],
+    });
+    page.save();
+    expect(page.errorOf('0.weight')).not.toBe('');
+
+    const [first, second] = page.dimensions();
+    page.setDimensions([{ ...first, weight: 50 }, second]);
+
+    expect(page.errorOf('0.weight')).toBe('');
+    expect(page.errorOf('1.weight')).not.toBe('');
+    expect(page.errorOf('name')).not.toBe('');
+
+    page.setDimensions([page.dimensions()[0]]);
+
+    expect(page.errorOf('1.weight')).toBe('');
+    expect(page.errorOf('name')).not.toBe('');
+  });
+
+  it('asksBeforeLeavingWithUnsavedEditsAndLetsTheSavedDraftGo', () => {
+    render();
+    expect(page.canLeave('/elsewhere')).toBe(true);
+
+    page.setName('Otra');
+    expect(page.canLeave('/elsewhere')).toBe(false);
+    expect(page.leaveTarget()).toBe('/elsewhere');
+
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    page.leave();
+    expect(navigateByUrl).toHaveBeenCalledWith('/elsewhere');
+
+    page.save();
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
+  it('asksTheBrowserBeforeClosingTheTabWithUnsavedEdits', () => {
+    render();
+    const event = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(event);
+    expect(event.defaultPrevented).toBe(false);
+
+    page.userPrompt.set('Otro mensaje');
+    page.onBeforeUnload(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('doesNotLetAReadOnlyTeacherEditOrSave', () => {
     const element = render(OVERLAY, { canWrite: false });
 

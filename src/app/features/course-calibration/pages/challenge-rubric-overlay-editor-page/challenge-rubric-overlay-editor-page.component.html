@@ -130,4 +130,23 @@
       </div>
     }
   }
+
+  @if (leaveTarget()) {
+    <generic-modal
+      [open]="true"
+      [title]="'courses.calibration.overlays.leave.title' | t"
+      [closeLabel]="'courses.calibration.overlays.leave.stay' | t"
+      (closed)="stay()"
+    >
+      <p>{{ 'courses.calibration.overlays.leave.body' | t }}</p>
+      <div footer class="actions">
+        <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="stay()">
+          {{ 'courses.calibration.overlays.leave.stay' | t }}
+        </generic-button>
+        <generic-button variant="danger" size="sm" (click)="leave()">
+          {{ 'courses.calibration.overlays.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
 </section>

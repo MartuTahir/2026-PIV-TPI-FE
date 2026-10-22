@@ -42,10 +42,23 @@ describe('ChallengeRubricOverlaysPageComponent', () => {
   let page: ChallengeRubricOverlaysPageComponent;
   let api: Record<string, Mock>;
   let navigate: Mock;
+  let rubricsResource: FakeResource<Page<RubricVersion> | undefined>;
 
   function render(
-    options: { versions?: RubricOverlay[]; rubrics?: RubricVersion[]; canWrite?: boolean } = {},
+    options: {
+      versions?: RubricOverlay[];
+      rubrics?: RubricVersion[];
+      canWrite?: boolean;
+      rubricsState?: 'loading' | 'failed';
+    } = {},
   ): HTMLElement {
+    rubricsResource = fakeResource<Page<RubricVersion> | undefined>(
+      options.rubricsState
+        ? undefined
+        : { items: options.rubrics ?? [rubric('r1', 'PUBLISHED', 1), rubric('r2', 'DRAFT', 2)] },
+    );
+    rubricsResource.isLoading.set(options.rubricsState === 'loading');
+    rubricsResource.error.set(options.rubricsState === 'failed' ? new Error('down') : undefined);
     api = {
       versionsResource: vi.fn((): FakeResource<RubricOverlayPage | undefined> =>
         fakeResource({ items: options.versions ?? [] }),
@@ -61,10 +74,7 @@ describe('ChallengeRubricOverlaysPageComponent', () => {
         {
           provide: CourseRubricsService,
           useValue: {
-            rubricsResource: (): FakeResource<Page<RubricVersion> | undefined> =>
-              fakeResource({
-                items: options.rubrics ?? [rubric('r1', 'PUBLISHED', 1), rubric('r2', 'DRAFT', 2)],
-              }),
+            rubricsResource: (): FakeResource<Page<RubricVersion> | undefined> => rubricsResource,
           },
         },
         {
@@ -145,6 +155,25 @@ describe('ChallengeRubricOverlaysPageComponent', () => {
 
     expect(page.createError()).toBe('courses.calibration.overlays.errors.invalid');
     expect(page.creating()).toBe(false);
+  });
+
+  it('doesNotClaimTheCourseHasNoPublishedRubricWhileTheyLoad', () => {
+    const element = render({ rubricsState: 'loading' });
+
+    expect(element.textContent).not.toContain('courses.calibration.overlays.noBaseline');
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
+  });
+
+  it('offersARetryWhenTheCourseRubricsFailToLoad', () => {
+    const element = render({ rubricsState: 'failed' });
+
+    expect(element.textContent).not.toContain('courses.calibration.overlays.noBaseline');
+    expect(element.textContent).toContain('courses.calibration.overlays.baselineLoadError');
+    const retry = [...element.querySelectorAll('generic-button')].find(button =>
+      button.textContent?.includes('courses.calibration.retry'),
+    ) as HTMLElement;
+    retry.click();
+    expect(rubricsResource.reload).toHaveBeenCalled();
   });
 
   it('hidesTheCreationFormFromAReadOnlyTeacher', () => {

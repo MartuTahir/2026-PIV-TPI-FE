@@ -10,7 +10,7 @@
 @if (dimensions().length === 0) {
   <p class="muted">{{ 'courses.calibration.overlays.editor.noDimensions' | t }}</p>
 }
-@for (dimension of dimensions(); track $index; let i = $index) {
+@for (dimension of dimensions(); track idAt($index); let i = $index) {
   <generic-disclosure
     [title]="titleOf(dimension, i)"
     [summary]="summaryOf(dimension)"
@@ -103,7 +103,7 @@
       </fieldset>
       @if (editable()) {
         <div class="actions">
-          <generic-button variant="ghost" size="sm" (click)="remove(i)">
+          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="remove(i)">
             {{ 'courses.calibration.packs.editor.removeDimension' | t }}
           </generic-button>
         </div>

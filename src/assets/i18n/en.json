@@ -12378,6 +12378,13 @@
         "emptyBody": "Create a draft to define its dimensions.",
         "loadError": "The versions of this challenge could not be loaded.",
         "loadOneError": "This version could not be loaded.",
+        "baselineLoadError": "The course rubrics could not be loaded.",
+        "leave": {
+          "title": "Leave without saving the rubric?",
+          "body": "The changes you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
         "editor": {
           "title": "Challenge rubric",
           "intro": "Define one or more dimensions, each with a criterion, a weight and the three anchors (behavior, example and score). To publish, the weights must add up to 100.",
@@ -12402,7 +12409,8 @@
           "noDimensions": "Add at least one dimension to publish.",
           "invalid": "The server rejected the rubric: {{ detail }}",
           "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
-          "notPublishable": "The rubric is no longer a draft that can be published. Reload it."
+          "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state."
         }
       }
     },

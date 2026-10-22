@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -34,7 +42,7 @@ export class CustomDimensionsEditorComponent {
   readonly dimensions = input.required<readonly PackDimension[]>();
   /** Whether the fields can be changed. */
   readonly editable = input(false);
-  /** Whether adding is blocked (a save or a publish is running). */
+  /** Whether adding and removing are blocked (a save or a publish is running). */
   readonly busy = input(false);
   /** Field errors addressed as `index.field`, and `dimensions` for the whole list. */
   readonly errors = input<Readonly<Record<string, string>>>({});
@@ -46,6 +54,38 @@ export class CustomDimensionsEditorComponent {
   readonly keyMax = PACK_KEY_MAX;
   readonly labelMax = PACK_LABEL_MAX;
   readonly totalWeight = computed(() => weightTotal(this.dimensions()).total);
+
+  private lastId = 0;
+  /** Where the last removal was, so the ids of the dimensions after it move up with them. */
+  private removedAt: number | null = null;
+  /**
+   * A stable id per dimension for the `@for` track: every edit replaces the dimension object and
+   * its key can be typed, so neither identifies it; an index would hand a removed dimension's
+   * disclosure and focus to the one after it.
+   */
+  private readonly ids = linkedSignal<readonly PackDimension[], number[]>({
+    source: this.dimensions,
+    computation: (dimensions, previous) => {
+      const removedAt = this.removedAt;
+      this.removedAt = null;
+      const before = previous?.value ?? [];
+      if (before.length === dimensions.length) {
+        return before;
+      }
+      if (removedAt !== null && before.length === dimensions.length + 1) {
+        return before.filter((_, i) => i !== removedAt);
+      }
+      if (before.length > 0 && before.length + 1 === dimensions.length) {
+        return [...before, this.newId()];
+      }
+      return dimensions.map(() => this.newId());
+    },
+  });
+
+  /** @param index a dimension's position @returns its id for the track */
+  idAt(index: number): number {
+    return this.ids()[index] ?? -index - 1;
+  }
 
   /** @param level anchor level @returns the i18n key of its heading */
   levelKey(level: string): string {
@@ -86,6 +126,7 @@ export class CustomDimensionsEditorComponent {
   }
 
   remove(index: number): void {
+    this.removedAt = index;
     this.dimensionsChange.emit(this.dimensions().filter((_, i) => i !== index));
   }
 
@@ -108,6 +149,11 @@ export class CustomDimensionsEditorComponent {
         },
       };
     });
+  }
+
+  private newId(): number {
+    this.lastId += 1;
+    return this.lastId;
   }
 
   private patch(index: number, change: (dimension: PackDimension) => PackDimension): void {

@@ -8,7 +8,16 @@
   @if (canWrite()) {
     <section class="block" aria-labelledby="overlays-create-title">
       <h3 id="overlays-create-title">{{ 'courses.calibration.overlays.createTitle' | t }}</h3>
-      @if (baselineOptions().length === 0) {
+      @if (rubrics.isLoading() && !rubrics.value()) {
+        <generic-skeleton variant="text" [lines]="2" />
+      } @else if (rubrics.error() && !rubrics.value()) {
+        <generic-callout tone="danger" [live]="true">
+          <p>{{ 'courses.calibration.overlays.baselineLoadError' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="rubrics.reload()">
+            {{ 'courses.calibration.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (baselineOptions().length === 0) {
         <p class="muted">{{ 'courses.calibration.overlays.noBaseline' | t }}</p>
       } @else {
         <div class="create">

@@ -468,6 +468,8 @@ export const COURSES_ROUTES: Routes = [
                   {
                     path: ':versionId',
                     title: titleOf('courses.routes.calibrationOverlay.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [unsavedChangesGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component').then(
                         m => m.ChallengeRubricOverlayEditorPageComponent,

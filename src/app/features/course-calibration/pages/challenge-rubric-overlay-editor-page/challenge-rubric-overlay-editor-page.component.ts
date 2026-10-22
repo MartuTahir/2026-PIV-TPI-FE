@@ -19,6 +19,7 @@ import {
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
+  GenericModal,
   GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -28,6 +29,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { failureAnswer } from '../../data-access/calibration.models';
+import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { PackDimension } from '../../data-access/catalogs.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 import {
@@ -36,7 +38,7 @@ import {
   withEveryAnchor,
 } from '../../data-access/custom-dimensions';
 import { ChallengeRubricOverlaysService, OverlayAddress } from '../../data-access/overlays-api';
-import { OVERLAY_NAME_MAX, OverlayInput } from '../../data-access/overlays.models';
+import { OVERLAY_NAME_MAX, OverlayInput, RubricOverlay } from '../../data-access/overlays.models';
 import { CustomDimensionsEditorComponent } from '../../ui/custom-dimensions-editor/custom-dimensions-editor.component';
 
 /** A field that failed the check, addressed as `index.field` (`0.weight`, `1.low.behavior`). */
@@ -62,6 +64,7 @@ type FieldErrors = Readonly<Record<string, string>>;
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
+    GenericModal,
     GenericSkeleton,
     GenericTextarea,
     TPipe,
@@ -69,8 +72,9 @@ type FieldErrors = Readonly<Record<string, string>>;
   templateUrl: './challenge-rubric-overlay-editor-page.component.html',
   styleUrl: './challenge-rubric-overlay-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class ChallengeRubricOverlayEditorPageComponent {
+export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly overlays = inject(ChallengeRubricOverlaysService);
   private readonly toast = inject(ToastService);
@@ -127,6 +131,26 @@ export class ChallengeRubricOverlayEditorPageComponent {
     ),
   );
 
+  /** Whether the draft has edits not saved yet. */
+  readonly dirty = computed(() => {
+    const current = this.overlay.value();
+    if (!current || !this.editable()) {
+      return false;
+    }
+    const saved = this.savedInput();
+    return JSON.stringify(this.input()) !== JSON.stringify(saved ?? this.inputOf(current));
+  });
+  /** What the last successful save sent, so a saved draft is no longer dirty. */
+  private readonly savedInput = linkedSignal<OverlayInput | null>(() => {
+    this.overlay.value();
+    return null;
+  });
+
+  /** Where a navigation held back by unsaved edits was heading, while the teacher decides. */
+  readonly leaveTarget = signal<string | null>(null);
+  /** Lets the resumed navigation through the guard once the teacher chose to leave. */
+  private leaveConfirmed = false;
+
   errorOf(field: string): string {
     return this.errors()[field] ?? '';
   }
@@ -136,9 +160,62 @@ export class ChallengeRubricOverlayEditorPageComponent {
     this.clearErrors(field => field === 'name');
   }
 
+  /**
+   * Keeps the errors of the dimensions that did not change. Adding or removing one shifts the
+   * indexes, so then every dimension error goes.
+   */
   setDimensions(next: PackDimension[]): void {
+    const previous = this.dimensions();
     this.dimensions.set(next);
-    this.clearErrors(() => true);
+    const changed = (field: string): boolean => {
+      if (field === 'dimensions') {
+        return true;
+      }
+      const index = Number(field.split('.')[0]);
+      if (!Number.isInteger(index)) {
+        return false;
+      }
+      return previous.length !== next.length || previous[index] !== next[index];
+    };
+    this.clearErrors(changed);
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page: with unsaved edits it holds the
+   * navigation back and asks.
+   *
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.dirty()) {
+      return true;
+    }
+    this.leaveTarget.set(targetUrl);
+    return false;
+  }
+
+  stay(): void {
+    this.leaveTarget.set(null);
+  }
+
+  /** Drops the unsaved edits by resuming the navigation the guard held back. */
+  leave(): void {
+    const url = this.leaveTarget();
+    this.leaveTarget.set(null);
+    if (!url) {
+      return;
+    }
+    this.leaveConfirmed = true;
+    void this.router.navigateByUrl(url).finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  /** Closing or reloading the tab with unsaved edits asks the browser first. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+    }
   }
 
   reload(): void {
@@ -161,7 +238,9 @@ export class ChallengeRubricOverlayEditorPageComponent {
     if (!address || !this.validate(true)) {
       return;
     }
-    const intent = `${address.versionId}|${this.revision()}`;
+    // Keyed on the version alone: the save before it moves the revision, and a retry of a publish
+    // whose answer was lost has to replay the same key.
+    const intent = address.versionId;
     this.publishing.set(true);
     this.persist()
       .pipe(
@@ -178,6 +257,8 @@ export class ChallengeRubricOverlayEditorPageComponent {
         next: published => {
           this.publishing.set(false);
           if (published) {
+            this.stale.set(false);
+            this.actionError.set(null);
             this.toast.success(this.i18n.t('courses.calibration.overlays.editor.published'));
             this.overlay.reload();
           }
@@ -215,7 +296,7 @@ export class ChallengeRubricOverlayEditorPageComponent {
         },
         error: (failure: unknown) => {
           this.creatingNext.set(false);
-          this.showFailure(failure);
+          this.showFailure(failure, 'courses.calibration.overlays.errors.nextConflict');
         },
       });
   }
@@ -233,10 +314,12 @@ export class ChallengeRubricOverlayEditorPageComponent {
     this.saving.set(true);
     this.stale.set(false);
     this.actionError.set(null);
-    return this.overlays.save(address, this.revision(), this.input()).pipe(
+    const sent = this.input();
+    return this.overlays.save(address, this.revision(), sent).pipe(
       map(saved => {
         this.saving.set(false);
         this.revision.set(saved.revision);
+        this.savedInput.set(sent);
         return true;
       }),
       catchError((failure: unknown) => {
@@ -249,11 +332,28 @@ export class ChallengeRubricOverlayEditorPageComponent {
   }
 
   private input(): OverlayInput {
-    const userPrompt = this.userPrompt().trim();
+    return this.toInput(this.name(), this.userPrompt(), this.dimensions());
+  }
+
+  /** @returns what the loaded version would send, to tell whether the draft changed */
+  private inputOf(overlay: RubricOverlay): OverlayInput {
+    return this.toInput(
+      overlay.name,
+      overlay.user_prompt ?? '',
+      (overlay.custom_dimensions ?? []).map(withEveryAnchor),
+    );
+  }
+
+  private toInput(
+    name: string,
+    prompt: string,
+    dimensions: readonly PackDimension[],
+  ): OverlayInput {
+    const userPrompt = prompt.trim();
     return {
-      name: this.name().trim(),
+      name: name.trim(),
       ...(userPrompt ? { user_prompt: userPrompt } : {}),
-      custom_dimensions: this.dimensions().map(dimension => ({
+      custom_dimensions: dimensions.map(dimension => ({
         ...dimension,
         key: dimension.key.trim(),
         label: dimension.label.trim(),
