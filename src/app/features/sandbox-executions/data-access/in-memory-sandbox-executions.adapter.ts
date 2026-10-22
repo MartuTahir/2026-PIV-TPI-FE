@@ -1,10 +1,10 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable, defer, delay, of } from 'rxjs';
 
-import { PaginatedResponse } from '../../../core/models/api-response.model';
 import {
   ChallengeStatistics,
   SandboxExecution,
+  SandboxExecutionPage,
   SandboxExecutionQuery,
   SandboxRegradeAccepted,
 } from '../../../core/models/sandbox-execution.model';
@@ -50,24 +50,20 @@ export class InMemorySandboxExecutionsAdapter extends SandboxExecutionsPort {
   /** `Idempotency-Key` -> execution it served, to tell a replay from a clash. */
   private readonly keys = new Map<string, string>();
 
-  list(query: SandboxExecutionQuery): Observable<PaginatedResponse<SandboxExecution>> {
+  list(query: SandboxExecutionQuery): Observable<SandboxExecutionPage> {
     return this.respond(() => {
       const matching = [...this.rows.values()]
         .filter(row => this.matches(row, query))
         .sort((a, b) => Date.parse(b.queuedAt) - Date.parse(a.queuedAt));
       const start = query.page * query.pageSize;
       return {
-        data: matching
+        items: matching
           .slice(start, start + query.pageSize)
           .map(row => ({ ...row, challengeId: query.challengeId })),
-        pagination: {
-          page: query.page,
-          pageSize: query.pageSize,
-          totalItems: matching.length,
-          totalPages: Math.ceil(matching.length / query.pageSize),
-        },
-        success: true,
-        timestamp: new Date().toISOString(),
+        page: query.page,
+        size: query.pageSize,
+        totalElements: matching.length,
+        totalPages: Math.ceil(matching.length / query.pageSize),
       };
     });
   }

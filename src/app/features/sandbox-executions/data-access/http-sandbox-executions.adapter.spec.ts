@@ -5,8 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { PaginatedResponse } from '../../../core/models/api-response.model';
-import { SandboxExecution } from '../../../core/models/sandbox-execution.model';
+import { SandboxExecutionPage } from '../../../core/models/sandbox-execution.model';
 import { HttpSandboxExecutionsAdapter } from './http-sandbox-executions.adapter';
 import { SandboxExecutionError } from './sandbox-executions.port';
 
@@ -66,11 +65,12 @@ describe('HttpSandboxExecutionsAdapter', () => {
     });
 
     it('returns the page as the Sandbox sent it', async () => {
-      const page: PaginatedResponse<SandboxExecution> = {
-        data: [],
-        pagination: { page: 0, pageSize: 10, totalItems: 0, totalPages: 0 },
-        success: true,
-        timestamp: '2026-10-20T10:00:00Z',
+      const page: SandboxExecutionPage = {
+        items: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
       };
       const result = firstValueFrom(adapter.list({ challengeId: 'c-1', page: 0, pageSize: 10 }));
 

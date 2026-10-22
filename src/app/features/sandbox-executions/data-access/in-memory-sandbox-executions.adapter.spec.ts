@@ -2,9 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { PaginatedResponse } from '../../../core/models/api-response.model';
 import {
   SandboxExecution,
+  SandboxExecutionPage,
   SandboxExecutionQuery,
 } from '../../../core/models/sandbox-execution.model';
 import {
@@ -32,12 +32,12 @@ describe('InMemorySandboxExecutionsAdapter', () => {
 
   async function list(
     overrides: Partial<SandboxExecutionQuery> = {},
-  ): Promise<PaginatedResponse<SandboxExecution>> {
+  ): Promise<SandboxExecutionPage> {
     return firstValueFrom(adapter.list(query(overrides)));
   }
 
   async function firstRegradable(): Promise<SandboxExecution> {
-    const rows = (await list({ status: 'INTERNAL_ERROR' })).data;
+    const rows = (await list({ status: 'INTERNAL_ERROR' })).items;
     const row = rows.find(r => r.regradable && r.id !== QUEUE_FULL_EXECUTION_ID);
     if (!row) throw new Error('the sample data must hold a regradable INTERNAL_ERROR row');
     return row;
@@ -59,11 +59,11 @@ describe('InMemorySandboxExecutionsAdapter', () => {
 
   describe('list', () => {
     it('returns the rows of the requested challenge, newest first', async () => {
-      const { data } = await list();
+      const { items } = await list();
 
-      expect(data.length).toBeGreaterThan(10);
-      expect(data.every(row => row.challengeId === CHALLENGE)).toBe(true);
-      const queued = data.map(row => Date.parse(row.queuedAt));
+      expect(items.length).toBeGreaterThan(10);
+      expect(items.every(row => row.challengeId === CHALLENGE)).toBe(true);
+      const queued = items.map(row => Date.parse(row.queuedAt));
       expect(queued).toEqual([...queued].sort((a, b) => b - a));
     });
 
@@ -71,47 +71,47 @@ describe('InMemorySandboxExecutionsAdapter', () => {
       const all = await list();
       const second = await list({ page: 1, pageSize: 5 });
 
-      expect(second.data).toHaveLength(5);
-      expect(second.data.map(row => row.id)).toEqual(all.data.slice(5, 10).map(row => row.id));
-      expect(second.pagination).toMatchObject({
+      expect(second.items).toHaveLength(5);
+      expect(second.items.map(row => row.id)).toEqual(all.items.slice(5, 10).map(row => row.id));
+      expect(second).toMatchObject({
         page: 1,
-        pageSize: 5,
-        totalItems: all.data.length,
-        totalPages: Math.ceil(all.data.length / 5),
+        size: 5,
+        totalElements: all.items.length,
+        totalPages: Math.ceil(all.items.length / 5),
       });
     });
 
     it('filters by status', async () => {
-      const { data } = await list({ status: 'TIMEOUT' });
+      const { items } = await list({ status: 'TIMEOUT' });
 
-      expect(data.length).toBeGreaterThan(0);
-      expect(data.every(row => row.status === 'TIMEOUT')).toBe(true);
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.every(row => row.status === 'TIMEOUT')).toBe(true);
     });
 
     it('filters by the day range, both ends included', async () => {
-      const all = (await list()).data;
+      const all = (await list()).items;
       const day = all[0].queuedAt.slice(0, 10);
 
-      const { data } = await list({ from: day, to: day });
+      const { items } = await list({ from: day, to: day });
 
-      expect(data.length).toBeGreaterThan(0);
-      expect(data.every(row => row.queuedAt.startsWith(day))).toBe(true);
-      expect(data.length).toBeLessThan(all.length);
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.every(row => row.queuedAt.startsWith(day))).toBe(true);
+      expect(items.length).toBeLessThan(all.length);
     });
 
     it('filters by attempt', async () => {
-      const attemptId = (await list()).data[0].attemptId;
+      const attemptId = (await list()).items[0].attemptId;
 
-      const { data } = await list({ attemptId });
+      const { items } = await list({ attemptId });
 
-      expect(data.length).toBeGreaterThan(0);
-      expect(data.every(row => row.attemptId === attemptId)).toBe(true);
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.every(row => row.attemptId === attemptId)).toBe(true);
     });
 
     it('gives a finished execution a finish time and a failed one its cause', async () => {
-      const { data } = await list();
+      const { items } = await list();
 
-      for (const row of data) {
+      for (const row of items) {
         const finished = row.status !== 'QUEUED' && row.status !== 'RUNNING';
         expect(row.finishedAt !== null).toBe(finished);
         expect(row.errorCause !== null).toBe(row.status === 'INTERNAL_ERROR');
@@ -126,7 +126,7 @@ describe('InMemorySandboxExecutionsAdapter', () => {
       const accepted = await firstValueFrom(adapter.regrade(row.id, 'key-1'));
 
       expect(accepted).toEqual({ executionId: row.id, status: 'QUEUED' });
-      const after = (await list()).data.find(r => r.id === row.id)!;
+      const after = (await list()).items.find(r => r.id === row.id)!;
       expect(after).toMatchObject({
         status: 'QUEUED',
         finishedAt: null,
@@ -143,12 +143,12 @@ describe('InMemorySandboxExecutionsAdapter', () => {
       const replay = await firstValueFrom(adapter.regrade(row.id, 'key-1'));
 
       expect(replay.executionId).toBe(row.id);
-      const after = (await list()).data.find(r => r.id === row.id)!;
+      const after = (await list()).items.find(r => r.id === row.id)!;
       expect(after.regradeCount).toBe(row.regradeCount + 1);
     });
 
     it('refuses a key already used for another execution', async () => {
-      const rows = (await list({ status: 'INTERNAL_ERROR' })).data.filter(
+      const rows = (await list({ status: 'INTERNAL_ERROR' })).items.filter(
         r => r.regradable && r.id !== QUEUE_FULL_EXECUTION_ID,
       );
       await firstValueFrom(adapter.regrade(rows[0].id, 'key-1'));
@@ -159,7 +159,7 @@ describe('InMemorySandboxExecutionsAdapter', () => {
     });
 
     it('refuses an execution that is not in INTERNAL_ERROR', async () => {
-      const completed = (await list({ status: 'COMPLETED' })).data[0];
+      const completed = (await list({ status: 'COMPLETED' })).items[0];
 
       const failure = await failureOf(firstValueFrom(adapter.regrade(completed.id, 'key-1')));
 

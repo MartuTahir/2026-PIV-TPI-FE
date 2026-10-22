@@ -1,9 +1,8 @@
 import { Observable } from 'rxjs';
 
-import { PaginatedResponse } from '../../../core/models/api-response.model';
 import {
   ChallengeStatistics,
-  SandboxExecution,
+  SandboxExecutionPage,
   SandboxExecutionQuery,
   SandboxRegradeAccepted,
 } from '../../../core/models/sandbox-execution.model';
@@ -56,7 +55,7 @@ export abstract class SandboxExecutionsPort {
   abstract readonly isSimulated: boolean;
 
   /** Executions of one challenge, newest first. Fails with a {@link SandboxExecutionError}. */
-  abstract list(query: SandboxExecutionQuery): Observable<PaginatedResponse<SandboxExecution>>;
+  abstract list(query: SandboxExecutionQuery): Observable<SandboxExecutionPage>;
 
   /**
    * Asks the Sandbox to run an INTERNAL_ERROR execution again. The run does not use an attempt of

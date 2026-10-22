@@ -58,6 +58,20 @@ export interface SandboxExecutionQuery {
   readonly pageSize: number;
 }
 
+/**
+ * One page of the listing, in the shape of the page the Sandbox already returns for
+ * `GET /executions?attempt_id` (`ExecutionPageResponse`): `page` is zero-based.
+ * It is not the `PaginatedResponse` envelope of the other services.
+ * TODO(#575): confirmar contrato.
+ */
+export interface SandboxExecutionPage {
+  readonly items: readonly SandboxExecution[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
+
 /** Body of `202` from `POST /admin/executions/{id}/regrade`. */
 export interface SandboxRegradeAccepted {
   readonly executionId: string;

@@ -4,10 +4,9 @@ import { Observable, catchError, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { PaginatedResponse } from '../../../core/models/api-response.model';
 import {
   ChallengeStatistics,
-  SandboxExecution,
+  SandboxExecutionPage,
   SandboxExecutionQuery,
   SandboxRegradeAccepted,
 } from '../../../core/models/sandbox-execution.model';
@@ -35,7 +34,7 @@ export class HttpSandboxExecutionsAdapter extends SandboxExecutionsPort {
 
   private readonly http = inject(HttpGenericService);
 
-  list(query: SandboxExecutionQuery): Observable<PaginatedResponse<SandboxExecution>> {
+  list(query: SandboxExecutionQuery): Observable<SandboxExecutionPage> {
     const params: Record<string, string | number> = {
       challenge_id: query.challengeId,
       page: query.page,
@@ -47,7 +46,7 @@ export class HttpSandboxExecutionsAdapter extends SandboxExecutionsPort {
     if (query.attemptId) params['attempt_id'] = query.attemptId;
 
     return this.http
-      .get<PaginatedResponse<SandboxExecution>>(EXECUTIONS_PATH, {
+      .get<SandboxExecutionPage>(EXECUTIONS_PATH, {
         params,
         context: this.screenHandlesErrors(),
       })
