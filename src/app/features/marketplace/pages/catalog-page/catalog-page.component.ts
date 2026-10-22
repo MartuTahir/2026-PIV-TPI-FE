@@ -30,8 +30,11 @@ import {
   GenericRadioGroup,
   GenericCheckbox,
   GenericCard,
-  GenericDropdown,
-  GenericMenuItem,
+  GenericFitPage,
+  GenericPageCapacity,
+  GenericSelect,
+  GenericSelectOption,
+  GenericDisclosure,
   GenericRadioOption,
   GenericSkeleton,
   GenericViewToggle,
@@ -202,7 +205,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
     GenericRadioGroup,
     GenericCheckbox,
     GenericCard,
-    GenericDropdown,
+    GenericFitPage,
+    GenericSelect,
+    GenericDisclosure,
     GenericSkeleton,
     GenericViewToggle,
     ShopOfferCardComponent,
@@ -280,34 +285,68 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       } @else {
         <div class="store-body" [class.widget-body]="showcase()">
           @if (!showcase()) {
-            <aside class="filters" [attr.aria-label]="'marketplace.catalog.store.filters' | t">
-              <generic-radio-group
-                name="store-type"
-                [label]="'marketplace.catalog.store.typeLabel' | t"
-                [options]="typeOptions()"
-                [value]="typeFilter()"
-                (valueChange)="typeFilter.set($event ?? 'ALL')"
-              />
-              <fieldset class="checks">
-                <legend>{{ 'marketplace.catalog.store.priceLabel' | t }}</legend>
-                <generic-checkbox
-                  [label]="'marketplace.catalog.store.affordable' | t"
-                  [description]="affordableHint()"
-                  [checked]="affordableOnly()"
-                  (checkedChange)="affordableOnly.set($event)"
-                  [disabled]="balance() === null || balance() === undefined"
-                />
-                <!-- TODO: "En oferta" filter, once the backend has a discount field on the offer. -->
-              </fieldset>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
+            @if (narrow()) {
+              <generic-disclosure
+                class="mobile-filters"
+                [title]="'marketplace.catalog.store.filters' | t"
               >
-                {{ 'marketplace.catalog.clear' | t }}
-              </generic-button>
-            </aside>
+                <aside class="filters" [attr.aria-label]="'marketplace.catalog.store.filters' | t">
+                  <generic-radio-group
+                    name="store-type"
+                    [label]="'marketplace.catalog.store.typeLabel' | t"
+                    [options]="typeOptions()"
+                    [value]="typeFilter()"
+                    (valueChange)="typeFilter.set($event ?? 'ALL')"
+                  />
+                  <fieldset class="checks">
+                    <legend>{{ 'marketplace.catalog.store.priceLabel' | t }}</legend>
+                    <generic-checkbox
+                      [label]="'marketplace.catalog.store.affordable' | t"
+                      [description]="affordableHint()"
+                      [checked]="affordableOnly()"
+                      (checkedChange)="affordableOnly.set($event)"
+                      [disabled]="balance() === null || balance() === undefined"
+                    />
+                  </fieldset>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="!hasFilters()"
+                    (click)="clearFilters()"
+                  >
+                    {{ 'marketplace.catalog.clear' | t }}
+                  </generic-button>
+                </aside>
+              </generic-disclosure>
+            } @else {
+              <aside class="filters" [attr.aria-label]="'marketplace.catalog.store.filters' | t">
+                <generic-radio-group
+                  name="store-type"
+                  [label]="'marketplace.catalog.store.typeLabel' | t"
+                  [options]="typeOptions()"
+                  [value]="typeFilter()"
+                  (valueChange)="typeFilter.set($event ?? 'ALL')"
+                />
+                <fieldset class="checks">
+                  <legend>{{ 'marketplace.catalog.store.priceLabel' | t }}</legend>
+                  <generic-checkbox
+                    [label]="'marketplace.catalog.store.affordable' | t"
+                    [description]="affordableHint()"
+                    [checked]="affordableOnly()"
+                    (checkedChange)="affordableOnly.set($event)"
+                    [disabled]="balance() === null || balance() === undefined"
+                  />
+                </fieldset>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="!hasFilters()"
+                  (click)="clearFilters()"
+                >
+                  {{ 'marketplace.catalog.clear' | t }}
+                </generic-button>
+              </aside>
+            }
           }
           <section class="results">
             @if (showcase()) {
@@ -338,11 +377,12 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                       {{ 'marketplace.catalog.store.results' | t: { n: shownOffers().length } }}
                     }
                   </p>
-                  <generic-dropdown
-                    [label]="sortTrigger()"
-                    [items]="sortOptions()"
-                    align="right"
-                    (itemSelect)="sort.set($event.id)"
+                  <generic-select
+                    class="sort-select"
+                    [ariaLabel]="'marketplace.catalog.store.sortLabel' | t"
+                    [options]="sortOptions()"
+                    [value]="sort()"
+                    (valueChange)="onSortChange($event)"
                   />
                   <generic-view-toggle
                     class="view-switch"
@@ -361,6 +401,13 @@ function forShopCard(shop: ShopOffer): ShopOffer {
               class="offers-area"
               tabindex="-1"
               [attr.aria-label]="'marketplace.catalog.store.resultsLabel' | t"
+              genericFitPage
+              [itemWidth]="view() === 'cards' ? cardMin.width : 340"
+              [itemHeight]="view() === 'cards' ? cardHeight : rowHeight"
+              [gap]="gap"
+              [footerHeight]="pagerSpace"
+              [maxColumns]="view() === 'list' || narrow() ? 1 : 999"
+              (capacityChange)="onFitCapacityChange($event)"
             >
               @if (catalog.isLoading()) {
                 <div aria-busy="true">
@@ -559,21 +606,24 @@ export class CatalogPageComponent {
   private readonly area = signal({ width: 0, height: 0 });
   /** Phones and short windows stack everything and scroll, so the page size stops following the height. */
   private readonly narrow = signal(false);
+  protected readonly cardMin = CARD_MIN;
+  protected readonly rowMinHeight = ROW_MIN_HEIGHT;
+  protected readonly gap = GAP;
+  protected readonly pagerSpace = PAGER_SPACE;
+  readonly fitCapacity = signal<GenericPageCapacity | null>(null);
+
+  onFitCapacityChange(cap: GenericPageCapacity): void {
+    this.fitCapacity.set(cap);
+  }
   protected readonly cardHeight = CARD_MIN.height;
   protected readonly rowHeight = ROW_MIN_HEIGHT;
 
   protected readonly layout = computed(() => {
-    const { width, height: areaHeight } = this.area();
-    if (this.showcase() || width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
+    if (this.showcase()) return FIRST_PAGE_LAYOUT;
     if (this.narrow()) return { cols: 1, rows: 8 };
-    const height = areaHeight - PAGER_SPACE;
-    if (this.view() === 'list') {
-      return { cols: 1, rows: Math.max(1, Math.floor((height + GAP) / (ROW_MIN_HEIGHT + GAP))) };
-    }
-    return {
-      cols: Math.max(1, Math.floor((width + GAP) / (CARD_MIN.width + GAP))),
-      rows: Math.max(1, Math.floor((height + GAP) / (CARD_MIN.height + GAP))),
-    };
+    const cap = this.fitCapacity();
+    if (!cap) return FIRST_PAGE_LAYOUT;
+    return { cols: cap.columns, rows: cap.rows };
   });
   protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
   /**
@@ -582,7 +632,9 @@ export class CatalogPageComponent {
    * cell. 1 on phones, where the page scrolls, and wherever the cards fit at full size.
    */
   protected readonly cardScale = computed(() => {
-    const { width, height } = this.area();
+    const el = this.offersArea()?.nativeElement;
+    const width = el?.clientWidth ?? 0;
+    const height = el?.clientHeight ?? 0;
     if (!this.showcase() || this.narrow() || width <= 0 || height <= 0) return 1;
     const { cols, rows } = FIRST_PAGE_LAYOUT;
     const cellWidth = (width - GAP * (cols - 1)) / cols;
@@ -591,21 +643,20 @@ export class CatalogPageComponent {
   });
 
   readonly affordableOnly = perCourseState(this.courseId, false);
-  readonly sort = perCourseState(this.courseId, 'featured');
-  readonly sortOptions = computed((): GenericMenuItem[] => {
+  readonly sort = perCourseState<string>(this.courseId, 'featured');
+  readonly sortOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return ['featured', 'priceAsc', 'priceDesc', 'name'].map(id => ({
-      id,
-      label: this.i18n.t(`marketplace.catalog.store.sort.${id}`),
+    return ['featured', 'priceAsc', 'priceDesc', 'name'].map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.catalog.store.sort.${value}`),
     }));
   });
-  /** The trigger names the order in use, so the menu needs no label above it. */
-  readonly sortTrigger = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.catalog.store.sortTrigger', {
-      sort: this.i18n.t(`marketplace.catalog.store.sort.${this.sort()}`),
-    });
-  });
+
+  onSortChange(value: string | undefined): void {
+    if (value) {
+      this.sort.set(value);
+    }
+  }
   /** What "Me alcanza" means in coins; empty while the balance is unknown. */
   readonly affordableHint = computed(() => {
     this.i18n.lang();
@@ -756,17 +807,7 @@ export class CatalogPageComponent {
       query.addEventListener('change', onMedia);
       this.destroyRef.onDestroy(() => query.removeEventListener('change', onMedia));
     });
-    // Follows the area, which may appear after the first render (the showcase's course arrives
-    // from its page) or be rebuilt.
-    effect(onCleanup => {
-      const element = this.offersArea()?.nativeElement;
-      if (!element || !canMeasure()) return;
-      const observer = new ResizeObserver(([entry]) =>
-        this.area.set({ width: entry.contentRect.width, height: entry.contentRect.height }),
-      );
-      observer.observe(element);
-      onCleanup(() => observer.disconnect());
-    });
+
     effect(() => {
       this.courseId();
       this.activeRequest = null;

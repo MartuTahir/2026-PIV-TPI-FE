@@ -4229,7 +4229,8 @@
           "name": "Nombre"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
+        "sortLabel": "Ordenar por"
       }
     },
     "manage": {
@@ -4823,7 +4824,8 @@
         },
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
-        "endedEarly": "Terminó antes del cierre"
+        "endedEarly": "Terminó antes del cierre",
+        "statusFilterLabel": "Filtrar por estado"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",

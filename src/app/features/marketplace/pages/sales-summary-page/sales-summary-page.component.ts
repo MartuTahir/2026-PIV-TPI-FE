@@ -170,7 +170,7 @@ export class SalesSummaryPageComponent {
    * Offers per page. Five rows plus the header and the pager fit the panel
    * under the stats at 1366x768 without scrolling the page.
    */
-  readonly offersPageSize = 5;
+  readonly offersPageSize = 10;
 
   /** Term the offers are searched by (all of them, not just the visible page). */
   readonly offerSearch = signal('');

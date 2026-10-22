@@ -248,9 +248,9 @@ describe('CatalogManagePageComponent', () => {
     it('lists one tab per item type with plural labels', async () => {
       await renderOffers();
 
-      const labels = Array.from(element().querySelectorAll('[role="tab"]')).map(tab =>
-        tab.textContent?.trim(),
-      );
+      const labels = Array.from(
+        element().querySelectorAll('generic-segmented:first-of-type button'),
+      ).map(button => button.textContent?.trim());
       expect(labels).toEqual([
         'Todas',
         'Escudos',
@@ -260,13 +260,11 @@ describe('CatalogManagePageComponent', () => {
       ]);
     });
 
-    it('filters by type with the tabs, with keyboard navigation of the kit tabs', async () => {
+    it('filters by type with the segmented options', async () => {
       await renderOffers();
       const page = fixture.componentInstance;
 
-      element()
-        .querySelector<HTMLButtonElement>('[data-tab-id="all"]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      buttonNamed('Escudos')?.click();
       fixture.detectChanges();
 
       expect(page.selectedCategory()).toBe('SHIELD');
@@ -277,7 +275,7 @@ describe('CatalogManagePageComponent', () => {
     it('counts the status filters within the chosen type, expired offers included', async () => {
       await renderOffers();
       const labelsOf = (): string[] =>
-        Array.from(element().querySelectorAll('generic-segmented button')).map(button =>
+        Array.from(element().querySelectorAll('.tools generic-segmented button')).map(button =>
           textOf(button as HTMLElement).trim(),
         );
 
@@ -399,7 +397,7 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Tus alumnos todavía no tienen nada para comprar.');
       expect(element().querySelector('generic-empty-state generic-item-icon')).not.toBeNull();
       expect(element().querySelector('dl.stats')).toBeNull();
-      expect(element().querySelector('generic-tabs')).toBeNull();
+      expect(element().querySelectorAll('generic-segmented').length).toBe(0);
       expect(element().querySelector('generic-search-field')).toBeNull();
 
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -451,15 +449,15 @@ describe('CatalogManagePageComponent', () => {
       expect(element().querySelector('generic-pagination')).toBeNull();
 
       TestBed.resetTestingModule();
-      await renderOffers([...managementOffers, ...extraShields(5)]);
+      await renderOffers([...managementOffers, ...extraShields(11)]);
 
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
 
     it('moves to the next page and returns to the first one when a filter changes', async () => {
-      await renderOffers([...managementOffers, ...extraShields(5)]);
+      await renderOffers([...managementOffers, ...extraShields(11)]);
       const page = fixture.componentInstance;
 
       page.requestedPage.set(1);
@@ -482,7 +480,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(6)]);
+      await renderOffers([...managementOffers, ...extraShields(12)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
@@ -492,11 +490,11 @@ describe('CatalogManagePageComponent', () => {
 
       page.catalog.reload();
       fixture.detectChanges();
-      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(5)]);
+      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(11)]);
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });

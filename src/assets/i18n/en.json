@@ -4229,7 +4229,8 @@
           "name": "Name"
         },
         "sortTrigger": "Sort: {{ sort }}",
-        "affordableHint": "Only what you can pay with your {{ n }} coins"
+        "affordableHint": "Only what you can pay with your {{ n }} coins",
+        "sortLabel": "Sort by"
       }
     },
     "manage": {
@@ -4823,7 +4824,8 @@
         },
         "closedAt": "Closed on {{ date }}",
         "cancelledEarly": "Cancelled before the deadline",
-        "endedEarly": "Ended before the deadline"
+        "endedEarly": "Ended before the deadline",
+        "statusFilterLabel": "Filter by status"
       },
       "validation": {
         "titleRequired": "Title is required.",

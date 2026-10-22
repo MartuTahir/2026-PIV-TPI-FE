@@ -370,11 +370,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       const toggle = element().querySelector('generic-view-toggle')!;
       expect(toggle.textContent).toContain('Tarjetas');
       expect(toggle.textContent).toContain('Lista');
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Destacados');
+      expect(text('.toolbar-card generic-select')).toContain('Destacados');
 
       component.sort.set('priceDesc');
       fixture.detectChanges();
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Mayor precio');
+      expect(text('.toolbar-card generic-select')).toContain('Mayor precio');
     });
 
     it('keeps the old kicker and the flip card out of the page', () => {

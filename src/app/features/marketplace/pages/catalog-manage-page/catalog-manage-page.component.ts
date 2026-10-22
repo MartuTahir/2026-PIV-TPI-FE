@@ -23,8 +23,6 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericTabItem,
-  GenericTabs,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
@@ -46,7 +44,7 @@ import { OfferPublicationState, publicationState } from '../../data-access/offer
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 12;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
@@ -85,7 +83,6 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
-    GenericTabs,
     GenericTitle,
     GenericViewToggle,
     TPipe,
@@ -195,7 +192,11 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
             </div>
           </dl>
 
-          <generic-tabs [tabs]="categoryTabs()" [(activeId)]="selectedCategory" />
+          <generic-segmented
+            [label]="'marketplace.manage.categoryLabel' | t"
+            [options]="categoryOptions()"
+            [(value)]="selectedCategory"
+          />
 
           <div class="tools">
             <generic-search-field
@@ -349,11 +350,11 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
-  readonly categoryTabs = computed((): GenericTabItem[] => {
+  readonly categoryOptions = computed((): GenericSegmentedOption[] => {
     this.i18n.lang();
-    return CATEGORY_IDS.map(id => ({
-      id,
-      label: this.i18n.t(`marketplace.manage.category.${id}`),
+    return CATEGORY_IDS.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.manage.category.${value}`),
     }));
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;

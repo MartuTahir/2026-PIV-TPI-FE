@@ -24,8 +24,9 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
-  GenericTabItem,
-  GenericTabs,
+  GenericSegmented,
+  type GenericSegmentedOption,
+  type GenericTabItem,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
@@ -73,7 +74,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
-    GenericTabs,
+    GenericSegmented,
     GenericTitle,
     GenericViewToggle,
     CourseClosedNoticeComponent,
@@ -112,10 +113,11 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
         }
 
         <div class="toolbar-row">
-          <generic-tabs
-            [tabs]="statusTabs()"
-            [activeId]="selectedStatus()"
-            (activeIdChange)="onStatusChange($event)"
+          <generic-segmented
+            [label]="'marketplace.goals.manage.statusFilterLabel' | t"
+            [options]="statusOptions()"
+            [value]="selectedStatus()"
+            (valueChange)="onStatusChange($event ?? 'ALL')"
           />
           <generic-view-toggle
             class="view-toggle"
@@ -406,13 +408,16 @@ export class CourseGoalsManagePageComponent {
     );
   });
 
-  readonly statusTabs = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<(GenericSegmentedOption & GenericTabItem)[]>(() => {
     this.i18n.lang();
     return STATUS_TABS.map(status => ({
       id: status,
+      value: status,
       label: this.i18n.t(`marketplace.goals.manage.status.${status}`),
     }));
   });
+
+  readonly statusTabs = this.statusOptions;
 
   /** Announces the loaded range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {
