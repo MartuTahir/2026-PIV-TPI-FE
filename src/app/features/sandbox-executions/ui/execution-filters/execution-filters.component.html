@@ -1,0 +1,48 @@
+<app-list-filter-bar
+  [label]="'sandboxExecutions.filters.label' | t"
+  [activeCount]="activeCount()"
+  [total]="total()"
+  (cleared)="cleared.emit()"
+>
+  <div filters class="fields">
+    <app-searchable-select
+      class="challenge"
+      [label]="'sandboxExecutions.filters.challenge' | t"
+      [options]="challengeOptions()"
+      [value]="challengeId()"
+      [placeholder]="'sandboxExecutions.filters.challengePlaceholder' | t"
+      [noResultsLabel]="'sandboxExecutions.filters.challengeNoResults' | t"
+      [disabled]="challengesLoading() || challengeOptions().length === 0"
+      [disabledHint]="
+        challengesLoading()
+          ? ('sandboxExecutions.challenges.loading' | t)
+          : ('sandboxExecutions.filters.challengeNone' | t)
+      "
+      (valueChange)="challengeChange.emit($event)"
+    />
+    <generic-select
+      class="status"
+      [label]="'sandboxExecutions.filters.status' | t"
+      [options]="statusOptions()"
+      [value]="status()"
+      (valueChange)="statusChange.emit($event)"
+    />
+    <generic-input
+      class="date"
+      type="date"
+      [label]="'sandboxExecutions.filters.from' | t"
+      [value]="from()"
+      [max]="to() || undefined"
+      (valueChange)="fromChange.emit($event)"
+    />
+    <generic-input
+      class="date"
+      type="date"
+      [label]="'sandboxExecutions.filters.to' | t"
+      [value]="to()"
+      [min]="from() || undefined"
+      [error]="rangeError()"
+      (valueChange)="toChange.emit($event)"
+    />
+  </div>
+</app-list-filter-bar>
