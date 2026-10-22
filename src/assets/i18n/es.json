@@ -6109,6 +6109,7 @@
       }
     },
     "alerts": {
+      "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
@@ -6910,6 +6911,7 @@
         "filterTo": "Hasta",
         "includeNonAi": "Incluir cursos sin IA",
         "filtersAria": "Filtros de consumo",
+        "searchPlaceholder": "Buscar dominio...",
         "actions": "Acciones",
         "viewDetail": "Ver detalle",
         "viewDetailAria": "Ver detalle del dominio {{ domain }}",
@@ -6920,6 +6922,7 @@
       "domainDetail": {
         "title": "Detalle del dominio",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
+        "close": "Cerrar",
         "backToRanking": "Volver a dominios",
         "backNavAria": "Navegación de retorno",
         "notFoundTitle": "Dominio no encontrado",
