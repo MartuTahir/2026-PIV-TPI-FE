@@ -257,6 +257,10 @@
       </footer>
     </article>
 
+    @for (note of postAgentNotes(); track note.id) {
+      <app-agent-note class="thread-agent-note" [note]="note" />
+    }
+
     @if (p.status === 'LOCKED') {
       <div class="thread-notice">
         <generic-callout tone="warning" role="status">
@@ -449,6 +453,9 @@
                         {{ answer.contentMarkdown }}
                       </div>
                     }
+                    @for (note of agentNotesOf(answer.id); track note.id) {
+                      <app-agent-note class="answer-agent-note" [note]="note" />
+                    }
                   </div>
 
                   @if (
@@ -533,7 +540,23 @@
             <p class="error-msg" role="alert">{{ answerError() | t }}</p>
           }
 
+          @if (canMentionAgent()) {
+            <p class="agent-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
+          }
+
           <div class="form-actions">
+            @if (canMentionAgent()) {
+              <button
+                genericButton
+                variant="ghost"
+                size="md"
+                type="button"
+                [disabled]="isSubmitting()"
+                (click)="insertAgentMention()"
+              >
+                <span>{{ 'community.agentNote.mention' | t }}</span>
+              </button>
+            }
             <button
               genericButton
               variant="primary"

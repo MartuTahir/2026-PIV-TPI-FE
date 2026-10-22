@@ -539,4 +539,45 @@ describe('CourseChannelViewComponent', () => {
       element().remove();
     });
   });
+
+  describe('the course @agente', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('announces that the agent is preparing an answer', () => {
+      fixture.detectChanges();
+      expect(host().querySelector('.channel__agent-status')?.textContent?.trim()).toBe('');
+
+      fixture.componentRef.setInput('agentThinking', true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.channel__agent-status')?.textContent).toContain(
+        'El agente está preparando una respuesta',
+      );
+    });
+
+    it('explains why the agent did not answer, with the wait in minutes, until dismissed', () => {
+      const dismissed = vi.fn();
+      fixture.componentInstance.agentNoticeDismiss.subscribe(dismissed);
+      fixture.componentRef.setInput('agentNotice', {
+        reason: 'QUOTA_EXCEEDED',
+        retryAfterSeconds: 61,
+      });
+      fixture.detectChanges();
+
+      const notice = host().querySelector('generic-callout')!;
+      expect(notice.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
+      expect(notice.textContent).toContain('Probá de nuevo en 2 min.');
+
+      notice.querySelector<HTMLButtonElement>('button')!.click();
+      expect(dismissed).toHaveBeenCalled();
+    });
+
+    it('does not promise a wait when the service gave none', () => {
+      fixture.componentRef.setInput('agentNotice', { reason: 'FAILED', retryAfterSeconds: null });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('El agente no está disponible ahora.');
+      expect(host().textContent).not.toContain('Probá de nuevo en');
+    });
+  });
 });

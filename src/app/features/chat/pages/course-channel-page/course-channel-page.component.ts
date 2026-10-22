@@ -19,6 +19,11 @@ import { GenericEmptyState } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  AGENT_CANDIDATE_ID,
+  AGENT_MENTION_NAME,
+  AGENT_ROLE,
+} from '../../../../shared/agent/agent.models';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
@@ -84,6 +89,9 @@ const PRESENCE_OWNER = 'course-channel';
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
         [replyingTo]="replyingTo()"
+        [agentThinking]="agentThinking()"
+        [agentNotice]="agentNotice()"
+        (agentNoticeDismiss)="dismissAgentNotice()"
         (send)="send($event)"
         (reply)="startReply($event)"
         (replyCancel)="cancelReply()"
@@ -213,12 +221,20 @@ export class CourseChannelPageComponent {
       return [];
     }
     const viewerId = this.authorId();
-    return channel.members.flatMap(member => {
+    const people = channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
+    // The course @agente answers in the channel when someone writes "@agente".
+    return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
+
+  /** True while the agent prepares an answer to a mention of the viewer. */
+  readonly agentThinking = computed(() => this.channelState.agentWaiting().size > 0);
+
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = this.channelState.agentNotice;
 
   /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
   private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
@@ -242,8 +258,10 @@ export class CourseChannelPageComponent {
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
-      authorRole: this.roleFor(message.authorId),
-      authorName: this.people.nameOf(message.authorId),
+      authorRole: message.agent ? AGENT_ROLE : this.roleFor(message.authorId),
+      authorName: message.agent ? this.i18n.t('agent.name') : this.people.nameOf(message.authorId),
+      agent: message.agent ?? false,
+      citations: message.citations ?? [],
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
@@ -310,7 +328,13 @@ export class CourseChannelPageComponent {
       return;
     }
     this.sendError.set(null);
-    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+    // The agent is called by "@agente" in the text; only people go as mentions.
+    const people = draft.mentions.filter(userId => userId !== AGENT_CANDIDATE_ID);
+    this.channelState.sendMessage(authorId, draft.text, people);
+  }
+
+  dismissAgentNotice(): void {
+    this.channelState.dismissAgentNotice();
   }
 
   /**

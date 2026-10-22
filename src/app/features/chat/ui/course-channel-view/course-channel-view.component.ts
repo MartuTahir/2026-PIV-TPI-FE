@@ -25,7 +25,12 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
+import { agentReasonKey } from '../../../../shared/agent/agent.models';
+import {
+  AgentNotice,
+  CHAT_MESSAGE_MAX_LENGTH,
+  CourseChannelStatus,
+} from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
@@ -151,6 +156,28 @@ let nextMentionListId = 0;
           </generic-callout>
         }
 
+        <p class="channel__agent-status" role="status">
+          @if (agentThinking()) {
+            {{ 'agent.chat.thinking' | t }}
+          }
+        </p>
+        @if (agentNotice(); as notice) {
+          <generic-callout tone="info" [title]="'agent.chat.noticeTitle' | t">
+            <p>
+              {{ agentReasonKey(notice.reason) | t }}
+              @if (notice.retryAfterSeconds) {
+                {{
+                  'agent.unavailable.retryAfter'
+                    | t: { minutes: minutesOf(notice.retryAfterSeconds) }
+                }}
+              }
+            </p>
+            <generic-button variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
+              {{ 'agent.chat.dismiss' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
         @if (replyingTo(); as target) {
           <app-chat-reply-bar
             [authorName]="target.authorName"
@@ -259,6 +286,16 @@ let nextMentionListId = 0;
       background: var(--tpi-bg, #f9fafb);
     }
 
+    .channel__agent-status {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+
+    .channel__agent-status:empty {
+      display: none;
+    }
+
     .channel__composer {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -339,6 +376,19 @@ export class CourseChannelViewComponent {
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
+  /** True while the course @agente prepares an answer to a mention of the viewer. */
+  readonly agentThinking = input(false);
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = input<AgentNotice | null>(null);
+  /** The viewer closed the notice about the agent. */
+  readonly agentNoticeDismiss = output<void>();
+
+  protected readonly agentReasonKey = agentReasonKey;
+
+  /** Whole minutes to wait, at least one. */
+  protected minutesOf(seconds: number): number {
+    return Math.max(1, Math.ceil(seconds / 60));
+  }
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();

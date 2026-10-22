@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AGENT_MENTION_NAME } from '../../../../shared/agent/agent.models';
 import { CreatePostRequest, Forum, PostType } from '../../data-access/community.models';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 
@@ -145,6 +146,13 @@ export class PostEditorComponent {
   });
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
+
+  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
+  insertAgentMention(): void {
+    const text = this.content();
+    const separator = text.length === 0 || /\s$/.test(text) ? '' : ' ';
+    this.content.set(`${text}${separator}@${AGENT_MENTION_NAME} `);
+  }
 
   readonly parsedTags = computed<string[]>(() => {
     const raw = this.tagsInput();

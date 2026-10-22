@@ -63,6 +63,8 @@ export class MentionSuggestionsComponent {
         return 'chat.courseChannel.roleProfessor';
       case 'STUDENT':
         return 'chat.courseChannel.roleStudent';
+      case 'AGENT':
+        return 'agent.suggestionRole';
       default:
         return null;
     }

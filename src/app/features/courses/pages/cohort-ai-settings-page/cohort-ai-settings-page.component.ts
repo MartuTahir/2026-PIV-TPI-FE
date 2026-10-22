@@ -15,6 +15,7 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiFunctionsSummaryComponent } from '../../ui/course-ai-functions-summary/course-ai-functions-summary.component';
+import { CourseAgentPanelComponent } from '../course-agent-panel/course-agent-panel.component';
 import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys-panel.component';
 
 /**
@@ -26,6 +27,7 @@ import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys
 @Component({
   selector: 'app-cohort-ai-settings-page',
   imports: [
+    CourseAgentPanelComponent,
     CourseAiFunctionsSummaryComponent,
     GenericDisclosure,
     GenericSkeleton,

@@ -12249,6 +12249,17 @@
       "retry": "Retry"
     },
     "aiSettings": {
+      "agent": {
+        "title": "Course agent",
+        "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
+        "switch": "The agent answers in the channel and the forums",
+        "hint": "When it is off, nobody in the course can use @agente.",
+        "turnedOn": "The agent is now on in the course",
+        "turnedOff": "The agent is now off in the course",
+        "saveError": "The course agent could not be changed. Try again.",
+        "loadError": "Could not read whether the agent is on.",
+        "retry": "Retry"
+      },
       "title": "Course AI",
       "intro": "Your personal key in this course and which AI your students use.",
       "loading": "Loading the course…",
@@ -17960,7 +17971,43 @@
       "website": "Website"
     }
   },
+  "agent": {
+    "name": "Agent",
+    "badge": "Course AI",
+    "suggestionRole": "Course assistant",
+    "sources": {
+      "title": "Sources",
+      "page": "p. {{ page }}"
+    },
+    "chat": {
+      "thinking": "The agent is preparing an answer…",
+      "noticeTitle": "The agent did not answer",
+      "dismiss": "Got it"
+    },
+    "unavailable": {
+      "BLOCKED": "Its answer did not pass the course moderation.",
+      "DISCARDED": "The agent is not available in this course.",
+      "QUOTA_EXCEEDED": "You reached today's limit of questions to the agent.",
+      "LOOP_SUSPECTED": "There were too many mentions in a row. Wait a few minutes.",
+      "FAILED": "The agent is not available right now. Try again later.",
+      "TIMEOUT": "The agent took too long. Try again.",
+      "retryAfter": "Try again in {{ minutes }} min."
+    }
+  },
   "community": {
+    "agentNote": {
+      "label": "Agent note",
+      "mention": "Mention the agent",
+      "mentionHint": "Write @agente and the course agent answers with the course material, citing its sources. Its note does not count as an answer.",
+      "status": {
+        "PENDING": "The agent is preparing its note…",
+        "READY": "The agent did not find this in the course material.",
+        "BLOCKED": "The agent could not answer this.",
+        "DISCARDED": "The agent is not available in this course.",
+        "LIMITED": "The agent limit was reached. Try again later.",
+        "FAILED": "The agent is not available right now. Try again later."
+      }
+    },
     "moderators": {
       "status": {
         "active": "Active",

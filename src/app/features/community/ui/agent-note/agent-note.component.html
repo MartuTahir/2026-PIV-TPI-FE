@@ -1,0 +1,19 @@
+<aside class="agent-note" [attr.aria-label]="'community.agentNote.label' | t">
+  <header class="agent-note-header">
+    <span class="agent-note-name">{{ 'agent.name' | t }}</span>
+    <generic-badge tone="secondary" appearance="soft" size="sm">
+      {{ 'agent.badge' | t }}
+    </generic-badge>
+  </header>
+  @if (note().status === 'PENDING') {
+    <p class="agent-note-status" role="status">
+      <generic-spinner size="sm" [label]="statusKey() | t" />
+      <span>{{ statusKey() | t }}</span>
+    </p>
+  } @else if (hasText()) {
+    <div class="agent-note-text">{{ note().contentMarkdown }}</div>
+    <app-agent-sources [citations]="note().citations ?? []" />
+  } @else {
+    <p class="agent-note-status">{{ statusKey() | t }}</p>
+  }
+</aside>

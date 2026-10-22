@@ -1,3 +1,5 @@
+import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
+
 /**
  * @fileoverview Domain and wire models for the Chat feature.
  * Conforms to HU 4/4 specifications ("Aviso neutro en emisor ante mensaje bloqueado"),
@@ -135,6 +137,10 @@ export interface ChannelMessage {
   readonly mentions?: readonly string[];
   /** The message it answers (HU3/22); absent or null when it answers nothing. */
   readonly replyTo?: ChatReplyReference | null;
+  /** `AGENT` when the course @agente wrote it; absent on older backends. */
+  readonly authorType?: 'USER' | 'AGENT';
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -154,6 +160,36 @@ export interface ChatLiveMessage {
   readonly mentions?: readonly string[];
   /** The message it answers (HU3/22); absent or null when it answers nothing. */
   readonly replyTo?: ChatReplyReference | null;
+  /** Role of the author; `AGENT` for the course @agente. */
+  readonly authorRole?: string;
+  /** `AGENT` when the course @agente wrote it. */
+  readonly authorType?: 'USER' | 'AGENT';
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
+}
+
+/** The course @agente is preparing an answer to a message of the viewer (private feedback). */
+export interface AgentPendingFeedback {
+  readonly eventType: 'AGENT_PENDING';
+  readonly requestId: string;
+  /** Message of the viewer that mentioned the agent. */
+  readonly messageId: string;
+}
+
+/** The course @agente will not answer a message of the viewer (private feedback). */
+export interface AgentUnavailableFeedback {
+  readonly eventType: 'AGENT_UNAVAILABLE';
+  readonly requestId: string;
+  readonly messageId?: string;
+  /** BLOCKED, DISCARDED, QUOTA_EXCEEDED, LOOP_SUSPECTED, FAILED or TIMEOUT. */
+  readonly reason: string;
+  readonly retryAfterSeconds?: number | null;
+}
+
+/** Why the agent did not answer, for the notice above the composer. */
+export interface AgentNotice {
+  readonly reason: AgentUnavailableReason;
+  readonly retryAfterSeconds: number | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -336,6 +372,10 @@ export interface LocalChatMessage {
   readonly mentions?: readonly string[];
   /** The message it answers, kept so a retry sends the same parent again. */
   readonly replyTo?: ChatReplyReference;
+  /** Written by the course @agente. */
+  readonly agent?: boolean;
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
 }
 
 /**

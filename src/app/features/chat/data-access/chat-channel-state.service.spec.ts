@@ -782,4 +782,97 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages()[0].status).toBe('BLOCKED');
     });
   });
+
+  describe('The course @agente', () => {
+    const MINE = 'mine-1';
+    const replyToMine = {
+      messageId: MINE,
+      type: 'QUOTE' as const,
+      authorId: 'user-99',
+      content: '@agente ¿qué es una pila?',
+      available: true,
+    };
+
+    beforeEach(() => service.initializeChannel('channel-101'));
+
+    it('waits for the agent after AGENT_PENDING and stops when its answer arrives', () => {
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_PENDING',
+        requestId: 'r-1',
+        messageId: MINE,
+      });
+      expect([...service.agentWaiting()]).toEqual([MINE]);
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'agent-1',
+        channelId: 'channel-101',
+        authorId: 'llm-service',
+        authorType: 'AGENT',
+        body: 'Una pila es LIFO.',
+        createdAt: '2026-10-22T12:00:00Z',
+        replyTo: replyToMine,
+        citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+      });
+
+      expect(service.agentWaiting().size).toBe(0);
+      const answer = service.messages()[0];
+      expect(answer.agent).toBe(true);
+      expect(answer.citations).toEqual([
+        { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' },
+      ]);
+    });
+
+    it('explains why the agent did not answer and forgets it when dismissed', () => {
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_PENDING',
+        requestId: 'r-1',
+        messageId: MINE,
+      });
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_UNAVAILABLE',
+        requestId: 'r-1',
+        messageId: MINE,
+        reason: 'QUOTA_EXCEEDED',
+        retryAfterSeconds: 300,
+      });
+
+      expect(service.agentWaiting().size).toBe(0);
+      expect(service.agentNotice()).toEqual({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 300 });
+
+      service.dismissAgentNotice();
+      expect(service.agentNotice()).toBeNull();
+    });
+
+    it('treats an unknown reason as a failure', () => {
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_UNAVAILABLE',
+        requestId: 'r-2',
+        reason: 'SOMETHING_NEW',
+      });
+
+      expect(service.agentNotice()).toEqual({ reason: 'FAILED', retryAfterSeconds: null });
+    });
+
+    it('marks the agent lines of the history', () => {
+      service.seedDelivered(
+        [
+          {
+            id: 'agent-1',
+            authorId: 'llm-service',
+            authorRole: 'AGENT',
+            authorType: 'AGENT',
+            content: 'Una pila es LIFO.',
+            createdAt: '2026-10-22T12:00:00Z',
+            citations: [{ documentName: 'apunte.pdf', excerpt: 'LIFO' }],
+          },
+        ],
+        'user-99',
+      );
+
+      expect(service.messages()[0].agent).toBe(true);
+      expect(service.messages()[0].citations).toEqual([
+        { documentName: 'apunte.pdf', excerpt: 'LIFO' },
+      ]);
+    });
+  });
 });

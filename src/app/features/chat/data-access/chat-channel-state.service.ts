@@ -2,12 +2,16 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { Subscription } from 'rxjs';
 
 import {
+  AgentNotice,
+  AgentPendingFeedback,
+  AgentUnavailableFeedback,
   ChannelMessage,
   ChatLiveMessage,
   LocalChatMessage,
   MessageBlockedFeedback,
   SendStompChatMessagePayload,
 } from './chat.models';
+import { AGENT_ROLE, agentReason } from '../../../shared/agent/agent.models';
 import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatStompService } from './chat-stomp.service';
@@ -56,6 +60,12 @@ export class ChatChannelStateService {
 
   /** Notice holding the latest blocked feedback event for user-facing alert banners. */
   readonly latestBlockedFeedback = signal<MessageBlockedFeedback | null>(null);
+
+  /** Messages of the viewer the course @agente is still answering. */
+  readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
+
+  /** Why the agent did not answer the last mention of the viewer, until it is dismissed. */
+  readonly agentNotice = signal<AgentNotice | null>(null);
 
   /** Connection status mirrored from the STOMP protocol service. */
   readonly connectionStatus = this.stomp.status;
@@ -107,16 +117,20 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
+    this.agentWaiting.set(new Set());
+    this.agentNotice.set(null);
 
     // Ensure STOMP is connected
     this.stomp.connect();
 
     // 1. Subscribe to private feedback queue (/user/queue/chat-feedback)
     this.feedbackSubscription = this.stomp
-      .subscribe<MessageBlockedFeedback>(CHAT_FEEDBACK_DESTINATION)
+      .subscribe<MessageBlockedFeedback | AgentPendingFeedback | AgentUnavailableFeedback>(
+        CHAT_FEEDBACK_DESTINATION,
+      )
       .subscribe({
         next: feedback => {
-          this.handleBlockedFeedback(feedback);
+          this.handleFeedback(feedback);
         },
       });
 
@@ -250,6 +264,39 @@ export class ChatChannelStateService {
    *
    * @returns `true` when a local line was updated.
    */
+  /**
+   * Dispatches the private feedback: the agent is answering a mention of the viewer, will not
+   * answer it, or a message of the viewer was blocked.
+   */
+  handleFeedback(
+    feedback: MessageBlockedFeedback | AgentPendingFeedback | AgentUnavailableFeedback,
+  ): void {
+    if (!feedback) {
+      return;
+    }
+    if ('eventType' in feedback && feedback.eventType === 'AGENT_PENDING') {
+      if (feedback.messageId) {
+        this.agentWaiting.update(waiting => new Set([...waiting, feedback.messageId]));
+        this.agentNotice.set(null);
+      }
+      return;
+    }
+    if ('eventType' in feedback && feedback.eventType === 'AGENT_UNAVAILABLE') {
+      this.stopWaiting(feedback.messageId);
+      this.agentNotice.set({
+        reason: agentReason(feedback.reason),
+        retryAfterSeconds: feedback.retryAfterSeconds ?? null,
+      });
+      return;
+    }
+    this.handleBlockedFeedback(feedback);
+  }
+
+  /** The viewer closed the notice about the agent. */
+  dismissAgentNotice(): void {
+    this.agentNotice.set(null);
+  }
+
   handleBlockedFeedback(feedback: MessageBlockedFeedback): boolean {
     if (feedback?.deliveryStatus !== 'BLOCKED') {
       return false;
@@ -556,6 +603,10 @@ export class ChatChannelStateService {
     }
 
     const channelId = broadcast.channelId ? broadcast.channelId : (this.currentChannelId() ?? '');
+    const agent = broadcast.authorType === 'AGENT' || broadcast.authorRole === AGENT_ROLE;
+    if (agent) {
+      this.stopWaiting(broadcast.replyTo?.messageId);
+    }
     const incomingMessage: LocalChatMessage = {
       id: broadcast.messageId,
       clientMessageId: broadcast.messageId,
@@ -567,6 +618,7 @@ export class ChatChannelStateService {
       createdAt: broadcast.createdAt,
       ...(broadcast.mentions?.length ? { mentions: broadcast.mentions } : {}),
       ...(broadcast.replyTo ? { replyTo: broadcast.replyTo } : {}),
+      ...(agent ? { agent: true, citations: broadcast.citations ?? [] } : {}),
     };
 
     this.messages.update(list => [...list, incomingMessage]);
@@ -584,7 +636,18 @@ export class ChatChannelStateService {
       createdAt: item.createdAt,
       ...(item.mentions?.length ? { mentions: item.mentions } : {}),
       ...(item.replyTo ? { replyTo: item.replyTo } : {}),
+      ...(item.authorType === 'AGENT' || item.authorRole === AGENT_ROLE
+        ? { agent: true, citations: item.citations ?? [] }
+        : {}),
     };
+  }
+
+  /** The agent answered or gave up on a message of the viewer. */
+  private stopWaiting(messageId: string | undefined): void {
+    if (!messageId || !this.agentWaiting().has(messageId)) {
+      return;
+    }
+    this.agentWaiting.update(waiting => new Set([...waiting].filter(id => id !== messageId)));
   }
 
   /**

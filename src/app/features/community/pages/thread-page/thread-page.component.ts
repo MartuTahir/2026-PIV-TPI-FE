@@ -34,7 +34,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { AGENT_MENTION_NAME, mentionsAgent } from '../../../../shared/agent/agent.models';
 import {
+  AgentNote,
   PostAttachment,
   PostDetail,
   PostStatus,
@@ -52,6 +55,12 @@ import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
+import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
+
+/** How often the thread is read again while a note of the agent is being written. */
+const AGENT_POLL_MS = 5_000;
+/** Most reads while waiting for the agent: two minutes at five seconds. */
+const AGENT_MAX_CHECKS = 24;
 
 /**
  * Container page displaying a complete community question thread,
@@ -81,6 +90,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     PostAttachmentsComponent,
     RelativeTimePipe,
     VoteButtonsComponent,
+    AgentNoteComponent,
   ],
   templateUrl: './thread-page.component.html',
   styleUrl: './thread-page.component.css',
@@ -123,6 +133,22 @@ export class ThreadPageComponent implements OnInit {
 
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
+
+  /** Notes of the course @agente in the thread, under the post or the answer that asked. */
+  readonly agentNotes = computed(() =>
+    (this.post()?.agentNotes ?? []).filter(note => !note.isHidden),
+  );
+
+  /** Notes of the agent that answer the post itself or its comments. */
+  readonly postAgentNotes = computed(() => this.agentNotes().filter(note => !note.answerId));
+
+  /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
+  readonly canMentionAgent = computed(() => this.post()?.postType !== 'CHALLENGE_RESOLUTION');
+
+  /** Reads left while waiting for the agent, so a note that never arrives stops the polling. */
+  private readonly agentChecksLeft = signal(0);
+  /** True while the notes are being read again. */
+  private readonly refreshingAgent = signal(false);
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
@@ -725,6 +751,52 @@ export class ThreadPageComponent implements OnInit {
     return p ? this.answers().length < p.totalAnswers : false;
   });
 
+  constructor() {
+    pollEvery(() => this.refreshAgentNotes(), {
+      intervalMs: AGENT_POLL_MS,
+      isBusy: () => this.refreshingAgent(),
+    });
+  }
+
+  /** Notes of the agent under one answer. */
+  agentNotesOf(answerId: string): AgentNote[] {
+    return this.agentNotes().filter(note => note.answerId === answerId);
+  }
+
+  /** Adds "@agente" to the new answer, so the agent answers it with the course material. */
+  insertAgentMention(): void {
+    const text = this.answerText();
+    const separator = text.length === 0 || /\s$/.test(text) ? '' : ' ';
+    this.answerText.set(`${text}${separator}@${AGENT_MENTION_NAME} `);
+  }
+
+  /**
+   * Reads the thread again while a note of the agent is being written, keeping the answers the
+   * person already paged in. It stops when no note is pending, or after {@link AGENT_MAX_CHECKS}
+   * reads counted from the load or from the mention, so a note that never resolves stops too.
+   */
+  refreshAgentNotes(): void {
+    const id = this.postId();
+    if (!id || this.agentChecksLeft() === 0) {
+      return;
+    }
+    this.agentChecksLeft.update(left => left - 1);
+    this.refreshingAgent.set(true);
+    this.communityService
+      .getPostThread(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: data => {
+          this.refreshingAgent.set(false);
+          this.post.update(p => (p ? { ...p, agentNotes: data.agentNotes ?? [] } : p));
+          if (!(data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
+            this.agentChecksLeft.set(0);
+          }
+        },
+        error: () => this.refreshingAgent.set(false),
+      });
+  }
+
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
@@ -759,6 +831,9 @@ export class ThreadPageComponent implements OnInit {
           this.post.set(data);
           this.answers.set(data.answers ?? []);
           this.isLoading.set(false);
+          if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
+            this.agentChecksLeft.set(AGENT_MAX_CHECKS);
+          }
           this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
         error: () => {
@@ -816,6 +891,9 @@ export class ThreadPageComponent implements OnInit {
         next: created => {
           this.answers.update(list => [...list, created]);
           this.answerText.set('');
+          if (this.canMentionAgent() && mentionsAgent(content)) {
+            this.agentChecksLeft.set(AGENT_MAX_CHECKS);
+          }
           this.isSubmitting.set(false);
           this.post.update(p =>
             p
