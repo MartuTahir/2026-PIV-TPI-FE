@@ -6122,6 +6122,14 @@
         "templateNamePlaceholder": "Ej.: Aprobación semanal del curso",
         "favorite": "Marcar como favorita",
         "saveTemplate": "Guardar plantilla"
+      },
+      "help": {
+        "reportBuilder": {
+          "title": "Reportes dinámicos",
+          "step1": "Elegís curso, período y métricas, que son las columnas. Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso.",
+          "step2": "El período va de 7 a 180 días, contando el de inicio y el de fin, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba (Argentina).",
+          "step3": "Una plantilla guarda la definición para volver a generarla, y solo la ve quien la creó."
+        }
       }
     },
     "reportExport": {
@@ -6523,11 +6531,6 @@
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
       },
       "help": {
-        "estimatedAmounts": {
-          "title": "Importes estimados",
-          "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
-          "step2": "Por eso pueden diferir de lo que cobra el proveedor."
-        },
         "monthSummary": {
           "title": "Resumen del mes",
           "step1": "Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
@@ -6551,6 +6554,18 @@
           "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
           "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
+        },
+        "balanceByProvider": {
+          "title": "Saldo por proveedor",
+          "step1": "Aportado es el total declarado para el proveedor; Consumido, el gasto estimado; Restante, la diferencia, y % Consumido, Consumido sobre Aportado.",
+          "step2": "Son totales acumulados. «Fijar saldo total» reemplaza el total aportado, no le suma. Hoy todos los saldos son declarados: ninguno se lee del proveedor.",
+          "step3": "Los importes se calculan con los tokens y una tabla de precios, no con la factura, y no incluyen los cursos con la IA desactivada."
+        },
+        "domainUsage": {
+          "title": "Consumo por dominio",
+          "step1": "El dominio es la función que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
+          "step2": "Desde y Hasta son días completos en UTC; por defecto, la última semana. No se cuentan los cursos con la IA desactivada.",
+          "step3": "Errores son las llamadas que no terminaron bien, y Tasa de error, Errores ÷ Llamadas. Los costos se estiman con los tokens y una tabla de precios."
         }
       },
       "state": {
@@ -6753,7 +6768,6 @@
       },
       "domainsRanking": {
         "title": "Consumo por dominio",
-        "subtitle": "Atribución del gasto de IA por área funcional de la plataforma.",
         "tableCaption": "Ranking de consumo por dominio",
         "domain": "Dominio",
         "calls": "Llamadas",
@@ -6923,7 +6937,6 @@
       "providers": {
         "tableCaption": "Saldo por proveedor",
         "title": "Saldo por proveedor",
-        "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
         "includeNonAi": "Incluir cursos sin IA",
         "emptyTitle": "No hay proveedores con consumo",
         "emptyDescription": "No se registraron consumos de IA ni saldos activos en el sistema.",
@@ -7060,9 +7073,7 @@
         "viewList": "Ver como tabla",
         "viewEventsOfWithStatus": "Ver eventos de {{ name }}, estado {{ status }}",
         "pageTitle": "Monitor de datos",
-        "pageDescription": "Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y servicios.",
         "topics": "Temas",
-        "topicsDescription": "Fuentes y servicios productores de eventos monitoreados por el administrador.",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
         "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
@@ -7072,7 +7083,21 @@
         "freshnessLoadError": "No se pudo cargar la frescura por tema.",
         "error": "Error",
         "retry": "Reintentar",
-        "updatedAtMinute": "Actualizado {{ time }} · se actualiza cada minuto"
+        "updatedAtMinute": "Actualizado {{ time }} · se actualiza cada minuto",
+        "help": {
+          "dataMonitor": {
+            "title": "Monitor de datos",
+            "step1": "Muestra los eventos que los demás temas de la plataforma le envían al Backoffice, agrupados por el tema que los publica.",
+            "step2": "Procesados son los eventos aceptados; Duplicados, reenvíos de un evento ya recibido, que se descartan; Errores, los que no se pudieron procesar.",
+            "step3": "Son totales acumulados. Última hora cuenta los aceptados en los últimos 60 minutos. La pantalla se actualiza sola cada 5 segundos."
+          },
+          "sourceStates": {
+            "title": "Estado de cada tema",
+            "step1": "Atrasado: pasaron más minutos que el umbral de frescura (PAR-23, 15 por defecto) sin recibir eventos. Sin eventos: el tema todavía no publicó.",
+            "step2": "Con errores: está al día, pero más del 5 % de sus eventos fallaron. La tasa de error es Errores ÷ (Procesados + Errores) desde el inicio; los duplicados no cuentan.",
+            "step3": "Al día: recibió eventos dentro del umbral y no más del 5 % falló. Los temas que necesitan atención aparecen primero."
+          }
+        }
       },
       "title": "Backoffice",
       "nav": {
@@ -7887,7 +7912,6 @@
         "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
         "start": "Iniciar calibración",
         "starting": "Iniciando…",
-        "startHint": "Se calibra el modelo marcado como candidato a evaluador, con el perfil institucional.",
         "listTitle": "Corridas",
         "loading": "Cargando corridas…",
         "loadErrorTitle": "No se pudieron cargar las corridas",
@@ -7912,16 +7936,18 @@
           "value": "Valor",
           "actions": "Acciones"
         },
-        "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
         "help": {
-          "title": "¿Cómo leer una corrida?",
-          "summary": "MAE más bajo es mejor",
-          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
           "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
           "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
           "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
           "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
-          "QUEUED": "En cola: espera su turno para ejecutarse."
+          "QUEUED": "En cola: espera su turno para ejecutarse.",
+          "calibrationRuns": {
+            "title": "Corridas de calibración",
+            "step1": "Cada corrida hace calificar al modelo marcado como candidato a evaluador los casos del golden set institucional y compara sus notas con las de referencia.",
+            "step2": "MAE: diferencia promedio entre la nota final del modelo y la de referencia, de 0 a 100. Mayor error individual: la mayor diferencia en una dimensión de un caso.",
+            "step3": "Aprobado: MAE de 5 o menos y ningún error individual mayor a 10; si no, Desaprobado. Con error: la corrida no terminó y no juzga al modelo."
+          }
         },
         "close": "Cerrar",
         "failureTitle": "Por qué no terminó",
