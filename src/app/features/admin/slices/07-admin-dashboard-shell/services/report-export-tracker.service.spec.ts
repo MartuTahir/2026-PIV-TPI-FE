@@ -9,7 +9,7 @@ import { ApiError, ProblemDetails } from '../../../../../core/models/problem-det
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
 
-import { ExportService } from './export.service';
+import { ExportService } from '../../../../../core/services/export.service';
 import { ReportExportJob } from './report-export.models';
 import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
 import { ReportExportTracker } from './report-export-tracker.service';
