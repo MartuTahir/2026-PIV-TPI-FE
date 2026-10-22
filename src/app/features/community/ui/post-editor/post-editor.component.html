@@ -35,6 +35,11 @@
       {{ serverError() }}
     </generic-callout>
   }
+  @if (postAlreadyCreated()) {
+    <generic-callout tone="info" role="status">
+      {{ 'community.postEditor.attachmentsPendingNotice' | t }}
+    </generic-callout>
+  }
 
   <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
     <!-- Post Type Selector (generic-segmented) -->
@@ -164,6 +169,14 @@
       </div>
     </div>
 
+    <!-- The question must exist before the page can request a signed attachment URL. -->
+    <app-post-attachment-upload
+      [items]="attachmentUploads()"
+      [disabled]="loading()"
+      (filesSelected)="attachmentFilesSelected.emit($event)"
+      (removeRequested)="attachmentUploadRemoved.emit($event)"
+    />
+
     <!-- Tags Input with Badges -->
     <div class="field-group tags-field-wrapper">
       <generic-input
@@ -201,9 +214,11 @@
         {{
           (loading()
             ? 'community.postEditor.submitting'
-            : isResolution()
-              ? 'community.postEditor.submitResolution'
-              : 'community.postEditor.submitQuestion'
+            : postAlreadyCreated()
+              ? 'community.postEditor.retryAttachments'
+              : isResolution()
+                ? 'community.postEditor.submitResolution'
+                : 'community.postEditor.submitQuestion'
           ) | t
         }}
       </button>

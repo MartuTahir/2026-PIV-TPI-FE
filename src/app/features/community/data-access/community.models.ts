@@ -146,6 +146,42 @@ export interface AttachmentDownloadUrl {
   expiresAt: string;
 }
 
+/** Request for a short-lived direct upload URL issued by the community API. */
+export interface AttachmentUploadUrlRequest {
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+/** Signed storage transfer details returned by POST /posts/{postId}/attachments/upload-url. */
+export interface AttachmentUploadUrl {
+  uploadId: string;
+  uploadUrl: string;
+  contentType: string;
+  expiresAt: string;
+}
+
+/** Request that makes an uploaded Garage object visible as a post attachment. */
+export interface ConfirmAttachmentUploadRequest {
+  uploadId: string;
+  filename: string;
+}
+
+/** UI state for one selected attachment while it is validated, transferred, and confirmed. */
+export interface AttachmentUploadItem {
+  id: string;
+  file: File;
+  progress: number;
+  status: 'invalid' | 'queued' | 'uploading' | 'confirming' | 'failed';
+  errorKey: string | null;
+}
+
+/** Progress update emitted by the raw storage transfer and confirmation workflow. */
+export interface AttachmentUploadProgress {
+  phase: 'uploading' | 'confirming';
+  percent: number;
+}
+
 /**
  * Resolves the display filename from the attachment filename property.
  */

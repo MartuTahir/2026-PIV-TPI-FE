@@ -21,7 +21,10 @@ import { PostEditorPageComponent } from './post-editor-page.component';
 describe('PostEditorPageComponent', () => {
   let fixture: ComponentFixture<PostEditorPageComponent>;
   let component: PostEditorPageComponent;
-  let communityServiceMock: { createPost: ReturnType<typeof vi.fn> };
+  let communityServiceMock: {
+    createPost: ReturnType<typeof vi.fn>;
+    uploadAttachment: ReturnType<typeof vi.fn>;
+  };
   let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
   let lastAttemptsQuery: MyAttemptsQuery | null = null;
   let store: InstanceType<typeof CommunityStore>;
@@ -202,6 +205,15 @@ describe('PostEditorPageComponent', () => {
   beforeEach(async () => {
     communityServiceMock = {
       createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
+      uploadAttachment: vi.fn().mockReturnValue(
+        of({
+          id: 'attachment-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'u-1',
+        }),
+      ),
     };
 
     myAttemptsServiceMock = {
@@ -363,6 +375,64 @@ describe('PostEditorPageComponent', () => {
       expect.stringContaining('Publicación creada'),
       expect.stringContaining('resolución ha sido publicada'),
     );
+  });
+
+  it('rejects a six megabyte attachment before creating a post', () => {
+    component.onAttachmentFilesSelected([new File([new Uint8Array(6 * 1024 * 1024)], 'Main.java')]);
+    component.onSubmit({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    });
+
+    expect(component.attachmentUploads()[0]?.status).toBe('invalid');
+    expect(communityServiceMock.createPost).not.toHaveBeenCalled();
+    expect(communityServiceMock.uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it('creates the post before uploading a Java file and retries without duplicating the post', () => {
+    communityServiceMock.uploadAttachment
+      .mockReturnValueOnce(throwError(() => new Error('Garage unavailable')))
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'u-1',
+        }),
+      );
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledTimes(1);
+    expect(communityServiceMock.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      expect.any(File),
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.postAlreadyCreated()).toBe(true);
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledTimes(1);
+    expect(communityServiceMock.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.attachmentUploads()).toEqual([]);
+    expect(routerMock.navigate).toHaveBeenCalledTimes(1);
   });
 
   it('handles backend 403 resolution-not-allowed-yet error and exposes user-friendly message', () => {

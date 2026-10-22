@@ -224,6 +224,20 @@
               (deleteRequested)="onDeleteAttachment($event)"
             />
           }
+
+          @if (canUploadAttachments()) {
+            <app-post-attachment-upload
+              [items]="attachmentUploads()"
+              [existingCount]="p.attachments.length"
+              [disabled]="isUploadingAttachments()"
+              [showUploadAction]="true"
+              [showRetryAction]="true"
+              (filesSelected)="onAttachmentFilesSelected($event)"
+              (removeRequested)="onAttachmentUploadRemoved($event)"
+              (uploadRequested)="onUploadAttachments()"
+              (retryRequested)="onRetryAttachmentUpload($event)"
+            />
+          }
         }
       </div>
 

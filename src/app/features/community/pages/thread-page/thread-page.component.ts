@@ -35,6 +35,12 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
+  communityAttachmentContentType,
+  createAttachmentUploadItem,
+  revalidateAttachmentQueue,
+} from '../../data-access/community-attachments';
+import {
+  AttachmentUploadItem,
   PostAttachment,
   PostDetail,
   PostStatus,
@@ -50,6 +56,7 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
+import { PostAttachmentUploadComponent } from '../../ui/post-attachment-upload/post-attachment-upload.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
@@ -79,6 +86,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericTooltip,
     HelpHintComponent,
     PostAttachmentsComponent,
+    PostAttachmentUploadComponent,
     RelativeTimePipe,
     VoteButtonsComponent,
   ],
@@ -105,6 +113,15 @@ export class ThreadPageComponent implements OnInit {
 
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
+
+  /** Per-file upload state for the post author, kept separate from persisted attachments. */
+  readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
+
+  /** Prevents concurrent upload batches from starting in the same thread. */
+  readonly isUploadingAttachments = signal(false);
+
+  private nextAttachmentUploadId = 0;
+  private readonly pageToastIds = new Set<string>();
 
   /** Loading state flag for initial thread load. */
   readonly isLoading = signal(true);
@@ -441,7 +458,7 @@ export class ThreadPageComponent implements OnInit {
     if (this.isEditingPost()) return;
 
     if (this.isAnswerEditDirty()) {
-      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
 
@@ -516,12 +533,12 @@ export class ThreadPageComponent implements OnInit {
           this.post.set(updated);
           this.isEditingPost.set(false);
           this.isUpdatingPost.set(false);
-          this.toastService.success(this.i18n.t('community.thread.edit.successPost'));
+          this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
           this.restorePostFocus();
         },
         error: err => {
           this.isUpdatingPost.set(false);
-          this.toastService.error(this.resolveEditError(err));
+          this.showPageToast('error', this.resolveEditError(err));
         },
       });
   }
@@ -533,7 +550,7 @@ export class ThreadPageComponent implements OnInit {
       this.isPostEditDirty() ||
       (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id)
     ) {
-      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
 
@@ -609,12 +626,12 @@ export class ThreadPageComponent implements OnInit {
           );
           this.editingAnswerId.set(null);
           this.isUpdatingAnswer.set(false);
-          this.toastService.success(this.i18n.t('community.thread.edit.successAnswer'));
+          this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
           this.restoreAnswerFocus(answerId);
         },
         error: err => {
           this.isUpdatingAnswer.set(false);
-          this.toastService.error(this.resolveEditError(err));
+          this.showPageToast('error', this.resolveEditError(err));
         },
       });
   }
@@ -650,11 +667,14 @@ export class ThreadPageComponent implements OnInit {
             this.isDeleteConfirmOpen.set(false);
             this.deleteTarget.set(null);
             this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
-            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+            this.showPageToast(
+              'success',
+              this.i18n.t('community.thread.deleteConfirm.successPost'),
+            );
           },
           error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.resolveDeleteError(err));
+            this.showPageToast('error', this.resolveDeleteError(err));
           },
         });
     } else {
@@ -671,11 +691,14 @@ export class ThreadPageComponent implements OnInit {
                 a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
               ),
             );
-            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successAnswer'));
+            this.showPageToast(
+              'success',
+              this.i18n.t('community.thread.deleteConfirm.successAnswer'),
+            );
           },
           error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.resolveDeleteError(err));
+            this.showPageToast('error', this.resolveDeleteError(err));
           },
         });
     }
@@ -704,6 +727,25 @@ export class ThreadPageComponent implements OnInit {
     const p = this.post();
     return !!p && p.authorUserId === this.currentUserId();
   });
+
+  /** Upload is restricted to the post author while both community and post accept changes. */
+  readonly canUploadAttachments = computed(() => {
+    const post = this.post();
+    return (
+      !!post &&
+      this.isAuthor() &&
+      !post.isDeleted &&
+      post.status !== 'LOCKED' &&
+      !this.store.isReadOnly()
+    );
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const id of this.pageToastIds) this.toastService.dismiss(id);
+      this.pageToastIds.clear();
+    });
+  }
 
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
@@ -791,7 +833,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: () => {
           this.isLoadingMore.set(false);
-          this.toastService.error(this.i18n.t('community.errorState.description'));
+          this.showPageToast('error', this.i18n.t('community.errorState.description'));
         },
       });
   }
@@ -836,7 +878,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: err => {
           this.isSubmitting.set(false);
-          this.toastService.error(this.resolveAnswerError(err));
+          this.showPageToast('error', this.resolveAnswerError(err));
         },
       });
   }
@@ -861,7 +903,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: err => {
           this.isAcceptingAnswer.set(false);
-          this.toastService.error(this.resolveAcceptError(err));
+          this.showPageToast('error', this.resolveAcceptError(err));
         },
       });
   }
@@ -902,7 +944,7 @@ export class ThreadPageComponent implements OnInit {
         error: err => {
           this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
           this.isVotingPost.set(false);
-          this.toastService.error(this.resolveVoteError(err));
+          this.showPageToast('error', this.resolveVoteError(err));
         },
       });
   }
@@ -954,7 +996,7 @@ export class ThreadPageComponent implements OnInit {
             next.delete(answerId);
             return next;
           });
-          this.toastService.error(this.resolveVoteError(err));
+          this.showPageToast('error', this.resolveVoteError(err));
         },
       });
   }
@@ -1124,7 +1166,7 @@ export class ThreadPageComponent implements OnInit {
           this.triggerBrowserDownload(res.url, filename);
         },
         error: () => {
-          this.toastService.error(this.i18n.t('community.thread.attachments.downloadError'));
+          this.showPageToast('error', this.i18n.t('community.thread.attachments.downloadError'));
         },
       });
   }
@@ -1164,11 +1206,123 @@ export class ThreadPageComponent implements OnInit {
             next.delete(attachment.id);
             return next;
           });
-          this.toastService.success(this.i18n.t('community.thread.attachments.deleteSuccess'));
+          this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
         },
         error: () => {
-          this.toastService.error(this.i18n.t('community.thread.attachments.deleteError'));
+          this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
         },
       });
+  }
+
+  /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
+  onAttachmentFilesSelected(files: File[]): void {
+    if (!this.canUploadAttachments()) return;
+    const selected = files.map(file =>
+      createAttachmentUploadItem(file, `thread-attachment-${++this.nextAttachmentUploadId}`),
+    );
+    this.attachmentUploads.update(items =>
+      revalidateAttachmentQueue([...items, ...selected], this.post()?.attachments.length ?? 0),
+    );
+  }
+
+  /** Removes a queued file and recalculates any capacity errors for the remaining files. */
+  onAttachmentUploadRemoved(id: string): void {
+    this.attachmentUploads.update(items =>
+      revalidateAttachmentQueue(
+        items.filter(item => item.id !== id),
+        this.post()?.attachments.length ?? 0,
+      ),
+    );
+  }
+
+  /** Starts all valid queued files in order, leaving individual failures available for retry. */
+  onUploadAttachments(): void {
+    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
+    const queued = this.attachmentUploads().filter(item => item.status === 'queued');
+    if (queued.length) this.uploadNextAttachment(queued, 0, 0);
+  }
+
+  /** Retries only the selected failed file. */
+  onRetryAttachmentUpload(id: string): void {
+    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
+    const item = this.attachmentUploads().find(entry => entry.id === id);
+    if (item?.status !== 'failed') return;
+    this.updateAttachmentUpload(id, { status: 'queued', errorKey: null, progress: 0 });
+    this.uploadNextAttachment([{ ...item, status: 'queued', errorKey: null, progress: 0 }], 0, 0);
+  }
+
+  /** Performs direct transfer and confirmation one file at a time to keep progress attributable. */
+  private uploadNextAttachment(
+    pending: AttachmentUploadItem[],
+    index: number,
+    completedCount: number,
+  ): void {
+    if (index === 0) this.isUploadingAttachments.set(true);
+    if (index >= pending.length) {
+      this.isUploadingAttachments.set(false);
+      if (completedCount > 0) {
+        this.showPageToast('success', this.i18n.t('community.attachments.success'));
+      }
+      return;
+    }
+
+    const item = pending[index];
+    this.updateAttachmentUpload(item.id, {
+      status: 'uploading',
+      progress: 0,
+      errorKey: null,
+    });
+    this.communityService
+      .uploadAttachment(
+        this.postId(),
+        item.file,
+        {
+          filename: item.file.name,
+          contentType: communityAttachmentContentType(item.file),
+          size: item.file.size,
+        },
+        progress =>
+          this.updateAttachmentUpload(item.id, {
+            status: progress.phase,
+            progress: progress.percent,
+            errorKey: null,
+          }),
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: attachment => {
+          this.post.update(post => {
+            if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+              return post;
+            }
+            return { ...post, attachments: [...post.attachments, attachment] };
+          });
+          this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
+          this.loadAttachmentPreviewUrls([attachment]);
+          this.uploadNextAttachment(pending, index + 1, completedCount + 1);
+        },
+        error: () => {
+          this.updateAttachmentUpload(item.id, {
+            status: 'failed',
+            errorKey: 'community.attachments.errors.uploadFailed',
+          });
+          this.uploadNextAttachment(pending, index + 1, completedCount);
+        },
+      });
+  }
+
+  /** Applies a typed state transition to one visible upload item. */
+  private updateAttachmentUpload(
+    id: string,
+    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey'>>,
+  ): void {
+    this.attachmentUploads.update(items =>
+      items.map(item => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  }
+
+  /** Tracks page-owned toasts so transient feedback is dismissed when the thread is left. */
+  private showPageToast(kind: 'success' | 'info' | 'error', message: string): void {
+    this.pageToastIds.add(this.toastService[kind](message));
   }
 }
