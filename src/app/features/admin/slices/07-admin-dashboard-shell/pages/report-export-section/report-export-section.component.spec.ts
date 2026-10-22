@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
-import { ExportService } from '../../services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { ReportExportJob } from '../../services/report-export.models';
 import { ReportExportService } from '../../services/report-export.service';
 import { ReportExportPanelComponent } from '../../ui/report-export-panel/report-export-panel.component';

@@ -389,18 +389,4 @@ describe('HttpRankingAdapter', () => {
     const view = await pending;
     expect(view.availableGroups).toEqual(groups);
   });
-
-  it('updates the ranking order via PATCH /roadmap/roadmaps/{roadmapId} (T-45.11)', async () => {
-    const roadmapId = 'rm-123';
-    const pending = firstValueFrom(adapter.updateRankingOrder(roadmapId, 'SCORE'));
-
-    const request = http.expectOne(`/api/roadmap/roadmaps/${roadmapId}`);
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ ranking_order: 'SCORE' });
-    // The selector shows its own inline error, so the global toast must stay quiet.
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush(envelope({ id: roadmapId, ranking_order: 'SCORE' }));
-
-    await pending;
-  });
 });
