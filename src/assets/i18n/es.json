@@ -17451,7 +17451,7 @@
       },
       "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
-      "unavailable": "El destino elegido ya no está disponible."
+      "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     }
   },
   "studentAttempts": {

@@ -17451,7 +17451,7 @@
       },
       "locked": "There are already student submissions: the target cannot change.",
       "saveFailed": "The target could not be saved. Try again.",
-      "unavailable": "The chosen target is no longer available."
+      "unavailable": "The chosen target is no longer available. Pick another one and try again."
     }
   },
   "studentAttempts": {
