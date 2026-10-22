@@ -12,6 +12,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
@@ -133,6 +134,7 @@ type MaterialSource = 'unit' | 'new';
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,

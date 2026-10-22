@@ -342,6 +342,8 @@
               <generic-tooltip [text]="iconKeyLabel[code] | t">
                 <button
                   type="button"
+                  genericButton
+                  variant="quiet"
                   class="icon-option"
                   [class.icon-option-on]="iconKey() === code"
                   [attr.aria-pressed]="iconKey() === code"

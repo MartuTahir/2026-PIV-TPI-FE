@@ -186,51 +186,7 @@ interface ProgressLine {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      color: var(--tpi-text);
-    }
-    .group-progress {
-      display: grid;
-      gap: var(--page-gap);
-    }
-    .page-head p {
-      margin-top: var(--space-1);
-      color: var(--tpi-text-secondary);
-    }
-    .picker {
-      max-width: 20rem;
-    }
-    .detail-container {
-      display: grid;
-      gap: calc(var(--space-4) + var(--space-1));
-    }
-    .detail-container:focus {
-      outline: none;
-    }
-    .detail-container:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .hint,
-    .summary {
-      color: var(--tpi-text-secondary);
-    }
-    .nodes {
-      font-size: 0.8125rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text-secondary);
-      white-space: nowrap;
-    }
-    .note {
-      margin: 0 0 var(--space-2);
-    }
-    .note-link {
-      color: var(--tpi-primary);
-      text-decoration: underline;
-    }
-  `,
+  styleUrl: './group-progress-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupProgressPageComponent {

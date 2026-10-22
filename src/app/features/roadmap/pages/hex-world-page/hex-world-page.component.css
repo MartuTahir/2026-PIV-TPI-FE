@@ -36,7 +36,7 @@
   background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
   backdrop-filter: blur(4px);
   box-shadow: var(--shadow-card);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   color: var(--tpi-text);
 }
 
@@ -130,7 +130,7 @@
   padding: calc(var(--space-1) / 2) var(--space-2);
   border-radius: var(--radius-pill);
   font-family: var(--font-ui);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text);
 }
 
@@ -157,7 +157,7 @@
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--tpi-bg) 5000%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: color-mix(in srgb, var(--tpi-text) 8000%, transparent);
 }
 
@@ -219,12 +219,12 @@
 
 .hud-panel-inventory p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
 
 /* Text, not only a colour: the bar marks that the reading is out of date. */
 .inventory-stale-mark {
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   color: var(--accent-gold-fill);
 }
 
@@ -235,7 +235,7 @@
 
 .hud-panel-contents .hud-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-h2);
   text-align: center;
 }
 
@@ -247,7 +247,7 @@
 }
 
 .hud-icon {
-  font-size: 1.875rem;
+  font-size: calc(var(--fs-h1) * 1.25);
   text-align: center;
 }
 
@@ -272,7 +272,7 @@
 }
 
 .hud-text {
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
 }
 
@@ -280,7 +280,7 @@
   flex: 1;
   margin-top: var(--space-2);
   overflow-y: auto;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   line-height: 1.6;
   color: var(--tpi-text-secondary);
 }
@@ -288,7 +288,7 @@
 .hud-link {
   display: inline-block;
   margin-top: var(--space-2);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   color: var(--accent-primary-fill);
   text-decoration: underline;
 }
@@ -296,7 +296,7 @@
 .hud-question {
   margin-top: var(--space-2);
   font-family: var(--font-ui);
-  font-size: 1.5rem;
+  font-size: var(--fs-h1);
   font-weight: 700;
   color: var(--accent-gold-fill);
 }
@@ -310,20 +310,20 @@
 
 .hud-wrong {
   margin-top: var(--space-2);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--accent-danger);
 }
 
 .hud-ok {
   margin-top: var(--space-1);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   font-weight: 500;
   color: var(--accent-success);
 }
 
 .hud-hint {
   margin-top: var(--space-1);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }
 
@@ -349,6 +349,9 @@
   flex-direction: column;
   gap: var(--space-3);
   width: min(80%, 28rem);
+  margin-top: var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
 }
 
 .hud-btn {
@@ -391,7 +394,7 @@
 
 .hud-answer ::ng-deep .btn {
   font-family: var(--font-ui);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .hud-castle-actions {

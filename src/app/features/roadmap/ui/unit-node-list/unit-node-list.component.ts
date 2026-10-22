@@ -63,71 +63,7 @@ interface NodeRow {
   selector: 'app-unit-node-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, GenericBadge, GenericIcon, MissingRuleComponent, TPipe],
-  styles: `
-    .node-list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .node-row {
-      display: flex;
-      align-items: center;
-      gap: calc(var(--space-2) + (var(--space-1) / 2));
-      padding: calc(var(--space-2) + (var(--space-1) / 2)) var(--space-3);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      text-decoration: none;
-    }
-    a.node-row:hover,
-    a.node-row:focus-visible,
-    .node-row[aria-current='location'] {
-      border-color: var(--accent-secondary);
-    }
-    a.node-row:focus-visible {
-      outline: 2px solid var(--accent-secondary);
-      outline-offset: 2px;
-    }
-    .node-row-locked {
-      border-style: dashed;
-      background: var(--bg-surface-alt);
-      color: var(--text-muted);
-    }
-    .node-main {
-      display: flex;
-      flex-grow: 1;
-      flex-direction: column;
-      gap: var(--space-1);
-      /* Long titles (file names) must wrap inside the row instead of overflowing the panel */
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .node-title {
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
-    .node-meta {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-    /* Text cue for the current node: its border alone matches hover and focus. */
-    .node-here {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .node-reason {
-      font-size: 0.75rem;
-      color: var(--text-primary);
-    }
-  `,
+  styleUrl: './unit-node-list.component.css',
   template: `
     <ul class="node-list" [attr.aria-label]="listLabel()">
       @for (row of rows(); track row.id) {

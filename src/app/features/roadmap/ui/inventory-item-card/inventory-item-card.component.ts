@@ -53,49 +53,7 @@ const STATUS_TONE = {
       </div>
     </dl>
   `,
-  styles: `
-    :host {
-      display: block;
-      padding: var(--space-4);
-      border: 2px solid var(--border-subtle);
-      border-radius: var(--radius-control);
-      background: var(--bg-surface-alt);
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-    }
-    .name {
-      font-size: 0.75rem;
-      line-height: 1.6;
-    }
-    .effect {
-      margin-top: var(--space-2);
-      font-size: 0.875rem;
-      opacity: 0.85;
-    }
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-1) var(--space-4);
-      margin: var(--space-3) 0 0;
-    }
-    .meta-row {
-      display: flex;
-      align-items: baseline;
-      gap: calc(var(--space-1) * 1.5);
-    }
-    dt {
-      font-size: 0.625rem;
-      opacity: 0.6;
-    }
-    dd {
-      margin: 0;
-      font-size: 0.75rem;
-    }
-  `,
+  styleUrl: './inventory-item-card.component.css',
 })
 export class InventoryItemCardComponent {
   readonly item = input.required<InventoryItemView>();
