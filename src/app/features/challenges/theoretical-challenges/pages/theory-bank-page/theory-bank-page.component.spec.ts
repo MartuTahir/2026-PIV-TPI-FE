@@ -128,6 +128,8 @@ describe('TheoryBankPageComponent', () => {
     selectedCategory,
     filterByCategory,
     reload,
+    pageSize: signal(8),
+    setPageSize: vi.fn(),
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -728,6 +730,15 @@ describe('TheoryBankPageComponent', () => {
       render();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-stat')).toBeNull();
+    });
+
+    it('lists as many questions as fit the window, in as many columns as fit', () => {
+      const page = render();
+
+      page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
+
+      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
+      expect(page.cardColumns()).toBe(3);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

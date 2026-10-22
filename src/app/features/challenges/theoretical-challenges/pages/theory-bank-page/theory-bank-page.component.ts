@@ -26,6 +26,8 @@ import {
   GenericDataList,
   GenericDrawer,
   GenericEmptyState,
+  GenericFitPage,
+  GenericPageCapacity,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -42,7 +44,6 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
-  BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
   BankPage,
   BankSort,
@@ -82,6 +83,7 @@ import {
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import { windowFitHeight } from '../../ui/window-fit';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -97,6 +99,26 @@ export const SEARCH_MIN_LENGTH = 2;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
+
+/** How one question of the list is measured: one row per question, under the header row. */
+export const LIST_FIT = {
+  itemWidth: 1,
+  itemHeight: 59,
+  gap: 0,
+  // The header row of the table, and the pager below it with its gap and a little slack.
+  footerHeight: 50 + 70,
+  maxColumns: 1,
+} as const;
+
+/** How one question card is measured: up to four columns, the pager below them. */
+export const CARDS_FIT = {
+  itemWidth: 256,
+  itemHeight: 228,
+  gap: 16,
+  // The pager below the cards, with its gap and a little slack.
+  footerHeight: 70,
+  maxColumns: 4,
+} as const;
 
 /**
  * The view of the bank the professor chose last.
@@ -169,6 +191,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericDataList,
     GenericDrawer,
     GenericEmptyState,
+    GenericFitPage,
     GenericPagination,
     GenericSearchField,
     GenericSelect,
@@ -183,7 +206,11 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   ],
   template: `
     <!-- The breadcrumb places the bank; no tab bar of the theory challenges on top of it. -->
-    <section class="bank-page" [attr.aria-busy]="items.isLoading()">
+    <section
+      class="bank-page"
+      [style.height.px]="frameHeight()"
+      [attr.aria-busy]="items.isLoading()"
+    >
       <header class="bank-header">
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
@@ -273,81 +300,94 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         />
       </div>
 
-      <p class="tpi-sr-only" role="status">{{ statusText() }}</p>
-      @if (items.isLoading() && !lastPage()) {
-        <div class="bank-skeleton" aria-hidden="true">
-          @for (row of skeletonRows; track row) {
-            <generic-skeleton variant="text" [lines]="1" />
-          }
-        </div>
-      } @else if (items.error() && !lastPage()) {
-        <generic-callout tone="danger" [title]="'theoryBankUi.loadFailedTitle' | t">
-          <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="items.reload()">
-            {{ 'theoryBankUi.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (totalItems() === 0) {
-        <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()">
-          @if (activeFilterCount() > 0) {
-            <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-              {{ 'common.actions.clearFilters' | t }}
+      <!-- What is left of the window holds as many questions as fit: the page never scrolls. -->
+      <div
+        class="bank-results"
+        genericFitPage
+        [itemWidth]="fit().itemWidth"
+        [itemHeight]="fit().itemHeight"
+        [gap]="fit().gap"
+        [footerHeight]="fit().footerHeight"
+        [maxColumns]="fit().maxColumns"
+        (capacityChange)="onCapacity($event)"
+      >
+        <p class="tpi-sr-only" role="status">{{ statusText() }}</p>
+        @if (items.isLoading() && !lastPage()) {
+          <div class="bank-skeleton" aria-hidden="true">
+            @for (row of skeletonRows(); track row) {
+              <generic-skeleton variant="text" [lines]="1" />
+            }
+          </div>
+        } @else if (items.error() && !lastPage()) {
+          <generic-callout tone="danger" [title]="'theoryBankUi.loadFailedTitle' | t">
+            <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="items.reload()">
+              {{ 'theoryBankUi.retry' | t }}
             </generic-button>
-          } @else if (cohortId()) {
-            <a genericButton action variant="primary" [routerLink]="newQuestionLink()">
-              {{ 'theoryBankUi.newQuestion' | t }}
-            </a>
-          }
-        </generic-empty-state>
-      } @else {
-        <div #results class="bank-table-container" tabindex="-1">
-          @if (items.error()) {
-            <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
-              <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="items.reload()">
-                {{ 'theoryBankUi.retry' | t }}
+          </generic-callout>
+        } @else if (totalItems() === 0) {
+          <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()">
+            @if (activeFilterCount() > 0) {
+              <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                {{ 'common.actions.clearFilters' | t }}
               </generic-button>
-            </generic-callout>
-          }
-          @if (viewMode() === 'cards') {
-            <app-theory-bank-cards
-              [items]="pageItems()"
-              [actions]="rowActions()"
-              [selectedId]="markedId()"
-              (open)="openPreview($event)"
-              (action)="onRowAction($event)"
-            />
-          } @else {
-            <app-theory-bank-table
-              [caption]="'theoryBankUi.title' | t"
-              [items]="pageItems()"
-              [actions]="rowActions()"
-              [selectedId]="markedId()"
-              (rowClick)="openPreview($event)"
-              (action)="onRowAction($event)"
-            />
-          }
-          @if (totalItems() > pageSize) {
-            <div class="pagination">
-              <generic-pagination
-                [page]="currentPage()"
-                (pageChange)="goToPage($event)"
-                [total]="totalItems()"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
-                [noun]="'theoryBankUi.questionsNoun' | t"
-                [showingLabel]="'common.pagination.showing' | t"
-                [ofLabel]="'common.pagination.of' | t"
-                [pageSizeLabel]="'common.pagination.pageSize' | t"
-                [navLabel]="'common.pagination.nav' | t"
-                [previousLabel]="'common.pagination.previous' | t"
-                [nextLabel]="'common.pagination.next' | t"
-                [pageLabel]="'common.pagination.page' | t"
+            } @else if (cohortId()) {
+              <a genericButton action variant="primary" [routerLink]="newQuestionLink()">
+                {{ 'theoryBankUi.newQuestion' | t }}
+              </a>
+            }
+          </generic-empty-state>
+        } @else {
+          <div #results class="bank-table-container" tabindex="-1">
+            @if (items.error()) {
+              <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
+                <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
+                <generic-button variant="ghost" size="sm" (click)="items.reload()">
+                  {{ 'theoryBankUi.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+            @if (viewMode() === 'cards') {
+              <app-theory-bank-cards
+                [items]="pageItems()"
+                [columns]="cardColumns()"
+                [actions]="rowActions()"
+                [selectedId]="markedId()"
+                (open)="openPreview($event)"
+                (action)="onRowAction($event)"
               />
-            </div>
-          }
-        </div>
-      }
+            } @else {
+              <app-theory-bank-table
+                [caption]="'theoryBankUi.title' | t"
+                [items]="pageItems()"
+                [actions]="rowActions()"
+                [selectedId]="markedId()"
+                (rowClick)="openPreview($event)"
+                (action)="onRowAction($event)"
+              />
+            }
+            @if (totalItems() > pageSize()) {
+              <div class="pagination">
+                <generic-pagination
+                  [page]="currentPage()"
+                  (pageChange)="goToPage($event)"
+                  [total]="totalItems()"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="[]"
+                  [noun]="'theoryBankUi.questionsNoun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                />
+              </div>
+            }
+          </div>
+        }
+      </div>
     </section>
 
     <!-- A question at a glance: its data, how the student sees it and what can be done with it. -->
@@ -512,11 +552,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         gap: var(--space-2);
       }
 
+      /* Fixed to what the window leaves: header and filters on top, the results fill the rest. */
       .bank-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
         gap: var(--page-gap);
         min-width: 0;
+        min-height: 20rem;
+        overflow: hidden;
+      }
+
+      .bank-results {
+        min-height: 0;
+        overflow: hidden;
       }
 
       .bank-table-container {
@@ -653,6 +702,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-fit-viewport': '' },
 })
 export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
@@ -779,7 +829,26 @@ export class TheoryBankPageComponent implements OnInit {
   readonly currentPage = this.service.currentPage;
 
   /** Questions per page, fixed by the bank. */
-  readonly pageSize = BANK_LIST_PAGE_SIZE;
+  /** Questions per page: as many as fit what the window leaves, measured by the results area. */
+  readonly pageSize = this.service.pageSize;
+
+  /** The bank takes what the window leaves below the course header: the page never scrolls. */
+  readonly frameHeight = windowFitHeight();
+
+  /** Columns of the cards, as many as the measure fits; the list has one. */
+  readonly cardColumns = signal(1);
+
+  /** Size of one question in the current view, for measuring how many fit. */
+  readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
+
+  /**
+   * Lists as many questions as fit the results area, and lays the cards out in its columns.
+   * @param capacity rows and columns that fit, measured by the area
+   */
+  onCapacity(capacity: GenericPageCapacity): void {
+    this.cardColumns.set(capacity.columns);
+    this.service.setPageSize(capacity.pageSize);
+  }
 
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
@@ -899,7 +968,9 @@ export class TheoryBankPageComponent implements OnInit {
   });
 
   /** One placeholder row per question of a page while the first page loads. */
-  readonly skeletonRows = Array.from({ length: BANK_LIST_PAGE_SIZE }, (_, index) => index);
+  readonly skeletonRows = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   /** Number of questions of the bank across every page, with the current filter. */
   readonly totalItems = computed(() => this.lastPage()?.totalElements ?? 0);
