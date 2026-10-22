@@ -74,8 +74,11 @@ export interface AttemptDetail {
   readonly challengeRepositoryUrl: string | null;
   readonly challengeVersionCommitSha: string | null;
   readonly status: AttemptStatus;
-  /** How this attempt is solved, so the screen opens the right one. */
-  readonly resolutionMode: ResolutionMode;
+  /**
+   * How this attempt is solved, so the screen opens the right one. Absent while practical does
+   * not send it: the screen then asks the inline endpoint.
+   */
+  readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
 }
 
@@ -292,6 +295,31 @@ export const isCreatableWorkspaceType = (
 export const isSupportedModality = (value: string | null | undefined): value is ChallengeType =>
   typeof value === 'string' &&
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
+
+/**
+ * Practical types a professor can create in a language: the workspace ones, then bug hunting and
+ * code completion, which are solved in the browser and only offered in Java, the one language
+ * practical accepts them in.
+ * @param language programming language picked for the challenge
+ * @returns the creatable types, algorithms first
+ */
+export const creatablePracticalTypes = (language: string): readonly ChallengeType[] =>
+  language === String(ProgrammingLanguage.Java)
+    ? [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion]
+    : creatableTypesFor(language);
+
+/**
+ * Indicates whether a practical type can be created in a language.
+ * @param type practical type picked for the challenge
+ * @param language programming language picked for the challenge
+ * @returns whether the pair can be created
+ */
+export const isCreatablePracticalType = (
+  type: string | null | undefined,
+  language: string,
+): type is ChallengeType =>
+  typeof type === 'string' &&
+  (creatablePracticalTypes(language) as readonly string[]).includes(type);
 
 /**
  * End-user labels for every supported programming language.

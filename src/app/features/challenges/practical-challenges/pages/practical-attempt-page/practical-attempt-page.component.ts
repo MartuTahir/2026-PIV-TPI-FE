@@ -18,6 +18,8 @@ import {
   GenericCallout,
   GenericCountdownTimer,
   GenericGradeBadge,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -53,8 +55,11 @@ import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-pic
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
-/** Delay between the last edit and its autosave, in milliseconds. */
-export const AUTOSAVE_DELAY_MS = 1500;
+/**
+ * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
+ * the student stops changing it for this long.
+ */
+export const AUTOSAVE_DELAY_MS = 2000;
 
 /** Poll at most thirty seconds for the backend deadline job, then offer a manual retry. */
 export const RESULT_POLL_INTERVAL_MS = 2000;
@@ -106,6 +111,8 @@ interface CodeSegment {
     GenericCallout,
     GenericCountdownTimer,
     GenericGradeBadge,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericSelect,
     GenericPageLoading,
@@ -126,7 +133,7 @@ interface CodeSegment {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
+    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
       <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
@@ -195,9 +202,16 @@ interface CodeSegment {
                       }}
                     </span>
                     @if (!locked()) {
-                      <generic-button variant="ghost" size="sm" (click)="removeRange(index)">
-                        {{ 'inlineAttempt.bugs.remove' | t }}
-                      </generic-button>
+                      <button
+                        type="button"
+                        genericIconButton
+                        size="sm"
+                        [attr.aria-label]="'inlineAttempt.bugs.removeNamed' | t: { n: index + 1 }"
+                        [attr.title]="'inlineAttempt.bugs.remove' | t"
+                        (click)="removeRange(index)"
+                      >
+                        <generic-icon name="close" [size]="14" />
+                      </button>
                     }
                   </li>
                 }
@@ -365,9 +379,19 @@ export class PracticalAttemptPageComponent {
     () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
   );
 
-  /** The inline attempt, read only once the attempt says it is solved here. */
+  /**
+   * Whether the attempt detail does not say how it is solved: practical does not send
+   * `resolution_mode` yet. Then the inline endpoint decides, as before the field existed: it
+   * answers the inline attempt, or `409 not-inline-attempt` for one solved in the desktop app.
+   */
+  readonly modeUnknown = computed(() => {
+    const detail = this.attemptDetail();
+    return !!detail && detail.resolutionMode == null;
+  });
+
+  /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() ? this.attemptId() : undefined,
+    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */

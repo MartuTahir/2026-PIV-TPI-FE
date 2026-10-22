@@ -120,8 +120,6 @@ describe('InlineKeyEditorComponent', () => {
       correct: '',
       accepted: [],
     });
-    fixture.componentInstance.setCorrect(0, 'i <= n');
-    expect(emitted.at(-1)?.blanks[0].correct).toBe('i <= n');
     fixture.componentInstance.setScoringMode('PROPORTIONAL');
     expect(emitted.at(-1)?.scoringMode).toBe('PROPORTIONAL');
     fixture.componentInstance.setScoringMode('SOMETHING');
@@ -197,11 +195,68 @@ describe('InlineKeyEditorComponent', () => {
     const sources: string[] = [];
     fixture.componentInstance.sourceChange.subscribe(next => sources.push(next));
 
-    expect(textOf(fixture)).toContain('Quitar hueco');
+    const trash = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.blank-remove',
+    );
+    expect(trash?.getAttribute('aria-label')).toBe('Quitar el hueco 1');
     fixture.componentInstance.removeBlank(0);
 
     expect(emitted.at(-1)?.blanks).toEqual([]);
     expect(sources.at(-1)).toBe('if (i < n) {}');
+  });
+
+  it('asks before removing a blank with more than one option written', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'blank-1', options: ['i < n', 'i <= n'], correct: 'i < n', accepted: [] }],
+    });
+    const page = fixture.componentInstance;
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.blank-remove')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(page.pendingBlankRemoval()).toBe(0);
+    // Nothing is removed until it is confirmed.
+    expect(emitted.some(key => key.blanks.length === 0)).toBe(false);
+    expect(textOf(fixture)).toContain('¿Quitar el hueco 1?');
+
+    page.confirmRemoveBlank();
+    expect(page.pendingBlankRemoval()).toBeNull();
+    expect(emitted.at(-1)?.blanks).toEqual([]);
+  });
+
+  it('removes a blank right away when at most one option is written', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'blank-1', options: ['i < n', '  '], correct: 'i < n', accepted: [] }],
+    });
+
+    fixture.componentInstance.requestRemoveBlank(0);
+
+    expect(fixture.componentInstance.pendingBlankRemoval()).toBeNull();
+    expect(emitted.at(-1)?.blanks).toEqual([]);
+  });
+
+  it('names the marked code the correct option and every other one wrong, with no picking', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [
+        { id: 'blank-1', options: ['i < n', 'i <= n', 'i > n'], correct: 'i < n', accepted: [] },
+      ],
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    const removable = Array.from(root.querySelectorAll<HTMLButtonElement>('.option button')).map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(textOf(fixture)).toContain('Correcta');
+    expect(textOf(fixture)).toContain('Incorrecta 1');
+    expect(textOf(fixture)).toContain('Incorrecta 2');
+    expect(root.querySelectorAll('.option input[type=radio]')).toHaveLength(0);
+    // Only the wrong options can be removed: the correct one is the code of the blank.
+    expect(removable).toEqual(['Quitar Incorrecta 1', 'Quitar Incorrecta 2']);
   });
 
   it('keeps the correct option linked through spaces and clears it when removed', () => {

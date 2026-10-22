@@ -367,6 +367,8 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       PracticalChallengeType.BugFixing,
+      PracticalChallengeType.BugHunting,
+      PracticalChallengeType.CodeCompletion,
     ]);
     expect(component.practicalTypeHint()).toBe('');
 
@@ -385,6 +387,35 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
     });
+  });
+
+  it('offers the inline types for Java, prepares the chosen one and opens its answer key editor', () => {
+    fillRequired('Programming');
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    fixture.detectChanges();
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.BugHunting,
+      DESTINATION_COHORT_ID,
+    );
+    // The inline answer key editor lives on the setup page, not in the template editor.
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
+      queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+    });
+  });
+
+  it('falls back to algorithms when a language without bug fixing or the inline types is chosen', () => {
+    component.practicalType.set(PracticalChallengeType.CodeCompletion);
+    component.programmingLanguage.set('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+    ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
 
   it('only reveals practical settings for new practical challenges', () => {

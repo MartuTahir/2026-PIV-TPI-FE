@@ -177,6 +177,40 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Los desafíos SQL no están habilitados');
   });
 
+  describe('when the attempt detail does not say how it is solved (practical does not send it)', () => {
+    const withoutMode = (): Record<string, string> => {
+      const detail = attemptDetail();
+      delete detail['resolution_mode'];
+      return detail;
+    };
+
+    it('asks the inline endpoint and solves an inline attempt in the browser', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(withoutMode());
+      await settle();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('launch page');
+      expect(lineButtons().length).toBeGreaterThan(0);
+    });
+
+    it('opens the attempt entry when the inline endpoint answers not-inline', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(withoutMode());
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/not-inline-attempt', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('launch page');
+    });
+  });
+
   it('marks a bug range with two picks and autosaves it', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -200,6 +234,37 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('Respuesta guardada.');
+  });
+
+  it('debounces the autosave: edits close together are saved once, 2 s after the last one', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const markLine = (index: number): void => {
+      lineButtons()[index].click();
+      lineButtons()[index].click();
+      fixture.detectChanges();
+    };
+
+    expect(AUTOSAVE_DELAY_MS).toBe(2000);
+    markLine(0);
+    vi.advanceTimersByTime(1500);
+    http.expectNone(`${BASE}/answer`);
+
+    markLine(2);
+    vi.advanceTimersByTime(1500);
+    http.expectNone(`${BASE}/answer`);
+
+    vi.advanceTimersByTime(500);
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [
+        { from: 1, to: 1 },
+        { from: 3, to: 3 },
+      ],
+      blanks: {},
+    });
+    save.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
   });
 
   it('asks for confirmation, submits and shows the grade', async () => {

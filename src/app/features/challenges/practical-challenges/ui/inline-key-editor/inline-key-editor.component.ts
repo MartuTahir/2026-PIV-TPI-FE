@@ -11,6 +11,9 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -52,6 +55,9 @@ import {
   selector: 'app-inline-key-editor',
   imports: [
     GenericButton,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericRadioGroup,
     GenericSpinner,
@@ -119,28 +125,40 @@ import {
                   [value]="bug.description"
                   (valueChange)="describeBug(index, $event)"
                 />
-                <generic-button variant="ghost" size="sm" (click)="removeBug(index)">
-                  {{ 'inlineAuthoring.remove' | t }}
-                </generic-button>
+                <button
+                  type="button"
+                  genericIconButton
+                  [attr.aria-label]="
+                    'inlineAuthoring.removeNamed'
+                      | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
+                  "
+                  [attr.title]="'inlineAuthoring.remove' | t"
+                  (click)="removeBug(index)"
+                >
+                  <generic-icon name="close" [size]="16" />
+                </button>
               </li>
             }
           </ol>
         }
       } @else {
-        <generic-radio-group
-          name="answer-mode"
-          [label]="'inlineAuthoring.answerMode' | t"
-          [options]="answerModeOptions()"
-          [value]="keyDraft().answerMode"
-          (valueChange)="setAnswerMode($event)"
-        />
-        <generic-radio-group
-          name="scoring-mode"
-          [label]="'inlineAuthoring.scoringMode' | t"
-          [options]="scoringOptions()"
-          [value]="keyDraft().scoringMode"
-          (valueChange)="setScoringMode($event)"
-        />
+        <!-- Side by side, each one half of the width. -->
+        <div class="modes">
+          <generic-radio-group
+            name="answer-mode"
+            [label]="'inlineAuthoring.answerMode' | t"
+            [options]="answerModeOptions()"
+            [value]="keyDraft().answerMode"
+            (valueChange)="setAnswerMode($event)"
+          />
+          <generic-radio-group
+            name="scoring-mode"
+            [label]="'inlineAuthoring.scoringMode' | t"
+            [options]="scoringOptions()"
+            [value]="keyDraft().scoringMode"
+            (valueChange)="setScoringMode($event)"
+          />
+        </div>
 
         @if (keyDraft().blanks.length === 0) {
           <p class="hint">{{ 'inlineAuthoring.noBlanks' | t }}</p>
@@ -150,6 +168,17 @@ import {
         @for (blank of keyDraft().blanks; track blank.id; let blankIndex = $index) {
           <fieldset class="blank">
             <legend>{{ 'inlineAuthoring.blankLegend' | t: { n: blankIndex + 1 } }}</legend>
+            <!-- On the frame line, at the height of the legend and anchored to the right. -->
+            <button
+              type="button"
+              genericIconButton
+              class="blank-remove"
+              [attr.aria-label]="'inlineAuthoring.removeBlankNamed' | t: { n: blankIndex + 1 }"
+              [attr.title]="'inlineAuthoring.removeBlank' | t"
+              (click)="requestRemoveBlank(blankIndex)"
+            >
+              <generic-icon name="trash" [size]="16" />
+            </button>
             @if (isWritten()) {
               <generic-input
                 [label]="'inlineAuthoring.expectedAnswer' | t"
@@ -163,56 +192,79 @@ import {
                     [value]="text"
                     (valueChange)="setAccepted(blankIndex, textIndex, $event)"
                   />
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
+                  <button
+                    type="button"
+                    genericIconButton
+                    [attr.aria-label]="
+                      'inlineAuthoring.removeNamed'
+                        | t: { name: ('inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }) }
+                    "
+                    [attr.title]="'inlineAuthoring.remove' | t"
                     (click)="removeAccepted(blankIndex, textIndex)"
                   >
-                    {{ 'inlineAuthoring.remove' | t }}
-                  </generic-button>
+                    <generic-icon name="close" [size]="16" />
+                  </button>
                 </div>
               }
               <generic-button variant="ghost" size="sm" (click)="addAccepted(blankIndex)">
                 {{ 'inlineAuthoring.addAccepted' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="removeBlank(blankIndex)">
-                {{ 'inlineAuthoring.removeBlank' | t }}
-              </generic-button>
             } @else {
-              @for (option of blank.options; track $index; let optionIndex = $index) {
-                <div class="items-row">
-                  <generic-input
-                    [label]="'inlineAuthoring.option' | t: { n: optionIndex + 1 }"
-                    [value]="option"
-                    (valueChange)="setOption(blankIndex, optionIndex, $event)"
-                  />
-                  @if (blank.options.length > 2) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      (click)="removeOption(blankIndex, optionIndex)"
-                    >
-                      {{ 'inlineAuthoring.remove' | t }}
-                    </generic-button>
-                  }
-                </div>
-              }
+              <!-- The options grow to the right and wrap when the row is full. -->
+              <div class="options">
+                <!-- The correct option is the code marked as the blank; every other one is wrong. -->
+                @let correctAt = correctIndex(blank);
+                @for (option of blank.options; track $index; let optionIndex = $index) {
+                  @let label =
+                    optionIndex === correctAt
+                      ? ('inlineAuthoring.correctOption' | t)
+                      : ('inlineAuthoring.wrongOption'
+                        | t: { n: wrongNumber(optionIndex, correctAt) });
+                  <div class="option">
+                    <generic-input
+                      [label]="label"
+                      [value]="option"
+                      (valueChange)="setOption(blankIndex, optionIndex, $event)"
+                    />
+                    @if (optionIndex !== correctAt && blank.options.length > 2) {
+                      <button
+                        type="button"
+                        genericIconButton
+                        [attr.aria-label]="'inlineAuthoring.removeNamed' | t: { name: label }"
+                        [attr.title]="'inlineAuthoring.remove' | t"
+                        (click)="removeOption(blankIndex, optionIndex)"
+                      >
+                        <generic-icon name="close" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
               <generic-button variant="ghost" size="sm" (click)="addOption(blankIndex)">
                 {{ 'inlineAuthoring.addOption' | t }}
-              </generic-button>
-              <generic-radio-group
-                [name]="'correct-' + blank.id"
-                [label]="'inlineAuthoring.correct' | t"
-                [options]="correctOptions(blank)"
-                [value]="blank.correct"
-                (valueChange)="setCorrect(blankIndex, $event)"
-              />
-              <generic-button variant="ghost" size="sm" (click)="removeBlank(blankIndex)">
-                {{ 'inlineAuthoring.removeBlank' | t }}
               </generic-button>
             }
           </fieldset>
         }
+      }
+
+      @let pending = pendingBlankRemoval();
+      @if (pending !== null) {
+        <generic-confirm-modal
+          destructive
+          [open]="true"
+          [title]="'inlineAuthoring.removeBlankConfirm.title' | t: { n: pending + 1 }"
+          [message]="
+            (isWritten()
+              ? 'inlineAuthoring.removeBlankConfirm.messageWritten'
+              : 'inlineAuthoring.removeBlankConfirm.messageOptions'
+            ) | t
+          "
+          [confirmLabel]="'inlineAuthoring.removeBlankConfirm.confirm' | t"
+          [cancelLabel]="'inlineAuthoring.removeBlankConfirm.cancel' | t"
+          (confirmed)="confirmRemoveBlank()"
+          (cancelled)="pendingBlankRemoval.set(null)"
+        />
       }
 
       @if (problems().length > 0) {
@@ -486,14 +538,50 @@ export class InlineKeyEditorComponent {
   }
 
   /**
-   * Options a blank's correct answer can be picked from.
+   * Position of the correct option of a blank: the code marked as the blank, which is not
+   * picked by hand. A new blank keeps it first; a key written elsewhere may keep it anywhere.
    * @param blank the blank
-   * @returns its non-empty options
+   * @returns its position, or -1 when no option holds the correct answer
    */
-  correctOptions(blank: BlankDraft): GenericRadioOption[] {
-    return [
-      ...new Set(blank.options.map(option => option.trim()).filter(option => option !== '')),
-    ].map(option => ({ value: option, label: option }));
+  correctIndex(blank: BlankDraft): number {
+    const correct = blank.correct.trim();
+    return correct === '' ? -1 : blank.options.findIndex(option => option.trim() === correct);
+  }
+
+  /**
+   * Number of a wrong option among the wrong ones, skipping the correct option.
+   * @param optionIndex position of the option
+   * @param correctAt position of the correct option
+   * @returns its 1-based number among the wrong options
+   */
+  wrongNumber(optionIndex: number, correctAt: number): number {
+    return correctAt >= 0 && optionIndex > correctAt ? optionIndex : optionIndex + 1;
+  }
+
+  /** Blank whose removal waits for confirmation, or null. */
+  readonly pendingBlankRemoval = signal<number | null>(null);
+
+  /**
+   * Removes a blank, asking first when more than one of its fields has a text: they would be
+   * lost. The fields are its options, or the expected and the accepted answers when written.
+   * @param blankIndex position of the blank
+   */
+  requestRemoveBlank(blankIndex: number): void {
+    const blank = this.keyDraft().blanks[blankIndex];
+    if (!blank) return;
+    const fields = this.isWritten() ? [blank.correct, ...blank.accepted] : blank.options;
+    if (fields.filter(text => text.trim() !== '').length > 1) {
+      this.pendingBlankRemoval.set(blankIndex);
+    } else {
+      this.removeBlank(blankIndex);
+    }
+  }
+
+  /** Removes the blank the confirmation was opened for. */
+  confirmRemoveBlank(): void {
+    const blankIndex = this.pendingBlankRemoval();
+    this.pendingBlankRemoval.set(null);
+    if (blankIndex !== null) this.removeBlank(blankIndex);
   }
 
   /**
@@ -538,15 +626,6 @@ export class InlineKeyEditorComponent {
         correct: blank.correct.trim() === removed?.trim() ? '' : blank.correct,
       };
     });
-  }
-
-  /**
-   * Picks the correct option of a blank.
-   * @param blankIndex position of the blank
-   * @param correct the correct option
-   */
-  setCorrect(blankIndex: number, correct: string | undefined): void {
-    this.updateBlank(blankIndex, blank => ({ ...blank, correct: correct ?? '' }));
   }
 
   /**
