@@ -4719,6 +4719,7 @@
           "publishGoal": "Publicar meta",
           "saveDraft": "Guardar borrador",
           "saveChanges": "Guardar cambios",
+          "saveAndPublish": "Guardar y publicar",
           "cancel": "Cancelar",
           "validation": {
             "titleRequired": "El título es obligatorio.",
