@@ -45,6 +45,17 @@
     </div>
   }
 
+  <app-chat-notes
+    #notes
+    [active]="state.isOpen()"
+    [visible]="!appealsOpen() && state.view() === 'list' && !isSearching()"
+    [cohortId]="state.courseId()"
+    [roster]="data.rosters().get(state.courseId() ?? '') ?? []"
+    [roleFilter]="roleFilter()"
+    [openingChat]="opening()"
+    (openChat)="openNoteChat($event)"
+  />
+
   @if (appealsOpen()) {
     <app-professor-appeals-inbox [courseIdInput]="state.courseId()" [compact]="true" />
   } @else if (state.view() === 'list') {

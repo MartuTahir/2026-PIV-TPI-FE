@@ -8,9 +8,10 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -20,6 +21,7 @@ import {
   GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
@@ -28,10 +30,12 @@ import { ChatPanelDataService } from '../../data-access/chat-panel-data.service'
 import { PanelRow, otherCoursesUnread, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatRoleFilter,
+  PanelDirectoryPerson,
   PanelPersonRow,
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picker/chat-panel-course-picker.component';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
@@ -40,6 +44,7 @@ import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ProfessorAppealsInboxComponent } from '../professor-appeals-inbox/professor-appeals-inbox.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
+import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'chat-panel';
@@ -58,6 +63,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   standalone: true,
   imports: [
     ChatPanelComponent,
+    ChatNotesComponent,
     ChatPanelCoursePickerComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -81,6 +87,7 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
 
   private readonly presence = inject(PresenceService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
@@ -178,6 +185,22 @@ export class ChatPanelPageComponent {
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
+  private noteOpen: Subscription | null = null;
+  private pendingNoteScope: string | null = null;
+  private readonly notes = viewChild<ChatNotesComponent>('notes');
+  private readonly noteScope = computed(() =>
+    [
+      this.auth.currentUser()?.id,
+      this.data.actorRole(),
+      this.state.courseId(),
+      this.roleFilter(),
+      this.state.isOpen(),
+      this.state.view(),
+      this.isSearching(),
+      this.appealsOpen(),
+      this.notes()?.chatSelection(),
+    ].join(':'),
+  );
 
   /** Id of the direct conversation the panel is showing, or null for the list or a group room. */
   readonly directConversationId = computed(() => {
@@ -267,6 +290,16 @@ export class ChatPanelPageComponent {
       const peerIds = this.state.isOpen() ? this.listedPeerIds() : [];
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
     });
+    effect(() => {
+      const scope = this.noteScope();
+      untracked(() => {
+        if (this.pendingNoteScope !== null && this.pendingNoteScope !== scope) {
+          this.noteOpen?.unsubscribe();
+          this.noteOpen = null;
+          this.pendingNoteScope = null;
+        }
+      });
+    });
   }
 
   /** People search also respects the role filter. */
@@ -318,26 +351,55 @@ export class ChatPanelPageComponent {
    * round-trip; otherwise the backend is asked to open (or reuse) the room, and a
    * failure is reported to the user without leaving the list.
    */
-  openResult(result: PanelSearchResult): void {
-    if (result.existingConversationId !== null) {
+  openResult(
+    result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
+    isCurrent: () => boolean = () => true,
+  ): Subscription | undefined {
+    if (this.opening() || !isCurrent()) return;
+    if (result.existingConversationId != null) {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
-    if (this.opening()) {
-      return;
-    }
     this.opening.set(true);
-    this.data
+    return this.data
       .openWith(result, this.state.courseId())
       .pipe(
         finalize(() => this.opening.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: conversation =>
-          this.state.openTarget({ kind: 'direct', conversationId: conversation.id }),
-        error: (error: unknown) => this.toast.error(this.openErrorText(error)),
+        next: conversation => {
+          if (isCurrent())
+            this.state.openTarget({ kind: 'direct', conversationId: conversation.id });
+        },
+        error: (error: unknown) => {
+          if (isCurrent()) this.toast.error(this.openErrorText(error));
+        },
       });
+  }
+
+  openNoteChat(person: NotePerson): void {
+    const role = person.role;
+    if (
+      !this.auth.currentUser()?.id ||
+      person.userId === this.auth.currentUser()?.id ||
+      !this.state.isOpen() ||
+      this.state.view() !== 'list' ||
+      this.isSearching() ||
+      this.appealsOpen() ||
+      this.opening() ||
+      (role !== 'STUDENT' && role !== 'PROFESSOR' && role !== 'ADMIN' && role !== 'GESTOR')
+    )
+      return;
+    const directory = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
+    const recipient = directory.find(entry => entry.userId === person.userId) ?? {
+      ...person,
+      role,
+      legajo: null,
+    };
+    const scope = this.noteScope();
+    this.pendingNoteScope = scope;
+    this.noteOpen = this.openResult(recipient, () => this.noteScope() === scope) ?? null;
   }
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */

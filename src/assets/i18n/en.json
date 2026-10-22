@@ -4862,6 +4862,41 @@
     }
   },
   "chat": {
+    "notes": {
+      "title": "Notes",
+      "people": "People's notes",
+      "loading": "Refreshing notes",
+      "add": "Your note...",
+      "createLabel": "Create your note, {{ name }}",
+      "viewLabel": "View {{ name }}'s note",
+      "loadMore": "Load more notes",
+      "retry": "Retry",
+      "unknownName": "Member",
+      "editorTitle": "Your note",
+      "textLabel": "What would you like to share?",
+      "textHint": "Plain text, without line breaks. {{ count }}/80 characters. Combined emoji count as one.",
+      "textInvalid": "Use between 1 and 80 visible characters, without markup or line breaks.",
+      "publish": "Publish note",
+      "replace": "Replace note",
+      "dismiss": "Close",
+      "edit": "New note",
+      "delete": "Delete note",
+      "discardTitle": "Discard the draft?",
+      "discardMessage": "Your unpublished changes will be lost.",
+      "discard": "Discard",
+      "keepEditing": "Keep editing",
+      "expired": "This note has expired. Refresh the notes to continue.",
+      "published": "Your note was published.",
+      "saving": "Saving your note",
+      "errors": {
+        "unavailable": "Notes are unavailable right now. Please try again in a moment.",
+        "rateLimited": "You made several requests in a row. Wait a minute and try again.",
+        "forbidden": "You do not have permission for this action. Refresh notes to check access.",
+        "validation": "Check your text: use 1 to 80 visible characters, without markup or line breaks.",
+        "account": "Your account needs verification before continuing. Follow the session instructions.",
+        "generic": "We could not complete the action. Your draft is safe; try again."
+      }
+    },
     "channel": {
       "send": "Send",
       "saveAndResend": "Save and resend",
