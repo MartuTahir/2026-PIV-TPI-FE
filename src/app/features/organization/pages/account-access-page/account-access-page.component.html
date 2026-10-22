@@ -298,99 +298,97 @@
                 <div class="permission-groups">
                   @for (group of permissionGroups(); track group.key; let index = $index) {
                     <section class="permission-group" [attr.aria-label]="group.label">
-                      <div class="permission-group-heading">
-                        <generic-disclosure
-                          [title]="group.label"
-                          [summary]="
-                            'organization.permissions.permissionGroupSummary'
-                              | t: { allowed: group.allowedCount, denied: group.deniedCount }
-                          "
-                          [count]="group.rows.length"
-                          [open]="permissionGroupIsOpen(group, index)"
-                          (openChange)="setPermissionGroupOpen(group.key, $event)"
-                        >
-                          <generic-table
-                            [columns]="permissionColumns()"
-                            [rows]="visibleRowsForGroup(group)"
-                            [pageSize]="permissionGroupPageSize"
-                            [searchable]="false"
-                            [rowKey]="'code'"
-                            [caption]="'organization.permissions.table.caption' | t"
-                            [expandLabel]="'organization.permissions.table.expand' | t"
-                            [collapseLabel]="'organization.permissions.table.collapse' | t"
-                            [expandHeader]="'organization.permissions.table.details' | t"
-                          >
-                            <ng-template genericTableCell="status" let-row>
-                              <generic-badge
-                                [tone]="permissionIsEffective(row) ? 'success' : 'danger'"
-                              >
-                                {{
-                                  (permissionIsEffective(row)
-                                    ? 'organization.permissions.effectiveAllowed'
-                                    : 'organization.permissions.effectiveDenied'
-                                  ) | t
-                                }}
-                              </generic-badge>
-                            </ng-template>
-                            <ng-template genericTableCell="access" let-row>
-                              <div class="row-actions">
-                                <generic-checkbox
-                                  [label]="permissionToggleLabel(row)"
-                                  [checked]="permissionIsEffective(row)"
-                                  [disabled]="mutating() || !canManage()"
-                                  (checkedChange)="setExplicitEffect(row, $event)"
-                                />
-                                <generic-button
-                                  variant="ghost"
-                                  size="sm"
-                                  [disabled]="mutating() || !canManage() || !hasDirectSource(row)"
-                                  (click)="clearDirectPermission(row)"
-                                >
-                                  {{ 'organization.permissions.resetDirectPermission' | t }}
-                                </generic-button>
-                              </div>
-                            </ng-template>
-                            <ng-template genericTableRowDetail let-row>
-                              <div class="permission-detail">
-                                <p>
-                                  <span>{{ 'organization.permissions.technicalCode' | t }}</span>
-                                  <code>{{ permissionCode(row) }}</code>
-                                </p>
-                                @if (permissionDescription(permissionCode(row)); as description) {
-                                  <p>{{ description }}</p>
-                                }
-                              </div>
-                            </ng-template>
-                          </generic-table>
-                          @if (group.rows.length > permissionGroupPageSize) {
-                            <div class="pagination">
-                              <generic-pagination
-                                [page]="permissionGroupPages()[group.key] ?? 0"
-                                (pageChange)="changePermissionGroupPage(group.key, $event)"
-                                [pageSize]="permissionGroupPageSize"
-                                [pageSizeOptions]="[]"
-                                [total]="group.rows.length"
-                                [noun]="'organization.permissions.permissionNoun' | t"
-                                [showingLabel]="'common.pagination.showing' | t"
-                                [ofLabel]="'common.pagination.of' | t"
-                                [pageSizeLabel]="'common.pagination.pageSize' | t"
-                                [navLabel]="'common.pagination.nav' | t"
-                                [previousLabel]="'common.pagination.previous' | t"
-                                [nextLabel]="'common.pagination.next' | t"
-                                [pageLabel]="'common.pagination.page' | t"
-                              />
-                            </div>
-                          }
-                        </generic-disclosure>
+                      <generic-disclosure
+                        [title]="group.label"
+                        [summary]="
+                          'organization.permissions.permissionGroupSummary'
+                            | t: { allowed: group.allowedCount, denied: group.deniedCount }
+                        "
+                        [count]="group.rows.length"
+                        [open]="permissionGroupIsOpen(group, index)"
+                        (openChange)="setPermissionGroupOpen(group.key, $event)"
+                      >
                         <div class="permission-status-counts">
-                          <generic-badge tone="success">
+                          <generic-badge tone="success" size="sm">
                             {{ permissionStatusCountLabel(group.allowedCount, true) }}
                           </generic-badge>
-                          <generic-badge tone="danger">
+                          <generic-badge tone="danger" size="sm">
                             {{ permissionStatusCountLabel(group.deniedCount, false) }}
                           </generic-badge>
                         </div>
-                      </div>
+                        <generic-table
+                          [columns]="permissionColumns()"
+                          [rows]="visibleRowsForGroup(group)"
+                          [pageSize]="permissionGroupPageSize"
+                          [searchable]="false"
+                          [rowKey]="'code'"
+                          [caption]="'organization.permissions.table.caption' | t"
+                          [expandLabel]="'organization.permissions.table.expand' | t"
+                          [collapseLabel]="'organization.permissions.table.collapse' | t"
+                          [expandHeader]="'organization.permissions.table.details' | t"
+                        >
+                          <ng-template genericTableCell="status" let-row>
+                            <generic-badge
+                              [tone]="permissionIsEffective(row) ? 'success' : 'danger'"
+                            >
+                              {{
+                                (permissionIsEffective(row)
+                                  ? 'organization.permissions.effectiveAllowed'
+                                  : 'organization.permissions.effectiveDenied'
+                                ) | t
+                              }}
+                            </generic-badge>
+                          </ng-template>
+                          <ng-template genericTableCell="access" let-row>
+                            <div class="row-actions">
+                              <generic-checkbox
+                                [label]="permissionToggleLabel(row)"
+                                [checked]="permissionIsEffective(row)"
+                                [disabled]="mutating() || !canManage()"
+                                (checkedChange)="setExplicitEffect(row, $event)"
+                              />
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                [disabled]="mutating() || !canManage() || !hasDirectSource(row)"
+                                (click)="clearDirectPermission(row)"
+                              >
+                                {{ 'organization.permissions.resetDirectPermission' | t }}
+                              </generic-button>
+                            </div>
+                          </ng-template>
+                          <ng-template genericTableRowDetail let-row>
+                            <div class="permission-detail">
+                              <p>
+                                <span>{{ 'organization.permissions.technicalCode' | t }}</span>
+                                <code>{{ permissionCode(row) }}</code>
+                              </p>
+                              @if (permissionDescription(permissionCode(row)); as description) {
+                                <p>{{ description }}</p>
+                              }
+                            </div>
+                          </ng-template>
+                        </generic-table>
+                        @if (group.rows.length > permissionGroupPageSize) {
+                          <div class="pagination">
+                            <generic-pagination
+                              [page]="permissionGroupPages()[group.key] ?? 0"
+                              (pageChange)="changePermissionGroupPage(group.key, $event)"
+                              [pageSize]="permissionGroupPageSize"
+                              [pageSizeOptions]="[]"
+                              [total]="group.rows.length"
+                              [noun]="'organization.permissions.permissionNoun' | t"
+                              [showingLabel]="'common.pagination.showing' | t"
+                              [ofLabel]="'common.pagination.of' | t"
+                              [pageSizeLabel]="'common.pagination.pageSize' | t"
+                              [navLabel]="'common.pagination.nav' | t"
+                              [previousLabel]="'common.pagination.previous' | t"
+                              [nextLabel]="'common.pagination.next' | t"
+                              [pageLabel]="'common.pagination.page' | t"
+                            />
+                          </div>
+                        }
+                      </generic-disclosure>
                     </section>
                   }
                 </div>

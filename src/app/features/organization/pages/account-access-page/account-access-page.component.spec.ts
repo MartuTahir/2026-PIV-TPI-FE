@@ -212,6 +212,17 @@ describe('AccountAccessPageComponent', () => {
     expect(root().querySelector('generic-table')).not.toBeNull();
     expect(root().querySelector('generic-pagination')).toBeNull();
     expect(root().querySelector('generic-disclosure.account-identifier')).not.toBeNull();
+
+    const permissionGroup = root().querySelector('.permission-group');
+    const disclosure = permissionGroup?.querySelector('generic-disclosure');
+    const summary = disclosure?.querySelector('summary .tpi-disc-sum');
+    const statusCounts = disclosure?.querySelector('.permission-status-counts');
+    const caption = permissionGroup?.querySelector('generic-table caption');
+    expect(summary?.textContent).toContain('Permitidos: 1 · Denegados: 1');
+    expect(statusCounts?.querySelectorAll('generic-badge')).toHaveLength(2);
+    expect(statusCounts?.closest('generic-disclosure')).toBe(disclosure);
+    expect(permissionGroup?.querySelector('.permission-group-heading')).toBeNull();
+    expect(caption?.classList.contains('tpi-sr-only')).toBe(true);
   });
 
   it('filters effective permissions from the exception card across service groups', () => {
@@ -240,7 +251,7 @@ describe('AccountAccessPageComponent', () => {
     fixture.detectChanges();
 
     const defaultGroups = root().querySelectorAll<HTMLDetailsElement>(
-      '.permission-group-heading generic-disclosure details',
+      '.permission-group generic-disclosure details',
     );
     expect(defaultGroups.length).toBeGreaterThan(1);
     expect(defaultGroups[0].open).toBe(true);
@@ -255,7 +266,7 @@ describe('AccountAccessPageComponent', () => {
     search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 
-    const groups = root().querySelectorAll('.permission-group-heading');
+    const groups = root().querySelectorAll('.permission-group');
     expect(groups).toHaveLength(2);
     expect(groups[0].textContent).toContain('Contabilidad');
     expect(groups[1].textContent).toContain('Plataforma');

@@ -116,17 +116,12 @@ h3 {
   min-width: 0;
 }
 
-.permission-group-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-3);
-}
-
 .permission-status-counts {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .pack-assignment {
@@ -204,8 +199,8 @@ h3 {
     align-items: start;
   }
 
-  .permission-group-heading {
-    grid-template-columns: minmax(0, 1fr);
+  .permission-status-counts {
+    justify-content: flex-start;
   }
 
   .exception-form {
