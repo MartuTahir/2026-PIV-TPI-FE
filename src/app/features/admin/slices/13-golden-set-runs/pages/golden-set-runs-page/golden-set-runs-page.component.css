@@ -3,8 +3,8 @@
 }
 
 .golden-set-runs-page {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
 }
 

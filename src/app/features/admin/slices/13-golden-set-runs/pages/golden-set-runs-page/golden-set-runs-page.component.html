@@ -36,10 +36,14 @@
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
     <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
+    <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
+    <p class="tpi-sr-only" role="status">
+      @if (runs.isLoading()) {
+        {{ 'admin.calibration.runs.loading' | t }}
+      }
+    </p>
     @if (runs.isLoading()) {
-      <div role="status" [attr.aria-label]="'admin.calibration.runs.loading' | t">
-        <generic-skeleton variant="text" [lines]="3" />
-      </div>
+      <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
@@ -59,15 +63,24 @@
         class="runs-table"
         [columns]="runColumns()"
         [rows]="tableRows()"
-        [actions]="rowActions()"
         [searchable]="false"
         [pageSize]="6"
         [emptyMessage]="'admin.calibration.runs.emptyTable' | t"
         [caption]="'admin.calibration.runs.tableCaption' | t"
-        (actionClick)="showDetailAt($event.row['index'])"
       >
         <ng-template genericTableCell="verdict" let-row>
           <app-calibration-verdict-badge [verdict]="row.verdict" />
+        </ng-template>
+        <!-- One row action: a ghost sm button in its own cell (standards.md §2), named per run. -->
+        <ng-template genericTableCell="actions" let-row>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'admin.calibration.runs.showDetailOf' | t: { date: row.date }"
+            (click)="showDetailAt(row.index)"
+          >
+            {{ 'admin.calibration.runs.showDetail' | t }}
+          </generic-button>
         </ng-template>
       </generic-table>
     }
