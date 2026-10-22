@@ -14,29 +14,28 @@
     />
   </app-admin-audit-filters>
 
+  <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
+  <p class="tpi-sr-only" role="status">
+    @if (auditResource.isLoading()) {
+      {{ 'admin.backoffice.audit.table.loading' | t }}
+    }
+  </p>
+
   @if (auditResource.isLoading()) {
     <div class="table-card tpi-table-wrap" aria-busy="true">
-      <div class="table-scroll">
-        <table class="tpi-data">
-          <thead>
-            <tr>
-              <th scope="col">Cuándo</th>
-              <th scope="col">Evento</th>
-              <th scope="col">Recurso y detalle</th>
-              <th scope="col">Traza</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of skeletonRows; track row) {
-              <tr>
-                <td><generic-skeleton variant="text" [lines]="1" /></td>
-                <td><generic-skeleton variant="text" [lines]="1" /></td>
-                <td><generic-skeleton variant="text" [lines]="1" /></td>
-                <td><generic-skeleton variant="text" [lines]="1" /></td>
-              </tr>
+      <div aria-hidden="true">
+        <div class="skeleton-row skeleton-head">
+          @for (column of skeletonColumns; track column) {
+            <span>{{ column | t }}</span>
+          }
+        </div>
+        @for (row of skeletonRows; track row) {
+          <div class="skeleton-row">
+            @for (column of skeletonColumns; track column) {
+              <generic-skeleton variant="text" [lines]="1" />
             }
-          </tbody>
-        </table>
+          </div>
+        }
       </div>
     </div>
   } @else {
@@ -79,6 +78,7 @@
       @if (pagerTotal() > pageSize) {
         <div class="pager-row">
           <generic-pagination
+            appAnnouncePagination
             noun="registros"
             navLabel="Paginación de la auditoría"
             [summaryText]="rangeLabel()"

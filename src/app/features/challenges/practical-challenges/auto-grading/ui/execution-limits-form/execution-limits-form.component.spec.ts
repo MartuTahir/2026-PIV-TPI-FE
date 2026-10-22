@@ -9,7 +9,6 @@ const MOCK_PROFILES: readonly GradingProfile[] = [
   {
     id: 'java21-junit',
     displayName: 'Java 21 + JUnit 5',
-    image: 'ghcr.io/example/java21-runner@sha256:1234',
     desktopToolchainImage: null,
     cardTypes: [],
     limits: {
@@ -24,7 +23,6 @@ const MOCK_PROFILES: readonly GradingProfile[] = [
   {
     id: 'python3-pytest',
     displayName: 'Python 3.12 + PyTest',
-    image: 'ghcr.io/example/python-runner@sha256:5678',
     desktopToolchainImage: null,
     cardTypes: [],
     limits: {
@@ -55,6 +53,7 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.memory': 'Límite de memoria',
           'autoGrading.memoryUnit': '{{ n }} MB',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
+          'autoGrading.target.label': 'Destino de ejecución',
         }),
       ],
     });
@@ -113,35 +112,6 @@ describe('ExecutionLimitsFormComponent', () => {
       }
 
       expect(emittedId).toBe('python3-pytest');
-    });
-  });
-
-  describe('T3: read-only image text', () => {
-    it('renders the image digest when an image is provided', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const codeBlock = host.querySelector('generic-code-block');
-      expect(codeBlock).not.toBeNull();
-      expect(codeBlock?.textContent).toContain('ghcr.io/example/java21-runner@sha256:1234');
-    });
-
-    it('renders the placeholder when image is null', () => {
-      fixture.componentRef.setInput('image', null);
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-code-block')).toBeNull();
-      expect(host.querySelector('generic-text')?.textContent?.trim()).toBe('—');
-    });
-
-    it('shows the translated label of the image', () => {
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const label = host.querySelector<HTMLElement>('#' + component.imageLabelId);
-      expect(label?.textContent?.trim()).toBe('Imagen base');
     });
   });
 
@@ -307,50 +277,59 @@ describe('ExecutionLimitsFormComponent', () => {
     });
   });
 
+  describe('HU-8.3-T9: Sandbox errors', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+    });
+
+    it('shows the Sandbox profile error under the profile select', () => {
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-select .tpi-err')?.textContent).toContain(
+        'El perfil no está disponible.',
+      );
+    });
+
+    it('keeps the local profile error when the profile also has a Sandbox error', () => {
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const error = host.querySelector('generic-select .tpi-err')?.textContent ?? '';
+      expect(error).toContain('Debe seleccionar un perfil');
+      expect(error).not.toContain('El perfil no está disponible.');
+    });
+
+    it('shows the time and memory Sandbox errors as text under their controls', () => {
+      fixture.componentRef.setInput('timeoutServerError', 'Supera el máximo de 60.');
+      fixture.componentRef.setInput('memoryServerError', 'Tiene que ser al menos 1.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')?.textContent).toContain(
+        'Supera el máximo de 60.',
+      );
+      expect(host.querySelector('[data-testid="memory-server-error"]')?.textContent).toContain(
+        'Tiene que ser al menos 1.',
+      );
+    });
+
+    it('shows no Sandbox error text when there is none', () => {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="memory-server-error"]')).toBeNull();
+    });
+  });
+
   describe('T8: accessibility and keyboard navigation', () => {
-    it('shows the image with the kit code block instead of a hand-made read-only control', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-code-block')).not.toBeNull();
-      expect(host.querySelector('[role="textbox"]')).toBeNull();
-    });
-
-    it('generates unique ids per component instance to avoid ID collisions (point 8a)', () => {
-      const fixture2 = TestBed.createComponent(ExecutionLimitsFormComponent);
-      fixture.componentRef.setInput('timeoutOptions', [30]);
-      fixture.componentRef.setInput('memoryOptions', [256]);
-      fixture.detectChanges();
-
-      fixture2.componentRef.setInput('timeoutOptions', [30]);
-      fixture2.componentRef.setInput('memoryOptions', [256]);
-      fixture2.detectChanges();
-
-      const host1 = fixture.nativeElement as HTMLElement;
-      const host2 = fixture2.nativeElement as HTMLElement;
-
-      const span1 = host1.querySelector('.execution-limits-form-label');
-      const span2 = host2.querySelector('.execution-limits-form-label');
-
-      expect(span1?.id).toBeTruthy();
-      expect(span2?.id).toBeTruthy();
-      expect(span1?.id).not.toBe(span2?.id);
-    });
-
-    it('gives generic-code-block an accessible name referencing the image label (point 8b)', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const labelSpan = host.querySelector('.execution-limits-form-label');
-      const codeBlock = host.querySelector('generic-code-block');
-
-      expect(labelSpan).not.toBeNull();
-      expect(codeBlock).not.toBeNull();
-      expect(codeBlock?.getAttribute('aria-labelledby')).toBe(labelSpan?.id ?? '');
-    });
-
     it('uses label input on generic-segmented without conflicting aria-labelledby on host (point 8c)', () => {
       fixture.componentRef.setInput('timeoutOptions', [30, 60]);
       fixture.componentRef.setInput('memoryOptions', [256, 512]);
@@ -414,6 +393,83 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(component.executionForm.profileId().disabled()).toBe(true);
       expect(component.executionForm.timeoutSec().disabled()).toBe(true);
       expect(component.executionForm.memoryMb().disabled()).toBe(true);
+    });
+  });
+
+  describe('execution target', () => {
+    const KINDS = [
+      { value: 'JENKINS', label: 'Jenkins' },
+      { value: 'GITHUB_ACTIONS', label: 'GitHub Actions', disabled: true },
+    ];
+    const segmented = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-segmented"]');
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(segmented()?.querySelectorAll('button') ?? []);
+
+    it('hidesTheFieldUntilThereAreTargets', () => {
+      fixture.detectChanges();
+
+      expect(segmented()).toBeNull();
+    });
+
+    it('showsOneButtonPerCiAndMarksTheChosenOne', () => {
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      expect(buttons().map(b => b.textContent?.trim())).toEqual(['Jenkins', 'GitHub Actions']);
+      expect(segmented()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe(
+        'Jenkins',
+      );
+    });
+
+    it('emitsTheChosenCi', () => {
+      let chosen: string | null = null;
+      component.targetChange.subscribe(value => (chosen = value));
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      buttons()
+        .find(b => b.textContent?.trim() === 'GitHub Actions')
+        ?.click();
+
+      expect(chosen).toBe('GITHUB_ACTIONS');
+    });
+
+    it('disablesTheCiWithoutAnActiveTarget', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.detectChanges();
+
+      expect(buttons().find(b => b.textContent?.trim() === 'GitHub Actions')?.disabled).toBe(true);
+    });
+
+    it('explainsWhyTheTargetCannotChangeWhenItIsLocked', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-locked"]')
+          ?.textContent,
+      ).toContain('Ya hay entregas de alumnos.');
+    });
+
+    it('showsTheErrorOfAFailedAssignment', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetError', 'No se pudo guardar el destino.');
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-error"]')
+          ?.textContent,
+      ).toContain('No se pudo guardar el destino.');
     });
   });
 });

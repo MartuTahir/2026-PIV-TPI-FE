@@ -17,17 +17,19 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
   imports: [GenericBadge, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="summary" [attr.aria-label]="'evidencePanel.summary.ariaLabel' | t">
-      <header class="summary__header">
-        <div>
-          <div class="summary__title-row">
-            <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
-            <app-help-hint [topic]="help.capture" />
+      @if (!embedded()) {
+        <header class="summary__header">
+          <div>
+            <div class="summary__title-row">
+              <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
+              <app-help-hint [topic]="help.capture" />
+            </div>
+            <p class="summary__student">
+              {{ studentName() || ('evidencePanel.summary.studentUnavailable' | t) }}
+            </p>
           </div>
-          <p class="summary__student">
-            {{ studentName() || ('evidencePanel.summary.studentUnavailable' | t) }}
-          </p>
-        </div>
-      </header>
+        </header>
+      }
       <ul class="summary__sessions" [attr.aria-label]="'evidencePanel.summary.sessions.title' | t">
         @for (session of visibleSessions(); track session.sessionId) {
           <li class="summary__session">
@@ -150,6 +152,8 @@ export class EvidenceSummaryHeaderComponent {
   });
   /** Supplied only by an authorized identity read; never inferred from the viewer. */
   readonly studentName = input<string | null>(null);
+  /** Inside the teacher review, whose header already names the attempt and the student. */
+  readonly embedded = input(false);
   /** Human-readable device metadata, when an authorized session read provides it. */
   readonly sessionDevices = input<Readonly<Record<string, string>>>({});
   readonly flagClicked = output<EvidenceFlag>();

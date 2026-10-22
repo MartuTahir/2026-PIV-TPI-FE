@@ -27,6 +27,7 @@ import {
   isParticipantActive,
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 interface ParticipantOption {
   value: string;
@@ -40,6 +41,7 @@ interface ParticipantOption {
   selector: 'app-cohort-group-members-manager',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCheckbox,
@@ -152,6 +154,7 @@ interface ParticipantOption {
         <!-- A disabled fieldset disables the pager buttons while a membership change is in flight. -->
         <fieldset class="pagination" [disabled]="busy()">
           <generic-pagination
+            appAnnouncePagination
             [page]="page()"
             (pageChange)="pageChange.emit($event)"
             [pageSize]="pageSize()"

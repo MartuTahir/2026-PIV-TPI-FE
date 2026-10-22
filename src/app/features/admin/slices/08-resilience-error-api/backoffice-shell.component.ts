@@ -57,6 +57,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
           <generic-nav-tabs
             [items]="tabs()"
             [activeId]="activeRoute()"
+            align="center"
             [navLabel]="'admin.backoffice.nav.sections' | t"
           >
             <!-- The kit asks the link template for its own tab class and aria-current. -->
@@ -79,18 +80,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
     <app-admin-notification-center />
     <router-outlet />
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .section-header {
-      margin-bottom: 0.75rem;
-    }
-    generic-nav-tabs {
-      display: block;
-      overflow-x: auto;
-    }
-  `,
+  styleUrl: './backoffice-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BackofficeShellComponent {

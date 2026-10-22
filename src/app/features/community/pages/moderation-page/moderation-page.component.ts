@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
 
@@ -36,6 +36,7 @@ import {
   ModerationTableComponent,
   type ModerationRowEvent,
 } from '../../ui/moderation-table/moderation-table.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Moderation tray of a cohort community: the pending, resolved and dismissed reports of
@@ -56,6 +57,7 @@ import {
   selector: 'app-community-moderation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AnnouncePaginationDirective,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -67,6 +69,7 @@ import {
     GenericTitle,
     ModerationDecisionModalComponent,
     ModerationTableComponent,
+    RouterLink,
     TPipe,
   ],
   providers: [ModerationQueueStore],
@@ -76,6 +79,11 @@ import {
         <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
         @if (subtitle()) {
           <generic-subtitle>{{ subtitle() }}</generic-subtitle>
+        }
+        @if (canAssignModerators()) {
+          <a genericButton variant="secondary" [routerLink]="moderatorsLink()">
+            {{ 'community.moderators.page.entryLink' | t }}
+          </a>
         }
       </header>
 
@@ -186,6 +194,7 @@ import {
           <!-- Full width on purpose: the approved prototype keeps the pager unwrapped, which
                takes precedence over the centered wrapper of the list-views skill. -->
           <generic-pagination
+            appAnnouncePagination
             [total]="store.total()"
             [noun]="'community.moderation.pagination.noun' | t"
             [showingLabel]="'community.moderation.pagination.showing' | t"
@@ -278,6 +287,18 @@ export class ModerationPageComponent {
     if (!error || this.denied()) return '';
     return this.message(describeCommunityFailure(error, 'load'));
   });
+
+  /** Only who may assign moderators is offered the moderators panel. */
+  protected readonly canAssignModerators = computed(
+    () => this.store.me()?.permissions.canAssignModerators === true,
+  );
+
+  protected readonly moderatorsLink = computed(() => [
+    '/courses',
+    this.cohortId(),
+    'community',
+    'moderators',
+  ]);
 
   /** An archived community takes no writes, so no decision is offered. */
   protected readonly canDecide = computed(() => !this.store.isReadOnly());

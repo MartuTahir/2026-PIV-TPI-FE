@@ -57,6 +57,7 @@ import { marketErrorMessage } from '../../data-access/market-api-error';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 3;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
@@ -94,6 +95,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
   selector: 'app-course-goals-student-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -271,6 +273,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
               @if (shownGoals().length > pageSize) {
                 <div class="pagination-wrapper">
                   <generic-pagination
+                    appAnnouncePagination
                     [noun]="'marketplace.goals.manage.pager.noun' | t"
                     [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
                     [ofLabel]="'marketplace.goals.manage.pager.of' | t"

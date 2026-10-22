@@ -1,74 +1,46 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericCard } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { StudentCourse, professorLabel } from '../../data-access/student-courses.models';
-import { CourseTagsComponent } from '../course-tags/course-tags.component';
-import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
-import { StudentCourseHudComponent } from '../student-course-hud/student-course-hud.component';
+import { StudentCourse } from '../../data-access/student-courses.models';
 
 /**
- * Student course card of "Mis Cursos".
- *
- * Displays all visible course information for the student:
- * - Course title, description, modality, and period
- * - Gamification stats HUD (lives, coins, XP and level)
- * - Teaching staff team displayed naturally without tables
- * - Action buttons to enter the course (simple or Adventure Mode) and open its ranking
- *
- * It is the first view of a course, so it only carries what helps to pick one: the Telegram and
- * Discord groups live in the General tab of the course, not on every card.
- *
- * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
- * look (studs and hard shadow only in arcade), the same square layout serves both
- * appearances and the cohort color is only an accent, never a fill.
+ * Minimal student course card with a single link to the course. The link opens the
+ * mode the student chose: the course detail, or Adventure Mode (the 3D roadmap).
  */
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericIcon,
-    CourseTagsComponent,
-    CourseTeamAvatarsComponent,
-    StudentCourseHudComponent,
-    TPipe,
-    VisionColorPipe,
-  ],
+  imports: [GenericCard],
   templateUrl: './student-course-card.component.html',
   styleUrl: './student-course-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCourseCardComponent {
   readonly course = input.required<StudentCourse>();
-  readonly view = input<ViewMode>('cards');
-  readonly enterLabel = input.required<string>();
   readonly opensAdventure = input(false);
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
-  private readonly i18n = inject(I18nPort);
+  /** Real destination, so a new tab or a copied link opens the same mode. */
+  protected readonly courseHref = computed(() =>
+    this.opensAdventure() ? `/roadmap/play/${this.course().id}` : `/courses/${this.course().id}`,
+  );
 
-  /** The whole card opens the chosen mode, except clicks on its own controls. */
-  protected onCardClick(event: MouseEvent): void {
-    const target = event.target as Element | null;
-    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+  protected openCourse(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
       return;
     }
+
+    event.preventDefault();
     const id = this.course().id;
     if (this.opensAdventure()) {
       this.openRoadmap.emit(id);
@@ -76,21 +48,4 @@ export class StudentCourseCardComponent {
       this.opened.emit(id);
     }
   }
-
-  protected readonly modalityLabel = computed(() => {
-    this.i18n.lang();
-    const mod = (this.course().modality ?? '').toUpperCase();
-    if (mod === 'VIRTUAL') return this.i18n.t('courses.modality.VIRTUAL');
-    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL')
-      return this.i18n.t('courses.modality.PRESENTIAL');
-    if (mod === 'HYBRID' || mod === 'HIBRIDA') return this.i18n.t('courses.modality.HYBRID');
-    return this.course().modality ?? '';
-  });
-
-  /** Teachers that have a name or an email to show; the rest would render as ghosts. */
-  protected readonly teamMembers = computed(() =>
-    (this.course().professors ?? []).filter(prof => this.profLabel(prof) !== ''),
-  );
-
-  protected readonly profLabel = professorLabel;
 }

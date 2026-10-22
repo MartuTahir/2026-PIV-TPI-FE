@@ -79,6 +79,7 @@ import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -188,6 +189,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
   host: { '[attr.data-market-viewport]': "showcase() ? null : ''" },
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     TPipe,
     GenericButton,
@@ -438,6 +440,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
                   } @else if (shownOffers().length > pageSize()) {
                     <generic-pagination
+                      appAnnouncePagination
                       [noun]="'marketplace.catalog.noun' | t"
                       [total]="shownOffers().length"
                       [pageSize]="pageSize()"

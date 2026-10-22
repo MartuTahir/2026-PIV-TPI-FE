@@ -97,6 +97,13 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('article.section-card')?.classList).toContain('tpi-card');
   });
 
+  it('uses the kit arcade studs and numeric treatment without changing disclosure semantics', () => {
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-card.tpi-studs')).toBeTruthy();
+    expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
+  });
+
   it('shows the visibility of the section and its subsections by default', () => {
     fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
     fixture.componentInstance.sectionExpanded.set(true);

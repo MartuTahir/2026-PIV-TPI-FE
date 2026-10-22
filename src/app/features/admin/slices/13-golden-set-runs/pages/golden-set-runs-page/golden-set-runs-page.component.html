@@ -1,7 +1,7 @@
-<section class="golden-set-runs-page">
+<section class="page golden-set-runs-page">
   <header class="head">
     <div class="intro">
-      <generic-title [level]="2">{{ 'admin.calibration.runs.title' | t }}</generic-title>
+      <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
       <p class="lede">{{ 'admin.calibration.runs.lede' | t }}</p>
       <p class="hint">{{ 'admin.calibration.runs.startHint' | t }}</p>
     </div>
@@ -35,11 +35,15 @@
   </generic-disclosure>
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
-    <h3 id="h-runs" class="sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h3>
+    <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
+    <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
+    <p class="tpi-sr-only" role="status">
+      @if (runs.isLoading()) {
+        {{ 'admin.calibration.runs.loading' | t }}
+      }
+    </p>
     @if (runs.isLoading()) {
-      <div role="status" [attr.aria-label]="'admin.calibration.runs.loading' | t">
-        <generic-skeleton variant="text" [lines]="3" />
-      </div>
+      <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
@@ -67,8 +71,14 @@
         <ng-template genericTableCell="verdict" let-row>
           <app-calibration-verdict-badge [verdict]="row.verdict" />
         </ng-template>
+        <!-- One row action: a ghost sm button in its own cell (standards.md §2), named per run. -->
         <ng-template genericTableCell="actions" let-row>
-          <generic-button variant="quiet" size="sm" (click)="showDetailAt(row.index)">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'admin.calibration.runs.showDetailOf' | t: { date: row.date }"
+            (click)="showDetailAt(row.index)"
+          >
             {{ 'admin.calibration.runs.showDetail' | t }}
           </generic-button>
         </ng-template>

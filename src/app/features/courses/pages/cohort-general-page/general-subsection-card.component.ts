@@ -39,7 +39,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
   ],
   template: `
     <article
-      class="subsection-card"
+      class="subsection-card tpi-studs"
       [class.locked-node]="studentView() && isLocked(subsection())"
       [style.--depth]="depth()"
     >
@@ -188,6 +188,31 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       border-style: dashed;
       border-color: color-mix(in srgb, var(--tpi-border) 80%, transparent);
       background: color-mix(in srgb, var(--tpi-text) 2%, var(--tpi-surface));
+    }
+
+    :root:not([data-appearance='sober']) .subsection-card {
+      border-width: var(--border-width);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    :root:not([data-appearance='sober']) .subsection-title {
+      font-family: var(--font-display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-appearance='sober']) .subsection-card {
+        transition:
+          transform 120ms var(--ease-out),
+          box-shadow 120ms var(--ease-out);
+      }
+
+      :root:not([data-appearance='sober']) .subsection-card:hover {
+        box-shadow: 4px 4px 0 var(--tpi-text);
+        transform: translate(-1px, -1px);
+      }
     }
 
     .subsection-header {

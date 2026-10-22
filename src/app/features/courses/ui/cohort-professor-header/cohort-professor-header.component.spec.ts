@@ -67,6 +67,25 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
   });
 
+  it('offers the Adventure Mode button inside the course and emits openRoadmap', () => {
+    let opened = 0;
+    component.openRoadmap.subscribe(() => opened++);
+
+    const button = compiled().querySelector<HTMLElement>('generic-button[variant="gold"]');
+    expect(button?.textContent).toContain('Modo Aventura');
+    button!.click();
+
+    expect(opened).toBe(1);
+  });
+
+  it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    expect(compiled().querySelector('generic-button[variant="gold"]')).not.toBeNull();
+    expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
+  });
+
   it('has no back button: the breadcrumb goes up to Cursos', () => {
     expect(compiled().textContent).not.toContain('Volver a Mis Cursos');
     expect(

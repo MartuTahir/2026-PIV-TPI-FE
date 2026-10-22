@@ -38,6 +38,7 @@ import {
 } from '../../data-access/catalogs.models';
 import { CalibrationResource, IdempotencyKeys } from '../../data-access/course-calibration-api';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Shared evaluation presets (`/courses/:cohortId/settings/calibration/presets`).
@@ -49,6 +50,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 @Component({
   selector: 'app-presets-page',
   imports: [
+    AnnouncePaginationDirective,
     BackLinkComponent,
     GenericBadge,
     GenericButton,

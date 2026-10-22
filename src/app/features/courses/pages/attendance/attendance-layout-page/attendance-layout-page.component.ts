@@ -74,8 +74,14 @@ interface AttendanceTab {
         </generic-callout>
       }
 
+      @let loadingSettings = store.isLoading() && !store.settings();
+      <p class="tpi-sr-only" role="status">
+        {{ loadingSettings ? ('courses.attendance.loading' | t) : '' }}
+      </p>
       @if (store.isLoading() && !store.settings()) {
-        <generic-skeleton variant="card" />
+        <div class="loading">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
       } @else if (store.hasError()) {
         <generic-callout tone="danger" [title]="'courses.attendance.loadError.title' | t">
           <p>{{ 'courses.attendance.loadError.body' | t }}</p>
@@ -86,6 +92,10 @@ interface AttendanceTab {
     </section>
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     :host {
       display: block;
     }
