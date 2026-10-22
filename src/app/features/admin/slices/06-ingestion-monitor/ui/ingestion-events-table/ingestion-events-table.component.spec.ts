@@ -1,7 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { formatDate } from '@angular/common';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import {
@@ -71,7 +75,7 @@ describe('IngestionEventsTableComponent', () => {
 
   it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
     // THEN
-    const keys = component.columns.map(column => column.key);
+    const keys = component.columns().map(column => column.key);
     expect(keys).not.toContain('sourceTeam');
     expect(keys).not.toContain('producer');
     expect(keys).not.toContain('eventId');
@@ -79,7 +83,7 @@ describe('IngestionEventsTableComponent', () => {
 
   it('columns_orderAndKeys_placesEventTypeAndReceivedAt', () => {
     // THEN
-    const columns = component.columns;
+    const columns = component.columns();
     expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt']);
     expect(columns[0].header).toBe('Evento');
     expect(columns[1].header).toBe('Fecha de Registro');
@@ -192,5 +196,42 @@ describe('IngestionEventsTableComponent', () => {
     expect(component.rows()).toEqual([]);
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+
+  describe('language switch', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [IngestionEventsTableComponent],
+        providers: [provideSwitchableI18n()],
+      });
+      fixture = TestBed.createComponent(IngestionEventsTableComponent);
+      component = fixture.componentInstance;
+    });
+
+    it('columns_languageChanged_translateTheHeadersWithoutNewEvents', async () => {
+      // GIVEN: events already rendered in Spanish
+      fixture.componentRef.setInput('events', [event]);
+      fixture.detectChanges();
+      expect(component.columns().map(column => column.header)).toEqual([
+        'Evento',
+        'Fecha de Registro',
+      ]);
+
+      // WHEN: the language changes and the inputs stay the same
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.columns().map(column => column.header)).toEqual([
+        'Event',
+        'Registration Date',
+      ]);
+
+      // AND: back to Spanish
+      await TestBed.inject(I18nPort).setLang('es');
+      fixture.detectChanges();
+      expect(component.columns()[0].header).toBe('Evento');
+    });
   });
 });

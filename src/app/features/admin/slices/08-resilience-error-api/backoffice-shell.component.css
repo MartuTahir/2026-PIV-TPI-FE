@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+.section-header {
+  margin-bottom: var(--space-3);
+}
+
+generic-nav-tabs {
+  display: block;
+  overflow-x: auto;
+}

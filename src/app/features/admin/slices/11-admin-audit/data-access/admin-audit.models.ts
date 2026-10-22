@@ -9,8 +9,12 @@ export const MAX_EXPORT_ROWS = 1000;
 
 /**
  * One record of the administrative audit history, as returned by the
- * Backoffice from its own history (FX-03). Only `eventId`, `eventType` and
- * `occurredAt` are always present.
+ * Backoffice from its own history (FX-03). `eventId`, `eventType` and
+ * `occurredAt` are always set: an entry the backend sent without them gets a
+ * row id from its position and empty texts (`toAuditEntry`).
+ *
+ * `payload`, `oldValue` and `newValue` are data, not wire fields: their keys arrive exactly as
+ * the backend stored them (`param_key`, `initialLives`...) and are never renamed (S3-17).
  */
 export interface AuditEntry {
   eventId: string;
@@ -22,6 +26,16 @@ export interface AuditEntry {
   role?: string | null;
   source?: string | null;
   payload?: Record<string, unknown> | null;
+  /** Kind of entity (`AuditEntityTypes` of BE #215, e.g. `GLOBAL_PARAMETER`); null before S3-13. */
+  entityType?: string | null;
+  /** Readable key of the entity (e.g. `PAR-13`), never a UUID. */
+  entityKey?: string | null;
+  /** Current name of the entity (not the one it had then), else its key. */
+  summaryLabel?: string | null;
+  /** Value before the change, as JSON; null when the entity was created. */
+  oldValue?: unknown;
+  /** Value after the change, as JSON. */
+  newValue?: unknown;
 }
 
 /** One page of the history: `{ items, total, nextOffset }`. */
@@ -31,6 +45,35 @@ export interface AuditPage {
   total: number | null;
   /** Offset of the next page; `null` on the last page. */
   nextOffset: number | null;
+}
+
+/**
+ * One record as it travels (`AuditEntryDto`, snake_case). The audit is read without the case
+ * converter, so the data keys inside `payload`, `old_value` and `new_value` stay as they are;
+ * {@link toAuditEntry} maps the wire names explicitly instead.
+ */
+export interface AuditEntryWire {
+  /** The backend mapper may leave these three null; `toAuditEntry` gives them a value. */
+  event_id?: string | null;
+  event_type?: string | null;
+  occurred_at?: string | null;
+  correlation_id?: string | null;
+  actor_id?: string | null;
+  role?: string | null;
+  source?: string | null;
+  payload?: Record<string, unknown> | null;
+  entity_type?: string | null;
+  entity_key?: string | null;
+  summary_label?: string | null;
+  old_value?: unknown;
+  new_value?: unknown;
+}
+
+/** One page as it travels (`AuditPageDto`). */
+export interface AuditPageWire {
+  items?: AuditEntryWire[] | null;
+  total?: number | null;
+  next_offset?: number | null;
 }
 
 /**

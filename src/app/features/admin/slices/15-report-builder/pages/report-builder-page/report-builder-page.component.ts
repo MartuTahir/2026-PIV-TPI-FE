@@ -23,6 +23,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -68,6 +69,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     ReportConfigFormComponent,
     ReportExportSectionComponent,
     ReportResultsComponent,
+    TPipe,
   ],
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',

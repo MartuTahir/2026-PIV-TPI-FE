@@ -297,3 +297,8 @@ app-authoring-worktree {
   margin: 0;
   color: var(--tpi-text-secondary);
 }
+
+.save-disabled-reason {
+  color: var(--tpi-danger);
+  max-width: 20rem;
+}

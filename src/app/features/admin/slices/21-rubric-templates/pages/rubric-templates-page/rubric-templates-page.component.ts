@@ -36,6 +36,7 @@ import {
   emptyTemplateDimensions,
   RubricTemplatesService,
 } from '../../data-access/rubric-templates.service';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Where the templates live in the Backoffice, next to the institutional calibration. */
 export const RUBRIC_TEMPLATES_PATH = '/admin/llm/golden-set/rubric-templates';
@@ -68,6 +69,7 @@ function savedView(): ViewMode {
 @Component({
   selector: 'app-rubric-templates-page',
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,

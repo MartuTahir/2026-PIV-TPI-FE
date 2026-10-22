@@ -171,6 +171,8 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await open('error');
 
     expect(page().textContent).toContain('No se pudieron cargar los roadmaps');
+    // The failed read replaces the list: it is said politely, not just drawn.
+    expect(page().querySelector('generic-empty-state')?.getAttribute('role')).toBe('status');
     click('Reintentar');
     await expectReload([PRIMARY]);
 

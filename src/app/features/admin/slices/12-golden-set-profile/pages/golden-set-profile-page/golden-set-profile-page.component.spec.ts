@@ -117,6 +117,24 @@ describe('GoldenSetProfilePageComponent', () => {
     ]);
   });
 
+  it('names the page with its only level 1 heading', () => {
+    const { fixture } = setup();
+
+    const title = host(fixture).querySelector('generic-title [role="heading"]');
+
+    expect(title?.textContent).toContain('Perfil de calibración institucional');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(host(fixture).querySelectorAll('[aria-level="1"]').length).toBe(1);
+  });
+
+  it('puts the loading heading one level under the page title', () => {
+    const { fixture } = setup({ isLoading: true });
+
+    const heading = host(fixture).querySelector('generic-page-loading [aria-level]');
+
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+  });
+
   it('shows the page loading and no profile while it loads, and marks the section as busy', () => {
     const { fixture } = setup({ isLoading: true });
 

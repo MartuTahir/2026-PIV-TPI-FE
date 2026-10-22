@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -18,6 +19,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { METHODS_CARD_TYPE_ID } from '../../data-access/cards/test-card.model';
 import {
   MethodsError,
@@ -25,6 +27,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { parseMethodList } from '../../data-access/test-tree/java-names';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSelectorId = 0;
 
@@ -36,13 +39,14 @@ let nextSelectorId = 0;
 @Component({
   selector: 'app-class-methods-selector',
   standalone: true,
-  imports: [GenericCallout, GenericCheckbox, GenericInput, GenericSelect, TPipe],
+  imports: [GenericCallout, GenericCheckbox, GenericInput, GenericSelect, HelpHintComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './class-methods-selector.component.html',
   styleUrl: './class-methods-selector.component.css',
 })
 export class ClassMethodsSelectorComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);
@@ -50,6 +54,21 @@ export class ClassMethodsSelectorComponent {
   readonly selectsMethods = input(false);
   readonly className = input('');
   readonly methods = input<readonly string[]>([]);
+  /** Sandbox error text of `select.classes` (HU-8.3-T9); a local error is shown instead. */
+  readonly classServerError = input('');
+  /** Sandbox error text of `select.methods` (HU-8.3-T9); a local error is shown instead. */
+  readonly methodsServerError = input('');
+  readonly allTouched = input(true);
+
+  private readonly touchedFields = signal<Set<string>>(new Set());
+
+  markTouched(field: string): void {
+    this.touchedFields.update(s => new Set(s).add(field));
+  }
+
+  isTouched(field: string): boolean {
+    return this.allTouched() || this.touchedFields().has(field);
+  }
 
   readonly classNameChange = output<string>();
   readonly methodsChange = output<readonly string[]>();
@@ -103,7 +122,7 @@ export class ClassMethodsSelectorComponent {
   readonly classError = computed(() => {
     this.i18n.lang();
     const error = this.errors().className;
-    if (error === null) {
+    if (error === null || (error === 'required' && !this.isTouched('className'))) {
       return '';
     }
     const key = { required: 'classRequired', invalid: 'classInvalid', notInTree: 'classNotInTree' };
@@ -119,10 +138,17 @@ export class ClassMethodsSelectorComponent {
 
   readonly methodsError = computed(() => {
     this.i18n.lang();
-    return this.errors()
-      .methods.map(error => this.methodsErrorText(error))
-      .join(' ');
+    const methodErrors = this.errors().methods.filter(
+      err => err.code !== 'required' || this.isTouched('methods'),
+    );
+    return methodErrors.map(error => this.methodsErrorText(error)).join(' ');
   });
+
+  /** Error shown under the class control: the local one first, else the Sandbox one. */
+  readonly shownClassError = computed(() => this.classError() || this.classServerError());
+
+  /** Error shown under the methods: the local one first, else the Sandbox one. */
+  readonly shownMethodsError = computed(() => this.methodsError() || this.methodsServerError());
 
   /** Typed method list; keeps what the user wrote while it still parses to the stored methods. */
   readonly methodsText = linkedSignal<readonly string[], string>({
@@ -138,6 +164,7 @@ export class ClassMethodsSelectorComponent {
    * @param className the selected or typed class
    */
   onClassChange(className: string): void {
+    this.markTouched('className');
     this.classNameChange.emit(className);
     if (this.treeStatus() === 'tree' && this.methods().length > 0) {
       this.methodsChange.emit([]);
@@ -150,6 +177,7 @@ export class ClassMethodsSelectorComponent {
    * @param checked whether it is now chosen
    */
   onMethodToggle(method: string, checked: boolean): void {
+    this.markTouched('methods');
     const chosen = new Set(this.chosenMethods());
     if (checked) {
       chosen.add(method);
@@ -168,6 +196,7 @@ export class ClassMethodsSelectorComponent {
    * @param text comma-separated method names
    */
   onMethodsTyped(text: string): void {
+    this.markTouched('methods');
     this.methodsText.set(text);
     this.methodsChange.emit(parseMethodList(text).methods);
   }

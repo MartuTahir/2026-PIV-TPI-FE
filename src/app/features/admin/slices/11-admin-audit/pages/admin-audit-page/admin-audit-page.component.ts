@@ -20,9 +20,11 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../../../core/i18n';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AuditExport,
   AuditExportFormat,
@@ -34,13 +36,18 @@ import {
 import { AdminAuditService } from '../../data-access/admin-audit.service';
 import {
   AUDIT_CSV_COLUMNS,
+  MISSING_VALUE,
   personIdsOf,
+  resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
+import { eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
@@ -59,11 +66,16 @@ export function auditExportFileName(today: Date = new Date()): string {
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
  * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
  * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
+ * Default view: a table only (list-views allows it for dense admin data such as the audit).
  */
+// UI-070: audit records are compared, not browsed (ui-standardization §13, decision 8).
+// UI-071: a page takes no max-width (standards §1). UI-072: skeleton, empty message, error callout.
+// ui-review: UI-070, UI-071 and UI-072 are justified in the two lines above.
 @Component({
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericSkeleton,
     GenericCallout,
     GenericButton,
@@ -72,6 +84,8 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
+    AuditChangeDrawerComponent,
+    TPipe,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -86,9 +100,18 @@ export class AdminAuditPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  /** The headers of the loaded table, in its order, so the skeleton has its shape. */
+  readonly skeletonColumns = [
+    'admin.backoffice.audit.table.columns.occurredAt',
+    'admin.backoffice.audit.table.columns.user',
+    'admin.backoffice.audit.table.columns.event',
+    'admin.backoffice.audit.table.columns.resource',
+  ];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
@@ -122,6 +145,58 @@ export class AdminAuditPageComponent {
     const error: unknown = this.auditResource.error();
     return error ? describeAuditError(error) : null;
   });
+
+  /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
+  readonly openChangeId = signal<string | null>(null);
+
+  /** Entry of the open comparison; null while none is open or its page is not on screen. */
+  readonly openChange = computed(
+    () => this.entries().find(entry => entry.eventId === this.openChangeId()) ?? null,
+  );
+
+  /**
+   * Drawer title: the current name of what changed, else its key. An entry without either (one
+   * that opens only for its trace) is titled by its event, so the drawer never opens untitled.
+   */
+  readonly openChangeTitle = computed(() => {
+    this.i18n.lang();
+    const entry = this.openChange();
+    if (!entry) {
+      return '';
+    }
+    const name = [entry.summaryLabel, entry.entityKey]
+      .map(value => value?.trim() ?? '')
+      .find(value => value !== '');
+    if (name !== undefined) {
+      return name;
+    }
+    const labelKey = eventLabelKey(entry.eventType);
+    return labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
+  });
+
+  /**
+   * Drawer subtitle: the key of what changed when the title is its name (`PAR-13`), the event by
+   * its name and the moment, in the SYS-03 format.
+   */
+  readonly openChangeSubtitle = computed(() => {
+    this.i18n.lang();
+    const entry = this.openChange();
+    if (!entry) {
+      return '';
+    }
+    const labelKey = eventLabelKey(entry.eventType);
+    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
+    const moment = this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
+    return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
+  });
+
+  showChange(eventId: string): void {
+    this.openChangeId.set(eventId);
+  }
+
+  closeChange(): void {
+    this.openChangeId.set(null);
+  }
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
   readonly pageIndex = computed(() => Math.floor(this.offset() / AUDIT_PAGE_SIZE));
@@ -169,12 +244,17 @@ export class AdminAuditPageComponent {
   applyFilters(filters: AuditFilters): void {
     this.exportNotice.set(null);
     this.exportFailure.set(null);
+    this.closeChange();
     this.appliedFilters.set(filters);
     this.offset.set(0);
   }
 
-  /** Jumps to a page of the paginator: the backend pages by offset, one page size per step. */
+  /**
+   * Jumps to a page of the paginator: the backend pages by offset, one page size per step.
+   * The open comparison is forgotten, so coming back to its page does not open it again.
+   */
   goToPage(index: number): void {
+    this.closeChange();
     this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
   }
 
@@ -184,8 +264,10 @@ export class AdminAuditPageComponent {
 
   /**
    * Downloads every record that matches the applied filters, not only the
-   * page on screen, as JSON (the records as the front reads them, with
-   * camelCase keys) or CSV (the table columns plus the trace and the payload).
+   * page on screen, as JSON (the records as the front reads them: camelCase
+   * field names, with `payload`, `oldValue` and `newValue` keeping their keys
+   * as stored) or CSV ({@link AUDIT_CSV_COLUMNS}: who, what, the full trace,
+   * Antes, Después and the payload, with the hour in the SYS-02 zone).
    */
   exportHistory(format: AuditExportFormat): void {
     if (this.exporting() || this.exportDisabled()) {
@@ -251,7 +333,10 @@ export class AdminAuditPageComponent {
       names: this.personNames(),
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
     };
-    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale, naming));
+    const { timeZone } = this.systemSettings.settings();
+    const rows = result.entries.map(entry =>
+      toAuditExportRow(entry, this.locale, naming, timeZone),
+    );
     this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
   }
 }

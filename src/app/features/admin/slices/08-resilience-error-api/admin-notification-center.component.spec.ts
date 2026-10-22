@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
@@ -11,6 +12,7 @@ describe('AdminNotificationCenterComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminNotificationCenterComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminNotificationCenterComponent);

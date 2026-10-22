@@ -343,10 +343,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     const trend = dialog()?.querySelector('.trend');
     expect(spokenText(trend)).toBe('Empeoró (Riesgo medio pasó a Riesgo alto)');
-    const hidden = Array.from(trend?.querySelectorAll('[aria-hidden="true"]') ?? []).map(node =>
+    const hidden = Array.from(trend?.querySelectorAll('span[aria-hidden="true"]') ?? []).map(node =>
       node.textContent?.trim(),
     );
-    expect(hidden).toEqual(['▼', '→']);
+    expect(hidden).toEqual(['▼']);
+    expect(trend?.querySelector('generic-icon')).not.toBeNull();
   });
 
   it('should read the passed and failed chips in words, without the check and the cross', () => {
@@ -354,10 +355,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     const chips = Array.from(dialog()?.querySelectorAll('.chips generic-badge') ?? []);
     expect(chips.map(chip => spokenText(chip))).toEqual(['4 aprobados', '6 fallidos']);
-    expect(chips.map(chip => chip.querySelector('[aria-hidden="true"]')?.textContent)).toEqual([
-      '✓',
-      '✗',
-    ]);
+    expect(chips.map(chip => chip.querySelector('generic-icon') !== null)).toEqual([true, true]);
   });
 
   it('should show a risk that improved from where to where', () => {

@@ -258,6 +258,187 @@ describe('GoalFormComponent', () => {
     expect(req['title']).toBe('Meta con nuevo título');
   });
 
+  describe('save and publish from the edit form (Task-11816)', () => {
+    const editableGoal: GoalProfessorView = {
+      goalId: 12,
+      title: 'Meta en borrador',
+      status: 'DRAFT',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+
+    function buttonLabelled(label: string): HTMLButtonElement | undefined {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.trim() === label);
+    }
+
+    function edit(goal: GoalProfessorView): void {
+      fixture.componentRef.setInput('initialGoal', goal);
+      fixture.detectChanges();
+    }
+
+    it('shows "Guardar y publicar" next to "Guardar cambios" for a draft goal', () => {
+      edit(editableGoal);
+
+      expect(buttonLabelled('Guardar y publicar')).toBeDefined();
+      expect(buttonLabelled('Guardar cambios')).toBeDefined();
+    });
+
+    it('emits saveAndPublish with the update request, and not saveChanges', () => {
+      edit(editableGoal);
+      const published: unknown[] = [];
+      const saved: unknown[] = [];
+      component.saveAndPublish.subscribe(request => published.push(request));
+      component.saveChanges.subscribe(request => saved.push(request));
+
+      component.title.set('Meta lista para publicar');
+      buttonLabelled('Guardar y publicar')?.click();
+
+      expect(published).toHaveLength(1);
+      expect((published[0] as Record<string, unknown>)['title']).toBe('Meta lista para publicar');
+      expect(saved).toHaveLength(0);
+    });
+
+    it('does not emit saveAndPublish while the form is invalid', () => {
+      edit(editableGoal);
+      const published: unknown[] = [];
+      component.saveAndPublish.subscribe(request => published.push(request));
+
+      component.title.set('   ');
+      buttonLabelled('Guardar y publicar')?.click();
+
+      expect(published).toHaveLength(0);
+    });
+
+    it('disables both save buttons while submitting', () => {
+      edit(editableGoal);
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      expect(buttonLabelled('Guardar y publicar')?.disabled).toBe(true);
+      expect(buttonLabelled('Guardar cambios')?.disabled).toBe(true);
+    });
+
+    it('does not offer it for a goal that is already open', () => {
+      edit({ ...editableGoal, status: 'OPEN' });
+
+      expect(buttonLabelled('Guardar y publicar')).toBeUndefined();
+      expect(buttonLabelled('Guardar cambios')).toBeDefined();
+    });
+
+    it('does not add it to the create form', () => {
+      expect(buttonLabelled('Guardar y publicar')).toBeUndefined();
+      expect(buttonLabelled('Publicar meta')).toBeDefined();
+    });
+  });
+
+  describe('template description as placeholder (Task-11816, D2)', () => {
+    const templateDescription = 'Absorbe un intento fallido de un desafío.';
+
+    function descriptionPlaceholder(): string | undefined {
+      const field = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea'),
+      ).find(
+        candidate =>
+          candidate.querySelector('label')?.textContent?.trim() === 'Descripción personalizada',
+      );
+      return field?.querySelector('textarea')?.placeholder;
+    }
+
+    function withTemplateDescription(description: string | undefined): void {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t => (t.templateId === 'tpl-shield' ? { ...t, description } : t)),
+      );
+    }
+
+    it('shows the chosen template description when creating', () => {
+      withTemplateDescription(templateDescription);
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.detectChanges();
+
+      expect(descriptionPlaceholder()).toBe(templateDescription);
+    });
+
+    it('follows the template when another one is chosen', () => {
+      withTemplateDescription(templateDescription);
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.detectChanges();
+      component.selectedTemplateId.set('tpl-boost-exam');
+      fixture.detectChanges();
+
+      expect(descriptionPlaceholder()).toBe('');
+    });
+
+    it('has no placeholder when the template has no description', () => {
+      withTemplateDescription(undefined);
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.detectChanges();
+
+      expect(descriptionPlaceholder()).toBe('');
+    });
+
+    it('shows it when editing a goal whose custom description is empty', () => {
+      withTemplateDescription(templateDescription);
+      fixture.componentRef.setInput('initialGoal', {
+        goalId: 13,
+        title: 'Meta con escudo',
+        status: 'DRAFT',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl-shield',
+          itemType: 'SHIELD',
+          customName: 'Escudo del curso',
+          customDescription: '',
+          configuration: { charges: 1 },
+        },
+        contributionMode: 'FREE',
+        onFailure: 'REFUND',
+        targetAmount: 500,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-12-01T23:59:59',
+        remainingSeconds: 3600,
+        hasContributions: false,
+      } satisfies GoalProfessorView);
+      fixture.detectChanges();
+
+      expect(descriptionPlaceholder()).toBe(templateDescription);
+    });
+
+    it('still saves an empty description as the template one', () => {
+      withTemplateDescription(templateDescription);
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
+    });
+  });
+
   it('displays server-side field errors with priority', () => {
     fixture.componentRef.setInput('serverFieldErrors', {
       title: 'El título ya está en uso',

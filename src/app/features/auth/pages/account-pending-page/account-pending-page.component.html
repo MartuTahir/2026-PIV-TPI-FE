@@ -87,13 +87,13 @@
     }
   </div>
 
-  <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" size="sm">
-    <p>¿Estás seguro que querés cerrar sesión?</p>
-    <div footer class="confirm-actions">
-      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">Cancelar</generic-button>
-      <generic-button variant="danger" size="sm" (click)="confirmLogout()">
-        Cerrar sesión
-      </generic-button>
-    </div>
-  </generic-modal>
+  <generic-confirm-modal
+    [(open)]="logoutConfirmOpen"
+    [title]="'auth.accountPending.logoutConfirm.title' | t"
+    [message]="'auth.accountPending.logoutConfirm.text' | t"
+    [confirmLabel]="'auth.accountPending.logoutConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="confirmLogout()"
+  />
 </div>

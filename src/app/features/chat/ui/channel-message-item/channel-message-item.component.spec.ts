@@ -454,15 +454,15 @@ describe('ChannelMessageItemComponent', () => {
       expect(await closed()).toBe(true);
     });
 
-    it('reports through the same appeal flow', () => {
-      let appeals = 0;
-      fixture.componentInstance.appeal.subscribe(() => (appeals += 1));
+    it('reports through the dedicated report flow', () => {
+      let reports = 0;
+      fixture.componentInstance.report.subscribe(() => (reports += 1));
       open(delivered());
 
       items()[2].click();
       fixture.detectChanges();
 
-      expect(appeals).toBe(1);
+      expect(reports).toBe(1);
     });
 
     it('emits reply, leaving the behaviour for the reply feature', () => {

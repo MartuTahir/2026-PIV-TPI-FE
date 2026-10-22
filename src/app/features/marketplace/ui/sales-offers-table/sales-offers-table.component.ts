@@ -11,6 +11,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { offerDisplayName, salesNumberFormat } from '../../data-access/sales-summary.format';
 import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Presentational table of the units sold and coins spent per offer. It shows the
@@ -19,7 +20,13 @@ import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
  */
 @Component({
   selector: 'app-sales-offers-table',
-  imports: [GenericPagination, GenericSearchField, GenericTable, TPipe],
+  imports: [
+    AnnouncePaginationDirective,
+    GenericPagination,
+    GenericSearchField,
+    GenericTable,
+    TPipe,
+  ],
   template: `
     <section class="offers" aria-labelledby="sales-offers-title">
       <h2 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h2>
@@ -41,6 +48,7 @@ import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
       />
       @if (total() > pageSize()) {
         <generic-pagination
+          appAnnouncePagination
           [total]="total()"
           [page]="page()"
           [pageSize]="pageSize()"

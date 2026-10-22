@@ -51,7 +51,7 @@ export const EVENTS_PAGE_SIZE = 10;
     } @else {
       <div class="events-table-wrapper">
         <generic-table
-          [columns]="columns"
+          [columns]="columns()"
           [rows]="rows()"
           [searchable]="false"
           [pageSize]="pageSize"
@@ -64,29 +64,7 @@ export const EVENTS_PAGE_SIZE = 10;
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      --events-row-height: 2.75rem;
-    }
-    .events-table-wrapper {
-      display: grid;
-      gap: 1rem;
-    }
-    :host ::ng-deep table td {
-      padding-block: 0.375rem;
-    }
-    :host ::ng-deep table tr {
-      height: var(--events-row-height);
-    }
-    :host ::ng-deep .tpi-table-wrap {
-      min-height: calc(11 * var(--events-row-height) + 2px);
-    }
-    .cell-title {
-      font-weight: 600;
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './ingestion-events-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionEventsTableComponent {
@@ -96,7 +74,9 @@ export class IngestionEventsTableComponent {
   readonly events = input.required<IngestedEvent[]>();
   readonly sourceTeam = input<string>('');
 
-  get columns(): GenericTableColumn[] {
+  // Reads the language first: `t()` alone tracks no signal, so the headers would keep the old one.
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
     return [
       {
         key: 'eventType',
@@ -109,7 +89,7 @@ export class IngestionEventsTableComponent {
         sortable: true,
       },
     ];
-  }
+  });
 
   readonly pageSize = EVENTS_PAGE_SIZE;
 
