@@ -112,7 +112,7 @@ export const followedStatusMessage = (
   ],
   template: `
     <app-theory-nav />
-    <main class="generator-page">
+    <section class="generator-page">
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
@@ -326,12 +326,14 @@ export const followedStatusMessage = (
           }
         </section>
       }
-    </main>
+    </section>
   `,
   styles: [
     `
       .generator-page {
         display: grid;
+        /* One shrinkable column, so a long title wraps instead of widening the page at 320px. */
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--page-gap);
       }
 

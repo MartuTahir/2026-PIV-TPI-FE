@@ -8,7 +8,7 @@ import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSelect } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
@@ -172,6 +172,27 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     expect(cards(fixture)).toHaveLength(2);
     expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 1 descartadas');
+  });
+
+  it('HU92 - filters the questions with a labelled select that shows the count of each state', () => {
+    const fixture = render(
+      draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
+    );
+    const select = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+
+    expect(select.label()).toBe('Mostrar preguntas');
+    expect(select.options().map(option => option.label)).toEqual([
+      'Todas (2)',
+      'Pendientes (1)',
+      'Aprobadas (0)',
+      'Descartadas (1)',
+    ]);
+
+    select.value.set('DISCARDED');
+    fixture.detectChanges();
+
+    expect(cards(fixture).map(card => card.question().id)).toEqual(['q-2']);
   });
 
   it('CA2 - editing an approved question sends it back to pending and updates the counts', () => {
