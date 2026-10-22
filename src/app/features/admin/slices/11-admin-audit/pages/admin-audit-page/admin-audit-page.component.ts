@@ -117,14 +117,23 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
   ];
-  readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
+  /**
+   * Filters of the query, as the filter bar emits them. Null until its first emission, which
+   * carries the period it shows: the page asks nothing before, so it never queries twice on start.
+   */
+  readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
 
-  readonly auditResource = this.service.auditResource(() => ({
-    filters: this.appliedFilters(),
-    offset: this.offset(),
-  }));
+  readonly auditResource = this.service.auditResource(() => {
+    const filters = this.appliedFilters();
+    return filters ? { filters, offset: this.offset() } : undefined;
+  });
+
+  /** Loading: the filters are not known yet, or the page is on its way. */
+  readonly loading = computed(
+    () => this.appliedFilters() === null || this.auditResource.isLoading(),
+  );
 
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? null);
@@ -239,7 +248,7 @@ export class AdminAuditPageComponent {
 
   /** Nothing to export while the page loads, after a failure or without records. */
   readonly exportDisabled = computed(
-    () => this.auditResource.isLoading() || this.failure() !== null || this.entries().length === 0,
+    () => this.loading() || this.failure() !== null || this.entries().length === 0,
   );
 
   /**
@@ -282,7 +291,7 @@ export class AdminAuditPageComponent {
     this.exportNotice.set(null);
     this.exportFailure.set(null);
     this.service
-      .fetchForExport(this.appliedFilters())
+      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS)
       .pipe(
         // The CSV names every actor of the export, not only the ones of the page on screen.
         switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),

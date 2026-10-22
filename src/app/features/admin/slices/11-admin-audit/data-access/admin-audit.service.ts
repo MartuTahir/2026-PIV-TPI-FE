@@ -60,10 +60,16 @@ interface ExportProgress {
 export class AdminAuditService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query of one page; re-fetches whenever the filters or the offset change. */
-  auditResource(query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> {
+  /**
+   * Reactive query of one page; re-fetches whenever the filters or the offset change. Without a
+   * query (the filters are not known yet) it asks nothing.
+   */
+  auditResource(query: () => AuditQuery | undefined): HttpResourceRef<AuditPage | undefined> {
     return this.httpService.resource<AuditPage>(
-      (): HttpResourceRequest => buildAuditRequest(query()),
+      (): HttpResourceRequest | undefined => {
+        const current = query();
+        return current && buildAuditRequest(current);
+      },
       { parse: toAuditPage },
     );
   }
