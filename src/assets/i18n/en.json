@@ -7072,7 +7072,8 @@
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}"
+          "rowActionsAria": "Actions for {{ key }}",
+          "title": "Global parameters"
         },
         "create": {
           "button": "Create parameter",
@@ -7154,6 +7155,25 @@
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
             "numericMaxInvalid": "Maximum value is not a valid number."
+          }
+        },
+        "help": {
+          "catalog": {
+            "title": "Global parameters",
+            "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
+            "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
+            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded."
+          },
+          "validationRules": {
+            "title": "Validation constraints",
+            "step1": "They are optional limits the value must meet before it can be saved.",
+            "step2": "Numbers take a minimum and a maximum; the other types take rules in JSON format."
+          },
+          "difficultiesAndLevels": {
+            "title": "Difficulties and levels",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
+            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
           }
         }
       },
