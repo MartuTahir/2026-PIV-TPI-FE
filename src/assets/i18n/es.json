@@ -6645,13 +6645,6 @@
       }
     },
     "aiConsumption": {
-      "help": {
-        "estimated": {
-          "title": "Importes estimados",
-          "step1": "Los costos se calculan a partir de los tokens consumidos y la tabla de precios configurada.",
-          "step2": "Los valores mostrados son estimaciones y pueden diferir de la factura final del proveedor de IA."
-        }
-      },
       "estimated": {
         "title": "Importes estimados",
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."

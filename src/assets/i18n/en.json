@@ -6645,13 +6645,6 @@
       }
     },
     "aiConsumption": {
-      "help": {
-        "estimated": {
-          "title": "Estimated amounts",
-          "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
-          "step2": "The displayed values are estimates and may differ from the AI provider's final invoice."
-        }
-      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."

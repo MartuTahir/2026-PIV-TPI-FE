@@ -199,6 +199,7 @@ export class DomainsRankingPageComponent {
   readonly items = computed(() => withAllDomains(this.usedItems()));
 
   readonly filteredItems = computed<readonly DomainConsumption[]>(() => {
+    this.i18n.lang();
     const term = this.searchTerm().trim().toLowerCase();
     const all = this.items();
     if (!term) {

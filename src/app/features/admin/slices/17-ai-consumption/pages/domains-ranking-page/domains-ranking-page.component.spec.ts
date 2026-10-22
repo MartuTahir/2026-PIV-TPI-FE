@@ -1,9 +1,11 @@
+import { untracked } from '@angular/core';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import {
   AI_DOMAINS,
@@ -96,10 +98,14 @@ describe('DomainsRankingPageComponent', () => {
         provideRouter([
           { path: 'admin/ai-consumption/domains', component: DomainsRankingPageComponent },
         ]),
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         { provide: AiConsumptionService, useValue: mockService },
       ],
     });
+    const i18n = TestBed.inject(I18nPort);
+    const translate = i18n.t.bind(i18n);
+    // Production t() translates once without tracking the active language.
+    i18n.t = (key, params): string => untracked(() => translate(key, params));
   });
 
   it('renders ranking title, help-hint, search, table and chart in order by default', async () => {
@@ -285,5 +291,20 @@ describe('DomainsRankingPageComponent', () => {
 
     component.onSearchChange('');
     expect(component.filteredItems().length).toBe(10);
+  });
+  it('reapplies the same search to translated labels when the language changes', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    component.onSearchChange('plataforma');
+    expect(component.filteredItems().map(item => item.domain)).toEqual(['platform']);
+
+    await TestBed.inject(I18nPort).setLang('en');
+    expect(component.filteredItems()).toEqual([]);
+
+    await TestBed.inject(I18nPort).setLang('es');
+    expect(component.filteredItems().map(item => item.domain)).toEqual(['platform']);
   });
 });

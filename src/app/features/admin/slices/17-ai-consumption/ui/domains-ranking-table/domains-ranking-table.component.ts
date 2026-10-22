@@ -108,12 +108,15 @@ export class DomainsRankingTableComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  protected readonly rowActions = computed<GenericTableAction[]>(() => [
-    {
-      id: 'detail',
-      label: this.i18n.t('admin.aiConsumption.domainsRanking.viewDetail'),
-    },
-  ]);
+  protected readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'detail',
+        label: this.i18n.t('admin.aiConsumption.domainsRanking.viewDetail'),
+      },
+    ];
+  });
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {
