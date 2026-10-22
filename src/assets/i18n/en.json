@@ -535,11 +535,29 @@
           "conflictSave": "The submission is not available for comments.",
           "conflictPublish": "There are no comments to publish.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
-          "failed": "The action could not be completed. Try again."
+          "failed": "The action could not be completed. Try again.",
+          "regrade": {
+            "conflict": "Could not re-grade this review. Check the submission and its suggestions before trying again.",
+            "notFound": "Re-grading is not available right now.",
+            "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
+            "validation": "Choose a published review to re-grade."
+          }
         },
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
         "deleteTitle": "Delete comment",
-        "deleteConfirm": "The comment is removed from the review. This cannot be undone."
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
+        "regrade": {
+          "action": "Re-grade with suggestions",
+          "hint": "Publish a review with at least one suggested change to re-grade the delivery with it.",
+          "pending": "Re-grading the delivery with the suggestions…",
+          "completed": "Grade with the suggestions: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Passed",
+            "notPassed": "Not passed"
+          },
+          "noCompile": "The delivery does not compile with the suggestions applied.",
+          "error": "The re-grade could not finish. Try again."
+        }
       }
     },
     "teacher": {
@@ -5299,6 +5317,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoring is active",
+        "body": "While you answer, the system records tab and answer events for review. It does not store text pasted from your clipboard."
+      },
       "nav": {
         "label": "Quiz questions",
         "title": "Questions",
@@ -6269,20 +6291,21 @@
         "title": "No courses with KPIs",
         "description": "There are no courses with satisfaction metrics to show yet."
       },
-      "csv": {
-        "download": "Download CSV",
-        "downloading": "Downloading..."
+      "export": {
+        "button": "Download",
+        "buttonDownloading": "Downloading…",
+        "platformName": "the whole platform"
       },
       "toast": {
         "downloaded": {
           "title": "Report downloaded",
-          "body": "The CSV of the course {{ course }} was downloaded"
+          "body": "The KPIs file of {{ course }} was downloaded"
         },
         "downloadFailed": {
           "title": "Download failed",
-          "emptyFile": "The CSV report is empty.",
-          "notCsv": "The CSV report could not be generated.",
-          "requestFailed": "The CSV report could not be downloaded"
+          "emptyFile": "The file is empty.",
+          "notFile": "The file could not be generated.",
+          "requestFailed": "The file could not be downloaded"
         },
         "saveFailed": {
           "title": "Could not save",
@@ -14799,7 +14822,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
       "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
-      "hitFog": "🌫️ Complete this stretch to move on",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
@@ -18226,6 +18248,24 @@
         "gone": "No longer exists"
       }
     },
+    "report": {
+      "action": "Report",
+      "title": "Report content",
+      "subtitle": "{{ kind }} by {{ author }}",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Pick a reason",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Required when you pick “Other”.",
+      "descriptionPlaceholder": "Tell us what happened…",
+      "descriptionRequired": "Tell us what happened: it is required when you pick “Other”.",
+      "submit": "Send",
+      "cancel": "Cancel",
+      "success": "Thanks, we will look into it",
+      "duplicate": {
+        "title": "You already reported this content",
+        "description": "It is under review. There is no need to report it again."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Hide content",
@@ -18271,6 +18311,20 @@
     },
     "errors": {
       "readOnly": "The community is archived",
+      "report": {
+        "offline": "We could not send the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before the report was sent. Sign in again and report it again.",
+        "forbidden": "You cannot report in this cohort because you are not an active member.",
+        "notFound": "This content no longer exists (it was deleted), so there is nothing to report.",
+        "conflict": "You already reported this content",
+        "readOnly": "The community is archived and no longer takes reports.",
+        "invalid": "Check the reason and the description: if you picked “Other”, describe what is wrong.",
+        "tooMany": "You sent many reports in a row. Wait a few seconds and try again.",
+        "unavailable": "The community service is not available right now and your report was not sent. Try again in a few minutes.",
+        "server": "The server had a problem saving your report and it was not sent. Try again in a while.",
+        "contract": "This version of the app cannot send reports to the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
       "hide": {
         "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
@@ -18328,6 +18382,8 @@
         "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
       },
       "field": {
+        "reportReason": "Pick one of the reasons in the list.",
+        "description": "Describe what is wrong: the description is required when the reason is “Other”.",
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
         "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",

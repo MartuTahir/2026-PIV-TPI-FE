@@ -169,12 +169,35 @@ describe('ActiveAlertsListComponent', () => {
     render(mockAlerts);
 
     // THEN: the colour always comes with its word
-    const badges = root().querySelectorAll('.alert-status-badge generic-badge');
+    const badges = root().querySelectorAll('generic-badge.alert-status-badge');
     expect(badges.length).toBe(2);
     expect(badges[0].textContent?.trim()).toBe('Activa');
     expect(component.statusTone(mockAlerts[0])).toBe('success');
     expect(badges[1].textContent?.trim()).toBe('Inactiva');
     expect(component.statusTone(mockAlerts[1])).toBe('danger');
+  });
+
+  it('badges_statusAndCourse_shareOneRowWithTheStatusFirst', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[0]]);
+
+    // THEN: both badges live in the same row, under the title
+    const badges = Array.from(
+      root().querySelectorAll('.alert-header > .alert-badges > generic-badge'),
+      badge => badge.textContent?.trim(),
+    );
+    expect(badges).toEqual(['Activa', 'Programación IV']);
+  });
+
+  it('timestamps_triggeredAt_isHighlightedAndTheInactiveDateIsNot', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[1]]);
+
+    // THEN: only the moment it fired takes the strong style
+    const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
+    expect(triggered.length).toBe(1);
+    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).not.toContain('Inactiva desde');
   });
 
   it('timestamps_inactiveAlert_saysSinceWhenItIsInactive', () => {

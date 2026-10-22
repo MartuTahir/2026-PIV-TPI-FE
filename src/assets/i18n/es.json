@@ -535,11 +535,29 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo."
+          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "regrade": {
+            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
+            "notFound": "La re-corrección no está disponible por ahora.",
+            "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
+            "validation": "Elegí una revisión publicada para re-corregir."
+          }
         },
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
-        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer."
+        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "regrade": {
+          "action": "Re-corregir con sugerencias",
+          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
+          "pending": "Re-corrigiendo la entrega con las sugerencias…",
+          "completed": "Nota con las sugerencias: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Aprobado",
+            "notPassed": "No aprobado"
+          },
+          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
+          "error": "La re-corrección no pudo terminar. Probá de nuevo."
+        }
       }
     },
     "teacher": {
@@ -5299,6 +5317,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoreo activo",
+        "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
+      },
       "nav": {
         "label": "Preguntas del cuestionario",
         "title": "Preguntas",
@@ -6269,20 +6291,21 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
-      "csv": {
-        "download": "Descargar CSV",
-        "downloading": "Descargando..."
+      "export": {
+        "button": "Descargar",
+        "buttonDownloading": "Descargando…",
+        "platformName": "toda la plataforma"
       },
       "toast": {
         "downloaded": {
           "title": "Reporte descargado",
-          "body": "Se descargó el CSV del curso {{ course }}"
+          "body": "Se descargó el archivo de KPIs de {{ course }}"
         },
         "downloadFailed": {
           "title": "Error al descargar",
-          "emptyFile": "El reporte CSV está vacío.",
-          "notCsv": "No se pudo generar el reporte CSV.",
-          "requestFailed": "No se pudo descargar el reporte CSV"
+          "emptyFile": "El archivo está vacío.",
+          "notFile": "No se pudo generar el archivo.",
+          "requestFailed": "No se pudo descargar el archivo"
         },
         "saveFailed": {
           "title": "Error al guardar",
@@ -14799,7 +14822,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
       "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
-      "hitFog": "🌫️ Completa este tramo para avanzar",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
@@ -18226,6 +18248,24 @@
         "gone": "Ya no existe"
       }
     },
+    "report": {
+      "action": "Reportar",
+      "title": "Reportar contenido",
+      "subtitle": "{{ kind }} de {{ author }}",
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Elegí un motivo",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Obligatoria si elegís «Otro».",
+      "descriptionPlaceholder": "Contanos qué pasó…",
+      "descriptionRequired": "Contanos qué pasó: es obligatorio si elegís «Otro».",
+      "submit": "Enviar",
+      "cancel": "Cancelar",
+      "success": "Gracias, lo revisaremos",
+      "duplicate": {
+        "title": "Ya reportaste este contenido",
+        "description": "Está en revisión. No hace falta reportarlo de nuevo."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Ocultar contenido",
@@ -18271,6 +18311,20 @@
     },
     "errors": {
       "readOnly": "La comunidad está archivada",
+      "report": {
+        "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
+        "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
+        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "conflict": "Ya reportaste este contenido",
+        "readOnly": "La comunidad está archivada y ya no recibe reportes.",
+        "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
+        "tooMany": "Enviaste muchos reportes seguidos. Esperá unos segundos y volvé a intentar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y tu reporte no se envió. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al guardar tu reporte y no se envió. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede enviar reportes al servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió enviar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
       "hide": {
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
@@ -18328,6 +18382,8 @@
         "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
       },
       "field": {
+        "reportReason": "Elegí uno de los motivos de la lista.",
+        "description": "Contá qué pasa en la descripción: es obligatoria cuando el motivo es «Otro».",
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",

@@ -3,7 +3,9 @@ import {
   contentStateKey,
   contentStateStandsOut,
   kindLabelKey,
+  REPORT_REASONS,
   reasonLabelKey,
+  reasonRequiresDescription,
   reasonTone,
   statusLabelKey,
   statusTone,
@@ -26,6 +28,16 @@ describe('community.view', () => {
       expect(statusTone('PENDING')).toBe('gold');
       expect(statusTone('RESOLVED')).toBe('success');
       expect(statusTone('DISMISSED')).toBe('neutral');
+    });
+  });
+
+  describe('report form reasons', () => {
+    it('lists every reason once, with OTHER last', () => {
+      expect(REPORT_REASONS).toEqual(['SPAM', 'OFFENSIVE', 'DUPLICATE', 'INAPPROPRIATE', 'OTHER']);
+    });
+
+    it('asks for a description only when the reason is OTHER', () => {
+      expect(REPORT_REASONS.filter(reasonRequiresDescription)).toEqual(['OTHER']);
     });
   });
 
