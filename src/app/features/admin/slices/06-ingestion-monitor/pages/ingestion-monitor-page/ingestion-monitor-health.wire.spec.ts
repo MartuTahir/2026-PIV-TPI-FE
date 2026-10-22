@@ -66,7 +66,7 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
   }
 
   afterEach(() => {
-    httpTesting.match(() => true);
+    httpTesting.verify();
   });
 
   it('render_backendResponseWithAllStates_showsEachLightWithItsLabelAndTheRightOrder', async () => {
@@ -105,7 +105,7 @@ describe('IngestionMonitorPageComponent health lights from the wire (S3-18, S3-2
 
     // WHEN
     const rendered = cards();
-    const states = rendered.map((card) => {
+    const states = rendered.map(card => {
       if (card.classList.contains('is-late')) {
         return 'STALE';
       }
