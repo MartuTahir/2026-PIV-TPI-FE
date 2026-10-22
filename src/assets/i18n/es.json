@@ -18087,6 +18087,7 @@
     "thread": {
       "back": "Volver a la comunidad",
       "answersCount": "Respuestas ({{ count }})",
+      "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
@@ -18136,7 +18137,56 @@
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
-      "tagsAria": "Etiquetas de la publicación"
+      "tagsAria": "Etiquetas de la publicación",
+      "actions": {
+        "postLabel": "Acciones de la publicación",
+        "answerLabel": "Acciones de la respuesta",
+        "edit": "Editar",
+        "delete": "Eliminar"
+      },
+      "edit": {
+        "title": "Editar publicación",
+        "answerTitle": "Editar respuesta",
+        "titleLabel": "Título",
+        "titleHint": "Entre 10 y 255 caracteres.",
+        "tagsLabel": "Etiquetas",
+        "tagsHint": "Entre 1 y 5, separadas por coma.",
+        "contentLabel": "Contenido",
+        "reasonLabel": "Motivo de la edición",
+        "reasonHint": "Obligatorio al editar contenido ajeno.",
+        "save": "Guardar cambios",
+        "saving": "Guardando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "titleRequired": "El título no puede estar vacío.",
+          "titleLength": "El título debe tener entre 10 y 255 caracteres.",
+          "tagsCount": "Debe incluir entre 1 y 5 etiquetas.",
+          "contentRequired": "El contenido no puede estar vacío.",
+          "contentLength": "El contenido no puede superar los 30.000 caracteres.",
+          "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
+          "reasonLength": "El motivo no puede superar los 500 caracteres.",
+          "validationFailed": "Revisá los datos ingresados en la edición."
+        },
+        "summary": {
+          "title": "Revisa los siguientes campos:"
+        },
+        "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
+        "successPost": "Publicación actualizada correctamente.",
+        "successAnswer": "Respuesta actualizada correctamente.",
+        "error": "No se pudieron guardar los cambios. Intenta de nuevo más tarde."
+      },
+      "deleteConfirm": {
+        "postTitle": "¿Eliminar publicación?",
+        "postMessage": "¿Estás seguro de que deseas eliminar esta publicación? Se conservarán las respuestas existentes, pero el contenido dejará de ser visible.",
+        "answerTitle": "¿Eliminar respuesta?",
+        "answerMessage": "¿Estás seguro de que deseas eliminar esta respuesta? Esta acción no se puede deshacer.",
+        "confirm": "Eliminar",
+        "cancel": "Cancelar",
+        "successPost": "Publicación eliminada correctamente.",
+        "successAnswer": "Respuesta eliminada correctamente.",
+        "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "deletedContent": "Contenido eliminado"
     },
     "votes": {
       "upvote": "Votar a favor",
