@@ -328,6 +328,19 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.groups.description',
         },
       },
+      {
+        path: 'ai-consumption',
+        title: titleOf('courses.routes.aiConsumption.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
+            m => m.CohortAiConsumptionPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiConsumption.title',
+          description: 'courses.routes.aiConsumption.description',
+        },
+      },
       // Configuración › Calibración › screen: every level adds its crumb to the top bar, so the screens
       // below need no back link of their own. The guard is shared by the whole subtree.
       {

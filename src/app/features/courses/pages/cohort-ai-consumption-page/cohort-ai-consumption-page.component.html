@@ -1,0 +1,267 @@
+@if (aiEnabled()) {
+  <section class="preview" aria-labelledby="title">
+    <header>
+      <generic-title id="title" [level]="2">{{ t('title') }}</generic-title>
+      <p class="muted">{{ t('description') }}</p>
+    </header>
+    <section aria-labelledby="overview" [attr.aria-busy]="budget.isLoading()">
+      <h2 id="overview">{{ t('overview') }}</h2>
+      @if (budget.error(); as error) {
+        <app-error-state
+          [title]="t('loadError')"
+          [description]="describeError(error)"
+          [retryLabel]="isDenied(error) ? null : t('retry')"
+          (retry)="retryBudget()"
+        />
+      } @else if (budget.isLoading()) {
+        <div class="metrics">
+          @for (item of [0, 1, 2]; track item) {
+            <generic-skeleton />
+          }
+        </div>
+        <span class="tpi-sr-only" role="status">{{ t('loading') }}</span>
+      } @else {
+        <div class="metrics">
+          <generic-stat [label]="t('total')" [value]="money(budget.value()?.totalUsd)" />
+          <generic-stat [label]="t('spent')" [value]="money(budget.value()?.consumedUsd)" />
+          <generic-stat [label]="t('available')" [value]="money(budget.value()?.availableUsd)" />
+        </div>
+        <p class="muted">{{ t('poolHint') }}</p>
+      }
+    </section>
+    <section aria-labelledby="usage" [attr.aria-busy]="analyticsLoading()">
+      <div class="section-head">
+        <div>
+          <h2 id="usage">{{ t('usage') }}</h2>
+          <p class="muted">{{ t('usageHint') }}</p>
+        </div>
+      </div>
+      <generic-card>
+        <div class="filters">
+          <generic-input
+            #fromControl
+            type="date"
+            [error]="rangeError() ? t('dateError') : ''"
+            [label]="t('from')"
+            [(value)]="from"
+          />
+          <generic-input type="date" [label]="t('to')" [(value)]="to" />
+          <generic-button variant="secondary" (click)="applyRange()">
+            {{ t('apply') }}
+          </generic-button>
+        </div>
+      </generic-card>
+      @if (analyticsError(); as error) {
+        <app-error-state
+          [title]="t('loadError')"
+          [description]="describeError(error)"
+          [retryLabel]="isDenied(error) ? null : t('retry')"
+          (retry)="retryAnalytics()"
+        />
+      } @else if (analyticsLoading()) {
+        <div role="status">
+          <span class="tpi-sr-only">{{ t('loading') }}</span>
+          @for (item of skeletonRows; track item) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
+      } @else {
+        <p class="period-total">
+          {{ t('periodSpent') }}
+          <strong>{{ money(summary.value()?.costUsd) }}</strong>
+        </p>
+        <generic-table
+          [columns]="domainColumns()"
+          [rows]="domainRows()"
+          [searchable]="false"
+          [pageSize]="20"
+          [caption]="t('usage')"
+          [emptyMessage]="t('emptyUsage')"
+        />
+        <section class="provider-details" aria-labelledby="provider-details-title">
+          <h3 id="provider-details-title">{{ t('providers') }}</h3>
+          <generic-table
+            [columns]="providerColumns()"
+            [rows]="providerRows()"
+            [searchable]="false"
+            [pageSize]="100"
+            [caption]="t('providers')"
+            [emptyMessage]="t('emptyUsage')"
+          />
+        </section>
+      }
+    </section>
+    <section aria-labelledby="students" [attr.aria-busy]="studentLoading()">
+      <div class="section-head">
+        <div>
+          <h2 #studentHeading tabindex="-1" id="students">{{ t('students') }}</h2>
+          <p class="muted">{{ t('studentsHint') }}</p>
+        </div>
+      </div>
+      @if (!canWrite()) {
+        <generic-callout tone="info">{{ t('readOnly') }}</generic-callout>
+      }
+      <div class="student-toolbar">
+        <div class="search">
+          <generic-input
+            [label]="t('search')"
+            [placeholder]="t('searchPlaceholder')"
+            [(value)]="search"
+          />
+        </div>
+        @if (canWrite()) {
+          <div class="toolbar">
+            <generic-button
+              size="sm"
+              variant="secondary"
+              [disabled]="activeRows().length === 0 || saving() || !canAssign()"
+              (click)="edit('replace')"
+            >
+              {{ t('setAll') }}
+            </generic-button>
+            <generic-button
+              size="sm"
+              variant="primary"
+              [disabled]="activeRows().length === 0 || saving() || !canAssign()"
+              (click)="edit('add')"
+            >
+              {{ t('addAll') }}
+            </generic-button>
+          </div>
+        }
+      </div>
+      <p class="muted">{{ t('sortHint') }}</p>
+      @if (studentError(); as error) {
+        <app-error-state
+          [title]="t('loadError')"
+          [description]="describeError(error)"
+          [retryLabel]="isDenied(error) ? null : t('retry')"
+          (retry)="retryStudents()"
+        />
+      } @else if (studentLoading()) {
+        <div role="status">
+          <span class="tpi-sr-only">{{ t('loading') }}</span>
+          @for (item of skeletonRows; track item) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
+      } @else {
+        <generic-table
+          #studentsTable
+          rowKey="id"
+          [columns]="columns()"
+          [rows]="rows()"
+          [searchable]="false"
+          [pageSize]="10"
+          [caption]="t('students')"
+          [emptyMessage]="t('emptyStudents')"
+          (sortChange)="onSort($event)"
+        >
+          <ng-template genericTableCell="allocated" let-row>
+            {{ row.displayAllocated === null ? t('unassigned') : money(row.displayAllocated) }}
+          </ng-template>
+          <ng-template genericTableCell="consumed" let-row>
+            {{ money(row.displayConsumed) }}
+          </ng-template>
+          <ng-template genericTableCell="remaining" let-row>
+            {{ money(row.displayRemaining) }}
+          </ng-template>
+
+          <ng-template genericTableCell="actions" let-row>
+            <generic-button
+              size="sm"
+              variant="ghost"
+              [disabled]="!row.active || saving() || !canAssign()"
+              (click)="edit('single', row.id)"
+            >
+              {{ t('editOne') }}
+            </generic-button>
+            @if (!row.active) {
+              <span class="inactive-reason muted">{{ t('inactiveReason') }}</span>
+            }
+          </ng-template>
+        </generic-table>
+        @if (filtered().length > 10) {
+          <div class="pagination">
+            <generic-pagination
+              [page]="page()"
+              (pageChange)="changePage($event)"
+              [pageSizeOptions]="[]"
+              [total]="filtered().length"
+              [pageSize]="10"
+              [noun]="t('studentsNoun')"
+              [navLabel]="t('pagination')"
+              [previousLabel]="t('previous')"
+              [nextLabel]="t('next')"
+              [pageLabel]="t('page')"
+              [showingLabel]="t('showing')"
+              [ofLabel]="t('of')"
+              [pageSizeLabel]="i18n.t('common.pagination.pageSize')"
+            />
+          </div>
+        }
+      }
+      @if (!studentError() && !studentLoading()) {
+        <p class="muted">{{ t('allHint', { count: activeRows().length }) }}</p>
+      }
+    </section>
+    @if (saved()) {
+      <div role="status">
+        <generic-callout tone="success" [live]="false">{{ saved() }}</generic-callout>
+      </div>
+    }
+    <generic-drawer
+      [open]="editing() !== null && !confirm()"
+      [title]="editTitle()"
+      [closeLabel]="t('cancel')"
+      [dismissable]="!saving()"
+      (closed)="editing.set(null)"
+    >
+      <p class="muted">{{ t('requiredLegend') }}</p>
+      <div class="amount-field">
+        <generic-input
+          #amountControl
+          [error]="amountError()"
+          [label]="t(editing()?.mode === 'add' ? 'extraAmount' : 'newAmount')"
+          [(value)]="amount"
+          [disabled]="saving()"
+          [required]="true"
+        />
+        <app-help-hint
+          class="field-help"
+          appHelpHintBesideTitle="label"
+          placement="left"
+          [title]="t(editing()?.mode === 'add' ? 'extraAmount' : 'newAmount')"
+          [steps]="allocationHelp()"
+        />
+      </div>
+      @if (previewChange(); as change) {
+        <dl>
+          <dt>{{ t('affected') }}</dt>
+          <dd>{{ change.count }}</dd>
+          <dt>{{ t('poolChange') }}</dt>
+          <dd>{{ deltaMoney(change.delta) }}</dd>
+        </dl>
+      }
+      @if (formError()) {
+        <generic-callout tone="danger">{{ formError() }}</generic-callout>
+      }
+      <div class="toolbar editor-actions">
+        <generic-button variant="ghost" [disabled]="saving()" (click)="editing.set(null)">
+          {{ t('cancel') }}
+        </generic-button>
+        <generic-button [disabled]="saving()" (click)="review()">
+          {{ t(saving() ? 'saving' : 'review') }}
+        </generic-button>
+      </div>
+    </generic-drawer>
+    <generic-confirm-modal
+      [(open)]="confirm"
+      [title]="t('confirmTitle')"
+      [message]="confirmation()"
+      [confirmLabel]="t('save')"
+      [cancelLabel]="t('cancel')"
+      (confirmed)="save()"
+    />
+  </section>
+}

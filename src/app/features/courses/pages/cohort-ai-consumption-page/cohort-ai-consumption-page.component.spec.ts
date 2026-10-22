@@ -1,0 +1,459 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { of, Subject, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  CourseAiBudget,
+  CourseAiDomains,
+  CourseAiSummary,
+  CourseAiTimeseries,
+  CourseStudentBudgets,
+} from '../../data-access/course-ai-consumption.models';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantPageResponse } from '../../data-access/cohort-participant.models';
+import { CohortAiConsumptionPageComponent } from './cohort-ai-consumption-page.component';
+
+describe('CohortAiConsumptionPageComponent', () => {
+  let fixture: ComponentFixture<CohortAiConsumptionPageComponent>;
+  let page: CohortAiConsumptionPageComponent;
+  const cohort = signal({ id: 'c1', aiEnabled: true });
+  const canWrite = signal(true);
+  const isStudent = signal(false);
+  const period = { from: '2026-10-01', to: '2026-10-22' };
+  const usage = { calls: 2, tokensIn: 20, tokensOut: 10, costUsd: '0.0001' };
+  const summary = fakeResource<CourseAiSummary | undefined>(undefined);
+  const domains = fakeResource<CourseAiDomains | undefined>(undefined);
+  const series = fakeResource<CourseAiTimeseries | undefined>(undefined);
+  const budget = fakeResource<CourseAiBudget | undefined>(undefined);
+  const assignments = fakeResource<CourseStudentBudgets | undefined>(undefined);
+  const roster = fakeResource<CohortParticipantPageResponse | undefined>(undefined);
+  const resources = [summary, domains, series, budget, assignments, roster];
+  const service = {
+    summaryResource: vi.fn(() => summary),
+    domainsResource: vi.fn(() => domains),
+    timeseriesResource: vi.fn(() => series),
+    budgetResource: vi.fn(() => budget),
+    studentsResource: vi.fn(() => assignments),
+    studentsRosterResource: vi.fn(() => roster),
+    topUpAll: vi.fn(),
+    assign: vi.fn(),
+    assignBulk: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    cohort.set({ id: 'c1', aiEnabled: true });
+    canWrite.set(true);
+    isStudent.set(false);
+    for (const resource of resources) {
+      resource.error.set(undefined);
+      resource.isLoading.set(false);
+    }
+    summary.value.set({
+      courseCohortId: 'c1',
+      period,
+      estimated: true,
+      includeNonAi: false,
+      ...usage,
+      providers: [{ provider: 'openai', ...usage }],
+    });
+    domains.value.set({ period, estimated: true, includeNonAi: false, items: [] });
+    series.value.set({
+      period,
+      estimated: true,
+      includeNonAi: false,
+      granularity: 'day',
+      timezone: 'UTC',
+      domain: null,
+      points: [{ ...usage, periodStart: '2026-10-22', periodEnd: '2026-10-22', isPartial: true }],
+    });
+    budget.value.set({
+      courseCohortId: 'c1',
+      totalUsd: '20.0000',
+      allocatedUsd: '5.0000',
+      availableUsd: '15.0000',
+      consumedUsd: '1.0000',
+      version: 1,
+      enforcement: 'INFORMATIVE',
+    });
+    assignments.value.set({
+      courseCohortId: 'c1',
+      includeNonAi: false,
+      items: [
+        {
+          studentId: 's1',
+          allocatedUsd: '5.0000',
+          consumedUsd: '1.0000',
+          remainingUsd: '4.0000',
+          minimumUsd: '1.0000',
+        },
+      ],
+    });
+    roster.value.set({
+      page: 0,
+      size: 10,
+      totalPages: 1,
+      totalElements: 3,
+      content: [
+        {
+          id: 'membership-1',
+          userId: 's1',
+          fullName: 'Ana Pérez',
+          email: '',
+          role: 'STUDENT',
+          status: 'ACTIVE',
+        },
+        {
+          id: 'membership-2',
+          userId: 's2',
+          firstName: 'Bruno',
+          lastName: 'Díaz',
+          email: '',
+          role: 'STUDENT',
+          status: 'ACTIVE',
+        },
+        {
+          id: 'membership-3',
+          userId: 's3',
+          fullName: 'Carla',
+          email: '',
+          role: 'STUDENT',
+          status: 'INACTIVE',
+        },
+      ],
+    });
+    service.assign.mockReturnValue(of({}));
+    service.assignBulk.mockReturnValue(of({}));
+    service.topUpAll.mockReturnValue(
+      of([
+        { studentId: 's1', success: true },
+        { studentId: 's2', success: true },
+      ]),
+    );
+    await TestBed.configureTestingModule({
+      imports: [CohortAiConsumptionPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, isStudent } },
+        { provide: CourseAiConsumptionService, useValue: service },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortAiConsumptionPageComponent);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  function text(): string {
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+  function edit(amount = '10'): void {
+    page.edit('single', 's1');
+    page.amount.set(amount);
+    page.review();
+  }
+
+  it('renders the approved summary, fixed provider table and named student rows', () => {
+    expect(text()).toContain('Consumo y presupuesto de IA');
+    expect(text()).toContain('Presupuesto total');
+    expect(text()).toContain('openai');
+    expect(text()).toContain('Ana Pérez');
+    expect(text()).toContain('Bruno Díaz');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-disclosure')).toBeNull();
+    expect(host.querySelector('generic-view-toggle')).toBeNull();
+    expect(text()).not.toContain('Evolución del consumo');
+    expect(host.querySelector('generic-checkbox')).toBeNull();
+  });
+
+  it('hides the screen and pauses queries when AI is disabled or the context is a student', () => {
+    cohort.set({ id: 'c1', aiEnabled: false });
+    fixture.detectChanges();
+    expect(page.query()).toBeUndefined();
+    expect(text().trim()).toBe('');
+    cohort.set({ id: 'c1', aiEnabled: true });
+    isStudent.set(true);
+    fixture.detectChanges();
+    expect(page.query()).toBeUndefined();
+    expect(page.cohortId()).toBeUndefined();
+  });
+
+  it('keeps unknown amounts distinct from zero and explains an inactive row', () => {
+    expect(text()).toContain('Sin asignación');
+    expect(text()).toContain('No informado');
+    expect(text()).toContain('Alumno inactivo');
+    expect(page.allRows().find(row => row.id === 's2')?.consumed).toBeNull();
+    page.edit('single', 's3');
+    expect(page.editing()).toBeNull();
+  });
+
+  it('searches all loaded students by name, ignoring accents', () => {
+    page.search.set('BRUNO DIAZ');
+    expect(page.filtered().map(row => row.id)).toEqual(['s2']);
+    expect(text()).toContain('Bruno Díaz');
+    expect(text()).not.toContain('Ana Pérez');
+    page.search.set('no such student');
+    expect(text()).toContain('No se encontraron alumnos');
+  });
+
+  it('sorts amounts highest first and then lowest with accessible state', () => {
+    assignments.value.update(
+      value =>
+        value && {
+          ...value,
+          items: [
+            ...value.items,
+            {
+              studentId: 's2',
+              allocatedUsd: '12.0000',
+              consumedUsd: '2.0000',
+              remainingUsd: '10.0000',
+              minimumUsd: '2.0000',
+            },
+          ],
+        },
+    );
+    page.onSort({ key: 'allocated', direction: 'asc' });
+    fixture.detectChanges();
+    expect(page.filtered()[0].id).toBe('s2');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('th[aria-sort]')
+        ?.getAttribute('aria-sort'),
+    ).toBe('descending');
+    page.onSort({ key: 'allocated', direction: 'desc' });
+    fixture.detectChanges();
+    expect(page.filtered()[0].id).toBe('s1');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('th[aria-sort]')
+        ?.getAttribute('aria-sort'),
+    ).toBe('ascending');
+    expect(page.filtered().at(-1)?.id).toBe('s3');
+  });
+
+  it('moves focus to the student heading after a page change', async () => {
+    page.changePage(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('students');
+  });
+
+  it('shows read-only data without mutation actions', () => {
+    canWrite.set(false);
+    fixture.detectChanges();
+    expect(text()).toContain('Tenés permiso de consulta');
+    expect(text()).not.toContain('Fijar monto a todos');
+    expect(text()).not.toContain('Cambiar asignación');
+    page.edit('single', 's1');
+    page.save();
+    expect(service.assign).not.toHaveBeenCalled();
+  });
+
+  it('renders the empty roster and no-consumption state honestly', () => {
+    roster.value.update(value => value && { ...value, content: [], totalElements: 0 });
+    summary.value.update(value => value && { ...value, providers: [] });
+    expect(text()).toContain('No se encontraron alumnos');
+    expect(text()).toContain('No hay consumo registrado');
+  });
+
+  it('marks loading regions busy and uses ten row skeletons', () => {
+    roster.isLoading.set(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelectorAll('section[aria-labelledby="students"] generic-skeleton').length,
+    ).toBe(10);
+    expect(
+      host.querySelector('section[aria-labelledby="students"]')?.getAttribute('aria-busy'),
+    ).toBe('true');
+  });
+
+  it.each([403, 503])(
+    'uses the shared error state for HTTP %s while preserving other sections',
+    status => {
+      roster.error.set(new HttpErrorResponse({ status }));
+      expect(text()).toContain(
+        status === 403 ? 'No tenés permiso' : 'no está disponible temporalmente',
+      );
+      expect(text()).toContain('Presupuesto total');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-error-state'),
+      ).not.toBeNull();
+      page.retryStudents();
+      expect(roster.reload).toHaveBeenCalledOnce();
+      expect(assignments.reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('rejects invalid dates without changing the applied range', () => {
+    const original = page.range();
+    page.from.set('2026-10-22');
+    page.to.set('2026-10-01');
+    page.applyRange();
+    expect(page.range()).toEqual(original);
+    expect(page.rangeError()).toBe(true);
+    page.from.set('2026-10-01');
+    page.to.set('2026-10-22');
+    page.applyRange();
+    expect(page.query()).toMatchObject({ cohortId: 'c1', from: '2026-10-01', to: '2026-10-22' });
+  });
+
+  it.each(['-1', '1e3', '1.00001', ''])(
+    'marks an invalid amount %s and focuses the input',
+    async amount => {
+      edit(amount);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.confirm()).toBe(false);
+      expect(page.amountError()).toBeTruthy();
+      const input = (fixture.nativeElement as HTMLElement).querySelector('.amount-field input');
+      expect(input?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(input);
+      expect(service.assign).not.toHaveBeenCalled();
+    },
+  );
+
+  it('validates the exact minimum, including fractions beyond four decimals', () => {
+    assignments.value.update(
+      value => value && { ...value, items: [{ ...value.items[0], minimumUsd: '1.00000001' }] },
+    );
+    edit('1.0000');
+    expect(page.confirm()).toBe(false);
+    expect(page.amountError()).toContain('consumió');
+    page.amount.set('1.0001');
+    page.review();
+    expect(page.confirm()).toBe(true);
+  });
+
+  it('requires confirmation and sends an absolute single assignment to the current cohort', () => {
+    edit('10,125');
+    expect(page.confirm()).toBe(true);
+    expect(service.assign).not.toHaveBeenCalled();
+    page.save();
+    expect(service.assign).toHaveBeenCalledWith(
+      'c1',
+      's1',
+      '10.1250',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(page.editing()).toBeNull();
+    expect(page.saved()).toContain('1');
+    expect(budget.reload).toHaveBeenCalledOnce();
+    expect(assignments.reload).toHaveBeenCalledOnce();
+  });
+
+  it('sets one amount for all active students regardless of the search filter', () => {
+    page.search.set('Ana');
+    page.edit('replace');
+    page.amount.set('3');
+    page.review();
+    page.save();
+    expect(service.assignBulk).toHaveBeenCalledWith(
+      'c1',
+      ['s1', 's2'],
+      '3.0000',
+      expect.any(String),
+    );
+    expect(service.topUpAll).not.toHaveBeenCalled();
+  });
+
+  it('retains the key when an uncertain absolute assignment is retried', () => {
+    service.assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    edit();
+    page.save();
+    const key: unknown = service.assign.mock.calls[0][3];
+    page.review();
+    page.save();
+    expect(service.assign.mock.calls[1][3]).toBe(key);
+    page.amount.set('11');
+    page.review();
+    page.save();
+    expect(service.assign.mock.calls[2][3]).not.toBe(key);
+  });
+
+  it('uses true top-up commands and excludes inactive students', () => {
+    page.edit('add');
+    page.amount.set('2');
+    page.review();
+    page.save();
+    const commands = service.topUpAll.mock.calls[0][1] as { studentId: string; key: string }[];
+    expect(commands.map(command => command.studentId)).toEqual(['s1', 's2']);
+    for (const command of commands) expect(typeof command.key).toBe('string');
+    expect(service.topUpAll.mock.calls[0][0]).toBe('c1');
+    expect(service.topUpAll.mock.calls[0][2]).toBe('2.0000');
+    expect(service.assignBulk).not.toHaveBeenCalled();
+    expect(page.editing()).toBeNull();
+  });
+
+  it('retries only failed top-ups with their original UUIDs after partial success', () => {
+    service.topUpAll
+      .mockReturnValueOnce(
+        of([
+          { studentId: 's1', success: true },
+          { studentId: 's2', success: false, status: 503 },
+        ]),
+      )
+      .mockReturnValueOnce(of([{ studentId: 's2', success: true }]));
+    page.edit('add');
+    page.amount.set('2');
+    page.review();
+    page.save();
+    expect(page.formError()).toContain('pendiente');
+    expect(page.editing()).not.toBeNull();
+    const run = page.topUpRun();
+    expect(run?.completed.has('s1')).toBe(true);
+    expect(page.previewChange()?.count).toBe(1);
+    page.review();
+    page.save();
+    expect(service.topUpAll.mock.calls[1][1]).toEqual([
+      { studentId: 's2', key: run?.keys.get('s2') },
+    ]);
+    expect(page.topUpRun()).toBeNull();
+    expect(page.editing()).toBeNull();
+  });
+
+  it('rejects a zero top-up and an operation exceeding the available pool', () => {
+    page.edit('add');
+    page.amount.set('0');
+    page.review();
+    expect(page.amountError()).toContain('mayor que cero');
+    page.amount.set('10');
+    page.review();
+    expect(page.amountError()).toContain('no alcanza');
+    expect(page.confirm()).toBe(false);
+    expect(service.topUpAll).not.toHaveBeenCalled();
+  });
+
+  it('uses the shared help beside the field, not inside its label', () => {
+    page.edit('single', 's1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-help-hint')).not.toBeNull();
+    expect(host.querySelector('label app-help-hint')).toBeNull();
+    expect(page.allocationHelp()).toHaveLength(3);
+  });
+
+  it('blocks duplicate submissions and ignores stale results after a cohort change', () => {
+    const pending = new Subject<unknown>();
+    service.assign.mockReturnValue(pending);
+    edit();
+    page.save();
+    page.save();
+    expect(service.assign).toHaveBeenCalledOnce();
+    cohort.set({ id: 'c2', aiEnabled: true });
+    fixture.detectChanges();
+    pending.next({});
+    expect(page.saved()).toBe('');
+    expect(page.editing()).toBeNull();
+    expect(budget.reload).not.toHaveBeenCalled();
+    pending.complete();
+  });
+});

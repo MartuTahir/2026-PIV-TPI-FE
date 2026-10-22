@@ -35,6 +35,7 @@ describe('CohortProfessorNavComponent', () => {
     fixture = TestBed.createComponent(CohortProfessorNavComponent);
     fixture.componentRef.setInput('cohortId', 'test-cohort-123');
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
   });
 
@@ -50,7 +51,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(8);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -66,6 +67,7 @@ describe('CohortProfessorNavComponent', () => {
     // HU111: the professor's question bank of the course.
     expect(textContent).toContain('Banco de preguntas');
     expect(textContent).toContain('Configuración');
+    expect(textContent).toContain('IA');
 
     const participantsLink = Array.from(links).find(l =>
       l.textContent?.includes('Participantes'),
@@ -73,6 +75,14 @@ describe('CohortProfessorNavComponent', () => {
     expect(participantsLink).toBeTruthy();
     expect(participantsLink.getAttribute('role')).toBe('menuitem');
     expect(participantsLink.getAttribute('aria-label')).toBe('Participantes');
+  });
+
+  it('hides the AI tab when cohort AI is disabled', () => {
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/ai-consumption"]'),
+    ).toBeNull();
   });
 
   it('constructs correct routerLinks with cohortId including participants', () => {
@@ -83,6 +93,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/general'))).toBe(true);
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/participants'))).toBe(true);
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/question-bank'))).toBe(true);
+    expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
   });
 
   it('highlights the participants tab with active class when navigating to /courses/:cohortId/participants (CA-1)', async () => {
@@ -118,6 +129,7 @@ describe('CohortProfessorNavComponent', () => {
     ]);
     expect(compiled.textContent).toContain('Asistencias');
     expect(compiled.textContent).toContain('Mis intentos');
+    expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });
 
   it('supports accessible keyboard navigation attributes (CA-2)', () => {

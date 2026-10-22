@@ -45,6 +45,7 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
+      'ai-consumption',
     ]) {
       const child = children.find(c => c.path === subroute);
       expect(child?.canActivate).toEqual([cohortProfessorGuard]);
@@ -63,9 +64,21 @@ describe('COURSES_ROUTES', () => {
       'groups',
       'invitations',
       'settings',
+      'ai-consumption',
     ]) {
       expect(childPaths).toContain(section);
     }
+  });
+
+  it('lazy loads AI consumption inside the professor-only cohort context', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption',
+    );
+    if (!route?.loadComponent) throw new Error('AI consumption is not lazy loaded');
+    const { CohortAiConsumptionPageComponent } =
+      await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
+    expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
+    expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {
