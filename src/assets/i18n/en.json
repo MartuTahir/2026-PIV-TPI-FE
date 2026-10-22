@@ -17779,7 +17779,54 @@
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
       "loadingMore": "Loading more answers...",
-      "tagsAria": "Post tags"
+      "tagsAria": "Post tags",
+      "actions": {
+        "postLabel": "Post actions",
+        "answerLabel": "Answer actions",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "edit": {
+        "title": "Edit post",
+        "answerTitle": "Edit answer",
+        "titleLabel": "Title",
+        "titleHint": "Between 10 and 255 characters.",
+        "tagsLabel": "Tags",
+        "tagsHint": "Between 1 and 5, comma-separated.",
+        "contentLabel": "Content",
+        "reasonLabel": "Edit reason",
+        "reasonHint": "Mandatory when editing someone else's content.",
+        "save": "Save changes",
+        "saving": "Saving...",
+        "cancel": "Cancel",
+        "errors": {
+          "titleRequired": "Title cannot be empty.",
+          "titleLength": "Title must be between 10 and 255 characters.",
+          "tagsCount": "Must include between 1 and 5 tags.",
+          "contentRequired": "Content cannot be empty.",
+          "contentLength": "Content cannot exceed 30,000 characters.",
+          "reasonRequired": "Reason is required when editing third-party content.",
+          "reasonLength": "Reason cannot exceed 500 characters."
+        },
+        "summary": {
+          "title": "Review the following fields:"
+        },
+        "successPost": "Post updated successfully.",
+        "successAnswer": "Answer updated successfully.",
+        "error": "Could not save changes. Please try again later."
+      },
+      "deleteConfirm": {
+        "postTitle": "Delete post?",
+        "postMessage": "Are you sure you want to delete this post? Existing answers will be kept, but the post content will no longer be visible.",
+        "answerTitle": "Delete answer?",
+        "answerMessage": "Are you sure you want to delete this answer? This action cannot be undone.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "successPost": "Post deleted successfully.",
+        "successAnswer": "Answer deleted successfully.",
+        "error": "Could not delete content. Please try again later."
+      },
+      "deletedByAuthor": "Deleted by author"
     },
     "votes": {
       "upvote": "Upvote",

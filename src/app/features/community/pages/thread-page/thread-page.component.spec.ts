@@ -31,6 +31,10 @@ describe('ThreadPageComponent', () => {
     voteAnswer: ReturnType<typeof vi.fn>;
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
+    updatePost: ReturnType<typeof vi.fn>;
+    deletePost: ReturnType<typeof vi.fn>;
+    updateAnswer: ReturnType<typeof vi.fn>;
+    deleteAnswer: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -92,6 +96,49 @@ describe('ThreadPageComponent', () => {
     'community.errorState.title': 'Error',
     'community.errorState.description': 'No se pudo cargar',
     'community.errorState.retry': 'Reintentar',
+    'community.thread.actions.postLabel': 'Acciones de la publicación',
+    'community.thread.actions.answerLabel': 'Acciones de la respuesta',
+    'community.thread.actions.edit': 'Editar',
+    'community.thread.actions.delete': 'Eliminar',
+    'community.thread.edit.title': 'Editar publicación',
+    'community.thread.edit.answerTitle': 'Editar respuesta',
+    'community.thread.edit.titleLabel': 'Título',
+    'community.thread.edit.titleHint': 'Entre 10 y 255 caracteres.',
+    'community.thread.edit.tagsLabel': 'Etiquetas',
+    'community.thread.edit.tagsHint': 'Entre 1 y 5, separadas por coma.',
+    'community.thread.edit.contentLabel': 'Contenido',
+    'community.thread.edit.reasonLabel': 'Motivo de la edición',
+    'community.thread.edit.reasonHint': 'Obligatorio al editar contenido ajeno.',
+    'community.thread.edit.save': 'Guardar cambios',
+    'community.thread.edit.saving': 'Guardando...',
+    'community.thread.edit.cancel': 'Cancelar',
+    'community.thread.edit.errors.titleRequired': 'El título no puede estar vacío.',
+    'community.thread.edit.errors.titleLength': 'El título debe tener entre 10 y 255 caracteres.',
+    'community.thread.edit.errors.tagsCount': 'Debe incluir entre 1 y 5 etiquetas.',
+    'community.thread.edit.errors.contentRequired': 'El contenido no puede estar vacío.',
+    'community.thread.edit.errors.contentLength':
+      'El contenido no puede superar los 30.000 caracteres.',
+    'community.thread.edit.errors.reasonRequired':
+      'El motivo es obligatorio al editar contenido ajeno.',
+    'community.thread.edit.errors.reasonLength': 'El motivo no puede superar los 500 caracteres.',
+    'community.thread.edit.summary.title': 'Revisa los siguientes campos:',
+    'community.thread.edit.successPost': 'Publicación actualizada correctamente.',
+    'community.thread.edit.successAnswer': 'Respuesta actualizada correctamente.',
+    'community.thread.edit.error':
+      'No se pudieron guardar los cambios. Intenta de nuevo más tarde.',
+    'community.thread.deleteConfirm.postTitle': '¿Eliminar publicación?',
+    'community.thread.deleteConfirm.postMessage':
+      '¿Estás seguro de que deseas eliminar esta publicación?',
+    'community.thread.deleteConfirm.answerTitle': '¿Eliminar respuesta?',
+    'community.thread.deleteConfirm.answerMessage':
+      '¿Estás seguro de que deseas eliminar esta respuesta?',
+    'community.thread.deleteConfirm.confirm': 'Eliminar',
+    'community.thread.deleteConfirm.cancel': 'Cancelar',
+    'community.thread.deleteConfirm.successPost': 'Publicación eliminada correctamente.',
+    'community.thread.deleteConfirm.successAnswer': 'Respuesta eliminada correctamente.',
+    'community.thread.deleteConfirm.error':
+      'No se pudo eliminar el contenido. Intenta de nuevo más tarde.',
+    'community.thread.deletedByAuthor': 'Eliminado por su autor',
   };
 
   const mockPost: PostDetail = {
@@ -191,6 +238,10 @@ describe('ThreadPageComponent', () => {
         }),
       ),
       deleteAttachment: vi.fn().mockReturnValue(of(void 0)),
+      updatePost: vi.fn().mockReturnValue(of(mockPost)),
+      deletePost: vi.fn().mockReturnValue(of(void 0)),
+      updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
+      deleteAnswer: vi.fn().mockReturnValue(of(void 0)),
     };
 
     toastService = {
@@ -605,5 +656,253 @@ describe('ThreadPageComponent', () => {
 
     expect(component.post()).toEqual(mockPost);
     expect(compiled.querySelector('.thread-title')).not.toBeNull();
+  });
+
+  describe('HU-C2.6-T3: permissions and actions menu', () => {
+    it('allows author to edit and delete their own open post', () => {
+      fixture.detectChanges();
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(true);
+
+      const items = component.getPostMenuItems(mockPost);
+      expect(items.map(i => i.id)).toEqual(['edit', 'delete']);
+    });
+
+    it('forbids author to edit post when LOCKED but allows delete', () => {
+      const lockedPost = { ...mockPost, status: 'LOCKED' as const };
+      expect(component.canEditPost(lockedPost)).toBe(false);
+      expect(component.canDeletePost(lockedPost)).toBe(true);
+    });
+
+    it('forbids all edits and deletes when post isDeleted or community is readOnly', () => {
+      const deletedPost = { ...mockPost, isDeleted: true };
+      expect(component.canEditPost(deletedPost)).toBe(false);
+      expect(component.canDeletePost(deletedPost)).toBe(false);
+
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      expect(component.canEditPost(mockPost)).toBe(false);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+    });
+
+    it('allows staff to edit and delete third-party posts', () => {
+      store.setMe({
+        userId: 'prof-1',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: true,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(true);
+    });
+
+    it('allows student moderator to edit tags and title of third-party post but not delete', () => {
+      store.setMe({
+        userId: 'student-mod',
+        cohortId: 'c-100',
+        cohortRole: 'STUDENT',
+        isCohortModerator: true,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: false,
+          canMarkDuplicates: false,
+          canHideContent: false,
+          canManageReports: false,
+          canValidateOfficially: false,
+          canLockPosts: false,
+          canFeaturePosts: false,
+          canAssignModerators: false,
+          canViewAudit: false,
+          canCreateForums: false,
+        },
+      });
+
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+      expect(component.getPostMenuItems(mockPost).map(i => i.id)).toEqual(['edit']);
+    });
+
+    it('manages answer permissions according to author and staff roles', () => {
+      const answer = mockPost.answers[0]; // author is 'user-1'
+      // Current user is 'user-author'
+      expect(component.canEditAnswer(answer)).toBe(false);
+      expect(component.canDeleteAnswer(answer)).toBe(false);
+
+      // Now set current user to answer author
+      store.setMe({
+        userId: 'user-1',
+        cohortId: 'c-100',
+        cohortRole: 'STUDENT',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: false,
+          canCloseQuestions: false,
+          canMarkDuplicates: false,
+          canHideContent: false,
+          canManageReports: false,
+          canValidateOfficially: false,
+          canLockPosts: false,
+          canFeaturePosts: false,
+          canAssignModerators: false,
+          canViewAudit: false,
+          canCreateForums: false,
+        },
+      });
+      expect(component.canEditAnswer(answer)).toBe(true);
+      expect(component.canDeleteAnswer(answer)).toBe(true);
+    });
+  });
+
+  describe('HU-C2.6-T3: inline editing', () => {
+    it('starts and cancels post inline editing', () => {
+      component.startEditPost();
+      expect(component.isEditingPost()).toBe(true);
+      expect(component.editPostTitle()).toBe(mockPost.title);
+      expect(component.editPostContent()).toBe(mockPost.contentMarkdown);
+
+      component.cancelEditPost();
+      expect(component.isEditingPost()).toBe(false);
+    });
+
+    it('validates post edit fields and blocks submission when invalid', () => {
+      component.startEditPost();
+      component.editPostTitle.set('corta'); // < 10 chars
+      component.editPostTags.set(''); // 0 tags
+
+      component.submitEditPost();
+      expect(component.editPostSubmitted()).toBe(true);
+      expect(component.editPostIssues().title).toBe('community.thread.edit.errors.titleLength');
+      expect(component.editPostIssues().tags).toBe('community.thread.edit.errors.tagsCount');
+      expect(component.editPostSummary().length).toBeGreaterThan(0);
+      expect(communityService.updatePost).not.toHaveBeenCalled();
+    });
+
+    it('submits valid post edit and updates post state', () => {
+      const updatedPost: PostDetail = {
+        ...mockPost,
+        title: 'Título actualizado correctamente',
+        contentMarkdown: 'Nuevo contenido extendido',
+      };
+      communityService.updatePost.mockReturnValue(of(updatedPost));
+
+      component.startEditPost();
+      component.editPostTitle.set('Título actualizado correctamente');
+      component.editPostContent.set('Nuevo contenido extendido');
+      component.editPostTags.set('angular, signals');
+
+      component.submitEditPost();
+
+      expect(communityService.updatePost).toHaveBeenCalledWith('post-1', {
+        title: 'Título actualizado correctamente',
+        tags: ['angular', 'signals'],
+        contentMarkdown: 'Nuevo contenido extendido',
+      });
+      expect(component.isEditingPost()).toBe(false);
+      expect(component.post()?.title).toBe('Título actualizado correctamente');
+      expect(toastService.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+    });
+
+    it('starts, validates and submits answer inline editing', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      expect(component.editingAnswerId()).toBe('ans-1');
+      expect(component.editAnswerContent()).toBe(answer.contentMarkdown);
+
+      // Validate empty content
+      component.editAnswerContent.set('');
+      component.submitEditAnswer();
+      expect(component.editAnswerSubmitted()).toBe(true);
+      expect(component.editAnswerIssues().content).toBe(
+        'community.thread.edit.errors.contentRequired',
+      );
+      expect(communityService.updateAnswer).not.toHaveBeenCalled();
+
+      // Fix content and submit
+      const updatedAnswer: ThreadAnswer = {
+        ...answer,
+        contentMarkdown: 'Respuesta editada y clara',
+      };
+      communityService.updateAnswer.mockReturnValue(of(updatedAnswer));
+      component.editAnswerContent.set('Respuesta editada y clara');
+
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('ans-1', {
+        contentMarkdown: 'Respuesta editada y clara',
+      });
+      expect(component.editingAnswerId()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
+    });
+  });
+
+  describe('HU-C2.6-T3: in-page delete confirmation', () => {
+    it('opens confirm modal for post and soft deletes on confirm', () => {
+      component.requestDeletePost(mockPost);
+      expect(component.isDeleteConfirmOpen()).toBe(true);
+      expect(component.deleteTarget()).toEqual({ type: 'post', id: 'post-1' });
+
+      component.confirmDelete();
+
+      expect(communityService.deletePost).toHaveBeenCalledWith('post-1');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.post()?.isDeleted).toBe(true);
+      expect(toastService.success).toHaveBeenCalledWith('Publicación eliminada correctamente.');
+    });
+
+    it('cancels delete modal without calling service', () => {
+      component.requestDeletePost(mockPost);
+      component.cancelDelete();
+
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.deleteTarget()).toBeNull();
+      expect(communityService.deletePost).not.toHaveBeenCalled();
+    });
+
+    it('opens confirm modal for answer and soft deletes on confirm', () => {
+      const answer = mockPost.answers[0];
+      component.requestDeleteAnswer(answer);
+      expect(component.isDeleteConfirmOpen()).toBe(true);
+      expect(component.deleteTarget()).toEqual({ type: 'answer', id: 'ans-1' });
+
+      component.confirmDelete();
+
+      expect(communityService.deleteAnswer).toHaveBeenCalledWith('ans-1');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.answers()[0].isDeleted).toBe(true);
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
   });
 });

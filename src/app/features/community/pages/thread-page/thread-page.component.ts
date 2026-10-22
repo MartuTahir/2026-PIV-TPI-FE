@@ -19,7 +19,11 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
+  GenericDropdown,
   GenericIcon,
+  GenericInput,
+  type GenericMenuItem,
   GenericSkeleton,
   GenericSpinner,
   GenericTextarea,
@@ -35,6 +39,8 @@ import {
   PostDetail,
   PostStatus,
   ThreadAnswer,
+  UpdateAnswerRequest,
+  UpdatePostRequest,
   UserVote,
   VoteValue,
   getAttachmentDisplayName,
@@ -63,7 +69,10 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
+    GenericDropdown,
     GenericIcon,
+    GenericInput,
     GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
@@ -138,6 +147,451 @@ export class ThreadPageComponent implements OnInit {
 
   /** Authenticated user ID. */
   readonly currentUserId = computed(() => this.store.me()?.userId ?? '');
+
+  /** Current viewer's effective cohort role. */
+  readonly cohortRole = computed(() => this.store.me()?.cohortRole ?? 'STUDENT');
+
+  /** Whether the current viewer has staff privileges (docent, admin, gestor). */
+  readonly isStaff = computed(() => {
+    const role = this.cohortRole();
+    return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
+  });
+
+  /** Whether user can edit the post. */
+  canEditPost(post: PostDetail): boolean {
+    if (post.isDeleted || this.store.isReadOnly()) return false;
+    const isPostAuthor = post.authorUserId === this.currentUserId();
+    if (isPostAuthor) {
+      return post.status !== 'LOCKED';
+    }
+    if (this.isStaff()) {
+      return true;
+    }
+    if (this.store.me()?.permissions.canEditTagsAndTitles) {
+      return true;
+    }
+    return false;
+  }
+
+  /** Whether user can delete the post. */
+  canDeletePost(post: PostDetail): boolean {
+    if (post.isDeleted || this.store.isReadOnly()) return false;
+    const isPostAuthor = post.authorUserId === this.currentUserId();
+    return isPostAuthor || this.isStaff();
+  }
+
+  /** Whether user can edit an answer. */
+  canEditAnswer(answer: ThreadAnswer): boolean {
+    if (answer.isDeleted || this.store.isReadOnly()) return false;
+    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
+    if (isAnswerAuthor) {
+      return this.post()?.status !== 'LOCKED';
+    }
+    if (this.isStaff()) {
+      return true;
+    }
+    return false;
+  }
+
+  /** Whether user can delete an answer. */
+  canDeleteAnswer(answer: ThreadAnswer): boolean {
+    if (answer.isDeleted || this.store.isReadOnly()) return false;
+    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
+    return isAnswerAuthor || this.isStaff();
+  }
+
+  /** Gets menu items for post ⋮ dropdown. */
+  getPostMenuItems(post: PostDetail): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [];
+    if (this.canEditPost(post)) {
+      items.push({
+        id: 'edit',
+        label: this.i18n.t('community.thread.actions.edit'),
+      });
+    }
+    if (this.canDeletePost(post)) {
+      items.push({
+        id: 'delete',
+        label: this.i18n.t('community.thread.actions.delete'),
+        danger: true,
+      });
+    }
+    return items;
+  }
+
+  /** Gets menu items for answer ⋮ dropdown. */
+  getAnswerMenuItems(answer: ThreadAnswer): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [];
+    if (this.canEditAnswer(answer)) {
+      items.push({
+        id: 'edit',
+        label: this.i18n.t('community.thread.actions.edit'),
+      });
+    }
+    if (this.canDeleteAnswer(answer)) {
+      items.push({
+        id: 'delete',
+        label: this.i18n.t('community.thread.actions.delete'),
+        danger: true,
+      });
+    }
+    return items;
+  }
+
+  /** Whether the main post is currently being edited inline. */
+  readonly isEditingPost = signal(false);
+
+  /** Form fields for editing post. */
+  readonly editPostTitle = signal('');
+  readonly editPostTags = signal('');
+  readonly editPostContent = signal('');
+  readonly editPostReason = signal('');
+
+  /** Tracks whether submit was attempted for post edit form. */
+  readonly editPostSubmitted = signal(false);
+
+  /** Whether post update request is in flight. */
+  readonly isUpdatingPost = signal(false);
+
+  /** Whether current editor can edit the post markdown body (author or staff). */
+  readonly canEditPostBody = computed(() => {
+    return this.isAuthor() || this.isStaff();
+  });
+
+  /** Whether reason is required for post edit (mandatory if editing third-party post). */
+  readonly isPostReasonRequired = computed(() => {
+    return !this.isAuthor();
+  });
+
+  /** Validation issues for editing post. */
+  readonly editPostIssues = computed<{
+    title?: string;
+    tags?: string;
+    content?: string;
+    reason?: string;
+  }>(() => {
+    const issues: { title?: string; tags?: string; content?: string; reason?: string } = {};
+    const title = this.editPostTitle().trim();
+    if (!title) {
+      issues.title = 'community.thread.edit.errors.titleRequired';
+    } else if (title.length < 10 || title.length > 255) {
+      issues.title = 'community.thread.edit.errors.titleLength';
+    }
+
+    const tags = this.parseTags(this.editPostTags());
+    if (tags.length === 0 || tags.length > 5) {
+      issues.tags = 'community.thread.edit.errors.tagsCount';
+    }
+
+    if (this.canEditPostBody()) {
+      const content = this.editPostContent().trim();
+      if (!content) {
+        issues.content = 'community.thread.edit.errors.contentRequired';
+      } else if (content.length > 30000) {
+        issues.content = 'community.thread.edit.errors.contentLength';
+      }
+    }
+
+    if (this.isPostReasonRequired()) {
+      const reason = this.editPostReason().trim();
+      if (!reason) {
+        issues.reason = 'community.thread.edit.errors.reasonRequired';
+      } else if (reason.length > 500) {
+        issues.reason = 'community.thread.edit.errors.reasonLength';
+      }
+    }
+
+    return issues;
+  });
+
+  /** Summary items to show in the error banner for post edit form. */
+  readonly editPostSummary = computed<string[]>(() => {
+    if (!this.editPostSubmitted()) return [];
+    const issues = this.editPostIssues();
+    const items: string[] = [];
+    if (issues.title) items.push(this.i18n.t(issues.title));
+    if (issues.tags) items.push(this.i18n.t(issues.tags));
+    if (issues.content) items.push(this.i18n.t(issues.content));
+    if (issues.reason) items.push(this.i18n.t(issues.reason));
+    return items;
+  });
+
+  /** ID of answer currently being edited inline, or null. */
+  readonly editingAnswerId = signal<string | null>(null);
+
+  /** Form fields for editing answer. */
+  readonly editAnswerContent = signal('');
+  readonly editAnswerReason = signal('');
+
+  /** Tracks whether submit was attempted for answer edit form. */
+  readonly editAnswerSubmitted = signal(false);
+
+  /** Whether answer update request is in flight. */
+  readonly isUpdatingAnswer = signal(false);
+
+  /** The answer entity currently being edited. */
+  readonly currentEditingAnswer = computed(() => {
+    const id = this.editingAnswerId();
+    if (!id) return null;
+    return this.answers().find(a => a.id === id) ?? null;
+  });
+
+  /** Whether reason is required for editing current answer. */
+  readonly isAnswerReasonRequired = computed(() => {
+    const answer = this.currentEditingAnswer();
+    if (!answer) return false;
+    return answer.authorUserId !== this.currentUserId();
+  });
+
+  /** Validation issues for editing answer. */
+  readonly editAnswerIssues = computed<{ content?: string; reason?: string }>(() => {
+    const issues: { content?: string; reason?: string } = {};
+    const content = this.editAnswerContent().trim();
+    if (!content) {
+      issues.content = 'community.thread.edit.errors.contentRequired';
+    } else if (content.length > 30000) {
+      issues.content = 'community.thread.edit.errors.contentLength';
+    }
+
+    if (this.isAnswerReasonRequired()) {
+      const reason = this.editAnswerReason().trim();
+      if (!reason) {
+        issues.reason = 'community.thread.edit.errors.reasonRequired';
+      } else if (reason.length > 500) {
+        issues.reason = 'community.thread.edit.errors.reasonLength';
+      }
+    }
+
+    return issues;
+  });
+
+  /** Summary items to show in the error banner for answer edit form. */
+  readonly editAnswerSummary = computed<string[]>(() => {
+    if (!this.editAnswerSubmitted()) return [];
+    const issues = this.editAnswerIssues();
+    const items: string[] = [];
+    if (issues.content) items.push(this.i18n.t(issues.content));
+    if (issues.reason) items.push(this.i18n.t(issues.reason));
+    return items;
+  });
+
+  /** Target being confirmed for deletion. */
+  readonly deleteTarget = signal<{ type: 'post' | 'answer'; id: string } | null>(null);
+
+  /** Whether the confirm modal is open. */
+  readonly isDeleteConfirmOpen = signal(false);
+
+  /** Whether deletion request is in flight. */
+  readonly isDeleting = signal(false);
+
+  /** Title of the deletion confirm modal. */
+  readonly deleteConfirmTitle = computed(() => {
+    const target = this.deleteTarget();
+    if (target?.type === 'post') {
+      return this.i18n.t('community.thread.deleteConfirm.postTitle');
+    }
+    return this.i18n.t('community.thread.deleteConfirm.answerTitle');
+  });
+
+  /** Message of the deletion confirm modal. */
+  readonly deleteConfirmMessage = computed(() => {
+    const target = this.deleteTarget();
+    if (target?.type === 'post') {
+      return this.i18n.t('community.thread.deleteConfirm.postMessage');
+    }
+    return this.i18n.t('community.thread.deleteConfirm.answerMessage');
+  });
+
+  private parseTags(tagsStr: string): string[] {
+    return tagsStr
+      .split(',')
+      .map(t => t.trim().replace(/^#+/, ''))
+      .filter(t => t.length > 0);
+  }
+
+  startEditPost(): void {
+    const p = this.post();
+    if (!p) return;
+    this.editPostTitle.set(p.title);
+    this.editPostTags.set(p.tags?.map(t => t.name).join(', ') ?? '');
+    this.editPostContent.set(p.contentMarkdown ?? '');
+    this.editPostReason.set('');
+    this.editPostSubmitted.set(false);
+    this.isEditingPost.set(true);
+  }
+
+  cancelEditPost(): void {
+    this.isEditingPost.set(false);
+  }
+
+  submitEditPost(): void {
+    this.editPostSubmitted.set(true);
+    const issues = this.editPostIssues();
+    if (Object.keys(issues).length > 0) {
+      return;
+    }
+
+    const p = this.post();
+    if (!p) return;
+
+    this.isUpdatingPost.set(true);
+    const tags = this.parseTags(this.editPostTags());
+    const request: UpdatePostRequest = {
+      title: this.editPostTitle().trim(),
+      tags,
+    };
+
+    if (this.canEditPostBody()) {
+      request.contentMarkdown = this.editPostContent();
+    }
+    if (this.isPostReasonRequired()) {
+      request.reason = this.editPostReason().trim();
+    }
+
+    this.communityService
+      .updatePost(p.id, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.post.set(updated);
+          this.isEditingPost.set(false);
+          this.isUpdatingPost.set(false);
+          this.toastService.success(this.i18n.t('community.thread.edit.successPost'));
+        },
+        error: () => {
+          this.isUpdatingPost.set(false);
+          this.toastService.error(this.i18n.t('community.thread.edit.error'));
+        },
+      });
+  }
+
+  startEditAnswer(answer: ThreadAnswer): void {
+    this.editingAnswerId.set(answer.id);
+    this.editAnswerContent.set(answer.contentMarkdown ?? '');
+    this.editAnswerReason.set('');
+    this.editAnswerSubmitted.set(false);
+  }
+
+  cancelEditAnswer(): void {
+    this.editingAnswerId.set(null);
+  }
+
+  submitEditAnswer(): void {
+    this.editAnswerSubmitted.set(true);
+    const issues = this.editAnswerIssues();
+    if (Object.keys(issues).length > 0) {
+      return;
+    }
+
+    const answerId = this.editingAnswerId();
+    if (!answerId) return;
+
+    this.isUpdatingAnswer.set(true);
+    const request: UpdateAnswerRequest = {
+      contentMarkdown: this.editAnswerContent().trim(),
+    };
+    if (this.isAnswerReasonRequired()) {
+      request.reason = this.editAnswerReason().trim();
+    }
+
+    this.communityService
+      .updateAnswer(answerId, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.answers.update(list =>
+            list.map(a => (a.id === answerId ? { ...a, ...updated } : a)),
+          );
+          this.editingAnswerId.set(null);
+          this.isUpdatingAnswer.set(false);
+          this.toastService.success(this.i18n.t('community.thread.edit.successAnswer'));
+        },
+        error: () => {
+          this.isUpdatingAnswer.set(false);
+          this.toastService.error(this.i18n.t('community.thread.edit.error'));
+        },
+      });
+  }
+
+  requestDeletePost(post: PostDetail): void {
+    this.deleteTarget.set({ type: 'post', id: post.id });
+    this.isDeleteConfirmOpen.set(true);
+  }
+
+  requestDeleteAnswer(answer: ThreadAnswer): void {
+    this.deleteTarget.set({ type: 'answer', id: answer.id });
+    this.isDeleteConfirmOpen.set(true);
+  }
+
+  cancelDelete(): void {
+    this.isDeleteConfirmOpen.set(false);
+    this.deleteTarget.set(null);
+  }
+
+  confirmDelete(): void {
+    const target = this.deleteTarget();
+    if (!target || this.isDeleting()) return;
+
+    this.isDeleting.set(true);
+
+    if (target.type === 'post') {
+      this.communityService
+        .deletePost(target.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => {
+            this.isDeleting.set(false);
+            this.isDeleteConfirmOpen.set(false);
+            this.deleteTarget.set(null);
+            this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
+            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+          },
+          error: () => {
+            this.isDeleting.set(false);
+            this.toastService.error(this.i18n.t('community.thread.deleteConfirm.error'));
+          },
+        });
+    } else {
+      this.communityService
+        .deleteAnswer(target.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => {
+            this.isDeleting.set(false);
+            this.isDeleteConfirmOpen.set(false);
+            this.deleteTarget.set(null);
+            this.answers.update(list =>
+              list.map(a =>
+                a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
+              ),
+            );
+            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successAnswer'));
+          },
+          error: () => {
+            this.isDeleting.set(false);
+            this.toastService.error(this.i18n.t('community.thread.deleteConfirm.error'));
+          },
+        });
+    }
+  }
+
+  onPostMenuSelect(item: GenericMenuItem): void {
+    const p = this.post();
+    if (!p) return;
+    if (item.id === 'edit') {
+      this.startEditPost();
+    } else if (item.id === 'delete') {
+      this.requestDeletePost(p);
+    }
+  }
+
+  onAnswerMenuSelect(answer: ThreadAnswer, item: GenericMenuItem): void {
+    if (item.id === 'edit') {
+      this.startEditAnswer(answer);
+    } else if (item.id === 'delete') {
+      this.requestDeleteAnswer(answer);
+    }
+  }
 
   /** Whether the current viewer is the author of this post. */
   readonly isAuthor = computed(() => {
