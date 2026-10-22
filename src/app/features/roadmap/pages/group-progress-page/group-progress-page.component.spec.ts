@@ -331,13 +331,13 @@ describe('GroupProgressPageComponent', () => {
     expect(text(fixture)).not.toContain('2W1 ');
   });
 
-  it('shows the spinner while the progress of the group is loading', async () => {
+  it('shows the page loading, not a spinner, while the progress of the group is loading', async () => {
     const { fixture } = create({ answer: () => 'loading' });
 
     await pick(fixture, G_2W1.id);
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('generic-spinner')).not.toBeNull();
+    expect(el.querySelector('.detail-container generic-page-loading')).not.toBeNull();
     expect(el.querySelector('table')).toBeNull();
   });
 
