@@ -344,11 +344,7 @@ interface SelectedCell {
     }
 
     /* A class label has at most 20 characters: this width keeps its header to two lines. */
-    :host
-      ::ng-deep
-      .matrix
-      table.tpi-data
-      th:not(:first-child):not(:nth-child(2)):not(:last-child) {
+    :host ::ng-deep .matrix table.tpi-data th:not(:first-child):not(:nth-child(2)):not(:last-child) {
       min-width: 10rem;
     }
 
