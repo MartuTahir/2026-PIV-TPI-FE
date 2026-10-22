@@ -160,7 +160,7 @@ describe('AlertsPageComponent', () => {
         `/api/course/course-cohorts/${course}`,
       );
       expect(request.request.method).toBe('GET');
-      request.flush({ courseBaseName: 'Programaci�n IV' });
+      request.flush({ courseBaseName: 'Programación IV' });
     });
 
     it('shows the course of a threshold by its name, never by its identifier', () => {
@@ -169,13 +169,13 @@ describe('AlertsPageComponent', () => {
       fixture.detectChanges();
       TestBed.inject(HttpTestingController)
         .expectOne(`/api/course/course-cohorts/${course}`)
-        .flush({ courseBaseName: 'Programaci�n IV' });
+        .flush({ courseBaseName: 'Programación IV' });
       fixture.detectChanges();
 
       const table = (fixture.nativeElement as HTMLElement).querySelector(
         'app-alert-threshold-table',
       );
-      expect(table?.textContent).toContain('Programaci�n IV');
+      expect(table?.textContent).toContain('Programación IV');
       expect(table?.textContent).not.toContain(course);
     });
   });
@@ -234,7 +234,7 @@ describe('AlertsPageComponent', () => {
       );
 
       expect(labels).toEqual(['Nueva alerta', 'Nuevo umbral']);
-      expect(root.textContent).not.toContain('Ejecutar evaluaci�n');
+      expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
 
@@ -309,7 +309,7 @@ describe('AlertsPageComponent', () => {
     const dialog = (fixture.nativeElement as HTMLElement).querySelector(
       'generic-confirm-modal [role="alertdialog"]',
     );
-    expect(dialog?.textContent).toContain('Confirmar eliminaci�n');
+    expect(dialog?.textContent).toContain('Confirmar eliminación');
     expect(remove).not.toHaveBeenCalled();
 
     Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
@@ -388,7 +388,7 @@ describe('AlertsPageComponent', () => {
     });
 
     // THEN
-    expect(component.feedbackError()).toBe('Ocurri� un error al guardar el umbral de alerta.');
+    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
   });
@@ -489,7 +489,7 @@ describe('AlertsPageComponent', () => {
     expect(spy).toHaveBeenCalledWith('al-test', { studentIds: ['stu-1'], reason: 'Recordatorio' });
     expect(component.isNotifying()).toBe(false);
     expect(component.isNotifyModalOpen()).toBe(false);
-    expect(component.feedbackSuccess()).toBe('Notificaci�n enviada a los alumnos afectados.');
+    expect(component.feedbackSuccess()).toBe('Notificación enviada a los alumnos afectados.');
   });
 
   it('handles notification failure, shows error feedback and keeps modal accessible', () => {
@@ -515,7 +515,7 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.isNotifying()).toBe(false);
     expect(component.feedbackError()).toBe(
-      'Error al enviar la notificaci�n a los alumnos afectados.',
+      'Error al enviar la notificación a los alumnos afectados.',
     );
   });
 
@@ -584,7 +584,7 @@ describe('AlertsPageComponent', () => {
       component.sendManualAlert(request);
       fixture.detectChanges();
       expect(component.manualAlertError()).toBe(
-        'No se pudo enviar la alerta. Revis� los datos y prob� de nuevo.',
+        'No se pudo enviar la alerta. Revisá los datos y probá de nuevo.',
       );
 
       // WHEN
@@ -621,7 +621,7 @@ describe('AlertsPageComponent', () => {
       component.sendManualAlert(request);
 
       // THEN
-      expect(component.manualAlertError()).toBe('No pod�s enviar alertas a ese curso.');
+      expect(component.manualAlertError()).toBe('No podés enviar alertas a ese curso.');
       expect(component.isManualAlertOpen()).toBe(true);
     });
 

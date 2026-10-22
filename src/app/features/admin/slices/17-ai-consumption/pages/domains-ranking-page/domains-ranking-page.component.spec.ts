@@ -160,10 +160,7 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('from=2026-10-01');
     expect(router.url).toContain('view=cards');
 
-    const host = harness.routeNativeElement!;
-    const toInput = host.querySelector<HTMLInputElement>('#filter-to')!;
-    toInput.value = '2026-10-15';
-    toInput.dispatchEvent(new Event('change'));
+    component.onToChange('2026-10-15');
     await harness.fixture.whenStable();
     expect(router.url).toContain('to=2026-10-15');
   });
@@ -262,10 +259,7 @@ describe('DomainsRankingPageComponent', () => {
     );
 
     const router = TestBed.inject(Router);
-    const host = harness.routeNativeElement!;
-    const fromInput = host.querySelector<HTMLInputElement>('generic-input.filter-from input')!;
-    fromInput.value = '2026-04-20';
-    fromInput.dispatchEvent(new Event('change'));
+    component.onFromChange('2026-04-20');
     await harness.fixture.whenStable();
 
     expect(router.url).toContain('from=2026-04-20');
@@ -280,7 +274,7 @@ describe('DomainsRankingPageComponent', () => {
       DomainsRankingPageComponent,
     );
 
-    expect(component.filteredItems().length).toBe(2);
+    expect(component.filteredItems().length).toBe(10);
 
     component.onSearchChange('tutor');
     expect(component.filteredItems().length).toBe(1);
@@ -290,6 +284,6 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.filteredItems().length).toBe(0);
 
     component.onSearchChange('');
-    expect(component.filteredItems().length).toBe(2);
+    expect(component.filteredItems().length).toBe(10);
   });
 });

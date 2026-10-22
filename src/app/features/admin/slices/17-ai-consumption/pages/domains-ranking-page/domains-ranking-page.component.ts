@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericSearchField, GenericTitle, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+import {
+  GenericInput,
+  GenericSearchField,
+  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -38,6 +44,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
+    GenericInput,
     GenericSearchField,
     GenericTitle,
     GenericViewToggle,
@@ -70,36 +77,24 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
         role="search"
         [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
       >
-        <div class="date-filters">
-          <div class="filter-field">
-            <label for="filter-from" class="filter-label">
-              {{ 'admin.aiConsumption.domainsRanking.filterFrom' | t }}
-            </label>
-            <input
-              id="filter-from"
-              type="date"
-              class="filter-input"
-              [value]="from()"
-              [max]="to()"
-              (change)="onFromChange($event)"
-            />
-          </div>
+        <generic-input
+          class="filter-from"
+          type="date"
+          [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
+          [value]="from() ?? ''"
+          [max]="to() ?? ''"
+          (valueChange)="onFromChange($event)"
+        />
 
-          <div class="filter-field">
-            <label for="filter-to" class="filter-label">
-              {{ 'admin.aiConsumption.domainsRanking.filterTo' | t }}
-            </label>
-            <input
-              id="filter-to"
-              type="date"
-              class="filter-input"
-              [value]="to()"
-              [min]="from()"
-              [max]="today"
-              (change)="onToChange($event)"
-            />
-          </div>
-        </div>
+        <generic-input
+          class="filter-to"
+          type="date"
+          [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
+          [value]="to() ?? ''"
+          [min]="from() ?? ''"
+          [max]="today"
+          (valueChange)="onToChange($event)"
+        />
 
         <div class="search-field">
           <generic-search-field
@@ -261,9 +256,8 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onFromChange(eventOrVal: Event | string): void {
-    let val =
-      typeof eventOrVal === 'string' ? eventOrVal : (eventOrVal.target as HTMLInputElement).value;
+  onFromChange(value: string): void {
+    let val = value;
     if (!val) {
       return;
     }
@@ -286,9 +280,8 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onToChange(eventOrVal: Event | string): void {
-    let val =
-      typeof eventOrVal === 'string' ? eventOrVal : (eventOrVal.target as HTMLInputElement).value;
+  onToChange(value: string): void {
+    let val = value;
     if (!val) {
       return;
     }
