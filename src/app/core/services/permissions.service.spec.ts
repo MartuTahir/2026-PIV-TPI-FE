@@ -102,7 +102,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
-    'followSourcesFreshness',
     'editUsers',
     'manageUserRoles',
     'readOrganizationPacks',
@@ -124,6 +123,12 @@ describe('PermissionsService · capability table', () => {
       expect(actual.sort()).toEqual([...granted].sort());
     });
   }
+
+  it('allows source freshness only without organization context', () => {
+    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(true);
+  });
 });
 
 describe('PermissionsService · resource-level rules', () => {

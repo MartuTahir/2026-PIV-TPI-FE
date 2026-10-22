@@ -78,8 +78,8 @@ const RULES = {
    */
   readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /**
-   * The light read of the freshness of every source (T12 `GET /reports/health/freshness`). The
-   * backend serves it to ADMIN only (`hasRole('ADMIN')`): any other role would collect a 403.
+   * The light read of every source's freshness (T12 `GET /reports/health/freshness`). The backend
+   * serves it to ADMIN without organization context; an organization ADMIN gets no request.
    */
   followSourcesFreshness: ['ADMIN'],
   editUsers: ['ADMIN', 'GESTOR'],
@@ -175,6 +175,9 @@ export class PermissionsService {
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
     if (isPlatformCapability && this.tokenStore.organizationId() !== null) return false;
+    if (capability === 'followSourcesFreshness' && this.tokenStore.organizationId() !== null) {
+      return false;
+    }
     if (capability === 'openBackoffice') {
       if (this.capabilities.state() === 'ready') {
         return BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission));

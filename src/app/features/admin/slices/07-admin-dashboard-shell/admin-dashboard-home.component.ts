@@ -411,6 +411,9 @@ export class AdminDashboardHomeComponent {
     }),
   );
 
+  /** Ingestion freshness is available only on the platform, without organization context. */
+  readonly canReadSourcesFreshness = this.permissions.can('followSourcesFreshness');
+
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {
     this.i18n.lang();

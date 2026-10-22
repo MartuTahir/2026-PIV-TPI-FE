@@ -38,6 +38,7 @@ function configure(providers: unknown[] = []): void {
           hasAnyRole: (): boolean => true,
           isAdmin: (): boolean => true,
           userId: signal<string | null>(null),
+          organizationId: (): string => 'org-tup',
         },
       },
       ...(providers as never[]),
@@ -212,6 +213,7 @@ describe('BackofficeShellComponent', () => {
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes('GESTOR'),
             isAdmin: (): boolean => false,
             userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
           },
         },
       ]);
@@ -226,6 +228,27 @@ describe('BackofficeShellComponent', () => {
       shell.detectChanges();
 
       TestBed.inject(HttpTestingController).expectNone(() => true);
+    });
+
+    it('skips platform-only source freshness for an organization ADMIN', () => {
+      configure([
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => ['ADMIN'],
+            hasAnyRole: (allowed: Role[]): boolean => allowed.includes('ADMIN'),
+            isAdmin: (): boolean => true,
+            userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
+          },
+        },
+      ]);
+      const shell = TestBed.createComponent(BackofficeShellComponent);
+      shell.detectChanges();
+
+      const http = TestBed.inject(HttpTestingController);
+      http.expectNone(request => request.url.includes('freshness'));
+      http.expectOne(request => request.url.includes('alerts')).flush([]);
     });
 
     it('shows the teacher panel on its own capability, without the governance sections', async () => {

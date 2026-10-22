@@ -15,11 +15,14 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
  * The overview reads them again every minute, so a failed reload is routine: the last data that
  * loaded fine stays on screen (and in the counters) until a later read succeeds.
  *
- * The signals come from ADMIN-only endpoints; for any other role no request is created.
+ * Alerts are ADMIN-only; source freshness is available only without organization context. Requests
+ * that the current context cannot use are not created.
  */
 @Injectable()
 export class BackofficeStatusService {
-  private readonly canReadHealth = inject(PermissionsService).can('editGlobalConfig');
+  private readonly permissions = inject(PermissionsService);
+  private readonly canReadHealth = this.permissions.can('editGlobalConfig');
+  private readonly canReadFreshness = this.permissions.can('followSourcesFreshness');
 
   /** Alerts that are still open (`GET /backoffice/alerts?status=ACTIVE`). */
   readonly activeAlerts: HttpResourceRef<Alert[] | undefined> | undefined = this.canReadHealth
@@ -28,7 +31,7 @@ export class BackofficeStatusService {
 
   /** Per-source ingestion counters and freshness. */
   readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> | undefined = this
-    .canReadHealth
+    .canReadFreshness
     ? inject(IngestionMonitorService).freshnessResource()
     : undefined;
 

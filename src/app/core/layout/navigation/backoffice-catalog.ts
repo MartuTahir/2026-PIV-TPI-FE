@@ -176,7 +176,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'ingestion',
         labelKey: `${NAV}.ingestion`,
         route: '/admin/ingestion',
-        capability: 'editGlobalConfig',
+        capability: 'followSourcesFreshness',
       },
       {
         id: 'teacher-panel',

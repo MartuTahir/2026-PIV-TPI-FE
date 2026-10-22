@@ -257,7 +257,6 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/rubric-templates',
       'llm/golden-set/rubric-templates/:id',
       'reports/kpis',
-      'ingestion',
       // T07 llm-service answers /api/llm/admin/** to ADMIN only.
       'ai-consumption',
       'ai-consumption/providers',
@@ -344,6 +343,17 @@ describe('ADMIN_ROUTES', () => {
       expect(result).toBeInstanceOf(UrlTree);
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
+
+    for (const path of ['ingestion', 'ingestion/:team']) {
+      it(`sends an organization ADMIN away from platform-only freshness route "${path}"`, () => {
+        signIn(['ADMIN']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
 
     // Same reasoning as the report builder: the panel backend also serves a PROFESSOR, but /admin
     // does not let one in yet and T02 membership answers 403 until C3 is signed.

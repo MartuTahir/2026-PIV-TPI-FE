@@ -631,6 +631,17 @@ describe('AdminDashboardHomeComponent', () => {
     expect(text()).toContain('Tu rol no tiene secciones del Backoffice disponibles.');
     http.expectNone(() => true);
   });
+
+  it('does not request or display platform freshness in an organization admin dashboard', async () => {
+    create(['editGlobalConfig']);
+    http.expectNone(request => request.url.includes(FRESHNESS));
+    await settle();
+
+    expect(host().querySelector('#fresh-title')).toBeNull();
+    expect(
+      Array.from(host().querySelectorAll('a')).map(link => link.getAttribute('href')),
+    ).not.toContain('/admin/ingestion');
+  });
 });
 
 describe('blockStateOf', () => {

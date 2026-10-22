@@ -208,11 +208,11 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Usuarios y cursos' },
       },
-      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
-      // of one source have their own path, so the breadcrumb is the way back to the overview.
+      // 06-ingestion-monitor reads the platform-only freshness endpoint; a scoped ADMIN cannot open
+      // it from an organization context. The events of one source have their own path.
       {
         path: 'ingestion/:team',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('followSourcesFreshness')],
         loadComponent: () =>
           import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
             m => m.IngestionMonitorPageComponent,
@@ -220,7 +220,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ingestion',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('followSourcesFreshness')],
         loadComponent: () =>
           import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
             m => m.IngestionMonitorPageComponent,
