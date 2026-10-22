@@ -47,7 +47,7 @@ describe('CalibrationAlertBannerComponent (#284)', () => {
   }
 
   function show(run: CalibrationRunSummary | null): void {
-    fixture.componentRef.setInput('view', toVerdictView(run, TOLERANCE, spanishI18n()));
+    fixture.componentRef.setInput('view', toVerdictView(run, TOLERANCE, spanishI18n(), 'es-AR'));
     fixture.detectChanges();
   }
 
@@ -58,6 +58,15 @@ describe('CalibrationAlertBannerComponent (#284)', () => {
     expect(alert?.textContent).toContain('Evaluador fuera de tolerancia');
     expect(alert?.textContent).toContain('Error promedio: 6,2 puntos (máximo 5 puntos).');
     expect(alert?.textContent).toContain('Peor caso: 12 puntos (máximo 10 puntos).');
+  });
+
+  it('leaves no double space when the run reported no measure', () => {
+    show({ ...FAILED_RUN, maeFinal: null, maxIndividualError: null });
+
+    const details = fixture.componentInstance.details();
+    expect(details).toBe(spanishI18n().t('admin.calibration.verdict.outOfToleranceBody'));
+    expect(details.startsWith(' ')).toBe(false);
+    expect(details).not.toContain('  ');
   });
 
   it('never says the model was switched: the admin does it', () => {

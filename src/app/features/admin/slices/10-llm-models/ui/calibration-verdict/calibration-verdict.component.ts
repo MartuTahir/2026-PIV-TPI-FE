@@ -1,13 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
-import { SystemSettingsService } from '../../../../../../core/config/system-settings';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import {
-  CalibrationVerdictView,
-  toVerdictView,
-} from '../../data-access/calibration-verdict.models';
+import { TPipe } from '../../../../../../core/i18n';
+import { injectVerdictView } from '../../data-access/calibration-verdict-view';
+import { CalibrationVerdictView } from '../../data-access/calibration-verdict.models';
 
 /**
  * Calibration verdict of the active evaluator model (#284): the verdict in words with its tone,
@@ -31,7 +28,9 @@ import {
               <dt>{{ measure.label }}</dt>
               <dd>
                 {{ measure.value }}
-                <span class="limit">({{ measure.limit }})</span>
+                @if (measure.limit) {
+                  <span class="limit">({{ measure.limit }})</span>
+                }
                 @if (measure.exceeded) {
                   <span class="exceeded-note">
                     {{ 'admin.calibration.verdict.exceedsLimit' | t }}
@@ -48,24 +47,9 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationVerdictComponent {
-  private readonly i18n = inject(I18nPort);
-  private readonly systemSettings = inject(SystemSettingsService);
-
   /** Verdict of the last run, already worked out by the page. */
   readonly view = input.required<CalibrationVerdictView>();
 
-  /** Re-evaluates the verdict texts and numbers when the active language or SYS-04 changes. */
-  readonly resolvedView = computed<CalibrationVerdictView>(() => {
-    this.i18n.lang();
-    const current = this.view();
-    if (current.run === undefined || current.tolerance === undefined) {
-      return current;
-    }
-    return toVerdictView(
-      current.run,
-      current.tolerance,
-      this.i18n,
-      this.systemSettings.settings().numberLocale,
-    );
-  });
+  /** The verdict in the active language and SYS-04 number format. */
+  readonly resolvedView = injectVerdictView(this.view);
 }

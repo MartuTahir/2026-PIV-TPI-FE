@@ -1,4 +1,3 @@
-import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-settings';
 import { formatAmount } from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
 
@@ -62,14 +61,14 @@ export interface CalibrationVerdictView {
   summary: string;
   /** Errors of a finished run against PAR-14; empty while there is none. */
   measures: CalibrationMeasureView[];
-  /** Source run so presentational components can re-format on language or SYS-04 changes. */
-  run?: CalibrationRunSummary | null;
-  /** Source PAR-14 tolerance so presentational components can re-format on language or SYS-04 changes. */
-  tolerance?: CalibrationTolerance;
+  /** Run the view was built from, so a component can word it again in another language. */
+  run: CalibrationRunSummary | null;
+  /** PAR-14 the view was built from, for the same reason. */
+  tolerance: CalibrationTolerance;
 }
 
 /** i18n dictionary keys for each verdict badge label. */
-export const CALIBRATION_VERDICT_LABEL_KEYS: Readonly<Record<CalibrationVerdict, string>> = {
+const CALIBRATION_VERDICT_LABEL_KEYS: Readonly<Record<CalibrationVerdict, string>> = {
   WITHIN_TOLERANCE: 'admin.calibration.verdict.labels.WITHIN_TOLERANCE',
   OUT_OF_TOLERANCE: 'admin.calibration.verdict.labels.OUT_OF_TOLERANCE',
   IN_PROGRESS: 'admin.calibration.verdict.labels.IN_PROGRESS',
@@ -91,11 +90,7 @@ const VERDICT_SUMMARY_KEYS: Readonly<Record<CalibrationVerdict, string>> = {
 };
 
 /** Formats a point score with the SYS-04 number locale and the active dictionary. */
-export function pointsText(
-  value: number,
-  i18n: VerdictI18n,
-  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
-): string {
+export function pointsText(value: number, i18n: VerdictI18n, locale: string): string {
   return i18n.t('admin.calibration.verdict.measures.points', {
     value: formatAmount(value, locale, '1.0-1'),
   });
@@ -135,20 +130,25 @@ export function measuresOf(
   run: CalibrationRunSummary | null,
   tolerance: CalibrationTolerance,
   i18n: VerdictI18n,
-  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
+  locale: string,
 ): CalibrationMeasureView[] {
   if (!run || (run.state !== 'PASSED' && run.state !== 'FAILED')) {
     return [];
   }
   const measures: CalibrationMeasureView[] = [];
+  // A limit that is not a number (a broken PAR-14) is left out instead of printing "NaN puntos".
+  const limitOf = (max: number): string =>
+    Number.isFinite(max)
+      ? i18n.t('admin.calibration.verdict.measures.maxLimit', {
+          value: pointsText(max, i18n, locale),
+        })
+      : '';
   // `!= null` also leaves out a measure absent from the JSON, which would print "NaN puntos".
   if (run.maeFinal != null) {
     measures.push({
       label: i18n.t('admin.calibration.verdict.measures.averageError'),
       value: pointsText(run.maeFinal, i18n, locale),
-      limit: i18n.t('admin.calibration.verdict.measures.maxLimit', {
-        value: pointsText(tolerance.average, i18n, locale),
-      }),
+      limit: limitOf(tolerance.average),
       exceeded: run.maeFinal > tolerance.average,
     });
   }
@@ -156,9 +156,7 @@ export function measuresOf(
     measures.push({
       label: i18n.t('admin.calibration.verdict.measures.worstCase'),
       value: pointsText(run.maxIndividualError, i18n, locale),
-      limit: i18n.t('admin.calibration.verdict.measures.maxLimit', {
-        value: pointsText(tolerance.dimension, i18n, locale),
-      }),
+      limit: limitOf(tolerance.dimension),
       exceeded: run.maxIndividualError > tolerance.dimension,
     });
   }
@@ -177,7 +175,7 @@ export function toVerdictView(
   run: CalibrationRunSummary | null,
   tolerance: CalibrationTolerance,
   i18n: VerdictI18n,
-  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
+  locale: string,
 ): CalibrationVerdictView {
   const verdict = verdictOf(run);
   return {

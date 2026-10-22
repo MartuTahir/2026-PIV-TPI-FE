@@ -7713,6 +7713,7 @@
         "exceedsLimit": "supera el límite",
         "outOfToleranceTitle": "Evaluador fuera de tolerancia.",
         "outOfToleranceBody": "El modelo sigue activo: elegí un modelo de reserva y conmutalo desde la lista.",
+        "crossedLimit": "{{ label }}: {{ value }} ({{ limit }}).",
         "reviewReserves": "Ver modelos de reserva",
         "labels": {
           "WITHIN_TOLERANCE": "Dentro de tolerancia",

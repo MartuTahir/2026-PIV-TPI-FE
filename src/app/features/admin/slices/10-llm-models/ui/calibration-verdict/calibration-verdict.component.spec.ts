@@ -46,6 +46,7 @@ describe('CalibrationVerdictComponent (#284)', () => {
         },
         TOLERANCE,
         spanishI18n(),
+        'es-AR',
       ),
     );
     fixture.detectChanges();
@@ -74,6 +75,7 @@ describe('CalibrationVerdictComponent (#284)', () => {
         },
         TOLERANCE,
         spanishI18n(),
+        'es-AR',
       ),
     );
     fixture.detectChanges();
@@ -85,7 +87,7 @@ describe('CalibrationVerdictComponent (#284)', () => {
   });
 
   it('shows no measures for an evaluator that was never calibrated', () => {
-    fixture.componentRef.setInput('view', toVerdictView(null, TOLERANCE, spanishI18n()));
+    fixture.componentRef.setInput('view', toVerdictView(null, TOLERANCE, spanishI18n(), 'es-AR'));
     fixture.detectChanges();
 
     expect(host().querySelector('generic-badge')?.textContent).toContain('Sin calibrar');
@@ -105,6 +107,7 @@ describe('CalibrationVerdictComponent (#284)', () => {
         },
         TOLERANCE,
         spanishI18n(),
+        'es-AR',
       ),
     );
     await TestBed.inject(I18nPort).setLang('en');

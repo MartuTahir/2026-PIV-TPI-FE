@@ -2,12 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
-import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import {
-  CalibrationVerdictView,
-  toVerdictView,
-} from '../../data-access/calibration-verdict.models';
+import { injectVerdictView } from '../../data-access/calibration-verdict-view';
+import { CalibrationVerdictView } from '../../data-access/calibration-verdict.models';
 
 // The task was planned as an "automatic switch" banner, but llm-service never activates a model
 // on its own (T07 contract: activation is always explicit). So the banner raises the out of
@@ -25,7 +22,7 @@ import {
       <generic-callout tone="danger" [title]="''">
         <p role="alert">
           <strong>{{ 'admin.calibration.verdict.outOfToleranceTitle' | t }}</strong>
-          {{ crossedLimits() }} {{ 'admin.calibration.verdict.outOfToleranceBody' | t }}
+          {{ details() }}
         </p>
         <generic-button variant="ghost" size="sm" (click)="reviewReserves.emit()">
           {{ 'admin.calibration.verdict.reviewReserves' | t }}
@@ -37,7 +34,6 @@ import {
 })
 export class CalibrationAlertBannerComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly systemSettings = inject(SystemSettingsService);
 
   /** Verdict of the last run of the active evaluator. */
   readonly view = input.required<CalibrationVerdictView>();
@@ -45,27 +41,26 @@ export class CalibrationAlertBannerComponent {
   /** Emits when the admin asks to see the models a switch can go to. */
   readonly reviewReserves = output<void>();
 
-  private readonly resolvedView = computed<CalibrationVerdictView>(() => {
-    this.i18n.lang();
-    const current = this.view();
-    if (current.run === undefined || current.tolerance === undefined) {
-      return current;
-    }
-    return toVerdictView(
-      current.run,
-      current.tolerance,
-      this.i18n,
-      this.systemSettings.settings().numberLocale,
-    );
-  });
+  /** The verdict in the active language and SYS-04 number format. */
+  private readonly resolvedView = injectVerdictView(this.view);
 
   readonly visible = computed(() => this.resolvedView().verdict === 'OUT_OF_TOLERANCE');
 
-  /** "Error promedio: 6,2 puntos (máximo 5 puntos)." for each crossed limit. */
-  readonly crossedLimits = computed(() =>
-    this.resolvedView()
+  /**
+   * What follows the title: "Error promedio: 6,2 puntos (máximo 5 puntos)." for each crossed
+   * limit, then what the admin can do. Each sentence comes whole from the dictionary, so a
+   * translation can reorder it, and a verdict without measures leaves no double space.
+   */
+  readonly details = computed(() => {
+    const crossed = this.resolvedView()
       .measures.filter(measure => measure.exceeded)
-      .map(measure => `${measure.label}: ${measure.value} (${measure.limit}).`)
-      .join(' '),
-  );
+      .map(measure =>
+        this.i18n.t('admin.calibration.verdict.crossedLimit', {
+          label: measure.label,
+          value: measure.value,
+          limit: measure.limit,
+        }),
+      );
+    return [...crossed, this.i18n.t('admin.calibration.verdict.outOfToleranceBody')].join(' ');
+  });
 }
