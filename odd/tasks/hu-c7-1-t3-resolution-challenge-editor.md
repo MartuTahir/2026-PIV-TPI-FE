@@ -7,6 +7,7 @@ Rama `feature/hu-c7-1-t3-resolution-editor`, base `develop`. Tarea de Taiga: ref
 Permitir la publicación de resoluciones de desafíos (`post_type=CHALLENGE_RESOLUTION`) además de preguntas (`post_type=QUESTION`) desde el editor de la comunidad de la cohorte.
 
 El backend (implementado en HU-C7.1-T2) ya soporta y valida:
+
 - `post_type`: `'QUESTION'` | `'CHALLENGE_RESOLUTION'`
 - `challenge_id`: obligatorio cuando `post_type='CHALLENGE_RESOLUTION'`, nulo cuando es `'QUESTION'`
 - Reglas de negocio del backend:
