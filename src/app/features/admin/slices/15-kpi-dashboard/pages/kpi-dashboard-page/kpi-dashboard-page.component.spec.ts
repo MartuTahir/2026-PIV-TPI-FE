@@ -152,6 +152,39 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+
+    it('explains the page, the CSV period and the distribution, one help per heading', () => {
+      // GIVEN / WHEN
+      const labels = triggers().map(button => button.getAttribute('aria-label'));
+
+      // THEN
+      expect(labels).toEqual([
+        'Ayuda: KPIs de satisfacción',
+        'Ayuda: Período del CSV',
+        'Ayuda: Distribución por estrellas',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings and labels', () => {
+      // GIVEN / WHEN / THEN
+      for (const button of triggers()) {
+        expect(button.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+      }
+    });
+
+    it('titles the CSV period with a level 2 heading, like the distribution', () => {
+      // GIVEN
+      const heading = host().querySelector('.toolbar-title [role="heading"]');
+
+      // WHEN / THEN
+      expect(heading?.textContent).toContain('Período del CSV');
+      expect(heading?.getAttribute('aria-level')).toBe('2');
+    });
+  });
+
   it('names the page with its only level 1 heading and the distribution one level under it', () => {
     const title = host().querySelector('generic-title [role="heading"]');
 
