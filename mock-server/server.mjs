@@ -42,6 +42,7 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
@@ -125,6 +126,28 @@ function issueSession(res, userId) {
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+
+// Opt-in: `--sql-attempts` (npm run mock:sql), see mock-server/sql-attempt-api.mjs and DEV_MODE.md.
+const SQL_ATTEMPTS_MOCK = process.argv.includes('--sql-attempts');
+if (SQL_ATTEMPTS_MOCK) {
+  // The student of the mock signs in by themselves, so a screen opens from its URL with no login.
+  app.use('/api', (req, res, next) => {
+    const current = req.cookies[SESSION_COOKIE];
+    const student = db.users.find(u => u.email === 'alumno@frc.utn.edu.ar');
+    if (student && !(current && sessions.has(current))) {
+      const token = randomUUID();
+      sessions.set(token, student.id);
+      req.cookies[SESSION_COOKIE] = token;
+      res.cookie(SESSION_COOKIE, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        maxAge: SESSION_TTL_SECONDS * 1000,
+      });
+    }
+    next();
+  });
+  registerSqlAttemptMock(app, { requireSession });
+}
 
 if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
   registerPracticalLaunchMock(app, requireSession);

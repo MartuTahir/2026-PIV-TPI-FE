@@ -1,0 +1,25 @@
+{
+  "attempt_id": "0f6f9a52-3a64-4b53-a0d5-3d9e1f8c7a01",
+  "challenge_id": "c-sql-001",
+  "title": "Employees above the threshold",
+  "statement": "The company keeps its staff in two tables, `department` and `employee`.\n\nWrite a query that returns two columns, named `employee` and `department`: the name of each employee that earns more than 1200 and the name of their department.",
+  "kind": "QUERY",
+  "schema": "CREATE TABLE department (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  name NVARCHAR(50) NOT NULL\n);\nCREATE TABLE employee (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  name NVARCHAR(60) NOT NULL,\n  salary DECIMAL(10,2),\n  department_id INT,\n  FOREIGN KEY (department_id) REFERENCES department(id)\n);\n",
+  "visible_dataset": {
+    "id": "visible",
+    "seed": "INSERT INTO department (name) VALUES ('IT'), ('HR'), ('Sales');\nINSERT INTO employee (name, salary, department_id) VALUES\n  ('Ana', 1500.00, 1),\n  ('Bruno', 1100.00, 1),\n  ('Carla', 2300.50, 2),\n  ('Diego', 1200.00, 3),\n  ('Elena', 1800.00, 3);\n"
+  },
+  "starter": "-- Write your query here\nSELECT\n",
+  "sql": null,
+  "revision": 0,
+  "saved_at": null,
+  "status": "IN_PROGRESS",
+  "deadline": "2026-10-30T23:59:00Z",
+  "submitted_at": null,
+  "limits": {
+    "max_script_chars": 10000,
+    "max_run_rows": 200,
+    "run_timeout_ms": 3000,
+    "runs_per_minute": 30
+  }
+}

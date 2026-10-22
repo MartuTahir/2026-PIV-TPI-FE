@@ -1,0 +1,25 @@
+{
+  "attempt_id": "sql-ddl-demo",
+  "challenge_id": "c-sql-003",
+  "title": "Create the project table",
+  "statement": "The table `department` already exists. Create a table `project` with:\n\n- `id`: whole number, identity starting at 1 and incrementing by 1, primary key.\n- `name`: text of up to 100 characters (`NVARCHAR(100)`), required.\n- `budget`: decimal number with 12 digits and 2 decimals, 0 by default.\n- `start_date`: a date, optional.\n- `department_id`: a whole number that references `department(id)`.",
+  "kind": "DDL",
+  "schema": "CREATE TABLE department (\n  id INT IDENTITY(1,1) PRIMARY KEY,\n  name NVARCHAR(50) NOT NULL\n);\n",
+  "visible_dataset": {
+    "id": "visible",
+    "seed": "INSERT INTO department (name) VALUES ('IT'), ('HR');\n"
+  },
+  "starter": "-- Write your table definition here\nCREATE TABLE project (\n",
+  "sql": null,
+  "revision": 0,
+  "saved_at": null,
+  "status": "IN_PROGRESS",
+  "deadline": null,
+  "submitted_at": null,
+  "limits": {
+    "max_script_chars": 10000,
+    "max_run_rows": 200,
+    "run_timeout_ms": 3000,
+    "runs_per_minute": 30
+  }
+}

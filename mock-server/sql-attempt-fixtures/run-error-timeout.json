@@ -1,0 +1,8 @@
+{
+  "status": "ERROR",
+  "duration_ms": 3012,
+  "error": {
+    "kind": "TIMEOUT",
+    "message": "The script took too long and was stopped"
+  }
+}
