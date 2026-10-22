@@ -6688,13 +6688,6 @@
       "readOnlyTitle": "Read-only access"
     },
     "aiConsumption": {
-      "help": {
-        "estimated": {
-          "title": "Estimated amounts",
-          "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
-          "step2": "The displayed values are estimates and may differ from the AI provider's final invoice."
-        }
-      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
@@ -6728,6 +6721,11 @@
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
+        },
+        "estimated": {
+          "title": "Estimated amounts",
+          "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
+          "step2": "The displayed values are estimates and may differ from the AI provider's final invoice."
         }
       },
       "state": {

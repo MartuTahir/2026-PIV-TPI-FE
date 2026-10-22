@@ -6688,13 +6688,6 @@
       "readOnlyTitle": "Acceso de solo lectura"
     },
     "aiConsumption": {
-      "help": {
-        "estimated": {
-          "title": "Importes estimados",
-          "step1": "Los costos se calculan a partir de los tokens consumidos y la tabla de precios configurada.",
-          "step2": "Los valores mostrados son estimaciones y pueden diferir de la factura final del proveedor de IA."
-        }
-      },
       "estimated": {
         "title": "Importes estimados",
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
@@ -6728,6 +6721,11 @@
           "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
           "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
+        },
+        "estimated": {
+          "title": "Importes estimados",
+          "step1": "Los costos se calculan a partir de los tokens consumidos y la tabla de precios configurada.",
+          "step2": "Los valores mostrados son estimaciones y pueden diferir de la factura final del proveedor de IA."
         }
       },
       "state": {
