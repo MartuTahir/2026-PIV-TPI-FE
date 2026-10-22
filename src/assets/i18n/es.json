@@ -535,11 +535,28 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo."
+          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "regrade": {
+            "conflict": "La entrega cambió después de la revisión, o la revisión no tiene sugerencias para aplicar.",
+            "notFound": "La re-corrección no está disponible por ahora.",
+            "validation": "Elegí una revisión publicada para re-corregir."
+          }
         },
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
-        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer."
+        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "regrade": {
+          "action": "Re-corregir con sugerencias",
+          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
+          "pending": "Re-corrigiendo la entrega con las sugerencias…",
+          "completed": "Nota con las sugerencias: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Aprobado",
+            "notPassed": "No aprobado"
+          },
+          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
+          "error": "La re-corrección no pudo terminar. Probá de nuevo."
+        }
       }
     },
     "teacher": {

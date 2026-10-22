@@ -363,6 +363,14 @@
   margin: 0;
 }
 
+.regrade-result,
+.regrade-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .review-notice {
   flex-basis: 100%;
   margin: 0;

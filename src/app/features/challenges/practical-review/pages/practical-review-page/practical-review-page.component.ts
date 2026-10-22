@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -75,6 +76,9 @@ import {
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
+/** How often a pending re-correction is asked again. */
+const REGRADE_POLL_MS = 5000;
+
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
 
 /** Route ids are opaque tokens; anything else is treated as "not available". */
@@ -454,6 +458,38 @@ export class PracticalReviewPageComponent {
     if (this.isTeacher) return this.codeReviews.value() ?? null;
     return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
   });
+  // ---- teacher only: "what if" re-grades of the last published round ----
+  /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
+  readonly regrades = this.reviews.regrades(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
+  readonly regradeRound = computed(() => {
+    const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
+    return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
+  });
+  /** The newest re-correction of that round; an older round's result is not shown. */
+  readonly latestRegrade = computed(() => {
+    const round = this.regradeRound();
+    if (!round || !this.regrades.hasValue()) return null;
+    return (
+      this.regrades.value()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
+    );
+  });
+  /** A pending re-correction is asked again until it ends; the back gives it up after 30 minutes. */
+  private readonly regradePoll = setInterval(() => {
+    if (
+      this.latestRegrade()?.status === 'PENDING' &&
+      document.visibilityState === 'visible' &&
+      !this.regrades.isLoading()
+    ) {
+      this.regrades.reload();
+    }
+  }, REGRADE_POLL_MS);
+  private readonly stopRegradePoll = inject(DestroyRef).onDestroy(() =>
+    clearInterval(this.regradePoll),
+  );
+
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
@@ -476,6 +512,24 @@ export class PracticalReviewPageComponent {
   publishReview(summary: string | null): void {
     const attemptId = this.attemptId();
     if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+  }
+
+  requestRegrade(): void {
+    const attemptId = this.attemptId();
+    const round = this.regradeRound();
+    if (!attemptId || !round) return;
+    this.reviewError.set(null);
+    this.reviewBusy.set(true);
+    this.reviews.requestRegrade(attemptId, round.reviewId).subscribe({
+      next: () => {
+        this.reviewBusy.set(false);
+        this.regrades.reload();
+      },
+      error: (error: unknown) => {
+        this.reviewBusy.set(false);
+        this.reviewError.set(error as ReviewError);
+      },
+    });
   }
 
   /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */

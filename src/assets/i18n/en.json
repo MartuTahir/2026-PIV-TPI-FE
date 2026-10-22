@@ -535,11 +535,28 @@
           "conflictSave": "The submission is not available for comments.",
           "conflictPublish": "There are no comments to publish.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
-          "failed": "The action could not be completed. Try again."
+          "failed": "The action could not be completed. Try again.",
+          "regrade": {
+            "conflict": "The submission changed after the review, or the review has no suggestion to apply.",
+            "notFound": "Re-grading is not available right now.",
+            "validation": "Choose a published review to re-grade."
+          }
         },
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
         "deleteTitle": "Delete comment",
-        "deleteConfirm": "The comment is removed from the review. This cannot be undone."
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
+        "regrade": {
+          "action": "Re-grade with suggestions",
+          "hint": "Publish a review with at least one suggested change to re-grade the delivery with it.",
+          "pending": "Re-grading the delivery with the suggestions…",
+          "completed": "Grade with the suggestions: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Passed",
+            "notPassed": "Not passed"
+          },
+          "noCompile": "The delivery does not compile with the suggestions applied.",
+          "error": "The re-grade could not finish. Try again."
+        }
       }
     },
     "teacher": {

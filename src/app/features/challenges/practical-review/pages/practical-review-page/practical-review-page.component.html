@@ -313,6 +313,9 @@
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
           (reviewPublish)="publishReview($event)"
+          [regrade]="latestRegrade()"
+          [regradeAvailable]="regradeRound() !== null"
+          (regradeRequest)="requestRegrade()"
         />
       }
     </section>
