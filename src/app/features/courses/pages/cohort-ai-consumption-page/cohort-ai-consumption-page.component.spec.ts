@@ -456,4 +456,37 @@ describe('CohortAiConsumptionPageComponent', () => {
     expect(budget.reload).not.toHaveBeenCalled();
     pending.complete();
   });
+  it.each(['ACTIVE', 'VALIDATED'])(
+    'allows assignments for enrolled students with status %s',
+    status => {
+      const current = roster.value();
+      if (!current) throw new Error('Roster fixture missing');
+      roster.value.set({
+        ...current,
+        content: current.content.map(student =>
+          student.userId === 's1' ? { ...student, status } : student,
+        ),
+      });
+      fixture.detectChanges();
+      page.edit('single', 's1');
+      expect(page.editing()?.id).toBe('s1');
+    },
+  );
+
+  it.each(['PENDING', 'REJECTED', 'WITHDRAWN', 'INACTIVE'])(
+    'rejects assignments for status %s',
+    status => {
+      const current = roster.value();
+      if (!current) throw new Error('Roster fixture missing');
+      roster.value.set({
+        ...current,
+        content: current.content.map(student =>
+          student.userId === 's1' ? { ...student, status } : student,
+        ),
+      });
+      fixture.detectChanges();
+      page.edit('single', 's1');
+      expect(page.editing()).toBeNull();
+    },
+  );
 });

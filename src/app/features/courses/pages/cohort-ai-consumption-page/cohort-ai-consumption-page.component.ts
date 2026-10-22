@@ -181,7 +181,7 @@ export class CohortAiConsumptionPageComponent {
       return {
         id: student.userId,
         name: student.fullName ?? [student.firstName, student.lastName].join(' '),
-        active: student.status === 'ACTIVE',
+        active: student.status === 'ACTIVE' || student.status === 'VALIDATED',
         allocated: allocation?.allocatedUsd ?? null,
         consumed: allocation?.consumedUsd ?? null,
         remaining: allocation?.remainingUsd ?? null,
