@@ -7167,7 +7167,7 @@
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en los demás tipos, reglas en formato JSON."
+            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",

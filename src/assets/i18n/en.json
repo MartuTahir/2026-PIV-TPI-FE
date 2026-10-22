@@ -7167,7 +7167,7 @@
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "Numbers take a minimum and a maximum; the other types take rules in JSON format."
+            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
