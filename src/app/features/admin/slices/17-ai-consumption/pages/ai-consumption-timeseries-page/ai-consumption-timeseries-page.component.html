@@ -1,6 +1,6 @@
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
-    <generic-title id="h-timeseries" [level]="2">
+    <generic-title id="h-timeseries" [level]="1">
       {{ 'admin.aiConsumption.timeseries.title' | t }}
     </generic-title>
     <p class="page-subtitle">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
@@ -68,7 +68,7 @@
             <!-- The focus lands on the heading after a page change; its hidden part says which
                  periods are on screen, so that move is the only announcement. -->
             <div class="block-head">
-              <generic-title #chartHeading id="h-chart" class="block-heading" [level]="3">
+              <generic-title #chartHeading id="h-chart" class="block-heading" [level]="2">
                 {{ chartCaption() }}
                 @if (pageRange()) {
                   <span class="tpi-sr-only">. {{ pageRange() }}</span>
@@ -102,6 +102,7 @@
             @if (hasPages()) {
               <div class="pagination">
                 <generic-pagination
+                  appAnnouncePagination
                   [page]="page()"
                   (pageChange)="goToPage($event)"
                   [pageSize]="periodsPerPage"

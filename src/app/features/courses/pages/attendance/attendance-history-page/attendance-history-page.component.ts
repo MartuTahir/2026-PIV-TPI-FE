@@ -94,8 +94,14 @@ interface SelectedCell {
     '(focusout)': 'onFocusOut($event)',
   },
   template: `
+    @let loadingHistory = history.isLoading() && !history.value();
+    <p class="tpi-sr-only" role="status">
+      {{ loadingHistory ? ('courses.attendance.loading' | t) : '' }}
+    </p>
     @if (history.isLoading() && !history.value()) {
-      <generic-skeleton variant="card" />
+      <div class="loading">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
@@ -291,10 +297,14 @@ interface SelectedCell {
           }
         </section>
       </div>
-      <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+      <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
     }
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .history {
       display: flex;
       flex-direction: column;
@@ -487,18 +497,6 @@ interface SelectedCell {
     .cell-btn:focus-visible {
       outline: 2px solid var(--accent-primary);
       outline-offset: 2px;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
     }
   `,
 })

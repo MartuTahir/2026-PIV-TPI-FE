@@ -8,23 +8,24 @@
     (valueChange)="onProfileChange($event)"
   />
 
-  <div class="execution-limits-form-field">
-    <div class="title-row">
-      <span class="execution-limits-form-label" [id]="imageLabelId">
-        {{ 'autoGrading.image' | t }}
-      </span>
-      <app-help-hint [topic]="help.image" />
-    </div>
-    @if (image(); as profileImage) {
-      <generic-code-block
-        [code]="profileImage"
-        language="docker"
-        [attr.aria-labelledby]="imageLabelId"
+  @if (targetOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
+      <generic-segmented
+        data-testid="target-segmented"
+        [options]="targetOptions()"
+        [value]="selectedTarget()"
+        [label]="'autoGrading.target.label' | t"
+        (valueChange)="targetChange.emit($event)"
       />
-    } @else {
-      <generic-text [muted]="true">—</generic-text>
-    }
-  </div>
+      @if (targetLockedReason(); as reason) {
+        <p class="execution-limits-form-hint" data-testid="target-locked">{{ reason }}</p>
+      }
+      @if (targetError(); as error) {
+        <p class="execution-limits-form-error" data-testid="target-error">{{ error }}</p>
+      }
+    </div>
+  }
 
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
@@ -36,6 +37,11 @@
         [options]="timeoutSegmentOptions()"
         (valueChange)="onTimeoutChange($event)"
       />
+      @if (timeoutServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="timeout-server-error">
+          {{ serverError }}
+        </p>
+      }
     </div>
   }
 
@@ -49,6 +55,11 @@
         [options]="memorySegmentOptions()"
         (valueChange)="onMemoryChange($event)"
       />
+      @if (memoryServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="memory-server-error">
+          {{ serverError }}
+        </p>
+      }
     </div>
   }
 </form>

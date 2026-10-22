@@ -18,20 +18,26 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
   AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
+  CourseStudent,
+  ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
+import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -51,14 +57,19 @@ import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/ale
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
+    ManualAlertDrawerComponent,
+    TPipe,
   ],
   templateUrl: './alerts-page.component.html',
   styleUrl: './alerts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CourseLookupService],
+  // The page owns the lookups, so the names it has read live as long as the page does.
+  providers: [CourseLookupService, UserLookupService],
 })
 export class AlertsPageComponent {
   private readonly alertsService = inject(AlertsService);
+  private readonly i18n = inject(I18nPort);
+  private readonly userLookup = inject(UserLookupService);
 
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
@@ -67,7 +78,7 @@ export class AlertsPageComponent {
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
 
   /**
-   * Tabs of the page. The alerts tab lists every alert, the resolved ones too, so it is not called
+   * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
    * "active alerts"; its count is the alerts that are still active.
    */
   readonly tabs = computed<GenericTabItem[]>(() => [
@@ -121,6 +132,32 @@ export class AlertsPageComponent {
   /** Success feedback */
   readonly feedbackSuccess = signal<string | null>(null);
 
+  /** Manual alert drawer (#11865). */
+  readonly isManualAlertOpen = signal(false);
+  readonly isSendingManualAlert = signal(false);
+  readonly manualAlertError = signal<string | null>(null);
+  /** Course picked in the drawer; its students load as soon as it changes. */
+  readonly manualAlertCourse = signal('');
+  /** One key per drawer session: a retry of the same alert is a replay, not a second send. */
+  private manualAlertKey = '';
+
+  readonly courseStudentsResource = this.alertsService.courseStudentsResource(
+    this.manualAlertCourse,
+  );
+
+  /** Students of the picked course by name, in alphabetical order; never by id. */
+  readonly manualAlertStudents = computed<CourseStudent[]>(() => {
+    const users = this.userLookup.users();
+    const unnamed = this.i18n.t('admin.alerts.manual.unnamedStudent');
+    return (this.courseStudentsResource.value()?.students ?? [])
+      .map(student => {
+        const user = users.get(student.studentId);
+        const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
+        return { id: student.studentId, name: name || unnamed };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+
   /** Total active alerts count */
   readonly activeAlertsCount = computed(
     () => this.alerts().filter(a => a.status === 'ACTIVE').length,
@@ -134,6 +171,11 @@ export class AlertsPageComponent {
         ...this.alerts().map(alert => alert.courseId),
       ].filter((id): id is string => !!id);
       this.courses.request(ids);
+    });
+    // The drawer lists the students by name: ask for the names of the picked course.
+    effect(() => {
+      const students = this.courseStudentsResource.value()?.students ?? [];
+      this.userLookup.request(students.map(student => student.studentId));
     });
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
@@ -236,24 +278,6 @@ export class AlertsPageComponent {
     });
   }
 
-  resolveAlert(alert: Alert): void {
-    this.isMutating.set(true);
-    this.feedbackError.set(null);
-    this.feedbackSuccess.set(null);
-
-    this.alertsService.resolveAlert(alert.id).subscribe({
-      next: () => {
-        this.isMutating.set(false);
-        this.feedbackSuccess.set('La alerta ha sido marcada como resuelta.');
-        this.alertsResource.reload();
-      },
-      error: () => {
-        this.isMutating.set(false);
-        this.feedbackError.set('No se pudo resolver la alerta.');
-      },
-    });
-  }
-
   openNotifyModal(alert: Alert): void {
     this.alertToNotify.set(alert);
     this.feedbackError.set(null);
@@ -286,6 +310,41 @@ export class AlertsPageComponent {
       error: () => {
         this.isNotifying.set(false);
         this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
+      },
+    });
+  }
+
+  openManualAlert(): void {
+    this.manualAlertKey = generateIdempotencyKey();
+    this.manualAlertCourse.set('');
+    this.manualAlertError.set(null);
+    this.feedbackSuccess.set(null);
+    this.isManualAlertOpen.set(true);
+  }
+
+  closeManualAlert(): void {
+    this.isManualAlertOpen.set(false);
+    this.manualAlertError.set(null);
+  }
+
+  sendManualAlert(request: ManualAlertRequest): void {
+    this.isSendingManualAlert.set(true);
+    this.manualAlertError.set(null);
+
+    this.alertsService.createManualAlert(request, this.manualAlertKey).subscribe({
+      next: alert => {
+        this.isSendingManualAlert.set(false);
+        this.isManualAlertOpen.set(false);
+        this.feedbackSuccess.set(
+          this.i18n.t('admin.alerts.manual.sent', { count: alert.noticesCount }),
+        );
+      },
+      error: (err: unknown) => {
+        this.isSendingManualAlert.set(false);
+        const forbidden = err instanceof HttpErrorResponse && err.status === 403;
+        this.manualAlertError.set(
+          this.i18n.t(`admin.alerts.manual.errors.${forbidden ? 'forbidden' : 'send'}`),
+        );
       },
     });
   }

@@ -42,6 +42,7 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 12;
 const CLOCK_TICK_MS = 30_000;
@@ -64,6 +65,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   selector: 'app-course-goals-manage-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -212,6 +214,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
             @if (totalElements() > pageSize) {
               <div class="pagination-wrapper">
                 <generic-pagination
+                  appAnnouncePagination
                   [noun]="'marketplace.goals.manage.pager.noun' | t"
                   [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
                   [ofLabel]="'marketplace.goals.manage.pager.of' | t"

@@ -27,6 +27,7 @@
         }
       </ul>
       <generic-pagination
+        appAnnouncePagination
         [page]="page()"
         (pageChange)="page.set($event)"
         [total]="historyPage.totalElements"

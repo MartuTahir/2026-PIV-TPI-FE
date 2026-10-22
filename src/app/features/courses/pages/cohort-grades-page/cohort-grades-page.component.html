@@ -96,6 +96,7 @@
       @if (visibleRows().length > pageSize) {
         <div class="pagination">
           <generic-pagination
+            appAnnouncePagination
             [(page)]="page"
             [pageSize]="pageSize"
             (pageChange)="focusResults()"

@@ -228,6 +228,20 @@ describe('ModerationPageComponent', () => {
     expect(pageQuery()).toBeUndefined();
   });
 
+  it('links to the moderators panel only for who can assign moderators', () => {
+    grant();
+
+    const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
+    expect(link?.textContent?.trim()).toBe('Gestionar moderadores');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderators');
+  });
+
+  it('hides the moderators link from who cannot assign moderators', () => {
+    grant({ permissions: { ...PERMISSIONS, canAssignModerators: false } });
+
+    expect(host.querySelector('a[genericButton]')).toBeNull();
+  });
+
   it('names the community of the cohort in the subtitle', () => {
     grant();
     communityStore.setCommunity(community());

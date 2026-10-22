@@ -557,4 +557,52 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(section.getAttribute('aria-labelledby')).toBe(heading?.id);
     }
   });
+
+  describe('goal texts (Task-11815)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // Before `baseGoal` closes (2026-11-20).
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 15, 12, 0, 0)));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      [1, '1 carga'],
+      [3, '3 cargas'],
+    ])('words %i charge(s) in singular or plural', (charges, expected) => {
+      show({ rewardItem: { ...baseGoal.rewardItem!, configuration: { charges } } });
+      expect(native().querySelector('.reward-meta')?.textContent?.trim()).toBe(expected);
+    });
+
+    it.each([
+      [1, '1 aportante'],
+      [4, '4 aportantes'],
+    ])('words %i contributor(s) in singular or plural', (count, expected) => {
+      show({ contributorsCount: count });
+      const metas = Array.from(native().querySelectorAll('.progress-meta .meta')).map(m =>
+        m.textContent?.trim(),
+      );
+      expect(metas).toContain(expected);
+    });
+
+    it.each([
+      ['CANCELLED', 'Se canceló antes del cierre'],
+      ['FUNDED', 'Terminó antes del cierre'],
+    ] as const)(
+      'does not invent a closing date for a %s goal that ends early',
+      (status, expected) => {
+        show({ status, remainingSeconds: 0 });
+        expect(text()).toContain(expected);
+        expect(text()).not.toContain('Cerró el');
+      },
+    );
+
+    it('says the goal closed on its date once that date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 25, 12, 0, 0)));
+      show({ status: 'CANCELLED', remainingSeconds: 0 });
+      expect(text()).toContain('Cerró el');
+      expect(text()).not.toContain('antes del cierre');
+    });
+  });
 });

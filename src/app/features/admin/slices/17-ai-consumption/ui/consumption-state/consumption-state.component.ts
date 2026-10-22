@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -49,11 +49,12 @@ const MS_PER_SECOND = 1000;
 @Component({
   selector: 'app-consumption-state',
   standalone: true,
-  imports: [GenericButton, GenericEmptyState, GenericSpinner, TPipe],
+  imports: [GenericButton, GenericEmptyState, GenericSkeleton, TPipe],
   template: `
     @if (loading()) {
-      <div class="state" role="status">
-        <generic-spinner [label]="'admin.aiConsumption.state.loading' | t" />
+      <div class="state" role="status" aria-busy="true">
+        <span class="tpi-sr-only">{{ 'admin.aiConsumption.state.loading' | t }}</span>
+        <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
       </div>
     } @else if (problem(); as failure) {
       <div class="state" role="alert">
@@ -95,24 +96,7 @@ const MS_PER_SECOND = 1000;
       <ng-content />
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .state {
-      padding-block: 1.5rem;
-    }
-    .actions {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .actions p {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './consumption-state.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConsumptionStateComponent {

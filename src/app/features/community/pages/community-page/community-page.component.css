@@ -45,7 +45,28 @@
 }
 
 .forums-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
   margin-top: var(--space-2, 0.5rem);
+}
+
+.forums-selector {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.forums-actions {
+  flex: 0 0 auto;
+}
+
+.forum-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
 }
 
 .content-area {

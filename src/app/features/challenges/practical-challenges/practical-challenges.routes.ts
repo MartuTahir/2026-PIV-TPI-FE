@@ -47,6 +47,18 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // The teacher opens the same review as the student, with telemetry as a tab. The mode comes
+    // from this route's data, so a user with both roles still gets the review of the route.
+    path: 'attempts/:attemptId/review',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    data: { reviewMode: 'teacher' },
+    loadComponent: () =>
+      import('../practical-review/pages/practical-review-page/practical-review-page.component').then(
+        m => m.PracticalReviewPageComponent,
+      ),
+  },
+  {
     path: 'sokoban/:challengeId',
     title: () => inject(I18nPort).t('sokoban.routeTitle'),
     loadComponent: () =>

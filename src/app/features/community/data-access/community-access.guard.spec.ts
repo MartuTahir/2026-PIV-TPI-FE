@@ -180,7 +180,7 @@ describe('communityAccessGuard', () => {
     expect(communityStore.selectedForumId()).toBe('f-2');
   });
 
-  it('falls back to first active forum when ?foro= is invalid or archived', () => {
+  it('selects an archived forum when ?foro= points to it, since archived forums are readable', () => {
     communityServiceMock.loadCohortData.mockReturnValue(
       of({ me: mockMe, community: mockCommunity, forums: mockForums }),
     );
@@ -196,7 +196,14 @@ describe('communityAccessGuard', () => {
     } as unknown as ActivatedRouteSnapshot;
 
     executeGuard(routeArchived).subscribe();
-    expect(communityStore.selectedForumId()).toBe('f-1');
+
+    expect(communityStore.selectedForumId()).toBe('f-archived');
+  });
+
+  it('falls back to the first active forum when ?foro= does not exist', () => {
+    communityServiceMock.loadCohortData.mockReturnValue(
+      of({ me: mockMe, community: mockCommunity, forums: mockForums }),
+    );
 
     const routeInvalid = {
       paramMap: {
@@ -209,6 +216,7 @@ describe('communityAccessGuard', () => {
     } as unknown as ActivatedRouteSnapshot;
 
     executeGuard(routeInvalid).subscribe();
+
     expect(communityStore.selectedForumId()).toBe('f-1');
   });
 

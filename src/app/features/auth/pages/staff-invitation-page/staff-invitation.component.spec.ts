@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -159,6 +160,31 @@ describe('StaffInvitationComponent', () => {
       passwordConfirmation: 'StrongPassword42',
       termsVersion: '2026-1',
     });
+  });
+
+  it('warns when the password is built on the name typed in the form', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { patchValue(value: unknown): void };
+    };
+    const warning = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.strength-warning')
+        ?.textContent?.trim();
+
+    const refresh = (): void => {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+    };
+
+    component.form.patchValue({ password: 'MaximilianoPerez1234' });
+    refresh();
+    expect(warning()).toBeUndefined();
+
+    component.form.patchValue({ firstNames: 'Maximiliano', lastNames: 'Perez' });
+    refresh();
+    expect(warning()).toBeTruthy();
   });
 
   it('submits registration, verifies OTP, and offers a button to the portal', () => {
@@ -352,5 +378,19 @@ describe('StaffInvitationComponent', () => {
         passwordConfirmation: 'StrongPassword42',
       }),
     );
+  });
+
+  it('warns about a predictable password without blocking the registration', () => {
+    create();
+    continueFromLink();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('input[type="password"]');
+    input!.value = 'Juan123456789';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.strength-warning')?.textContent).toContain(
+      'contiene una secuencia',
+    );
+    expect(root.querySelector('.strength-warning')?.textContent).toContain('Podés usarla igual');
   });
 });

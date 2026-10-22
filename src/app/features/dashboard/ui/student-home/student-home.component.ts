@@ -86,7 +86,7 @@ import { RecentCoursesComponent } from '../recent-courses/recent-courses.compone
           @if (attempts.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (attempts.error()) {
-            <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+            <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
           } @else if (completed().length === 0 && inProgress().length === 0) {
             <generic-empty-state [description]="'homeSummary.student.noAttempts' | t" />
           } @else {
@@ -133,7 +133,7 @@ export class StudentHomeComponent {
   private readonly router = inject(Router);
   private readonly stats = inject(CourseStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
-  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
+  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 4));
   protected readonly recentCourses = computed(() =>
     this.cohorts().map(cohort => toRecentCourseCard(cohort, this.stats().get(cohort.id) ?? null)),
   );

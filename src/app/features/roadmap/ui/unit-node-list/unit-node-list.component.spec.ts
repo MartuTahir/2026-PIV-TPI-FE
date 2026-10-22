@@ -3,7 +3,11 @@ import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
+import type {
+  MissingRule,
+  NodeBlockReason,
+  RuleGroup,
+} from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL } from '../labels';
 import { UnitNodeListComponent } from './unit-node-list.component';
@@ -41,7 +45,12 @@ describe('UnitNodeListComponent', () => {
     }).compileComponents();
   });
 
-  function render(nodes: UnitNodeEntry[], selectedNodeId?: string, unitName?: string): HTMLElement {
+  function render(
+    nodes: UnitNodeEntry[],
+    selectedNodeId?: string,
+    unitName?: string,
+    nodeNames?: ReadonlyMap<string, string>,
+  ): HTMLElement {
     const fixture: ComponentFixture<UnitNodeListComponent> =
       TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', nodes);
@@ -49,6 +58,7 @@ describe('UnitNodeListComponent', () => {
     fixture.componentRef.setInput('sectionId', 'u1');
     fixture.componentRef.setInput('selectedNodeId', selectedNodeId);
     fixture.componentRef.setInput('unitName', unitName);
+    if (nodeNames) fixture.componentRef.setInput('nodeNames', nodeNames);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -168,6 +178,27 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Motivo: Esta unidad no está habilitada para tu comisión');
   });
 
+  it('says which units and how much XP a previous-unit lock waits for (HU-58, T-58.4)', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      locked('n-3', 'unit_prerequisite_pending', 'practical-challenge'),
+      locked('n-4', 'no_lives', 'practical-challenge'),
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'unitLockReason',
+      'Para entrar completá la unidad Fundamentos y sumá 200 XP más',
+    );
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Motivo: Para entrar completá la unidad Fundamentos y sumá 200 XP más');
+    // Any other lock keeps its own reason.
+    expect(text).not.toContain('Te falta completar una unidad anterior');
+    expect(text).toContain(`Motivo: ${reasonText('no_lives')}`);
+  });
+
   it('shows the generic reason for an unknown one', () => {
     const el = render([locked('n-3', 'unknown')]);
 
@@ -282,5 +313,133 @@ describe('UnitNodeListComponent', () => {
     };
     const el = render([examLocked]);
     expect(el.textContent).toContain('Se habilita el 24/10/2026 a las 14:30');
+  });
+
+  describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
+    const done: UnitNodeEntry = { ...read, id: 'a', title: 'Variables' };
+    const open: UnitNodeEntry = { ...pending, id: 'b', title: 'Condicionales' };
+    /** A y (B o C), with A done and C a locked node (its name stays hidden). */
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+      ],
+    };
+    const missing: MissingRule = {
+      op: 'AND',
+      missingXp: 0,
+      missingElements: [],
+      missingGroups: [{ op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] }],
+    };
+    const waiting = (extra: Partial<UnitNodeEntry>): UnitNodeEntry => ({
+      ...locked('c', 'prerequisite_pending'),
+      ...extra,
+    });
+
+    const lines = (el: HTMLElement): string[] =>
+      Array.from(el.querySelectorAll('app-missing-rule > span')).map(line =>
+        (line.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('writes the rule with what is done marked and what is left, without naming a hidden node', () => {
+      const el = render([done, open, waiting({ rule, missing })]);
+
+      expect(lines(el)).toEqual([
+        'Requiere: Variables · cumplido y ( Condicionales (pendiente) o otro nodo (pendiente))',
+        'Te falta: Condicionales o otro nodo',
+      ]);
+    });
+
+    it('says done in a badge and frames what is still required with a dotted line, not a color', () => {
+      const el = render([done, open, waiting({ rule, missing })]);
+
+      const badges = Array.from(el.querySelectorAll('app-missing-rule generic-badge'));
+      const dotted = Array.from(el.querySelectorAll('app-missing-rule .rule-pending'));
+      expect(badges.map(badge => badge.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Variables · cumplido',
+      ]);
+      expect(dotted.map(chip => chip.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Condicionales (pendiente)',
+        'otro nodo (pendiente)',
+      ]);
+    });
+
+    it('names a prerequisite of another unit, and the titles of this unit win over those names', () => {
+      const crossRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'x' }, { elementId: 'a' }, { elementId: 'y' }],
+      };
+      const crossMissing: MissingRule = {
+        op: 'AND',
+        missingXp: 0,
+        missingElements: ['y'],
+        missingGroups: [],
+      };
+      const names = new Map([
+        ['x', 'Introducción'],
+        ['a', 'Otro nombre'],
+      ]);
+
+      const el = render(
+        [done, waiting({ rule: crossRule, missing: crossMissing })],
+        undefined,
+        undefined,
+        names,
+      );
+
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('Introducción');
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('Variables');
+      expect(el.querySelector('app-missing-rule')?.textContent).not.toContain('Otro nombre');
+      expect(el.querySelector('app-missing-rule')?.textContent).toContain('otro nodo');
+    });
+
+    it('says how much XP is missing, alone or together with the nodes', () => {
+      const xpRule: RuleGroup = { op: 'AND', operands: [{ elementId: 'a' }], minXp: 500 };
+      const onlyXp: MissingRule = {
+        op: 'AND',
+        missingXp: 180,
+        missingElements: [],
+        missingGroups: [],
+      };
+
+      const el = render([done, waiting({ rule: xpRule, missing: onlyXp })]);
+
+      expect(lines(el)).toEqual([
+        'Requiere: Variables · cumplido , al menos 500 XP',
+        'Te faltan 180 XP',
+      ]);
+    });
+
+    it('keeps the generic reason alone with an older backend that sends no missing part', () => {
+      const el = render([done, waiting({ rule })]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+      expect(el.textContent).toContain(reasonText('prerequisite_pending'));
+    });
+
+    it('falls back to the generic reason when the missing part does not match the rule', () => {
+      const stale: MissingRule = {
+        op: 'OR',
+        missingXp: 0,
+        missingElements: ['z'],
+        missingGroups: [],
+      };
+
+      const el = render([done, waiting({ rule, missing: stale })]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+    });
+
+    it('does not explain a node locked for another reason, or a visible one', () => {
+      const el = render([
+        done,
+        { ...locked('c', 'no_lives'), rule, missing },
+        { ...open, rule, missing },
+      ]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+      expect(el.textContent).toContain(reasonText('no_lives'));
+    });
   });
 });
