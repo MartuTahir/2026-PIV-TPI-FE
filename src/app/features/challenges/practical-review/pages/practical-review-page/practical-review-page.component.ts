@@ -389,11 +389,19 @@ export class PracticalReviewPageComponent {
     this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
   );
 
-  // ---- Inline attempts (bug hunting, completion, SQL): no engine correction, their result is inline/result ----
+  // ---- Practical: correction, submission and code ----
+  readonly correction = this.service.correction(this.technicalId);
+
+  // ---- Inline attempts (bug hunting, completion, SQL) ----
+  // They have no engine correction: the read above answers 404 and their result is inline/result.
+  // Only then is the attempt asked how it was solved, so an attempt solved on the desktop reads
+  // exactly what it always did.
   private readonly challenges = inject(PracticalChallengesService);
   private readonly inlineApi = inject(InlineAttemptService);
   private readonly attemptContext = this.challenges.attemptContextResource(() =>
-    this.isTeacher ? undefined : this.technicalId(),
+    !this.isTeacher && this.correctionFailure() === 'unavailable'
+      ? (this.attemptId() ?? undefined)
+      : undefined,
   );
   /** Whether the student reviews an attempt that was solved in the browser. */
   readonly isInline = computed(() => {
@@ -412,9 +420,14 @@ export class PracticalReviewPageComponent {
       ? toInlineResult(wire)
       : undefined;
   });
-
-  // ---- Practical: correction, submission and code ----
-  readonly correction = this.service.correction(this.technicalId);
+  /** Whether it is still being found out if the missing correction is an inline attempt. */
+  readonly inlinePending = computed(
+    () =>
+      this.correctionFailure() === 'unavailable' &&
+      !this.inlineResult() &&
+      (this.attemptContext.isLoading() ||
+        (this.isInline() && this.inlineResultResource.isLoading())),
+  );
   readonly submission = this.service.submission(this.technicalId);
   readonly detailsOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,

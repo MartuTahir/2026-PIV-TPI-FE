@@ -214,7 +214,7 @@
         </generic-title>
         <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
 
-        @if (correction.isLoading() && !correctionData()) {
+        @if ((correction.isLoading() && !correctionData()) || inlinePending()) {
           <generic-skeleton variant="text" [lines]="4" />
         } @else if (correctionFailure(); as failure) {
           @if (failure === 'unavailable') {
