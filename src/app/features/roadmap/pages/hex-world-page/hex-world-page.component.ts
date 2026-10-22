@@ -595,6 +595,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
   /**
+   * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
+   * for the node list. Null when the student can enter it, or for a teacher preview.
+   */
+  protected readonly unitLockText = computed((): string | null => {
+    this.i18n.lang();
+    if (!this.isStudentSession()) return null;
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
+  });
+
+  /**
    * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
    * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
    * from the archipelago. Derived on the front, so the lock works even when the backend reports no

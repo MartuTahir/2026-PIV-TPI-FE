@@ -15067,6 +15067,10 @@
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "xp": "Para entrar te faltan {{ xp }} XP",
+      "oneXp": "Para entrar completá la unidad {{ name }} y sumá {{ xp }} XP más",
+      "allXp": "Para entrar completá las unidades {{ names }} y sumá {{ xp }} XP más",
+      "anyXp": "Para entrar completá alguna de estas unidades ({{ names }}) y sumá {{ xp }} XP más",
       "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
     },
     "resetZoom": "100%",

@@ -15067,6 +15067,10 @@
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
+      "xp": "To enter you need {{ xp }} more XP",
+      "oneXp": "To enter, complete the unit {{ name }} and earn {{ xp }} more XP",
+      "allXp": "To enter, complete the units {{ names }} and earn {{ xp }} more XP",
+      "anyXp": "To enter, complete one of these units ({{ names }}) and earn {{ xp }} more XP",
       "generic": "This unit is still locked: first complete what its nodes require in other units."
     },
     "resetZoom": "100%",
