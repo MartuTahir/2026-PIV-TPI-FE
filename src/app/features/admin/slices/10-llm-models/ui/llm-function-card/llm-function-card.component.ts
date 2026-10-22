@@ -134,18 +134,36 @@ export class LlmFunctionCardComponent {
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
     const full = new Set(this.fullProviders());
-    return this.choices()
-      .filter(choice => fitsKind(choice, kind))
-      .map(choice => {
-        const blocked = choice.deploymentId === null && full.has(choice.credentialId);
-        return {
-          value: choice.ref,
-          label:
-            this.label(choice) +
-            (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
-          disabled: blocked,
-        };
-      });
+    const fn = this.spec().key;
+    const isRecommended = (choice: ModelChoice): number =>
+      choice.recommendedFor.includes(fn) ? 0 : 1;
+    return (
+      this.choices()
+        .filter(choice => fitsKind(choice, kind))
+        // Recommended models first; the stable sort keeps the provider order inside each group.
+        .sort((a, b) => isRecommended(a) - isRecommended(b))
+        .map(choice => {
+          const blocked = choice.deploymentId === null && full.has(choice.credentialId);
+          const recommended = this.i18n.t('admin.llm.functions.recommended');
+          return {
+            value: choice.ref,
+            label:
+              this.label(choice) +
+              (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
+            disabled: blocked,
+            // A text badge with its own accessible name, not only a color or the star.
+            ...(isRecommended(choice) === 0
+              ? {
+                  badge: {
+                    label: `☆ ${recommended}`,
+                    tone: 'primary' as const,
+                    ariaLabel: recommended,
+                  },
+                }
+              : {}),
+          };
+        })
+    );
   });
 
   readonly status = computed<{ tone: 'success' | 'gold' | 'primary'; text: string }>(() => {

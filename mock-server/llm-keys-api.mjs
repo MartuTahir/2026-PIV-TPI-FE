@@ -52,33 +52,29 @@ const PROTOCOLS = [
   { key: 'onnx-local', display_name: 'Local ONNX', credential_fields: [] },
 ];
 
-/** What each destination "offers" on a connection test. */
+/**
+ * What each destination "offers" on a connection test. Groq, OpenRouter and Gemini follow the fixed
+ * lists of llm-service (OpenAPI 4.4.0); the third item is `recommended_for`.
+ */
+const GPT_OSS = [
+  ['openai/gpt-oss-120b', 'chat', ['tutor', 'generator']],
+  ['openai/gpt-oss-20b', 'chat', ['moderator']],
+  ['qwen/qwen3.8-27b', 'chat', ['evaluator']],
+];
 const CATALOG = {
-  'api.groq.com': [
-    ['llama-3.3-70b-versatile', 'chat'],
-    ['llama-3.1-8b-instant', 'chat'],
-    ['openai/gpt-oss-120b', 'chat'],
-    ['meta-llama/llama-guard-4-12b', 'chat'],
-  ],
+  'api.groq.com': GPT_OSS,
   'api.openai.com': [
     ['gpt-4.1', 'chat'],
     ['gpt-4.1-mini', 'chat'],
     ['text-embedding-3-small', 'embedding'],
   ],
-  'openrouter.ai': [
-    ['deepseek/deepseek-chat', 'chat'],
-    ['qwen/qwen-2.5-72b-instruct', 'chat'],
-  ],
+  'openrouter.ai': GPT_OSS,
   anthropic: [
     ['claude-opus-5-5', 'chat'],
     ['claude-sonnet-5-5', 'chat'],
     ['claude-haiku-5-5', 'chat'],
   ],
-  gemini: [
-    ['gemini-2.5-pro', 'chat'],
-    ['gemini-2.5-flash', 'chat'],
-    ['text-embedding-004', 'embedding'],
-  ],
+  gemini: [['gemini-3.5-flash-lite', 'chat']],
   'onnx-local': [['all-MiniLM-L6-v2', 'embedding']],
 };
 
@@ -103,14 +99,20 @@ const hostOf = url => {
     return url;
   }
 };
+const destinationOf = credential =>
+  credential.configuration.baseUrl
+    ? hostOf(credential.configuration.baseUrl)
+    : credential.provider_key;
 const catalogOf = credential =>
-  (
-    CATALOG[
-      credential.configuration.baseUrl
-        ? hostOf(credential.configuration.baseUrl)
-        : credential.provider_key
-    ] ?? [['modelo-propio', 'chat']]
-  ).map(([model_id, kind]) => ({ model_id, display_name: model_id, kind }));
+  (CATALOG[destinationOf(credential)] ?? [['modelo-propio', 'chat']]).map(
+    ([model_id, kind, recommended_for]) => ({
+      model_id,
+      display_name: model_id,
+      kind,
+      // Like llm-service 4.4.0: only present when the model is recommended for some function.
+      ...(recommended_for ? { recommended_for } : {}),
+    }),
+  );
 
 function seed() {
   const credential = (
@@ -460,10 +462,23 @@ export function registerLlmKeysMock(app, { requireSession }) {
           return problem(res, 409, 'model_limit', 'El proveedor ya tiene 3 modelos.');
         }
         const offered = catalogOf(credential).find(m => m.model_id === req.body.model_id);
+        // Like llm-service: a chat model outside a fixed list is not registered.
+        const fixedList = ['api.groq.com', 'openrouter.ai', 'gemini'].includes(
+          destinationOf(credential),
+        );
+        const kind = req.body.kind ?? offered?.kind ?? 'chat';
+        if (fixedList && kind === 'chat' && !offered) {
+          return problem(
+            res,
+            400,
+            'validation_error',
+            `El modelo ${req.body.model_id} no está disponible en «${credential.display_name}».`,
+          );
+        }
         const model = {
           id: randomUUID(),
           model_id: req.body.model_id,
-          kind: req.body.kind ?? offered?.kind ?? 'chat',
+          kind,
         };
         credential.models.push(model);
         return send(res, 201, model);
@@ -532,7 +547,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, { function: 'TUTOR', enabled: true, ...req.body });
     }),
   );
-  for (const fn of ['MODERATOR', 'EMBEDDING']) {
+  for (const fn of ['MODERATOR', 'GENERATOR', 'EMBEDDING']) {
     app.get(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(single(fn)));
     app.put(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(putSingle(fn)));
   }

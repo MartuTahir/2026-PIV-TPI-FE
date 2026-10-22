@@ -7850,6 +7850,7 @@
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
         "limitReached": "(provider limit of 3)",
+        "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
         "test": "Test",
         "testSlot": "Test {{ slot }}",

@@ -7,6 +7,7 @@ import {
   fitsKind,
   FUNCTIONS,
   ModelChoice,
+  recommendedFunctions,
   sameDraft,
   tutorProblem,
 } from './function-models.models';
@@ -139,5 +140,68 @@ describe('function models', () => {
     expect(
       tutorProblem({ principal: choices[0].ref, backups: [choices[1].ref] }, choices),
     ).toBeNull();
+  });
+
+  describe('recommended models', () => {
+    const recommended = {
+      p1: [
+        { modelId: 'llama-3.3-70b-versatile', kind: 'chat' as const, recommendedFor: ['tutor'] },
+        {
+          modelId: 'openai/gpt-oss-120b',
+          kind: 'chat' as const,
+          recommendedFor: ['tutor', 'generator'],
+        },
+        { modelId: 'llama-3.1-8b-instant', kind: 'chat' as const },
+      ],
+    };
+
+    it('recommendedFunctions_mapsTheBackendValuesAndIgnoresUnknownOnes', () => {
+      expect(recommendedFunctions(['tutor', 'evaluator', 'generator', 'moderator'])).toEqual([
+        'TUTOR',
+        'EVALUATOR',
+        'GENERATOR',
+        'MODERATOR',
+      ]);
+      expect(recommendedFunctions(['embedding', 'TUTOR', 'judge'])).toEqual([]);
+      expect(recommendedFunctions(undefined)).toEqual([]);
+    });
+
+    it('choicesOf_copiesTheRecommendationToDiscoveredAndRegisteredModels', () => {
+      const choices = choicesOf([GROQ_CARD], recommended, 'platform');
+      const of = (modelId: string): ModelChoice | undefined =>
+        choices.find(choice => choice.modelId === modelId);
+
+      expect(of('openai/gpt-oss-120b')?.recommendedFor).toEqual(['TUTOR', 'GENERATOR']);
+      // Registered models carry no field of their own: they inherit it by model id.
+      expect(of('llama-3.3-70b-versatile')?.deploymentId).toBe('d1');
+      expect(of('llama-3.3-70b-versatile')?.recommendedFor).toEqual(['TUTOR']);
+      expect(of('llama-3.1-8b-instant')?.recommendedFor).toEqual([]);
+      expect(of('meta-llama/llama-guard-4-12b')?.recommendedFor).toEqual([]);
+    });
+
+    it('choicesOf_withoutTheFieldRecommendsNothing', () => {
+      const choices = choicesOf([GROQ_CARD, ANTHROPIC_CARD], discovered, 'platform');
+
+      expect(choices.every(choice => choice.recommendedFor.length === 0)).toBe(true);
+    });
+
+    it('courseChoicesOf_crossesThePlatformModelsByModelId', () => {
+      const courseCard = { ...GROQ_CARD, id: 'c1', models: [] };
+      const choices = courseChoicesOf([courseCard], { c1: recommended.p1 }, [
+        {
+          id: 'd9',
+          provider: 'openai-compatible',
+          modelId: 'openai/gpt-oss-120b',
+          state: 'ENABLED',
+        },
+        { id: 'd8', provider: 'anthropic', modelId: 'claude-haiku-5-5', state: 'ENABLED' },
+      ]);
+      const platform = choices.filter(choice => choice.origin === 'platform');
+
+      expect(platform.map(choice => [choice.modelId, choice.recommendedFor])).toEqual([
+        ['openai/gpt-oss-120b', ['TUTOR', 'GENERATOR']],
+        ['claude-haiku-5-5', []],
+      ]);
+    });
   });
 });

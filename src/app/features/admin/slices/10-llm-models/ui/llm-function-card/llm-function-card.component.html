@@ -70,6 +70,7 @@
         @for (slot of slots(); track slot.index) {
           <div class="slot">
             <generic-select
+              variant="listbox"
               [label]="slot.label"
               [placeholder]="'admin.llm.functions.pickModel' | t"
               [options]="options()"

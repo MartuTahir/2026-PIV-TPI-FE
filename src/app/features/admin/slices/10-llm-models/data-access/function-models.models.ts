@@ -60,6 +60,8 @@ export interface ModelChoice {
   /** Null while the model is only discovered; registering it happens on save. */
   readonly deploymentId: string | null;
   readonly origin: 'platform' | 'course';
+  /** Functions llm-service suggests this model for; only a visual hint. */
+  readonly recommendedFor: readonly LlmFunction[];
 }
 
 /** What a function card is editing: the principal and, for the Tutor, its backups. */
@@ -79,6 +81,50 @@ export function choiceRef(credentialId: string, modelId: string): string {
   return `${credentialId}|${modelId}`;
 }
 
+/** A model a connection test found, as the selectors need it. */
+interface Discovered {
+  readonly modelId: string;
+  readonly kind: ModelKind;
+  readonly recommendedFor?: readonly string[];
+}
+
+const FUNCTION_CODES: Readonly<Record<string, LlmFunction>> = {
+  tutor: 'TUTOR',
+  evaluator: 'EVALUATOR',
+  generator: 'GENERATOR',
+  moderator: 'MODERATOR',
+};
+
+/**
+ * @param values `recommended_for` as llm-service sends it (`tutor`, `evaluator`...)
+ * @returns the functions it names; unknown values are ignored, a missing field gives none
+ */
+export function recommendedFunctions(values?: readonly string[]): LlmFunction[] {
+  return (values ?? []).flatMap(value => (FUNCTION_CODES[value] ? [FUNCTION_CODES[value]] : []));
+}
+
+/**
+ * The recommendation is per model id: the same model is recommended in every provider that offers
+ * it, registered or only discovered.
+ *
+ * @param discovered models each provider offers, by provider id
+ * @returns the recommended functions of each model id
+ */
+function recommendationsOf(
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
+): Map<string, LlmFunction[]> {
+  const byModel = new Map<string, LlmFunction[]>();
+  for (const model of Object.values(discovered).flat()) {
+    const functions = recommendedFunctions(model.recommendedFor);
+    if (functions.length) {
+      byModel.set(model.modelId, [
+        ...new Set([...(byModel.get(model.modelId) ?? []), ...functions]),
+      ]);
+    }
+  }
+  return byModel;
+}
+
 /**
  * Registered and discovered models of every provider, without repeats.
  *
@@ -89,11 +135,10 @@ export function choiceRef(credentialId: string, modelId: string): string {
  */
 export function choicesOf(
   cards: readonly ProviderCard[],
-  discovered: Readonly<
-    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
-  >,
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
   origin: ModelChoice['origin'],
 ): ModelChoice[] {
+  const recommended = recommendationsOf(discovered);
   return cards.flatMap(card => {
     const registered = card.models.map(model => ({
       ref: choiceRef(card.id, model.modelId),
@@ -103,6 +148,7 @@ export function choicesOf(
       kind: model.kind,
       deploymentId: model.id,
       origin,
+      recommendedFor: recommended.get(model.modelId) ?? [],
     }));
     const known = new Set(card.models.map(model => model.modelId));
     const extra = (discovered[card.id] ?? [])
@@ -115,6 +161,7 @@ export function choicesOf(
         kind: model.kind,
         deploymentId: null,
         origin,
+        recommendedFor: recommended.get(model.modelId) ?? [],
       }));
     return [...registered, ...extra];
   });
@@ -293,12 +340,11 @@ export interface CourseDeployment {
  */
 export function courseChoicesOf(
   courseCards: readonly ProviderCard[],
-  discovered: Readonly<
-    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
-  >,
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
   deployments: readonly CourseDeployment[],
 ): ModelChoice[] {
   const own = choicesOf(courseCards, discovered, 'course');
+  const recommended = recommendationsOf(discovered);
   const ownIds = new Set(own.map(choice => choice.deploymentId).filter(Boolean));
   // The course functions never use a personal key (decision of 2026-10-21).
   const platform = deployments
@@ -312,6 +358,7 @@ export function courseChoicesOf(
       kind: deployment.kind ?? null,
       deploymentId: deployment.id,
       origin: 'platform' as const,
+      recommendedFor: recommended.get(deployment.modelId) ?? [],
     }));
   return [...own, ...platform];
 }

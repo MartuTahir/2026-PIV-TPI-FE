@@ -70,6 +70,8 @@ export interface DiscoveredModel {
   readonly modelId: string;
   readonly displayName: string;
   readonly kind: ModelKind;
+  /** Functions llm-service suggests this model for (`tutor`, `evaluator`...); absent when none. */
+  readonly recommendedFor?: readonly string[];
 }
 
 /** Result of "Probar conexión". */

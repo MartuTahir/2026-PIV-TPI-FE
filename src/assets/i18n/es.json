@@ -7850,6 +7850,7 @@
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
         "limitReached": "(límite de 3 del proveedor)",
+        "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
