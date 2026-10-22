@@ -4,8 +4,11 @@ import { RouterLink } from '@angular/router';
 import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { MissingRule } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
+import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
+import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
 
 function formatUnlockDate(availableAt: string, locale: string): { date: string; time: string } {
   if (!availableAt) return { date: '', time: '' };
@@ -44,6 +47,8 @@ interface NodeRow {
   statusLabel: string;
   statusTone: StatusTone;
   selected: boolean;
+  /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
+  missingRule?: { explained: ExplainedGroup; missing: MissingRule };
 }
 
 /**
@@ -57,7 +62,7 @@ interface NodeRow {
 @Component({
   selector: 'app-unit-node-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GenericBadge, GenericIcon, TPipe],
+  imports: [RouterLink, GenericBadge, GenericIcon, MissingRuleComponent, TPipe],
   styles: `
     .node-list {
       display: flex;
@@ -134,6 +139,13 @@ interface NodeRow {
                 <span class="node-reason">
                   {{ 'unitNodeList.reason' | t: { reason: row.reason } }}
                 </span>
+                @if (row.missingRule; as rule) {
+                  <app-missing-rule
+                    [explained]="rule.explained"
+                    [missing]="rule.missing"
+                    [names]="visibleNames()"
+                  />
+                }
               </span>
               <generic-badge [tone]="row.statusTone" size="sm">{{ row.statusLabel }}</generic-badge>
             </div>
@@ -172,6 +184,11 @@ export class UnitNodeListComponent {
   readonly sectionId = input.required<string>();
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
+  /**
+   * Names of the nodes of the whole roadmap the student can see, by id: a rule may require a node
+   * of another unit. The titles of this unit's own visible nodes win over them.
+   */
+  readonly nodeNames = input<ReadonlyMap<string, string>>(new Map());
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
   readonly unitName = input<string | null>();
   /**
@@ -200,6 +217,15 @@ export class UnitNodeListComponent {
     this.courseCohortId(),
     this.sectionId(),
   ]);
+
+  /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
+  protected readonly visibleNames = computed(
+    () =>
+      new Map([
+        ...this.nodeNames(),
+        ...this.nodes().flatMap(node => (node.title ? [[node.id, node.title] as const] : [])),
+      ]),
+  );
 
   protected readonly rows = computed((): NodeRow[] => {
     this.i18n.lang();
@@ -234,6 +260,7 @@ export class UnitNodeListComponent {
           statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,
+          missingRule: this.missingRuleOf(node),
         };
       }
       const status = this.statusOf(node);
@@ -254,6 +281,14 @@ export class UnitNodeListComponent {
       };
     });
   });
+
+  /** The rule of a node waiting for its prerequisites marked with what is done, if it can be told. */
+  private missingRuleOf(node: UnitNodeEntry): NodeRow['missingRule'] {
+    if (node.blockReason !== 'prerequisite_pending' || !node.rule || !node.missing)
+      return undefined;
+    const explained = explainRule(node.rule, node.missing);
+    return explained ? { explained, missing: node.missing } : undefined;
+  }
 
   /** Written status of a visible node: content is read/pending, the rest available/done/failed. */
   private statusOf(node: UnitNodeEntry): { label: string; tone: StatusTone } {

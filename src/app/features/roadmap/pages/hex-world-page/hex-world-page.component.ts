@@ -114,6 +114,7 @@ import {
   loadUnitContent,
   readingSummaryOf,
   unitNodeEntriesOf,
+  visibleNodeNamesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import {
@@ -586,6 +587,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Names of the nodes of every unit the student can see, so a rule can name one of another unit. */
+  protected readonly visibleNodeNames = computed(() =>
+    visibleNodeNamesOf(this.store.sections(), this.store.progress()),
+  );
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */

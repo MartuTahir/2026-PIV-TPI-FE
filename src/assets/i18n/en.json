@@ -14561,6 +14561,15 @@
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}"
   },
+  "missingRule": {
+    "requires": "Requires:",
+    "done": "done",
+    "pending": "pending",
+    "groupDone": "group done",
+    "missing": "You still need: {{ rule }}",
+    "missingXp": "You need {{ xp }} more XP",
+    "anotherNode": "another node"
+  },
   "unitNodeList": {
     "here": "You are here",
     "listNamed": "Nodes of {{ name }}",
