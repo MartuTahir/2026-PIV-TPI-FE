@@ -4,18 +4,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { MockInstance, vi } from 'vitest';
 
-import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
-import {
-  CohortParametersConfiguration,
-  CohortParametersPatchRequest,
-} from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
@@ -24,8 +20,6 @@ import { ExternalGroupsService } from '../../../notifications/data-access/servic
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
-
-const es = spanishI18n();
 
 class ExternalGroupsServiceStub {
   watch(): {
@@ -71,33 +65,9 @@ class CoursesServiceStub {
         reload: vi.fn(),
       }) as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>,
   );
-  readonly parametersResourceReload = vi.fn<() => void>();
-  readonly parametersResourceValue = signal<CohortParametersConfiguration | undefined>(undefined);
-  readonly parametersResourceError = signal<unknown>(null);
-  readonly parametersResourceLoading = signal(false);
-  getCohortParametersResource = vi.fn(
-    (
-      _cohortId: () => string | null | undefined,
-    ): HttpResourceRef<CohortParametersConfiguration | undefined> =>
-      ({
-        value: this.parametersResourceValue,
-        isLoading: this.parametersResourceLoading,
-        error: this.parametersResourceError,
-        reload: this.parametersResourceReload,
-      }) as unknown as HttpResourceRef<CohortParametersConfiguration | undefined>,
+  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
+    of({ id: 'cohort-2' }),
   );
-  patchCohortParameters =
-    vi.fn<
-      (
-        id: string,
-        revision: number,
-        payload: CohortParametersPatchRequest,
-      ) => Observable<CohortParametersConfiguration>
-    >();
-  restoreCohortParameter =
-    vi.fn<
-      (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
-    >();
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -336,7 +306,7 @@ describe('CohortSettingsPageComponent', () => {
   it('projects integrations, AI and the destructive actions into their sections', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const section = (id: string): Element =>
-      compiled.querySelector(`generic-disclosure[data-section="${id}"]`)!;
+      compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
 
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeTruthy();
     expect(
@@ -367,91 +337,14 @@ describe('CohortSettingsPageComponent', () => {
     expect(withGroups.componentInstance.connectedGroups()).toBe(2);
   });
 
-  it('shows the parameters editor in its own tab next to configuration', () => {
+  it('shows only the settings form, with the parameters in their own nav tab', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
+    expect(compiled.querySelector('generic-tabs')).toBeNull();
+    expect(compiled.querySelector('[role="tabpanel"]')).toBeNull();
     expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
-
-    component.setActiveTab('parameters');
-    fixture.detectChanges();
-
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-settings-form')).toBeNull();
-    expect(text()).toContain('Parámetros del curso');
-
-    component.setActiveTab('configuration');
-    fixture.detectChanges();
-
     expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
-    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
-  });
-
-  it('saves parameters override and reloads the resource', () => {
-    const config: CohortParametersConfiguration = {
-      courseCohortId: 'cohort-1',
-      revision: 4,
-      parameters: {
-        'PAR-03': {
-          value: { optional: 80, mandatory: 120 },
-          globalVersion: 1,
-          mode: 'OVERRIDDEN',
-          overridden: true,
-          basedOnGlobalVersion: 1,
-          updatedBy: 'teacher',
-          updatedAt: '2026-10-18T10:00:00Z',
-        },
-      },
-    };
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 3,
-      parameters: {},
-    });
-    service.patchCohortParameters.mockReturnValueOnce(of(config));
-
-    component.saveParameters({ parameters: { 'PAR-03': { optional: 80, mandatory: 120 } } });
-
-    expect(service.patchCohortParameters).toHaveBeenCalledWith('cohort-1', 3, {
-      parameters: { 'PAR-03': { optional: 80, mandatory: 120 } },
-    });
-    expect(component.parametersConfiguration()).toEqual(config);
-    expect(service.parametersResourceReload).toHaveBeenCalled();
-  });
-
-  it('restores parameter to default and reloads the resource', () => {
-    const config: CohortParametersConfiguration = {
-      courseCohortId: 'cohort-1',
-      revision: 5,
-      parameters: {},
-    };
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 4,
-      parameters: {},
-    });
-    service.restoreCohortParameter.mockReturnValueOnce(of(config));
-
-    component.restoreParameter('PAR-03');
-
-    expect(service.restoreCohortParameter).toHaveBeenCalledWith('cohort-1', 'PAR-03', 4);
-    expect(component.parametersConfiguration()).toEqual(config);
-    expect(service.parametersResourceReload).toHaveBeenCalled();
-  });
-
-  it('handles conflict (409) when saving parameters by reloading the resource', () => {
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 3,
-      parameters: {},
-    });
-    const conflictError = new HttpErrorResponse({ status: 409 });
-    service.patchCohortParameters.mockReturnValueOnce(throwError(() => conflictError));
-
-    component.saveParameters({ parameters: { 'PAR-03': { optional: 80 } } });
-
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
-    expect(service.parametersResourceReload).toHaveBeenCalled();
+    expect(text()).not.toContain('Parámetros del curso');
   });
 
   it('saves the changes and reflects them in the cohort context', () => {
@@ -1000,5 +893,166 @@ describe('CohortSettingsPageComponent', () => {
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
     expect(service.archiveCourseCohort).not.toHaveBeenCalled();
     expect(service.deactivateCourseCohort).not.toHaveBeenCalled();
+  });
+
+  describe('header', () => {
+    it('shows the status badge next to the title', () => {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.title-row')!;
+
+      expect(row.querySelector('h2')?.textContent).toContain('Configuración del curso');
+      expect(row.querySelector('generic-badge')?.textContent).toContain('Activo');
+    });
+
+    it('offers cloning as a bordered secondary button, not a filled one', () => {
+      const clone = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.header-buttons button',
+        ),
+      ].find(button => button.textContent?.includes('Clonar este curso'))!;
+
+      expect(clone.className).toContain('ghost');
+      expect(clone.className).not.toContain('secondary');
+    });
+  });
+
+  describe('leaving with unsaved changes', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function editForm(): void {
+      form().displayName.set('Comisión editada');
+      fixture.detectChanges();
+    }
+
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    beforeEach(() => {
+      navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('lets the page go right away when nothing changed', () => {
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+    });
+
+    it('holds the navigation and asks first when the form has changes', () => {
+      editForm();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(false);
+      expect(component.isLeaveConfirmationOpen()).toBe(true);
+    });
+
+    it('shows the leave question in a destructive confirmation', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/general');
+      fixture.detectChanges();
+
+      const dialog = document.querySelector<HTMLElement>(
+        'generic-confirm-modal.leave-confirmation [role="alertdialog"]',
+      );
+      expect(dialog?.textContent).toContain('Tenés cambios sin guardar en la configuración');
+      expect(dialog?.textContent).toContain('Salir sin guardar');
+      expect(dialog?.textContent).toContain('Seguir editando');
+    });
+
+    it('resumes the held navigation once the user accepts to leave', async () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-1/grades');
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(true);
+    });
+
+    it('stays on the page with the edits when the user keeps editing', () => {
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.cancelLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(component.isLeaveConfirmationOpen()).toBe(false);
+      expect(form().displayName()).toBe('Comisión editada');
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('does not navigate when confirming without a held navigation', () => {
+      component.confirmLeave();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the resumed navigation is cancelled by another guard', async () => {
+      navigateByUrl.mockResolvedValue(false);
+      editForm();
+      component.canLeave('/courses/cohort-1/grades');
+
+      component.confirmLeave();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component.canLeave('/courses/cohort-1/grades')).toBe(false);
+    });
+
+    it('lets the page go once the changes are discarded', () => {
+      editForm();
+      form().discard();
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('never asks while the form is read-only', () => {
+      editForm();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(component.canLeave('/courses/cohort-1/general')).toBe(true);
+    });
+
+    it('does not ask after removing the course, which already leaves the page', () => {
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+      expect(component.canLeave('/courses')).toBe(true);
+    });
+
+    it('does not ask after cloning, which opens the new course', () => {
+      editForm();
+
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.canLeave('/courses/cohort-2/general')).toBe(true);
+    });
+
+    it('keeps asking when removing the course fails', () => {
+      service.deactivateCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      editForm();
+
+      component.confirmDeactivateDraft();
+
+      expect(component.canLeave('/courses')).toBe(false);
+    });
+
+    it('asks the browser to confirm closing the tab only with unsaved changes', () => {
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      editForm();
+      const dirty = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
   });
 });

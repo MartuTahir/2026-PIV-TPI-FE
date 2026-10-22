@@ -236,6 +236,7 @@
 }
 
 .row {
+  position: relative;
   display: flex;
   min-width: max-content;
   line-height: 1.6;
@@ -303,6 +304,172 @@
 
 .tok-meta {
   color: var(--accent-gold);
+}
+
+/* Teacher review: "+" in the gutter, comment cards between rows, the composer and the bar. */
+.comment-trigger {
+  position: absolute;
+  top: 0;
+  left: 0.125rem;
+  z-index: 1;
+  opacity: 0;
+}
+
+.comment-trigger:focus-visible {
+  opacity: 1;
+}
+
+.row:hover .comment-trigger,
+.row:focus-within .comment-trigger {
+  opacity: 1;
+}
+
+.row-selected {
+  background: var(--bg-surface-alt);
+}
+
+.review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.review-state {
+  margin: 0;
+  color: var(--tpi-warning);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.review-state.muted {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+}
+
+.review-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.review-action .status {
+  margin: 0;
+}
+
+.regrade-status {
+  flex-basis: 100%;
+}
+
+.regrade-result,
+.regrade-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.review-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.thread,
+.composer {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+  margin: var(--space-2) var(--space-3) var(--space-3) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.thread-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thread-author {
+  font-weight: 600;
+}
+
+.thread-meta {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.thread-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.thread-actions,
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.composer-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.suggestion {
+  overflow: hidden;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.suggestion-title {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text-secondary);
+  font-family: inherit;
+}
+
+.suggestion-row {
+  display: flex;
+  white-space: pre;
+}
+
+.suggestion-row.is-removed {
+  background: var(--badge-danger-bg);
+}
+
+.suggestion-row.is-added {
+  background: var(--badge-success-bg);
+}
+
+.suggestion-row .sign {
+  width: 1.5rem;
+  text-align: center;
+}
+
+.suggestion-row.is-removed .sign {
+  color: var(--badge-danger-text);
+}
+
+.suggestion-row.is-added .sign {
+  color: var(--badge-success-text);
 }
 
 .visually-hidden {

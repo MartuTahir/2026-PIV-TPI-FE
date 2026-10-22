@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
   GenerationMaterialList,
@@ -22,6 +23,21 @@ import { QuestionGeneratorService } from '../../data-access/question-generator.s
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
 import { QuestionGeneratorPageComponent } from './question-generator-page.component';
+
+/** What the page gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 /** Thrown by the real resources when `value()` is read in error state (Angular 22). */
 class ResourceValueError extends Error {}
@@ -667,6 +683,36 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(createRequest).toHaveBeenCalledTimes(2);
       expect(createRequest.mock.calls[1][2]).toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a 422 also gets a new key for the next retry', () => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => apiError(422, { error: 'idempotency_key_reused' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+
+      expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a rejected retry (400) says it cannot be repeated as it is', () => {
+      createRequest.mockReturnValueOnce(
+        throwError(() =>
+          apiError(400, { error: 'validation_error', violations: ['documents: retirado'] }),
+        ),
+      );
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(alertText(fixture)).toContain('no se puede repetir tal cual');
+      expect(retryButton(fixture)).toBeUndefined();
     });
 
     it('uses a new key for the next retry after a 422 idempotency_key_reused', () => {

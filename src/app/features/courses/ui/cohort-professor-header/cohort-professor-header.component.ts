@@ -98,6 +98,8 @@ export class CohortProfessorHeaderComponent {
   readonly manageVitrina = output<void>();
   /** Asks the host to jump to the invitations tab under Participants. */
   readonly manageInvitations = output<void>();
+  /** Asks the host to open the course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<void>();
 
   readonly teamExpanded = signal(false);
 

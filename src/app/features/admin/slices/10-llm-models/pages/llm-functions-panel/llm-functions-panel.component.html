@@ -8,15 +8,6 @@
     </p>
   </div>
 
-  @if (canSetup()) {
-    <div class="setup">
-      <generic-button variant="primary" (click)="openSetup()">
-        {{ 'admin.llm.setup.open' | t }}
-      </generic-button>
-      <span class="setup-hint">{{ 'admin.llm.setup.openHint' | t }}</span>
-    </div>
-  }
-
   <p class="scope">
     @if (isCourse()) {
       <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
@@ -34,6 +25,7 @@
     </div>
   } @else if (failed()) {
     <generic-empty-state
+      role="status"
       [title]="'admin.llm.functions.loadError' | t"
       [description]="'admin.llm.common.retryHint' | t"
     >
@@ -71,30 +63,5 @@
         />
       }
     </div>
-  }
-
-  @if (setupOpen()) {
-    <app-llm-course-setup-drawer
-      [keys]="setupKeys()"
-      [models]="setupModels()"
-      [busy]="setupBusy()"
-      [error]="setupError()"
-      [preselect]="setupPreselect()"
-      (submitted)="applySetup($event)"
-      (addKey)="openNewKey()"
-      (closed)="closeSetup()"
-    />
-  }
-  @if (newKeyOpen()) {
-    <app-llm-provider-drawer
-      mode="add"
-      [protocols]="protocols.value()"
-      [busy]="newKeyBusy()"
-      [test]="newKeyTest()"
-      [error]="newKeyError()"
-      (closed)="closeNewKey()"
-      (testRequested)="testNewKey($event)"
-      (added)="useNewKey($event)"
-    />
   }
 </section>

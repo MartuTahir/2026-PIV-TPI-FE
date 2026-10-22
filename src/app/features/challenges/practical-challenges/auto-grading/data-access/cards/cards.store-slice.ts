@@ -12,7 +12,7 @@ import { GradingProfile } from '../auto-grading.models';
 
 import { validateCards } from './card-validation';
 import { slugify, uniqueSlug } from './slug';
-import { TestCard } from './test-card.model';
+import { TestCard, TestCardDraft, TestCardVisibility } from './test-card.model';
 
 /**
  * Maximum number of test cards: each one is worth at least 1 of the 100 points.
@@ -83,6 +83,14 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
       };
 
       return {
+        /**
+         * Replaces every card with the ones read from `grading.yml`, giving each a new uid.
+         * @param drafts cards read from the file, in suite order
+         */
+        loadCards(drafts: readonly TestCardDraft[]): void {
+          patchState(store, { cards: drafts.map(draft => ({ ...draft, uid: newUid() })) });
+        },
+
         /**
          * Appends a card with the default values; refused at 100 cards.
          * @param typeId card type id from the selected profile
@@ -164,6 +172,16 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          */
         toggleCollapsed(uid: string): void {
           updateOne(uid, card => ({ ...card, collapsed: !card.collapsed }));
+        },
+
+        /**
+         * Sets what the student sees of a card's suite; `compileGradingYaml` writes it only when
+         * it is not `tests`.
+         * @param uid card to update
+         * @param visibility chosen visibility
+         */
+        setVisibility(uid: string, visibility: TestCardVisibility): void {
+          updateOne(uid, card => ({ ...card, visibility }));
         },
 
         /**

@@ -89,6 +89,8 @@ export class CohortCardComponent {
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
   readonly view = input<CohortCardView>('cards');
+  /** Whether the card opens Adventure Mode (true) or the course detail (false). */
+  readonly opensAdventure = input(false);
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -184,6 +186,23 @@ export class CohortCardComponent {
 
   onCardEnter(event: Event): void {
     if (event.target === event.currentTarget) {
+      this.openChosenMode();
+    }
+  }
+
+  /** The whole card opens the chosen mode, except clicks on its own controls. */
+  onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    this.openChosenMode();
+  }
+
+  private openChosenMode(): void {
+    if (this.opensAdventure()) {
+      this.openRoadmap.emit(this.cohort());
+    } else {
       this.onViewCohort();
     }
   }

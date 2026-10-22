@@ -7,7 +7,6 @@ describe('mapGradingProfiles', () => {
         {
           id: 'java21-junit',
           display_name: 'Java 21 + JUnit 5',
-          image: 'ghcr.io/lautarogperez/ms-sandbox-java21-runner@sha256:ebc3...',
           desktop_toolchain_image: null,
           card_types: [
             {
@@ -62,7 +61,6 @@ describe('mapGradingProfiles', () => {
       {
         id: 'java21-junit',
         displayName: 'Java 21 + JUnit 5',
-        image: 'ghcr.io/lautarogperez/ms-sandbox-java21-runner@sha256:ebc3...',
         desktopToolchainImage: null,
         cardTypes: [
           {
@@ -127,7 +125,6 @@ describe('mapGradingProfiles', () => {
         {
           id: 'custom-runner',
           display_name: 'Custom Runner',
-          image: 'custom-image:latest',
           desktop_toolchain_image: 'toolchain-image:v1',
           card_types: [],
           limits: {
@@ -153,7 +150,6 @@ describe('mapGradingProfiles', () => {
         {
           id: 'unguarded-profile',
           display_name: 'Unguarded Profile',
-          image: 'img',
           desktop_toolchain_image: null,
           card_types: [],
           limits: undefined,

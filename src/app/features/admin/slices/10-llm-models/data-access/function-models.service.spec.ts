@@ -176,79 +176,40 @@ describe('FunctionModelsService', () => {
     });
     put.flush({});
 
-    let applied: unknown;
-    service
-      .applyCourseSetup(
-        'c 1',
-        {
-          credentialId: 'k1',
-          modelId: 'gpt-oss-120b',
-          kind: 'chat',
-          functions: ['TUTOR', 'MODERATOR'],
-        },
-        'attempt-1',
-      )
-      .subscribe(result => (applied = result));
-    const setup = http.expectOne('/api/llm/courses/c%201/ai-setup');
-    expect(setup.request.method).toBe('POST');
-    expect(setup.request.headers.get('Idempotency-Key')).toBe('attempt-1');
-    expect(setup.request.body).toEqual({
-      credential_id: 'k1',
-      model_id: 'gpt-oss-120b',
-      kind: 'chat',
-      functions: ['tutor', 'moderator'],
-    });
-    setup.flush({
-      credential_id: 'k1',
-      model: { id: 'd9', model_id: 'gpt-oss-120b', kind: 'chat' },
-      functions: [],
-    });
-    expect(applied).toEqual({
-      credentialId: 'k1',
-      model: { id: 'd9', modelId: 'gpt-oss-120b', kind: 'chat' },
-      functions: [],
-    });
-
-    // A new key travels as typed: baseUrl and apiKey keep their names.
-    service
-      .applyCourseSetup(
-        'c 1',
-        {
-          credentialId: null,
-          newCredential: {
-            providerKey: 'openai-compatible',
-            displayName: 'Groq personal',
-            configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
-            secrets: { apiKey: 'gsk_test' },
-          },
-          modelId: 'gpt-oss-120b',
-          kind: 'chat',
-          functions: ['TUTOR'],
-        },
-        'attempt-2',
-      )
-      .subscribe();
-    const fresh = http.expectOne('/api/llm/courses/c%201/ai-setup');
-    expect(fresh.request.body).toEqual({
-      new_credential: {
-        provider_key: 'openai-compatible',
-        display_name: 'Groq personal',
-        configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
-        secrets: { apiKey: 'gsk_test' },
-      },
-      model_id: 'gpt-oss-120b',
-      kind: 'chat',
-      functions: ['tutor'],
-    });
-    fresh.flush({
-      credential_id: 'k2',
-      model: { id: 'd1', model_id: 'm', kind: 'chat' },
-      functions: [],
-    });
-
     service.resetForCourse('c 1', 'MODERATOR').subscribe();
     expect(
       http.expectOne('/api/llm/courses/c%201/model-assignments/moderator').request.method,
     ).toBe('DELETE');
+  });
+
+  it('personalKeys_readActivateAndDeactivateOnTheCoursePath', async () => {
+    const activations = TestBed.runInInjectionContext(() =>
+      service.personalKeysResource(() => 'c 1'),
+    );
+    TestBed.tick();
+    http.expectOne('/api/llm/courses/c%201/personal-keys').flush({
+      items: [
+        {
+          function: 'tutor',
+          owner_user_id: 'u2',
+          mine: false,
+          status: 'ACTIVE',
+          updated_at: '2026-10-21T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(activations.value()[0].ownerUserId).toBe('u2');
+
+    service.activatePersonalKey('c 1', 'generator', 'd9').subscribe();
+    const put = http.expectOne('/api/llm/courses/c%201/personal-keys/generator');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ model_deployment_id: 'd9' });
+    put.flush({});
+
+    service.deactivatePersonalKey('c 1', 'tutor').subscribe();
+    expect(http.expectOne('/api/llm/courses/c%201/personal-keys/tutor').request.method).toBe(
+      'DELETE',
+    );
   });
 });

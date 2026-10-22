@@ -107,21 +107,71 @@ describe('AttendanceStudentPageComponent', () => {
   });
 
   it('shows the totals of the student', () => {
-    expect(host().textContent).toContain('Clases');
+    expect(host().textContent).toContain('de 2 clases');
     expect(host().textContent).toContain('50%');
     expect(host().textContent).toContain('Mis faltas');
   });
 
-  it('draws one column per class with present or absent, and the tags of the class', () => {
-    expect(host().textContent).toContain('13/10');
-    expect(host().textContent).toContain('14/10 · Tarde');
+  it('shows the date, the type, the status and the note of each class', () => {
+    const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
+      th.textContent?.trim(),
+    );
+
+    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado', 'Observación']);
+  });
+
+  it('draws one row per class, the newest first, with present or absent and the tags', () => {
+    const rows = host().querySelectorAll('tbody tr');
+
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('14/10 · Tarde');
+    expect(rows[0].textContent).toContain('Manual');
+    expect(rows[1].textContent).toContain('13/10');
     const cells = host().querySelectorAll('tbody .cell');
-    expect(cells.length).toBe(2);
-    expect(cells[0].textContent).toContain('P');
-    expect(cells[0].textContent).toContain('T');
     // A class without a saved mark is absent, never "unmarked".
-    expect(cells[1].textContent).toContain('A');
-    expect(cells[1].textContent).not.toContain('–');
+    expect(cells[0].textContent).toContain('A');
+    expect(cells[0].textContent).not.toContain('–');
+    expect(cells[1].textContent).toContain('P');
+    expect(cells[1].textContent).toContain('T');
+  });
+
+  it('shows the QR classes with their type, without repeating it next to the date', () => {
+    value.set({
+      ...history,
+      classes: [{ ...history.classes[0], method: 'QR', label: 'QR' }],
+    });
+    fixture.detectChanges();
+    const row = host().querySelector('tbody tr')!;
+
+    expect(row.textContent).toContain('QR');
+    expect(row.textContent).not.toContain('· QR');
+  });
+
+  it('keeps the label the professor wrote on a QR class', () => {
+    value.set({
+      ...history,
+      classes: [{ ...history.classes[0], method: 'QR', label: 'Tarde' }],
+    });
+    fixture.detectChanges();
+
+    expect(host().querySelector('tbody tr')?.textContent).toContain('13/10 · Tarde');
+  });
+
+  it('pages the classes ten at a time', () => {
+    const classes = Array.from({ length: 11 }, (_, index) => ({
+      ...history.classes[0],
+      id: `c${index}`,
+      classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    }));
+    value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
+    fixture.detectChanges();
+
+    expect(host().querySelectorAll('tbody tr').length).toBe(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('shows the pagination even when every class fits in one page', () => {
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('lists present, absent and the tags in the legend, without an unmarked state', () => {
@@ -133,19 +183,20 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().textContent).not.toContain('Sin marcar');
   });
 
-  it('opens the note of a class in a read only window, from the icon of that class', () => {
-    const windows = host().querySelectorAll('tbody app-attendance-observation');
+  it('shows the note of a class in its own column', () => {
+    const notes = Array.from(host().querySelectorAll('tbody tr')).filter(row =>
+      row.textContent?.includes('Avisó que llegaba tarde'),
+    );
 
-    expect(windows.length).toBe(1);
-    expect(windows[0].closest('td')?.textContent).toContain('P');
-    expect(host().querySelector('.observations')).toBeNull();
+    expect(notes.length).toBe(1);
+    expect(host().querySelector('tbody app-attendance-observation')).toBeNull();
   });
 
-  it('shows no note window in the classes without a note', () => {
+  it('shows no note in the classes without a note', () => {
     value.set({ ...history, observationByClass: {} });
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('app-attendance-observation').length).toBe(0);
+    expect(host().textContent).not.toContain('Avisó que llegaba tarde');
   });
 
   it('shows an empty state when there are no classes', () => {
@@ -159,12 +210,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelectorAll('.alert-mark').length).toBe(0);
   });
 
-  it('marks the absences and the percentage with an alert icon once the limit is reached', () => {
+  it('marks the percentage with an alert icon once the limit is reached', () => {
     value.set({ ...history, flagged: true });
     fixture.detectChanges();
     const marks = host().querySelectorAll('.stat .alert-mark');
 
-    expect(marks.length).toBe(2);
+    expect(marks.length).toBe(1);
     expect(marks[0].querySelector('generic-icon')).not.toBeNull();
     expect(marks[0].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
       'Estás en alerta por faltas',
@@ -198,8 +249,8 @@ describe('AttendanceStudentPageComponent', () => {
       stat.textContent?.trim(),
     );
 
-    expect(labels[1]).toContain('Mis faltas');
-    expect(labels[2]).toContain('Mi asistencia');
+    expect(labels[0]).toContain('Mis faltas');
+    expect(labels[1]).toContain('Mi asistencia');
   });
 
   it('offers a retry when the history cannot be loaded', () => {

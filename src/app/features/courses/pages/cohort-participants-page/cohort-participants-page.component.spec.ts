@@ -6,13 +6,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import {
-  GenericEmptyState,
-  GenericSearchField,
-  GenericSelect,
-  GenericSpinner,
-  ToastService,
-} from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSearchField, GenericSelect, ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -604,7 +598,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortBy()).toBe('DEFAULT');
   });
 
-  it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+  it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
     participantsService.mockData.set({
       content: [],
       page: 0,
@@ -617,11 +611,48 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.loading.set(true);
     fixture.detectChanges();
 
-    const spinner = fixture.debugElement.query(By.directive(GenericSpinner));
-    expect(spinner).not.toBeNull();
-    expect((spinner.componentInstance as GenericSpinner).label()).toContain(
+    const host = fixture.nativeElement as HTMLElement;
+    const loading = host.querySelector<HTMLElement>('.loading-skeleton');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.querySelector('[aria-busy]')).toBeNull();
+    expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
       'Cargando nómina de participantes...',
     );
+  });
+
+  it('keeps the loading status region mounted, empties it once loaded, and stays silent on reload with visible rows (CA-4)', () => {
+    const initialRows = participantsService.mockData();
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector<HTMLElement>('[role="status"].tpi-sr-only');
+    expect(status?.textContent?.trim()).not.toBe('');
+
+    participantsService.mockData.set(initialRows);
+    participantsService.loading.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+
+    // Reload while rows are already visible: do not announce loading or hide the table
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"].tpi-sr-only')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+    expect(host.querySelector('app-cohort-participants-table')).not.toBeNull();
   });
 
   it('renders GenericEmptyState when participants query fails (CA-4)', () => {

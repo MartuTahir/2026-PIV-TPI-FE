@@ -98,8 +98,8 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               <app-channel-message-item
                 [message]="message"
                 [institutional]="institutional()"
-                (appeal)="appeal.emit(message)"
                 (reply)="reply.emit(message)"
+                (report)="report.emit(message)"
               />
             }
           }
@@ -125,7 +125,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           />
         }
 
-        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
         <form
@@ -269,11 +269,11 @@ export class DirectConversationViewComponent {
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
 
   readonly send = output<string>();
-  readonly appeal = output<CourseChannelMessage>();
   /** The person picked "Responder" in this message. */
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
   readonly replyCancel = output<void>();
+  readonly report = output<CourseChannelMessage>();
   readonly retry = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();

@@ -40,11 +40,11 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 import {
   GenericButton,
   GenericEmptyState,
+  GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
@@ -73,9 +73,9 @@ function supportsWebgl(): boolean {
     IslandDockCardComponent,
     GenericButton,
     GenericEmptyState,
+    GenericPageLoading,
     GenericSegmented,
     GenericSelect,
-    GenericSpinner,
     TPipe,
   ],
   template: `
@@ -199,10 +199,7 @@ function supportsWebgl(): boolean {
         </generic-button>
       </generic-empty-state>
     } @else {
-      <div class="worlds-loading">
-        <generic-spinner size="lg" [label]="'worldsPage.loading' | t" />
-        <p aria-hidden="true">{{ 'worldsPage.loading' | t }}</p>
-      </div>
+      <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
   styles: `
@@ -281,20 +278,6 @@ function supportsWebgl(): boolean {
       font-size: var(--fs-h4);
       font-weight: 700;
       color: var(--accent-gold-fill);
-    }
-
-    .worlds-loading {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-3);
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      flex: 1;
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
     }
 
     .worlds-stage {
@@ -413,7 +396,7 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(worldSectionOf),
+          sections: roadmap.sections.map(section => worldSectionOf(section)),
         }
       : null;
   });

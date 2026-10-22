@@ -1,5 +1,6 @@
 /**
  * Community domain models and DTOs according to the backend contracts of tpi-community.
+ * Model properties stay camelCase; the caseConverter interceptor maps to snake_case.
  */
 
 export type CohortRole = 'STUDENT' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'GESTOR' | 'ADMIN';
@@ -64,6 +65,184 @@ export interface Forum {
   isArchived: boolean;
   createdByUserId: string;
   createdAt: string;
+}
+
+/** Numeric direction of a vote: 1 for upvote, -1 for downvote. */
+export type VoteValue = 1 | -1;
+
+/** Current active user vote direction: 1 (upvote), -1 (downvote), or 0 (no active vote). */
+export type UserVote = 1 | -1 | 0;
+
+/** Payload sent to cast or toggle a vote. */
+export interface VoteRequest {
+  value: VoteValue;
+}
+
+/** Response received from the backend after casting, changing, or canceling a vote. */
+export interface VoteResponse {
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
+}
+
+// --- Posts and resolutions (HU-C2.2, HU-C7.1) ---------------------------------------
+
+/** Types of posts accepted by the community microservice. */
+export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
+
+/** Lifecycle status of a question or resolution post. */
+export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+
+export interface PostAuthor {
+  userId: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+}
+export interface PostTag {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+/** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
+export interface CreatePostRequest {
+  title: string;
+  contentMarkdown: string;
+  tags: string[];
+  postType: PostType;
+  challengeId?: string | null;
+}
+
+/** Newly persisted question or resolution post returned by the creation endpoint. */
+export interface PostResponse {
+  id: string;
+  forumId: string;
+  cohortId: string;
+  authorUserId: string;
+  postType: PostType;
+  challengeId: string | null;
+  title: string;
+  contentMarkdown: string;
+  status: PostStatus;
+  score: number;
+  answersCount: number;
+  createdAt: string;
+  tags: PostTag[];
+}
+
+export interface PostAttachment {
+  id: string;
+  postId?: string;
+  filename: string;
+  fileSize: number;
+  contentType: string;
+  uploadedByUserId: string;
+  createdAt?: string;
+}
+
+export interface AttachmentDownloadUrl {
+  url: string;
+  expiresAt: string;
+}
+
+/**
+ * Resolves the display filename from the attachment filename property.
+ */
+export function getAttachmentDisplayName(attachment: PostAttachment): string {
+  return attachment.filename || 'file';
+}
+
+/**
+ * Determines whether an attachment represents an image based on MIME type or filename extension.
+ */
+export function isImageAttachment(attachment: PostAttachment): boolean {
+  const type = attachment.contentType?.toLowerCase() ?? '';
+  if (type.startsWith('image/')) {
+    return true;
+  }
+  const name = getAttachmentDisplayName(attachment).toLowerCase();
+  return /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
+export interface PostComment {
+  id: string;
+  authorUserId: string;
+  author: PostAuthor;
+  contentMarkdown: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ThreadAnswer {
+  id: string;
+  postId: string;
+  authorUserId: string;
+  author: PostAuthor;
+  contentMarkdown: string | null;
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
+  isAccepted: boolean;
+  isTeacherValidated: boolean;
+  isHidden: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  comments?: PostComment[];
+}
+
+export interface PostDetail {
+  id: string;
+  cohortId: string;
+  forumId: string;
+  authorUserId: string;
+  author: PostAuthor;
+  postType: PostType;
+  challengeId?: string | null;
+  title: string;
+  contentMarkdown: string | null;
+  status: PostStatus;
+  canonicalPostId?: string | null;
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
+  answersCount: number;
+  viewsCount: number;
+  isFeatured: boolean;
+  isTeacherValidated: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  tags: PostTag[];
+  attachments: PostAttachment[];
+  comments: PostComment[];
+  answers: ThreadAnswer[];
+  page: number;
+  size: number;
+  totalAnswers: number;
+  totalPages: number;
+}
+
+export interface CreateAnswerRequest {
+  contentMarkdown: string;
+}
+
+/** Body of PATCH /api/community/posts/{postId}. */
+export interface UpdatePostRequest {
+  title?: string;
+  tags?: string[];
+  contentMarkdown?: string;
+  reason?: string;
+}
+
+/** Body of PATCH /api/community/answers/{answerId}. */
+export interface UpdateAnswerRequest {
+  contentMarkdown?: string;
+  reason?: string;
 }
 
 // --- Reports and moderation (HU-C6.1, HU-C6.2) ---------------------------------------
@@ -177,3 +356,55 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
+
+/**
+ * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
+ * case-converter interceptor).
+ */
+export interface CreateForumRequest {
+  /** 1 to 150 characters with some non-whitespace content. */
+  title: string;
+  /** Optional; blank is stored as null by the backend. */
+  description?: string;
+  /** Integer >= 0; the backend uses 0 when absent. */
+  displayOrder?: number;
+}
+
+/**
+ * Body of PATCH /api/community/forums/{forumId}. Every field is optional: an absent field keeps
+ * its current value, a blank `description` clears it.
+ */
+export interface UpdateForumRequest {
+  title?: string;
+  description?: string;
+  displayOrder?: number;
+  /** `true` archives the forum, `false` restores it. */
+  isArchived?: boolean;
+}
+
+/** One moderator assignment of a cohort, active or in the history. */
+export interface CohortModerator {
+  readonly id: string;
+  readonly studentUserId: string;
+  readonly assignedByUserId: string;
+  readonly assignedAt: string;
+  /** End of the assignment, or `null` when it does not expire. */
+  readonly expiresAt: string | null;
+  readonly revokedAt: string | null;
+  readonly revokedByUserId: string | null;
+  readonly reason: string | null;
+  readonly revocationReason: string | null;
+  readonly active: boolean;
+}
+
+/** Body of `POST /cohorts/{cohortId}/moderators`. */
+export interface AssignModeratorRequest {
+  readonly studentUserId: string;
+  readonly reason?: string;
+  readonly expiresAt?: string;
+}
+
+/** Body of `DELETE /cohorts/{cohortId}/moderators/{studentUserId}`. */
+export interface RevokeModeratorRequest {
+  readonly revocationReason: string;
+}

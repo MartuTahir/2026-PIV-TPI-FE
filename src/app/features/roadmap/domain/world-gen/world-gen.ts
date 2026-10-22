@@ -56,10 +56,10 @@ import {
   ZOMBIE_CITY_TALL,
   ZOMBIE_CONTAINER_STACK,
   ZOMBIE_JUNK,
+  ZOMBIE_BACKDROP_MAX,
   ZOMBIE_MODELS,
-  ZOMBIE_PATROL,
-  ZOMBIE_WALKERS_MAX,
   ZOMBIE_WASTELAND,
+  zombieThin,
 } from './zombie-assets';
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
@@ -224,6 +224,8 @@ export interface ModulePlaced extends Placed {
   iconKey?: IconKey;
   /** Kind of challenge (absent for the synthetic content tower and market/flag modules). */
   challenge?: ChallengeKind;
+  /** Nodes the tower waits for (`Roadmap.connections`); absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
 }
 export interface AttachmentMarker extends Placed {
   sectionId: string;
@@ -232,6 +234,8 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
+  /** Nodes the chest waits for; absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -522,6 +526,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: m.title,
         iconKey: m.iconKey,
         ...(m.challenge ? { challenge: m.challenge } : {}),
+        ...(m.prerequisites?.length ? { prerequisites: m.prerequisites } : {}),
         ...(cyber ? { s: 1.7 } : {}),
       });
     }
@@ -570,6 +575,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
+        ...(x.prerequisites?.length ? { prerequisites: x.prerequisites } : {}),
       });
     });
 
@@ -931,7 +937,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => {
+  const decorCap = Math.min(40, Math.floor(free.length / 3));
+  const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
     // Same rand() consumption as before (layout must not move): jitter first,
     // then pin the red X marks to the hex center.
@@ -1005,6 +1012,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                       ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
+    // Zombie: one blob prop in seven is dropped (the biome keeps 15% fewer props)
+    if (zombie && i % 14 === 6) return;
     // A blob tile may already carry the main decoration (trees/rocks): never stack two props
     if (decor.some(d => d.q === t.q && d.r === t.r)) return;
     decor.push({
@@ -1092,8 +1101,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   decor.push(...isletDecor);
 
-  // Zombies: a handful rooted on the grass right beside the road (they reach out as you pass,
-  // the engine animates them in place), plus a few campfires a little further out.
+  // Zombies: a handful rooted on the grass a couple of tiles from the road, in the background
+  // (the engine animates them in place), plus a few campfires a little further out.
   if (zombie) {
     const nearRoad = (t: TileRef, d: number): boolean =>
       roads.some(rd => dist(t.q - rd.q, t.r - rd.r) === d);
@@ -1106,15 +1115,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         picked.push(t);
       }
     };
+    const roadGap = (t: TileRef): number =>
+      Math.min(...roads.map(rd => dist(t.q - rd.q, t.r - rd.r)));
+    const zombieMax = zombieThin(6);
     pick(
-      free.filter(t => nearRoad(t, 1)),
-      6,
+      free.filter(t => roadGap(t) === 2),
+      zombieMax,
       3,
     );
     if (picked.length < 4)
       pick(
-        free.filter(t => nearRoad(t, 2)),
-        6,
+        free.filter(t => roadGap(t) === 3),
+        zombieMax,
         2,
       );
     picked.forEach((spot, i) => {
@@ -1447,42 +1459,39 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         }
       }
     }
-    finalWaters
+    const wasteTiles = finalWaters
       .filter((t, i) => !onStreet.has(t.r) && i % 5 === 0)
-      .slice(0, 24)
-      .forEach((t, i) => {
-        decor.push({
-          ...t,
-          model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
-          ox: (rand() - 0.5) * 0.4,
-          oz: (rand() - 0.5) * 0.4,
-          rotY: rand() * Math.PI * 2,
-        });
+      .slice(0, zombieThin(24));
+    wasteTiles.forEach((t, i) => {
+      decor.push({
+        ...t,
+        model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
+        ox: (rand() - 0.5) * 0.4,
+        oz: (rand() - 0.5) * 0.4,
+        rotY: rand() * Math.PI * 2,
       });
+    });
 
-    // Walkers: a few zombies shamble up and down the street (the engine paces them along their
-    // heading). They take the lane beside the barricades and stay on the pieces between them,
-    // so they never walk through the junk. No rand() here: the rest of the layout is unchanged.
-    const walkerModels = [ZOMBIE_MODELS.zombieGreen, ZOMBIE_MODELS.zombieBlue];
-    let walkers = 0;
-    for (const row of streetRows) {
-      streets
-        .filter(s => s.r === row.r)
-        .forEach((piece, i) => {
-          if (i % 4 !== 1 || walkers >= ZOMBIE_WALKERS_MAX) return;
-          const east = walkers % 2 === 0;
-          decor.push({
-            q: piece.q,
-            r: piece.r,
-            ox: piece.ox,
-            oz: east ? 0.38 : -0.38,
-            model: walkerModels[walkers % walkerModels.length],
-            rotY: east ? Math.PI / 2 : -Math.PI / 2,
-            wander: ZOMBIE_PATROL,
-          });
-          walkers++;
-        });
+    // Background zombies: a few stand still in the wasteland, away from the path and off the
+    // street, so none of them blocks the way. No rand() here: the rest of the layout is unchanged.
+    const standing: TileRef[] = [];
+    for (const t of finalWaters) {
+      if (standing.length >= ZOMBIE_BACKDROP_MAX) break;
+      if (onStreet.has(t.r) || wasteTiles.some(w => w.q === t.q && w.r === t.r)) continue;
+      if (roads.some(rd => dist(t.q - rd.q, t.r - rd.r) < 3)) continue;
+      if (standing.some(o => dist(t.q - o.q, t.r - o.r) < 3)) continue;
+      standing.push(t);
     }
+    standing.forEach((t, i) => {
+      decor.push({
+        q: t.q,
+        r: t.r,
+        ox: 0,
+        oz: 0,
+        model: ZOMBIE_CHARACTER_POOL[i % 2],
+        rotY: (i * 2 * Math.PI) / 3,
+      });
+    });
   }
 
   return {

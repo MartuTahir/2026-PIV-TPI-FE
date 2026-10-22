@@ -294,9 +294,10 @@ describe('SubmissionTrackingPageComponent', () => {
     );
 
     expect(button).not.toBeNull();
-    expect(button?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+    expect(button?.textContent?.trim()).toBe('Ver entrega');
+    expect(button?.getAttribute('aria-label')).toBe('Ver entrega de Test Student');
   });
-  it('navigates from a practical attempt row to its evidence panel', () => {
+  it('navigates from a practical attempt row to the teacher review of its delivery', () => {
     hasEvidenceCapability = true;
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -307,7 +308,9 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(link).not.toBeNull();
     link?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'evidence']);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'review'], {
+      queryParams: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+    });
   });
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });

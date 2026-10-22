@@ -14,7 +14,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import {
+  type CourseRoadmap,
+  isForSomeGroups,
+} from '../../data-access/course-roadmaps/course-roadmaps.models';
 
 /** Layout of the list: the same roadmaps and actions as a table or as cards. */
 export type RoadmapsViewMode = 'cards' | 'list';
@@ -52,6 +55,10 @@ export class CourseRoadmapsListComponent {
   readonly viewMode = input<RoadmapsViewMode>('list');
   /** Course archived in Courses: nothing can change, the map can still be opened. */
   readonly readOnly = input(false);
+  /** Names of the groups of the course by id, to say who sees each roadmap (HU-61). */
+  readonly groupNames = input<ReadonlyMap<string, string>>(new Map());
+  /** Courses answered with the groups: an id missing from `groupNames` is a deleted group. */
+  readonly groupsLoaded = input(false);
 
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
@@ -63,6 +70,7 @@ export class CourseRoadmapsListComponent {
     { key: 'name', header: this.i18n.t('courseRoadmaps.columns.name') },
     { key: 'primary', header: this.i18n.t('courseRoadmaps.columns.primary') },
     { key: 'progressScope', header: this.i18n.t('courseRoadmaps.columns.xp') },
+    { key: 'audience', header: this.i18n.t('courseRoadmaps.columns.audience') },
     { key: 'actions', header: this.i18n.t('courseRoadmaps.columns.actions'), align: 'right' },
   ]);
 
@@ -72,9 +80,32 @@ export class CourseRoadmapsListComponent {
       name: roadmap.name,
       primary: roadmap.isPrimary,
       progressScope: roadmap.progressScope,
+      audience: this.audienceOf(roadmap),
       actions: '',
     })),
   );
+
+  /**
+   * Who sees the roadmap, in words: everyone, or the names of its groups plus how many of them
+   * were deleted in Courses. While Courses did not answer, only the number of groups.
+   */
+  audienceOf(roadmap: CourseRoadmap): string {
+    if (!isForSomeGroups(roadmap)) return this.i18n.t('courseRoadmaps.audience.all');
+    const groupIds = roadmap.groupIds ?? [];
+    if (!this.groupsLoaded()) {
+      return this.i18n.t('courseRoadmaps.audience.someGroups', { count: groupIds.length });
+    }
+    const names = groupIds.flatMap(id => this.groupNames().get(id) ?? []);
+    const deleted = groupIds.length - names.length;
+    if (deleted === 0) return names.join(', ');
+    if (names.length === 0) {
+      return this.i18n.t('courseRoadmaps.audience.onlyDeleted', { count: deleted });
+    }
+    return this.i18n.t('courseRoadmaps.audience.withDeleted', {
+      names: names.join(', '),
+      count: deleted,
+    });
+  }
 
   private readonly byId = computed(
     () => new Map(this.roadmaps().map(roadmap => [roadmap.roadmapId, roadmap])),

@@ -28,7 +28,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 
       <div class="actions">
         <generic-button
-          variant="cyan"
+          variant="primary"
           size="md"
           [disabled]="!selectedAvatar()"
           (click)="continue()"

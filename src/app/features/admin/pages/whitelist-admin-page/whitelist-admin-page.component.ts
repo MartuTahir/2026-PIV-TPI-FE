@@ -37,6 +37,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
 function whitelistProblem(
@@ -86,6 +87,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
   selector: 'app-whitelist-admin-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     RoleLabelPipe,
     GenericBadge,

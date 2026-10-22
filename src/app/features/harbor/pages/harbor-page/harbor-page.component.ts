@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -24,6 +24,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
@@ -64,8 +65,8 @@ function readInitialMoment(): AtmosphereMode {
   selector: 'app-harbor-page',
   standalone: true,
   imports: [
-    RouterLink,
     TPipe,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSegmented,
@@ -84,14 +85,13 @@ function readInitialMoment(): AtmosphereMode {
             {{ 'courses.harbor.subtitle' | t }}
           </generic-text>
         </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [routerLink]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
+        <app-back-link
           class="harbor-back-btn"
-        >
-          ← {{ (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t }}
-        </generic-button>
+          [to]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
+          [label]="
+            (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t
+          "
+        />
       </header>
 
       <div class="harbor-stage">
@@ -105,8 +105,8 @@ function readInitialMoment(): AtmosphereMode {
 
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
-            <generic-spinner size="lg" />
-            <span class="harbor-overlay-label">
+            <generic-spinner size="lg" [label]="'courses.harbor.loading' | t" />
+            <span class="harbor-overlay-label" aria-hidden="true">
               {{ 'courses.harbor.loading' | t }}
             </span>
           </div>
@@ -409,13 +409,14 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.onWindowResize);
     }
-    this.bootHarbor();
+    void this.loadAvatarAndBoot();
   }
 
   ngOnDestroy(): void {
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.onWindowResize);
     }
+    this.avatars.flush();
     this.harbor3d.destroy();
   }
 
@@ -441,6 +442,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     this.editorMode.set(false);
     this.setSidebarWidth();
     this.harbor3d.endAvatarEditor();
+    this.avatars.flush();
   }
 
   protected onTodChange(val: string): void {
@@ -467,6 +469,17 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+  }
+
+  /**
+   * Loads the student's global avatar before the 3D stage reads it, so the harbor always starts
+   * with the same character as every course and device.
+   */
+  private async loadAvatarAndBoot(): Promise<void> {
+    this.loading3d.set(true);
+    await this.avatars.load();
+    this.avatarConfig.set(this.avatars.read() ?? sanitizeModularConfig(null));
+    this.bootHarbor();
   }
 
   private bootHarbor(): void {

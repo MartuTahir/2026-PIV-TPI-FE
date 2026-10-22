@@ -34,7 +34,8 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'attempts/:attemptId',
-    title: () => inject(I18nPort).t('practicalReview.title'),
+    // The screen where the attempt is solved, not its review: that has its own route below.
+    title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
   },
   {
@@ -44,6 +45,18 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
         m => m.EvidencePanelPageComponent,
+      ),
+  },
+  {
+    // The teacher opens the same review as the student, with telemetry as a tab. The mode comes
+    // from this route's data, so a user with both roles still gets the review of the route.
+    path: 'attempts/:attemptId/review',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    data: { reviewMode: 'teacher' },
+    loadComponent: () =>
+      import('../practical-review/pages/practical-review-page/practical-review-page.component').then(
+        m => m.PracticalReviewPageComponent,
       ),
   },
   {

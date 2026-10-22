@@ -20,7 +20,57 @@
   }
 </div>
 
-<p class="status">{{ 'practicalReview.code.readOnly' | t }}</p>
+@if (reviewable()) {
+  <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
+    @if (draftCount() > 0) {
+      <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
+    } @else {
+      <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
+    }
+    <div class="review-action">
+      @if (draftCount() === 0) {
+        <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
+      }
+      @if (!regradeHidden()) {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="!canRegrade()"
+          (click)="regradeRequest.emit()"
+        >
+          {{ 'practicalReview.code.review.regrade.action' | t }}
+        </generic-button>
+      }
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="!canPublish()"
+        (click)="openPublish()"
+      >
+        {{ 'practicalReview.code.review.publish' | t }}
+      </generic-button>
+    </div>
+    <div class="regrade-status" role="status">
+      @if (regradeResult(); as result) {
+        <p class="regrade-result">{{ result }}</p>
+      } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
+        <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
+      }
+    </div>
+    @if (barNotice(); as key) {
+      <generic-callout tone="danger" density="compact" class="review-notice">
+        {{ key | t }}
+      </generic-callout>
+    }
+  </section>
+}
+
+<p class="status">
+  {{
+    (reviewable() ? 'practicalReview.code.review.readOnlyTeacher' : 'practicalReview.code.readOnly')
+      | t
+  }}
+</p>
 
 @switch (state()) {
   @case ('loading') {
@@ -156,10 +206,26 @@
                         class="row"
                         [class.row-add]="item.row.kind === 'add'"
                         [class.row-del]="item.row.kind === 'del'"
+                        [class.row-selected]="inRange(entry.box.path, item.row.newLine ?? 0)"
                         [attr.data-file]="entry.box.path"
                         [attr.data-old-line]="item.row.oldLine"
                         [attr.data-new-line]="item.row.newLine"
                       >
+                        @if (reviewable() && item.row.newLine; as line) {
+                          <generic-button
+                            class="comment-trigger"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            data-comment-trigger
+                            [attr.data-comment-file]="entry.box.path"
+                            [attr.data-comment-line]="line"
+                            [ariaLabel]="commentLineLabel(line)"
+                            (click)="onCommentTrigger(entry.box.path, line, $event.shiftKey)"
+                          >
+                            <generic-icon name="plus" [size]="12" />
+                          </generic-button>
+                        }
                         @if (view() === 'changes') {
                           <span class="ln">{{ item.row.oldLine }}</span>
                         }
@@ -202,6 +268,76 @@
                     @case ('notice') {
                       <p class="notice">{{ 'practicalReview.code.diffUnavailable' | t }}</p>
                     }
+                    @case ('composer') {
+                      <ng-container [ngTemplateOutlet]="composerForm" />
+                    }
+                    @case ('comment') {
+                      @if (isEditing(item.comment.commentId)) {
+                        <ng-container [ngTemplateOutlet]="composerForm" />
+                      } @else {
+                        <article
+                          class="thread"
+                          [class.thread-draft]="item.comment.draft"
+                          [attr.data-comment-id]="item.comment.commentId"
+                        >
+                          <header class="thread-head">
+                            <generic-avatar [name]="reviewerName()" size="sm" />
+                            <span class="thread-author">{{ reviewerName() }}</span>
+                            @if (item.comment.draft) {
+                              <generic-badge size="sm" tone="gold" appearance="outline">
+                                {{ 'practicalReview.code.review.pending' | t }}
+                              </generic-badge>
+                            } @else {
+                              <span class="thread-meta">
+                                {{ publishedLabel(item.comment.publishedAt) }}
+                              </span>
+                            }
+                            <span class="thread-meta">{{ lineLabel(item.comment) }}</span>
+                          </header>
+                          <p class="thread-body">{{ item.comment.body }}</p>
+                          @if (item.comment.suggestion !== null) {
+                            <div class="suggestion">
+                              <p class="suggestion-title">
+                                {{ 'practicalReview.code.review.suggested' | t }}
+                              </p>
+                              @for (text of suggestionDiff(item.comment).removed; track $index) {
+                                <div class="suggestion-row is-removed">
+                                  <span class="sign" aria-hidden="true">-</span>
+                                  <span class="code">{{ text }}</span>
+                                </div>
+                              }
+                              @for (text of suggestionDiff(item.comment).added; track $index) {
+                                <div class="suggestion-row is-added">
+                                  <span class="sign" aria-hidden="true">+</span>
+                                  <span class="code">{{ text }}</span>
+                                </div>
+                              }
+                            </div>
+                          }
+                          @if (item.comment.draft) {
+                            <div class="thread-actions">
+                              <generic-button
+                                variant="quiet"
+                                size="sm"
+                                [disabled]="reviewBusy()"
+                                (click)="startEdit(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.edit' | t }}
+                              </generic-button>
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                destructive
+                                [disabled]="reviewBusy()"
+                                (click)="removeComment(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.delete' | t }}
+                              </generic-button>
+                            </div>
+                          }
+                        </article>
+                      }
+                    }
                   }
                 }
               </div>
@@ -223,4 +359,112 @@
       }
     </generic-empty-state>
   }
+}
+
+<ng-template #composerForm>
+  @if (composer(); as composer) {
+    <div
+      class="composer"
+      data-composer
+      role="group"
+      [attr.aria-label]="composerTitle(composer)"
+      (keydown.escape)="closeComposer()"
+    >
+      <p class="composer-title">{{ composerTitle(composer) }}</p>
+      <generic-textarea
+        [label]="'practicalReview.code.review.bodyLabel' | t"
+        [rows]="3"
+        [value]="composer.body"
+        [error]="fieldError('body')"
+        (valueChange)="setBody($event)"
+      />
+      @if (composer.suggesting) {
+        <generic-textarea
+          [label]="'practicalReview.code.review.suggestionLabel' | t"
+          [hint]="'practicalReview.code.review.suggestionHint' | t"
+          [rows]="4"
+          [value]="composer.suggestion"
+          [error]="fieldError('suggestion')"
+          (valueChange)="setSuggestion($event)"
+        />
+        <div>
+          <generic-button variant="ghost" size="sm" (click)="toggleSuggestion()">
+            {{ 'practicalReview.code.review.removeSuggestion' | t }}
+          </generic-button>
+        </div>
+      } @else {
+        <div>
+          <generic-button variant="secondary" size="sm" (click)="toggleSuggestion()">
+            {{ 'practicalReview.code.review.suggest' | t }}
+          </generic-button>
+        </div>
+      }
+      @if (saveNotice(); as key) {
+        <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+      }
+      <div class="composer-actions">
+        <generic-button variant="ghost" size="sm" (click)="closeComposer()">
+          {{ 'practicalReview.code.review.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="!canSubmit(composer)"
+          (click)="submitComposer()"
+        >
+          {{
+            (composer.commentId === null
+              ? 'practicalReview.code.review.add'
+              : 'practicalReview.code.review.saveEdit'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </div>
+  }
+</ng-template>
+
+@if (reviewable()) {
+  <generic-modal
+    size="md"
+    [title]="'practicalReview.code.review.publishTitle' | t"
+    [open]="publishOpen()"
+    [dismissable]="!reviewBusy()"
+    (closed)="cancelPublish()"
+  >
+    <p class="status">
+      {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
+    </p>
+    <generic-textarea
+      [label]="'practicalReview.code.review.summaryLabel' | t"
+      [hint]="'practicalReview.code.review.summaryHint' | t"
+      [rows]="3"
+      [value]="publishSummary()"
+      (valueChange)="setPublishSummary($event)"
+    />
+    @if (publishNotice(); as key) {
+      <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+    }
+    <div footer class="modal-actions">
+      <generic-button variant="ghost" [disabled]="reviewBusy()" (click)="cancelPublish()">
+        {{ 'practicalReview.code.review.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!canPublish()" (click)="confirmPublish()">
+        {{ 'practicalReview.code.review.publish' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (reviewable()) {
+  <generic-confirm-modal
+    destructive
+    [title]="'practicalReview.code.review.deleteTitle' | t"
+    [message]="'practicalReview.code.review.deleteConfirm' | t"
+    [confirmLabel]="'practicalReview.code.review.delete' | t"
+    [cancelLabel]="'practicalReview.code.review.cancel' | t"
+    [open]="pendingDelete() !== null"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
 }
