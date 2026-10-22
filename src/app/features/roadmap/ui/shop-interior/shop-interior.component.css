@@ -157,6 +157,17 @@
   transition: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .veil-icon {
+    animation: none;
+  }
+
+  .veil {
+    transition: none;
+  }
+}
+
 @keyframes veil-spin {
   to {
     transform: rotate(360deg);

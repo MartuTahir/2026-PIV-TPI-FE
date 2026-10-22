@@ -80,7 +80,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
             <generic-button variant="secondary" size="sm" (click)="startExit()">
               <generic-icon name="close" [size]="16" />
               {{ 'shop.exit' | t }}
-              <kbd class="shop-kbd">ESC</kbd>
+              <kbd class="shop-kbd">{{ 'common.keyboard.escape' | t }}</kbd>
             </generic-button>
           </generic-tooltip>
         </div>

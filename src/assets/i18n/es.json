@@ -18950,5 +18950,10 @@
   },
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
+  },
+  "common": {
+    "keyboard": {
+      "escape": "Esc"
+    }
   }
 }
