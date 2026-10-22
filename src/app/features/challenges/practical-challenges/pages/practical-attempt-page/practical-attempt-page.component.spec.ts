@@ -332,16 +332,22 @@ describe('PracticalAttemptPageComponent', () => {
     );
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    expect(textOf(fixture)).toContain('Elegí la opción de cada hueco directamente en el código.');
-    const code = elementOf(fixture).querySelector('pre.code-fill');
+    expect(textOf(fixture)).toContain('Arrastrá cada opción a su hueco');
+    const root = elementOf(fixture);
+    const code = root.querySelector('pre.code-fill');
     expect(code?.textContent).toContain('if (');
     expect(code?.textContent).not.toContain('[[1]]');
-    const select = code?.querySelector<HTMLSelectElement>('generic-select select');
-    if (!select) throw new Error('No blank select in the code');
-    expect(select.labels?.[0]?.textContent).toContain('Hueco 1');
-    select.value = 'a[i] > max';
-    select.dispatchEvent(new Event('change'));
+    // The blank is an empty slot in the code; its options wait in its own pool below.
+    expect(code?.querySelector('.code-slot')?.textContent).toContain('Hueco 1');
+    const poolChips = (): HTMLButtonElement[] =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('#pool-cond .option-chip'));
+    expect(poolChips().map(chip => chip.textContent?.trim())).toEqual(['a[i] > max', 'a[i] < max']);
+
+    // A click places the option in its blank and takes it out of the pool.
+    poolChips()[0].click();
     fixture.detectChanges();
+    expect(code?.querySelector('.code-slot .option-chip')?.textContent?.trim()).toBe('a[i] > max');
+    expect(poolChips().map(chip => chip.textContent?.trim())).toEqual(['a[i] < max']);
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
@@ -349,6 +355,39 @@ describe('PracticalAttemptPageComponent', () => {
       bug_ranges: [],
       blanks: { cond: 'a[i] > max' },
     });
+  });
+
+  it('sends the option of a blank back to its pool with a click, and drops only within the blank', async () => {
+    await load(
+      bugHunting({
+        challenge_type: ChallengeType.CodeCompletion,
+        source: 'int [[1]] = [[2]];',
+        line_count: 1,
+        blanks: [
+          { blank_id: 'name', number: 1, options: ['x', 'y'] },
+          { blank_id: 'value', number: 2, options: ['1', '2'] },
+        ],
+        answer: { bug_ranges: [], blanks: { name: 'x' } },
+      }),
+    );
+    const root = elementOf(fixture);
+    const page = fixture.componentInstance;
+
+    // Each pool is connected to its own slot only.
+    const pools = Array.from(root.querySelectorAll<HTMLElement>('.pool-options'));
+    expect(pools.map(pool => pool.id)).toEqual(['pool-name', 'pool-value']);
+    expect(
+      page.poolOf({ blankId: 'name', number: 1, kind: 'OPTIONS', options: ['x', 'y'] }),
+    ).toEqual(['y']);
+
+    root.querySelector<HTMLButtonElement>('.code-slot .option-chip')?.click();
+    fixture.detectChanges();
+    expect(page.answer().blanks).toEqual({});
+    expect(
+      Array.from(root.querySelectorAll('#pool-name .option-chip')).map(chip =>
+        chip.textContent?.trim(),
+      ),
+    ).toEqual(['x', 'y']);
   });
 
   it('lets the student write the blanks of a challenge without options', async () => {

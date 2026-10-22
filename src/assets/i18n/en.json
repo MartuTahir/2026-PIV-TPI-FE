@@ -17230,8 +17230,11 @@
     },
     "blanks": {
       "title": "Complete the code",
-      "hint": "Pick the option of each blank straight in the code.",
+      "hint": "Drag each option to its blank or click it to place it. To take it out, click the option in the blank.",
       "label": "Blank {{ n }}",
+      "placeOption": "Place \"{{ option }}\" in blank {{ n }}",
+      "removeChosen": "Take \"{{ option }}\" out of blank {{ n }}",
+      "poolEmpty": "You already placed an option in this blank.",
       "choose": "Pick an option",
       "hintWritten": "Write straight into each blank of the code."
     },

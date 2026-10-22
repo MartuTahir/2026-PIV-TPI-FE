@@ -17230,8 +17230,11 @@
     },
     "blanks": {
       "title": "Completá el código",
-      "hint": "Elegí la opción de cada hueco directamente en el código.",
+      "hint": "Arrastrá cada opción a su hueco o hacé clic en ella para ponerla. Para sacarla, hacé clic en la opción que está en el hueco.",
       "label": "Hueco {{ n }}",
+      "placeOption": "Poner «{{ option }}» en el hueco {{ n }}",
+      "removeChosen": "Sacar «{{ option }}» del hueco {{ n }}",
+      "poolEmpty": "Ya pusiste una opción en este hueco.",
       "choose": "Elegí una opción",
       "hintWritten": "Escribí directamente en cada hueco del código."
     },

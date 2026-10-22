@@ -11,18 +11,18 @@ import {
   untracked,
 } from '@angular/core';
 
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCountdownTimer,
   GenericGradeBadge,
   GenericIcon,
   GenericIconButton,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
   GenericPageLoading,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
@@ -85,7 +85,7 @@ const BLANK_PLACEHOLDER = /\[\[(\d+)\]\]/g;
 const MIN_BLANK_WIDTH = 10;
 const MAX_BLANK_WIDTH = 40;
 
-/** Characters an options blank keeps for the arrow of the select. */
+/** Characters an options blank keeps around its longest option, for the padding of the chip. */
 const SELECT_ARROW_WIDTH = 5;
 
 /** A piece of the code: plain text, or the place of a blank. */
@@ -106,15 +106,17 @@ interface CodeSegment {
   selector: 'app-practical-attempt-page',
   imports: [
     AttemptEntryComponent,
+    CdkDrag,
+    CdkDropList,
     CodeLinePickerComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCountdownTimer,
     GenericGradeBadge,
     GenericIcon,
     GenericIconButton,
     GenericInput,
-    GenericSelect,
     GenericPageLoading,
     GenericStatusIcon,
     SqlAttemptComponent,
@@ -241,16 +243,80 @@ interface CodeSegment {
               [value]="answer().blanks[blank.blankId] ?? ''"
               [disabled]="locked()"
               (valueChange)="chooseBlank(blank.blankId, $event)"
-            />} @else {<generic-select
-              class="code-fill-blank code-fill-blank--select"
+            />} @else {@let chosen = answer().blanks[blank.blankId];<span
+              class="code-slot"
+              cdkDropList
+              [id]="'slot-' + blank.blankId"
+              [cdkDropListConnectedTo]="['pool-' + blank.blankId]"
+              [cdkDropListDisabled]="locked()"
+              [class.code-slot-empty]="!chosen"
               [style.width.ch]="selectWidth(blank)"
-              [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
-              [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
-              [options]="optionsOf(blank.options)"
-              [value]="answer().blanks[blank.blankId] ?? ''"
-              [disabled]="locked()"
-              (valueChange)="chooseBlank(blank.blankId, $event)"
-            />}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+              (cdkDropListDropped)="dropOnSlot(blank.blankId, $event)"
+              >@if (chosen) {<button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                class="option-chip"
+                cdkDrag
+                [cdkDragData]="chosen"
+                [cdkDragDisabled]="locked()"
+                [disabled]="locked()"
+                [attr.aria-label]="
+                  'inlineAttempt.blanks.removeChosen' | t: { option: chosen, n: blank.number }
+                "
+                (click)="chooseBlank(blank.blankId, '')"
+              >{{ chosen }}</button>} @else {<span class="code-slot-label">{{
+                'inlineAttempt.blanks.label' | t: { n: blank.number }
+              }}</span>}</span>}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+
+            <!-- One pool per blank: its options only go to its own blank (the lists are connected
+                 to that slot alone), by dragging them or with a click. -->
+            @if (!writtenBlanks()) {
+              <div class="pools">
+                @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                  <div class="pool">
+                    <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
+                      {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                    </h3>
+                    <div
+                      class="pool-options"
+                      cdkDropList
+                      cdkDropListOrientation="mixed"
+                      [id]="'pool-' + blank.blankId"
+                      [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
+                      [cdkDropListDisabled]="locked()"
+                      [attr.aria-labelledby]="'pool-title-' + blank.blankId"
+                      role="group"
+                      (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
+                    >
+                      @for (option of poolOf(blank); track option) {
+                        <button
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          class="option-chip"
+                          cdkDrag
+                          [cdkDragData]="option"
+                          [cdkDragDisabled]="locked()"
+                          [disabled]="locked()"
+                          [attr.aria-label]="
+                            'inlineAttempt.blanks.placeOption'
+                              | t: { option: option, n: blank.number }
+                          "
+                          (click)="chooseBlank(blank.blankId, option)"
+                        >
+                          {{ option }}
+                        </button>
+                      } @empty {
+                        <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
           </section>
         }
 
@@ -586,12 +652,36 @@ export class PracticalAttemptPageComponent {
   }
 
   /**
-   * Options of a blank for the select.
-   * @param options the options of the blank
-   * @returns the select options
+   * Options still in the pool of a blank: the one placed in it is in its slot.
+   * @param blank the blank
+   * @returns its options, without the chosen one
    */
-  optionsOf(options: readonly string[]): GenericSelectOption[] {
-    return options.map(option => ({ value: option, label: option }));
+  poolOf(blank: InlineBlank): readonly string[] {
+    const chosen = this.answer().blanks[blank.blankId];
+    return blank.options.filter(option => option !== chosen);
+  }
+
+  /**
+   * An option dragged from its pool into its slot: it is placed there, sending the one there back
+   * to the pool. The slot only accepts the options of its own blank.
+   * @param blankId the blank of the slot
+   * @param event the drop
+   */
+  dropOnSlot(blankId: string, event: CdkDragDrop<unknown, unknown, string>): void {
+    if (event.previousContainer !== event.container) {
+      this.chooseBlank(blankId, event.item.data);
+    }
+  }
+
+  /**
+   * The option of a slot dragged back to its pool: the blank is left empty.
+   * @param blankId the blank of the pool
+   * @param event the drop
+   */
+  dropOnPool(blankId: string, event: CdkDragDrop<unknown, unknown, string>): void {
+    if (event.previousContainer !== event.container) {
+      this.chooseBlank(blankId, '');
+    }
   }
 
   /**
