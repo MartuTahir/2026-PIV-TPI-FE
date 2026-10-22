@@ -152,17 +152,3 @@ export interface TeacherPanelResponse {
   courseApprovalRate: number | null;
   freshness: DataFreshness;
 }
-
-/** CSAT KPIs of a course, built from aggregated counts only. */
-export interface CsatKpi {
-  courseId: string;
-  /** Answers per star, keyed by "1" to "5". */
-  distribution: Record<string, number>;
-  responses: number;
-  abstentions: number;
-  satisfiedPct: number | null;
-  detractorPct: number | null;
-  insufficientSample: boolean;
-  availableAfterCourseClose: boolean;
-  freshness: DataFreshness;
-}
