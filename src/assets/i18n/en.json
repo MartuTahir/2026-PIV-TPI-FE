@@ -9338,10 +9338,6 @@
     "emptyDescription": "Manage your courses from My Courses.",
     "recentCourses": {
       "title": "My active courses",
-      "prev": "Previous courses",
-      "next": "Next courses",
-      "scrollLeft": "Scroll left",
-      "scrollRight": "Scroll right",
       "emptyTitle": "No active courses",
       "emptyDescription": "You are not enrolled in any active course yet.",
       "continue": "Continue course"

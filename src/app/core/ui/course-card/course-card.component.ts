@@ -147,20 +147,20 @@ export interface CourseCardData {
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 1rem;
-      padding: 1.25rem;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
     }
 
     .banner {
       display: flex;
       align-items: flex-end;
-      min-height: 7.5rem;
-      padding: 1rem 1.25rem;
+      aspect-ratio: 1 / 1;
+      padding: 1rem 1.125rem;
       background:
         repeating-linear-gradient(
           135deg,
-          transparent 0 1.1rem,
-          color-mix(in srgb, white 7%, transparent) 1.1rem 2.2rem
+          transparent 0 1rem,
+          color-mix(in srgb, white 7%, transparent) 1rem 2rem
         ),
         linear-gradient(
           135deg,
@@ -174,7 +174,7 @@ export interface CourseCardData {
 
     .name {
       margin: 0;
-      font-size: 1.75rem;
+      font-size: 1.5rem;
       font-weight: 800;
       line-height: 1.15;
 
@@ -192,9 +192,9 @@ export interface CourseCardData {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem 1rem;
+      gap: 0.375rem 0.75rem;
       margin: 0;
-      padding: 0.625rem 0.875rem;
+      padding: 0.5rem 0.75rem;
       border: 1px solid var(--tpi-border);
       border-radius: var(--radius-control, 6px);
       font-size: var(--fs-small);

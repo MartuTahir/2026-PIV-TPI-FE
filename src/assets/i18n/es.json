@@ -9338,10 +9338,6 @@
     "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
     "recentCourses": {
       "title": "Mis cursos activos",
-      "prev": "Cursos anteriores",
-      "next": "Cursos siguientes",
-      "scrollLeft": "Desplazar a la izquierda",
-      "scrollRight": "Desplazar a la derecha",
       "emptyTitle": "Sin cursos activos",
       "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
       "continue": "Continuar cursada"
