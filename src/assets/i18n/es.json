@@ -18222,6 +18222,24 @@
         "gone": "Ya no existe"
       }
     },
+    "report": {
+      "action": "Reportar",
+      "title": "Reportar contenido",
+      "subtitle": "{{ kind }} de {{ author }}",
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Elegí un motivo",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Obligatoria si elegís «Otro».",
+      "descriptionPlaceholder": "Contanos qué pasó…",
+      "descriptionRequired": "Contanos qué pasó: es obligatorio si elegís «Otro».",
+      "submit": "Enviar",
+      "cancel": "Cancelar",
+      "success": "Gracias, lo revisaremos",
+      "duplicate": {
+        "title": "Ya reportaste este contenido",
+        "description": "Está en revisión. No hace falta reportarlo de nuevo."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Ocultar contenido",
@@ -18267,6 +18285,20 @@
     },
     "errors": {
       "readOnly": "La comunidad está archivada",
+      "report": {
+        "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
+        "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
+        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "conflict": "Ya reportaste este contenido",
+        "readOnly": "La comunidad está archivada y ya no recibe reportes.",
+        "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
+        "tooMany": "Enviaste muchos reportes seguidos. Esperá unos segundos y volvé a intentar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y tu reporte no se envió. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al guardar tu reporte y no se envió. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede enviar reportes al servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió enviar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
       "hide": {
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
@@ -18324,6 +18356,8 @@
         "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
       },
       "field": {
+        "reportReason": "Elegí uno de los motivos de la lista.",
+        "description": "Contá qué pasa en la descripción: es obligatoria cuando el motivo es «Otro».",
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",

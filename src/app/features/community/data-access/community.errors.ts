@@ -4,7 +4,7 @@ import { ApiError } from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
 export type CommunityAction =
-  'hide' | 'dismiss' | 'restore' | 'load' | 'publish' | 'assign' | 'revoke';
+  'report' | 'hide' | 'dismiss' | 'restore' | 'load' | 'publish' | 'assign' | 'revoke';
 
 /**
  * Why a community call failed, from the reader's side. Every action has its own message for
@@ -23,6 +23,9 @@ export type CommunityFailureCause =
   | 'server'
   | 'contract'
   | 'unexpected';
+
+/** Key of the message shown when the reader already reported the content (409 on `report`). */
+export const REPORT_DUPLICATE_KEY = 'community.errors.report.conflict';
 
 /**
  * Problem slugs the community endpoints and the gateway answer, by cause. They are plain
@@ -67,6 +70,7 @@ const PUBLISH_SLUG_MAP: Readonly<Record<string, string>> = {
  * wire, camelCase when the body went through the case converter).
  */
 const FIELD_BY_NAME: Readonly<Record<string, string>> = {
+  description: 'description',
   resolution_notes: 'resolutionNotes',
   resolutionNotes: 'resolutionNotes',
   report_id: 'reportId',
@@ -146,13 +150,13 @@ export function communityFailureCause(error: unknown): CommunityFailureCause {
 }
 
 /** Field of a 422 the reader can fix, as an i18n key suffix, or `null` when none applies. */
-function invalidField(error: unknown): string | null {
+function invalidField(error: unknown, action: CommunityAction): string | null {
   if (!(error instanceof ApiError)) return null;
   const errors = (error.problem as unknown as { errors?: unknown }).errors;
   if (!Array.isArray(errors)) return null;
   for (const entry of errors as FieldError[]) {
     const name = typeof entry?.field === 'string' ? entry.field : '';
-    if (name === 'reason') return 'moderationReason';
+    if (name === 'reason') return action === 'report' ? 'reportReason' : 'moderationReason';
     if (name in FIELD_BY_NAME) return FIELD_BY_NAME[name];
   }
   return null;
@@ -175,7 +179,7 @@ export function describeCommunityFailure(error: unknown, action: CommunityAction
   }
   const cause = communityFailureCause(error);
   if (cause === 'invalid') {
-    const field = invalidField(error);
+    const field = invalidField(error, action);
     if (field) return `community.errors.field.${field}`;
   }
   return `community.errors.${action}.${cause}`;

@@ -18222,6 +18222,24 @@
         "gone": "No longer exists"
       }
     },
+    "report": {
+      "action": "Report",
+      "title": "Report content",
+      "subtitle": "{{ kind }} by {{ author }}",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Pick a reason",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Required when you pick “Other”.",
+      "descriptionPlaceholder": "Tell us what happened…",
+      "descriptionRequired": "Tell us what happened: it is required when you pick “Other”.",
+      "submit": "Send",
+      "cancel": "Cancel",
+      "success": "Thanks, we will look into it",
+      "duplicate": {
+        "title": "You already reported this content",
+        "description": "It is under review. There is no need to report it again."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Hide content",
@@ -18267,6 +18285,20 @@
     },
     "errors": {
       "readOnly": "The community is archived",
+      "report": {
+        "offline": "We could not send the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before the report was sent. Sign in again and report it again.",
+        "forbidden": "You cannot report in this cohort because you are not an active member.",
+        "notFound": "This content no longer exists (it was deleted), so there is nothing to report.",
+        "conflict": "You already reported this content",
+        "readOnly": "The community is archived and no longer takes reports.",
+        "invalid": "Check the reason and the description: if you picked “Other”, describe what is wrong.",
+        "tooMany": "You sent many reports in a row. Wait a few seconds and try again.",
+        "unavailable": "The community service is not available right now and your report was not sent. Try again in a few minutes.",
+        "server": "The server had a problem saving your report and it was not sent. Try again in a while.",
+        "contract": "This version of the app cannot send reports to the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
       "hide": {
         "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
@@ -18324,6 +18356,8 @@
         "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
       },
       "field": {
+        "reportReason": "Pick one of the reasons in the list.",
+        "description": "Describe what is wrong: the description is required when the reason is “Other”.",
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
         "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
