@@ -474,6 +474,7 @@ describe('PracticalReviewPageComponent', () => {
     component.selectTab('technical');
     await tick();
     http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+    http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
     await tick();
     const code = root.querySelector('app-submission-code-viewer');
     expect(code).not.toBeNull();
@@ -783,7 +784,28 @@ describe('PracticalReviewPageComponent', () => {
   describe('code review', () => {
     const REVIEWS = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
 
-    it('never reads the code review in student mode', async () => {
+    it('reads the published rounds from the student route, never the teacher one', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      http.expectNone(PRACTICAL('a1', 'code-reviews'));
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectNone(REVIEWS);
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({
+        published: [{ summary: null, published_at: '2026-10-20T12:00:00Z', comments: [] }],
+      });
+      await tick();
+
+      expect(fixture.componentInstance.reviewList()?.draft).toBeUndefined();
+      expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
+    });
+
+    it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
       http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
@@ -793,8 +815,13 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http
+        .expectOne(PRACTICAL('a1', 'code-reviews'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
       await tick();
-      http.expectNone(REVIEWS);
+
+      expect(fixture.componentInstance.reviewList()).toBeNull();
+      expect(fixture.componentInstance.diff.value()).toBeDefined();
     });
 
     it('reads the code review for the teacher once the code is open', async () => {
@@ -810,7 +837,61 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       expect(fixture.componentInstance.reviewList()).toEqual({ published: [], draft: null });
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectNone(PRACTICAL('a1', 'code-reviews'));
       await tick();
+    });
+  });
+
+  describe('inline attempts', () => {
+    const missing = { status: 404, statusText: 'Not Found' };
+
+    const openWithoutCorrection = async (): Promise<void> => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush({}, missing);
+      http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
+      await tick();
+    };
+
+    it('shows the result of the attempt when it was solved in the browser', async () => {
+      await openWithoutCorrection();
+      http.expectOne('/api/practical-challenge/attempts/a1').flush({
+        id: 'a1',
+        practical_challenge_id: 'c1',
+        resolution_mode: 'INLINE',
+      });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 50,
+        items: [{ item_id: 'bugs', correct: true }],
+      });
+      await tick();
+
+      expect(text()).toContain('inlineAttempt.result.bugsFound');
+      expect(text()).not.toContain('practicalReview.technical.unavailable');
+    });
+
+    it('keeps the notice of a missing correction for an attempt solved on the desktop', async () => {
+      await openWithoutCorrection();
+      http.expectOne('/api/practical-challenge/attempts/a1').flush({
+        id: 'a1',
+        practical_challenge_id: 'c1',
+        resolution_mode: 'WORKSPACE',
+      });
+      await tick();
+
+      expect(text()).toContain('practicalReview.technical.unavailable');
+      http.expectNone(PRACTICAL('a1', 'inline/result'));
+    });
+
+    it('does not ask how the attempt was solved when it has a correction', async () => {
+      await openReady();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+      http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
+      await tick();
+
+      http.expectNone('/api/practical-challenge/attempts/a1');
     });
   });
 
@@ -823,6 +904,8 @@ describe('PracticalReviewPageComponent', () => {
         .flush({ attempt_id: 'a1', files_available: true });
       await tick();
       fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
       await tick();
     };
 
@@ -838,6 +921,7 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.codeOpen.set(true);
       await tick();
       http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(PRACTICAL('a1', 'code-reviews')).flush({ published: [] });
       await tick();
       expect(text()).toContain('practicalReview.code.readOnly');
       http.expectNone(PRACTICAL('a1', 'submission/files'));

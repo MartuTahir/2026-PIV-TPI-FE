@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { RichContentComponent } from '../rich-content/rich-content.component';
 
 import {
   SectionResponse,
@@ -27,7 +27,7 @@ interface VisibilityAction {
 @Component({
   selector: 'app-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, RichContentComponent, TPipe],
   template: `
     <article
       class="section-card"
@@ -59,7 +59,7 @@ interface VisibilityAction {
 
       <div class="card-body">
         @if (section().description) {
-          <div class="section-description rich-content" [innerHTML]="renderedDescription()"></div>
+          <app-rich-content class="section-description" [html]="section().description" />
         } @else {
           <p class="section-description empty">{{ 'courses.sectionCard.noDescription' | t }}</p>
         }
@@ -204,59 +204,6 @@ interface VisibilityAction {
       color: var(--tpi-text);
     }
 
-    .rich-content :where(p, ul, ol, pre, blockquote, table) {
-      margin: 0 0 0.75rem;
-    }
-
-    .rich-content :where(h1, h2, h3, h4, h5, h6) {
-      margin: 0 0 0.5rem;
-      color: var(--tpi-text);
-      line-height: 1.25;
-    }
-
-    .rich-content :where(ul, ol) {
-      padding-inline-start: 1.5rem;
-    }
-
-    .rich-content :where(a) {
-      color: var(--tpi-primary);
-      text-decoration: underline;
-      text-underline-offset: 0.15em;
-    }
-
-    .rich-content :where(button) {
-      padding: 0.45rem 0.75rem;
-      color: var(--tpi-text);
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-    }
-
-    .rich-content :where(pre) {
-      max-width: 100%;
-      overflow-x: auto;
-      padding: 0.75rem;
-      background: var(--tpi-bg);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-    }
-
-    .rich-content :where(table) {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .rich-content :where(th, td) {
-      padding: 0.5rem;
-      text-align: start;
-      border: 1px solid var(--tpi-border);
-    }
-
-    .rich-content :where(th) {
-      color: var(--tpi-text);
-      background: var(--tpi-bg);
-    }
-
     .section-description.empty {
       color: var(--tpi-text-secondary);
       font-style: italic;
@@ -293,8 +240,6 @@ interface VisibilityAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionCardComponent {
-  private readonly sanitizer = inject(DomSanitizer);
-
   readonly section = input.required<SectionResponse>();
   /** Whether write actions (edit, show/hide, baja) are available for the current role. */
   readonly canWrite = input<boolean>(false);
@@ -324,14 +269,6 @@ export class SectionCardComponent {
           ariaLabel: 'courses.sectionListCard.showAria',
         };
   });
-
-  /**
-   * Section descriptions are authored HTML from the trusted course editor.
-   * Keep the markup intact so rich content such as styles and buttons renders.
-   */
-  readonly renderedDescription = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.section().description ?? ''),
-  );
 
   onViewSection(): void {
     this.viewSection.emit(this.section());

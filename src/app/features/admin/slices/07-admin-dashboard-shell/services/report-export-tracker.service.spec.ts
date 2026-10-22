@@ -1,14 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { CourseLookupService } from '../../../data-access/course-lookup.service';
 
-import { ExportService } from './export.service';
+import { ExportService } from '../../../../../core/services/export.service';
 import { ReportExportJob } from './report-export.models';
-import { ReportExportService } from './report-export.service';
+import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
 import { ReportExportTracker } from './report-export-tracker.service';
+
+/** The error the auth interceptor propagates for a problem+json response. */
+function apiError(status: number, detail = 'Backend technical detail'): ApiError {
+  const problem: ProblemDetails = {
+    type: 'https://api.example/errors/some-type',
+    title: 'Backend title',
+    status,
+    detail,
+    instance: '/backoffice/reports/exports',
+    requestId: 'req-1',
+  };
+  return new ApiError(problem, null);
+}
 
 function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   return {
@@ -38,6 +55,7 @@ describe('ReportExportTracker', () => {
   };
   let saveBlob: ReturnType<typeof vi.fn>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let courseNames: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
 
   beforeEach(() => {
     requestSubject = new Subject<ReportExportJob>();
@@ -50,10 +68,13 @@ describe('ReportExportTracker', () => {
     };
     saveBlob = vi.fn();
     toast = { success: vi.fn(), error: vi.fn() };
+    courseNames = signal<ReadonlyMap<string, string>>(new Map([['CURS-2W2', 'Programación IV']]));
 
     TestBed.configureTestingModule({
       providers: [
         ReportExportTracker,
+        provideSpanishI18n(),
+        { provide: CourseLookupService, useValue: { names: courseNames } },
         { provide: ReportExportService, useValue: api },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: ToastService, useValue: toast },
@@ -97,26 +118,86 @@ describe('ReportExportTracker', () => {
       expect(tracker.jobs()).toEqual([]);
     });
 
-    it('shows the backend message of any other failed request', () => {
-      tracker.request({ exportType: 'COHORT_SUMMARY' });
-      requestSubject.error(
-        new HttpErrorResponse({
-          status: 400,
-          error: { message: 'Course ID is mandatory for cohort and panel reports' },
-        }),
-      );
+    it('explains a 403 on a platform-wide export as lacking permissions for the report', () => {
+      tracker.request({ exportType: 'PARAMETERS_AUDIT' });
+      requestSubject.error(new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }));
 
-      expect(tracker.error()).toBe('Course ID is mandatory for cohort and panel reports');
+      expect(tracker.error()).toBe('No tenés permisos para exportar este reporte.');
+      expect(tracker.submitting()).toBe(false);
+      expect(tracker.jobs()).toEqual([]);
     });
 
-    it('keeps the job with the reason when the follow-up gives up', () => {
+    it('explains an ApiError 403 on a per-course export as a course out of scope', () => {
+      tracker.request({ exportType: 'TEACHER_PANEL', courseId: 'OTHER' });
+      requestSubject.error(apiError(403));
+
+      expect(tracker.error()).toBe('No tenés acceso a los reportes de ese curso.');
+    });
+
+    it('explains an ApiError 403 on a platform-wide export as lacking permissions', () => {
+      tracker.request({ exportType: 'PARAMETERS_AUDIT' });
+      requestSubject.error(apiError(403));
+
+      expect(tracker.error()).toBe('No tenés permisos para exportar este reporte.');
+    });
+
+    it('explains an ApiError 404 as an export that cannot be found', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.error(apiError(404));
+
+      expect(tracker.error()).toBe('No encontramos ese export. Volvé a generarlo.');
+    });
+
+    it('explains a raw HTTP 404 as an export that cannot be found', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.error(new HttpErrorResponse({ status: 404 }));
+
+      expect(tracker.error()).toBe('No encontramos ese export. Volvé a generarlo.');
+    });
+
+    it('shows a generic translated text for any other failure, never the backend detail or status', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY' });
+      requestSubject.error(apiError(409, 'Course ID is mandatory for cohort and panel reports'));
+
+      expect(tracker.error()).toBe(
+        'No pudimos completar la solicitud. Probá de nuevo en unos segundos.',
+      );
+      expect(tracker.error()).not.toContain('mandatory');
+      expect(tracker.error()).not.toContain('409');
+    });
+
+    it('does not echo the body or the status of a raw HTTP error either', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY' });
+      requestSubject.error(
+        new HttpErrorResponse({ status: 400, error: { message: 'export_type is mandatory' } }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No pudimos completar la solicitud. Probá de nuevo en unos segundos.',
+      );
+    });
+
+    it('keeps the job with the translated reason when the follow-up gives up', () => {
       tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
       requestSubject.next(job());
 
-      trackSubject.error(new Error('El export sigue en proceso.'));
+      trackSubject.error(new ExportFollowTimeoutError());
 
       expect(tracker.jobs()[0].status).toBe('PENDING');
-      expect(tracker.jobs()[0].errorMessage).toBe('El export sigue en proceso.');
+      expect(tracker.jobs()[0].errorMessage).toBe(
+        'El export sigue en proceso. Volvé a generarlo en unos minutos.',
+      );
+    });
+
+    it('translates a failed follow-up status check without leaking the backend text', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.next(job());
+
+      trackSubject.error(apiError(500, 'NullPointerException at ExportJob'));
+
+      expect(tracker.jobs()[0].errorMessage).toBe(
+        'No pudimos completar la solicitud. Probá de nuevo en unos segundos.',
+      );
     });
   });
 
@@ -129,8 +210,17 @@ describe('ReportExportTracker', () => {
       const blob = new Blob(['a,b']);
       downloadSubject.next(blob);
 
-      expect(saveBlob).toHaveBeenCalledWith(blob, 'resumen-de-curso-CURS-2W2.csv');
+      expect(saveBlob).toHaveBeenCalledWith(blob, 'resumen-de-curso-programacion-iv.csv');
       expect(tracker.downloadingJobId()).toBeNull();
+    });
+
+    it('names the file without the course id when the name is not known', () => {
+      courseNames.set(new Map());
+
+      tracker.download(job({ status: 'COMPLETED' }));
+      downloadSubject.next(new Blob(['a,b']));
+
+      expect(saveBlob).toHaveBeenCalledWith(expect.anything(), 'resumen-de-curso-curso.csv');
     });
 
     it('does not download a job that is not completed or while another download runs', () => {
@@ -151,15 +241,35 @@ describe('ReportExportTracker', () => {
       downloadSubject.error(new HttpErrorResponse({ status: 410 }));
 
       expect(tracker.jobs()[0].status).toBe('EXPIRED');
+      expect(tracker.jobs()[0].errorMessage).toBe(
+        'El enlace de descarga venció. Volvé a generar el archivo.',
+      );
       expect(tracker.error()).toBeNull();
       expect(saveBlob).not.toHaveBeenCalled();
     });
 
-    it('shows any other download failure', () => {
+    it('marks the job as expired when the link is gone and the error is an ApiError (410)', () => {
+      const completed = job({ status: 'COMPLETED' });
+      tracker.jobs.set([completed]);
+
+      tracker.download(completed);
+      downloadSubject.error(apiError(410));
+
+      expect(tracker.jobs()[0].status).toBe('EXPIRED');
+      expect(tracker.jobs()[0].errorMessage).toBe(
+        'El enlace de descarga venció. Volvé a generar el archivo.',
+      );
+      expect(tracker.error()).toBeNull();
+    });
+
+    it('shows any other download failure with the generic translated text', () => {
       tracker.download(job({ status: 'COMPLETED' }));
       downloadSubject.error(new HttpErrorResponse({ status: 500, error: null }));
 
-      expect(tracker.error()).toBe('La solicitud falló (500).');
+      expect(tracker.error()).toBe(
+        'No pudimos completar la solicitud. Probá de nuevo en unos segundos.',
+      );
+      expect(tracker.error()).not.toContain('500');
       expect(tracker.downloadingJobId()).toBeNull();
     });
   });
@@ -180,7 +290,32 @@ describe('ReportExportTracker', () => {
       expect(tracker.readyJob()?.jobId).toBe('job-1');
       expect(toast.success).toHaveBeenCalledWith(
         'Tu CSV está listo',
-        'Resumen de curso (CURS-2W2)',
+        'Resumen de curso (Programación IV)',
+      );
+    });
+
+    it('names the course of the announcement, never its id', () => {
+      courseNames.set(new Map());
+      startExport();
+
+      trackSubject.next(job({ status: 'COMPLETED' }));
+
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Resumen de curso (Curso sin nombre)',
+      );
+    });
+
+    it('announces a platform export with the whole platform as its scope', () => {
+      startExport();
+
+      trackSubject.next(
+        job({ status: 'COMPLETED', exportType: 'PARAMETERS_AUDIT', courseId: null }),
+      );
+
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Auditoría de parámetros (Toda la plataforma)',
       );
     });
 
@@ -192,13 +327,13 @@ describe('ReportExportTracker', () => {
       expect(toast.success).toHaveBeenCalledTimes(1);
     });
 
-    it('announces a failed export with its reason and leaves no ready notice', () => {
+    it('announces a failed export in plain Spanish, not with the technical reason', () => {
       startExport();
-      trackSubject.next(job({ status: 'FAILED', errorMessage: 'No hay datos del curso' }));
+      trackSubject.next(job({ status: 'FAILED', errorMessage: 'Export failed' }));
 
       expect(toast.error).toHaveBeenCalledWith(
         'No se pudo generar el CSV',
-        'No hay datos del curso',
+        'No pudimos generar el archivo. Probá de nuevo en unos segundos.',
       );
       expect(tracker.readyJob()).toBeNull();
     });

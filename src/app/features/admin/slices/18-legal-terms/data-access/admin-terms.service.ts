@@ -10,6 +10,8 @@ import {
   AdminTermsVersionRequest,
   LegalSettings,
   ScheduleTermsVersionRequest,
+  TermsAuditFilters,
+  TermsAuditPage,
 } from './admin-terms.model';
 
 /**
@@ -30,6 +32,13 @@ function toWireBody(body: AdminTermsVersionRequest): Record<string, unknown> {
   return wire;
 }
 
+/** The day after a `YYYY-MM-DD`, as the same text (UTC calendar arithmetic). */
+function nextDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 /** Admin data access for publishing/scheduling terms-of-service versions (DEC-T07). */
 @Injectable({ providedIn: 'root' })
 export class AdminTermsService {
@@ -37,6 +46,27 @@ export class AdminTermsService {
 
   versionsResource(): HttpResourceRef<AdminTermsVersion[] | undefined> {
     return this.http.resource<AdminTermsVersion[]>(() => API.adminTermsVersions);
+  }
+
+  /**
+   * The audit log, newest first, one page at a time. Nothing is asked while `query` gives nothing
+   * (the audit is closed), and every filter that is left empty stays out of the request.
+   */
+  auditResource(
+    query: () => { filters: TermsAuditFilters; page: number; size: number } | undefined,
+  ): HttpResourceRef<TermsAuditPage | undefined> {
+    return this.http.resource<TermsAuditPage>(() => {
+      const asked = query();
+      if (!asked) return undefined;
+      const { filters, page, size } = asked;
+      const params: Record<string, string | number> = { page, size };
+      if (filters.action) params['action'] = filters.action;
+      if (filters.version.trim()) params['version'] = filters.version.trim();
+      if (filters.user.trim()) params['user'] = filters.user.trim();
+      if (filters.from) params['from'] = `${filters.from}T00:00:00Z`;
+      if (filters.to) params['to'] = `${nextDay(filters.to)}T00:00:00Z`;
+      return { url: API.adminTermsAudit, params };
+    });
   }
 
   settingsResource(): HttpResourceRef<LegalSettings | undefined> {
