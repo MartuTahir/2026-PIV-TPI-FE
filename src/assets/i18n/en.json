@@ -7249,7 +7249,21 @@
           "retry": "Retry",
           "emptyTitle": "No history",
           "emptyBody": "No additional changes are recorded for {{ key }}.",
-          "loadError": "The parameter history could not be loaded."
+          "loadError": "The parameter history could not be loaded.",
+          "pageTitle": "History",
+          "inForce": "Current",
+          "loadedBy": "Loaded by",
+          "initialValue": "Initial value",
+          "noReason": "No reason",
+          "unchanged": "Unchanged: {{ fields }}",
+          "help": {
+            "versionHistory": {
+              "title": "Version history",
+              "step1": "Each version is a value saved for the parameter; the top one, «Current», is the one in use today.",
+              "step2": "Each version shows when and who loaded it, the reason, and what changed from the previous one.",
+              "step3": "The first version shows the «Initial value»; versions are never edited or deleted."
+            }
+          }
         },
         "catalog": {
           "loading": "Loading parameters catalog...",
