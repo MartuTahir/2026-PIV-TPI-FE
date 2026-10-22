@@ -856,27 +856,59 @@ describe('ThreadPageComponent', () => {
       expect(component.editingAnswerId()).toBe('answer-1');
       expect(component.editAnswerContent()).toBe(answer.contentMarkdown);
 
-      // Validate empty content
+      // Validate empty content and missing reason (since answer is third-party)
       component.editAnswerContent.set('');
+      component.editAnswerReason.set('');
       component.submitEditAnswer();
       expect(component.editAnswerSubmitted()).toBe(true);
       expect(component.editAnswerIssues().content).toBe(
         'community.thread.edit.errors.contentRequired',
       );
+      expect(component.editAnswerIssues().reason).toBe(
+        'community.thread.edit.errors.reasonRequired',
+      );
       expect(communityService.updateAnswer).not.toHaveBeenCalled();
 
-      // Fix content and submit
+      // Fix content and set reason, then submit
       const updatedAnswer: ThreadAnswer = {
         ...answer,
         contentMarkdown: 'Respuesta editada y clara',
       };
       communityService.updateAnswer.mockReturnValue(of(updatedAnswer));
       component.editAnswerContent.set('Respuesta editada y clara');
+      component.editAnswerReason.set('Corrección de estilo y claridad');
 
       component.submitEditAnswer();
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Respuesta editada y clara',
+        reason: 'Corrección de estilo y claridad',
+      });
+      expect(component.editingAnswerId()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
+    });
+
+    it('submits answer edit without reason when current user is answer author', () => {
+      const answer = mockPost.answers[0];
+      store.setMe({
+        ...store.me()!,
+        userId: answer.authorUserId,
+      });
+
+      const updatedAnswer: ThreadAnswer = {
+        ...answer,
+        contentMarkdown: 'Mi propia respuesta editada',
+      };
+      communityService.updateAnswer.mockReturnValue(of(updatedAnswer));
+
+      component.startEditAnswer(answer);
+      expect(component.isAnswerReasonRequired()).toBe(false);
+
+      component.editAnswerContent.set('Mi propia respuesta editada');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: 'Mi propia respuesta editada',
       });
       expect(component.editingAnswerId()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
@@ -957,12 +989,41 @@ describe('ThreadPageComponent', () => {
       const answer = mockPost.answers[0];
       component.startEditAnswer(answer);
       component.editAnswerContent.set('Contenido válido y suficiente');
+      component.editAnswerReason.set('Motivo para editar respuesta ajena');
       component.submitEditAnswer();
 
       expect(component.isUpdatingAnswer()).toBe(false);
       expect(toastService.error).toHaveBeenCalledWith(
         'No tenés permisos para realizar esta acción.',
       );
+    });
+
+    it('handles 422 validation server error when editing answer', () => {
+      communityService.updateAnswer.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/validation',
+                title: 'Validation Failed',
+                status: 422,
+                detail: 'Invalid content format',
+                instance: '/answers/answer-1',
+                requestId: 'req-val-ans-1',
+              },
+              'validation',
+            ),
+        ),
+      );
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Contenido válido y suficiente');
+      component.editAnswerReason.set('Motivo válido');
+      component.submitEditAnswer();
+
+      expect(component.isUpdatingAnswer()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
     });
 
     it('warns and does not start answer edit when post edit has unsaved changes', () => {
