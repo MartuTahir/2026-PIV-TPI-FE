@@ -6102,8 +6102,8 @@
         "alertsAndThresholds": {
           "title": "Alertas y umbrales de monitoreo",
           "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
-          "step2": "Cada 15 minutos se miden los umbrales habilitados. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
-          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez, en las activas de un curso."
+          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
         }
       }
     },
@@ -6156,9 +6156,9 @@
       "help": {
         "reportBuilder": {
           "title": "Reportes dinámicos",
-          "step1": "Elegís curso, período y métricas, que son las columnas. Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso.",
-          "step2": "El período va de 7 a 180 días, contando el de inicio y el de fin, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba (Argentina).",
-          "step3": "Una plantilla guarda la definición para volver a generarla, y solo la ve quien la creó."
+          "step1": "Elegís período, métricas (las columnas) y curso; un administrador puede dejarlo en todos los cursos.",
+          "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
+          "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
         }
       }
     },
@@ -6590,13 +6590,13 @@
           "title": "Saldo por proveedor",
           "step1": "Aportado es el total declarado para el proveedor; Consumido, el gasto estimado; Restante, la diferencia, y % Consumido, Consumido sobre Aportado.",
           "step2": "Son totales acumulados. «Fijar saldo total» reemplaza el total aportado, no le suma. Hoy todos los saldos son declarados: ninguno se lee del proveedor.",
-          "step3": "Los importes se calculan con los tokens y una tabla de precios, no con la factura, y no incluyen los cursos con la IA desactivada."
+          "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
         "domainUsage": {
           "title": "Consumo por dominio",
           "step1": "El dominio es la función que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
-          "step2": "Desde y Hasta son días completos en UTC; por defecto, la última semana. No se cuentan los cursos con la IA desactivada.",
-          "step3": "Errores son las llamadas que no terminaron bien, y Tasa de error, Errores ÷ Llamadas. Los costos se estiman con los tokens y una tabla de precios."
+          "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
+          "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
         }
       },
       "state": {
@@ -6815,7 +6815,6 @@
         "viewMode": "Modo de vista",
         "filterFrom": "Desde",
         "filterTo": "Hasta",
-        "includeNonAi": "Incluir cursos sin IA",
         "filtersAria": "Filtros de consumo",
         "searchPlaceholder": "Buscar dominio...",
         "actions": "Acciones",
@@ -6968,7 +6967,6 @@
       "providers": {
         "tableCaption": "Saldo por proveedor",
         "title": "Saldo por proveedor",
-        "includeNonAi": "Incluir cursos sin IA",
         "emptyTitle": "No hay proveedores con consumo",
         "emptyDescription": "No se registraron consumos de IA ni saldos activos en el sistema.",
         "viewMode": "Modo de visualización",
@@ -7086,9 +7084,6 @@
         "errorsHistorical": "de errores (histórico)",
         "withError": "con error",
         "unprocessedEvents": "Eventos que no se pudieron procesar",
-        "statusHealthy": "Saludable",
-        "statusDegraded": "Con errores",
-        "statusStale": "Sin actividad",
         "ageMinutes": "hace {{ minutes }} min",
         "ageHours": "hace {{ hours }} h",
         "ageHoursMinutes": "hace {{ hours }} h {{ minutes }} min",
@@ -7120,13 +7115,31 @@
             "title": "Monitor de datos",
             "step1": "Muestra los eventos que los demás temas de la plataforma le envían al Backoffice, agrupados por el tema que los publica.",
             "step2": "Procesados son los eventos aceptados; Duplicados, reenvíos de un evento ya recibido, que se descartan; Errores, los que no se pudieron procesar.",
-            "step3": "Son totales acumulados. Última hora cuenta los aceptados en los últimos 60 minutos. La pantalla se actualiza sola cada 5 segundos."
+            "step3": "Son totales acumulados. Última hora cuenta los aceptados en los últimos 60 minutos. La pantalla se actualiza sola cada 5 segundos mientras está a la vista."
           },
           "sourceStates": {
             "title": "Estado de cada tema",
-            "step1": "Atrasado: pasaron más minutos que el umbral de frescura (PAR-23, 15 por defecto) sin recibir eventos. Sin eventos: el tema todavía no publicó.",
+            "step1": "Atrasado: pasaron más minutos que el umbral de frescura (PAR-23, 15 por defecto) sin eventos aceptados. Sin eventos: el tema todavía no tiene ninguno aceptado.",
             "step2": "Con errores: está al día, pero más del 5 % de sus eventos fallaron. La tasa de error es Errores ÷ (Procesados + Errores) desde el inicio; los duplicados no cuentan.",
             "step3": "Al día: recibió eventos dentro del umbral y no más del 5 % falló. Los temas que necesitan atención aparecen primero."
+          }
+        },
+        "health": {
+          "noEvents": {
+            "label": "Sin eventos",
+            "detail": "Sin eventos: esta fuente todavía no publicó ningún evento."
+          },
+          "delayed": {
+            "label": "Atrasado"
+          },
+          "withErrors": {
+            "label": "Con errores",
+            "detail": "Con errores: más del {{ percent }} % de los eventos recibidos fallaron (histórico)."
+          },
+          "upToDate": {
+            "label": "Al día",
+            "detail": "Al día: recibió eventos en los últimos {{ minutes }} min.",
+            "detailWithErrors": "Al día: recibió eventos en los últimos {{ minutes }} min y no más del {{ percent }} % de sus eventos fallaron."
           }
         }
       },
@@ -7988,7 +8001,6 @@
           "started": "Inicio",
           "finished": "Fin"
         },
-        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "emptyDimensions": "Sin errores por dimensión.",
         "otherFieldsTitle": "Otros campos",
         "emptyOtherFields": "Sin otros campos.",
@@ -7999,7 +8011,8 @@
           "inProgress": "En proceso",
           "queued": "En cola",
           "cancelled": "Cancelada"
-        }
+        },
+        "notPassedTitle": "Por qué no aprobó"
       },
       "verdict": {
         "title": "Calibración del evaluador activo",

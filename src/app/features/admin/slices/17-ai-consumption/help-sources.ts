@@ -3,13 +3,13 @@ import type { AI_CONSUMPTION_HELP_TOPICS } from './help-topics';
 
 /** Contract of the consumption answers: every one carries the `estimated` mark. */
 const MODELS =
-  '2026-PIV-TPI-FE:src/app/features/admin/slices/17-ai-consumption/data-access/ai-consumption.models.ts (L110, L139-141)';
+  '2026-PIV-TPI-FE@76a79545a:src/app/features/admin/slices/17-ai-consumption/data-access/ai-consumption.models.ts (L110, L139-141)';
 
 /** Notice the screens showed before the help: costs come from tokens and a price table. */
 const ESTIMATED_NOTE =
-  '2026-PIV-TPI-FE:src/app/features/admin/slices/17-ai-consumption/ui/estimated-amounts-note/estimated-amounts-note.component.ts (L7-10)';
+  '2026-PIV-TPI-FE@76a79545a:src/app/features/admin/slices/17-ai-consumption/ui/estimated-amounts-note/estimated-amounts-note.component.ts (L7-10)';
 
-/** The note that the amounts are estimated keeps the words Luciano Paz defined for it. */
+/** The note that the amounts are estimated and may differ from the invoice keeps the words of Luciano Paz. */
 const ESTIMATED_OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-20';
 
 /** The definitions of the providers and domains screens were written and approved here. */
@@ -25,6 +25,10 @@ const AI_CALL_DOMAIN =
 /** Errors of a domain: the calls whose outcome is not OK or VALID. */
 const CURRENT_QUERIES =
   'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/adapter/out/persistence/AiConsumptionRepository.java';
+
+/** Funds of a provider: declaring them sets the current total, it does not add to it. */
+const CURRENT_FUNDS_SERVICE =
+  'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiProviderFundsService.java';
 
 /** Screens of providers and domains, at the commit the definitions were checked against. */
 const CURRENT_SLICE = '2026-PIV-TPI-FE@76a79545a:src/app/features/admin';
@@ -80,7 +84,7 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   balanceByProvider: [
     `${CURRENT_CONTRACT} (L184-190, L2497-2504, L6172-6179)`,
     `${CURRENT_SLICE}/slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component.ts (L93-94, L460)`,
-    `${FUNDS_SERVICE} (L85-95)`,
+    `${CURRENT_FUNDS_SERVICE} (L97-102, L126-128)`,
     MODELS,
     ESTIMATED_NOTE,
     ESTIMATED_OWNER,

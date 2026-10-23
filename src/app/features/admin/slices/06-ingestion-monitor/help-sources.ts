@@ -12,7 +12,7 @@ const PAR23_SEED =
 /** Slice of the screen, at the commit the definitions were checked against. */
 const SLICE = '2026-PIV-TPI-FE@76a79545a:src/app/features/admin/slices/06-ingestion-monitor';
 
-/** Page: the reload every 5 seconds while the tab is visible. */
+/** Page: the reload every 5 seconds, skipped while the tab is hidden. */
 const PAGE = `${SLICE}/pages/ingestion-monitor-page/ingestion-monitor-page.component.ts`;
 
 /** Overview: the counters of each source and the order by state. */
@@ -36,14 +36,14 @@ export const INGESTION_MONITOR_HELP_SOURCES: Readonly<
   dataMonitor: [
     `${STATS_SERVICE} (L58-59, L84-95, L188-204)`,
     `${PAGE} (L32-33, L291-307)`,
-    `${SUMMARY_PANEL} (L652-669)`,
+    `${SUMMARY_PANEL} (L77-79, L218-240)`,
     OWNER,
   ],
   sourceStates: [
     `${STATS_SERVICE} (L43-53, L133-152, L154-171, L206-223)`,
     PAR23_SEED,
-    `${HEALTH_BADGE} (L311-392)`,
-    `${SUMMARY_PANEL} (L811-836)`,
+    `${HEALTH_BADGE} (L7-8, L25-36, L54-88)`,
+    `${SUMMARY_PANEL} (L382-407)`,
     OWNER,
   ],
 };

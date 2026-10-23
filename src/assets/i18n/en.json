@@ -6102,8 +6102,8 @@
         "alertsAndThresholds": {
           "title": "Alerts and monitoring thresholds",
           "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "Enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
-          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once, on the active alerts of a course."
+          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
         }
       }
     },
@@ -6156,9 +6156,9 @@
       "help": {
         "reportBuilder": {
           "title": "Dynamic reports",
-          "step1": "You pick the course, period and metrics, which are the columns. Group by splits the rows by week, challenge, risk level or course.",
-          "step2": "The period goes from 7 to 180 days, counting the first and the last, and starts with the last 30. Days are counted in Córdoba (Argentina) time.",
-          "step3": "A template saves the definition to generate it again, and only its creator sees it."
+          "step1": "You pick the period, the metrics (the columns) and the course; an administrator can leave it on every course.",
+          "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
+          "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
         }
       }
     },
@@ -6590,13 +6590,13 @@
           "title": "Balance by provider",
           "step1": "Funded is the total declared for the provider; Consumed, the estimated spend; Remaining, the difference; and % Consumed, Consumed over Funded.",
           "step2": "They are cumulative totals. “Set total balance” replaces the funded total; it does not add to it. Today every balance is declared: none is read from the provider.",
-          "step3": "Amounts are computed from the tokens and a price table, not from the invoice, and leave out courses with AI turned off."
+          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
         "domainUsage": {
           "title": "Usage by domain",
           "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
-          "step2": "From and To are whole days in UTC; by default, the last week. Courses with AI turned off are not counted.",
-          "step3": "Errors are the calls that did not end well, and Error rate, Errors ÷ Calls. Costs are estimated from the tokens and a price table."
+          "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }
       },
       "state": {
@@ -6815,7 +6815,6 @@
         "viewMode": "View mode",
         "filterFrom": "From",
         "filterTo": "To",
-        "includeNonAi": "Include courses without AI",
         "filtersAria": "Consumption filters",
         "searchPlaceholder": "Search domain...",
         "actions": "Actions",
@@ -6968,7 +6967,6 @@
       "providers": {
         "tableCaption": "Balance by provider",
         "title": "Balance by provider",
-        "includeNonAi": "Include courses without AI",
         "emptyTitle": "No providers with consumption",
         "emptyDescription": "No AI consumption or active balances were recorded in the system.",
         "viewMode": "View mode",
@@ -7086,9 +7084,6 @@
         "errorsHistorical": "of errors (historical)",
         "withError": "with error",
         "unprocessedEvents": "Events that could not be processed",
-        "statusHealthy": "Healthy",
-        "statusDegraded": "Degraded",
-        "statusStale": "Inactive",
         "ageMinutes": "{{ minutes }} min ago",
         "ageHours": "{{ hours }} h ago",
         "ageHoursMinutes": "{{ hours }} h {{ minutes }} min ago",
@@ -7120,13 +7115,31 @@
             "title": "Data monitor",
             "step1": "It shows the events the other topics of the platform send to the Backoffice, grouped by the topic that publishes them.",
             "step2": "Processed are the accepted events; Duplicates, resends of an event already received, which are discarded; Errors, the ones that could not be processed.",
-            "step3": "They are cumulative totals. Last hour counts the ones accepted in the last 60 minutes. The screen updates itself every 5 seconds."
+            "step3": "They are cumulative totals. Last hour counts the ones accepted in the last 60 minutes. The screen updates itself every 5 seconds while it is on screen."
           },
           "sourceStates": {
             "title": "State of each topic",
-            "step1": "Delayed: more minutes than the freshness threshold (PAR-23, 15 by default) went by without events. No events: the topic has not published yet.",
+            "step1": "Delayed: more minutes than the freshness threshold (PAR-23, 15 by default) went by without accepted events. No events: the topic has none accepted yet.",
             "step2": "With errors: it is up to date, but more than 5% of its events failed. The error ratio is Errors ÷ (Processed + Errors) since the start; duplicates do not count.",
             "step3": "Up to date: it received events within the threshold and no more than 5% failed. Topics that need attention come first."
+          }
+        },
+        "health": {
+          "noEvents": {
+            "label": "No events",
+            "detail": "No events: this source has not published any event yet."
+          },
+          "delayed": {
+            "label": "Delayed"
+          },
+          "withErrors": {
+            "label": "With errors",
+            "detail": "With errors: more than {{ percent }}% of the received events failed (historical)."
+          },
+          "upToDate": {
+            "label": "Up to date",
+            "detail": "Up to date: it received events in the last {{ minutes }} min.",
+            "detailWithErrors": "Up to date: it received events in the last {{ minutes }} min and no more than {{ percent }}% of its events failed."
           }
         }
       },
@@ -7969,8 +7982,8 @@
         },
         "help": {
           "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
-          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
-          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
+          "FAILED": "Disapproved: the model strays too far from the reference grades. Try another model.",
+          "ERROR": "Failed: the run could not finish (the reason is in the detail). It says nothing about the model.",
           "RUNNING": "Running: the calibration is still executing.",
           "QUEUED": "Queued: waiting for its turn to run.",
           "calibrationRuns": {
@@ -7988,7 +8001,6 @@
           "started": "Started",
           "finished": "Finished"
         },
-        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "emptyDimensions": "No errors by dimension.",
         "otherFieldsTitle": "Other fields",
         "emptyOtherFields": "No other fields.",
@@ -7999,7 +8011,8 @@
           "inProgress": "In progress",
           "queued": "Queued",
           "cancelled": "Cancelled"
-        }
+        },
+        "notPassedTitle": "Why it did not pass"
       },
       "verdict": {
         "title": "Active evaluator calibration",

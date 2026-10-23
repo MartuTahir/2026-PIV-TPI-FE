@@ -25,6 +25,9 @@ const DATE_RANGE = `${FE}/utils/date-range.util.ts`;
 /** Messages of the form when the period breaks a limit. */
 const VALIDATION = `${FE}/slices/15-report-builder/data-access/report-config.validation.ts`;
 
+/** Only an ADMIN may leave the course on every course. */
+const PAGE = `${FE}/slices/15-report-builder/pages/report-builder-page/report-builder-page.component.ts`;
+
 /** Names of the dimensions a report can be grouped by. */
 const MODELS = `${FE}/slices/15-report-builder/data-access/report-builder.models.ts`;
 
@@ -42,11 +45,12 @@ export const REPORT_BUILDER_HELP_SOURCES: Readonly<
 > = {
   reportBuilder: [
     `${ENGINE_PROPERTIES} (L28-38)`,
-    `${PERIOD_RESOLVER} (L41-80)`,
+    `${PERIOD_RESOLVER} (L41-74)`,
     `${TEMPLATE} (L22)`,
     `${TEMPLATE_CONTROLLER} (L127, L165, L197)`,
     `${DATE_RANGE} (L8-15, L49-56)`,
-    `${VALIDATION} (L27-28)`,
+    `${VALIDATION} (L26-28)`,
+    `${PAGE} (L85-86)`,
     `${MODELS} (L25, L58-63)`,
     OWNER,
   ],
