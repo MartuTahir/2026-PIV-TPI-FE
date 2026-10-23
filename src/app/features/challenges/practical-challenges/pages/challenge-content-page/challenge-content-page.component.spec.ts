@@ -11,6 +11,7 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { languageDefinition } from '../../data-access/language-registry';
@@ -53,6 +54,9 @@ describe('ChallengeContentPageComponent', () => {
     ensureFromMotor: vi.fn(),
     updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
   const readyChallenge = {
@@ -134,6 +138,8 @@ describe('ChallengeContentPageComponent', () => {
       (_id: string, _course: string, _type: ChallengeType, cohort?: string) =>
         of({ ...readyChallenge, courseCohortId: cohort }),
     );
+    serviceStub.readTemplateBaseline.mockReset();
+    serviceStub.readTemplateBaseline.mockReturnValue(NEVER);
     serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
@@ -1203,6 +1209,76 @@ describe('ChallengeContentPageComponent', () => {
     expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
   });
 
+  describe('content status read', () => {
+    const seedStatusError = (error: unknown): void => {
+      serviceStub.contentStatus.error = (): unknown => error;
+      seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+    };
+
+    it('treats the transient provisioning 409 as pending: no error state', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+            status: 409,
+            title: 'Conflict',
+            detail: 'The template repository is still being created',
+            instance: '',
+            requestId: '',
+            code: 'PRACTICAL_CHALLENGE_PROVISIONING',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(false);
+      expect(nativeText()).not.toContain('No se pudo comprobar el estado del contenido');
+    });
+
+    it('shows the error state with a retry for any other failure of the read', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/internal',
+            status: 500,
+            title: 'Server Error',
+            detail: 'boom',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(true);
+      expect(nativeText()).toContain('No se pudo comprobar el estado del contenido');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes('Reintentar'));
+      retry!.click();
+      expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
+    });
+
+    it('does not treat a 409 of another problem type as the provisioning refusal', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/duplicate',
+            status: 409,
+            title: 'Conflict',
+            detail: 'other',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(true);
+    });
+  });
+
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({
@@ -1240,6 +1316,48 @@ describe('ChallengeContentPageComponent', () => {
       { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
     ]);
     expect(files[2].content).toContain('# Suma');
+  });
+
+  it('adopts the refs of the template at seeding and those of the repository after a save', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+    ];
+    const seededRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-0' }];
+    serviceStub.templateResourceRefs.mockReturnValue(seededRefs);
+    setChallenge();
+    fixture.detectChanges();
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(seededRefs);
+
+    // The repository serves the saved content plus another writer's file.
+    const savedRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-1' }];
+    serviceStub.readTemplateBaseline.mockReturnValue(
+      of({
+        files: [
+          { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+          { path: 'src/main/java/ar/edu/utn/Other.java', content: 'other writer' },
+        ],
+        refs: savedRefs,
+      }),
+    );
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      blanks: [],
+    });
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(savedRefs);
+    expect(fixture.componentInstance.draft().map(file => file.path)).toContain(
+      'src/main/java/ar/edu/utn/Other.java',
+    );
   });
 
   it('keeps one blank per marker when the code of a code completion changes', () => {

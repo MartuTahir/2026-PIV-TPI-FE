@@ -18,15 +18,19 @@ export function isGenericProblemDetail(detail: string): boolean {
 /**
  * Message to show inline for a failed challenge request (UUID-011).
  *
- * Only the closed, agreed copy of `ERROR_MESSAGES` keyed by the problem slug ever
- * reaches the user; a problem without a slug, or a slug the catalog does not cover,
- * falls back to the caller's localized text. Raw `detail`/`message` bodies from the
- * backend are never rendered: they travel in another language or expose internals,
- * so diagnostics stay in the developer channel.
+ * The HTTP interceptor replaces problem responses with `ApiError`, so its
+ * slug-based message wins, unless it stands in for a backend text that was left
+ * out (then the fallback is used); a raw response body is still read for failures
+ * that never reached the interceptor.
  */
 export function challengeErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.slug) {
-    return ERROR_MESSAGES[error.slug] ?? fallback;
+  if (
+    error instanceof ApiError &&
+    !error.hidesServerDetail &&
+    error.message &&
+    !GENERIC_DETAILS.has(error.message)
+  ) {
+    return error.message;
   }
   return fallback;
 }

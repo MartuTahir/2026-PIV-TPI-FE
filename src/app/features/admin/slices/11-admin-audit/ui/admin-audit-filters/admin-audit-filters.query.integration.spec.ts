@@ -1,10 +1,16 @@
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { todayIsoDate } from '../../../../utils/date-range.util';
-import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
-import { AdminAuditFiltersComponent, calculatePeriodBounds } from './admin-audit-filters.component';
+import { AuditFilters } from '../../data-access/admin-audit.models';
+import {
+  AdminAuditFiltersComponent,
+  SEARCH_DEBOUNCE_MS,
+  calculatePeriodBounds,
+} from './admin-audit-filters.component';
 
 /**
  * Cross-testing of S3-15 (Maximo): the query the ADMIN builds end to end. The existing unit
@@ -30,6 +36,21 @@ describe('AdminAuditFiltersComponent query building', () => {
     fixture.detectChanges();
     page = fixture.nativeElement as HTMLElement;
   });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Types in the search field the way the ADMIN does: an input event on the real control. */
+  function type(text: string): void {
+    const input = page.querySelector<HTMLInputElement>('generic-search-field input');
+    if (!input) {
+      throw new Error('the search field is not rendered');
+    }
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
 
   function trigger(): HTMLButtonElement {
     const button = page.querySelector<HTMLButtonElement>('.dropdown-trigger');
@@ -112,12 +133,21 @@ describe('AdminAuditFiltersComponent query building', () => {
 
     // WHEN the ADMIN switches to a preset
     component.setPeriod('30d');
+    fixture.detectChanges();
 
-    // THEN the stale range can no longer be sent
+    // THEN the stale range can no longer be sent: the query is the preset, at once
     expect(component.period()).toBe('30d');
     expect(component.customFrom()).toBe('');
     expect(component.customTo()).toBe('');
-    expect(emitted).toEqual([]);
+    const { from, to } = calculatePeriodBounds('30d', '', '');
+    expect(emitted[emitted.length - 1]).toEqual({
+      resource: '',
+      actorId: '',
+      eventType: '',
+      entity: '',
+      from,
+      to,
+    });
   });
 
   it('eventMenu_selectAllAndClearSelection_workFromTheMenuItself', () => {
@@ -160,28 +190,29 @@ describe('AdminAuditFiltersComponent query building', () => {
     expect(component.selectedEvents()).toEqual([]);
   });
 
-  it('applyAndClearButtons_click_sendTheQueryAndThenResetIt', () => {
-    // GIVEN a query typed by the ADMIN
-    component.period.set('any');
-    component.search.set('usr-admin-1');
-    fixture.detectChanges();
-
-    // WHEN the ADMIN clicks "Aplicar"
-    clickAction('Aplicar');
-
-    // THEN the page receives it as an actor search
+  it('typingAndClear_sendTheQueryOnceTheTypingStopsAndThenResetIt', () => {
+    // GIVEN the start was sent: the last 7 days the bar shows
+    vi.useFakeTimers();
     expect(emitted.length).toBe(1);
-    expect(emitted[0].actorId).toBe('usr-admin-1');
-    expect(emitted[0].resource).toBe('');
+    expect(page.textContent).not.toContain('Aplicar');
+
+    // WHEN the ADMIN types an account in the real field and stops
+    type('usr-admin-1');
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+
+    // THEN the page receives it as an actor search, with no button to press
+    expect(emitted.length).toBe(2);
+    expect(emitted[1].actorId).toBe('usr-admin-1');
+    expect(emitted[1].resource).toBe('');
 
     // WHEN the ADMIN clicks "Limpiar filtros"
     clickAction('Limpiar filtros');
 
-    // THEN every field goes back to its default and an empty query is sent
-    expect(emitted.length).toBe(2);
-    expect(emitted[1]).toEqual(EMPTY_AUDIT_FILTERS);
+    // THEN every field goes back to its default and the query of the start is sent again
+    expect(emitted.length).toBe(3);
+    expect(emitted[2]).toEqual(emitted[0]);
     expect(component.search()).toBe('');
-    expect(component.period()).toBe('');
+    expect(component.period()).toBe('7d');
   });
 
   it('calculatePeriodBounds_relativePresets_returnTheWindowTheBackendExpects', () => {
@@ -199,20 +230,21 @@ describe('AdminAuditFiltersComponent query building', () => {
     expect(last30d).toEqual({ from: '2026-09-09T00:00', to: '2026-10-09T23:59' });
   });
 
-  it('apply_presetPeriod_emitsMinuteBoundsWithoutLeftoversFromACustomRange', () => {
-    // GIVEN
+  it('presetPeriod_afterACustomRange_emitsMinuteBoundsWithoutLeftovers', () => {
+    // GIVEN a custom range that was applied
+    vi.useFakeTimers();
     component.setPeriod('custom');
     component.customFrom.set('2026-03-15');
     component.customTo.set('2026-03-20');
-    component.setPeriod('7d');
-    component.search.set(' PAR-13 ');
+    fixture.detectChanges();
 
-    // WHEN
-    component.apply();
+    // WHEN the ADMIN goes back to a preset and searches
+    component.setPeriod('7d');
+    type(' PAR-13 ');
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
 
     // THEN
-    expect(emitted.length).toBe(1);
-    const [filters] = emitted;
+    const filters = emitted[emitted.length - 1];
     expect(filters.resource).toBe('PAR-13');
     expect(filters.from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(filters.to).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);

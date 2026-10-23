@@ -275,6 +275,41 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
+    it('stays quiet on success and tells the caller when asked to', () => {
+      edit();
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(true);
+    });
+
+    it('tells the caller about a failed save and still reports the failure itself', () => {
+      edit();
+      api.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the caller nothing was saved when the rubric cannot be saved', () => {
+      edit();
+      fixture.componentInstance.saving.set(true);
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ onSettled });
+
+      expect(api.saveDocument).not.toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+    });
+
     it('does nothing while it is already saving', () => {
       edit();
       fixture.componentInstance.saving.set(true);
@@ -716,6 +751,23 @@ describe('RubricAuthoringTabComponent', () => {
 
       expect(save).toHaveBeenCalledTimes(1);
       expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the header options to the LLM rubric and counts its save as saving', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      render(true);
+      const llmTab = fixture.debugElement.query(By.directive(LlmGradingRubricTabComponent))
+        .componentInstance as LlmGradingRubricTabComponent;
+      const save = vi.spyOn(llmTab, 'save').mockImplementation(() => undefined);
+      vi.spyOn(llmTab, 'canSave').mockReturnValue(true);
+      const options = { quietSuccess: true, onSettled: vi.fn() };
+
+      fixture.componentInstance.saveChanges(options);
+
+      expect(save).toHaveBeenCalledWith(undefined, options);
+      expect(fixture.componentInstance.isSaving()).toBe(false);
+      llmTab.saving.set(true);
+      expect(fixture.componentInstance.isSaving()).toBe(true);
     });
   });
 });

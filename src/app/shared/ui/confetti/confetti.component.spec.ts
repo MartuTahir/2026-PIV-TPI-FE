@@ -1,23 +1,23 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 
-import { SokobanConfettiComponent } from './sokoban-confetti.component';
+import { ConfettiComponent } from './confetti.component';
 
-describe('SokobanConfettiComponent', () => {
-  let fixture: ComponentFixture<SokobanConfettiComponent>;
+describe('ConfettiComponent', () => {
+  let fixture: ComponentFixture<ConfettiComponent>;
   let host: HTMLElement;
 
   beforeEach(async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
 
     await TestBed.configureTestingModule({
-      imports: [SokobanConfettiComponent],
+      imports: [ConfettiComponent],
       providers: [provideSpanishI18n()],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(SokobanConfettiComponent);
+    fixture = TestBed.createComponent(ConfettiComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });

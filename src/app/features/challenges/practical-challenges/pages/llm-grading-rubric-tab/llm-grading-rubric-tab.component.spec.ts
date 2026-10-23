@@ -341,6 +341,35 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(emitted).toEqual([stored]);
   });
 
+  it('stays quiet on success and tells the caller when asked to', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    const onSettled = vi.fn();
+    fixture.componentInstance.changeWeight(0, '69');
+    fixture.componentInstance.changeWeight(1, '31');
+
+    fixture.componentInstance.save(undefined, { quietSuccess: true, onSettled });
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledWith(true);
+  });
+
+  it('tells the caller about a rejected save and still reports it', () => {
+    rubricResource = mutableResource(stored);
+    service.save.mockReturnValue(throwError(() => new LlmRubricWriteError(500, 'down')));
+    render();
+    const onSettled = vi.fn();
+    fixture.componentInstance.changeWeight(0, '69');
+    fixture.componentInstance.changeWeight(1, '31');
+
+    fixture.componentInstance.save(undefined, { quietSuccess: true, onSettled });
+
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledWith(false);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
   it('does not tell its container anything when the save is rejected', () => {
     rubricResource = mutableResource(stored);
     service.save.mockReturnValue(throwError(() => new LlmRubricWriteError(500, 'down')));

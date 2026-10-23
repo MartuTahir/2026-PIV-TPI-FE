@@ -630,7 +630,7 @@ describe('AttemptPageComponent', () => {
       expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
     });
 
-    it('answers a wrapped problem without a covered slug with the localized fallback (UUID-011)', () => {
+    it('shows its own text, not the backend detail, for any other save error', () => {
       service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
       const page = render();
 
