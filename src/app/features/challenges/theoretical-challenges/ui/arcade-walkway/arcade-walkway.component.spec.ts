@@ -623,7 +623,7 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelector('.question-sign')).toBeNull();
       expect(host.querySelector('.dialog')).toBeNull();
-      expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
     });
 
     it('shows the question on a sign, with no dialog, after talking to its character (4.5)', () => {
@@ -637,7 +637,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.dialog')).toBeNull();
       expect(host.querySelector('.question-sign')?.textContent).toContain('¿Qué puerto?');
       expect(host.querySelector('.question-sign')?.textContent).toContain('443');
-      expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
     });
 
     it('puts the sign away with Escape, and when the player walks away from the station (4.5)', () => {
@@ -720,7 +720,7 @@ describe('ArcadeWalkwayComponent', () => {
       standAtDoor(1, 1);
 
       expect(host.querySelectorAll('.choice-door.chosen').length).toBe(1);
-      expect(walkway.promptLabel()).toBe('Elegiste B');
+      expect(walkway.promptLabel()).toBe('Elegiste B: 443');
       expect(host.textContent).not.toMatch(/correct|incorrect/i);
     });
 
@@ -2207,6 +2207,33 @@ describe('ArcadeWalkwayComponent: answered questions (H2)', () => {
     expect(walkway.isAnswered(31)).toBe(false);
     expect(walkway.answeredCount()).toBe(0);
     expect(walkway.pendingCount()).toBe(1);
+  });
+
+  it('lists on the sign what each door of the blank in reach answers, and nothing at a machine', () => {
+    const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('questions', [cloze]);
+    fixture.detectChanges();
+    const walkway = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const choices = (): (string | undefined)[] =>
+      Array.from(host.querySelectorAll('.question-sign .sign-choices li'), li =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    walkway.playerX.set(walkway.npcX(0));
+    walkway.interact();
+    fixture.detectChanges();
+    walkway.playerX.set(walkway.spotX(0, 1));
+    fixture.detectChanges();
+
+    expect(choices()).toEqual(['A x', 'B y']);
+
+    // The second blank is answered at a typewriter: no doors to list.
+    walkway.playerX.set(walkway.spotX(0, 2));
+    fixture.detectChanges();
+
+    expect(choices()).toEqual([]);
   });
 
   it('counts a cloze once every blank has its answer', () => {

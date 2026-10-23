@@ -44,6 +44,7 @@ import {
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
+import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
   AGENT_NOTE_STATUSES,
@@ -169,6 +170,15 @@ export class ThreadPageComponent implements OnInit {
 
   /** Error state flag. */
   readonly hasError = signal(false);
+
+  /** Why the thread could not be loaded, so the callout names the cause instead of the connection. */
+  private readonly loadFailureCause = signal<'notFound' | 'forbidden' | null>(null);
+
+  /** Key prefix of the callout text for the current load failure. */
+  readonly loadErrorKey = computed(() => {
+    const cause = this.loadFailureCause();
+    return cause ? `community.errorState.${cause}` : 'community.errorState';
+  });
 
   /** Double-click guard for accepting an answer. */
   readonly isAcceptingAnswer = signal(false);
@@ -1420,6 +1430,7 @@ export class ThreadPageComponent implements OnInit {
 
     this.isLoading.set(true);
     this.hasError.set(false);
+    this.loadFailureCause.set(null);
 
     this.communityService
       .getPostThread(id)
@@ -1434,7 +1445,9 @@ export class ThreadPageComponent implements OnInit {
           }
           this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
-        error: () => {
+        error: err => {
+          const cause = communityFailureCause(err);
+          this.loadFailureCause.set(cause === 'notFound' || cause === 'forbidden' ? cause : null);
           this.hasError.set(true);
           this.isLoading.set(false);
         },

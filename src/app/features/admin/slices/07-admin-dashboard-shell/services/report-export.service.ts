@@ -74,17 +74,20 @@ export class ReportExportService {
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
    *
-   * @param request report type, format (CSV when absent) and, when it needs one, the course
+   * @param request report type, format (CSV when absent), the course when it needs one and, for
+   *   the parameters audit, its filters
    * @returns the accepted job
    */
   request(request: ReportExportRequest): Observable<ReportExportJob> {
     const courseId = isPlatformOnly(request.exportType) ? undefined : request.courseId?.trim();
+    const filters = request.exportType === 'PARAMETERS_AUDIT' ? request.filters : undefined;
     return this.http.post<ReportExportJob, ReportExportRequest & { format: ReportExportFormat }>(
       REPORT_EXPORTS_ENDPOINT,
       {
         exportType: request.exportType,
         format: request.format ?? 'CSV',
         ...(courseId ? { courseId } : {}),
+        ...(filters ? { filters } : {}),
       },
       quiet(),
     );

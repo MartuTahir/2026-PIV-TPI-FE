@@ -22,39 +22,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
 import {
   attentionRank,
+  describeHealth,
   formatErrorRatio,
   SourceHealthBadgeComponent,
   sourceHealth,
 } from '../source-health-badge/source-health-badge.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
-import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
-
-/** Human-readable event health status label for the "Ver eventos" action (Taiga #11108). */
-export function sourceStatusLabel(health: SourceHealthStatus, i18n?: I18nPort): string {
-  if (i18n) {
-    switch (health) {
-      case 'HEALTHY':
-        return i18n.t('admin.backoffice.ingestion.statusHealthy');
-      case 'DEGRADED':
-        return i18n.t('admin.backoffice.ingestion.statusDegraded');
-      case 'STALE':
-        return i18n.t('admin.backoffice.ingestion.statusStale');
-    }
-  }
-  switch (health) {
-    case 'HEALTHY':
-      return 'Saludable';
-    case 'DEGRADED':
-      return 'Con errores';
-    case 'STALE':
-      return 'Sin actividad';
-  }
-}
 
 /** Stats of a single source enriched with its health, age and rates. */
 export interface SourceSummaryCard {
@@ -141,7 +118,6 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
-    HelpHintComponent,
     SourceHealthBadgeComponent,
     TPipe,
   ],
@@ -153,18 +129,13 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       />
     } @else {
       <div class="panel-header">
-        <!-- The summary of the states and, beside it, their help: outside the live line, so a
-             change of state is not read with the button's name. -->
-        <div class="summary-row">
-          <p
-            class="sources-summary"
-            [class.needs-attention]="attentionCount() > 0"
-            aria-live="polite"
-          >
-            {{ summaryLabel() }}
-          </p>
-          <app-help-hint [topic]="help.health" />
-        </div>
+        <p
+          class="sources-summary"
+          [class.needs-attention]="attentionCount() > 0"
+          aria-live="polite"
+        >
+          {{ summaryLabel() }}
+        </p>
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="viewMode.set($event)"
@@ -305,9 +276,6 @@ export class IngestionSummaryPanelComponent {
   /** Emits the source team whose events the admin wants to see. */
   readonly sourceSelect = output<string>();
 
-  /** Help of the health states, beside the line that sums them up. */
-  protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
-
   /** Current layout mode: cards grid or structured table. */
   readonly viewMode = signal<ViewMode>('cards');
 
@@ -400,7 +368,8 @@ export class IngestionSummaryPanelComponent {
           stats,
           name: sourceLabel(stats.sourceTeam),
           health,
-          statusLabel: sourceStatusLabel(health, this.i18n),
+          // The same words as the light of the card, so one state reads the same everywhere.
+          statusLabel: describeHealth(stats, this.i18n).label,
           age: describeAge(stats.minutesSinceLastEvent, this.i18n),
           eventsLastHour:
             published(stats) && typeof stats.eventsLastHour === 'number'

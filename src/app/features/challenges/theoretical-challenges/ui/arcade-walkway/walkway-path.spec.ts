@@ -1,5 +1,6 @@
 import {
   gapOfSpot,
+  HOLE_SPAN,
   lastStopX,
   maxWalkX,
   nearbyCharacter,
@@ -7,6 +8,11 @@ import {
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
+  PLANK_CHAR_CQH,
+  PLANK_FRAME_CQH,
+  plankSpanOf,
+  spanOfSpot,
+  spotOffsetsOf,
   spotXAt,
   START_X,
   TALK_RANGE,
@@ -51,6 +57,56 @@ describe('walkway path', () => {
       expect(npcXAt(layout, 0)).toBe(580);
       expect(spotXAt(layout, 0, 0)).toBe(710);
       expect(spotXAt(layout, 0, 1)).toBe(840);
+    });
+  });
+
+  describe('spots of different width', () => {
+    it('keeps ordinary spots one spot gap apart', () => {
+      expect(spotOffsetsOf([1, 1, 1], 130)).toEqual([130, 260, 390]);
+    });
+
+    it('leaves floor around a wide spot, so the next plank lies past the end of its bridge', () => {
+      const offsets = spotOffsetsOf([1, 1, HOLE_SPAN, 1, HOLE_SPAN], 100);
+
+      expect(offsets).toEqual([100, 200, 375, 550, 725]);
+      // The bridge of the first hole ends 125 px after its centre, before the next plank at 175.
+      expect(offsets[3] - offsets[2]).toBeGreaterThan((HOLE_SPAN * 100) / 2);
+    });
+
+    it('puts each spot at its own offset, and the next character past the last one', () => {
+      const spotOffsets = [spotOffsetsOf([1, HOLE_SPAN], 130), []];
+      const layout: WalkLayout = {
+        slots: walkwaySlots(420, 130, [2, 0], spotOffsets),
+        spotGap: 130,
+        spotCounts: [2, 0],
+        spotOffsets,
+      };
+
+      expect(spotXAt(layout, 0, 1)).toBe(npcXAt(layout, 0) + 130 + 227.5);
+      expect(npcXAt(layout, 1)).toBe(npcXAt(layout, 0) + 420 + 357.5);
+    });
+
+    it('is the same walkway as before when every spot is ordinary', () => {
+      const spotOffsets = [spotOffsetsOf([1, 1], 130), spotOffsetsOf([1, 1, 1], 130)];
+
+      expect(walkwaySlots(420, 130, [2, 3], spotOffsets)).toEqual(walkwaySlots(420, 130, [2, 3]));
+    });
+
+    it('gives a plank with a long word more room than a short one, and never less than one', () => {
+      const short = plankSpanOf('404', 144, 6);
+      const long = plankSpanOf('interpretación', 144, 6);
+
+      expect(short).toBe(1);
+      expect(long).toBeGreaterThan(1.5);
+      // Its width fits in the room it takes: the plank next to it does not lie over it.
+      const width = ('interpretación'.length * PLANK_CHAR_CQH + PLANK_FRAME_CQH) * 6;
+      expect(long * 144).toBeGreaterThanOrEqual(width);
+    });
+
+    it('widens only the holes', () => {
+      expect(spanOfSpot({ kind: 'hole', gap: 0 })).toBe(HOLE_SPAN);
+      expect(spanOfSpot({ kind: 'plank', gap: 0, option: 0, label: 'a' })).toBe(1);
+      expect(spanOfSpot({ kind: 'altar' })).toBe(1);
     });
   });
 

@@ -110,6 +110,15 @@ describe('walkway stations', () => {
     expect(stationOf(question('MATCHING', { left: ['a'], right: ['b'] }))).toBeNull();
   });
 
+  it('builds a bridge of any number of holes, each with its planks first', () => {
+    const gaps = Array.from({ length: 8 }, () => ({ options: ['a', 'b'] }));
+    const station = stationOf(question('MISSING_WORD', { text: '___ '.repeat(8), gaps }));
+
+    expect(station?.mechanic).toBe('BRIDGE');
+    expect(station?.spots.filter(spot => spot.kind === 'hole').length).toBe(8);
+    expect(station?.spots.filter(spot => spot.kind === 'plank').length).toBe(16);
+  });
+
   it('reads and writes the plank of each hole in the dialog shape', () => {
     expect(placedPlank({ selectedIndexes: [2, -1] }, 0)).toBe(2);
     expect(placedPlank(undefined, 1)).toBe(-1);
@@ -216,16 +225,17 @@ describe('walkway stations', () => {
     ]);
   });
 
-  it('keeps the dialog for a cloze of more than four blanks, or with a subtype not walkable', () => {
+  it('walks a cloze of any number of blanks, one spot after the other', () => {
     const blank = { type: 'NUMERIC', payload: {} };
-    expect(
-      stationOf(
-        question('CLOZE', {
-          text: '___ ___ ___ ___ ___',
-          blanks: [blank, blank, blank, blank, blank],
-        }),
-      ),
-    ).toBeNull();
+    const blanks = Array.from({ length: 12 }, () => blank);
+    const station = stationOf(question('CLOZE', { text: '___ '.repeat(12), blanks }));
+
+    expect(station?.mechanic).toBe('CLOZE');
+    expect(station?.spots.length).toBe(12);
+  });
+
+  it('keeps the dialog for a cloze with a subtype not walkable, or with blanks that do not match', () => {
+    const blank = { type: 'NUMERIC', payload: {} };
     expect(
       stationOf(
         question('CLOZE', {

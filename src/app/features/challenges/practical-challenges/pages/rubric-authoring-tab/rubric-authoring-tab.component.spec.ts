@@ -275,6 +275,41 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
+    it('stays quiet on success and tells the caller when asked to', () => {
+      edit();
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(true);
+    });
+
+    it('tells the caller about a failed save and still reports the failure itself', () => {
+      edit();
+      api.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the caller nothing was saved when the rubric cannot be saved', () => {
+      edit();
+      fixture.componentInstance.saving.set(true);
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ onSettled });
+
+      expect(api.saveDocument).not.toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+    });
+
     it('does nothing while it is already saving', () => {
       edit();
       fixture.componentInstance.saving.set(true);
@@ -312,23 +347,109 @@ describe('RubricAuthoringTabComponent', () => {
       expect(toast.warning.mock.calls.length).toBe(1);
     });
 
-    it('shows the reason of a 400 next to the generic message', () => {
-      edit();
-      api.saveDocument.mockReturnValue(
-        throwError(
-          () =>
-            new RubricWriteError(400, 'bad', {
-              type: undefined,
-              title: undefined,
-              detail: 'Unknown language',
-              retryAfter: undefined,
-            }),
-        ),
-      );
+    describe('save errors never show the backend text (UUID-010)', () => {
+      const BACKEND =
+        "Unknown style check 'NAME_NOT_DESCRIPTIVE'; allowed: NAMING, LONG_METHOD, DUPLICATE_LITERAL";
+      const INVALID_TITLE = 'La rúbrica tiene datos que el corrector no acepta.';
+      const INVALID_DETAIL =
+        'Revisá que los criterios de estilo elegidos existan para este lenguaje y que, si Estilo pesa en la nota, tenga al menos un criterio activo.';
+      const failWith = (error: unknown): void => {
+        api.saveDocument.mockReturnValue(throwError(() => error));
+        edit();
+        fixture.componentInstance.saveChanges();
+      };
+      const shown = (): string => JSON.stringify(toast.error.mock.calls);
 
-      fixture.componentInstance.saveChanges();
+      it('explains an invalid rubric in its own words instead of the backend text', () => {
+        failWith(
+          new RubricWriteError(400, 'invalid', {
+            type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+            title: 'invalid-evaluation-rubric',
+            detail: BACKEND,
+            retryAfter: undefined,
+          }),
+        );
 
-      expect(toast.error.mock.calls[0][1]).toBe('Unknown language');
+        expect(toast.error).toHaveBeenCalledWith(INVALID_TITLE, INVALID_DETAIL);
+        expect(shown()).not.toContain('NAME_NOT_DESCRIPTIVE');
+        expect(fixture.componentInstance.saving()).toBe(false);
+      });
+
+      it('never forwards the backend title or type either', () => {
+        failWith(
+          new RubricWriteError(400, 'invalid', {
+            type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+            title: 'invalid-evaluation-rubric',
+            detail: BACKEND,
+            retryAfter: undefined,
+          }),
+        );
+
+        expect(shown()).not.toContain('invalid-evaluation-rubric');
+        expect(shown()).not.toContain('tpi.utn.frc');
+      });
+
+      it('explains a 400 without a backend detail the same way', () => {
+        failWith(new RubricWriteError(400, 'invalid'));
+
+        expect(toast.error).toHaveBeenCalledWith(INVALID_TITLE, INVALID_DETAIL);
+      });
+
+      it('keeps the language message for an unsupported language, without the backend text', () => {
+        failWith(
+          new RubricWriteError(400, 'unsupported', {
+            type: 'https://tpi.utn.frc/errors/unsupported-language',
+            title: 'unsupported-language',
+            detail: 'Language KOTLIN is not supported',
+            retryAfter: undefined,
+          }),
+        );
+
+        const [message, detail] = toast.error.mock.calls[0] as [string, unknown];
+        expect(message).not.toBe(INVALID_TITLE);
+        expect(detail).toBeUndefined();
+        expect(shown()).not.toContain('KOTLIN');
+      });
+
+      it('does not show the backend text of a server failure', () => {
+        failWith(
+          new RubricWriteError(500, 'down', {
+            type: undefined,
+            title: 'Internal Server Error',
+            detail: 'NullPointerException at RubricService.java:88',
+            retryAfter: undefined,
+          }),
+        );
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+          undefined,
+        );
+        expect(shown()).not.toContain('NullPointerException');
+      });
+
+      it('uses the generic message for an error that is not from the backend', () => {
+        failWith(new Error('network down'));
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+          undefined,
+        );
+        expect(shown()).not.toContain('network down');
+      });
+
+      it('marks the problems on the rubric when the backend lists them', () => {
+        failWith(
+          new RubricWriteError(422, 'invalid', undefined, [
+            { field: 'criteria.pending_policy', code: 'RUBRIC_UNKNOWN_VALUE' },
+          ]),
+        );
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.',
+        );
+        expect(shown()).not.toContain('RUBRIC_UNKNOWN_VALUE');
+      });
     });
 
     it('reloads the document when publishing worked but reading it again failed', () => {
@@ -630,6 +751,23 @@ describe('RubricAuthoringTabComponent', () => {
 
       expect(save).toHaveBeenCalledTimes(1);
       expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the header options to the LLM rubric and counts its save as saving', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      render(true);
+      const llmTab = fixture.debugElement.query(By.directive(LlmGradingRubricTabComponent))
+        .componentInstance as LlmGradingRubricTabComponent;
+      const save = vi.spyOn(llmTab, 'save').mockImplementation(() => undefined);
+      vi.spyOn(llmTab, 'canSave').mockReturnValue(true);
+      const options = { quietSuccess: true, onSettled: vi.fn() };
+
+      fixture.componentInstance.saveChanges(options);
+
+      expect(save).toHaveBeenCalledWith(undefined, options);
+      expect(fixture.componentInstance.isSaving()).toBe(false);
+      llmTab.saving.set(true);
+      expect(fixture.componentInstance.isSaving()).toBe(true);
     });
   });
 });

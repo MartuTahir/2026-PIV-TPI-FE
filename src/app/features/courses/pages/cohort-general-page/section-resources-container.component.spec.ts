@@ -226,6 +226,77 @@ describe('SectionResourcesContainerComponent', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
   });
 
+  describe('completed challenges in the student list', () => {
+    const passedNode = {
+      id: 'node-passed',
+      name: 'Desafío aprobado',
+      type: 'practical-challenge',
+      challengeId: 'challenge-passed',
+    } as Activity;
+
+    function prepareNode(completed: boolean): void {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [passedNode],
+      } as never);
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed ? [passedNode.id] : [])),
+      });
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+    }
+
+    it('shows a completed challenge as text, and requires an explicit repeat action', () => {
+      prepareNode(true);
+      const host = fixture.nativeElement as HTMLElement;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(host.querySelector('.node-title-link')).toBeNull();
+      expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
+      expect(host.textContent).toContain('Torre superada');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Ver mis intentos'))
+        ?.click();
+      expect(navigate).toHaveBeenCalledWith(['/attempts']);
+      expect(attempts.open).not.toHaveBeenCalled();
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Repetir'))
+        ?.click();
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+
+    it('keeps opening an incomplete challenge from its title', () => {
+      prepareNode(false);
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.node-title-link button',
+      );
+
+      titleButton?.click();
+
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+  });
+
   describe('line under a challenge of the unit', () => {
     const challenge = (overrides: Partial<Activity>): Activity =>
       ({
