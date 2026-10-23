@@ -388,6 +388,32 @@ describe('CourseListPageComponent', () => {
       studentEl = studentFixture.nativeElement as HTMLElement;
     });
 
+    const setStudentCohortSettings = (settings: Record<string, unknown>): void => {
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-201',
+            courseBaseName: 'Legislación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            settings,
+          },
+        ] as CourseCohortItem[],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      studentFixture.detectChanges();
+    };
+
+    // The simplified card only shows the name: the staff is checked on the data it gets.
+    const professorNames = (): string[] =>
+      studentFixture.componentInstance
+        .studentCourses()
+        .flatMap(course => (course.professors ?? []).map(prof => prof.name));
+
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
       expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
@@ -397,6 +423,41 @@ describe('CourseListPageComponent', () => {
 
     it('asks the teaching staff of every student cohort', () => {
       expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
+    });
+
+    it('lists a professor assigned after the cohort was created', () => {
+      coursesService.staffSignal.set(
+        new Map([
+          [
+            'cohort-201',
+            {
+              active: [{ id: 'prof-9', name: 'Prof. Nueva', role: 'PROFESSOR' }],
+              withdrawn: [],
+            },
+          ],
+        ]),
+      );
+      studentFixture.detectChanges();
+
+      expect(professorNames()).toContain('Prof. Nueva');
+    });
+
+    it('keeps the professors saved on creation while the staff is not loaded', () => {
+      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
+
+      expect(professorNames()).toContain('Prof. Original');
+    });
+
+    it('drops a saved professor the staff reports as withdrawn', () => {
+      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
+      coursesService.staffSignal.set(
+        new Map([
+          ['cohort-201', { active: [], withdrawn: [{ id: 'prof-1', name: 'Prof. Original' }] }],
+        ]),
+      );
+      studentFixture.detectChanges();
+
+      expect(professorNames()).not.toContain('Prof. Original');
     });
 
     it('loads every cohort in one page with the ALL filter', () => {
