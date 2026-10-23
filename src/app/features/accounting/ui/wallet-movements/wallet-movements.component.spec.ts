@@ -342,6 +342,57 @@ describe('WalletMovementsComponent', () => {
       expect(host.querySelector('.detail')).toBeNull();
     });
 
+    it('tells the page which movement is opened and closed', () => {
+      const opened: (string | null)[] = [];
+      fixture.componentInstance.opened.subscribe(movement =>
+        opened.push(movement?.orderId ?? null),
+      );
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+
+      open();
+      open();
+
+      expect(opened).toEqual(['order-1', null]);
+    });
+
+    it('shows the item a purchase bought, with its icon and name', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
+      open();
+
+      expect(field('Ítem adquirido')).toBe('Escudo épico');
+      expect(host.querySelector('.detail .item generic-item-icon')).not.toBeNull();
+    });
+
+    it('names the item generically when Mercado sends no name', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItem', { name: null, kind: 'chest' });
+      open();
+
+      expect(field('Ítem adquirido')).toBe('Ítem del Mercado');
+    });
+
+    it('holds the place of the item while it loads, and leaves it out when it cannot be read', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItemLoading', true);
+      open();
+
+      expect(host.querySelector('.detail .item generic-skeleton')).not.toBeNull();
+
+      fixture.componentRef.setInput('openItemLoading', false);
+      fixture.detectChanges();
+
+      expect(field('Ítem adquirido')).toBeUndefined();
+    });
+
+    it('shows no item for a movement that bought nothing', () => {
+      show([coin('credit', 30, 'Quiz')]);
+      fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
+      open();
+
+      expect(field('Ítem adquirido')).toBeUndefined();
+    });
+
     it('colors the amount of the detail green for a credit', () => {
       show([coin('credit', 30, 'Quiz')]);
       open();

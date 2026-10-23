@@ -4,10 +4,10 @@
   }
   <div class="professors-chips">
     @for (prof of members(); track $index) {
-      <div
+      <generic-tooltip
         class="prof-chip"
         [class.is-current-user]="prof.isCurrentUser"
-        [title]="prof.email || label(prof)"
+        [text]="prof.email || label(prof)"
       >
         <span class="prof-avatar">{{ initial(label(prof)) }}</span>
         <span class="prof-name">
@@ -19,7 +19,7 @@
         @if (prof.role) {
           <span class="prof-role">({{ prof.role }})</span>
         }
-      </div>
+      </generic-tooltip>
     }
   </div>
 </div>

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { GenericTooltip } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 import { professorInitial, professorLabel } from '../../data-access/student-courses.models';
 import { TeamChipMember } from '../course-team-chips/course-team-chips.component';
@@ -11,7 +13,7 @@ import { TeamChipMember } from '../course-team-chips/course-team-chips.component
 @Component({
   selector: 'app-course-team-avatars',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericTooltip, TPipe],
   templateUrl: './course-team-avatars.component.html',
   styleUrl: './course-team-avatars.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

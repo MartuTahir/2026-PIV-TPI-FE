@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { GenericSelectOption } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ANTHROPIC_CARD,
@@ -181,7 +183,7 @@ describe('LlmFunctionCardComponent', () => {
       evaluator: { activeLabel: 'x', candidateId: null, candidateLabel: null },
     });
     card.pick(0, 'p2|claude-haiku-5-5');
-    expect(card.saveLabel()).toBe('Guardar como candidato');
+    expect(card.saveLabel()).toBe('Guardar');
   });
 
   it('showsHowManyCoursesOverrideIt', () => {
@@ -231,5 +233,71 @@ describe('LlmFunctionCardComponent', () => {
       tests: { 'p1|meta-llama/llama-guard-4-12b': { status: 'ok', latencyMs: 210 } },
     });
     expect(text(host)).toContain('OK · 210 ms');
+  });
+
+  describe('recommended models', () => {
+    const RECOMMENDED = choicesOf(
+      [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
+      {
+        p1: [
+          { modelId: 'qwen/qwen3.8-27b', kind: 'chat', recommendedFor: ['evaluator'] },
+          { modelId: 'openai/gpt-oss-120b', kind: 'chat', recommendedFor: ['tutor', 'generator'] },
+        ],
+      },
+      'platform',
+    );
+    const option = (value: string): GenericSelectOption | undefined =>
+      card.options().find(o => o.value === value);
+
+    it('theTutorMarksAndListsFirstOnlyItsOwnRecommendedModel', () => {
+      render('TUTOR', { choices: RECOMMENDED });
+
+      expect(card.options()[0].value).toBe('p1|openai/gpt-oss-120b');
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toEqual({
+        label: '☆ Recomendado',
+        tone: 'primary',
+        ariaLabel: 'Recomendado',
+      });
+      expect(option('p1|qwen/qwen3.8-27b')?.badge).toBeUndefined();
+      expect(option('p1|openai/gpt-oss-120b')?.label).toBe('Groq · openai/gpt-oss-120b');
+    });
+
+    it('theEvaluatorMarksTheOtherOne', () => {
+      render('EVALUATOR', { choices: RECOMMENDED });
+
+      expect(card.options()[0].value).toBe('p1|qwen/qwen3.8-27b');
+      expect(option('p1|qwen/qwen3.8-27b')?.badge?.ariaLabel).toBe('Recomendado');
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toBeUndefined();
+    });
+
+    it('embeddingsAndChoicesWithoutTheFieldMarkNothing', () => {
+      render('EMBEDDING', { choices: RECOMMENDED });
+      expect(card.options().some(o => o.badge)).toBe(false);
+
+      TestBed.resetTestingModule();
+      render('TUTOR');
+      expect(card.options().some(o => o.badge)).toBe(false);
+    });
+
+    it('thePickedRowOfASelectorLosesItsBadge_soTheCheckKeepsTheListAligned', () => {
+      render('TUTOR', {
+        choices: RECOMMENDED,
+        saved: { principal: 'p1|openai/gpt-oss-120b', backups: [] },
+      });
+
+      const picked = card.slots()[0].options.find(o => o.value === 'p1|openai/gpt-oss-120b');
+
+      expect(picked?.badge).toBeUndefined();
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toBeDefined();
+    });
+
+    it('aRecommendedModelBlockedByTheLimitKeepsItsSuffixAndStaysDisabled', () => {
+      render('TUTOR', { choices: RECOMMENDED, fullProviders: ['p1'] });
+
+      const blocked = option('p1|openai/gpt-oss-120b');
+      expect(blocked?.disabled).toBe(true);
+      expect(blocked?.label).toContain('(límite de 3 del proveedor)');
+      expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
+    });
   });
 });

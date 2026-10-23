@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -28,6 +29,7 @@ import {
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
+import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 5_000;
@@ -54,6 +56,7 @@ function readFine(resource: {
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
@@ -62,13 +65,11 @@ function readFine(resource: {
   template: `
     <section class="ingestion-monitor-page">
       <header class="page-head">
-        <div>
+        <div class="title-row">
           <generic-title [level]="1">
             {{ 'admin.backoffice.ingestion.pageTitle' | t }}
           </generic-title>
-          <p class="page-description">
-            {{ 'admin.backoffice.ingestion.pageDescription' | t }}
-          </p>
+          <app-help-hint [topic]="help.dataMonitor" />
         </div>
       </header>
 
@@ -127,11 +128,9 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <div>
+          <div class="title-row">
             <generic-title [level]="2">{{ 'admin.backoffice.ingestion.topics' | t }}</generic-title>
-            <p class="view-description">
-              {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
-            </p>
+            <app-help-hint [topic]="help.sourceStates" />
           </div>
         </div>
 
@@ -255,6 +254,7 @@ export class IngestionMonitorPageComponent {
     }
   });
 
+  protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent, this.i18n);

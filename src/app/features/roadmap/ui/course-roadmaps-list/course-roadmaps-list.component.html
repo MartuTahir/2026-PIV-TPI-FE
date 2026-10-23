@@ -97,6 +97,10 @@
             <span class="card-label">{{ 'courseRoadmaps.columns.xp' | t }}:</span>
             {{ 'courseRoadmaps.scope.' + roadmap.progressScope | t }}
           </p>
+          <p class="card-scope">
+            <span class="card-label">{{ 'courseRoadmaps.columns.audience' | t }}:</span>
+            {{ audienceOf(roadmap) }}
+          </p>
           <ng-container
             [ngTemplateOutlet]="rowActions"
             [ngTemplateOutletContext]="{ $implicit: roadmap }"

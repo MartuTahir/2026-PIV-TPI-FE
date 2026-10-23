@@ -1,12 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   ChannelMuteState,
-  ChatAppealSubmissionRequest,
-  ChatAppealSubmissionResponse,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
@@ -21,6 +20,13 @@ import {
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+
+/**
+ * Context of the calls that the chat panel makes for its own sake (badges, channel lookup,
+ * directory) and whose failure it already absorbs: the person did not ask for them, so a toast
+ * about a channel they never opened only gets in the way.
+ */
+const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -101,7 +107,11 @@ export class ChatService {
 
   /** People the caller may open a room with. This does not create the room. */
   directory(request: DirectoryRequest): Observable<ConversationOffer[]> {
-    return this.http.post<ConversationOffer[], DirectoryRequest>(`${CHAT_API}/directory`, request);
+    return this.http.post<ConversationOffer[], DirectoryRequest>(
+      `${CHAT_API}/directory`,
+      request,
+      QUIET_FAILURE,
+    );
   }
 
   /** Opens one offered room and returns it. */
@@ -134,6 +144,7 @@ export class ChatService {
     return this.http.post<unknown, Record<string, never>>(
       `${CHAT_API}/channels/${channelId}/read`,
       {},
+      QUIET_FAILURE,
     );
   }
 
@@ -152,21 +163,12 @@ export class ChatService {
     );
   }
 
-  /** Submits a student appeal for a persisted blocked message. */
-  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
-    const payload: ChatAppealSubmissionRequest = { appealReason };
-    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
-      `${CHAT_API}/messages/${messageId}/appeals`,
-      payload,
-    );
-  }
-
   /**
    * Per-channel unread counts for the signed-in person.
    * `GET /api/notifications/chat/unread`.
    */
   unreadBreakdown(): Observable<ChatUnreadBreakdown> {
-    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`);
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`, QUIET_FAILURE);
   }
 
   /**
@@ -175,7 +177,7 @@ export class ChatService {
    */
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return this.http
-      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`)
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
       .pipe(map(normalizeCourseChannel));
   }
 }

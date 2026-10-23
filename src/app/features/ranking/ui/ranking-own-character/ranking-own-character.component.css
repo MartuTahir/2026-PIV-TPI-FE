@@ -1,0 +1,13 @@
+:host {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.character {
+  display: none;
+}
+
+.character.ready {
+  display: block;
+}

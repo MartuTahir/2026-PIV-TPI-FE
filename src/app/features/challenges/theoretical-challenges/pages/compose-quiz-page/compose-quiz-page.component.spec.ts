@@ -733,9 +733,8 @@ describe('ComposeQuizPageComponent', () => {
         'WEIGHTED',
       ]);
       expect(form.penalty()).toBe(false);
-      expect(element.textContent).toContain(
-        'Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)',
-      );
+      // The checkbox keeps a short label; its example lives in the help beside it.
+      expect(element.textContent).toContain('Restar si elige una incorrecta');
 
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
@@ -763,9 +762,7 @@ describe('ComposeQuizPageComponent', () => {
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
 
-      expect(element.textContent).toContain(
-        'Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)',
-      );
+      expect(element.textContent).toContain('Restar si marca una incorrecta');
       form.penalty.set(true);
 
       expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
@@ -788,7 +785,7 @@ describe('ComposeQuizPageComponent', () => {
       const form = editorForm();
 
       expect(form.penalty()).toBe(true);
-      expect(element.textContent).toContain('resta lo que vale la pregunta');
+      expect(element.textContent).toContain('Restar si elige una incorrecta');
       form.penalty.set(false);
       expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
     });
@@ -1418,8 +1415,9 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).not.toHaveBeenCalled();
       expect(page.submitting()).toBe(false);
       expect(page.submitError()).toContain('No se pudo guardar la pregunta');
+      // UUID-013: the raw server sentence is replaced by generic localized copy.
       expect(page.draftErrors()).toEqual({
-        [rejectedKey]: { statement: 'El enunciado ya existe' },
+        [rejectedKey]: { statement: 'Ocurrió un error inesperado al procesar la solicitud' },
       });
       expect(page.editor()?.key).toBe(rejectedKey);
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);

@@ -145,7 +145,7 @@ describe('CohortSectionDetailPageComponent', () => {
   it('shows the error callout with retry', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
-    expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {

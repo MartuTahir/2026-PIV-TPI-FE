@@ -1,6 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { redactTechnicalIds } from '../utils/redact-technical-ids.util';
 
 /**
  * Base of the institutional calibration of llm-service (T07), through the Gateway: the
@@ -99,7 +100,11 @@ export function describeCalibrationError(
     return describeHttpError(error, i18n);
   }
   if (error instanceof Error) {
-    return { message: error.message, detail: null, expected: false };
+    return {
+      message: redactTechnicalIds(error.message, i18n.t('admin.calibration.errors.generic')),
+      detail: null,
+      expected: false,
+    };
   }
   return { message: i18n.t('admin.calibration.errors.generic'), detail: null, expected: false };
 }
@@ -116,7 +121,9 @@ function describeHttpError(
   i18n: CalibrationTranslator,
 ): CalibrationNotice {
   const body = isPlainObject(error.error) ? error.error : {};
-  const sent = textOf(body['detail']) ?? textOf(body['message']);
+  // What llm-service sent is written for developers: it may name an id, which never reaches the ADMIN.
+  const sentText = textOf(body['detail']) ?? textOf(body['message']);
+  const sent = sentText === null ? null : redactTechnicalIds(sentText) || null;
   if (error.status === STATUS_UNAVAILABLE) {
     return {
       message: i18n.t('admin.calibration.errors.unavailable'),

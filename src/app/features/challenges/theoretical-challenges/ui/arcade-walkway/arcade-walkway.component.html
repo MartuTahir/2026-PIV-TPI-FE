@@ -284,7 +284,7 @@
             [style.bottom]="
               'calc(' + screenLift(spotX(i, k), levelOf(spotX(i, k))) + ' - var(--deck))'
             "
-            [style.width.px]="spotGap()"
+            [style.width.px]="bridgeWidth()"
             [style.--pit]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
             [style.--slot]="holeHalf() * 2 + 'px'"
             [style.--deck-image]="prop('plank')"
@@ -401,7 +401,14 @@
 
   @if (interactive() && !busy() && questionSignView(); as view) {
     <!-- The question stays in sight while the player uses its doors or its bridge. -->
-    <app-arcade-question-sign class="question-sign" aria-live="polite" [view]="view" />
+    <app-arcade-question-sign
+      class="question-sign"
+      aria-live="polite"
+      [view]="view"
+      appIntegrityCapture
+      [integrityItemVersionId]="questions()[view.index].itemVersionId"
+      [integritySnapshot]="answers()[questions()[view.index].itemVersionId]"
+    />
   }
   @if (openQuestion(); as dialog) {
     <!-- An in-scene panel, not a modal: the walkway, the HUD and the page controls stay usable.
@@ -419,6 +426,7 @@
       <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
       <div class="dialog-body">
         <app-theory-question-answer
+          [itemVersionId]="dialog.question.itemVersionId"
           [index]="dialog.index + 1"
           [statement]="dialog.question.statement"
           [type]="dialog.question.type"
@@ -442,6 +450,9 @@
          panel. Also an in-scene panel, not a modal; its keys stay off the scene. -->
     <section
       class="dialog machine-dialog"
+      appIntegrityCapture
+      [integrityItemVersionId]="machine.question.itemVersionId"
+      [integritySnapshot]="answers()[machine.question.itemVersionId]"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: machine.index + 1, statement: machine.question.statement | statementText }
@@ -454,6 +465,7 @@
       <div class="dialog-body">
         <app-statement-view
           class="machine-statement"
+          data-integrity-statement
           [prefix]="machine.index + 1 + '. '"
           [statement]="machine.question.statement"
         />
@@ -540,8 +552,11 @@
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
       [score]="correctCount()"
-      [total]="questions().length"
+      [total]="signTotal()"
       [grade]="gradeLabel()"
+      [awaitingReview]="awaitingReview()"
+      [pendingCount]="reviewPendingCount()"
+      [canGoBack]="canGoBack()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -550,8 +565,23 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
-      (detail)="detail.emit()"
+      (detail)="seeDetail()"
+      (back)="backToRoadmap.emit()"
     ></section>
+  }
+  @if (pixelPhase() !== 'idle') {
+    <!-- The pixel exit: blocks cover the scene, the page moves to the detail, the blocks clear. -->
+    <div
+      class="pixel-exit"
+      [class.reveal]="pixelPhase() === 'reveal'"
+      [style.--cols]="pixelColumns"
+      [style.--rows]="pixelRows"
+      aria-hidden="true"
+    >
+      @for (cell of pixelCells; track $index) {
+        <span [style.--delay]="cell.delay"></span>
+      }
+    </div>
   }
 </div>
 

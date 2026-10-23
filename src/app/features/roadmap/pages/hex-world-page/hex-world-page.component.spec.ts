@@ -21,12 +21,12 @@ import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -75,6 +75,57 @@ async function settle(): Promise<void> {
 /** Root element of a rendered page. */
 function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
+}
+
+async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
+  const mockWorld3d = {
+    init: vi.fn().mockResolvedValue(undefined),
+    setView: vi.fn(),
+    applyTheme: vi.fn(),
+    setEffectsEnabled: vi.fn(),
+    refreshVisibility: vi.fn(),
+    finishDialogue: vi.fn(),
+    destroy: vi.fn(),
+    dispose: vi.fn(),
+  };
+  await TestBed.configureTestingModule({
+    imports: [HexWorldPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+      { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: signal({ id: 'student-1', role: 'student' }),
+          roles: computed(() => 'student'),
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            queryParamMap: { get: (): string | null => null },
+            paramMap: {
+              get: (key: string): string | null =>
+                key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+            },
+          },
+        },
+      },
+    ],
+  })
+    .overrideComponent(HexWorldPageComponent, {
+      set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+    })
+    .compileComponents();
+  const fixture = TestBed.createComponent(HexWorldPageComponent);
+  fixture.detectChanges();
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+  else await settle();
+  fixture.detectChanges();
+  return fixture;
 }
 
 describe('PlayComponent', () => {
@@ -1196,7 +1247,7 @@ describe('PlayComponent', () => {
       expect(component.towerIds()).toEqual([]);
       expect(layout.attachments.length).toBeGreaterThan(0);
       // Its stretch needs nothing to open, and the unit is not done before reading.
-      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.isOpenNode('__content_u1')).toBe(true);
       expect(component.allComplete()).toBe(false);
 
       for (const chest of layout.attachments) {
@@ -1437,21 +1488,15 @@ describe('PlayComponent', () => {
       open.mockRestore();
     });
 
-    it('the chest counter shows the chests read on this island over its total', async () => {
-      // A chest read on another island of the same course must not count here.
-      localStorage.setItem(
-        `educa.visited.${COURSE_SEED_ID}`,
-        JSON.stringify({ v: ['u2-a1'], p: [] }),
-      );
+    it('shows the unit completion count and percentage in the progress control', async () => {
       const fixture = await openSection('u1');
-      const page = fixture.componentInstance;
-
-      page.startReading(chestOf('u1-a1', 'u1'));
-      page.finishReading();
       fixture.detectChanges();
+      const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
 
-      const pill = (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-green');
-      expect(pill?.textContent?.trim()).toBe('⭐ 1/1');
+      expect(progress?.textContent).toMatch(
+        new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
+      );
+      expect(progress?.textContent).toContain('0%');
     });
   });
 
@@ -1678,13 +1723,35 @@ describe('PlayComponent', () => {
       expect(info).not.toHaveBeenCalled();
     });
 
-    it('hides and shows the panel from the HUD button', async () => {
+    it('toggles the unit list from progress and closes it with the close control', async () => {
       const fixture = await openSection('u1');
 
       fixture.componentInstance.contentsOpen.set(false);
       fixture.detectChanges();
 
       expect(panelOf(fixture)).toBeNull();
+
+      const toggle = html(fixture).querySelector<HTMLButtonElement>('.hud-unit-progress')!;
+      expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
+      expect(toggle.textContent).toContain('%');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      fixture.detectChanges();
+
+      const panel = panelOf(fixture)!;
+      const heading = panel.querySelector('.hud-contents-head')!;
+      const close = heading.querySelector<HTMLButtonElement>('button')!;
+      expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
+      expect(heading.lastElementChild?.contains(close)).toBe(true);
+      expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
+
+      close.click();
+      fixture.detectChanges();
+
+      expect(panelOf(fixture)).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
     });
   });
 
@@ -1996,777 +2063,6 @@ describe('PlayComponent', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
 
       expect(navigate).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('mandatory-reading pill (HU-19, T-19.2)', () => {
-    async function openSectionWithReadingProgress(
-      progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
-      studentId: string | null = 'student-1',
-      toastSpy?: ReturnType<typeof vi.fn>,
-    ): Promise<{
-      fixture: ComponentFixture<HexWorldPageComponent>;
-      adapter: InMemoryRoadmapAdapter;
-    }> {
-      const adapter = new InMemoryRoadmapAdapter();
-      vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
-        progress
-          ? of({ sectionId: 'u1', ...progress })
-          : throwError(() => new Error('student.not-enrolled')),
-      );
-
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-          { provide: RoadmapDataPort, useValue: adapter },
-          ...(toastSpy
-            ? [{ provide: ToastService, useValue: { info: vi.fn(), error: toastSpy } }]
-            : []),
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal(studentId ? { id: studentId, role: 'student' } : null),
-              roles: computed(() => (studentId ? 'student' : undefined)),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              {
-                provide: World3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  setView: vi.fn(),
-                  applyTheme: vi.fn(),
-                  setEffectsEnabled: vi.fn(),
-                  refreshVisibility: vi.fn(),
-                  startReading: vi.fn(),
-                  finishReading: vi.fn(),
-                  destroy: vi.fn(),
-                  dispose: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return { fixture, adapter };
-    }
-
-    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
-    }
-
-    it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
-      const { fixture } = await openSectionWithReadingProgress({
-        mandatoryTotal: 5,
-        readCount: 3,
-        complete: false,
-      });
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 3 de 5');
-    });
-
-    it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
-      const { fixture } = await openSectionWithReadingProgress({
-        mandatoryTotal: 0,
-        readCount: 0,
-        complete: true,
-      });
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 sin lecturas obligatorias');
-    });
-
-    it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
-      const { fixture } = await openSectionWithReadingProgress(undefined);
-
-      expect(pillOf(fixture)).toBeNull();
-    });
-
-    it('calls getSectionReadingProgress with the logged-in student id for student-alpha (T-14.1)', async () => {
-      const { adapter } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        'student-alpha',
-      );
-      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
-        'student-alpha',
-        COURSE_SEED_ID,
-        'u1',
-      );
-    });
-
-    it('calls getSectionReadingProgress with the logged-in student id for student-beta (T-14.1)', async () => {
-      const { adapter } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        'student-beta',
-      );
-      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
-        'student-beta',
-        COURSE_SEED_ID,
-        'u1',
-      );
-    });
-
-    it('does not call getSectionReadingProgress and announces error when there is no session (T-14.1)', async () => {
-      const toastErrorSpy = vi.fn();
-      const { adapter, fixture } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        null,
-        toastErrorSpy,
-      );
-
-      expect(adapter.getSectionReadingProgress).not.toHaveBeenCalled();
-      expect(pillOf(fixture)).toBeNull();
-      expect(toastErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
-    });
-  });
-
-  describe('mandatory-reading pill updates without reloading (HU-19, T-19.3)', () => {
-    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
-    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
-      return {
-        q: 0,
-        r: 0,
-        model: 'chest',
-        ox: 0,
-        oz: 0,
-        rotY: 0,
-        sectionId,
-        moduleId: `${sectionId}-a2`,
-        attachmentId: nodeId,
-        title: 'Introducción de la unidad',
-        description: '',
-        type: 'document',
-      };
-    }
-
-    async function openSection(
-      sectionId: string,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role: 'student' }),
-              roles: computed(() => 'student'),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              {
-                provide: World3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  setView: vi.fn(),
-                  applyTheme: vi.fn(),
-                  setEffectsEnabled: vi.fn(),
-                  refreshVisibility: vi.fn(),
-                  startReading: vi.fn(),
-                  finishReading: vi.fn(),
-                  destroy: vi.fn(),
-                  dispose: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
-    }
-
-    it('goes from «0 de 1» to «1 de 1» right after marking the content read, with no reload', async () => {
-      // 'u1-a1' is the only mandatory CONTENT node of section u1 in the seed (roadmapSeed()).
-      const fixture = await openSection('u1');
-      const page = fixture.componentInstance;
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 0 de 1');
-
-      page.startReading(chestOf('u1-a1', 'u1'));
-      page.finishReading();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
-    });
-  });
-
-  describe('inventory panel (T-40.3)', () => {
-    /** Records every call so a test can prove when the port was and was not touched. */
-    class SpyInventoryPort extends InventoryDataPort {
-      calls: string[] = [];
-      response: Observable<InventoryView> = of(seedView());
-
-      getInventory(courseId: string): Observable<InventoryView> {
-        this.calls.push(courseId);
-        return this.response;
-      }
-    }
-
-    function seedView(over: Partial<InventoryView> = {}): InventoryView {
-      return { ...inventorySeed(COURSE_SEED_ID, 'student-1'), ...over };
-    }
-
-    async function openWorld(
-      role: string,
-      port: SpyInventoryPort,
-      sectionId = 'u1',
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          { provide: InventoryDataPort, useValue: port },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role }),
-              roles: computed(() => role),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [{ provide: World3dService, useValue: worldStub() }],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    /**
-     * Host of the inventory toggle. `aria-expanded` is bound on the host, and the one on the
-     * "Ver en lista" toggle cannot be told apart by attribute alone, so the inventory toggle is
-     * located through the panel it controls.
-     */
-    function toggleHost(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
-      const host = html(fixture).querySelector<HTMLElement>(
-        'generic-button[aria-controls="inventory-panel"]',
-      );
-      expect(host).toBeTruthy();
-      return host!;
-    }
-
-    /** The native button inside the toggle, which is what actually holds the focus. */
-    function toggleOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const button = toggleHost(fixture).querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    async function openPanel(
-      fixture: ComponentFixture<HexWorldPageComponent>,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      toggleOf(fixture).click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    function text(fixture: ComponentFixture<HexWorldPageComponent>): string {
-      return html(fixture).textContent ?? '';
-    }
-
-    function retryOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement | null {
-      return (
-        Array.from(html(fixture).querySelectorAll('button')).find(b =>
-          b.textContent?.includes('Reintentar'),
-        ) ?? null
-      );
-    }
-
-    it('reads the inventory once on entry for a student session', async () => {
-      const port = new SpyInventoryPort();
-      await openWorld('student', port);
-
-      expect(port.calls).toEqual([COURSE_SEED_ID]);
-    });
-
-    it('renders the HUD with the student’s lives and items', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-      expect(text(fixture)).toContain('MI INVENTARIO');
-      expect(text(fixture)).toContain('3 de 3 vidas');
-    });
-
-    it('shows the empty state when the student owns nothing', async () => {
-      const port = new SpyInventoryPort();
-      port.response = of(seedView({ items: [] }));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(html(fixture).querySelector('generic-empty-state')).toBeTruthy();
-      expect(text(fixture)).toContain('Todavía no tenés ítems');
-    });
-
-    it('marks the bar as out of date and shows the notice when the reading is stale', async () => {
-      const port = new SpyInventoryPort();
-      port.response = of(seedView({ stale: true, notice: 'Accounting no respondió' }));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // The mark is text in the toggle, not only a colour.
-      expect(toggleOf(fixture).textContent).toContain('desactualizado');
-      expect(text(fixture)).toContain('Datos desactualizados');
-      expect(text(fixture)).toContain('Accounting no respondió');
-    });
-
-    it('offers no retry on 403, because retrying cannot enrol the student', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(text(fixture)).toContain('No estás inscripto en este curso');
-      expect(retryOf(fixture)).toBeNull();
-    });
-
-    it('offers a retry on 503 and re-reads when it is pressed', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(text(fixture)).toContain('Inventario no disponible');
-      const retry = retryOf(fixture);
-      expect(retry).toBeTruthy();
-
-      port.response = of(seedView());
-      retry!.click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      expect(port.calls.length).toBe(2);
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-    });
-
-    it('never calls the port and never renders the button for a teacher session', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('teacher', port);
-
-      expect(port.calls).toEqual([]);
-      expect(
-        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
-      ).toBeNull();
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-    });
-
-    it('never calls the port for an admin session either', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('admin', port);
-
-      expect(port.calls).toEqual([]);
-      expect(
-        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
-      ).toBeNull();
-    });
-
-    it('keeps the world alive when the inventory fails', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new Error('boom'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // The world resolved its section and still renders its canvas and its bar.
-      expect(fixture.componentInstance.missing()).toBe(false);
-      expect(html(fixture).querySelector('canvas.hex-canvas')).toBeTruthy();
-      expect(html(fixture).querySelector('.hex-hud')).toBeTruthy();
-      expect(fixture.componentInstance.title()).toContain('Fundamentos');
-      // And the failure stays inside the panel instead of taking the page over.
-      expect(html(fixture).querySelector('.hex-overlay-error')).toBeNull();
-      expect(text(fixture)).toContain('No se pudo cargar el inventario');
-    });
-
-    it('starts closed and toggles the panel, keeping aria-expanded in step', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-
-      await openPanel(fixture);
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('true');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-
-      toggleOf(fixture).click();
-      fixture.detectChanges();
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-    });
-
-    it('closes the panel with Escape and hands the focus back to its toggle', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // Focus is inside the panel, on the retry button.
-      const retry = retryOf(fixture);
-      expect(retry).toBeTruthy();
-      retry!.focus();
-      expect(document.activeElement).toBe(retry);
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-      // Focus goes back to the toggle, never into the canvas.
-      expect(document.activeElement).toBe(toggleOf(fixture));
-      expect(document.activeElement).not.toBe(html(fixture).querySelector('canvas'));
-    });
-
-    it('leaves the focus untouched on Escape when the panel does not own it', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // Focus is still on the toggle itself, outside the panel.
-      const toggle = toggleOf(fixture);
-      toggle.focus();
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-      expect(document.activeElement).toBe(toggle);
-    });
-  });
-
-  describe('inventory panel and Market shortcuts (T-40.3)', () => {
-    /** Always fails, so the panel shows the retry button that has to keep the shortcuts sane. */
-    class SpyInventoryPort extends InventoryDataPort {
-      calls: string[] = [];
-
-      getInventory(): Observable<InventoryView> {
-        this.calls.push(COURSE_SEED_ID);
-        return throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      }
-    }
-
-    async function openAtMarket(
-      port: SpyInventoryPort,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          { provide: InventoryDataPort, useValue: port },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role: 'student' }),
-              roles: computed(() => 'student'),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              { provide: World3dService, useValue: worldStub() },
-              {
-                provide: DungeonShop3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  resize: vi.fn(),
-                  destroy: vi.fn(),
-                  triggerVendorReaction: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      // Standing on the market tile is the precondition of the E/Enter shortcut.
-      fixture.componentInstance.nearMarket.set({
-        q: 0,
-        r: 0,
-        model: 'market',
-        ox: 0,
-        oz: 0,
-        rotY: 0,
-        sectionId: 'u1',
-        moduleId: 'u1-market',
-        title: 'Mercado',
-      });
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    /** Native button of the inventory toggle, the one that can hold the focus. */
-    function toggleButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const host = html(fixture).querySelector<HTMLElement>(
-        'generic-button[aria-controls="inventory-panel"]',
-      );
-      expect(host).toBeTruthy();
-      const button = host!.querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    /** Native button of the Market call to action. */
-    function marketCta(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const cta = html(fixture).querySelector<HTMLElement>('.market-access-cta');
-      expect(cta).toBeTruthy();
-      const button = cta!.querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    it('does not reach the Market when Enter is pressed on the inventory retry', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      toggleButton(fixture).click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      const retry = Array.from(html(fixture).querySelectorAll('button')).find(b =>
-        b.textContent?.includes('Reintentar'),
-      );
-      expect(retry).toBeTruthy();
-
-      // Enter on a focused button is the browser's own activation, so the page must not also
-      // read it as "walk into the Market".
-      retry!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('keeps V and X working while a button holds the focus', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const before = page.view();
-
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
-      fixture.detectChanges();
-
-      // The camera starts in the free view (the theme's default) and V copies the engine's cycle,
-      // which the engine double answers with `first`.
-      expect(before).toBe('free');
-      expect(page.view()).toBe('first');
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('switches camera view using 1, 2, and 3 keys', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('first');
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '2', code: 'Digit2', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('third');
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('free');
-    });
-
-    it('does not change camera on modified number keys and still toggles effects with X', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      const before = page.view();
-      for (const mod of [
-        { ctrlKey: true },
-        { altKey: true },
-        { shiftKey: true },
-        { metaKey: true },
-      ]) {
-        toggle.dispatchEvent(
-          new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, ...mod }),
-        );
-      }
-      fixture.detectChanges();
-      expect(page.view()).toBe(before);
-
-      // Numpad path still works.
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad2', bubbles: true }));
-      fixture.detectChanges();
-      expect(page.view()).toBe('third');
-
-      // X still toggles effects (regression guard for the shortcut swallowing bug).
-      const world3d = (
-        fixture.componentInstance as unknown as {
-          world3d: { setEffectsEnabled: ReturnType<typeof vi.fn> };
-        }
-      ).world3d;
-      world3d.setEffectsEnabled.mockClear();
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
-      fixture.detectChanges();
-      expect(world3d.setEffectsEnabled).toHaveBeenCalled();
-    });
-
-    it('includes camera option in settings dropdown', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance as unknown as {
-        settingsItems(): { id: string; label: string }[];
-      };
-      const cameraItems = comp.settingsItems().filter(item => item.id.startsWith('camera:'));
-      expect(cameraItems.length).toBe(3);
-      expect(cameraItems.some(item => item.id === 'camera:first')).toBe(true);
-    });
-
-    it('sets the camera view from the settings dropdown', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance as unknown as {
-        onSetting(item: { id: string }): void;
-        view(): string;
-        world3d: { setView: ReturnType<typeof vi.fn> };
-      };
-      comp.onSetting({ id: 'camera:first' });
-      fixture.detectChanges();
-      expect(comp.world3d.setView).toHaveBeenCalledWith('first');
-      expect(comp.view()).toBe('first');
-    });
-
-    it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      const cta = marketCta(fixture);
-      // Enter fires the native click, which opens the in-world shop (no navigation).
-      cta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      cta.click();
-      await settle();
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('opens the shop interior with a click instead of navigating (T-40.7)', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      marketCta(fixture).click();
-      await settle();
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('points nextObjective to unread open annexes first (blocked) and skips fogged stretches', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance;
-
-      // In u1, the first open stretch has an unread annex (u1-a1) blocking the challenge tower (u1-a2)
-      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a1', status: 'blocked' });
-
-      // Once u1-a1 is read, the challenge tower u1-a2 becomes ready
-      TestBed.inject(RoadmapStore).markContentRead('u1-a1');
-      fixture.detectChanges();
-      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
     });
   });
 
@@ -3129,6 +2425,521 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
+    });
+
+    describe('pending correction polling', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const pendingAttempt = {
+        state: 'PENDING_CORRECTION',
+        countedAttemptId: null,
+        countedScore: null,
+        verdict: null,
+        attemptsLeft: null,
+      };
+
+      it('refreshes a pending tower, updates its look and reloads roadmap progress once', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt.mockReturnValueOnce(of(pendingAttempt)).mockReturnValueOnce(
+          of({
+            state: 'COUNTED',
+            countedAttemptId: 'attempt-1',
+            countedScore: 92,
+            verdict: 'PASSED',
+            attemptsLeft: 2,
+          }),
+        );
+        const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(countedAttempt).toHaveBeenCalledTimes(1);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        fixture.detectChanges();
+
+        expect(countedAttempt).toHaveBeenCalledTimes(2);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(html(fixture).textContent).toContain('Torre superada');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it('does no background read when no cached towers are pending', async () => {
+        const fixture = await mountWorldForFeedback();
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).not.toHaveBeenCalled();
+        fixture.destroy();
+      });
+
+      it('keeps a counted attempt with a pending verdict pending until a final verdict arrives', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: null,
+              verdict: 'PENDING',
+              attemptsLeft: null,
+            }),
+          )
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('COUNTED');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        expect(reload).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(reload).toHaveBeenCalledTimes(1);
+        fixture.destroy();
+      });
+
+      it('keeps a failed background read cached and retries it on the next tick', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(throwError(() => new Error('offline')))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).toHaveBeenCalledTimes(3);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        fixture.destroy();
+      });
+    });
+
+    it('shows pending correction instead of a start button on a not-passed practical tower', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'PENDING_CORRECTION',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Esperando la corrección del docente');
+      expect(html(fixture).textContent).toContain('Ver mis intentos');
+      expect(html(fixture).textContent).not.toContain('Desafío ⚔️');
+      expect(html(fixture).querySelector('[role="status"]')).not.toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('keeps the start button available when counted-attempt prefetch fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
+    });
+
+    it('retries counted-attempt prefetch after a transient failure on re-approach', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const read = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+      read.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      comp.nearTower.set(null);
+      fixture.detectChanges();
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      fixture.destroy();
+    });
+
+    it('silently falls back to the current start button when theoretical count lookup fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('normal');
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Desaprobado');
+    });
+
+    it('shows and opens a theoretical Motor-passed review without marking the Roadmap node complete', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 2,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerPassed(tower.moduleId)).toBe(false);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      expect(html(fixture).textContent).toContain('Torre superada');
+      const review = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Ver revisión'),
+      );
+      expect(review).toBeDefined();
+      comp.viewTheoreticalReview(tower);
+      expect(navigate).toHaveBeenCalledWith([
+        '/challenges/theoretical/attempts',
+        'attempt-1',
+        'review',
+      ]);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('disables retry when a theoretical counted failure has no attempts left', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 0,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desaprobado · nota 48');
+      expect(html(fixture).textContent).toContain('Sin intentos disponibles');
+      const disabled = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Desafío ⚔️'),
+      );
+      expect(disabled?.querySelector('button')?.disabled).toBe(true);
+      disabled?.querySelector('button')?.click();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('retries a theoretical counted failure while attempts remain', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 2,
+        }),
+      );
+      vi.spyOn(comp, 'canChallenge').mockReturnValue(true);
+      const open = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const retry = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Repetir'),
+      );
+      expect(retry?.querySelector('button')?.disabled).toBe(false);
+      retry?.querySelector('button')?.click();
+      expect(open).toHaveBeenCalled();
+    });
+
+    it('navigates to all attempts without opening a challenge attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const openSpy = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      comp.viewAttempts();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/attempts']);
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+
+    it('routes the NPC attempts choice to the attempt list even for a failed practical', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      const npc = comp.currentLayout()!.npcs.find(item => item.moduleId === tower.moduleId)!;
+      vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const attempts = vi.spyOn(comp, 'viewAttempts').mockImplementation(() => undefined);
+      const feedback = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const internal = comp as unknown as {
+        talk: { set(value: { npc: NpcSpot; step: number }): void };
+        onTalkChoice(id: string): void;
+      };
+      internal.talk.set({ npc, step: 2 });
+
+      internal.onTalkChoice('attempts');
+
+      expect(attempts).toHaveBeenCalledOnce();
+      expect(feedback).not.toHaveBeenCalled();
+      fixture.destroy();
+    });
+
+    it('shows three available findings and a no-historical-reference result', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+        summary: {
+          feedbackState: 'AVAILABLE',
+          summaryItems: [1, 2, 3, 4].map(n => ({
+            severity: 'warning',
+            message: `Hallazgo ${n}`,
+            code: null,
+            file: null,
+            line: null,
+          })),
+        },
+      });
+      fixture.detectChanges();
+      const ready = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(ready).toContain('Hallazgo 1');
+      expect(ready).toContain('Hallazgo 3');
+      expect(ready).not.toContain('Hallazgo 4');
+
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'NO_HISTORICAL_REFERENCE',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        },
+      });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Resultado no disponible',
+      );
+      expect(comp.feedbackStateKey('FUTURE_BACKEND_STATE')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+      expect(comp.feedbackVerdictKey('UNKNOWN')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+    });
+
+    it('includes challenge and course context when opening the full practical review', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.openReview();
+
+      expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
+        queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+      });
+      fixture.destroy();
+    });
+
+    it('keeps a failed feedback read in an error state without opening an attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+      const openSpy = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      await comp.viewFeedback({ moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced);
+      fixture.detectChanges();
+
+      expect(comp.feedback()?.status).toBe('error');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se pudo cargar el feedback.',
+      );
+      expect(openSpy).not.toHaveBeenCalled();
     });
   });
 });

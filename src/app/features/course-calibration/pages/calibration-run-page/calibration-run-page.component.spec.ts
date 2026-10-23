@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -189,7 +192,7 @@ describe('CalibrationRunPageComponent', () => {
   it('shows a finished run with its PAR-14 numbers and why it failed', () => {
     const element = render(FINISHED);
 
-    expect(page.stepIndex()).toBe(2);
+    expect(page.progressValue()).toBe(100);
     expect(page.maeOk()).toBe(false);
     expect(page.errorOk()).toBe(false);
     expect(element.textContent).toContain('courses.calibration.run.outOfTolerance');
@@ -203,6 +206,17 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.reviewable(dimension)).toBe(true);
     expect(page.reviewable(custom)).toBe(false);
     expect(page.metricColumns().some(column => column.key === 'review')).toBe(true);
+  });
+
+  it('says a case has no number when the Golden Set no longer lists it, never its id', () => {
+    render(FINISHED);
+    (page.goldenSet as unknown as FakeResource<GoldenSetDetail | undefined>).value.set({
+      ...GOLDEN,
+      cases: [],
+    });
+
+    expect(page.metricRows()[0]['case']).toBe('courses.calibration.runDetail.caseWithoutOrder');
+    expect(String(page.metricRows()[0]['case'])).not.toContain('a1');
   });
 
   it('does not offer to review scores to a read-only teacher', () => {
@@ -422,6 +436,37 @@ describe('CalibrationRunPageComponent', () => {
     await Promise.resolve();
   });
 
+  it('leaves through the confirm modal, and staying keeps the held navigation out', async () => {
+    render(FINISHED);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+    const modal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    page.canLeave('/courses');
+    fixture.detectChanges();
+    modal().cancel();
+    fixture.detectChanges();
+    expect(page.leaveTarget()).toBeNull();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    page.canLeave('/courses');
+    fixture.detectChanges();
+    modal().confirm();
+
+    // Closing the modal must not clear the navigation that confirming resumes.
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses', { replaceUrl: false });
+    await Promise.resolve();
+  });
+
   it('goes back without adding a history entry when Back started the navigation', async () => {
     render(FINISHED);
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -515,10 +560,21 @@ describe('CalibrationRunPageComponent', () => {
     vi.useFakeTimers();
     render({ ...FINISHED, state: 'RUNNING', progress: 40, mae_final: undefined });
 
-    expect(page.stepIndex()).toBe(1);
+    expect(page.progressValue()).toBe(40);
     expect(page.hasNumbers()).toBe(false);
     vi.advanceTimersByTime(3_000);
     expect(runResource.reload).toHaveBeenCalled();
+  });
+
+  it('does not show a run that ended before it was evaluated as complete', () => {
+    render({
+      ...FINISHED,
+      state: 'EXPIRED',
+      mae_final: undefined,
+      max_individual_error: undefined,
+    });
+
+    expect(page.progressValue()).toBe(0);
   });
 
   it('stops checking after a failure that asking again will not fix', () => {

@@ -190,6 +190,80 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 1 descartadas');
   });
 
+  describe('the review progress', () => {
+    const progress = (fixture: ComponentFixture<DraftReviewPageComponent>): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-progress [role="progressbar"]');
+
+    const mood = (fixture: ComponentFixture<DraftReviewPageComponent>): string | null | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.progress [data-mood]')
+        ?.getAttribute('data-mood');
+
+    it('counts the approved and the discarded questions as reviewed', () => {
+      const fixture = render(
+        draftOf([
+          question(),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-3', position: 3, reviewStatus: 'DISCARDED' }),
+          question({ id: 'q-4', position: 4 }),
+        ]),
+      );
+
+      expect(progress(fixture)?.getAttribute('aria-valuetext')).toBe('2 de 4 preguntas revisadas');
+    });
+
+    it('keeps the counts as text next to the bar', () => {
+      const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
+
+      expect(progress(fixture)).not.toBeNull();
+      expect(text(fixture)).toContain('2 pendientes · 0 aprobadas · 0 descartadas');
+    });
+
+    it('rests while some question is pending', () => {
+      const fixture = render(
+        draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' })]),
+      );
+
+      expect(mood(fixture)).toBe('idle');
+    });
+
+    it('is happy once every question is approved or discarded', () => {
+      const fixture = render(
+        draftOf([
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
+        ]),
+      );
+
+      expect(mood(fixture)).toBe('happy');
+    });
+
+    it('is not shown for a draft without questions', () => {
+      const fixture = render(draftOf([]));
+
+      expect(progress(fixture)).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.progress')).toBeNull();
+    });
+
+    it('goes back when an approved question is edited', () => {
+      const approved = question({ reviewStatus: 'APPROVED' });
+      generator['editQuestion'].mockReturnValue(
+        of({ ...approved, reviewStatus: 'PENDING', edited: true }),
+      );
+      const fixture = render(draftOf([approved]));
+      expect(mood(fixture)).toBe('happy');
+
+      cards(fixture)[0]?.action.emit({
+        kind: 'edit',
+        edit: { statement: 'Una pila sigue LIFO, ¿verdadero?', correctAnswer: true },
+      });
+      fixture.detectChanges();
+
+      expect(mood(fixture)).toBe('idle');
+      expect(progress(fixture)?.getAttribute('aria-valuetext')).toBe('0 de 1 preguntas revisadas');
+    });
+  });
+
   it('HU92 - filters the questions with a labelled select that shows the count of each state', () => {
     const fixture = render(
       draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
@@ -402,7 +476,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
     expect(text(fixture)).toContain(
-      'Pregunta 3: El banco la rechazó: statement: item.statement.too_long',
+      'Pregunta 3: El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
     );
   });
 
