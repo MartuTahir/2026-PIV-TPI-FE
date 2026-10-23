@@ -14,17 +14,27 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericDateTimeField,
   GenericInput,
   GenericDrawer,
   GenericRadioGroup,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  countIsInvalid,
+  countOf,
+  localDateTimeToIso,
+  windowClosesBeforeItOpens,
+} from '../entity-editor-dialog/editor-mappers';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -46,6 +56,11 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  CREATABLE_NODE_TYPES,
+  insertionNodesOf,
+  isCreatableNodeType,
+} from './node-creation-wizard.selection';
 
 export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
 
@@ -93,7 +108,7 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   sectionForm: 'nodeWizard.step.sectionForm',
 };
 
-const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
+const SELECTABLE_TYPES: readonly NodeType[] = CREATABLE_NODE_TYPES;
 
 /** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
@@ -142,12 +157,15 @@ const NODE_NAME_MIN = 2;
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericDateTimeField,
     GenericInput,
     GenericDrawer,
     GenericRadioGroup,
+    GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
     TPipe,
   ],
@@ -159,6 +177,8 @@ const NODE_NAME_MIN = 2;
       [subtitle]="'nodeWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
+      <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
+      <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
         [steps]="steps()"
         [currentIndex]="activeIndex()"
@@ -384,34 +404,38 @@ const NODE_NAME_MIN = 2;
                 </div>
               }
               @case ('error') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
-                    {{ 'challengePool.errorRetry' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                <generic-callout
+                  tone="danger"
+                  [live]="false"
+                  [title]="'challengePool.errorTitle' | t"
+                >
+                  {{ 'challengePool.errorRetry' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.retry' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @case ('empty') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
-                    {{ 'challengePool.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                <generic-callout
+                  tone="warning"
+                  [live]="false"
+                  [title]="'challengePool.emptyTitle' | t"
+                >
+                  {{ 'challengePool.emptyBody' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.reload' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @default {
                 <generic-select
@@ -431,12 +455,64 @@ const NODE_NAME_MIN = 2;
             <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
+            <generic-segmented
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesOptions()"
+              [value]="livesPolicyValue"
+              (valueChange)="livesPolicyValue = $event"
+            />
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
               [description]="'nodeWizard.challengeMandatoryHint' | t"
               [(checked)]="isMandatory"
             />
           }
+          <generic-switch
+            [label]="'entityEditor.usesAi' | t"
+            [hint]="usesAiHint()"
+            [disabled]="!aiAllowed()"
+            [(checked)]="usesAi"
+          />
+          <div class="availability">
+            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
+            <div class="grid-2">
+              <generic-date-time-field
+                [label]="'entityEditor.availableFrom' | t"
+                [hint]="'entityEditor.windowHint' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [max]="availableUntilField()"
+                [(value)]="availableFromField"
+              />
+              <generic-date-time-field
+                [label]="'entityEditor.availableUntil' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [min]="availableFromField()"
+                [error]="windowError()"
+                [(value)]="availableUntilField"
+              />
+            </div>
+            @if (isChallenge()) {
+              <div class="grid-2">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.allowedRetries' | t"
+                  [hint]="'entityEditor.allowedRetriesHint' | t"
+                  [error]="retriesError()"
+                  [(value)]="allowedRetriesField"
+                />
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.timeLimit' | t"
+                  [hint]="'entityEditor.timeLimitHint' | t"
+                  [error]="timeLimitError()"
+                  [(value)]="timeLimitField"
+                />
+              </div>
+            }
+          </div>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('type')">
               {{ 'nodeWizard.backType' | t }}
@@ -556,6 +632,9 @@ export class NodeCreationWizardComponent implements OnInit {
     materials: [],
   }));
 
+  /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
+  readonly aiEnabled = input(true);
+
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
@@ -606,6 +685,32 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
+  /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
+  readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
+  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
+  readonly usesAi = signal(false);
+  /** Availability window and challenge limits, as the node editor asks them (T-41.2). */
+  readonly availableFromField = signal('');
+  readonly availableUntilField = signal('');
+  readonly allowedRetriesField = signal('');
+  readonly timeLimitField = signal('');
+
+  /** A node cannot close before it opens. */
+  readonly windowError = computed(() => {
+    const from = localDateTimeToIso(this.availableFromField());
+    const until = localDateTimeToIso(this.availableUntilField());
+    if (!windowClosesBeforeItOpens(from, until)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.windowOrder');
+  });
+  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+
+  private countError(value: string): string {
+    if (!countIsInvalid(value)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.countInvalid');
+  }
 
   /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
@@ -779,8 +884,8 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
-  readonly unitNodes = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
+  readonly unitNodes = computed(() =>
+    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -822,11 +927,7 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.nodeType();
   }
   set nodeTypeValue(value: string | undefined) {
-    if (
-      value === 'theory' ||
-      value === 'theoretical-challenge' ||
-      value === 'practical-challenge'
-    ) {
+    if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
       if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
@@ -914,6 +1015,24 @@ export class NodeCreationWizardComponent implements OnInit {
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
 
+  /**
+   * What the hidden live line reads when the pool of the detail step fails or comes back empty.
+   * The line is always in the wizard, so the change is announced; the callouts are not live
+   * regions themselves (RM-07), since they are created already filled.
+   */
+  readonly poolNotice = computed(() => {
+    this.i18n.lang();
+    if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    switch (this.challengePoolChoices().status) {
+      case 'error':
+        return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
+      case 'empty':
+        return `${this.i18n.t('challengePool.emptyTitle')} ${this.i18n.t('challengePool.emptyBody')}`;
+      default:
+        return '';
+    }
+  });
+
   /** Options of the challenge selector: the challenges of the current modality (HU-47). */
   readonly challengeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -950,6 +1069,34 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
+  /** Lives choices of a challenge node; the kit renders them as two exclusive pressed buttons. */
+  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
+      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+    ];
+  });
+
+  /** Whether the course allows the AI: with it off the switch is locked and off. */
+  readonly aiAllowed = computed(() => this.aiEnabled());
+
+  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
+  readonly usesAiHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
+    );
+  });
+
+  /** Two-way bridge of the lives control with the union it keeps. */
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    if (value === 'STANDARD' || value === 'RECOVERY') this.livesPolicy.set(value);
+  }
+
   readonly canLeaveSection = computed(
     () => this.sections().length === 0 || this.sectionId() !== '',
   );
@@ -958,6 +1105,9 @@ export class NodeCreationWizardComponent implements OnInit {
     () =>
       this.name().trim().length >= NODE_NAME_MIN &&
       this.name().trim().length <= NAME_MAX &&
+      !this.windowError() &&
+      !this.retriesError() &&
+      !this.timeLimitError() &&
       (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
   );
 
@@ -1019,11 +1169,18 @@ export class NodeCreationWizardComponent implements OnInit {
       name,
       type,
       isMandatory: this.isMandatory(),
-      allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+      livesPolicy: theory ? undefined : this.livesPolicy(),
+      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
+      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      availableFrom: localDateTimeToIso(this.availableFromField()),
+      availableUntil: localDateTimeToIso(this.availableUntilField()),
+      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide.
+      allowedRetries: theory ? undefined : countOf(this.allowedRetriesField()),
+      timeLimitMinutes: theory ? undefined : countOf(this.timeLimitField()),
     };
     this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }
