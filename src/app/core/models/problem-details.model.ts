@@ -339,8 +339,11 @@ function keepsServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null):
  * 3. `errors.byStatus.<status>` — a text for the HTTP status;
  * 4. `errors.unexpected`.
  *
- * Returns `undefined` when the i18n layer is missing or loading, and for a body without `code`
- * (a service that has not migrated) — `ApiError` then keeps its previous behaviour.
+ * A body without `code` (a service that has not migrated) and without an agreed type gets the
+ * same text by status: its `detail` is just as untranslated and may name internals.
+ *
+ * Returns `undefined` when the i18n layer is missing or loading, and for the errors that keep the
+ * server detail (field validation) — `ApiError` then decides the text.
  */
 export function resolveErrorMessage(
   i18n: I18nPort | null,
@@ -355,11 +358,27 @@ export function resolveErrorMessage(
   }
   const agreed = translatedAgreedMessage(i18n, slug);
   if (agreed) return agreed;
-  if (!code || keepsServerDetail(problem, slug)) return undefined;
+  if (keepsServerDetail(problem, slug)) return undefined;
   // Dictionary still loading: keep the previous behaviour rather than showing a raw key.
   if (!i18n.has('errors.unexpected')) return undefined;
   const statusKey = errorStatusMessageKey(problem.status);
   return i18n.has(statusKey) ? i18n.t(statusKey) : i18n.t('errors.unexpected');
+}
+
+/**
+ * Used when nothing can tell the person more and no dictionary is loaded yet: the backend text of an
+ * unmigrated error is not shown. It mirrors `errors.unexpected` of `es.json`, like `ERROR_MESSAGES`
+ * mirrors `errors.byType`; the spec keeps both equal.
+ */
+export const GENERIC_ERROR_MESSAGE =
+  'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.';
+
+/**
+ * Whether the backend's own text must stay out of the message: an error with neither a `code` nor
+ * an agreed type has an untranslated `detail` that may name internals. Field validation keeps it.
+ */
+function hidesServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return !problem.code && !hasAgreedMessage(slug) && !keepsServerDetail(problem, slug);
 }
 
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
@@ -368,6 +387,8 @@ export class ApiError extends Error {
   public readonly code: string | null;
   public readonly params: Readonly<Record<string, unknown>>;
   public readonly errors: readonly ProblemFieldError[];
+  /** True when `message` stands in for a backend text that was left out: callers may use their own. */
+  public readonly hidesServerDetail: boolean;
 
   /** `message`: the agreed message already translated; the Spanish one when left out. */
   constructor(
@@ -376,8 +397,13 @@ export class ApiError extends Error {
     message?: string,
   ) {
     super(
-      message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
+      message ??
+        (slug ? ERROR_MESSAGES[slug] : undefined) ??
+        (hidesServerDetail(problem, slug)
+          ? GENERIC_ERROR_MESSAGE
+          : problem.detail || problem.title),
     );
+    this.hidesServerDetail = hidesServerDetail(problem, slug);
     this.code = problem.code ?? null;
     this.params = problem.params ?? {};
     this.errors = problem.errors ?? [];

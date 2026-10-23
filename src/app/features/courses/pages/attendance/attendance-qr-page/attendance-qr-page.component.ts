@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -275,10 +276,6 @@ interface PollKey {
             <section class="roster" aria-labelledby="roster-title">
               <div class="title-row">
                 <h3 id="roster-title">{{ 'courses.attendance.qr.roster.title' | t }}</h3>
-                <app-attendance-help
-                  [text]="'courses.attendance.qr.roster.hint' | t"
-                  [label]="'courses.attendance.qr.roster.helpLabel' | t"
-                />
               </div>
               <div class="roster-toolbar">
                 <generic-search-field
@@ -287,17 +284,23 @@ interface PollKey {
                   [clearLabel]="'courses.attendance.qr.roster.search.clear' | t"
                   [(value)]="rosterQuery"
                 />
-                <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-                  @for (status of legend(); track status.id) {
-                    <li>
-                      <app-attendance-status-chip
-                        [letter]="status.letter"
-                        [color]="status.color"
-                        [name]="status.name"
-                      />
-                    </li>
-                  }
-                </ul>
+                <div class="legend-group">
+                  <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                    @for (status of legend(); track status.id) {
+                      <li>
+                        <app-attendance-status-chip
+                          [letter]="status.letter"
+                          [color]="status.color"
+                          [name]="status.name"
+                        />
+                      </li>
+                    }
+                  </ul>
+                  <app-attendance-help
+                    [text]="'courses.attendance.qr.roster.hint' | t"
+                    [label]="'courses.attendance.qr.roster.helpLabel' | t"
+                  />
+                </div>
                 <div class="state" aria-live="polite">
                   <span class="state-label">{{ 'courses.attendance.qr.stats.state' | t }}</span>
                   <generic-badge [tone]="isOpen() ? 'success' : 'neutral'">
@@ -432,6 +435,12 @@ interface PollKey {
     .state-label,
     .hidden-note {
       color: var(--text-secondary);
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .legend {
@@ -689,6 +698,25 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   );
 
   constructor() {
+    // While the class is open, leaving the tab (closing it, reloading, typing another address)
+    // closes it too, and the browser asks first. Moving inside the app is covered by the leave
+    // guard; a class this cannot close is closed by the system after its maximum time.
+    effect(onCleanup => {
+      const classId = this.classId();
+      if (!classId || !this.canWrite() || !this.isOpen() || typeof window === 'undefined') return;
+      const ask = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      const close = (): void => this.service.closeClassOnExit(classId);
+      window.addEventListener('beforeunload', ask);
+      window.addEventListener('pagehide', close);
+      onCleanup(() => {
+        window.removeEventListener('beforeunload', ask);
+        window.removeEventListener('pagehide', close);
+      });
+    });
+
     // The saves go one at a time: the server processes them in the order they were made and the
     // answers arrive in that order, so an old answer can never draw over a newer edit.
     this.saveQueue

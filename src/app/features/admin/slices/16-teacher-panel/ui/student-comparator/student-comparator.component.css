@@ -90,21 +90,6 @@
   flex-wrap: wrap;
 }
 
-.hearts-row {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.heart-icon {
-  color: var(--tpi-danger);
-}
-
-.heart-icon.empty {
-  color: var(--tpi-text-secondary);
-  opacity: 0.5;
-}
-
 .perf-row {
   display: flex;
   align-items: center;

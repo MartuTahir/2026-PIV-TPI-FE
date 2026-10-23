@@ -117,7 +117,61 @@
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "No encontramos a esa persona. Revisá el nombre o el legajo e intentá de nuevo.",
       "NOTIFICATIONS_CHAT_PEER_BLOCKED": "No podés enviarle mensajes a esta persona. Si creés que es un error, consultalo con un docente.",
       "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "No pudimos consultar el directorio de personas en este momento. Probá de nuevo en unos minutos.",
-      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "Hiciste demasiadas búsquedas de personas en poco tiempo. Esperá un momento y volvé a buscar."
+      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "Hiciste demasiadas búsquedas de personas en poco tiempo. Esperá un momento y volvé a buscar.",
+      "USERS_TERMS_VERSION_NOT_FOUND": "No encontramos esa versión de los términos. Puede haber sido eliminada; actualizá la lista.",
+      "USERS_TERMS_VERSION_NOT_DRAFT": "Solo se puede programar una versión que sea borrador, y esta ya cambió de estado. Actualizá la lista para ver su estado actual.",
+      "USERS_TERMS_VERSION_NOT_SCHEDULED": "Esta versión ya no está programada, así que no hay nada que cancelar. Actualizá la lista para ver su estado actual.",
+      "USERS_TERMS_VERSION_NOT_DELETABLE": "Solo se pueden eliminar los borradores. Las versiones programadas, vigentes o anteriores se conservan como registro.",
+      "USERS_TERMS_VERSION_ALREADY_SCHEDULED": "Ya hay otra versión programada. Cancelá esa programación antes de programar esta.",
+      "USERS_TERMS_COOLDOWN_NOT_ELAPSED": "Todavía no pasó el tiempo mínimo desde la última publicación. Elegí una fecha de inicio más lejana o esperá antes de volver a programar.",
+      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "El código de este borrador no es mayor que el de la versión vigente. Corregí el código y volvé a programar.",
+      "SANDBOX_UNSUPPORTED_LANGUAGE": "Ese lenguaje no está disponible para ejecutar código. Elegí uno de los lenguajes de la lista.",
+      "SANDBOX_MISSING_IDEMPOTENCY_KEY": "No pudimos enviar tu pedido de forma segura. Volvé a intentarlo; si se repite, recargá la página.",
+      "SANDBOX_IDEMPOTENCY_CONFLICT": "Ya enviaste un pedido distinto con este mismo intento. Recargá la página y volvé a enviarlo.",
+      "SANDBOX_QUEUE_FULL": "Hay muchas ejecuciones en espera y no pudimos recibir la tuya. Probá de nuevo en unos minutos.",
+      "SANDBOX_STUDENT_LIMIT_EXCEEDED": "Ya tenés el máximo de ejecuciones en curso. Esperá a que termine alguna y volvé a intentar.",
+      "SANDBOX_EXECUTION_NOT_FOUND": "No encontramos esa ejecución. Puede haber sido eliminada; volvé a la lista y elegí otra.",
+      "SANDBOX_DRY_RUN_NOT_FOUND": "No encontramos esa prueba de corrección. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_EXECUTION_NOT_REGRADABLE": "Esta ejecución no se puede volver a corregir porque no terminó con un error interno. Revisá su resultado actual.",
+      "SANDBOX_TOKEN_EXPIRED": "La corrección automática perdió su autorización y no pudo continuar. Volvé a lanzarla.",
+      "SANDBOX_INVALID_TOKEN": "La corrección automática no pudo validar su autorización. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_TOKEN_ALREADY_USED": "Esta corrección automática ya había comenzado y no puede reiniciarse así. Lanzá una nueva.",
+      "SANDBOX_UNKNOWN_KEY_ID": "La corrección automática no pudo verificar su autorización. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_GRADING_JOB_NOT_FOUND": "No encontramos esa corrección automática. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_JOB_ALREADY_CLAIMED": "Esa corrección ya está siendo procesada. Esperá a que termine para ver el resultado.",
+      "SANDBOX_JOB_NOT_SERVABLE": "Esta corrección ya no se puede procesar en su estado actual. Lanzá una nueva.",
+      "SANDBOX_STALE_CLAIM": "Esta corrección dejó de estar en curso. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_MANIFEST_UNAVAILABLE": "No pudimos corregir porque falta la configuración del desafío. Avisá a un docente para que la revise.",
+      "SANDBOX_STORED_CONFIG_UNREADABLE": "No pudimos leer la configuración de corrección guardada. Avisá a un docente para que la revise y la guarde de nuevo.",
+      "SANDBOX_RESULT_LENGTH_REQUIRED": "No pudimos recibir el resultado de la corrección. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_RESULT_TOO_LARGE": "El resultado de la corrección es demasiado grande y no pudimos guardarlo. Avisá a un docente para que ajuste el desafío.",
+      "SANDBOX_RESULT_BODY_INCOMPLETE": "El resultado de la corrección llegó incompleto. Volvé a lanzarla.",
+      "SANDBOX_RESULT_INVALID": "No pudimos interpretar el resultado de la corrección. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_RESULT_JOB_MISMATCH": "El resultado recibido no corresponde a esta corrección y no lo guardamos. Volvé a lanzarla.",
+      "SANDBOX_PROFILE_NOT_FOUND": "No encontramos ese perfil de ejecución. Puede haber sido eliminado; actualizá la lista.",
+      "SANDBOX_PROFILE_ALREADY_EXISTS": "Ya existe un perfil de ejecución con ese identificador. Usá otro.",
+      "SANDBOX_PROFILE_INVALID": "El perfil de ejecución tiene valores que no se pueden usar. Revisá los campos marcados y corregilos.",
+      "SANDBOX_PROFILE_IN_USE": "No podés cambiar este perfil porque hay correcciones en curso que lo usan. Esperá a que terminen y volvé a intentar.",
+      "SANDBOX_INVALID_GRADING_CONFIG": "La configuración de corrección tiene errores y no se pudo usar. Revisá los problemas indicados y corregilos.",
+      "SANDBOX_PIPELINE_TARGET_NOT_FOUND": "No encontramos ese destino de ejecución. Puede haber sido eliminado; actualizá la lista.",
+      "SANDBOX_PIPELINE_TARGET_NAME_TAKEN": "Ya existe un destino de ejecución con ese nombre. Elegí otro.",
+      "SANDBOX_PIPELINE_TARGET_DEFAULT_PROTECTED": "El destino predeterminado no se puede desactivar ni eliminar. Marcá otro como predeterminado y volvé a intentar.",
+      "SANDBOX_PIPELINE_TARGET_IN_USE": "No podés modificar ni eliminar este destino porque hay desafíos que lo usan. Cambiá su destino primero.",
+      "SANDBOX_PIPELINE_TARGET_CONFLICT": "Otra persona modificó el destino predeterminado al mismo tiempo. Actualizá la página y volvé a intentar.",
+      "SANDBOX_PIPELINE_TARGET_INVALID": "El destino de ejecución tiene datos que no se pueden usar. Revisá los campos y corregilos.",
+      "SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED": "Ese tipo de destino de ejecución todavía no está disponible. Elegí otro tipo.",
+      "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "No podés cambiar el destino de este desafío porque ya tiene entregas. Para usar otro destino, creá un desafío nuevo.",
+      "SANDBOX_TARGET_NOT_ASSIGNABLE": "Ese destino está inactivo y no se puede asignar. Activalo o elegí otro.",
+      "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "No hay un destino de ejecución activo para corregir este desafío. Avisá a un administrador para que active uno.",
+      "SANDBOX_DRY_RUN_RATE_LIMITED": "Este desafío alcanzó el máximo de pruebas de corrección permitidas por ahora. Esperá un rato y volvé a intentar.",
+      "SANDBOX_DRY_RUN_IN_PROGRESS": "Este desafío ya tiene una prueba de corrección en curso. Esperá a que termine para lanzar otra.",
+      "COMMUNITY_READ_ONLY": "Esta comunidad está archivada y solo se puede leer. No podés publicar, comentar ni votar; si necesitás participar, consultalo con un docente.",
+      "COMMUNITY_SELF_VOTE": "No podés votar tu propio contenido. Votá publicaciones o comentarios de otras personas.",
+      "COMMUNITY_ATTACHMENT_TOO_LARGE": "El archivo pesa más de lo permitido. Elegí uno más liviano o comprimilo y volvé a subirlo.",
+      "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "Ese tipo de archivo no se puede adjuntar. Elegí un archivo en un formato admitido y volvé a subirlo.",
+      "COMMUNITY_CHALLENGE_NOT_FOUND": "El desafío que elegiste no existe. Revisá que sea el correcto y volvé a intentar.",
+      "COMMUNITY_CHALLENGE_NOT_PUBLISHED": "Ese desafío todavía no está publicado, así que no se puede usar acá. Esperá a que se publique o elegí otro.",
+      "COMMUNITY_RESOLUTION_NOT_ALLOWED_YET": "Todavía no podés ver la resolución de este desafío. Volvé más tarde, cuando se habilite."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -2643,9 +2697,9 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Billetera",
-      "community": "Comunidad",
-      "wallet": "Billetera"
+      "economy": "Inventario",
+      "wallet": "Inventario",
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -2666,6 +2720,7 @@
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
+      "equipment": "Equipamiento",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
@@ -2758,7 +2813,8 @@
         "tooManyAttempts": "Demasiados intentos. Probá de nuevo en un rato.",
         "retryIn": "Reintentá en {{ seconds }} segundos.",
         "validation": "Revisá el mail y la contraseña que ingresaste.",
-        "network": "No pudimos conectar con el servidor. Probá de nuevo."
+        "network": "No pudimos conectar con el servidor. Probá de nuevo.",
+        "generic": "No pudimos iniciar sesión. Probá de nuevo."
       },
       "reasons": {
         "sessionSuperseded": "Iniciaste sesión desde otro dispositivo, así que cerramos esta sesión acá.",
@@ -2788,6 +2844,7 @@
         "invalid": "Ese código no es el que te mandamos, o ya venció.",
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
         "network": "No pudimos verificar el código. Probá de nuevo.",
+        "resendFailed": "No pudimos reenviar el código. Probá de nuevo.",
         "secondaryNotVerified": "No hay un correo secundario verificado"
       },
       "done": {
@@ -6501,6 +6558,10 @@
         "title": "Sin KPIs",
         "description": "Todavía no hay métricas de satisfacción para mostrar."
       },
+      "noData": {
+        "title": "Sin datos todavía",
+        "description": "Todavía no llegaron encuestas de los cursos. Los KPIs aparecen cuando haya respuestas suficientes y la encuesta cierre."
+      },
       "tabs": {
         "general": "General",
         "courses": "Cursos"
@@ -6648,6 +6709,7 @@
         "clear": "Limpiar filtros",
         "system": "Sistema",
         "draftOf": "Borrador",
+        "unknownUser": "Usuario desconocido",
         "about": "sobre {{ person }}",
         "details": {
           "signUp": "Al registrarse",
@@ -8333,6 +8395,15 @@
       "failedPlural": "{{ count }} fallidos",
       "livesExhaustedSingle": "1 vez",
       "livesExhaustedPlural": "{{ count }} veces",
+      "lives": {
+        "ratio": "{{ current }} de {{ max }} vidas",
+        "ratioOver": "{{ current }} vidas, {{ extra }} más que el máximo de {{ max }}",
+        "extra": "+{{ count }}",
+        "value": "{{ current }}/{{ max }} vidas",
+        "valueOver": "{{ current }} vidas (máximo {{ max }})",
+        "sourceGlobal": "Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.",
+        "sourceFactoryDefault": "Las vidas siguen el valor predeterminado del sistema: ni este curso ni la plataforma tienen una configuración propia."
+      },
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
@@ -8388,7 +8459,6 @@
         "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
         "noRiskFactors": "Sin motivos registrados.",
         "gamificationSection": "Gamificación",
-        "livesSuffix": "vidas",
         "actionsHistorySection": "Resumen de actividad",
         "noActions": "Sin acciones recientes registradas.",
         "challengesTrackingSection": "Seguimiento de desafíos",
@@ -9498,7 +9568,7 @@
     "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
     "importedTitle": "Padrón importado",
     "duplicateEntry": "Ese mail ya está en el padrón del curso.",
-    "addFailed": "No se pudo agregar el mail al padrón.",
+    "addFailed": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
     "intro": {
       "newTemplate": "La plantilla nueva solo necesita la columna",
       "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
@@ -9515,22 +9585,22 @@
       "invalid": "Ingresá un email válido."
     },
     "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
-    "importFailed": "No se pudo enviar el padrón."
+    "importFailed": "Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo."
   },
   "accounting": {
     "nav": {
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Billetera",
-      "inventory": "Inventario"
+      "wallet": "Inventario",
+      "inventory": "Equipamiento"
     },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
-      "wallet": "Billetera",
-      "inventory": "Inventario",
+      "wallet": "Inventario",
+      "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -9539,7 +9609,7 @@
       "auctions": "Subastas",
       "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
       "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
-      "backToWallet": "Volver a la billetera"
+      "backToWallet": "Volver al inventario"
     },
     "recent": {
       "movementsTitle": "Últimos movimientos",
@@ -9647,7 +9717,6 @@
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -9669,7 +9738,6 @@
         "kinds": "Filtrar por tipo",
         "fitsNow": "Solo los que entran en la mochila ahora",
         "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
-        "sortTrigger": "Ordenar: {{ sort }}",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
@@ -9679,7 +9747,15 @@
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
-        "noun": "ítems"
+        "noun": "ítems",
+        "anyScope": "Todos los alcances",
+        "anyKind": "Todos los tipos",
+        "option": "{{ label }} ({{ count }})",
+        "menu": "Filtros y orden",
+        "summary": "{{ filters }} · {{ sort }}",
+        "none": "Sin filtros",
+        "active": "{{ count }} filtros",
+        "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
       "kindDescriptions": {
@@ -9696,7 +9772,10 @@
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"
-      }
+      },
+      "chosenSlot": "Ranura elegida de {{ scope }}",
+      "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
     },
     "slot": {
       "units": "unidades",
@@ -9718,7 +9797,7 @@
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
       "owned": "Tenés {{ count }}",
       "market": "Mercado",
-      "viewInventory": "Ver inventario"
+      "viewInventory": "Ver equipamiento"
     },
     "movements": {
       "title": "Movimientos",
@@ -9828,6 +9907,12 @@
         "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
         "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "equip": {
+        "title": "Cómo equipar",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
+        "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       }
     },
     "carousel": {}
@@ -11625,6 +11710,7 @@
       "adding": "Agregando...",
       "add": "Agregar alumno",
       "csvErrorTitle": "No se pudo procesar el archivo",
+      "csvFailed": "Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.",
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
@@ -11648,11 +11734,8 @@
       "processed": "Se procesaron {{ processed }} filas y se agregaron {{ added }} alumnos."
     },
     "rosterErrors": {
-      "forbidden": "No tenés permisos para modificar el padrón de este curso.",
-      "rejected": "El backend rechazó el envío. Revisá los datos e intentá nuevamente.",
-      "unavailable": "El servicio de padrón no está disponible. Intentá en unos minutos.",
-      "addStudent": "No se pudo agregar el alumno.",
-      "processCsv": "No se pudo procesar el archivo CSV."
+      "addStudent": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
+      "processCsv": "No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido."
     },
     "enrollments": {
       "aria": "Matrículas del curso",
@@ -18985,7 +19068,15 @@
     "errorState": {
       "title": "No pudimos cargar la comunidad",
       "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "notFound": {
+        "title": "No encontramos este hilo",
+        "description": "Puede haber sido eliminado o movido. Volvé a la comunidad o intentá cargarlo de nuevo."
+      },
+      "forbidden": {
+        "title": "No tenés acceso a este hilo",
+        "description": "Este hilo es de una comunidad a la que no pertenecés. Volvé a la comunidad o consultalo con un docente."
+      }
     },
     "forumsError": {
       "title": "Error al cargar los foros",
