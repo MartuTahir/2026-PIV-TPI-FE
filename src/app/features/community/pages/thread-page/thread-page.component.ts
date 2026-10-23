@@ -45,6 +45,7 @@ import {
   AttachmentUploadItem,
   PostAttachment,
   FeedItem,
+  PostComment,
   PostDetail,
   PostModerationAction,
   PostStatus,
@@ -60,6 +61,8 @@ import { CommunityService } from '../../data-access/community.service';
 import { acceptsAnswers, availableStatusActions } from '../../data-access/post-moderation';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
+import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -101,6 +104,8 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     GenericSpinner,
     GenericTextarea,
     GenericTooltip,
+    CommentButtonComponent,
+    CommentThreadComponent,
     HelpHintComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
@@ -472,6 +477,12 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the confirm modal is open. */
   readonly isDeleteConfirmOpen = signal(false);
 
+  /** ID of the comment whose inline delete confirmation is open (one at a time). */
+  readonly confirmingCommentId = signal('');
+
+  /** Failure of the last comment delete attempt, shown in that comment. */
+  readonly commentDeleteFailure = signal<{ commentId: string; message: string } | null>(null);
+
   /** Whether deletion request is in flight. */
   readonly isDeleting = signal(false);
 
@@ -492,6 +503,52 @@ export class ThreadPageComponent implements OnInit {
     }
     return this.i18n.t('community.thread.deleteConfirm.answerMessage');
   });
+
+  /** Target whose comment composer is open: `'post'` or an answer ID. */
+  readonly commentComposerTarget = signal<string | null>(null);
+
+  /** Whether a comment is being sent. */
+  readonly isCommenting = signal(false);
+
+  /** Translation key of the last failed comment, or an empty string. */
+  readonly commentSubmitError = signal('');
+
+  /** Comments of the question that are still visible. */
+  readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
+
+  /**
+   * Whether the viewer can comment the question. Only a locked thread or a read-only community
+   * refuse comments (tpi-community CommentService): a closed or duplicated question still takes
+   * them, so this does not depend on {@link canReply}, which closing a question turns off.
+   */
+  readonly canCommentPost = computed(() => {
+    const p = this.post();
+    if (!p || p.isDeleted || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    return this.store.me()?.permissions.canReply ?? false;
+  });
+
+  /** Comments of an answer that are still visible. */
+  answerCommentCount(answer: ThreadAnswer): number {
+    return this.countVisibleComments(answer.comments);
+  }
+
+  /** Whether the viewer can comment this answer. */
+  canCommentAnswer(answer: ThreadAnswer): boolean {
+    return !answer.isDeleted && this.canCommentPost();
+  }
+
+  /** Only the author deletes a comment, and never in a read-only community. */
+  canDeleteComment(comment: PostComment): boolean {
+    return (
+      !comment.isDeleted &&
+      !this.store.isReadOnly() &&
+      comment.authorUserId === this.currentUserId()
+    );
+  }
+
+  private countVisibleComments(comments: readonly PostComment[] | undefined): number {
+    return comments?.filter(comment => !comment.isDeleted).length ?? 0;
+  }
 
   private parseTags(tagsStr: string): string[] {
     return tagsStr
@@ -720,6 +777,49 @@ export class ThreadPageComponent implements OnInit {
     this.isDeleteConfirmOpen.set(true);
   }
 
+  /** Opens the inline confirmation of a comment, closing any other one. */
+  requestDeleteComment(comment: PostComment): void {
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set(comment.id);
+  }
+
+  /** Closes the inline confirmation without deleting. */
+  cancelDeleteComment(): void {
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set('');
+  }
+
+  /** Deletes the confirmed comment; a failure stays inline in that comment. */
+  confirmDeleteComment(comment: PostComment): void {
+    if (this.isDeleting()) return;
+
+    const { target, next } = this.locateComment(comment.id);
+    this.isDeleting.set(true);
+    this.commentDeleteFailure.set(null);
+
+    this.communityService
+      .deleteComment(comment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.confirmingCommentId.set('');
+          this.markCommentDeleted(comment.id);
+          this.toastService.success(this.i18n.t('community.thread.comments.deleteConfirm.success'));
+          this.focusAfterCommentDeleted(comment.id, target, next);
+        },
+        error: err => {
+          this.isDeleting.set(false);
+          this.commentDeleteFailure.set({
+            commentId: comment.id,
+            message: this.resolveDeleteError(err),
+          });
+        },
+      });
+  }
+
   cancelDelete(): void {
     this.isDeleteConfirmOpen.set(false);
     this.deleteTarget.set(null);
@@ -942,6 +1042,160 @@ export class ThreadPageComponent implements OnInit {
       return `${base}invalid`;
     }
     return `${base}generic`;
+  }
+
+  /** Opens the comment composer of a target, or closes it when it is already open. */
+  toggleCommentComposer(target: string): void {
+    if (this.commentComposerTarget() === target) {
+      this.cancelComment(target);
+      return;
+    }
+    if (!this.canCommentTarget(target)) return;
+    this.commentSubmitError.set('');
+    this.commentComposerTarget.set(target);
+  }
+
+  /** Closes the composer of a target and gives the focus back to its comment button. */
+  cancelComment(target: string): void {
+    this.commentComposerTarget.set(null);
+    this.commentSubmitError.set('');
+    this.focusCommentButton(target);
+  }
+
+  /** Sends a comment on the question (`'post'`) or on the answer with that ID. */
+  submitComment(target: string, text: string): void {
+    if (this.isCommenting()) return;
+
+    const request$ =
+      target === 'post'
+        ? this.communityService.commentPost(this.postId(), text)
+        : this.communityService.commentAnswer(target, text);
+
+    this.isCommenting.set(true);
+    this.commentSubmitError.set('');
+
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: created => {
+        this.appendComment(target, created);
+        this.isCommenting.set(false);
+        this.commentComposerTarget.set(null);
+        this.toastService.success(this.i18n.t('community.thread.comments.success'));
+        this.focusComment(created.id);
+      },
+      error: err => {
+        this.isCommenting.set(false);
+        this.commentSubmitError.set(this.resolveCommentError(err));
+      },
+    });
+  }
+
+  private canCommentTarget(target: string): boolean {
+    if (target === 'post') return this.canCommentPost();
+    const answer = this.answers().find(a => a.id === target);
+    return !!answer && this.canCommentAnswer(answer);
+  }
+
+  private appendComment(target: string, created: PostComment): void {
+    if (target === 'post') {
+      this.post.update(p => (p ? { ...p, comments: [...(p.comments ?? []), created] } : p));
+      return;
+    }
+    this.answers.update(list =>
+      list.map(a => (a.id === target ? { ...a, comments: [...(a.comments ?? []), created] } : a)),
+    );
+  }
+
+  private markCommentDeleted(commentId: string): void {
+    const mark = (comment: PostComment): PostComment =>
+      comment.id === commentId ? { ...comment, isDeleted: true, contentText: null } : comment;
+    this.post.update(p => (p ? { ...p, comments: (p.comments ?? []).map(mark) } : p));
+    this.answers.update(list =>
+      list.map(a => (a.comments ? { ...a, comments: a.comments.map(mark) } : a)),
+    );
+  }
+
+  private focusCommentButton(target: string): void {
+    const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
+    afterNextRender(
+      () => {
+        const host = this.document.getElementById(hostId);
+        (host?.querySelector<HTMLElement>('button') ?? host)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Finds the thread a comment belongs to and the comment that follows it there. */
+  private locateComment(commentId: string): { target: string; next: PostComment | undefined } {
+    const find = (
+      comments: readonly PostComment[] | undefined,
+      target: string,
+    ): { target: string; next: PostComment | undefined } | null => {
+      const index = (comments ?? []).findIndex(c => c.id === commentId);
+      return index < 0 ? null : { target, next: comments?.[index + 1] };
+    };
+    const inPost = find(this.post()?.comments, 'post');
+    if (inPost) return inPost;
+    for (const answer of this.answers()) {
+      const found = find(answer.comments, answer.id);
+      if (found) return found;
+    }
+    return { target: 'post', next: undefined };
+  }
+
+  /** Moves the focus to the next comment, or to the comment button, or to the removed comment. */
+  private focusAfterCommentDeleted(
+    commentId: string,
+    target: string,
+    next: PostComment | undefined,
+  ): void {
+    if (next) {
+      this.focusComment(next.id);
+      return;
+    }
+    const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
+    afterNextRender(
+      () => {
+        const host = this.document.getElementById(hostId);
+        const button = host?.querySelector<HTMLElement>('button') ?? host;
+        (button ?? this.document.getElementById(`comment-${commentId}`))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusComment(commentId: string): void {
+    afterNextRender(
+      () => {
+        this.document.getElementById(`comment-${commentId}`)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Resolves the translation key of the message for a failed comment. */
+  private resolveCommentError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = error.slug ?? type.split('/').pop() ?? '';
+      const status = error.problem.status;
+      if (slug === 'community-read-only') {
+        return 'community.thread.comments.errors.readOnly';
+      }
+      if (slug === 'conflict' || status === 409) {
+        return 'community.thread.comments.errors.locked';
+      }
+      if (slug === 'access-denied' || status === 403) {
+        return 'community.thread.comments.errors.accessDenied';
+      }
+      if (status === 404) {
+        return 'community.thread.comments.errors.notFound';
+      }
+      if (slug === 'validation' || slug === 'validation-failed' || status === 422) {
+        return 'community.thread.comments.errors.validationFailed';
+      }
+    }
+    return 'community.thread.comments.errors.submitFailed';
   }
 
   onPostMenuSelect(item: GenericMenuItem): void {
@@ -1278,14 +1532,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.errors.submitFailed');
@@ -1321,14 +1576,15 @@ export class ThreadPageComponent implements OnInit {
       if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
         return this.i18n.t('community.thread.edit.errors.validationFailed');
       }
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.edit.error');
@@ -1341,14 +1597,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.deleteConfirm.error');
