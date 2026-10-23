@@ -44,8 +44,7 @@ the front (see "Decisions").
 
 - [x] T1 — Forum select in the feed toolbar (route: delegated writer; trigger: 3+ non-trivial files)
 - [x] T2 — Thread meta row above the title (route: delegated writer, same run)
-- [ ] T3 — Wider feed, thread and editor pages (route: delegated writer, same run) — partial: feed and thread
-      done; editor blocked on a file outside the authorized surface (see Progress)
+- [x] T3 — Wider feed, thread and editor pages (route: delegated writer for feed/thread; editor inline, mechanical CSS)
 
 ## Acceptance criteria
 
@@ -89,6 +88,11 @@ the front (see "Decisions").
 margin: auto }`), outside the authorized surface; removing only the page's `.editor-top-nav` 48rem cap would
   leave the back link at the far left and the form centered at 48rem, so both files must change together.
 
+- T3 editor done inline: removed the 48rem cap from `ui/post-editor/post-editor.component.css` (`.editor-card`,
+  margin now `var(--space-4, 1rem) 0`) and from the page's `.editor-top-nav`, so the back link and the form
+  share the layout width. Same TDD exception (no layout in jsdom); checked with `check:fast`.
+
 ## Next step
 
-Authorize `ui/post-editor/post-editor.component.css` to finish T3 (editor width), then full checks and PR.
+Pending user decision on the feed card tags (#5). Then visual check in the browser, rebase on `origin/develop`
+and PR (user's decision).

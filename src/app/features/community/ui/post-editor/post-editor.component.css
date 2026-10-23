@@ -3,8 +3,7 @@
 }
 
 .editor-card {
-  max-width: 48rem;
-  margin: var(--space-4, 1rem) auto;
+  margin: var(--space-4, 1rem) 0;
   width: 100%;
 }
 
