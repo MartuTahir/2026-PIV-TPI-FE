@@ -51,16 +51,6 @@
   flex: 0 0 auto;
 }
 
-/* The native picker stays reachable from its button only. */
-.file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Code and preview weigh the same: two equal columns, stacked when there is no room. */
 .workspace {
   display: grid;

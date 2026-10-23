@@ -21,6 +21,7 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericFileModal,
   GenericIcon,
   GenericInput,
   GenericPageLoading,
@@ -79,6 +80,7 @@ const PREVIEW_DELAY_MS = 400;
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericFileModal,
     GenericIcon,
     GenericInput,
     GenericPageLoading,
@@ -113,6 +115,10 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   protected readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
   protected readonly maxKb = Math.round(HTML_PAGE_MAX_BYTES / 1024);
+  /** Largest file the picker takes: a full document shrinks once its head is dropped. */
+  protected readonly pickerMaxMb = Math.ceil((HTML_PAGE_MAX_BYTES * 2) / (1024 * 1024));
+  protected readonly maxSizeHint = (mb: number): string =>
+    this.i18n.t('courses.htmlPage.picker.maxSize', { mb });
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
@@ -185,6 +191,8 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   /** The title error shows once the professor tried to save. */
   readonly triedToSave = signal(false);
   readonly fileError = signal('');
+  /** Whether the kit's file picker is open. */
+  readonly filePickerOpen = signal(false);
 
   readonly titleError = computed(() => {
     if (!this.triedToSave()) return '';
@@ -325,9 +333,14 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   }
 
   /** Loads an .html file into the editor; the title comes from the file when there is none. */
-  async loadFile(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
+  /** A file was chosen in the picker: it closes and the page is read from that file. */
+  pickFile(files: File[]): void {
+    if (!files.length) return;
+    this.filePickerOpen.set(false);
+    void this.loadFile(files[0]);
+  }
+
+  async loadFile(file: File | undefined): Promise<void> {
     this.fileError.set('');
     if (!file) return;
     if (!/\.html?$/i.test(file.name)) {

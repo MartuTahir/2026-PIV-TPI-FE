@@ -152,6 +152,22 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.canSave()).toBe(false);
     });
 
+    it('loads a page from the kit file picker and names it after the document', async () => {
+      host().querySelector<HTMLElement>('.file-button button')?.click();
+      expect(page.filePickerOpen()).toBe(true);
+
+      const file = new File(
+        ['<html><head><title>Bienvenida</title></head><body><h1>Hola</h1></body></html>'],
+        'bienvenida.html',
+        { type: 'text/html' },
+      );
+      page.pickFile([file]);
+      await vi.waitFor(() => expect(page.html()).toContain('<h1>Hola</h1>'));
+
+      expect(page.filePickerOpen()).toBe(false);
+      expect(page.title()).toBe('Bienvenida');
+    });
+
     it('takes pasted code as HTML and draws it in the preview', async () => {
       await vi.runOnlyPendingTimersAsync();
       fixture.detectChanges();

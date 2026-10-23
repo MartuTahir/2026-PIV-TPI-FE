@@ -14005,7 +14005,14 @@
       "pageTitlePlaceholder": "Por ejemplo: Introducción a la unidad",
       "previewLive": "En vivo",
       "readyNote": "Lista para guardar en la unidad.",
-      "pendingNote": "Para guardar, escribí un título y el contenido de la página."
+      "pendingNote": "Para guardar, escribí un título y el contenido de la página.",
+      "picker": {
+        "title": "Cargar una página HTML",
+        "subtitle": "Su código reemplaza lo que hay en el editor.",
+        "dropzoneLabel": "Arrastrá el archivo .html",
+        "dropzoneHint": "o hacé clic para elegirlo",
+        "maxSize": "Hasta {{ mb }} MB"
+      }
     }
   },
   "attemptLaunch": {

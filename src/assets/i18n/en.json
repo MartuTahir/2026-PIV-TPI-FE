@@ -14005,7 +14005,14 @@
       "pageTitlePlaceholder": "For example: Introduction to the unit",
       "previewLive": "Live",
       "readyNote": "Ready to save in the unit.",
-      "pendingNote": "To save, write a title and the content of the page."
+      "pendingNote": "To save, write a title and the content of the page.",
+      "picker": {
+        "title": "Load an HTML page",
+        "subtitle": "Its code replaces what is in the editor.",
+        "dropzoneLabel": "Drag the .html file",
+        "dropzoneHint": "or click to choose it",
+        "maxSize": "Up to {{ mb }} MB"
+      }
     }
   },
   "attemptLaunch": {

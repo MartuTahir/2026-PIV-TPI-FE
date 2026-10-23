@@ -48,18 +48,11 @@
         [maxlength]="titleMaxLength"
         (valueChange)="title.set($event)"
       />
-      <input
-        #fileInput
-        class="file-input"
-        type="file"
-        accept=".html,.htm,text/html"
-        (change)="loadFile(fileInput)"
-      />
       <generic-button
         class="file-button"
         variant="secondary"
         [disabled]="saving()"
-        (click)="fileInput.click()"
+        (click)="filePickerOpen.set(true)"
       >
         <generic-icon name="upload" [size]="16" />
         {{ 'courses.htmlPage.loadFile' | t }}
@@ -208,6 +201,25 @@
     </footer>
   }
 </section>
+
+<!-- ui-kit#206: the kit's own size rejection text is not localizable yet; loadFile() checks it too. -->
+<generic-file-modal
+  [(open)]="filePickerOpen"
+  [files]="[]"
+  [title]="'courses.htmlPage.picker.title' | t"
+  [subtitle]="'courses.htmlPage.picker.subtitle' | t"
+  [dropzoneLabel]="'courses.htmlPage.picker.dropzoneLabel' | t"
+  [dropzoneHint]="'courses.htmlPage.picker.dropzoneHint' | t"
+  [maxSizeHint]="maxSizeHint"
+  accept=".html,.htm,text/html"
+  [multiple]="false"
+  [maxSizeMb]="pickerMaxMb"
+  (filesChange)="pickFile($event)"
+>
+  <generic-button footer variant="ghost" type="button" (click)="filePickerOpen.set(false)">
+    {{ 'courses.common.cancel' | t }}
+  </generic-button>
+</generic-file-modal>
 
 <generic-confirm-modal
   [open]="leaveConfirmationOpen()"
