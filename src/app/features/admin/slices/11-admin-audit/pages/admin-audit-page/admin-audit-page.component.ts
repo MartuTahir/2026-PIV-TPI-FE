@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
+import { Observable, filter, last, map, of, switchMap, take, throwError, timeout } from 'rxjs';
 
 import {
   GenericButton,
@@ -23,8 +23,14 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
+import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
+import {
+  ExportFollowTimeoutError,
+  ReportExportService,
+} from '../../../07-admin-dashboard-shell/services/report-export.service';
 import {
   AuditExport,
   AuditExportFormat,
@@ -33,7 +39,7 @@ import {
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
-import { AdminAuditService } from '../../data-access/admin-audit.service';
+import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
 import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
@@ -48,6 +54,7 @@ import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-a
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
+import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
@@ -62,11 +69,23 @@ export function auditExportFileName(today: Date = new Date()): string {
   return `auditoria-administrativa-${today.getFullYear()}-${month}-${day}`;
 }
 
+/** A PDF export job that ended without a file: FAILED or EXPIRED. */
+export class AuditPdfJobError extends Error {
+  constructor(readonly job: ReportExportJob) {
+    super(`Audit PDF export ended as ${job.status}`);
+    this.name = 'AuditPdfJobError';
+  }
+}
+
 /**
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
  * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
  * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
+ * Default view: a table only (list-views allows it for dense admin data such as the audit).
  */
+// UI-070: audit records are compared, not browsed (ui-standardization §13, decision 8).
+// UI-071: a page takes no max-width (standards §1). UI-072: skeleton, empty message, error callout.
+// ui-review: UI-070, UI-071 and UI-072 are justified in the two lines above.
 @Component({
   selector: 'app-admin-audit-page',
   standalone: true,
@@ -82,6 +101,7 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
     TPipe,
+    HelpHintComponent,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -92,6 +112,7 @@ export function auditExportFileName(today: Date = new Date()): string {
 export class AdminAuditPageComponent {
   private readonly service = inject(AdminAuditService);
   private readonly exportService = inject(ExportService);
+  private readonly reportExports = inject(ReportExportService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
@@ -99,6 +120,8 @@ export class AdminAuditPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
+
+  protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   /** The headers of the loaded table, in its order, so the skeleton has its shape. */
@@ -108,14 +131,23 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
   ];
-  readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
+  /**
+   * Filters of the query, as the filter bar emits them. Null until its first emission, which
+   * carries the period it shows: the page asks nothing before, so it never queries twice on start.
+   */
+  readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
 
-  readonly auditResource = this.service.auditResource(() => ({
-    filters: this.appliedFilters(),
-    offset: this.offset(),
-  }));
+  readonly auditResource = this.service.auditResource(() => {
+    const filters = this.appliedFilters();
+    return filters ? { filters, offset: this.offset() } : undefined;
+  });
+
+  /** Loading: the filters are not known yet, or the page is on its way. */
+  readonly loading = computed(
+    () => this.appliedFilters() === null || this.auditResource.isLoading(),
+  );
 
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? null);
@@ -230,7 +262,7 @@ export class AdminAuditPageComponent {
 
   /** Nothing to export while the page loads, after a failure or without records. */
   readonly exportDisabled = computed(
-    () => this.auditResource.isLoading() || this.failure() !== null || this.entries().length === 0,
+    () => this.loading() || this.failure() !== null || this.entries().length === 0,
   );
 
   /**
@@ -272,8 +304,12 @@ export class AdminAuditPageComponent {
     this.exporting.set(true);
     this.exportNotice.set(null);
     this.exportFailure.set(null);
+    if (format === 'pdf') {
+      this.exportPdf();
+      return;
+    }
     this.service
-      .fetchForExport(this.appliedFilters())
+      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS)
       .pipe(
         // The CSV names every actor of the export, not only the ones of the page on screen.
         switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
@@ -290,6 +326,53 @@ export class AdminAuditPageComponent {
           this.exporting.set(false);
         },
       });
+  }
+
+  /**
+   * The PDF is generated by the Backoffice (#11866): it asks for the PARAMETERS_AUDIT export with
+   * the filters applied on screen, follows the job until it ends and saves the file. The backend
+   * reads every record that matches, so the PDF has no {@link MAX_EXPORT_ROWS} cap.
+   */
+  private exportPdf(): void {
+    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS);
+    this.reportExports
+      .request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', filters })
+      .pipe(
+        switchMap(job => this.reportExports.track(job.jobId).pipe(last())),
+        switchMap(job =>
+          job.status === 'COMPLETED'
+            ? this.reportExports.download(job.jobId)
+            : throwError(() => new AuditPdfJobError(job)),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => {
+          this.exportService.saveBlob(blob, `${auditExportFileName()}.pdf`);
+          this.exporting.set(false);
+        },
+        error: (error: unknown) => {
+          this.exportFailure.set(this.describePdfError(error));
+          this.exporting.set(false);
+        },
+      });
+  }
+
+  /** What went wrong with the PDF: the job, its follow-up, or the request, as the others say it. */
+  private describePdfError(error: unknown): AuditErrorView {
+    if (error instanceof AuditPdfJobError) {
+      return {
+        message: this.i18n.t('admin.backoffice.audit.export.pdfFailed'),
+        retryable: false,
+      };
+    }
+    if (error instanceof ExportFollowTimeoutError) {
+      return {
+        message: this.i18n.t('admin.backoffice.audit.export.pdfTimeout'),
+        retryable: false,
+      };
+    }
+    return describeAuditError(error);
   }
 
   /**

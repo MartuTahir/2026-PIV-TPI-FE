@@ -20,8 +20,9 @@
 }
 
 /*
- * TODO(ui-kit#53): drop this ::ng-deep once GenericTabs supports centered alignment natively.
- * `safe` keeps the first tab reachable when the strip scrolls on a narrow screen.
+ * ui-kit 0.10.0 `align="center"` centres without `safe`: on a narrow screen the strip scrolls and
+ * the first tab ends up past the left edge, unreachable. `safe` keeps it reachable.
+ * TODO: drop this ::ng-deep once `.tpi-tabs-center` in @2026-p4-fe/ui uses `safe center`.
  */
 .tabs ::ng-deep .tpi-tabs {
   justify-content: safe center;
@@ -90,16 +91,18 @@
   justify-content: flex-start;
 }
 
+/* The text of a terms drawer reads the same here as in the versions list: plain and in one flow. */
 .upcoming-summary {
-  margin: var(--space-2) 0 0;
-  font-weight: 600;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
 }
 
 .upcoming-text {
-  margin-top: var(--space-2);
-  max-height: 40vh;
-  overflow-y: auto;
-  white-space: pre-wrap;
+  white-space: pre-line;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--tpi-text-secondary);
 }
 
 /* Appearance: modes in a quiet box, as in the mock. */

@@ -83,6 +83,72 @@ Los tres comparten el mismo código y el mismo build; lo único que cambia es el
   ni consulta a Tema 03.
 - Requiere el backend de Tema 05 corriendo en `:8086`, igual que `npm run dev`.
 
+## Desafíos SQL (`SQL_QUERY`) sin el backend real: `dev:sql`
+
+Para ver y editar la pantalla del alumno de los desafíos SQL sin depender del backend de Tema 05 (ni de
+su flag `app.sql.enabled`) hay un mock completo en `mock-server/sql-attempt-api.mjs`.
+
+### Comando exacto
+
+En dos terminales, en la raíz del repo:
+
+```bash
+npm run mock:sql   # mock en :8001 (con --watch: se reinicia al editar algo de mock-server/)
+npm run dev:sql    # ng serve en :4200, todo /api va al mock (proxy.conf.practical-mock.cjs)
+```
+
+No hace falta iniciar sesión: con `mock:sql` el mock abre solo una sesión del alumno demo
+(`alumno@frc.utn.edu.ar`) en cada request que no traiga una. El front recarga en caliente (`ng serve`);
+los JSON de `mock-server/sql-attempt-fixtures/` se leen en cada request, así que editar uno se ve con
+solo volver a pedir (sin reiniciar). Los puertos se cambian con `MOCK_SERVER_PORT`, como en los otros
+perfiles.
+
+### Intentos (ids fijos)
+
+| URL                                                                           | Qué es                                                                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `http://localhost:4200/challenges/practical/attempts/sql-query-demo`          | QUERY abierto, con `visible_tables` (department 1-N employee) y un deadline en 5 h 30 min     |
+| `http://localhost:4200/challenges/practical/attempts/sql-dml-demo`            | DML abierto, sin starter                                                                      |
+| `http://localhost:4200/challenges/practical/attempts/sql-ddl-demo`            | DDL abierto, con starter                                                                      |
+| `http://localhost:4200/challenges/practical/attempts/sql-graded-demo`         | QUERY ya entregado, con veredictos de distinto `reason` (visible y ocultos)                   |
+| `http://localhost:4200/challenges/practical/attempts/sql-expired-demo`        | QUERY vencido: solo lectura y con su resultado                                                |
+| `http://localhost:4200/attempts/sql-graded-demo/review?challengeId=c-sql-001` | Revisión desde "Mis intentos": necesita además los endpoints de Motor, que este mock no sirve |
+
+El mock no ejecuta SQL: "Probar" devuelve un resultado fijo del intento, salvo que el script tenga una
+**palabra disparadora** (sin importar mayúsculas):
+
+| Palabra              | Respuesta                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `ratelimit`          | 429 `sql-rate-limited` con `retry_after_seconds: 10` (cuenta regresiva)                 |
+| `busy`               | 503 `sql-busy` (al entregar, también 503 y no cambia nada)                              |
+| `syntax`             | `SYNTAX_ERROR` con `params.near` y `position` (marca en el editor)                      |
+| `boom`               | `COLUMN_NOT_FOUND` con `suggestion` y `position`                                        |
+| `forbidden`          | `STATEMENT_NOT_ALLOWED`                                                                 |
+| `unsupported`        | `UNSUPPORTED_SYNTAX` (`FULL_JOIN`)                                                      |
+| `constraint`         | `CONSTRAINT_VIOLATION`                                                                  |
+| `timeout` / `memory` | `TIMEOUT` / `MEMORY`                                                                    |
+| `reject` / `legacy`  | errores **sin `code`** (simulan un back anterior): texto genérico por `kind`            |
+| `big`                | más de 200 filas, con `truncated`                                                       |
+| `slow`               | la respuesta tarda 3 s (se combina con las demás)                                       |
+| `stale`              | el autoguardado responde 409 `stale-answer`                                             |
+| `correct`            | al entregar, todo coincide (nota 100); sin la palabra, el ejemplo con razones (nota 25) |
+
+El estado (script guardado, revisión, entregado) vive en memoria. Para volver al estado inicial:
+`GET http://localhost:8001/api/practical-challenge/dev/sql-attempts/reset` o reiniciar el mock. Para
+probar el **back anterior** sin `visible_tables`, borrá esa clave de `attempt-view.json`.
+
+### Cómo apagarlo
+
+Cerrá las dos terminales. Sin `--sql-attempts` (`npm run mock:auth` a secas) el mock no registra
+nada de esto, y `npm run dev` sigue apuntando al backend real. Nada de esto entra al bundle.
+
+### Para probar contra el back real
+
+Hace falta el backend de Tema 05 con `app.sql.enabled=true` y un desafío SQL de demostración
+(los ejemplos `query-join`, `dml-update` y `ddl-create-table` del repo del back). Con `npm run dev`
+(proxy a `:8086`) se abre el intento desde "Mis intentos" o desde el hub. Mientras el back no envíe
+`visible_tables` ni `code`/`reason`, la pantalla usa el SQL en texto y los textos genéricos.
+
 ## Alcance
 
 - Solo afecta al dominio de Tema 05 (desafíos prácticos). No cambia producción ni otros

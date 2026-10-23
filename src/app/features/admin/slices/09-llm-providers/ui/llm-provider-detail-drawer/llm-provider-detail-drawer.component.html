@@ -1,0 +1,60 @@
+<generic-drawer
+  [open]="true"
+  size="md"
+  [title]="card().displayName"
+  [subtitle]="'admin.llm.providers.detail.subtitle' | t"
+  [closeLabel]="'admin.llm.common.close' | t"
+  (closed)="closed.emit()"
+>
+  <div class="detail">
+    <app-llm-provider-status [state]="card().state" [test]="test()" />
+
+    <generic-data-list [items]="facts()">
+      <ng-template genericDataValue="mono" let-item>
+        <span class="mono">{{ item.value }}</span>
+      </ng-template>
+      <ng-template genericDataValue="mask" let-item>
+        <span class="mono mask">{{ item.value }}</span>
+      </ng-template>
+    </generic-data-list>
+
+    <section class="block" aria-labelledby="provider-detail-models">
+      <h3 class="block-title" id="provider-detail-models">
+        {{ 'admin.llm.providers.detail.models' | t }}
+      </h3>
+      @if (models().length) {
+        <ul class="items" role="list">
+          @for (model of models(); track $index) {
+            <li class="item">
+              <span class="mono">{{ model.modelId }}</span>
+              <generic-badge tone="neutral" size="sm">{{ model.kind }}</generic-badge>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="none">{{ 'admin.llm.providers.detail.noModels' | t }}</p>
+      }
+    </section>
+
+    <section class="block" aria-labelledby="provider-detail-usage">
+      <h3 class="block-title" id="provider-detail-usage">
+        {{ 'admin.llm.providers.detail.usedBy' | t }}
+      </h3>
+      @if (usages().length) {
+        <ul class="items" role="list">
+          @for (usage of usages(); track $index) {
+            <li class="item">
+              <generic-badge tone="primary" size="sm">{{ usage.label }}</generic-badge>
+              <span class="mono">{{ usage.modelId }}</span>
+              @if (usage.course) {
+                <span class="none">{{ 'admin.llm.providers.detail.inCourse' | t }}</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="none">{{ 'admin.llm.providers.detail.noUsage' | t }}</p>
+      }
+    </section>
+  </div>
+</generic-drawer>

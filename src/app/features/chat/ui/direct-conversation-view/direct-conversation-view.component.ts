@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CHAT_MESSAGE_MAX_LENGTH } from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
@@ -33,6 +34,8 @@ import {
   ChatReplyBarComponent,
   ChatReplyBarTarget,
 } from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
+import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
@@ -51,6 +54,8 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    ChatEmojiComposerDirective,
+    ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
@@ -98,7 +103,6 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               <app-channel-message-item
                 [message]="message"
                 [institutional]="institutional()"
-                (appeal)="appeal.emit(message)"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -126,11 +130,13 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           />
         }
 
-        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
+          #emojiGuard="appChatEmojiComposer"
+          appChatEmojiComposer
           class="conversation__composer"
           (submit)="$event.preventDefault(); submit()"
           (keydown)="cancelReplyOnEscape($event)"
@@ -143,9 +149,23 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button type="submit" [disabled]="!canSend()">
-            {{ 'chat.teacherDirect.send' | t }}
-          </generic-button>
+          <p class="conversation__sr-only" role="status">
+            @if (emojiGuard.removed()) {
+              {{ 'chat.emoji.removed' | t }}
+            }
+          </p>
+          <div class="conversation__actions">
+            <app-chat-emoji-picker
+              [disabled]="readOnly() || sending()"
+              (emojiSelected)="emojiGuard.insert($event)"
+            />
+            <generic-button type="submit" [disabled]="!canSend()">
+              {{ 'chat.teacherDirect.send' | t }}
+            </generic-button>
+          </div>
+          @if (emojiGuard.removed()) {
+            <p class="conversation__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
+          }
         </form>
       }
     </section>
@@ -204,6 +224,30 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       border: 1px solid var(--tpi-border, #e5e7eb);
       border-radius: var(--radius-control, 0.375rem);
       background: var(--tpi-bg, #f9fafb);
+    }
+
+    .conversation__actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    /* The sentence is also read through the live region, so the visible copy stays silent. */
+    .conversation__notice {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+    }
+
+    .conversation__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
 
     .conversation__composer {
@@ -270,7 +314,6 @@ export class DirectConversationViewComponent {
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
 
   readonly send = output<string>();
-  readonly appeal = output<CourseChannelMessage>();
   /** The person picked "Responder" in this message. */
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
@@ -346,7 +389,7 @@ export class DirectConversationViewComponent {
   }
 
   submit(): void {
-    const text = this.draft().trim();
+    const text = stripUnsupportedEmoji(this.draft()).text.trim();
     if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }

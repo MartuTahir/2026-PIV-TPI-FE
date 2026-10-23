@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { courseCodeMessage } from '../http-error.utils';
 
 /**
  * Status of a rejected attendance request. `authInterceptor` turns problem bodies into an
@@ -27,13 +28,12 @@ export function attendanceErrorCode(error: unknown): string {
 
 /**
  * User-facing explanation of a rejected attendance request. The backend code picks the message
- * (`courses.attendance.errors.<CODE>`); a status without a dedicated message falls back to a
- * generic one, so the dictionary never has to know every code.
+ * from the shared dictionary (`errors.byCode.<CODE>`); a status without a dedicated message falls
+ * back to a generic one, so the dictionary never has to know every code.
  */
 export function attendanceErrorMessage(error: unknown, i18n: I18nPort): string {
-  const code = attendanceErrorCode(error);
-  const specific = `courses.attendance.errors.${code}`;
-  if (code && i18n.has(specific)) return i18n.t(specific);
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
 
   const status = attendanceErrorStatus(error);
   if (status === 403) return i18n.t('courses.attendance.errors.forbidden');

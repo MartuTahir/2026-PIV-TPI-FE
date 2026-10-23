@@ -104,6 +104,29 @@ class AlertsServiceStub {
       reload: () => true,
     }) as unknown as HttpResourceRef<TeacherPanelResponse | undefined>;
 
+  /** Manual alerts already sent; reads counted like the other resources. */
+  manualReloads = 0;
+  readonly manualValue = signal<ManualAlert[] | undefined>([]);
+  readonly manualError = signal<unknown>(null);
+  readonly manualAlertsResource = (): HttpResourceRef<ManualAlert[] | undefined> =>
+    ({
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.manualError()) {
+          throw new Error('ResourceValueError: the manual alerts failed to load');
+        }
+        return this.manualValue();
+      },
+      isLoading: signal(false),
+      hasValue: () => !this.manualError() && this.manualValue() !== undefined,
+      error: this.manualError,
+      status: signal('resolved'),
+      reload: () => {
+        this.manualReloads++;
+        return true;
+      },
+    }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
+
   createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
     of({ noticesCount: 2 } as ManualAlert),
   );
@@ -136,6 +159,66 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('help', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>(
+          '.page-head app-help-hint button[aria-haspopup]',
+        ),
+      );
+
+    it('render_pageHeading_hasTheHelpBesideItNotInside', () => {
+      // GIVEN / WHEN the page is shown
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Alertas y umbrales de monitoreo',
+      ]);
+      expect(host().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('render_pageHeading_hasNoLineUnderIt', () => {
+      // GIVEN / WHEN
+      const text = host().textContent ?? '';
+
+      // THEN
+      expect(host().querySelector('.page-description')).toBeNull();
+      expect(text).not.toContain('Configuración de umbrales cuantitativos');
+    });
+
+    it('tabs_eachOne_keepsTheOneHelpAboveThem', () => {
+      for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+        // GIVEN / WHEN each tab is open
+        component.activeTab.set(tab);
+        fixture.detectChanges();
+
+        // THEN the help of the page stays above the tabs, alone
+        expect(triggers().length).toBe(1);
+        expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+      }
+    });
+
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Alertas y umbrales de monitoreo');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Un umbral fija el rango aceptable de un indicador.',
+      );
+    });
   });
 
   describe('course names', () => {
@@ -181,7 +264,11 @@ describe('AlertsPageComponent', () => {
   });
 
   it('names the second tab after what it lists, every alert, not only the active ones', () => {
-    expect(component.tabs().map(tab => tab.label)).toEqual(['Umbrales configurados', 'Alertas']);
+    expect(component.tabs().map(tab => tab.label)).toEqual([
+      'Umbrales configurados',
+      'Alertas',
+      'Alertas manuales',
+    ]);
     expect(component.tabs()[1].count).toBe(1);
   });
 
@@ -388,7 +475,10 @@ describe('AlertsPageComponent', () => {
     });
 
     // THEN
-    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    // What failed, why and what to do (ERR-094), never the text of the server.
+    expect(component.feedbackError()).toBe(
+      'No se pudo guardar el umbral de alerta. Ocurrió un problema en el servidor y no se guardó ningún cambio. Intentá de nuevo en unos minutos; si sigue pasando, avisá al equipo de Backoffice.',
+    );
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
   });
@@ -519,6 +609,21 @@ describe('AlertsPageComponent', () => {
     );
   });
 
+  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
+    component.activeTab.set('thresholds');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const findNuevoUmbral = () =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
+        btn.textContent?.includes('Nuevo umbral'),
+      );
+    expect(findNuevoUmbral()).toBeDefined();
+
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(findNuevoUmbral()).toBeUndefined();
+  });
+
   describe('manual alert (#11865)', () => {
     const request: ManualAlertRequest = {
       courseId: 'c-1',
@@ -623,6 +728,77 @@ describe('AlertsPageComponent', () => {
       // THEN
       expect(students.map(student => student.id)).toEqual(['stu-1', 'stu-2']);
       expect(students.every(student => student.name === 'Alumno sin nombre')).toBe(true);
+    });
+
+    it('manualTab_countsTheSentAlertsAndListsThem', () => {
+      // GIVEN
+      stub().manualValue.set([
+        {
+          id: 'ma-1',
+          courseId: 'c-1',
+          title: 'Recuperatorio',
+          message: 'Es el lunes.',
+          recipients: 'ALL_COURSE',
+          noticesCount: 3,
+          createdBy: 'usr-1',
+          createdAt: '2026-10-21T18:00:00Z',
+          replayed: false,
+        },
+      ]);
+
+      // WHEN
+      component.selectTab('manual');
+      fixture.detectChanges();
+
+      // THEN
+      const manualTab = component.tabs().find(tab => tab.id === 'manual');
+      expect(manualTab?.label).toBe('Alertas manuales');
+      expect(manualTab?.count).toBe(1);
+      expect(root().querySelector('app-manual-alerts-list')).not.toBeNull();
+      expect(root().textContent).toContain('Recuperatorio');
+    });
+
+    it('sendManualAlert_success_showsTheManualTabAndReadsItAgain', () => {
+      // GIVEN
+      const before = stub().manualReloads;
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.activeTab()).toBe('manual');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualTab_loadError_offersARetry', () => {
+      // GIVEN
+      stub().manualError.set(new Error('down'));
+      component.selectTab('manual');
+      fixture.detectChanges();
+      const before = stub().manualReloads;
+
+      // WHEN
+      const retry = Array.from(root().querySelectorAll('generic-button')).find(
+        candidate => candidate.textContent?.trim() === 'Reintentar',
+      );
+      retry?.querySelector('button')?.click();
+
+      // THEN
+      expect(root().textContent).toContain('No se pudieron cargar las alertas manuales');
+      expect(stub().manualReloads).toBe(before + 1);
+    });
+
+    it('manualAlerts_whileTheResourceIsInError_keepsTheWholePageAlive', () => {
+      // GIVEN the manual alerts fail while the thresholds tab is on screen
+      stub().manualError.set(new Error('down'));
+
+      // WHEN the tabs and the counters are read again
+      fixture.detectChanges();
+
+      // THEN nothing throws: the manual tab counts zero and the other tabs still render
+      expect(component.manualAlerts()).toEqual([]);
+      expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
+      expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
   });
 });

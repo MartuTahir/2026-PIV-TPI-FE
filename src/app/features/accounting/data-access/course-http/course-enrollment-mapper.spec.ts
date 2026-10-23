@@ -14,16 +14,13 @@ const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnro
 });
 
 describe('enrollmentToCourseRef', () => {
-  it('uses the cohort id and course name, without any accounting value', () => {
-    expect(enrollmentToCourseRef(enrollment('c-1', 'msi'), 0)).toEqual({
+  it('uses the cohort id, course name and dates, without any accounting value', () => {
+    expect(enrollmentToCourseRef(enrollment('c-1', 'msi'))).toEqual({
       courseId: 'c-1',
       courseName: 'msi',
-      backpack: { tone: 'red', emblemText: 'MS' },
+      backpack: { emblemText: 'MS' },
+      startDate: '2026-03-01',
+      endDate: '2026-07-31',
     });
-  });
-
-  it('picks the backpack color by position', () => {
-    expect(enrollmentToCourseRef(enrollment('c-6', 'Java'), 5).backpack.tone).toBe('red');
-    expect(enrollmentToCourseRef(enrollment('c-2', 'Java'), 1).backpack.tone).toBe('green');
   });
 });

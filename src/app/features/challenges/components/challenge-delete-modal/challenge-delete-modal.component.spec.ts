@@ -163,7 +163,7 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('reports the engine refusal through failed and does not emit deleted', () => {
+  it('reports a raw backend refusal through the localized fallback, not its detail (UUID-011)', () => {
     serviceStub.shouldFail = true;
     serviceStub.failureError = {
       error: { detail: 'No se puede archivar un desafío con entregas activas.' },
@@ -178,7 +178,7 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(serviceStub.callCount).toBe(1);
     expect(component.isDeleting()).toBe(false);
     expect(deletedEmitted).toBe(false);
-    expect(failure).toBe('No se puede archivar un desafío con entregas activas.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
   });
 
   it('falls back to the archive error text when the error detail is missing', () => {
@@ -189,6 +189,6 @@ describe('ChallengeDeleteModalComponent', () => {
 
     component.onConfirm();
 
-    expect(failure).toBe('Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
   });
 });

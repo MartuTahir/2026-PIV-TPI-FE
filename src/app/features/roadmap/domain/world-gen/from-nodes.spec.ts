@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
-import { isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
+import type {
+  Activity,
+  Connection,
+  NodeType,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteRuleMetOf } from '../world-unlock';
+import { drawableConnections, isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
+import { fogNodeOf } from './fog-spots';
 import { genSectionWorld } from './world-gen';
 
 function node(id: string, type: NodeType, extra: Partial<Activity> = {}): Activity {
@@ -16,8 +23,25 @@ function node(id: string, type: NodeType, extra: Partial<Activity> = {}): Activi
   };
 }
 
+/** A start/end boundary as the backend sends it (HU-64): no type, no content of its own. */
+function boundary(id: string, kind: 'start' | 'end'): Activity {
+  return {
+    id,
+    name: `Frontera ${id}`,
+    boundary: kind,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  };
+}
+
 function section(activities: Activity[]): Section {
   return { id: 'u1', name: 'Funciones', xpThreshold: 0, order: 2, activities, biome: 'Snow' };
+}
+
+function edge(origin: string, destination: string): Connection {
+  return { id: `${origin}->${destination}`, nodeOriginId: origin, nodeDestinationId: destination };
 }
 
 describe('worldSectionOf (nodes → towers and chests)', () => {
@@ -35,6 +59,18 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules.map(m => m.id)).toEqual(['d1', 'ex']);
     expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 'b']);
     expect(world.modules[1].attachments.map(x => x.id)).toEqual(['c']);
+  });
+
+  it('draws an optional node too, as a tower or as a chest (never dropped by mandatory)', () => {
+    const world = worldSectionOf(
+      section([
+        node('a', 'theory', { isMandatory: false }),
+        node('c', 'practical-challenge', { isMandatory: false }),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['c']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
   });
 
   it('tags each tower with its kind of challenge (a boss is practical)', () => {
@@ -103,6 +139,46 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(worldSectionOf(section([])).modules).toEqual([]);
   });
 
+  it('never draws a unit boundary as a chest or as a tower (HU-64)', () => {
+    const world = worldSectionOf(
+      section([
+        boundary('start-1', 'start'),
+        node('a', 'theory'),
+        node('d1', 'practical-challenge'),
+        boundary('end-1', 'end'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+    // Neither one reaches the layout: no chest, no tower, no id of a boundary anywhere.
+    expect(JSON.stringify(world)).not.toContain('start-1');
+    expect(JSON.stringify(world)).not.toContain('end-1');
+  });
+
+  it('draws nothing at all for a unit that only carries its boundaries', () => {
+    const world = worldSectionOf(section([boundary('start-1', 'start'), boundary('end-1', 'end')]));
+
+    expect(world.modules).toEqual([]);
+  });
+
+  it('does not gate a node on an edge of a boundary (the backend wires START to the first node)', () => {
+    const unit = section([
+      boundary('start-1', 'start'),
+      node('a', 'theory'),
+      node('d1', 'practical-challenge'),
+    ]);
+    const connections = [edge('start-1', 'a'), edge('a', 'd1')];
+
+    const world = worldSectionOf(unit, { connections });
+
+    // Only the real prerequisite stays: a boundary is never something the student completes.
+    expect(drawableConnections([unit], connections)).toEqual([edge('a', 'd1')]);
+    expect(world.modules[0].prerequisites).toEqual(['a']);
+    // The chest does not inherit the boundary edge either.
+    expect(world.modules[0].attachments[0].prerequisites).toBeUndefined();
+  });
+
   it('derives the chest type from the resource type and never carries the local link (T-42.3)', () => {
     const world = worldSectionOf(
       section([
@@ -132,6 +208,102 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
 
     expect(layout.modules.map(m => m.moduleId)).toContain('d1');
     expect(layout.attachments.map(x => x.attachmentId)).toContain('a');
+  });
+});
+
+describe('worldSectionOf (prerequisite graph)', () => {
+  it('orders the towers by their internal prerequisites, not by section order', () => {
+    const world = worldSectionOf(
+      section([
+        node('t2', 'practical-challenge'),
+        node('a', 'theory'),
+        node('t1', 'theoretical-challenge'),
+      ]),
+      { connections: [edge('a', 't1')] },
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['t2', 't1']);
+    // The chest feeds t1, so it travels with t1 and not with the tower drawn before it.
+    expect(world.modules[1].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('does not let an external-unit prerequisite reorder the unit', () => {
+    const world = worldSectionOf(
+      section([node('t2', 'practical-challenge'), node('t1', 'theoretical-challenge')]),
+      { connections: [edge('other-unit-node', 't2')] },
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['t2', 't1']);
+  });
+
+  it('falls back to section order when the internal edges close a cycle', () => {
+    const world = worldSectionOf(
+      section([node('t2', 'practical-challenge'), node('t1', 'theoretical-challenge')]),
+      { connections: [edge('t1', 't2'), edge('t2', 't1')] },
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['t2', 't1']);
+  });
+
+  it('keeps section order when the graph has no internal edges', () => {
+    const world = worldSectionOf(
+      section([node('a', 'theory'), node('t2', 'practical-challenge'), node('t1', 'theory')]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['t2']);
+    // No connections: the contents before each tower stay with it, as the world has always drawn.
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 't1']);
+  });
+
+  it('groups a chest with the tower its own rule leads to', () => {
+    const activities = [
+      node('t1', 'theoretical-challenge'),
+      node('a', 'theory'),
+      node('t2', 'practical-challenge'),
+    ];
+
+    const grouped = worldSectionOf(section(activities), { connections: [edge('a', 't2')] });
+    const legacy = worldSectionOf(section(activities));
+
+    expect(grouped.modules.map(m => m.id)).toEqual(['t1', 't2']);
+    expect(grouped.modules[0].attachments).toEqual([]);
+    expect(grouped.modules[1].attachments.map(x => x.id)).toEqual(['a']);
+    // Without connections the chest stays with the tower drawn after it, as before.
+    expect(legacy.modules[1].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('carries a chest own prerequisite into the world and fogs it by that node', () => {
+    const connections = [edge('a', 'b')];
+    const world = worldSectionOf(
+      section([node('a', 'theory'), node('b', 'theory'), node('t', 'practical-challenge')]),
+      { connections },
+    );
+    const chests = world.modules[0].attachments;
+    const a = chests.find(x => x.id === 'a')!;
+    const b = chests.find(x => x.id === 'b')!;
+
+    expect(a.prerequisites).toBeUndefined();
+    expect(fogNodeOf(a, 't')).toBe('t');
+    expect(b.prerequisites).toEqual(['a']);
+    expect(fogNodeOf(b, 't')).toBe('b');
+    // The fog of the chest follows its own rule, not its tower: open once 'a' is completed.
+    const ruleInput = {
+      connections,
+      modeOf: () => 'AND' as const,
+      completed: new Set(['a']),
+    };
+    expect(prerequisiteRuleMetOf('b', ruleInput)).toBe(true);
+    expect(prerequisiteRuleMetOf('b', { ...ruleInput, completed: new Set<string>() })).toBe(false);
+  });
+
+  it('reports the whole rule of a tower and leaves a chest without its own rule on the tower', () => {
+    const world = worldSectionOf(section([node('a', 'theory'), node('t', 'practical-challenge')]), {
+      connections: [edge('a', 't'), edge('outside', 't')],
+    });
+    const tower = world.modules[0];
+
+    expect(tower.prerequisites).toEqual(['a', 'outside']);
+    expect(world.modules[0].attachments[0].prerequisites).toBeUndefined();
   });
 });
 

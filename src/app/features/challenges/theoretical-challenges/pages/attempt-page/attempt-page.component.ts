@@ -78,10 +78,15 @@ import {
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
-import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
-import { StudentPetService } from '../../data-access/student-pet';
+import {
+  ChallengeWorldService,
+  DEFAULT_WORLD,
+  isRoadmapWorld,
+} from '../../data-access/roadmap-world';
+import { devPetFrom, StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
@@ -127,6 +132,9 @@ export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
+
+/** The longest the arcade waits for roadmap's world and pet before it draws the defaults, in ms. */
+const SCENE_WAIT_MS = 3000;
 
 /**
  * Reads the backend error message, if any.
@@ -405,7 +413,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
-          @for (run of [run()]; track run) {
+          <!-- The scene waits for roadmap's world and pet, so the student never sees the meadow and
+               the drone first and the real ones swap in under their feet. -->
+          @if (!sceneReady()) {
+            <generic-page-loading
+              [title]="'theoretical.attempt.loading' | t"
+              [level]="2"
+              [loading]="true"
+            />
+          }
+          @for (run of sceneReady() ? [run()] : []; track run) {
             <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
             <app-arcade-walkway
               [questions]="view()?.questions ?? []"
@@ -415,6 +432,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [disabled]="!canAnswer()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
+              [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
+              [canGoBack]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
@@ -424,6 +443,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openDetail()"
+              (backToRoadmap)="backToRoadmap()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
@@ -1074,6 +1094,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 })
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
+  private readonly integrity = inject(IntegrityTelemetryService);
 
   /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
   private readonly syncChannel = inject(SyncChannelService);
@@ -1185,6 +1206,9 @@ export class AttemptPageComponent {
   /** Bumped by "Jugar de nuevo", to start the walkway over. */
   readonly run = signal(0);
 
+  /** Whether roadmap answered (or the wait ran out) for the world and the pet the walkway draws. */
+  readonly sceneReady = signal(true);
+
   /**
    * Whether the detail per question shows: when the student asked for it ("Ver mis respuestas"),
    * and from the start in an attempt that was already submitted when the page opened.
@@ -1215,10 +1239,13 @@ export class AttemptPageComponent {
     if (link) void this.router.navigate(link);
   }
 
-  /** How each question went, once graded: the marks of the walkway's characters. */
+  /**
+   * How each question went, once graded: the marks of the walkway's characters. An attempt under
+   * review has them too: what was corrected shows its mark and the open answers wait with `…`.
+   */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
-    if (result?.status !== 'GRADED') {
+    if (result?.status !== 'GRADED' && result?.status !== 'UNDER_REVIEW') {
       return null;
     }
     const outcomes: Record<number, QuestionOutcome> = {};
@@ -1435,6 +1462,7 @@ export class AttemptPageComponent {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
+      this.integrity.stop();
     });
     effect(() => {
       const attemptId = this.attemptId();
@@ -1599,6 +1627,7 @@ export class AttemptPageComponent {
    */
   private awaitEngineClosure(): void {
     const attemptId = this.attemptId();
+    this.integrity.flushOnExit();
     const epoch = this.attemptEpoch;
     this.engineClosing.set(true);
     this.engineWaitTimedOut.set(false);
@@ -1634,6 +1663,7 @@ export class AttemptPageComponent {
       this.syncChannel.broadcast({ type: 'roadmap_updated' });
     }
     if (!result.submitted) return;
+    this.integrity.stop();
     if (this.forward()) {
       this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
     }
@@ -1857,6 +1887,8 @@ export class AttemptPageComponent {
     // delivery, and the callbacks only write signals of a component that is gone.
     saved$
       .pipe(
+        // The last events are confirmed before the delivery closes the attempt to telemetry.
+        switchMap(() => this.integrity.drain()),
         switchMap(() => submit$),
         takeUntil(this.attemptChanged),
       )
@@ -1864,6 +1896,7 @@ export class AttemptPageComponent {
         next: result => {
           this.submitting.set(false);
           this.result.set(result);
+          if (result.submitted) this.integrity.stop();
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
           }
@@ -1917,9 +1950,13 @@ export class AttemptPageComponent {
     }
   }
 
-  /** Whether the walkway's tour back comes after the green tick: the arcade, with a grade. */
+  /**
+   * Whether the walkway's tour back comes after the green tick: the arcade, with a grade or with
+   * what was corrected so far (under review). The walkway takes the student to the detail itself.
+   */
   private arcadeTourNext(): boolean {
-    return this.arcade() && this.result()?.status === 'GRADED';
+    const status = this.result()?.status;
+    return this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW');
   }
 
   private load(attemptId: string): void {
@@ -1981,6 +2018,15 @@ export class AttemptPageComponent {
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.viewReceivedAt.set(Date.now());
           this.view.set(view);
+          // A delivered attempt only opens on its detail: the back rejects its events, so none are sent.
+          if (result.submitted) {
+            this.integrity.stop();
+          } else {
+            this.integrity.start(attemptId, () => {
+              const index = this.arcade() ? this.arcadeIndex() : this.currentIndex();
+              return this.view()?.questions[index]?.itemVersionId ?? null;
+            });
+          }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
@@ -2036,12 +2082,19 @@ export class AttemptPageComponent {
    * (HU74). Both are decoration: when roadmap does not answer, the meadow and the drone stay.
    */
   private loadWorldAndPet(challengeId: string | null | undefined): void {
+    this.sceneReady.set(false);
+    // Decoration must never hold the attempt: past this wait the walkway opens with what it has.
+    const giveUp = setTimeout(() => this.sceneReady.set(true), SCENE_WAIT_MS);
     this.worlds
       .resolve(challengeId)
       .pipe(
         switchMap(courseId => this.pets.load(courseId)),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          clearTimeout(giveUp);
+          this.sceneReady.set(true);
+        }),
       )
       .subscribe();
   }
@@ -2054,7 +2107,16 @@ export class AttemptPageComponent {
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
     if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');
-    this.worlds.use(data.devWorld(attemptId) ?? DEFAULT_WORLD);
+    // A test attempt can try any scene: `?devWorld=SNOW&devPet=PENGUIN` (or `CHICKEN:B`, or
+    // `NONE` for the scene's character). Without them it plays the quiz's world and the default
+    // pet, and never keeps the pet of an earlier attempt: the pet service outlives the page.
+    const query = this.route.snapshot.queryParamMap;
+    const devWorld = query.get('devWorld')?.trim().toUpperCase();
+    this.worlds.use(
+      isRoadmapWorld(devWorld) ? devWorld : (data.devWorld(attemptId) ?? DEFAULT_WORLD),
+    );
+    this.pets.use(devPetFrom(query.get('devPet')));
+    this.sceneReady.set(true);
     this.result.set(data.devOpenResult(attemptId));
     this.saveState.set('idle');
     this.loading.set(false);

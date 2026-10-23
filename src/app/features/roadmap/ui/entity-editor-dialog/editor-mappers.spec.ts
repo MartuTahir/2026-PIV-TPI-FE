@@ -5,14 +5,14 @@ import {
   toEditorBiome,
   toRoadmapBiome,
 } from './editor-mappers';
-import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
 function result(overrides: Partial<EditorResult> = {}): EditorResult {
   return { title: 'Título', description: '', ...overrides };
 }
 
-function activity(overrides: Partial<Activity> = {}): Activity {
+function activity(overrides: Partial<EditableActivity> = {}): EditableActivity {
   return {
     id: 'n-1',
     name: 'Nodo',
@@ -26,6 +26,15 @@ function activity(overrides: Partial<Activity> = {}): Activity {
 }
 
 describe('newNodeFromEditor', () => {
+  it('passes selected item effects to the post-creation save', () => {
+    const dto = newNodeFromEditor(
+      result({
+        nodeType: 'practical-challenge',
+        allowedItemEffects: ['ABSORB_FAILURE'],
+      }),
+    );
+    expect(dto.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+  });
   it('reads isMandatory from the dialog for a content node', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'theory', isMandatory: false }));
     expect(dto.isMandatory).toBe(false);
@@ -86,7 +95,15 @@ describe('newNodeFromEditor', () => {
   });
 
   it('never takes the retries from the dialog: they belong to the Motor (P-23)', () => {
-    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(1);
+    // Sending 1 here would override the Motor's default for every new node; absent means no override.
+    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(
+      undefined,
+    );
+  });
+
+  it('carries whether the new node uses the AI, off when the dialog does not say', () => {
+    expect(newNodeFromEditor(result({ usesAi: true })).usesAi).toBe(true);
+    expect(newNodeFromEditor(result({})).usesAi).toBe(false);
   });
 });
 

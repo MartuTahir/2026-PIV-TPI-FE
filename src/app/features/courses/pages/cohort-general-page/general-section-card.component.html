@@ -25,10 +25,10 @@
               </generic-badge>
             }
           </span>
-          <span
+          <app-rich-content
             class="section-description"
-            [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
-          ></span>
+            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+          />
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -99,6 +99,7 @@
       }
     </div>
   } @else {
+    <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->
     <details
       class="section-disclosure"
       [open]="sectionExpanded()"
@@ -146,10 +147,10 @@
               </generic-badge>
             }
           </span>
-          <span
+          <app-rich-content
             class="section-description"
-            [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
-          ></span>
+            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+          />
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -198,10 +199,10 @@
           <div class="section-body">
             @if (section().settings.content.html) {
               @if (section().settings.content.format.toUpperCase() === 'HTML') {
-                <div
-                  class="section-content rich-content"
-                  [innerHTML]="section().settings.content.html"
-                ></div>
+                <app-rich-content
+                  class="section-content"
+                  [html]="section().settings.content.html"
+                />
               } @else {
                 <p class="section-content plain-text">
                   {{ section().settings.content.html }}

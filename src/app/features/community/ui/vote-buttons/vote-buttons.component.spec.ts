@@ -20,6 +20,7 @@ describe('VoteButtonsComponent', () => {
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
+    'community.votes.ownContent': 'No podés votar tu propio contenido',
   };
 
   beforeEach(async () => {
@@ -95,6 +96,34 @@ describe('VoteButtonsComponent', () => {
 
     const scoreEl = compiled.querySelector('.community-vote-score');
     expect(scoreEl?.classList.contains('is-downvoted')).toBe(true);
+  });
+
+  it('disables both buttons without emitting and explains why when the content is own', () => {
+    fixture.componentRef.setInput('ownContent', true);
+    fixture.detectChanges();
+
+    const voteSpy = vi.fn();
+    component.vote.subscribe(voteSpy);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
+    expect(compiled.querySelector('.community-vote-pill')?.getAttribute('title')).toBe(
+      'No podés votar tu propio contenido',
+    );
+
+    component.onUpvote();
+    component.onDownvote();
+    expect(voteSpy).not.toHaveBeenCalled();
+  });
+
+  it('leaves the buttons enabled and without a tooltip on content from someone else', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(false);
+    expect(compiled.querySelector('.community-vote-pill')?.hasAttribute('title')).toBe(false);
   });
 
   it('does not emit when disabled is true', () => {

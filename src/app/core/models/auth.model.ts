@@ -183,7 +183,8 @@ export interface TermsVersionHistoryEntry {
  */
 export type TermsHistoryPageResponse = SpringPage<TermsVersionHistoryEntry>;
 
-export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED';
+/** `CANCELLED`: the launch the person had accepted early was cancelled, so that acceptance no longer counts. */
+export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED' | 'CANCELLED';
 
 /** One row of `GET /me/terms/history` — the caller's own acceptance log (DEC-T13/T14). */
 export interface TermsHistoryEvent {
@@ -272,6 +273,8 @@ export interface MeResponse {
  */
 export interface PublicProfile {
   id: string;
+  /** Opaque reference for public URLs, so that they do not carry the internal id. */
+  publicRef?: string | null;
   firstNames: string;
   lastNames: string;
   githubUsername?: string;

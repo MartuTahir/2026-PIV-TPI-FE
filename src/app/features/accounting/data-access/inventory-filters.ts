@@ -31,8 +31,18 @@ function isKnownKind(kind: string | undefined): kind is ItemKind {
 }
 
 /** Orders of the available items. */
-export const INVENTORY_SORTS = ['name', 'units', 'usesLeft'] as const;
+export const INVENTORY_SORTS = ['name', 'units', 'usesLeft', 'scope'] as const;
 export type InventorySort = (typeof INVENTORY_SORTS)[number];
+
+/** Order of the challenge types: practical, then theoretical, then accessories and the general
+ * items together (they share one colour), then any unknown scope. */
+const SCOPE_ORDER: Readonly<Record<ItemScope, number>> = {
+  PRACTICAL_ONLY: 0,
+  THEORETICAL_ONLY: 1,
+  NO_EXAMS: 2,
+  ALL: 2,
+  OTHER: 3,
+};
 
 /** What the student narrowed the available items to; an empty list does not filter. */
 export interface InventoryFilters {
@@ -109,8 +119,9 @@ function usesLeft(item: AccountingItem): number {
 /**
  * Entries in the order the student picked; ties keep the alphabetical order.
  * @param entries entries to order
- * @param sort `name` (A to Z), `units` (most free units first) or `usesLeft` (fewest uses left
- *   first, to spend the items already started)
+ * @param sort `name` (A to Z), `units` (most free units first), `usesLeft` (fewest uses left
+ *   first, to spend the items already started) or `scope` (practical, theoretical, then
+ *   accessories and general items)
  * @returns a new ordered list
  */
 export function sortInventory<T extends InventoryEntry>(
@@ -122,6 +133,7 @@ export function sortInventory<T extends InventoryEntry>(
     name: byName,
     units: (a, b) => b.free.length - a.free.length || byName(a, b),
     usesLeft: (a, b) => usesLeft(a.item) - usesLeft(b.item) || byName(a, b),
+    scope: (a, b) => SCOPE_ORDER[a.item.scope] - SCOPE_ORDER[b.item.scope] || byName(a, b),
   };
   return [...entries].sort(compare[sort]);
 }

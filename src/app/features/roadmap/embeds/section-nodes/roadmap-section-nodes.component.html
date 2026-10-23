@@ -15,9 +15,11 @@
       <p class="unit-rule-text">{{ unitRuleText() }}</p>
       @if (un.visible === false) {
         <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
-        <generic-badge tone="neutral" size="sm" [attr.title]="'roadmapNodes.hiddenUnitHint' | t">
-          {{ 'roadmapNodes.hiddenUnit' | t }}
-        </generic-badge>
+        <generic-tooltip [text]="'roadmapNodes.hiddenUnitHint' | t">
+          <generic-badge tone="neutral" size="sm">
+            {{ 'roadmapNodes.hiddenUnit' | t }}
+          </generic-badge>
+        </generic-tooltip>
       }
     </div>
   }
@@ -64,29 +66,33 @@
           </span>
           <span class="node-copy">
             @if (resource?.kind === 'FILE' && resource) {
-              <generic-button
+              <button
+                genericButton
+                type="button"
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [ariaLabel]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
+                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
                 (click)="openResource.emit(resource.id)"
               >
                 {{ node?.name ?? resource.title }}
-              </generic-button>
+              </button>
             } @else if (resource?.url; as url) {
               <a class="node-title-link" [href]="url" target="_blank" rel="noopener noreferrer">
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
             } @else if (node?.challengeId) {
-              <generic-button
+              <button
+                genericButton
+                type="button"
                 class="node-title-link"
                 variant="link"
                 size="sm"
                 (click)="openChallenge.emit(node!)"
               >
                 {{ node!.name }}
-              </generic-button>
+              </button>
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
@@ -121,6 +127,16 @@
                   [items]="moveMenus().get(rowKey(row)) ?? []"
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
+              }
+              @if (resource?.htmlPage) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
+                  (click)="editHtmlPage.emit(resource!.id)"
+                >
+                  {{ 'roadmapNodes.editHtml' | t }}
+                </generic-button>
               }
               <generic-button
                 variant="ghost"
@@ -199,6 +215,7 @@
       [initialNodeType]="e.nodeType"
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
+      [initialChallengeTitle]="e.challengeTitle ?? ''"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
@@ -206,9 +223,17 @@
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
+      [initialAvailableFrom]="e.availableFrom"
+      [initialAvailableUntil]="e.availableUntil"
+      [initialAllowedRetries]="e.allowedRetries"
+      [initialTimeLimitMinutes]="e.timeLimitMinutes"
+      [initialItemEffects]="e.allowedItemEffects"
+      [initialUsesAi]="e.usesAi ?? false"
+      [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
-      [challengePool]="ownChallenges()"
+      [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
+      [canCreateChallenge]="canAuthorChallenges()"
       [hideNodeType]="
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
@@ -221,9 +246,12 @@
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
-      (retryChallengePool)="loadOwnChallenges()"
+      (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
+      (createChallenge)="onCreateChallenge(e.sectionId, $event)"
+      (challengeSelected)="onChallengeSelected($event)"
       (addResource)="leaveToAddResource($event)"
+      (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
     />
   }
@@ -234,6 +262,7 @@
       [initialSectionId]="sectionId"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
+      [aiEnabled]="aiEnabled()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

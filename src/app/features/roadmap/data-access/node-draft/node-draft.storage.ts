@@ -1,23 +1,48 @@
 import { Injectable } from '@angular/core';
 
-/** Fields of a new reading the dialog had when the teacher left it. */
+import {
+  DIFFICULTIES,
+  ICON_KEYS,
+  LIVES_POLICIES,
+  NODE_TYPES,
+  type Difficulty,
+  type IconKey,
+  type LivesPolicy,
+  type NodeType,
+} from '../roadmap/roadmap.models';
+
+/** Why the node dialog was left: uploading a resource, or authoring the selected challenge. */
+export type NodeDraftIntent = 'resource' | 'challenge';
+
+/** Fields of a new node the dialog had when the teacher left it. */
 export interface NodeDraftForm {
   readonly title: string;
   readonly description: string;
   readonly url: string;
   readonly isMandatory: boolean;
+  readonly heading: string;
+  readonly nodeType: NodeType;
+  readonly challengeId?: string;
+  readonly difficulty?: Difficulty;
+  readonly livesPolicy?: LivesPolicy;
+  readonly available?: boolean;
+  readonly iconKey?: IconKey;
+  /** Whether the node uses the platform AI; absent means off (a draft saved before this field). */
+  readonly usesAi?: boolean;
 }
 
 /**
- * A new reading waiting while the teacher uploads its resource. `knownIds` are the files of the
- * unit when the teacher left, so the one uploaded meanwhile can be told apart and linked on the
- * way back.
+ * A new node waiting while the teacher uploads its resource or authors its challenge. `knownIds`
+ * are the files of the unit when the teacher left, so the one uploaded meanwhile can be told apart
+ * and linked on the way back.
  */
 export interface NodeDraft {
   /** Roadmap unit the node belongs to. */
   readonly unitId: string;
   /** Courses section of that unit: its card opens on the way back so the dialog can show. */
   readonly courseSectionId: string;
+  /** What the dialog was doing when the teacher left it. */
+  readonly intent: NodeDraftIntent;
   readonly form: NodeDraftForm;
   readonly knownIds: readonly string[];
   /** Epoch millis of the moment the teacher left, to drop drafts nobody came back to. */
@@ -31,10 +56,10 @@ export const NODE_DRAFT_KEY = 'roadmap.node-draft';
 export const NODE_DRAFT_TTL_MS = 2 * 60 * 60 * 1000;
 
 /**
- * Keeps the new reading the teacher was creating while they upload its resource on another
- * screen, so the dialog opens again with what was typed. It lives in the session storage of the
- * tab: nothing sensitive, and it ends with the tab. Without storage (private window, blocked site
- * data) the draft is simply not kept.
+ * Keeps the new node the teacher was creating while they upload its resource or author its
+ * challenge on another screen, so the dialog opens again with what was typed. It lives in the
+ * session storage of the tab: nothing sensitive, and it ends with the tab. Without storage
+ * (private window, blocked site data) the draft is simply not kept.
  */
 @Injectable({ providedIn: 'root' })
 export class NodeDraftStorage {
@@ -104,6 +129,7 @@ function isNodeDraft(value: unknown): value is NodeDraft {
   return (
     typeof draft['unitId'] === 'string' &&
     typeof draft['courseSectionId'] === 'string' &&
+    (draft['intent'] === 'resource' || draft['intent'] === 'challenge') &&
     typeof draft['savedAt'] === 'number' &&
     Array.isArray(draft['knownIds']) &&
     (draft['knownIds'] as unknown[]).every(id => typeof id === 'string') &&
@@ -112,6 +138,38 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     typeof form['title'] === 'string' &&
     typeof form['description'] === 'string' &&
     typeof form['url'] === 'string' &&
-    typeof form['isMandatory'] === 'boolean'
+    typeof form['isMandatory'] === 'boolean' &&
+    typeof form['heading'] === 'string' &&
+    isNodeType(form['nodeType']) &&
+    optionalString(form['challengeId']) &&
+    (form['difficulty'] === undefined || isDifficulty(form['difficulty'])) &&
+    (form['livesPolicy'] === undefined || isLivesPolicy(form['livesPolicy'])) &&
+    (form['iconKey'] === undefined || isIconKey(form['iconKey'])) &&
+    (form['available'] === undefined || typeof form['available'] === 'boolean') &&
+    (form['usesAi'] === undefined || typeof form['usesAi'] === 'boolean')
   );
+}
+
+function optionalString(value: unknown): boolean {
+  return value === undefined || typeof value === 'string';
+}
+
+function isNodeType(value: unknown): value is NodeType {
+  return isOneOf(NODE_TYPES, value);
+}
+
+function isDifficulty(value: unknown): value is Difficulty {
+  return isOneOf(DIFFICULTIES, value);
+}
+
+function isLivesPolicy(value: unknown): value is LivesPolicy {
+  return isOneOf(LIVES_POLICIES, value);
+}
+
+function isIconKey(value: unknown): value is IconKey {
+  return isOneOf(ICON_KEYS, value);
+}
+
+function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (values as readonly string[]).includes(value);
 }

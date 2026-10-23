@@ -9,13 +9,14 @@
       </generic-subtitle>
     }
   </div>
-  <generic-button
+  <a
+    genericButton
     variant="ghost"
     size="sm"
     [routerLink]="['/courses', courseCohortId(), 'general']"
   >
     {{ 'badges.catalog.back' | t }}
-  </generic-button>
+  </a>
 </header>
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
@@ -72,27 +73,28 @@
               </span>
               <div class="icon-options">
                 @for (code of genericIcons; track code) {
-                  <button
-                    type="button"
-                    genericButton
-                    class="icon-option"
-                    [variant]="iconSel() === code ? 'primary' : 'ghost'"
-                    [attr.aria-pressed]="iconSel() === code"
-                    [attr.aria-label]="code"
-                    [attr.title]="code"
-                    (click)="iconSel.set(code)"
-                  >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
-                    @if (genericIcon(code).needsRework) {
-                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        {{ 'badges.catalog.iconPending' | t }}
-                      </generic-badge>
-                    }
-                  </button>
+                  <generic-tooltip [text]="code">
+                    <button
+                      type="button"
+                      genericButton
+                      class="icon-option"
+                      [variant]="iconSel() === code ? 'secondary' : 'ghost'"
+                      [attr.aria-pressed]="iconSel() === code"
+                      [attr.aria-label]="code"
+                      (click)="iconSel.set(code)"
+                    >
+                      <app-pixel-icon
+                        [grid]="genericIcon(code).grid"
+                        [colors]="genericIcon(code).colors"
+                        [size]="32"
+                      />
+                      @if (genericIcon(code).needsRework) {
+                        <generic-badge class="icon-option-flag" tone="gold" size="sm">
+                          {{ 'badges.catalog.iconPending' | t }}
+                        </generic-badge>
+                      }
+                    </button>
+                  </generic-tooltip>
                 }
               </div>
             </div>
@@ -182,9 +184,8 @@
   }
 
   @if (loading()) {
-    <div aria-busy="true">
-      <p class="dim" role="status">{{ 'badges.catalog.loading' | t }}</p>
-      <generic-skeleton variant="card" />
+    <div class="catalog-loading" aria-busy="true">
+      <generic-spinner size="lg" [label]="'badges.catalog.loading' | t" />
     </div>
   } @else if (loadError()) {
     <generic-empty-state
@@ -192,7 +193,7 @@
       [title]="'badges.catalog.loadErrorTitle' | t"
       [description]="'badges.catalog.loadErrorDescription' | t"
     >
-      <generic-button action variant="secondary" size="sm" (click)="retry()">
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'badges.catalog.retry' | t }}
       </generic-button>
     </generic-empty-state>

@@ -143,8 +143,18 @@ interface ParticipantOption {
             </div>
           } @else {
             <generic-empty-state
-              [title]="'courses.groupMembers.emptyAvailableTitle' | t"
-              [description]="'courses.groupMembers.emptyAvailableBody' | t"
+              [title]="
+                (search().trim().length > 0
+                  ? 'common.states.filtered.title'
+                  : 'courses.groupMembers.emptyAvailableTitle'
+                ) | t
+              "
+              [description]="
+                (search().trim().length > 0
+                  ? 'common.states.filtered.description'
+                  : 'courses.groupMembers.emptyAvailableBody'
+                ) | t
+              "
             />
           }
         </section>

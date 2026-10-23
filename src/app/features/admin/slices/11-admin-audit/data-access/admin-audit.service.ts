@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
 import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -17,6 +18,7 @@ import {
   MAX_EXPORT_ROWS,
 } from './admin-audit.models';
 import { toAuditPage } from './audit-wire';
+import { ReportExportAuditFilters } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 /**
  * Backoffice endpoint of the administrative audit history (PR BE #37).
@@ -53,17 +55,23 @@ interface ExportProgress {
  * (`event_id`, `next_offset`, `entity_type`…) one by one.
  *
  * Skipping the converter also leaves the error body in snake_case: today
- * `describeAuditError` reads only `status` and `message`, but a compound field
- * of the error (e.g. `retry_after`) has to be read by its wire name.
+ * `describeAuditError` reads only `status`, but a compound field of the error
+ * (e.g. `retry_after`) has to be read by its wire name.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminAuditService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query of one page; re-fetches whenever the filters or the offset change. */
-  auditResource(query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> {
+  /**
+   * Reactive query of one page; re-fetches whenever the filters or the offset change. Without a
+   * query (the filters are not known yet) it asks nothing.
+   */
+  auditResource(query: () => AuditQuery | undefined): HttpResourceRef<AuditPage | undefined> {
     return this.httpService.resource<AuditPage>(
-      (): HttpResourceRequest => buildAuditRequest(query()),
+      (): HttpResourceRequest | undefined => {
+        const current = query();
+        return current && buildAuditRequest(current);
+      },
       { parse: toAuditPage },
     );
   }
@@ -101,7 +109,7 @@ export class AdminAuditService {
     return this.httpService
       .get<unknown>(AUDIT_URL, {
         params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
-        context: skipCaseConversion(),
+        context: auditContext(),
       })
       .pipe(
         map(toAuditPage),
@@ -125,8 +133,16 @@ export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
   return {
     url: AUDIT_URL,
     params: buildAuditParams(query, AUDIT_PAGE_SIZE),
-    context: skipCaseConversion(),
+    context: auditContext(),
   };
+}
+
+/**
+ * Context of every audit read: no case conversion (see `AdminAuditService`) and no global toast,
+ * because the screen tells the failure itself, with `describeAuditError`.
+ */
+function auditContext(): HttpContext {
+  return skipCaseConversion().set(SKIP_ERROR_TOAST, true);
 }
 
 /**
@@ -148,6 +164,41 @@ export function buildAuditParams(
   // 23:59:00.001 and 23:59:59.999 were silently left out.
   addInstant(params, 'to', toIsoInstant(filters.to, true));
   return params;
+}
+
+/**
+ * Filters of the PDF export job (#11866), from the filters applied on screen: the same bounds the
+ * query sends, so the file holds the rows of the table. An empty filter is left out.
+ *
+ * @param filters filters the ADMIN applied on the screen
+ * @returns the filters of the export request
+ */
+export function toExportFilters(filters: AuditFilters): ReportExportAuditFilters {
+  const exportFilters: ReportExportAuditFilters = {};
+  const resource = filters.resource.trim();
+  const actorId = filters.actorId.trim();
+  const eventType = filters.eventType
+    .split(',')
+    .map(type => type.trim())
+    .filter(type => type !== '');
+  const from = toIsoInstant(filters.from);
+  const to = toIsoInstant(filters.to, true);
+  if (resource) {
+    exportFilters.resource = resource;
+  }
+  if (actorId) {
+    exportFilters.actorId = actorId;
+  }
+  if (eventType.length > 0) {
+    exportFilters.eventType = eventType;
+  }
+  if (from) {
+    exportFilters.from = from;
+  }
+  if (to) {
+    exportFilters.to = to;
+  }
+  return exportFilters;
 }
 
 /**

@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   countClozeBlanks,
+  countTypedBlanks,
   ERROR_CODES,
   needsConfirmation,
+  normalizeTypedBlanks,
   parseBackendError,
   splitClozeText,
   summarizeImpacts,
@@ -196,11 +198,11 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('keeps the raw text of an unknown i18n key', () => {
+  it('replaces an unknown i18n key with the field hint (UUID-013)', () => {
     expect(
       parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
     ).toEqual({
-      payload: 'item.payload.unknown',
+      payload: i18n.t('theoryBank.invalidField'),
     });
   });
 
@@ -218,10 +220,10 @@ describe('parseBackendError', () => {
         null,
       );
 
-    it('falls back to the translated server validation text for a generic placeholder', () => {
+    it('falls back to the shared status text for a generic placeholder', () => {
       expect(parseBackendError(i18n, wrapped('The request is invalid.'))).toEqual({
         fieldErrors: {},
-        generalError: i18n.t('theoryBank.serverValidation'),
+        generalError: i18n.t('errors.byStatus.400'),
       });
     });
 
@@ -250,19 +252,20 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('does not take the text before a colon of a general message as a field', () => {
+  it('does not take the text before a colon of a general message as a field (UUID-013)', () => {
     const notFound = new HttpErrorResponse({
       status: 404,
       error: { status: 404, message: 'Item not found with id: 7' },
     });
 
+    // The server free text never reaches the UI: the general problem becomes the status text.
     expect(parseBackendError(i18n, notFound)).toEqual({
       fieldErrors: {},
-      generalError: 'Item not found with id: 7',
+      generalError: i18n.t('errors.byStatus.404'),
     });
   });
 
-  it('keeps the general problems of a message that also has field errors', () => {
+  it('resolves the general problem while translating the field codes (UUID-013)', () => {
     expect(
       parseBackendError(
         i18n,
@@ -270,7 +273,7 @@ describe('parseBackendError', () => {
       ),
     ).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
-      generalError: 'el cuerpo no es un JSON valido',
+      generalError: i18n.t('errors.byStatus.400'),
     });
   });
 
@@ -282,18 +285,81 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('falls back to a generic validation message when the body has no message', () => {
+  it('falls back to a shared message when the body has no message', () => {
     expect(parseBackendError(i18n, { error: {} })).toEqual({
       fieldErrors: {},
-      generalError: 'Error de validación en el servidor',
+      generalError: i18n.t('errors.unexpected'),
     });
   });
 
   it('falls back to an unexpected-error message for a non-object error', () => {
     expect(parseBackendError(i18n, undefined)).toEqual({
       fieldErrors: {},
-      generalError: 'Ocurrió un error inesperado al procesar la solicitud',
+      generalError: i18n.t('errors.unexpected'),
     });
+  });
+
+  it('maps the structured errors of the common contract', () => {
+    const structured = new HttpErrorResponse({
+      status: 400,
+      error: {
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        errors: [
+          { field: 'statement', code: 'item.statement.required' },
+          { field: 'payload.options', code: 'item.payload.unknown' },
+        ],
+      },
+    });
+
+    expect(parseBackendError(i18n, structured)).toEqual({
+      fieldErrors: {
+        statement: 'El enunciado no puede estar vacío',
+        'payload.options': i18n.t('theoryBank.invalidField'),
+      },
+    });
+  });
+
+  it('keeps one general reason when the structured errors repeat it', () => {
+    const structured = new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        code: 'ITEM_EDIT_CONFLICT',
+        errors: [{ code: 'item.edit.course_archived' }, { code: 'item.edit.course_archived' }],
+      },
+    });
+
+    expect(parseBackendError(i18n, structured).generalError).toBe(
+      i18n.t('theoryBank.errors.item.edit.course_archived'),
+    );
+  });
+
+  it('answers with the status text when the structured errors name nothing usable', () => {
+    const structured = new HttpErrorResponse({
+      status: 400,
+      error: { status: 400, message: 'VALIDATION_ERROR', errors: [{ code: 'VALIDATION_FAILED' }] },
+    });
+
+    expect(parseBackendError(i18n, structured)).toEqual({
+      fieldErrors: {},
+      generalError: i18n.t('errors.byStatus.400'),
+    });
+  });
+
+  it('tells a forbidden error from a missing one, a conflict and a server failure', () => {
+    const withStatus = (status: number): HttpErrorResponse =>
+      new HttpErrorResponse({ status, error: { status, message: 'Something' } });
+
+    expect(parseBackendError(i18n, withStatus(403)).generalError).toBe(
+      i18n.t('errors.byStatus.403'),
+    );
+    expect(parseBackendError(i18n, withStatus(409)).generalError).toBe(
+      i18n.t('errors.byStatus.409'),
+    );
+    expect(parseBackendError(i18n, withStatus(500)).generalError).toBe(
+      i18n.t('errors.byStatus.5xx'),
+    );
   });
 });
 
@@ -310,6 +376,33 @@ describe('CLOZE text', () => {
   it('has no blank in a text without ___', () => {
     expect(countClozeBlanks('Sin huecos')).toBe(0);
     expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+  });
+});
+
+describe('blanks as the professor types them', () => {
+  it('takes a lone underscore, or a few, as one blank each', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo')).toBe(1);
+    expect(countTypedBlanks('Java corre sobre la __ y lo creó ____.')).toBe(2);
+    expect(countTypedBlanks('(_) y ¿_?')).toBe(2);
+    expect(countTypedBlanks('_ al empezar y al final _')).toBe(2);
+  });
+
+  it('leaves an underscore inside a word as plain text', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo null_answer')).toBe(1);
+    expect(countTypedBlanks('tipo _null_answer_ o __init__ o max_value')).toBe(0);
+  });
+
+  it('keeps counting a run of three or more underscores wherever it is, as it always did', () => {
+    expect(countTypedBlanks('El___es')).toBe(1);
+    expect(countTypedBlanks('Uno ___ dos ___ tres')).toBe(2);
+  });
+
+  it('rewrites every blank to the canonical marker', () => {
+    expect(normalizeTypedBlanks('Java corre sobre la _ y lo creó ______ en null_answer.')).toBe(
+      'Java corre sobre la ___ y lo creó ___ en null_answer.',
+    );
+    expect(normalizeTypedBlanks('Uno ___ dos')).toBe('Uno ___ dos');
+    expect(countClozeBlanks(normalizeTypedBlanks('a _ b __ c'))).toBe(2);
   });
 });
 

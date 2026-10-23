@@ -1,6 +1,10 @@
 import * as monaco from 'monaco-editor/editor/editor.api';
+import 'monaco-editor/languages/definitions/css/register';
+// HTML pages of the course sections are written in this editor too.
+import 'monaco-editor/languages/definitions/html/register';
 import 'monaco-editor/languages/definitions/java/register';
 import 'monaco-editor/languages/definitions/javascript/register';
+import 'monaco-editor/languages/definitions/sql/register';
 
 /**
  * Registers the web workers used by Monaco with the module worker pattern

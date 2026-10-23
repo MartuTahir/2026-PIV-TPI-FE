@@ -40,7 +40,7 @@ describe('cohort archive models', () => {
     ['PENDING_ENROLLMENTS', 'Hay solicitudes de matrícula pendientes'],
     ['MISSING_FINAL_ACADEMIC_STATUS', 'Hay alumnos sin situación académica final'],
     ['PENDING_BLOCKING_QUIZZES', 'no entregaron un cuestionario marcado como bloqueante'],
-    ['OPEN_CHALLENGE_ATTEMPTS', 'intentos abiertos o sin calificar en el Motor de Desafíos'],
+    ['OPEN_CHALLENGE_ATTEMPTS', 'intentos abiertos o sin calificar'],
     ['PENDING_LLM_EVALUATIONS', 'El evaluador todavía tiene intentos sin nota publicada'],
   ];
 

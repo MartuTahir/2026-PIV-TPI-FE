@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -30,14 +31,18 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
+import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -53,11 +58,13 @@ import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
+    ManualAlertsListComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -74,17 +81,28 @@ export class AlertsPageComponent {
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
-  /** Active tab: thresholds or alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
+  protected readonly help = ALERTS_HELP_TOPICS;
+
+  /** Active tab: thresholds, threshold alerts or manual alerts. */
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
    * "active alerts"; its count is the alerts that are still active.
    */
-  readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
-  ]);
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    // t() does not read the language signal: reading it here re-labels the tabs on a switch.
+    this.i18n.lang();
+    return [
+      { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
+      { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
+      {
+        id: 'manual',
+        label: this.i18n.t('admin.alerts.manual.list.tab'),
+        count: this.manualAlerts().length,
+      },
+    ];
+  });
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
@@ -92,12 +110,37 @@ export class AlertsPageComponent {
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource();
   readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
+  readonly manualAlertsResource = this.alertsService.manualAlertsResource();
 
   /** Thresholds list */
-  readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
+  // value() throws while a resource is in error (Angular 22): read it only when there is one.
+  readonly thresholds = computed<AlertThreshold[]>(() =>
+    this.thresholdsResource.hasValue() ? this.thresholdsResource.value() : [],
+  );
 
   /** Alerts list */
-  readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
+  readonly alerts = computed<Alert[]>(() =>
+    this.alertsResource.hasValue() ? this.alertsResource.value() : [],
+  );
+
+  /** Manual alerts already sent (#11865), newest first. */
+  readonly manualAlerts = computed<ManualAlert[]>(() =>
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value() : [],
+  );
+
+  /** Who wrote each manual alert, by user id: the list never shows the id. */
+  readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
+    const users = this.userLookup.users();
+    const names = new Map<string, string>();
+    for (const alert of this.manualAlerts()) {
+      const user = users.get(alert.createdBy);
+      const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
+      if (name) {
+        names.set(alert.createdBy, name);
+      }
+    }
+    return names;
+  });
 
   /**
    * Whether the page has nothing to show yet. A read that runs again over data already on screen
@@ -107,7 +150,10 @@ export class AlertsPageComponent {
   readonly isLoading = computed(
     () =>
       (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
-      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
+      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()) ||
+      (this.activeTab() === 'manual' &&
+        this.manualAlertsResource.isLoading() &&
+        !this.manualAlertsResource.hasValue()),
   );
 
   /** Mutation in progress */
@@ -169,6 +215,7 @@ export class AlertsPageComponent {
       const ids = [
         ...this.thresholds().map(threshold => threshold.courseId),
         ...this.alerts().map(alert => alert.courseId),
+        ...this.manualAlerts().map(alert => alert.courseId),
       ].filter((id): id is string => !!id);
       this.courses.request(ids);
     });
@@ -177,10 +224,15 @@ export class AlertsPageComponent {
       const students = this.courseStudentsResource.value()?.students ?? [];
       this.userLookup.request(students.map(student => student.studentId));
     });
+    // The manual alerts list names their authors.
+    effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.reloadAll(), {
-      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+      isBusy: () =>
+        this.thresholdsResource.isLoading() ||
+        this.alertsResource.isLoading() ||
+        this.manualAlertsResource.isLoading(),
     });
   }
 
@@ -190,7 +242,7 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts') {
+    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
       this.activeTab.set(id);
     }
   }
@@ -235,10 +287,13 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
           this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            `No se pudo guardar el umbral de alerta. ${backofficeErrorText(err, this.i18n).message}`,
+          );
         }
       },
     });
@@ -271,9 +326,11 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set('Umbral eliminado correctamente.');
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          `No se pudo eliminar el umbral. ${backofficeErrorText(err, this.i18n).message}`,
+        );
       },
     });
   }
@@ -338,6 +395,9 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set(
           this.i18n.t('admin.alerts.manual.sent', { count: alert.noticesCount }),
         );
+        // The new alert is listed in its own tab: show it there.
+        this.activeTab.set('manual');
+        this.manualAlertsResource.reload();
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
@@ -352,5 +412,6 @@ export class AlertsPageComponent {
   reloadAll(): void {
     this.thresholdsResource.reload();
     this.alertsResource.reload();
+    this.manualAlertsResource.reload();
   }
 }

@@ -1,5 +1,5 @@
 <div class="gamification-hud" [attr.aria-label]="'courses.studentCard.statsAria' | t">
-  <div class="hud-item" [title]="'courses.studentCard.livesTitle' | t">
+  <generic-tooltip class="hud-item" [text]="'courses.studentCard.livesTitle' | t">
     <span class="hud-label">
       <generic-icon name="heart" [size]="iconSize()" />
       {{ 'courses.studentCard.lives' | t }}
@@ -13,37 +13,18 @@
       />
       <span class="hud-val">{{ stats().lives }}/{{ stats().maxLives }}</span>
     </div>
-  </div>
+  </generic-tooltip>
 
-  <div class="hud-item" [title]="'courses.studentCard.coinsTitle' | t">
+  <generic-tooltip class="hud-item" [text]="'courses.studentCard.coinsTitle' | t">
     <span class="hud-label">
       <generic-icon name="coin" [size]="iconSize()" />
       {{ 'courses.studentCard.coins' | t }}
     </span>
     <span class="hud-val gold-text">{{ formattedCoins() }}</span>
-  </div>
-
-  @if (layout() === 'row') {
-    <div class="hud-item" [title]="'courses.studentCard.backpackTitle' | t">
-      <span class="hud-label">
-        <generic-icon name="bag" [size]="iconSize()" />
-        {{ 'courses.studentCard.backpack' | t }}
-      </span>
-      <a
-        class="hud-inventory-btn"
-        [routerLink]="['/accounting/inventory']"
-        [queryParams]="{ course: courseId() }"
-        [title]="'courses.studentCard.backpackLink' | t"
-        [attr.aria-label]="'courses.studentCard.backpackLink' | t"
-        (click)="$event.stopPropagation()"
-      >
-        <span>{{ 'courses.studentCard.viewBackpack' | t }}</span>
-      </a>
-    </div>
-  }
+  </generic-tooltip>
 
   @if (hasXpMetrics()) {
-    <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
+    <generic-tooltip class="hud-item xp-item" [text]="'courses.studentCard.xpTitle' | t">
       <div class="xp-header">
         <span class="hud-label">
           <generic-icon name="star" [size]="iconSize()" />
@@ -60,6 +41,14 @@
       >
         <span class="xp-fill" [style.width.%]="xpPercent()"></span>
       </div>
-    </div>
+    </generic-tooltip>
+  } @else {
+    <generic-tooltip class="hud-item" [text]="'courses.studentCard.xpTitle' | t">
+      <span class="hud-label">
+        <generic-icon name="star" [size]="iconSize()" />
+        {{ 'courses.studentCard.xp' | t }}
+      </span>
+      <span class="hud-val xp-text">{{ displayXp() }}</span>
+    </generic-tooltip>
   }
 </div>

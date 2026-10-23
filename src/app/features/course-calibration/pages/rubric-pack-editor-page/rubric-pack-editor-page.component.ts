@@ -19,14 +19,13 @@ import {
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -47,7 +46,8 @@ import {
   RubricPackInput,
 } from '../../data-access/catalogs.models';
 import { CourseGoldenSetsService } from '../../data-access/course-calibration-api';
-import { weightError, weightTotal } from '../../data-access/rubric-weights';
+import { customDimensionErrors } from '../../data-access/custom-dimensions';
+import { weightTotal } from '../../data-access/rubric-weights';
 
 /** A field that failed the check, addressed as `index.field` (`0.weight`, `1.low.behavior`). */
 type FieldErrors = Readonly<Record<string, string>>;
@@ -90,11 +90,10 @@ function editable(dimension: PackDimension): PackDimension {
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericSkeleton,
     GenericTextarea,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './rubric-pack-editor-page.component.html',
@@ -432,52 +431,19 @@ export class RubricPackEditorPageComponent {
    * @returns whether the pack passes
    */
   private validate(toPublish: boolean): boolean {
-    const errors: Record<string, string> = {};
-    const required = this.i18n.t('courses.calibration.packs.errors.required');
-    if (!this.name().trim()) {
-      errors['name'] = required;
-    }
-    const keys = new Set<string>();
-    this.dimensions().forEach((dimension, i) => {
-      const key = dimension.key.trim();
-      if (!key) {
-        errors[`${i}.key`] = required;
-      } else if (keys.has(key)) {
-        errors[`${i}.key`] = this.i18n.t('courses.calibration.packs.errors.duplicateKey');
-      }
-      keys.add(key);
-      if (!dimension.label.trim()) {
-        errors[`${i}.label`] = required;
-      }
-      if (!dimension.criterion.trim()) {
-        errors[`${i}.criterion`] = required;
-      }
-      if (weightError(dimension.weight)) {
-        errors[`${i}.weight`] = this.i18n.t('courses.calibration.rubricEditor.errors.weight');
-      }
-      for (const level of LEVELS) {
-        const anchor = this.anchorOf(dimension, level);
-        if (!anchor.behavior?.trim()) {
-          errors[`${i}.${level}.behavior`] = required;
-        }
-        if (!anchor.example?.trim()) {
-          errors[`${i}.${level}.example`] = required;
-        }
-        const score = anchor.reference_score;
-        if (score === null || !Number.isInteger(score) || score < 0 || score > 100) {
-          errors[`${i}.${level}.reference_score`] = this.i18n.t(
-            'courses.calibration.rubricEditor.errors.score',
-          );
-        }
-      }
-    });
-    if (toPublish && this.dimensions().length === 0) {
-      errors['dimensions'] = this.i18n.t('courses.calibration.packs.errors.noDimensions');
-    } else if (toPublish && this.totalWeight() !== 100) {
-      errors['dimensions'] = this.i18n.t('courses.calibration.packs.errors.weights', {
-        total: this.totalWeight(),
-      });
-    }
+    const errors = customDimensionErrors(
+      this.name(),
+      this.dimensions(),
+      {
+        required: this.i18n.t('courses.calibration.packs.errors.required'),
+        duplicateKey: this.i18n.t('courses.calibration.packs.errors.duplicateKey'),
+        weight: this.i18n.t('courses.calibration.rubricEditor.errors.weight'),
+        score: this.i18n.t('courses.calibration.rubricEditor.errors.score'),
+        noDimensions: this.i18n.t('courses.calibration.packs.errors.noDimensions'),
+        weights: total => this.i18n.t('courses.calibration.packs.errors.weights', { total }),
+      },
+      toPublish,
+    );
     this.errors.set(errors);
     return Object.keys(errors).length === 0;
   }

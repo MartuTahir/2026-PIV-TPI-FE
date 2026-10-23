@@ -6,8 +6,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
 .filter-search {
@@ -26,7 +26,7 @@
 .alerts-container {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: 1.25rem;
+  gap: var(--space-4);
   align-items: stretch;
   margin: 0;
   padding: 0;
@@ -50,49 +50,46 @@
     box-shadow 0.15s ease;
 }
 
+/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#47. */
 .alert-card ::ng-deep .tpi-card {
   flex: 1 1 auto;
   border-left: 4px solid var(--tpi-success);
 }
 
+/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#47. */
 .alert-card.alert-inactive ::ng-deep .tpi-card {
   border-left-color: var(--tpi-text-secondary);
 }
 
 .alert-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2);
   min-height: 2.25rem;
 }
 
-.alert-title-group {
+/* Status and course side by side; they wrap only when the card is too narrow for both. */
+.alert-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  flex: 1 1 auto;
+  gap: var(--space-2);
 }
 
 .indicator-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   line-height: 1.25;
-}
-
-.alert-status-badge {
-  flex-shrink: 0;
 }
 
 .alert-body {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .metric-row,
@@ -100,8 +97,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: var(--space-2);
+  font-size: var(--fs-ui);
 }
 
 .metric-label {
@@ -110,13 +107,13 @@
 
 .metric-value,
 .duration-value {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
 }
 
 .alert-details {
-  margin: 0.25rem 0;
-  font-size: 0.875rem;
+  margin: var(--space-1) 0;
+  font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
   line-height: 1.4;
   overflow-wrap: break-word;
@@ -125,11 +122,16 @@
 .timestamps-row {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin-top: auto;
-  padding-top: 0.5rem;
-  font-size: 0.8125rem;
+  padding-top: var(--space-2);
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.timestamp-triggered {
+  color: var(--tpi-text);
+  font-weight: 600;
 }
 
 .alert-footer {
@@ -137,9 +139,9 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
   min-height: 2.5rem;
 }
@@ -164,8 +166,9 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Block, not flex: the kit's pager sizes itself by its own width (a container query), so a
+   flex wrapper shrinks it and it stacks; at full width it lays summary and pages in one row. */
 .pagination {
-  display: flex;
-  justify-content: center;
+  display: block;
   padding-block: var(--space-4);
 }

@@ -11,9 +11,16 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(red).toEqual(['PRACTICAL_ONLY']);
   });
 
-  it('gives every category a distinct tone + appearance', () => {
-    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
+  it('gives every category a distinct tone + appearance, except accessories, which share the general gold', () => {
+    const look = (scope: string): string => {
+      const section = sections.find(candidate => candidate.scope === scope);
+      return `${section?.tone}/${section?.appearance}`;
+    };
+    const looks = sections
+      .filter(section => section.scope !== 'NO_EXAMS')
+      .map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
+    expect(look('NO_EXAMS')).toBe(look('ALL'));
   });
 });

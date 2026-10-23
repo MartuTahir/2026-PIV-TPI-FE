@@ -68,7 +68,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" [title]="'courses.professorAssignment.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.professorAssignment.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }

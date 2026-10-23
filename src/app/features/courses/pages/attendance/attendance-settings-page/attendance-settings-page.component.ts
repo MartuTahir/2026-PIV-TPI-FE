@@ -24,12 +24,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   attendanceErrorCode,
   attendanceErrorMessage,
 } from '../../../data-access/attendance/attendance-errors';
-import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   ATTENDANCE_ALERT_LEVELS,
@@ -69,8 +69,8 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   entryMode: 'CHECKS',
   nextStudentKey: DEFAULT_NEXT_STUDENT_KEY,
   absenceThresholdType: 'COUNT',
-  absenceThresholdCount: 3,
-  absenceThresholdPercent: 25,
+  absenceThresholdCount: 10,
+  absenceThresholdPercent: 50,
   qrStepSeconds: DEFAULT_QR_STEP_SECONDS,
   alertRules: [...DEFAULT_ALERT_RULES],
 };
@@ -423,7 +423,7 @@ export class AttendanceSettingsPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
-  private readonly toasts = inject(AttendanceToastService);
+  private readonly toast = inject(ToastService);
   /** Settings held when a failed save asked for a reload; the number texts follow the next ones. */
   private resyncFrom: { settings: unknown } | undefined;
   private thresholdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -797,7 +797,7 @@ export class AttendanceSettingsPageComponent {
 
   private saved(): void {
     this.feedback.set('');
-    this.toasts.saved(this.i18n.t('courses.attendance.settings.saved'));
+    this.toast.success(this.i18n.t('courses.attendance.settings.saved'));
   }
 
   private fail(error: unknown): void {

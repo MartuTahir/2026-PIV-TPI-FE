@@ -376,6 +376,43 @@ describe('EditGoalPageComponent', () => {
     });
   });
 
+  it('explains in the closing time field why tpi-market rejected it', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne('/api/market/courses/C1/goals/10')
+      .flush({ ...sampleGoal, hasContributions: false });
+    http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+    http.expectOne('/api/market/templates').flush([]);
+    await settle();
+
+    fixture.componentInstance.onSubmit({
+      request: { closesAt: '2026-10-19T18:03:00' },
+      asDraft: false,
+    });
+    fixture.detectChanges();
+
+    http.expectOne('/api/market/courses/C1/goals/10').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/validation-error',
+        status: 400,
+        detail: 'La solicitud contiene campos inválidos.',
+        errors: [
+          {
+            field: 'closesAt',
+            message: 'debe ser una fecha futura',
+            code: 'VALIDATION_INVALID_VALUE',
+          },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(fixture.componentInstance.fieldErrors()['closesAt']).toBe(
+      'La fecha de cierre debe ser posterior a la fecha actual.',
+    );
+  });
+
   describe('load failures', () => {
     function clickRetry(): void {
       Array.from(elementOf(fixture).querySelectorAll('button'))
@@ -400,6 +437,18 @@ describe('EditGoalPageComponent', () => {
 
       clickRetry();
       expect(contextRetries).toBe(1);
+    });
+
+    it('says the goal does not exist without printing the id the URL carried', async () => {
+      await renderAs('PROFESSOR');
+      http.expectOne('/api/market/courses/C1/goals/10').flush(null);
+      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+
+      expect(textOf(fixture)).toContain('Meta no encontrada');
+      expect(textOf(fixture)).toContain('La meta solicitada no existe');
+      expect(textOf(fixture)).not.toContain('#10');
     });
 
     it('shows why the goal failed to load and reloads it', async () => {
