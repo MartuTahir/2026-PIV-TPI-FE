@@ -1,11 +1,15 @@
 import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, Observable, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AttachmentDownloadUrl,
+  AttachmentUploadProgress,
+  AttachmentUploadUrl,
+  AttachmentUploadUrlRequest,
+  ConfirmAttachmentUploadRequest,
   CohortCommunity,
   CohortMe,
   CreateAnswerRequest,
@@ -16,6 +20,7 @@ import {
   ModerationActionRequest,
   ModerationActionResponse,
   PostDetail,
+  PostAttachment,
   PostResponse,
   ReportItem,
   ReportPage,
@@ -280,6 +285,129 @@ export class CommunityService {
    */
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
+  }
+
+  /**
+   * Requests a one-minute Garage URL for a supported attachment. This authenticated request is
+   * intentionally separate from the raw storage transfer below.
+   */
+  requestAttachmentUploadUrl(
+    postId: string,
+    request: AttachmentUploadUrlRequest,
+  ): Observable<AttachmentUploadUrl> {
+    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/attachments/upload-url`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * PUTs only the file bytes to the signed storage URL. A standalone XHR is used because browser
+   * fetch has no upload progress events. Credentials are disabled and no application HTTP client,
+   * interceptor, cookie, or Authorization header is involved in this cross-origin request.
+   *
+   * @param uploadUrl Signed URL returned by the community API.
+   * @param file Original file selected by the user.
+   * @param contentType Exact Content-Type returned with the signature.
+   * @param onProgress Callback for determinate per-file byte progress.
+   */
+  uploadAttachmentBytes(
+    uploadUrl: string,
+    file: File,
+    headersOrContentType: Record<string, string> | string,
+    onProgress: (percent: number) => void,
+  ): Observable<void> {
+    return new Observable<void>(subscriber => {
+      if (new URL(uploadUrl).origin === globalThis.location?.origin) {
+        subscriber.error(new Error('Attachment storage URL must use a separate origin'));
+        return;
+      }
+
+      const request = new XMLHttpRequest();
+      let settled = false;
+
+      request.open('PUT', uploadUrl, true);
+      request.withCredentials = false;
+      if (typeof headersOrContentType === 'string') {
+        request.setRequestHeader('Content-Type', headersOrContentType);
+      } else {
+        for (const [headerName, headerValue] of Object.entries(headersOrContentType)) {
+          request.setRequestHeader(headerName, headerValue);
+        }
+      }
+      request.upload.onprogress = (event): void => {
+        if (event.lengthComputable && event.total > 0) {
+          const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+          onProgress(percent);
+        }
+      };
+      request.onload = (): void => {
+        settled = true;
+        if (request.status >= 200 && request.status < 300) {
+          onProgress(100);
+          subscriber.next();
+          subscriber.complete();
+        } else {
+          subscriber.error(new Error(`Attachment transfer failed with status ${request.status}`));
+        }
+      };
+      request.onerror = (): void => {
+        settled = true;
+        subscriber.error(new Error('Attachment transfer failed due to a network error'));
+      };
+      request.onabort = (): void => {
+        settled = true;
+        subscriber.error(new Error('Attachment transfer was cancelled'));
+      };
+      request.send(file);
+
+      return () => {
+        if (!settled) request.abort();
+      };
+    });
+  }
+
+  /**
+   * Confirms that Garage accepted the bytes and registers the object as a visible post attachment.
+   */
+  confirmAttachmentUpload(
+    postId: string,
+    request: ConfirmAttachmentUploadRequest,
+  ): Observable<PostAttachment> {
+    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/attachments`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /** Requests, transfers, and confirms one attachment while reporting byte progress and phase. */
+  uploadAttachment(
+    postId: string,
+    file: File,
+    request: AttachmentUploadUrlRequest,
+    onProgress: (progress: AttachmentUploadProgress) => void,
+  ): Observable<PostAttachment> {
+    return this.requestAttachmentUploadUrl(postId, request).pipe(
+      switchMap(upload => {
+        const headers: Record<string, string> = {
+          'Content-Type': upload.contentType,
+          ...(upload.requiredHeaders ?? {}),
+        };
+        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
+          onProgress({ phase: 'uploading', percent }),
+        ).pipe(
+          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
+          switchMap(() =>
+            this.confirmAttachmentUpload(postId, {
+              uploadId: upload.uploadId,
+              filename: file.name,
+            }),
+          ),
+        );
+      }),
+    );
   }
 
   /**

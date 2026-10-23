@@ -18043,6 +18043,41 @@
     }
   },
   "community": {
+    "attachments": {
+      "title": "Archivos adjuntos",
+      "description": "Agregá archivos de código, texto, JSON, ZIP o imágenes. Te quedan {{ remaining }} lugares.",
+      "chooseFiles": "Elegir archivos",
+      "queueLabel": "Archivos seleccionados",
+      "pickerTitle": "Adjuntar archivos",
+      "pickerDescription": "Hasta 10 archivos de 5 MB cada uno: .java, .sql, .txt, .pdf, .json, .zip, .png o .jpg.",
+      "dropzoneLabel": "Soltá los archivos acá",
+      "dropzoneHint": "o elegilos desde tu dispositivo",
+      "maxSizeHint": "Hasta {{ maxSizeMb }} MB por archivo",
+      "cancel": "Cancelar",
+      "addSelected": "Agregar seleccionados",
+      "upload": "Subir archivos",
+      "retry": "Reintentar",
+      "remove": "Quitar archivo",
+      "removeAria": "Quitar {{ filename }}",
+      "status": {
+        "invalid": "Revisá este archivo",
+        "queued": "En espera",
+        "uploading": "Subiendo",
+        "confirming": "Confirmando archivo",
+        "failed": "No se pudo subir",
+        "percent": "{{ percent }} por ciento transferido"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "tooLarge": "{{ filename }} supera el límite de 5 MB.",
+        "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
+        "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
+        "forbidden": "{{ filename }}: no tenés permisos para agregar adjuntos a esta publicación.",
+        "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
+        "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
+      },
+      "success": "Archivos adjuntos cargados."
+    },
     "moderators": {
       "status": {
         "active": "Activo",
@@ -18752,6 +18787,8 @@
       "tagsHint": "Entre 1 y 5, separadas por coma.",
       "submitQuestion": "Publicar pregunta",
       "submitResolution": "Publicar resolución",
+      "retryAttachments": "Reintentar archivos adjuntos",
+      "attachmentsPendingNotice": "La publicación ya está creada y no se puede modificar. Si reintentás, solo se subirán los archivos pendientes y no se duplicará la publicación.",
       "submitting": "Publicando...",
       "cancel": "Cancelar",
       "validationSummary": "Revisá los errores antes de continuar:",

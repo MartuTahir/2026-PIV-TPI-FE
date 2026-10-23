@@ -18043,6 +18043,41 @@
     }
   },
   "community": {
+    "attachments": {
+      "title": "Attachments",
+      "description": "Add code, text, JSON, ZIP, or image files. You have {{ remaining }} spots left.",
+      "chooseFiles": "Choose files",
+      "queueLabel": "Selected files",
+      "pickerTitle": "Attach files",
+      "pickerDescription": "Up to 10 files, 5 MB each: .java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg.",
+      "dropzoneLabel": "Drop files here",
+      "dropzoneHint": "or choose them from your device",
+      "maxSizeHint": "Up to {{ maxSizeMb }} MB per file",
+      "cancel": "Cancel",
+      "addSelected": "Add selected files",
+      "upload": "Upload files",
+      "retry": "Try again",
+      "remove": "Remove file",
+      "removeAria": "Remove {{ filename }}",
+      "status": {
+        "invalid": "Check this file",
+        "queued": "Queued",
+        "uploading": "Uploading",
+        "confirming": "Confirming file",
+        "failed": "Upload failed",
+        "percent": "{{ percent }} percent transferred"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
+        "tooMany": "You cannot attach more than 10 files to a post.",
+        "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
+        "forbidden": "{{ filename }}: you do not have permission to attach files to this post.",
+        "conflict": "{{ filename }}: the post or community does not accept attachments.",
+        "serverRejected": "{{ filename }}: the server rejected this file."
+      },
+      "success": "Attachments uploaded."
+    },
     "moderators": {
       "status": {
         "active": "Active",
@@ -18752,6 +18787,8 @@
       "tagsHint": "Between 1 and 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
+      "retryAttachments": "Retry attachments",
+      "attachmentsPendingNotice": "Your post is already published and cannot be edited. Retrying will only upload pending files and will not duplicate the post.",
       "submitting": "Publishing...",
       "cancel": "Cancel",
       "validationSummary": "Please check the errors before submitting:",
