@@ -70,9 +70,10 @@
                   @if (options().length > 0) {
                     <generic-select
                       class="model"
+                      variant="listbox"
                       [label]="'courses.aiSettings.personal.model' | t"
                       [placeholder]="'courses.aiSettings.personal.modelPlaceholder' | t"
-                      [options]="options()"
+                      [options]="optionsByUse()[row.use]"
                       [disabled]="busy()[row.use] ?? false"
                       [value]="pickedOf(row.use)"
                       (valueChange)="pick(row.use, $event)"

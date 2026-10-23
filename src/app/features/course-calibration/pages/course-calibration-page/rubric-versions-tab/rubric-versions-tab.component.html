@@ -3,6 +3,13 @@
   aria-labelledby="rubric-versions-title"
   [attr.aria-busy]="rubrics.isLoading()"
 >
+  <span class="tpi-sr-only" role="status">
+    @if (
+      (rubrics.isLoading() && !rubrics.value()) || (templates.isLoading() && !templates.value())
+    ) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <h3 id="rubric-versions-title">{{ 'courses.calibration.rubric.title' | t }}</h3>
   <p class="muted">{{ 'courses.calibration.rubric.intro' | t }}</p>
   <div class="head-links">
@@ -29,7 +36,7 @@
   }
 
   @if (rubrics.isLoading() && !rubrics.value()) {
-    <div class="skeletons" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+    <div class="skeletons">
       <generic-skeleton variant="text" [lines]="4" />
     </div>
   } @else if (rubrics.error()) {
@@ -82,7 +89,12 @@
               "
               (click)="nextVersion($any(row['id']))"
             >
-              {{ 'courses.calibration.nextVersion' | t }}
+              {{
+                (busy() && nextFrom() === row['id']
+                  ? 'courses.calibration.creating'
+                  : 'courses.calibration.nextVersion'
+                ) | t
+              }}
             </generic-button>
           }
         </span>

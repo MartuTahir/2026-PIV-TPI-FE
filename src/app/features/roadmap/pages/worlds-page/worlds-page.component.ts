@@ -30,6 +30,8 @@ import {
 } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import {
   Archipelago3dService,
   type ArchipelagoSection,
@@ -42,6 +44,7 @@ import {
   GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -74,10 +77,13 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    LevelHudComponent,
+    StreakComponent,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
+    GenericIconButton,
     GenericPageLoading,
     GenericSegmented,
     GenericSelect,
@@ -87,32 +93,64 @@ function supportsWebgl(): boolean {
   template: `
     @if (course()) {
       <div class="worlds rm-dark" data-theme="dark">
-        <!-- Top HUD Header -->
-        <header class="worlds-header">
-          <div class="worlds-heading">
-            <generic-tooltip [text]="'worldsPage.backTitle' | t">
-              <a genericButton variant="quiet" size="sm" routerLink="/courses" class="worlds-back">
-                <generic-icon name="arrow-left" [size]="16" />
-                {{ 'worldsPage.back' | t }}
-              </a>
-            </generic-tooltip>
-            <div>
+        <!-- One integrated game band: navigation on the left, student status on the right. It
+             fades into the map instead of drawing two cards over it. -->
+        <header class="worlds-hud-layer">
+          <div class="worlds-hud-left">
+            <div class="worlds-heading">
+              <generic-tooltip [text]="'worldsPage.backTitle' | t">
+                <a
+                  routerLink="/courses"
+                  genericIconButton
+                  size="sm"
+                  class="worlds-back"
+                  [attr.aria-label]="'worldsPage.backTitle' | t"
+                >
+                  <generic-icon name="arrow-left" [size]="18" />
+                </a>
+              </generic-tooltip>
               <h1 class="worlds-title">
-                {{ 'worldsPage.title' | t: { name: courseName() } }}
+                <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
+                <span class="worlds-title-label">
+                  {{ 'worldsPage.title' | t: { name: courseName() } }}
+                </span>
               </h1>
             </div>
+            @if (groupOptions().length > 1) {
+              <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+              <div class="worlds-group">
+                <generic-select
+                  [label]="'worldsPage.groupLabel' | t"
+                  [options]="groupOptions()"
+                  [value]="store.selectedGroupId() ?? ''"
+                  (valueChange)="store.selectGroup($event)"
+                />
+              </div>
+            }
           </div>
-          @if (groupOptions().length > 1) {
-            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
-            <div class="worlds-group">
-              <generic-select
-                [label]="'worldsPage.groupLabel' | t"
-                [options]="groupOptions()"
-                [value]="store.selectedGroupId() ?? ''"
-                (valueChange)="store.selectGroup($event)"
+
+          <div class="worlds-hud-right">
+            <div class="worlds-status">
+              <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
+              @if (store.progress()) {
+                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+              }
+            </div>
+            <span class="worlds-divider" aria-hidden="true"></span>
+            <div
+              class="worlds-atmosphere"
+              role="toolbar"
+              [attr.aria-label]="'worldsPage.controlsAria' | t"
+            >
+              <generic-segmented
+                size="sm"
+                [label]="'worldsPage.atmosphereAria' | t"
+                [options]="atmosphereOptions()"
+                [value]="atmosphere()"
+                (valueChange)="onAtmosphereChange($event)"
               />
             </div>
-          }
+          </div>
         </header>
 
         <!-- Main Navigation Area -->
@@ -123,21 +161,6 @@ function supportsWebgl(): boolean {
               <canvas #cv3d class="worlds-canvas"></canvas>
               <div class="worlds-hint">
                 {{ 'worldsPage.hint' | t }}
-              </div>
-
-              <!-- Atmosphere Floating Controls HUD -->
-              <div
-                class="worlds-atmosphere-overlay"
-                role="toolbar"
-                [attr.aria-label]="'worldsPage.controlsAria' | t"
-              >
-                <generic-segmented
-                  size="sm"
-                  [label]="'worldsPage.atmosphereAria' | t"
-                  [options]="atmosphereOptions()"
-                  [value]="atmosphere()"
-                  (valueChange)="onAtmosphereChange($event)"
-                />
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -216,6 +239,17 @@ function supportsWebgl(): boolean {
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
+  /** Total XP from the progress, used when the level endpoint is not available. */
+  protected readonly xpTotal = computed(() => this.store.progress()?.xpTotal ?? null);
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the progress the
+   * store already loads. 0 while the progress is not available, so the flame stays inactive.
+   */
+  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   /** Groups of the student, as options of the selector (HU-44, T-33.1). */
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
     this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
@@ -530,16 +564,16 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   protected biomeEmoji(biome: Biome | undefined): string {
-    if (biome === 'desert') return '🏜️';
-    if (biome === 'snow') return '❄️';
-    if (biome === 'lava') return '🌋';
-    if (biome === 'space') return '🚀';
-    if (biome === 'japan') return '⛩️';
-    if (biome === 'zombie') return '🧟';
-    if (biome === 'cyberpunk') return '🌃';
-    if (biome === 'cemetery') return '🪦';
-    if (biome === 'pirate') return '🏝️';
-    return '🌿';
+    if (biome === 'desert') return 'ðŸœï¸';
+    if (biome === 'snow') return 'â„ï¸';
+    if (biome === 'lava') return 'ðŸŒ‹';
+    if (biome === 'space') return 'ðŸš€';
+    if (biome === 'japan') return 'â›©ï¸';
+    if (biome === 'zombie') return 'ðŸ§Ÿ';
+    if (biome === 'cyberpunk') return 'ðŸŒƒ';
+    if (biome === 'cemetery') return 'ðŸª¦';
+    if (biome === 'pirate') return 'ðŸï¸';
+    return 'ðŸŒ¿';
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */

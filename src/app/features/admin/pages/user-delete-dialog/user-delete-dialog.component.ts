@@ -18,8 +18,18 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
 import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ErrorCopy, userFacingErrorMessage } from '../../data-access/user-facing-error';
 
 type Step = 'confirm' | 'code';
+
+const DELETE_ERROR_COPY: ErrorCopy = {
+  bySlug: {
+    'invalid-code': 'El código de verificación es incorrecto o venció.',
+    'last-admin': 'No se puede eliminar al último administrador.',
+    'user-not-found': 'Ese usuario ya no existe. Actualizá la lista.',
+  },
+  fallback: 'No pudimos eliminar el usuario. Probá de nuevo.',
+};
 
 /** Account the dialog deletes. */
 export interface UserDeleteTarget {
@@ -142,15 +152,7 @@ export class UserDeleteDialogComponent {
         },
         error: (error: unknown) => {
           this.loading.set(false);
-          if (error instanceof ApiError && error.slug === 'invalid-code') {
-            this.errorMessage.set('El código de verificación es incorrecto o venció.');
-          } else if (error instanceof ApiError && error.slug === 'last-admin') {
-            this.errorMessage.set('No se puede eliminar al último administrador.');
-          } else if (error instanceof ApiError) {
-            this.errorMessage.set(error.message);
-          } else {
-            this.errorMessage.set('No pudimos eliminar el usuario. Probá de nuevo.');
-          }
+          this.errorMessage.set(userFacingErrorMessage(error, DELETE_ERROR_COPY));
         },
       });
   }

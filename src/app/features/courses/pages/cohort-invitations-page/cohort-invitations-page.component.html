@@ -106,7 +106,7 @@
         <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else if (error()) {
-      <generic-callout tone="red" [title]="'cohort.invitations.loadFailed' | t">
+      <generic-callout tone="danger" [title]="'cohort.invitations.loadFailed' | t">
         <p>{{ errorMessage() }}</p>
         <div class="retry-action">
           <generic-button variant="ghost" size="sm" (click)="reload()">
@@ -127,14 +127,13 @@
             ? ('cohort.invitations.empty.filteredDescription' | t)
             : ('cohort.invitations.empty.description' | t)
         "
-      />
-      @if (!hasActiveSearch() && canWrite()) {
-        <div class="empty-action">
-          <generic-button variant="ghost" size="sm" (click)="goToRoster()">
+      >
+        @if (!hasActiveSearch() && canWrite()) {
+          <generic-button action variant="ghost" size="sm" (click)="goToRoster()">
             {{ 'cohort.invitations.goToRoster' | t }}
           </generic-button>
-        </div>
-      }
+        }
+      </generic-empty-state>
     } @else {
       <generic-table
         [columns]="columns()"

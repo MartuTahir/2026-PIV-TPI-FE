@@ -424,6 +424,26 @@
   font-size: var(--fs-small);
 }
 
+/* Subsections of the selected unit (HU-58), each one with its own add-a-challenge button */
+.side-subsections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  list-style: none;
+}
+
+.side-subsection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .side-link {
   display: block;
   margin-top: var(--space-2);

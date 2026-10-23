@@ -51,6 +51,7 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -156,6 +157,7 @@ export const gradeError = (
     GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
+    IntegrityFlagsBadgeComponent,
     TPipe,
   ],
   template: `
@@ -228,6 +230,9 @@ export const gradeError = (
                         <generic-badge tone="gold" appearance="soft" size="sm">
                           {{ 'manualCorrection.dueSoon' | t }}
                         </generic-badge>
+                      }
+                      @if ((item.integrityFlags ?? 0) > 0) {
+                        <app-integrity-flags-badge [count]="item.integrityFlags ?? 0" />
                       }
                       @if (isSettled(item)) {
                         <generic-badge tone="gold" appearance="outline" size="sm">

@@ -125,6 +125,25 @@ describe('GoalCardComponent', () => {
     expect(discardedId).toBe(42);
   });
 
+  it('turns only the pressed action into its busy text while the card is busy', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'DRAFT' });
+    fixture.detectChanges();
+
+    clickAction('Publicar meta');
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    expect(actionLabels()).toContain('Publicando…');
+    expect(actionLabels()).toContain('Descartar borrador');
+    expect(actionLabels()).not.toContain('Publicar meta');
+
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+
+    expect(actionLabels()).toContain('Publicar meta');
+    expect(actionLabels()).not.toContain('Publicando…');
+  });
+
   it.each(['FUNDED', 'SETTLING', 'FAILED', 'CANCELLED', 'FORFEITING'] as const)(
     'offers no mutation on a %s goal',
     status => {

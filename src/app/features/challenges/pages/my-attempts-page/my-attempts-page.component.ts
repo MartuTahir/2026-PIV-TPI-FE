@@ -46,8 +46,11 @@ import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 

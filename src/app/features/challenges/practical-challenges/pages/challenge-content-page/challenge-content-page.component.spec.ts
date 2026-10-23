@@ -1149,7 +1149,7 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists algorithms with automatic tests in the type selector', () => {
+  it('only lists the creatable workspace types in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
@@ -1157,7 +1157,50 @@ describe('ChallengeContentPageComponent', () => {
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
     expect(refactoring).toBeUndefined();
-    expect(options.map(option => option.value)).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(options.map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_FIXING',
+    ]);
+  });
+
+  it('applies the Java-only restriction to the automatic route hand-off', () => {
+    params.next(convertToParamMap({ language: 'PYTHON' }));
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugFixing);
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      undefined,
+      'PYTHON',
+    );
+    expect(
+      serviceStub.ensureFromMotor.mock.calls.every(call => call[2] !== ChallengeType.BugFixing),
+    ).toBe(true);
+  });
+
+  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    const typeValues = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
+      ).map(option => option.value);
+    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+
+    component.courseForm.controls.language.setValue('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(component.courseForm.controls.type.value).toBe(
+      ChallengeType.AlgorithmsWithAutomaticTests,
+    );
+
+    component.courseForm.controls.language.setValue('JAVA');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
