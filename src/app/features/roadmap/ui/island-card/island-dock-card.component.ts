@@ -13,6 +13,11 @@ import type { Section } from '../../domain/world-gen/world-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
+      @if (lockedMessage()) {
+        <!-- Fog veil of a unit the student cannot enter yet: a token-built layer, never plain
+             opacity, so it disappears the moment the unit unlocks. -->
+        <span class="island-fog" aria-hidden="true"></span>
+      }
       <div class="island-row">
         <span class="emoji-tile island-emoji">{{ emoji() }}</span>
 
@@ -61,8 +66,16 @@ import type { Section } from '../../domain/world-gen/world-types';
             </generic-badge>
           </div>
           @if (lockedMessage(); as message) {
-            <!-- The unit waits for others: the student is told which before trying to enter. -->
-            <p class="island-lock" role="status">🔒 {{ message }}</p>
+            <!-- The unit waits for others: the student is told why and what to do before trying. -->
+            <div class="island-lock" role="status">
+              <p class="island-lock-reason">🔒 {{ message }}</p>
+              @if (nextStep(); as step) {
+                <p class="island-lock-next">
+                  <span class="island-lock-label">{{ 'islandCard.nextStepLabel' | t }}</span>
+                  {{ step }}
+                </p>
+              }
+            </div>
           }
         </div>
 
@@ -86,15 +99,44 @@ import type { Section } from '../../domain/world-gen/world-types';
     </aside>
   `,
   styles: `
+    /* Fog veil over a unit that cannot be entered yet: layers built from tokens, never plain
+       opacity, so the card stays readable and the veil goes away when the unit unlocks. */
+    .island-fog {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        repeating-linear-gradient(
+          115deg,
+          color-mix(in srgb, var(--tpi-text) 7%, transparent) 0 12px,
+          transparent 12px 26px
+        ),
+        color-mix(in srgb, var(--tpi-surface) 45%, transparent);
+      backdrop-filter: blur(2px);
+      pointer-events: none;
+    }
     .island-lock {
+      display: grid;
+      gap: 0.25rem;
       margin: var(--space-2) 0 0;
       padding: 0.375rem 0.625rem;
-      border-radius: 0.5rem;
+      border-radius: var(--radius-control);
       border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
       background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
       color: var(--accent-gold);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
       font-weight: 600;
+    }
+    .island-lock-reason {
+      margin: 0;
+    }
+    .island-lock-next {
+      margin: 0;
+      font-weight: 400;
+      color: var(--tpi-text);
+    }
+    .island-lock-label {
+      font-weight: 700;
     }
     .emoji-tile {
       display: flex;
@@ -116,6 +158,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       width: calc(100% - 1.5rem);
       max-width: 42rem;
       padding: 0.875rem;
+      overflow: hidden;
       border: 2px solid var(--accent-primary-fill);
       border-radius: 1rem;
       background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
@@ -125,6 +168,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       transform: translateX(-50%);
     }
     .island-row {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -209,5 +253,7 @@ export class IslandDockCardComponent {
   readonly label = input('');
   /** Set when the unit cannot be entered yet: says which units to complete and blocks entering. */
   readonly lockedMessage = input<string | null>(null);
+  /** What the student has to do to unlock it, shown under the reason (never colour-only). */
+  readonly nextStep = input<string | null>(null);
   readonly enter = output<void>();
 }

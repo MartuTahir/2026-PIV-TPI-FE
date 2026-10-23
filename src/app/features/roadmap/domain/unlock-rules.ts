@@ -287,7 +287,7 @@ function missingXpOf(section: Section, progress: Progress): number {
 }
 
 /** A unit is complete once every mandatory node is passed. */
-function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
+export function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
   return unit.activities
     .filter(activity => isEditableActivity(activity) && activity.isMandatory)
     .every(activity => completed.has(activity.id));
@@ -336,7 +336,7 @@ function pendingUnitPrerequisites(
  * yet (every mandatory node completed); all of them if none is found.
  */
 export function unitLockOf(
-  sections: Section[],
+  sections: readonly Section[],
   progress: Progress | undefined,
   sectionId: string,
 ): UnitLock | null {
@@ -345,18 +345,16 @@ export function unitLockOf(
   const derived = pendingUnitPrerequisites(section, sections, progress);
   if (derived) return derived;
   const byNode = new Map(progress.nodes.map(node => [node.nodeId, node]));
-  const lockedByRules = section.activities.some(
-    activity => byNode.get(activity.id)?.blockReason === 'unit_prerequisite_pending',
-  );
+  const lockedByRules = section.activities
+    .filter(isEditableActivity)
+    .some(activity => byNode.get(activity.id)?.blockReason === 'unit_prerequisite_pending');
   if (!lockedByRules) return null;
-  const completed = completedNodeIds(progress);
-  const required = sections.filter(candidate =>
-    (section.prerequisiteSectionIds ?? []).includes(candidate.id),
-  );
-  const pending = required.filter(unit => !unitComplete(unit, completed));
+  // The backend still says the unit waits, but its own rules are met: naming the units that are
+  // not complete would ask for something the student no longer needs (an OR rule with one unit
+  // already complete). The lock stays; only the units to complete are left empty.
   return {
     mode: section.prerequisiteMode ?? 'AND',
-    pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+    pendingNames: [],
     missingXp: missingXpOf(section, progress),
   };
 }
@@ -396,6 +394,10 @@ export interface SectionLockState {
  * are pending (`prerequisiteSectionIds`), or no node can be entered first because every one is cut
  * off by a prerequisite from another unit or by the same gates the node detail applies. A unit with
  * a node the student can enter first, or an empty one, is not locked. The reason explains the lock.
+ *
+ * Only editable, visible nodes count as a way in: the start/end boundaries are system bookkeeping
+ * (HU-64) and a hidden node is not something the student can enter (T-49.10), so neither may open
+ * the unit on its own.
  */
 export function sectionLockState(
   section: Section,
@@ -403,7 +405,11 @@ export function sectionLockState(
   progress: Progress,
 ): SectionLockState {
   if (roadmap.archived) return { locked: true, reason: 'course_archived' };
-  if (section.activities.length === 0) return { locked: false, reason: 'unknown' };
+  const rowById = new Map(progress.nodes.map(node => [node.nodeId, node]));
+  const nodes = section.activities
+    .filter(isEditableActivity)
+    .filter(activity => !rowById.get(activity.id)?.hidden);
+  if (nodes.length === 0) return { locked: false, reason: 'unknown' };
   if (pendingUnitPrerequisites(section, roadmap.sections, progress)) {
     return { locked: true, reason: 'unit_prerequisite_pending' };
   }
@@ -412,23 +418,22 @@ export function sectionLockState(
   // enter is open, and one whose nodes are all locked (a node without a row reads as locked) is
   // closed, with the backend's own `blockReason` as the reason. The derivation below is the
   // fallback for when there is no such progress data.
-  const rowById = new Map(progress.nodes.map(node => [node.nodeId, node]));
-  const rows = section.activities.map(activity => rowById.get(activity.id));
+  const rows = nodes.map(activity => rowById.get(activity.id));
   if (rows.some(row => row !== undefined)) {
     if (rows.some(row => (row?.status ?? 'locked') !== 'locked')) {
       return { locked: false, reason: 'unknown' };
     }
     // Every node is locked, but some only for lives or reading: the student can still go in.
-    if (rows.some(row => row?.blockReason && IN_UNIT_REASONS.has(row.blockReason))) {
+    if (rows.some(row => blocksOnlyTheAttempt(row?.blockReason))) {
       return { locked: false, reason: 'unknown' };
     }
     const reason = rows.find(row => row?.status === 'locked' && row.blockReason)?.blockReason;
     return { locked: true, reason: reason ?? 'prerequisite_pending' };
   }
   const completed = completedNodeIds(progress);
-  const own = new Set(section.activities.map(activity => activity.id));
+  const own = new Set(nodes.map(activity => activity.id));
   const reasons: NodeBlockReason[] = [];
-  for (const activity of section.activities) {
+  for (const activity of nodes) {
     // A prerequisite inside the same unit is not an entry barrier: it is satisfied as the student
     // advances through the unit. Only one from another unit keeps the whole unit closed.
     const fromOtherUnit = prerequisitesOf(roadmap.connections, activity.id).filter(
@@ -464,5 +469,52 @@ export function unitLockMessage(lock: UnitLock): { key: string; params: Record<s
   return {
     key: `worldsPage.unitLocked.${lock.mode === 'OR' ? 'any' : 'all'}${suffix}`,
     params: { names: names.join(', '), ...xp },
+  };
+}
+
+/**
+ * What the student has to do next to open a unit, as a dictionary key and its params. When the unit
+ * has rules of its own the step is the same list of units and XP the message names; otherwise the
+ * reason the unit is closed says what to do (recover lives, wait for the date, ask the teacher...).
+ */
+export function unitLockNextStep(
+  lock: UnitLock | null,
+  reason: NodeBlockReason,
+): { key: string; params: Record<string, string> } {
+  if (lock) {
+    const names = lock.pendingNames;
+    const xp = lock.missingXp > 0 ? { xp: String(lock.missingXp) } : null;
+    if (names.length === 0 && xp) {
+      return { key: 'worldsPage.unitLocked.nextStep.xp', params: xp };
+    }
+    if (names.length > 0) {
+      const suffix = xp ? 'Xp' : '';
+      if (names.length === 1) {
+        return {
+          key: `worldsPage.unitLocked.nextStep.one${suffix}`,
+          params: { name: names[0], ...xp },
+        };
+      }
+      return {
+        key: `worldsPage.unitLocked.nextStep.${lock.mode === 'OR' ? 'any' : 'all'}${suffix}`,
+        params: { names: names.join(', '), ...xp },
+      };
+    }
+  }
+  const byReason: Partial<Record<NodeBlockReason, string>> = {
+    course_archived: 'archived',
+    node_unavailable: 'nodeUnavailable',
+    no_lives: 'noLives',
+    date_restricted: 'dateRestricted',
+    exam_date_restricted: 'dateRestricted',
+    group_restricted: 'groupRestricted',
+    not_enrolled: 'notEnrolled',
+  };
+  const suffix = byReason[reason];
+  return {
+    key: suffix
+      ? `worldsPage.unitLocked.nextStep.${suffix}`
+      : 'worldsPage.unitLocked.nextStep.generic',
+    params: {},
   };
 }

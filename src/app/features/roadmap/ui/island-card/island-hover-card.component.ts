@@ -19,6 +19,10 @@ import type { Section } from '../../domain/world-gen/world-types';
       [style.left.px]="x()"
       [style.top.px]="y()"
     >
+      @if (lockMessage()) {
+        <!-- Same fog veil as the unit's card, so a locked island looks closed at a glance. -->
+        <span class="hover-fog" aria-hidden="true"></span>
+      }
       <div class="hover-head">
         <span class="emoji-tile">{{ emoji() }}</span>
         <div class="hover-body">
@@ -29,12 +33,21 @@ import type { Section } from '../../domain/world-gen/world-types';
                 {{ 'islandCard.completeShort' | t }}
               </generic-badge>
             }
+            @if (lockMessage()) {
+              <generic-badge tone="danger" size="sm">
+                {{ 'islandCard.locked' | t }}
+              </generic-badge>
+            }
           </div>
         </div>
       </div>
 
       @if (section().description) {
         <p class="hover-desc">{{ section().description }}</p>
+      }
+
+      @if (lockMessage(); as message) {
+        <p class="hover-lock" role="status">🔒 {{ message }}</p>
       }
 
       <div class="hover-stats">
@@ -78,6 +91,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       z-index: 30;
       width: 18rem;
       padding: 0.875rem;
+      overflow: hidden;
       border-radius: 1rem;
       background: color-mix(in srgb, var(--tpi-bg) 90%, transparent);
       border: 1px solid color-mix(in srgb, var(--accent-gold) 50%, transparent);
@@ -87,6 +101,39 @@ import type { Section } from '../../domain/world-gen/world-types';
       transform: translateX(-50%);
       transition: opacity 0.15s;
       pointer-events: none;
+    }
+    /* Fog veil of a locked unit: token-built layers above the card surface, below its content. */
+    .hover-fog {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        repeating-linear-gradient(
+          115deg,
+          color-mix(in srgb, var(--tpi-text) 7%, transparent) 0 12px,
+          transparent 12px 26px
+        ),
+        color-mix(in srgb, var(--tpi-surface) 45%, transparent);
+      backdrop-filter: blur(2px);
+    }
+    .hover-head,
+    .hover-desc,
+    .hover-lock,
+    .hover-stats,
+    .hover-cta {
+      position: relative;
+    }
+    .hover-lock {
+      margin-bottom: var(--space-2);
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-control);
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
+      background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
+      font-family: var(--font-ui);
+      font-size: var(--fs-micro);
+      font-weight: 600;
+      color: var(--accent-gold);
+      overflow-wrap: anywhere;
     }
     .hover-card.above {
       transform: translate(-50%, -100%);
@@ -192,4 +239,6 @@ export class IslandHoverCardComponent {
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);
+  /** Set when the unit cannot be entered yet: shown as a lock badge and the reason in words. */
+  readonly lockMessage = input<string | null>(null);
 }

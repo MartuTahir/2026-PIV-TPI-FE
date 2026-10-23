@@ -5,7 +5,12 @@
     </a>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
-  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'ðŸ”’ ' + lockText">
+  <!-- The unit waits for others: why it is closed, where it sits in the course order
+       (edited in the course list) and what the student has to do next. -->
+  <generic-empty-state
+    [title]="'hexWorld.unitLockedTitle' | t"
+    [description]="unitLockDescription() || lockText"
+  >
     <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
@@ -228,10 +233,14 @@
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
             <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
-              {{
-                (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
-                  | t
-              }}
+              <p>
+                {{ 'hexWorld.lockedBody' | t }}
+              </p>
+              @if (unitLockedNextStep(); as nextStepText) {
+                <p class="hud-text">
+                  {{ 'worldsPage.unitOrder.nextStepLabel' | t }} {{ nextStepText }}
+                </p>
+              }
             </generic-callout>
           } @else if (readingSummary().available > 0) {
             <p class="hud-text">

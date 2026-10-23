@@ -28,8 +28,10 @@ import {
   unitLockOf,
   unitLockReasonKey,
 } from '../../domain/unlock-rules';
+import { unitOverviewsOf } from '../../domain/unit-overview';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
+import { UnitOrderPanelComponent } from '../../ui/unit-order/unit-order-panel.component';
 import {
   Archipelago3dService,
   type ArchipelagoSection,
@@ -71,6 +73,7 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    UnitOrderPanelComponent,
     GenericButton,
     GenericEmptyState,
     GenericPageLoading,
@@ -142,11 +145,19 @@ function supportsWebgl(): boolean {
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
+                  [lockMessage]="lockMessage(hu.id)"
                 />
               }
             </div>
           } @else {
             <generic-empty-state [title]="'worldsPage.no3d' | t" />
+          }
+
+          <!-- Explicit order of the units, with why a locked one cannot be entered yet. -->
+          @if (unitOrder().length > 0) {
+            <div class="worlds-order">
+              <app-unit-order-panel [units]="unitOrder()" (picked)="chooseFromOrder($event)" />
+            </div>
           }
         </main>
 
@@ -161,6 +172,7 @@ function supportsWebgl(): boolean {
             [docking]="docking()"
             [label]="enterLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
+            [nextStep]="nextStep(u.id)"
             (enter)="enter()"
           />
         }
@@ -285,6 +297,19 @@ function supportsWebgl(): boolean {
       flex: 1;
       min-height: 0;
       overflow: hidden;
+    }
+
+    /* Order of the units: a panel over the diorama, collapsed by the student when it covers too
+       much of the map. Its own height is capped so the dock card stays reachable. */
+    .worlds-order {
+      position: absolute;
+      top: 2.75rem;
+      left: var(--space-3);
+      z-index: 15;
+      width: min(22rem, calc(100% - 1.5rem));
+      max-height: min(24rem, calc(100% - 11rem));
+      overflow-y: auto;
+      border-radius: var(--radius-card);
     }
 
     .worlds-3d {
@@ -658,6 +683,30 @@ export class WorldsPageComponent implements OnDestroy {
 
   protected isLocked(sectionId: string): boolean {
     return this.lockMessage(sectionId) !== null;
+  }
+
+  /**
+   * Units of the course in their explicit order (`Section.order`), with the state the student sees
+   * and, for a locked one, why it is closed and what to do next. The order is the one the course
+   * list edits, so the student reads which unit comes before which instead of guessing it.
+   */
+  protected readonly unitOrder = computed(() => {
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    return roadmap && progress ? unitOverviewsOf(roadmap.sections, roadmap, progress) : [];
+  });
+
+  /** What the student has to do to open the unit, or null when it is open or complete. */
+  protected nextStep(sectionId: string): string | null {
+    this.i18n.lang();
+    const unit = this.unitOrder().find(candidate => candidate.id === sectionId);
+    if (!unit?.nextStep) return null;
+    return this.i18n.t(unit.nextStep.key, unit.nextStep.params);
+  }
+
+  /** Picks a unit from the order list: the boat sails there and its card opens, as on the map. */
+  protected chooseFromOrder(id: string): void {
+    this.choose(id, true);
   }
 
   protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {

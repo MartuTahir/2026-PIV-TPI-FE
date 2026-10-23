@@ -61,6 +61,7 @@ import {
   unitLockOf,
   unitLockReasonKey,
 } from '../../domain/unlock-rules';
+import { unitOverviewsOf } from '../../domain/unit-overview';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -605,12 +606,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   );
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
-  /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
-  protected readonly unitOutOfLives = computed(
-    () =>
-      this.unitLocked() &&
-      this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
-  );
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -647,6 +642,53 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return this.i18n.t(unitLockReasonKey(state.reason));
   });
+
+  /**
+   * This unit in the explicit order of the course (`Section.order`), with its state, the reason it
+   * is closed and what to do next. Null without progress (a teacher preview) or for a unit that is
+   * not in the roadmap.
+   */
+  protected readonly unitOrderEntry = computed(() => {
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!roadmap || !progress) return null;
+    return (
+      unitOverviewsOf(roadmap.sections, roadmap, progress).find(
+        unit => unit.id === this.activeUnitId(),
+      ) ?? null
+    );
+  });
+
+  /**
+   * What the page of a locked unit says: why it is closed, where it sits in the order (edited in
+   * the course list) and what the student has to do next. Empty when the unit is not locked.
+   */
+  protected readonly unitLockDescription = computed((): string => {
+    this.i18n.lang();
+    const reason = this.unitRulesLock();
+    if (!reason) return '';
+    const parts = [reason];
+    const entry = this.unitOrderEntry();
+    if (entry) {
+      parts.push(
+        this.i18n.t('worldsPage.unitOrder.positionOf', {
+          position: entry.position,
+          total: this.store.sections().length,
+        }),
+      );
+      if (entry.nextStep) parts.push(this.i18n.t(entry.nextStep.key, entry.nextStep.params));
+    }
+    parts.push(this.i18n.t('worldsPage.unitOrder.whereEdited'));
+    return parts.join(' ');
+  });
+
+  /** What to do next when the unit's own contents are all locked, or null when there is nothing. */
+  protected readonly unitLockedNextStep = computed((): string | null => {
+    this.i18n.lang();
+    const next = this.unitOrderEntry()?.nextStep;
+    return next ? this.i18n.t(next.key, next.params) : null;
+  });
+
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
   protected readonly readingProgress = rxResource({

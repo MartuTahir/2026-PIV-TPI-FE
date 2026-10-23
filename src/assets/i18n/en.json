@@ -15520,7 +15520,8 @@
     "contentOne": "content",
     "contentMany": "contents",
     "locked": "🔒 Locked",
-    "lockedTitle": "Complete the required units to enter"
+    "lockedTitle": "Complete the required units to enter",
+    "nextStepLabel": "Next step:"
   },
   "worldsPage": {
     "groupLabel": "Group",
@@ -15553,7 +15554,41 @@
       "oneXp": "To enter, complete the unit {{ name }} and earn {{ xp }} more XP",
       "allXp": "To enter, complete the units {{ names }} and earn {{ xp }} more XP",
       "anyXp": "To enter, complete one of these units ({{ names }}) and earn {{ xp }} more XP",
-      "generic": "This unit is still locked: first complete what its nodes require in other units."
+      "generic": "This unit is still locked: first complete what its nodes require in other units.",
+      "nextStep": {
+        "one": "Complete the unit {{ name }} and try again.",
+        "all": "Complete the units {{ names }} and try again.",
+        "any": "Complete any of these units ({{ names }}) and try again.",
+        "xp": "Earn {{ xp }} more XP and try again.",
+        "oneXp": "Complete the unit {{ name }} and earn {{ xp }} more XP.",
+        "allXp": "Complete the units {{ names }} and earn {{ xp }} more XP.",
+        "anyXp": "Complete any of these units ({{ names }}) and earn {{ xp }} more XP.",
+        "archived": "The course is archived: ask your teacher to reactivate it.",
+        "noLives": "Recover lives and try again.",
+        "dateRestricted": "Come back when the unit is available.",
+        "nodeUnavailable": "Your teacher has not enabled the nodes of this unit yet.",
+        "groupRestricted": "Ask your teacher to enable the unit for your group.",
+        "notEnrolled": "Ask your teacher to enroll you in the course.",
+        "generic": "Open the previous units and complete their mandatory nodes, then come back."
+      }
+    },
+    "unitOrder": {
+      "title": "Unit order",
+      "summary": "{{ count }} units in order",
+      "intro": "Units are played in this order. The course defines it: it is edited in the course unit list.",
+      "position": "Unit {{ position }}",
+      "positionOf": "It is unit {{ position }} of {{ total }}.",
+      "whereEdited": "The course defines this order and edits it in the course unit list (Courses).",
+      "reasonLabel": "Reason:",
+      "nextStepLabel": "Next step:",
+      "fogNote": "Fog: you cannot enter this unit yet.",
+      "viewOnMap": "View on the map",
+      "viewOnMapOf": "View {{ name }} on the map",
+      "state": {
+        "open": "Open",
+        "locked": "Locked",
+        "complete": "Completed"
+      }
     },
     "resetZoom": "100%",
     "resetZoomTitle": "Reset camera zoom",
