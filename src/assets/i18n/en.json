@@ -5825,6 +5825,7 @@
       "materialEmpty": "This course has no material for question generation",
       "materialHint": "You can select course documents here once they are uploaded.",
       "submitError": "The request could not be sent",
+      "progressLabel": "Request progress",
       "followedHeading": "Request status",
       "followedError": "We could not check the status of the request",
       "checkAgain": "Check again",

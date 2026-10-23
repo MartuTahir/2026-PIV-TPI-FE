@@ -19,17 +19,16 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericStep,
-  GenericStepper,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
+import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -48,7 +47,6 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
-  generationMood,
   httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
@@ -70,6 +68,28 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** The steps of a request that goes well; a `FAILED` one has none. */
 const FOLLOWED_STEPS: readonly GenerationRequestStatus[] = ['PENDING', 'GENERATING', 'READY'];
+
+/**
+ * How the mascot looks while a request is followed: thinking until it is done, happy when the
+ * draft is ready, switched off when the course does not use AI and startled by any other failure.
+ * @param status the current status of the request
+ * @param failureCode why it failed, when it did
+ * @returns the mood of the mascot
+ */
+export const generationMood = (
+  status: GenerationRequestStatus,
+  failureCode?: string,
+): MascotMood => {
+  switch (status) {
+    case 'PENDING':
+    case 'GENERATING':
+      return 'thinking';
+    case 'READY':
+      return 'happy';
+    case 'FAILED':
+      return failureCode === 'AI_DISABLED' ? 'offline' : 'oops';
+  }
+};
 
 /**
  * Says where a followed request stands, for the live region (HU85 CA1).
@@ -111,9 +131,9 @@ export const followedStatusMessage = (
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericProgress,
     GenericSelect,
     GenericSkeleton,
-    GenericStepper,
     GenericSubtitle,
     GenericTitle,
     MascotComponent,
@@ -282,8 +302,13 @@ export const followedStatusMessage = (
                 </generic-callout>
               </div>
               @if (followedStepIndex() >= 0) {
-                <!-- Decorative: the steps never act, and #followed-status says where the request is. -->
-                <generic-stepper [steps]="followedSteps()" [currentIndex]="followedStepIndex()" />
+                <!-- Read-only run (queued, generating, ready); #followed-status announces the changes. -->
+                <generic-progress
+                  [value]="followedStepIndex() + 1"
+                  [max]="followedStepCount"
+                  [label]="'theoretical.generator.progressLabel' | t"
+                  [valueText]="statusLabels[request.status] | t"
+                />
               }
             }
             @if (followedError(); as failure) {
@@ -541,22 +566,16 @@ export class QuestionGeneratorPageComponent {
       : '';
   });
 
-  /** The steps a request goes through, named like the statuses of the history. */
-  protected readonly followedSteps = computed<GenericStep[]>(() =>
-    FOLLOWED_STEPS.map(status => ({
-      id: status,
-      label: this.t(GENERATION_STATUS_LABELS[status]),
-      locked: true,
-    })),
-  );
+  /** How many steps a request that goes well has, the end of the progress bar. */
+  protected readonly followedStepCount = FOLLOWED_STEPS.length;
 
-  /** Where the followed request stands in the steps; -1 once it failed, when there is no line. */
+  /** Where the followed request stands in the steps; -1 once it failed, when there is no bar. */
   protected readonly followedStepIndex = computed(() => {
     const status = this.followedRequest()?.status;
     return status ? FOLLOWED_STEPS.indexOf(status) : -1;
   });
 
-  protected readonly followedMood = computed(() => {
+  protected readonly followedMood = computed<MascotMood>(() => {
     const request = this.followedRequest();
     return request ? generationMood(request.status, request.failureCode) : 'idle';
   });

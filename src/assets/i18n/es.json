@@ -5825,6 +5825,7 @@
       "materialEmpty": "Este curso no tiene material para generar preguntas",
       "materialHint": "Cuando el curso tenga documentos cargados, vas a poder elegirlos acá.",
       "submitError": "No se pudo enviar el pedido",
+      "progressLabel": "Avance del pedido",
       "followedHeading": "Estado del pedido",
       "followedError": "No pudimos consultar el estado del pedido",
       "checkAgain": "Volver a consultar",
