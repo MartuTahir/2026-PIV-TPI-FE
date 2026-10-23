@@ -646,5 +646,17 @@
         </generic-button>
       </div>
     }
+
+    <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+    @if (celebrationBanner(); as banner) {
+      <app-unlock-banner
+        [kind]="banner.kind"
+        [name]="banner.name"
+        [unitName]="banner.unitName"
+        [x]="banner.x"
+        [y]="banner.y"
+        (closed)="closeCelebration()"
+      />
+    }
   </div>
 }

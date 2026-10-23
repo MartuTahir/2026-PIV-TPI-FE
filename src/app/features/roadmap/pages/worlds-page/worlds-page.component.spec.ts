@@ -48,6 +48,10 @@ describe('WorldsComponent (island map)', () => {
     resize: vi.fn(),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
+
+    celebrateUnlockUnit: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 
   beforeEach(() => {

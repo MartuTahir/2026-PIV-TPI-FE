@@ -6,11 +6,22 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { TabletopBuilder } from './tabletop-props';
+import {
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /** Longest trip to an island: past it the boat docks right away so the island always opens. */
 const AUTOPILOT_MAX_SECONDS = 12;
+/** Radius of the gold ring around an unlocked island (the island base is 4.8). */
+const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 export type ArchipelagoAtmosphere = 'day' | 'sunset' | 'night';
 
@@ -327,6 +338,28 @@ export class Archipelago3dService {
   // Quest Beacon
   private questBeaconLight?: THREE.PointLight;
 
+  /**
+   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
+   * the page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    island: Island3dNode;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    readonly onArrive: () => void;
+    readonly onDone: () => void;
+  } | null = null;
+  /** Trip of that celebration: from where it started to the framing of the island. */
+  private unlockCamera: {
+    readonly from: THREE.Vector3;
+    readonly fromLook: THREE.Vector3;
+    readonly to: THREE.Vector3;
+    readonly toLook: THREE.Vector3;
+    t: number;
+    stage: 'travel' | 'hold';
+    hold: number;
+  } | null = null;
+
   // Biome Micro-VFX & Dynamic Creatures
   private spaceOrbiters: {
     group: THREE.Group;
@@ -404,6 +437,8 @@ export class Archipelago3dService {
     this.isSailing = false;
     this.onDockCallback = null;
     this.lastFrameTime = null;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     // Scene with a warm tavern tone
     this.scene = new THREE.Scene();
@@ -502,6 +537,121 @@ export class Archipelago3dService {
 
   getIsNavigating(): boolean {
     return this.isSailing;
+  }
+
+  /**
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
+   * pulses around its base for a couple of seconds and the page shows the sign. The page decides
+   * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
+   * roadmap changed under it) returns false and is simply skipped.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip.
+   */
+  celebrateUnlockUnit(
+    sectionId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const island = this.islands.find(candidate => candidate.id === sectionId);
+    if (!island) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      island,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    if (this.reducedMotion || this.isSailing) {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    const toLook = new THREE.Vector3(island.x, 0.6, island.z);
+    const to = new THREE.Vector3(island.x, 24, island.z + 19);
+    // Where the gaze was: the point of the board the camera was looking at (not 40 units into the
+    // air), so the tilt during the trip follows the map instead of jumping on the first frame.
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    const reach = direction.y < -0.001 ? this.camera.position.y / -direction.y : 40;
+    const fromLook = this.camera.position.clone().addScaledVector(direction, Math.min(reach, 120));
+    this.unlockCamera = {
+      from: this.camera.position.clone(),
+      fromLook,
+      to,
+      toLook,
+      t: 0,
+      stage: 'travel',
+      hold: UNLOCK_PULSE_SECONDS,
+    };
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its island; null when no
+   * celebration is on screen or the island is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const celebration = this.unlockCelebration;
+    if (!celebration || !this.camera || !this.canvas) return null;
+    const above = new THREE.Vector3(celebration.island.x, 5, celebration.island.z);
+    return projectToCanvas(this.camera, above, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another roadmap or commission) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    if (!this.unlockCelebration) return;
+    this.finishUnlockCelebration();
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration || celebration.arrived) return;
+    celebration.arrived = true;
+    celebration.ring = createUnlockRing(
+      new THREE.Vector3(celebration.island.x, 0.4, celebration.island.z),
+      UNLOCK_UNIT_RING_RADIUS,
+    );
+    this.scene.add(celebration.ring.mesh);
+    celebration.onArrive();
+  }
+
+  /** Ends the celebration once: camera back to the boat, ring out and the page told to close. */
+  private finishUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration) return;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
+    if (celebration.ring) disposeUnlockRing(celebration.ring);
+    celebration.onDone();
+  }
+
+  /** One frame of the trip: travel to the island, report arrival, hold, then go back to the boat. */
+  private applyUnlockCamera(dt: number): void {
+    const trip = this.unlockCamera;
+    if (!trip) return;
+    if (trip.stage === 'travel') {
+      trip.t = Math.min(1, trip.t + dt / UNLOCK_TRAVEL_SECONDS);
+      const k = trip.t * trip.t * (3 - 2 * trip.t); // smoothstep
+      this.camera.position.lerpVectors(trip.from, trip.to, k);
+      const look = trip.fromLook.clone().lerp(trip.toLook, k);
+      this.camera.lookAt(look);
+      if (trip.t >= 1) {
+        trip.stage = 'hold';
+        this.arriveUnlockCelebration();
+      }
+      return;
+    }
+    this.camera.position.copy(trip.to);
+    this.camera.lookAt(trip.toLook);
+    trip.hold -= dt;
+    if (trip.hold <= 0) this.finishUnlockCelebration();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration?.ring) return;
+    if (advanceUnlockRing(celebration.ring, dt)) this.finishUnlockCelebration();
   }
 
   /**
@@ -634,6 +784,16 @@ export class Archipelago3dService {
 
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
+
+    // A running unlock celebration follows its island; if the unit is gone, the celebration ends
+    // (the page takes its sign down and moves on to the next one).
+    if (this.unlockCelebration) {
+      const island = this.islands.find(
+        candidate => candidate.id === this.unlockCelebration?.island.id,
+      );
+      if (island) this.unlockCelebration.island = island;
+      else this.finishUnlockCelebration();
+    }
 
     // 4. Update the crystalline coastal gradient of the sea basin
     this.updateOceanBaseCoastalColors();
@@ -3633,6 +3793,9 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
+    // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
+    this.updateUnlockCelebration(dt);
+
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
@@ -3779,6 +3942,10 @@ export class Archipelago3dService {
     this.camera.position.y += (baseCamY - this.camera.position.y) * 0.08;
     this.camera.position.z += (baseCamZ + camTargetZ - this.camera.position.z) * 0.05;
     this.camera.lookAt(camTargetX, 0, camTargetZ);
+
+    // An unlock celebration owns the framing while it lasts; the follow above takes over again
+    // (smoothly, it is the same easing) the moment it ends.
+    this.applyUnlockCamera(dt);
   }
 
   // -------------------------------------------------------------
@@ -4577,6 +4744,10 @@ export class Archipelago3dService {
     this.running = false;
     this.sceneGen++;
     cancelAnimationFrame(this.animId);
+
+    // The ring goes with the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);

@@ -15963,6 +15963,12 @@
       "inProgress": "⚔️ EN TRAVESÍA"
     }
   },
+  "unlockCelebration": {
+    "nodeTitle": "Nodo desbloqueado",
+    "unitTitle": "Unidad desbloqueada",
+    "inUnit": "en {{ unit }}",
+    "close": "Cerrar el aviso"
+  },
   "roadmapStore": {
     "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",

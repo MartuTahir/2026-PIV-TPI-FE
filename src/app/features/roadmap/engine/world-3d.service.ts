@@ -74,6 +74,15 @@ import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import {
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
 
 interface VolcanoState {
   x: number;
@@ -407,6 +416,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
+/** Radius of the gold ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 1.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -693,6 +704,18 @@ export class World3dService {
   private party: { s: THREE.Sprite; vx: number; vy: number; vz: number }[] = [];
   private partying = false;
   private partyT = 0;
+
+  /**
+   * Unlock animation playing now: camera trip to the node, gold ring at its base and the sign the
+   * page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    readonly point: THREE.Vector3;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    onArrive: () => void;
+    onDone: () => void;
+  } | null = null;
 
   private layout: WorldLayout | null = null;
   private callbacks: WorldCallbacks | null = null;
@@ -2959,6 +2982,116 @@ export class World3dService {
     return 'walking';
   }
 
+  /**
+   * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
+   * chest or tower, then a gold ring pulsing for a couple of seconds while the page shows the
+   * sign. It only plays for a node that has a place in this world; the page decides when, from the
+   * progress diff and the screen context.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip, and a camera
+   * already framing something else (a reading, a dialogue) is never stolen: the node still lights
+   * up where it is. The caller is told when to show the sign (`onArrive`) and when to take it down
+   * (`onDone`), and `cancelUnlockCelebration` stops both halves.
+   */
+  celebrateUnlockNode(
+    nodeId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      point,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    const cam = this.camController;
+    if (this.reducedMotion || cam?.mode !== 'follow') {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    cam.focusOn(point, {
+      duration: UNLOCK_TRAVEL_SECONDS,
+      hold: UNLOCK_PULSE_SECONDS,
+      onArrive: () => this.arriveUnlockCelebration(),
+      onDone: () => this.finishUnlockCelebration(),
+    });
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its node; null when no celebration
+   * is on screen or the node is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const state = this.unlockCelebration;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!state || !camera || !canvas) return null;
+    const above = state.point.clone();
+    above.y += 2.2;
+    return projectToCanvas(camera, above, canvas.clientWidth, canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another unit, another screen) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    this.finishUnlockCelebration();
+  }
+
+  /** Where the gold ring sits: the chest, the tower or the character that holds the node. */
+  private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
+    const layout = this.layout;
+    if (!layout) return null;
+    const chest = layout.attachments.find(x => x.attachmentId === nodeId);
+    if (chest) {
+      const [x, z] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+      return new THREE.Vector3(x, 0, z);
+    }
+    const module = layout.modules.find(x => x.moduleId === nodeId);
+    if (!module || nodeId.startsWith('__')) return null;
+    if (this.isNpcChallenge(module)) {
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
+      if (!keeper) return null;
+      return new THREE.Vector3(keeper.ctl.root.position.x, 0, keeper.ctl.root.position.z);
+    }
+    const [x, z] = this.ax(module.q, module.r, module.ox, module.oz);
+    return new THREE.Vector3(x, 0, z);
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state || state.arrived) return;
+    state.arrived = true;
+    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
+    this.scene.add(state.ring.mesh);
+    const arrive = state.onArrive;
+    state.onArrive = (): void => undefined;
+    arrive();
+  }
+
+  /** Ends the celebration once: ring out, camera back and the page told to take the sign down. */
+  private finishUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state) return;
+    this.unlockCelebration = null;
+    if (state.ring) disposeUnlockRing(state.ring);
+    this.camController?.cancelFocus();
+    const done = state.onDone;
+    state.onArrive = (): void => undefined;
+    state.onDone = (): void => undefined;
+    done();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const state = this.unlockCelebration;
+    if (!state?.ring) return;
+    if (advanceUnlockRing(state.ring, dt)) this.finishUnlockCelebration();
+  }
+
   /** Where the character stands to reach a node, the node whose fog gates it and who to wave. */
   private nodeSpot(
     nodeId: string,
@@ -3909,6 +4042,9 @@ export class World3dService {
         this.lastAtCastle = isAtCastle;
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
+
+      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      this.updateUnlockCelebration(dt);
 
       this.renderer?.render(this.scene, cam);
     };
@@ -5925,6 +6061,9 @@ export class World3dService {
   destroy(): void {
     this.isDestroyed = true;
     cancelAnimationFrame(this.raf);
+
+    // The ring is released with the rest of the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
 
     this.charController?.dispose();
     this.charController = null;

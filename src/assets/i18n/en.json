@@ -15963,6 +15963,12 @@
       "inProgress": "⚔️ IN PROGRESS"
     }
   },
+  "unlockCelebration": {
+    "nodeTitle": "Node unlocked",
+    "unitTitle": "Unit unlocked",
+    "inUnit": "in {{ unit }}",
+    "close": "Close the notice"
+  },
   "roadmapStore": {
     "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",

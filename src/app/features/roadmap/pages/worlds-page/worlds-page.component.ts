@@ -19,7 +19,13 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
+import {
+  UnlockCelebrationRunner,
+  type UnlockSnapshot,
+  type UnlockTarget,
+} from '../../domain/unlock-celebration';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
@@ -38,6 +44,7 @@ import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.c
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
+import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import {
   Archipelago3dService,
   type ArchipelagoSection,
@@ -58,6 +65,9 @@ import {
   GenericTooltip,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
+
+/** How long the sign of an unlock stays when there is no 3D to anchor it (no ring, no camera). */
+const UNLOCK_BANNER_MS = 3000;
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
 function supportsWebgl(): boolean {
@@ -85,6 +95,7 @@ function supportsWebgl(): boolean {
     IslandDockCardComponent,
     LevelHudComponent,
     StreakComponent,
+    UnlockBannerComponent,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -256,6 +267,18 @@ function supportsWebgl(): boolean {
             <span>{{ toast() }}</span>
           </div>
         }
+
+        <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+        @if (celebrationBanner(); as banner) {
+          <app-unlock-banner
+            [kind]="banner.kind"
+            [name]="banner.name"
+            [unitName]="banner.unitName"
+            [x]="banner.x"
+            [y]="banner.y"
+            (closed)="closeCelebration()"
+          />
+        }
       </div>
     } @else if (store.roadmapStatus() === 'group-required') {
       <div class="worlds-group-pick">
@@ -327,6 +350,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly syncChannel = inject(SyncChannelService);
   /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
   private readonly docks = inject(ArchipelagoDockService);
+  /** Last unlock state of this screen, so coming back from a unit still celebrates what opened. */
+  private readonly unlockBaselines = inject(UnlockBaselineStore);
 
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
@@ -344,6 +369,37 @@ export class WorldsPageComponent implements OnDestroy {
   private engineStarted = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
+
+  /** Sign of the unlock celebration on screen, over its island when the 3D knows the screen point. */
+  protected readonly celebrationBanner = signal<{
+    kind: 'unit' | 'node';
+    name: string;
+    unitName: string | null;
+    x: number | null;
+    y: number | null;
+  } | null>(null);
+  /** Pending finish of the celebration on screen; null when none is playing (or it was cancelled). */
+  private celebrationDone: (() => void) | null = null;
+  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Unlocks of the units of this roadmap and commission, played one by one. The runner owns the
+   * baseline (nothing on load), the context filter and the queue; the page only says how to play
+   * one celebration in this world.
+   */
+  private readonly celebrations = new UnlockCelebrationRunner<UnlockTarget>({
+    play: (target, done): boolean => this.playCelebration(target, done),
+    cancel: (): void => {
+      this.archipelago3d.cancelUnlockCelebration();
+      this.celebrationBanner.set(null);
+    },
+    readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('unit', context),
+    writeBaseline: (snapshot): void => this.unlockBaselines.write('unit', snapshot),
+  });
+  /** The tab came back (or left): the queue is held while the student cannot see it. */
+  private readonly onUnlockVisibility = (): void => {
+    if (document.visibilityState === 'visible') this.celebrations.resume();
+    else this.celebrations.suspend();
+  };
 
   protected readonly chosenId = signal<string | null>(null);
   protected readonly chosen = computed(
@@ -421,12 +477,121 @@ export class WorldsPageComponent implements OnDestroy {
         this.archipelago3d.updateSections(sections);
       });
     });
+
+    // Unlock celebration of a unit: only a unit of THIS roadmap and commission that was locked when
+    // the screen opened and opened later. A reload of another roadmap or another commission never
+    // animates, and neither does anything already open on arrival.
+    effect(() => {
+      const roadmap = this.store.roadmap();
+      const progress = this.store.progress();
+      const groupId = this.store.selectedGroupId();
+      const roadmapId = this.store.roadmapId() ?? this.store.courseCohortId();
+      // A name for the course (the unit's context in the sign) comes from Courses and may arrive later.
+      const courseName = this.courseName();
+      // Only a settled roadmap: while it reloads the islands (and their lock state) are not final.
+      if (!roadmap || !progress || !roadmapId || this.store.roadmapStatus() !== 'ready') return;
+      const context = { roadmapId, groupId, unitId: null };
+      const entries = roadmap.sections.map(section => ({
+        id: section.id,
+        locked: this.isLocked(section.id),
+      }));
+      untracked(() => {
+        this.celebrations.update(context, entries, id => {
+          const section = roadmap.sections.find(candidate => candidate.id === id);
+          if (!section) return null;
+          return {
+            id,
+            kind: 'unit' as const,
+            name: section.name,
+            unitName: courseName || roadmap.name || null,
+          };
+        });
+      });
+    });
+
+    document.addEventListener('visibilitychange', this.onUnlockVisibility);
+    // With a 3D archipelago the celebration needs it drawn: the camera trip and the ring are the
+    // point. `startEngine3d` releases the queue; without WebGL the sign plays on its own.
+    if (this.webgl) this.celebrations.suspend();
+    if (document.visibilityState !== 'visible') this.celebrations.suspend();
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onUnlockVisibility);
     this.syncSub?.unsubscribe();
     if (this.toastTimer) clearTimeout(this.toastTimer);
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationDone = null;
     this.archipelago3d.destroy();
+  }
+
+  /**
+   * Plays one unlock of the archipelago: the engine takes the camera to the island and pulses the
+   * gold ring, and the sign shows when the camera arrives. Without WebGL there is no ring or trip,
+   * but the sign still says what opened and closes on its own.
+   */
+  private playCelebration(target: UnlockTarget, done: () => void): boolean {
+    this.celebrationDone = done;
+    const finish = (): void => {
+      // Cancelled (Escape, another roadmap): the runner is the one that moved on, nothing to do.
+      if (!this.celebrationDone) return;
+      this.celebrationDone = null;
+      if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+      this.celebrationTimer = null;
+      this.celebrationBanner.set(null);
+      done();
+    };
+    if (!this.engineStarted) {
+      this.showCelebration(target);
+      this.celebrationTimer = setTimeout(finish, UNLOCK_BANNER_MS);
+      return true;
+    }
+    return this.archipelago3d.celebrateUnlockUnit(target.id, {
+      onArrive: () => this.showCelebration(target),
+      onDone: finish,
+    });
+  }
+
+  /** Shows the sign, anchored over its island when the camera can say where it is on screen. */
+  private showCelebration(target: UnlockTarget): void {
+    const anchor = this.engineStarted ? this.archipelago3d.unlockBannerAnchor() : null;
+    this.celebrationBanner.set({
+      kind: target.kind,
+      name: target.name,
+      unitName: target.unitName,
+      x: anchor ? this.clampBannerX(anchor.x) : null,
+      // The sign grows upwards from its anchor: keep it inside the stage at the top.
+      y: anchor ? Math.max(120, anchor.y) : null,
+    });
+  }
+
+  /** Keeps the anchored sign inside the screen on narrow windows. */
+  private clampBannerX(x: number): number {
+    if (typeof window === 'undefined') return x;
+    const width = window.innerWidth || 0;
+    if (width <= 0) return x;
+    return Math.min(Math.max(x, 140), width - 140);
+  }
+
+  /** Closes the sign on screen; the rest of the queue keeps playing (Escape drops it). */
+  protected closeCelebration(): void {
+    const finish = this.celebrationDone;
+    if (!finish) return;
+    // The engine owns the ring and the trip: stopping it calls `finish` through its onDone.
+    this.archipelago3d.cancelUnlockCelebration();
+    if (this.celebrationDone) finish();
+  }
+
+  /** Escape drops the celebration on screen and every one still queued. Returns whether it did. */
+  private cancelCelebrations(): boolean {
+    if (!this.celebrations.isBusy) return false;
+    // First forget the pending finish, so the engine's own callback does not move the queue.
+    this.celebrationDone = null;
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationTimer = null;
+    this.celebrationBanner.set(null);
+    this.celebrations.cancel();
+    return true;
   }
 
   private reloadCourseHot(): void {
@@ -480,6 +645,8 @@ export class WorldsPageComponent implements OnDestroy {
       // The chosen island, or the one the boat was docked at before entering a unit
       this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
+    // The world is drawn: the unlock celebration held since the route opened can play now.
+    if (document.visibilityState === 'visible') this.celebrations.resume();
   }
 
   @HostListener('window:resize')
@@ -487,6 +654,16 @@ export class WorldsPageComponent implements OnDestroy {
     const canvas = this.cv3d()?.nativeElement;
     if (canvas && this.engineStarted) {
       this.archipelago3d.resize(canvas.clientWidth, canvas.clientHeight);
+    }
+    // The sign is anchored over its island: follow the new framing instead of leaving it elsewhere.
+    const banner = this.celebrationBanner();
+    if (banner) {
+      const anchor = this.engineStarted ? this.archipelago3d.unlockBannerAnchor() : null;
+      this.celebrationBanner.set({
+        ...banner,
+        x: anchor ? this.clampBannerX(anchor.x) : null,
+        y: anchor ? Math.max(120, anchor.y) : null,
+      });
     }
   }
 
@@ -503,6 +680,8 @@ export class WorldsPageComponent implements OnDestroy {
     } else if (e.key === 'Enter') {
       this.enter();
     } else if (e.key === 'Escape') {
+      // The unlock celebration is the topmost layer: Escape drops it (and the queue) first.
+      if (this.cancelCelebrations()) return;
       this.closeCard();
     }
   }
