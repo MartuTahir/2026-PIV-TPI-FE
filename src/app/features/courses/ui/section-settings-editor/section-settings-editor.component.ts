@@ -126,7 +126,6 @@ export interface TinyMceEditorConfig {
             [open]="true"
           >
             <div class="group-content">
-              <p class="field-help">{{ 'courses.sectionEditor.identificationHint' | t }}</p>
               <generic-input
                 [label]="'courses.sectionForm.title' | t"
                 [value]="title()"
@@ -161,7 +160,6 @@ export interface TinyMceEditorConfig {
             [summary]="'courses.sectionEditor.presentationHint' | t"
           >
             <div class="group-content">
-              <p class="field-help">{{ 'courses.sectionEditor.presentationHint' | t }}</p>
               <div class="settings-grid">
                 <generic-select
                   [label]="'courses.sectionEditor.design' | t"
