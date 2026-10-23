@@ -13,7 +13,6 @@ import {
 import { finalize, firstValueFrom } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -24,6 +23,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -51,8 +51,8 @@ type FileAction = 'open' | 'download';
   standalone: true,
   imports: [
     ContentPreviewComponent,
+    BackLinkComponent,
     ErrorStateComponent,
-    GenericBackLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -62,7 +62,7 @@ type FileAction = 'open' | 'download';
   ],
   template: `
     <section class="preview-page">
-      <generic-back-link [link]="backLink()" [label]="'courses.preview.back' | t" />
+      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
 
       @if (contentsResource.error()) {
         <app-error-state
