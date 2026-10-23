@@ -27,6 +27,7 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -226,6 +227,7 @@ export type ResourceTarget = 'file' | 'html';
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericIcon,
     GenericModal,

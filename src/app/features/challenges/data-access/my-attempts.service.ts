@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
@@ -8,7 +8,10 @@ import { MyAttemptsPage, MyAttemptsQuery, MyAttemptsWirePage } from './my-attemp
 export class MyAttemptsService {
   private readonly http = inject(HttpGenericService);
 
-  resource(query: () => MyAttemptsQuery): HttpResourceRef<MyAttemptsPage | undefined> {
+  resource(
+    query: () => MyAttemptsQuery,
+    context?: HttpContext,
+  ): HttpResourceRef<MyAttemptsPage | undefined> {
     return this.http.resource<MyAttemptsPage>(
       () => {
         const value = query();
@@ -19,7 +22,8 @@ export class MyAttemptsService {
         });
         if (value.status) params.set('status', value.status);
         if (value.type) params.set('type', value.type);
-        return `/engine-challenge/attempts/me?${params}`;
+        const url = `/engine-challenge/attempts/me?${params}`;
+        return context ? { url, context } : url;
       },
       {
         parse: body => {

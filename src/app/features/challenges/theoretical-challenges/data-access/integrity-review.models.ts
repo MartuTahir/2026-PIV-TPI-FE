@@ -69,4 +69,6 @@ export interface IntegrityReviewDetail {
   readonly studentName: string | null;
   readonly submittedAt: string;
   readonly questions: readonly IntegrityReviewQuestion[];
+  /** When the text snapshots were cleared by retention (HU118); null while they are kept. */
+  readonly snapshotsPurgedAt?: string | null;
 }

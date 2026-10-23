@@ -60,7 +60,7 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'NO_EXAMS',
     labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'success',
+    tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
     unsupported: true,
@@ -143,6 +143,10 @@ export interface CourseRef {
   courseId: string;
   courseName: string;
   backpack: CourseBackpack;
+  /** First day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  startDate?: string;
+  /** Last day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  endDate?: string;
 }
 
 /** Accounting and progress of the student inside a single course. */
