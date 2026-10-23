@@ -16596,7 +16596,8 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading"
+    "corrections": "Pending grading",
+    "integrity": "Integrity review"
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -19496,6 +19497,70 @@
       "loadTitle": "Error checking mandatory surveys",
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
+    }
+  },
+  "integrity": {
+    "title": "Integrity review",
+    "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
+    "detailTitle": "{{ attempt }} · integrity review",
+    "detailTitleShort": "Integrity detail",
+    "challengeFilter": "Challenge",
+    "challengeFilterAll": "All challenges",
+    "untitledChallenge": "Untitled challenge",
+    "studentNameLabel": "Student:",
+    "studentUnavailable": "Student unavailable",
+    "loading": "Loading integrity alerts…",
+    "errorTitle": "We couldn't load the review",
+    "errorDescription": "Try again in a few seconds.",
+    "detailErrorDescription": "We couldn't load this attempt's detail.",
+    "retry": "Retry",
+    "emptyTitle": "There are no open alerts",
+    "emptyDescription": "Attempts with alerts to review will appear here.",
+    "listLabel": "Attempts with integrity alerts",
+    "openAlerts": {
+      "one": "1 open alert",
+      "many": "{{ count }} open alerts"
+    },
+    "flaggedQuestions": {
+      "one": "1 flagged question",
+      "many": "{{ count }} flagged questions"
+    },
+    "viewDetail": "Review attempt",
+    "pagination": "Attempt pages",
+    "attemptsNoun": "attempts",
+    "question": "Question {{ order }}",
+    "suspicious": "Suspicious",
+    "flagCount": {
+      "one": "1 alert",
+      "many": "{{ count }} alerts"
+    },
+    "timeline": "Recorded activity",
+    "codes": {
+      "EXTERNAL_PASTE": "Pasted from outside",
+      "INSERTION_BURST": "Large text insertion",
+      "LEFT_EXAM": "Left the exam",
+      "ANSWER_AFTER_LEAVING": "Activity after returning",
+      "STATEMENT_COPIED": "Copied the statement",
+      "TYPING_TOO_FAST": "Unusually fast typing"
+    },
+    "events": {
+      "leftTab": "Left the tab for {{ seconds }} s",
+      "paste": "Pasted {{ count }} characters from outside",
+      "internalPaste": "Pasted {{ count }} characters copied within the exam",
+      "copyStatement": "Copied the statement ({{ count }} characters)",
+      "copyText": "Copied {{ count }} characters",
+      "input": "Added {{ count }} characters without typing",
+      "VISIBILITY_VISIBLE": "Returned to the tab",
+      "WINDOW_BLUR": "The window lost focus",
+      "WINDOW_FOCUS": "The window regained focus"
+    },
+    "player": {
+      "label": "Answer playback",
+      "title": "Answer text over time",
+      "noSnapshots": "There are no text snapshots to show.",
+      "play": "Play",
+      "pause": "Pause",
+      "progress": "Answer playback progress"
     }
   },
   "npcDialogue": {

@@ -16596,7 +16596,8 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "generate": "Generar con IA",
-    "corrections": "Corrección pendiente"
+    "corrections": "Corrección pendiente",
+    "integrity": "Revisión de integridad"
   },
   "desktopOnly": {
     "title": "Requiere una computadora",
@@ -19496,6 +19497,70 @@
       "loadTitle": "Error al verificar encuestas obligatorias",
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
+    }
+  },
+  "integrity": {
+    "title": "Revisión de integridad",
+    "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
+    "detailTitle": "{{ attempt }} · revisión de integridad",
+    "detailTitleShort": "Detalle de integridad",
+    "challengeFilter": "Desafío",
+    "challengeFilterAll": "Todos los desafíos",
+    "untitledChallenge": "Desafío sin nombre",
+    "studentNameLabel": "Alumno:",
+    "studentUnavailable": "Alumno no disponible",
+    "loading": "Cargando alertas de integridad…",
+    "errorTitle": "No pudimos cargar la revisión",
+    "errorDescription": "Probá de nuevo dentro de unos segundos.",
+    "detailErrorDescription": "No pudimos cargar el detalle de este intento.",
+    "retry": "Reintentar",
+    "emptyTitle": "No hay alertas abiertas",
+    "emptyDescription": "Cuando un intento tenga alertas para revisar, va a aparecer acá.",
+    "listLabel": "Intentos con alertas de integridad",
+    "openAlerts": {
+      "one": "1 alerta abierta",
+      "many": "{{ count }} alertas abiertas"
+    },
+    "flaggedQuestions": {
+      "one": "1 pregunta señalada",
+      "many": "{{ count }} preguntas señaladas"
+    },
+    "viewDetail": "Revisar intento",
+    "pagination": "Páginas de intentos",
+    "attemptsNoun": "intentos",
+    "question": "Pregunta {{ order }}",
+    "suspicious": "Sospechosa",
+    "flagCount": {
+      "one": "1 alerta",
+      "many": "{{ count }} alertas"
+    },
+    "timeline": "Actividad registrada",
+    "codes": {
+      "EXTERNAL_PASTE": "Pegado desde afuera",
+      "INSERTION_BURST": "Ingreso de texto en bloque",
+      "LEFT_EXAM": "Salió del examen",
+      "ANSWER_AFTER_LEAVING": "Actividad al volver al examen",
+      "STATEMENT_COPIED": "Copió el enunciado",
+      "TYPING_TOO_FAST": "Escritura a velocidad inusual"
+    },
+    "events": {
+      "leftTab": "Salió de la pestaña durante {{ seconds }} s",
+      "paste": "Pegó {{ count }} caracteres de afuera",
+      "internalPaste": "Pegó {{ count }} caracteres copiados dentro del examen",
+      "copyStatement": "Copió el enunciado ({{ count }} caracteres)",
+      "copyText": "Copió {{ count }} caracteres",
+      "input": "Escribió {{ count }} caracteres sin tipear",
+      "VISIBILITY_VISIBLE": "Volvió a la pestaña",
+      "WINDOW_BLUR": "La ventana perdió el foco",
+      "WINDOW_FOCUS": "La ventana volvió a tener el foco"
+    },
+    "player": {
+      "label": "Reproducción de la respuesta",
+      "title": "Evolución del texto",
+      "noSnapshots": "No hay capturas de texto para mostrar.",
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "progress": "Avance de la respuesta"
     }
   },
   "npcDialogue": {
