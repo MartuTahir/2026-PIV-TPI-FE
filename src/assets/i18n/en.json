@@ -16766,6 +16766,9 @@
       "previous": "Previous",
       "next": "Next"
     },
+    "keyboard": {
+      "escape": "Esc"
+    },
     "states": {
       "loading": "Loading…",
       "filtered": {
