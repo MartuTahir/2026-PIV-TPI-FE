@@ -515,10 +515,12 @@ describe('ReportBuilderPageComponent', () => {
     // THEN
     expect(component.saving()).toBe(false);
     expect(component.saveError()).toBe(
-      'No pudimos guardar la plantilla de reporte. Intentá de nuevo.',
+      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
     );
     expect(text()).not.toContain('SECRET: duplicate key violation');
-    expect(text()).toContain('No pudimos guardar la plantilla de reporte. Intentá de nuevo.');
+    expect(text()).toContain(
+      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
     expect(service.templates.reloads).toBe(0);
   });
 
@@ -548,7 +550,9 @@ describe('ReportBuilderPageComponent', () => {
     );
 
     // THEN
-    expect(component.saveError()).toBe("We couldn't save the report template. Try again.");
+    expect(component.saveError()).toBe(
+      "We couldn't save the report template. Check that the date range complies with the system rules.",
+    );
     expect(text()).not.toContain('SECRET: sql details');
   });
 

@@ -6247,7 +6247,7 @@
         "noMetricsBody": "The backend did not report any metric to build reports with.",
         "templateSaved": "Template saved",
         "saveErrorPrefix": "The template could not be saved:",
-        "saveFailed": "We couldn't save the report template. Try again.",
+        "saveFailed": "We couldn't save the report template. Check that the date range complies with the system rules.",
         "runErrorPrefix": "The report could not be generated:",
         "runFailed": "We couldn't generate the report. Try again.",
         "connectionFailed": "We couldn't connect to the server. Check your connection and try again.",
