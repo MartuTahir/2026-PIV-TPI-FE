@@ -1,0 +1,167 @@
+import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { ChatMuteService } from './chat-mute.service';
+
+/** Storage key to remember user's sound preference across sessions. */
+export const CHAT_SOUND_STORAGE_KEY = 'chat_sound_enabled';
+
+/** Contract for the audio chime player; allows overriding in unit tests. */
+export type ChatAudioPlayer = () => void;
+
+/**
+ * Default Web Audio API chime implementation.
+ * Plays a short, soft synthesized chime without downloading external media assets.
+ */
+export function defaultWebAudioChime(): void {
+  try {
+    const audioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!audioContextClass) {
+      return;
+    }
+    const ctx = new audioContextClass();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => undefined);
+    }
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, now); // D5
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.08); // A5
+
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.16);
+    osc.onended = (): void => {
+      ctx.close().catch(() => undefined);
+    };
+  } catch {
+    // Autoplay policy or audio device restriction: catch quietly without throwing.
+  }
+}
+
+/** Injection token for playing audio chime, injectable and mockable for tests. */
+export const CHAT_AUDIO_PLAYER = new InjectionToken<ChatAudioPlayer>('CHAT_AUDIO_PLAYER', {
+  providedIn: 'root',
+  factory: (): ChatAudioPlayer => defaultWebAudioChime,
+});
+
+/**
+ * Coordinates sound notifications when receiving chat messages in real time (HU-15).
+ *
+ * Rules of Engagement:
+ * - CA1: Plays short chime exactly 1 time when a real-time message from another user arrives in a non-muted channel.
+ * - CA2: Plays 0 sounds when sending an own message.
+ * - CA3: Plays 0 sounds if the channel is muted (HU-16).
+ * - CA4: Never throws unhandled exceptions if browser blocks playback (autoplay restrictions).
+ * - CA5: Plays 0 sounds during initial history loading.
+ * - Sound preference: If sound is disabled by user, plays 0 sounds.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChatSoundService {
+  private readonly auth = inject(AuthService);
+  private readonly muteService = inject(ChatMuteService);
+  private readonly audioPlayer = inject(CHAT_AUDIO_PLAYER);
+
+  /** User preference signal for chat sound alerts. */
+  readonly soundEnabled = signal<boolean>(this.loadStoredPreference());
+
+  /** Cache of recent message IDs to prevent duplicate chimes across redundant STOMP topics. */
+  private readonly seenMessageIds = new Set<string>();
+
+  /**
+   * Evaluates business rules and plays sound if eligible.
+   *
+   * @param channelId Target channel identifier.
+   * @param authorId Sender identifier.
+   * @param messageId Unique message identifier for idempotency.
+   * @returns true if sound was triggered, false otherwise.
+   */
+  onIncomingMessage(
+    channelId: string | null | undefined,
+    authorId: string | null | undefined,
+    messageId?: string | null,
+  ): boolean {
+    if (!this.soundEnabled()) {
+      return false;
+    }
+
+    if (!channelId || !authorId) {
+      return false;
+    }
+
+    // CA2: An own message never triggers audio.
+    const currentUserId = this.auth.currentUser()?.id;
+    if (currentUserId && authorId === currentUserId) {
+      return false;
+    }
+
+    // CA3: Silenced conversations produce 0 sound.
+    if (this.muteService.isMuted(channelId)) {
+      return false;
+    }
+
+    // CA1: Deduplicate so live message triggers exactly 1 sound.
+    if (messageId) {
+      if (this.seenMessageIds.has(messageId)) {
+        return false;
+      }
+      this.rememberMessage(messageId);
+    }
+
+    // CA4: Play wrapped in safe execution.
+    try {
+      this.audioPlayer();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Toggles or updates user sound preference.
+   */
+  setSoundEnabled(enabled: boolean): void {
+    this.soundEnabled.set(enabled);
+    try {
+      localStorage.setItem(CHAT_SOUND_STORAGE_KEY, String(enabled));
+    } catch {
+      // Ignore localStorage exceptions in private browsing or constrained environments.
+    }
+  }
+
+  /**
+   * Resets seen message cache (useful for testing or session cleanup).
+   */
+  clearSeenCache(): void {
+    this.seenMessageIds.clear();
+  }
+
+  private loadStoredPreference(): boolean {
+    try {
+      const stored = localStorage.getItem(CHAT_SOUND_STORAGE_KEY);
+      return stored !== null ? stored === 'true' : true;
+    } catch {
+      return true;
+    }
+  }
+
+  private rememberMessage(messageId: string): void {
+    this.seenMessageIds.add(messageId);
+    if (this.seenMessageIds.size > 200) {
+      const oldest = this.seenMessageIds.values().next().value;
+      if (oldest) {
+        this.seenMessageIds.delete(oldest);
+      }
+    }
+  }
+}
