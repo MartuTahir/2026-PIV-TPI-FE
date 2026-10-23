@@ -4,6 +4,7 @@ import {
   unitWithZoneNodes,
   withSubsections,
   zoneOfNode,
+  zonesComplete,
   zonesOf,
   type Activity,
   type Section,
@@ -99,5 +100,20 @@ describe('zones of a unit (HU-58)', () => {
       expect(sectionPath([nested()], 'u1').map(s => s.id)).toEqual(['u1']);
       expect(sectionPath([nested()], 'missing')).toEqual([]);
     });
+
+    it('counts the zones done only with every mandatory node inside them, at any depth', () => {
+      expect(zonesComplete(nested(), new Set(['own', 'b1', 'c1', 'c2']))).toBe(false);
+      expect(zonesComplete(nested(), new Set(['b1', 'd1', 'c1', 'c2']))).toBe(true);
+    });
+  });
+
+  it('leaves out the optional nodes of a zone, and has nothing pending without zones', () => {
+    const optional = {
+      ...unit(),
+      subsections: [zone('z1', 1, [{ ...node('b1'), isMandatory: false }])],
+    };
+
+    expect(zonesComplete(optional, new Set())).toBe(true);
+    expect(zonesComplete({ ...unit(), subsections: [] }, new Set())).toBe(true);
   });
 });

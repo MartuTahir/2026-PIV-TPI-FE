@@ -36,6 +36,7 @@ import {
   sectionPath,
   unitWithZoneNodes,
   withSubsections,
+  zonesComplete,
   zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
 import type { PortalState } from '../../engine/zone-portal';
@@ -276,6 +277,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       states.set(zone.id, state);
     }
     return states;
+  });
+  /**
+   * The same ways as the portals, as links (HU-58): back to the section that holds this one and to
+   * each of its zones, so a zone is reachable without the 3D, a screen reader or walking up to its
+   * portal. Null when the section has neither.
+   */
+  protected readonly zoneLinks = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    if (!section) return null;
+    const parent = section.parentSectionId
+      ? this.store.sectionById(section.parentSectionId)
+      : undefined;
+    const states = this.portalStates();
+    const zones = zonesOf(section).map(zone => ({
+      id: zone.id,
+      name: zone.name,
+      state: states.get(zone.id) ?? 'open',
+      lock: this.portalLockText(zone.id),
+    }));
+    return parent || zones.length > 0 ? { parent, zones } : null;
   });
   /** Character within talking range (space biome: a keeper per challenge, and the librarian). */
   readonly nearNpc = signal<NpcSpot | null>(null);
@@ -1267,7 +1288,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // Every chest too: a unit without challenges has none to pass, only chests to read.
     const read = new Set(this.visitedIds());
     const chestsRead = (this.layout?.attachments ?? []).every(x => read.has(x.attachmentId));
-    return chestsRead && this.towerIds().every(id => this.moduleComplete(id));
+    // And its zones (HU-58): their challenges are on their own islands, behind the portals
+    const section = this.store.sectionById(this.activeUnitId());
+    const done = new Set([
+      ...this.localVisited(),
+      ...this.localPassed(),
+      ...this.store.completedNodeIds(),
+    ]);
+    const zonesDone = !section || zonesComplete(section, done);
+    return chestsRead && this.towerIds().every(id => this.moduleComplete(id)) && zonesDone;
   }
 
   /**

@@ -357,6 +357,19 @@ export function zoneOfNode(section: Section, nodeId: string): Section | undefine
 }
 
 /**
+ * Whether the zones of a section are done (HU-58), like the backend's completion: every mandatory
+ * node inside them, at any depth, is completed. True for a section without zones. A section is
+ * complete only with its zones, even though their challenges are not drawn on its island.
+ */
+export function zonesComplete(section: Section, completedIds: ReadonlySet<string>): boolean {
+  return zonesOf(section).every(zone =>
+    unitWithZoneNodes(zone).activities.every(
+      activity => !activity.isMandatory || completedIds.has(activity.id),
+    ),
+  );
+}
+
+/**
  * Sections from a unit down to the one asked (HU-58): `[unit, zone, …, section]`, empty when it is
  * not in the roadmap. A unit's path is just itself.
  */

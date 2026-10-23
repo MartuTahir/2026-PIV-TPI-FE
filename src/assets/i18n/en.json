@@ -15070,6 +15070,10 @@
     }
   },
   "hexWorld": {
+    "zoneLinks": "Zones of this island",
+    "zoneLinkBack": "Back to {{ name }}",
+    "zoneLinkDone": "{{ name }} (complete)",
+    "zoneLinkLocked": "{{ name }} (locked)",
     "portalBack": "Back to the unit",
     "portalBackHint": "Takes you back to the unit's island [Enter]",
     "portalEnter": "Enter the zone",

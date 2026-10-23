@@ -3837,11 +3837,12 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
       }
 
-      // Proximity to a zone's portal (HU-58); its core swirls meanwhile
+      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
+      // for reduced motion
       let bestPortal: PortalPlaced | null = null;
       let pd = 2.6;
       for (const portal of this.portals.values()) {
-        portal.core.rotation.z += 0.03;
+        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
         const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < pd) {

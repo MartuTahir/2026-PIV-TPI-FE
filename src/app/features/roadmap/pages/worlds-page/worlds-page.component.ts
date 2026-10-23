@@ -21,6 +21,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
@@ -620,7 +621,8 @@ export class WorldsPageComponent implements OnDestroy {
   /**
    * Same rule as inside the island (hex-world-page `allComplete`): every chest read and every
    * tower passed. Counting only the chests marked an island complete after its readings, with its
-   * challenges still pending.
+   * challenges still pending. Its zones count too (HU-58): their challenges are on their own
+   * islands, but a unit with a pending zone is not complete.
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
@@ -628,12 +630,18 @@ export class WorldsPageComponent implements OnDestroy {
       this.section(sectionId)
         ?.modules.map(m => m.id)
         .filter(id => !isContentStretch(id)) ?? [];
+    const nodes = this.store.sectionById(sectionId);
+    const hasZones = !!nodes && zonesOf(nodes).length > 0;
     // A unit without challenges completes by reading its chests: it has none to pass.
-    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
+      return false;
+    }
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const done = new Set([...passed, ...this.visits.list(a.id)]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id))
+      towers.every(id => passed.has(id)) &&
+      (!nodes || zonesComplete(nodes, done))
     );
   }
 }

@@ -16,8 +16,11 @@ export const ZONE_ISLAND_RADIUS = 2.4;
 /** Sea between the unit's coast and its zones' islands. */
 const ZONE_ISLAND_GAP = 2.6;
 
-/** Angle between two zones of the same unit, around it. */
+/** Angle between two zones of the same unit, around it (wider on a small ring if they would touch). */
 const ZONE_SPREAD = 0.8;
+
+/** Least distance between the centers of two zone islands: their size plus a channel of sea. */
+const ZONE_ISLAND_APART = 2 * ZONE_ISLAND_RADIUS + 0.8;
 
 /** Bounds of the map board the islands stay inside. */
 const BOARD_X = 48;
@@ -46,8 +49,9 @@ const GROUND: Partial<Record<Biome, { sand: number; top: number }>> = {
 };
 
 /**
- * Islands of a unit's zones around it, on the side that faces the open sea (away from the center
- * of the archipelago), spread so they do not touch each other.
+ * Islands of a unit's zones around it, centered on the side that faces the open sea (away from the
+ * center of the archipelago), spread so they do not touch each other. When a ring around the unit
+ * is full, the rest go to a farther ring, one island apart, instead of wrapping onto the first ones.
  * @param unitX unit island x
  * @param unitZ unit island z
  * @param unitRadius unit island radius
@@ -60,15 +64,23 @@ export function zoneIslandSpots(
   count: number,
 ): ZoneIslandSpot[] {
   const outward = unitX === 0 && unitZ === 0 ? Math.PI / 2 : Math.atan2(unitZ, unitX);
-  const distance = unitRadius + ZONE_ISLAND_GAP + ZONE_ISLAND_RADIUS;
-  return Array.from({ length: count }, (_, index) => {
-    const angle = outward + (index - (count - 1) / 2) * ZONE_SPREAD;
-    return {
-      x: clamp(unitX + Math.cos(angle) * distance, BOARD_X),
-      z: clamp(unitZ + Math.sin(angle) * distance, BOARD_Z),
-      angle,
-    };
-  });
+  const spots: ZoneIslandSpot[] = [];
+  for (let ring = 0; spots.length < count; ring++) {
+    const distance = unitRadius + ZONE_ISLAND_GAP + ZONE_ISLAND_RADIUS + ring * ZONE_ISLAND_APART;
+    // Angle whose chord on this ring keeps two islands apart
+    const least = 2 * Math.asin(Math.min(1, ZONE_ISLAND_APART / (2 * distance)));
+    const step = Math.max(ZONE_SPREAD, least);
+    const inRing = Math.min(Math.max(1, Math.floor((2 * Math.PI) / step)), count - spots.length);
+    for (let index = 0; index < inRing; index++) {
+      const angle = outward + (index - (inRing - 1) / 2) * step;
+      spots.push({
+        x: clamp(unitX + Math.cos(angle) * distance, BOARD_X),
+        z: clamp(unitZ + Math.sin(angle) * distance, BOARD_Z),
+        angle,
+      });
+    }
+  }
+  return spots;
 }
 
 /** The zone island built: what the engine adds to the scene, selects and animates. */

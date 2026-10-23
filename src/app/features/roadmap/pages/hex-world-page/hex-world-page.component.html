@@ -215,6 +215,50 @@
             </button>
           </generic-tooltip>
         </div>
+        @if (zoneLinks(); as links) {
+          <!-- HU-58: the portals as links, so a zone is reachable without the 3D or walking up to
+               its portal -->
+          <nav class="hud-zones" [attr.aria-label]="'hexWorld.zoneLinks' | t">
+            <ul class="hud-zones-list">
+              @if (links.parent; as parent) {
+                <li>
+                  <a
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    [routerLink]="['/roadmap/play', aid(), parent.id]"
+                  >
+                    ↩ {{ 'hexWorld.zoneLinkBack' | t: { name: parent.name } }}
+                  </a>
+                </li>
+              }
+              @for (zone of links.zones; track zone.id) {
+                <li>
+                  @if (zone.lock; as lock) {
+                    <generic-button variant="ghost" size="sm" [disabled]="true">
+                      🔒 {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
+                    </generic-button>
+                    <p class="hud-hint">{{ lock }}</p>
+                  } @else {
+                    <a
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      [routerLink]="['/roadmap/play', aid(), zone.id]"
+                    >
+                      🌀
+                      {{
+                        zone.state === 'complete'
+                          ? ('hexWorld.zoneLinkDone' | t: { name: zone.name })
+                          : zone.name
+                      }}
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          </nav>
+        }
         @if (unitContent.isLoading()) {
           <div role="status" aria-busy="true">
             <span class="visually-hidden">{{ 'hexWorld.contentsLoading' | t }}</span>

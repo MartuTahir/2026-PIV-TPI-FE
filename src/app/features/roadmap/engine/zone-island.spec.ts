@@ -19,6 +19,20 @@ describe('zone islands of the archipelago (HU-58)', () => {
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(ZONE_ISLAND_RADIUS * 2);
   });
 
+  it('never overlaps many zones of a unit: the ones that do not fit go to a farther ring', () => {
+    const spots = zoneIslandSpots(0, 10, 4.8, 9);
+
+    expect(spots).toHaveLength(9);
+    for (let i = 0; i < spots.length; i++) {
+      for (let j = i + 1; j < spots.length; j++) {
+        const apart = Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z);
+        expect(apart).toBeGreaterThan(ZONE_ISLAND_RADIUS * 2);
+      }
+    }
+    const distances = spots.map(spot => Math.hypot(spot.x, spot.z - 10));
+    expect(Math.max(...distances)).toBeGreaterThan(Math.min(...distances) + ZONE_ISLAND_RADIUS);
+  });
+
   it('keeps the zones inside the map board', () => {
     for (const spot of zoneIslandSpots(42, 26, 4.8, 4)) {
       expect(Math.abs(spot.x)).toBeLessThanOrEqual(48);
