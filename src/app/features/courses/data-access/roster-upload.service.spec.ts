@@ -103,7 +103,7 @@ describe('RosterUploadService', () => {
 
     expect(
       await messageOf(service.enrollManually('c', { institutionalEmail: 'a@b.com' })),
-    ).toContain('rechazó');
+    ).toContain('Revisá el correo o el archivo');
   });
 
   it('maps a 500 to a retryable availability message', async () => {
@@ -116,7 +116,7 @@ describe('RosterUploadService', () => {
     );
   });
 
-  it('prefers the backend detail when the error body carries one', async () => {
+  it('shows the status text, never the backend detail, when the error body carries one', async () => {
     http.postResponse = new Observable(subscriber =>
       subscriber.error(
         new HttpErrorResponse({
@@ -128,7 +128,22 @@ describe('RosterUploadService', () => {
     );
 
     expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'a@b.com' }))).toBe(
-      'El email ya existe en el curso.',
+      'No pudimos guardar los datos enviados. Revisá el correo o el archivo e intentá nuevamente.',
+    );
+  });
+
+  it('translates the backend code when it has a text for it', async () => {
+    http.postResponse = new Observable(subscriber =>
+      subscriber.error(
+        new HttpErrorResponse({
+          status: 400,
+          error: { status: 400, code: 'COURSE_GROUP_NOT_ASSIGNABLE', params: {} },
+        }),
+      ),
+    );
+
+    expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'a@b.com' }))).toBe(
+      'Ese grupo no existe o no pertenece a este curso.',
     );
   });
 
@@ -275,7 +290,7 @@ describe('RosterUploadService', () => {
       );
 
       expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
-        'institutional_email must be valid',
+        'No pudimos guardar los datos enviados. Revisá el correo o el archivo e intentá nuevamente.',
       );
     });
 

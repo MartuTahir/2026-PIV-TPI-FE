@@ -884,16 +884,23 @@ export class CohortGeneralPageComponent {
         );
         this.refreshSectionsAfterCompletion();
       },
-      error: (error: HttpErrorResponse) => {
-        if (error.status === 401) {
+      error: (error: unknown) => {
+        // The interceptor turns a problem into an ApiError, so the status is read from either shape.
+        const status = errorStatus(error);
+        if (status === 401) {
           return;
         }
+        const changed = status === 403 || status === 404;
         this.sectionActionError.set(
-          error.status === 403 || error.status === 404
+          changed
             ? this.i18n.t('courses.general.completionChangedError')
-            : this.i18n.t('courses.general.completionUpdateError'),
+            : userErrorMessage(
+                error,
+                this.i18n,
+                this.i18n.t('courses.general.completionUpdateError'),
+              ),
         );
-        if (error.status === 403 || error.status === 404) {
+        if (changed) {
           this.refreshSectionsAfterCompletion();
         }
       },

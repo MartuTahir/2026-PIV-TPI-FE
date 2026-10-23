@@ -31,20 +31,32 @@ import {
   CohortGroupsService,
   PARTICIPANTS_PAGE_SIZE,
 } from '../../data-access/cohort-groups.service';
+import {
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
-function groupErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (typeof body === 'object' && body !== null && 'message' in body) {
-    const message = body.message;
-    if (typeof message === 'string' && message.trim()) return message;
+/**
+ * Message for a failed group request: the specific reason the backend reports with its `code`,
+ * else a text per status, else the fallback. Never the backend text, which can carry ids.
+ */
+function groupErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  switch (errorStatus(error)) {
+    case 403:
+      return i18n.t('courses.groups.errors.forbidden');
+    case 404:
+      return i18n.t('courses.groups.errors.notFound');
+    case 409:
+      return i18n.t('courses.groups.errors.conflict');
+    default:
+      return userErrorMessage(error, i18n, i18n.t(fallback));
   }
-  if (error.status === 403) return i18n.t('courses.groups.errors.forbidden');
-  if (error.status === 404) return i18n.t('courses.groups.errors.notFound');
-  if (error.status === 409) return i18n.t('courses.groups.errors.conflict');
-  return i18n.t(fallback);
 }
 
 interface MembershipChangeResult {
@@ -617,10 +629,10 @@ export class CohortGroupsPageComponent {
           this.groupsResource.reload();
           this.studentsResource.reload();
         },
-        error: (error: HttpErrorResponse) =>
+        error: (error: unknown) =>
           this.deleteError.set(
             // The only conflict of a delete is a group still used by an access restriction.
-            error.status === 409
+            errorStatus(error) === 409
               ? this.i18n.t('courses.groups.errors.usedByRestriction')
               : groupErrorMessage(error, 'courses.groups.deleteError', this.i18n),
           ),

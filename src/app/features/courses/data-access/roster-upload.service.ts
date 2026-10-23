@@ -1,10 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
 
 import {
   CsvImportResult,
@@ -19,6 +17,13 @@ import {
   ManualEnrollmentResult,
   RawStudentRosterEntryDto,
 } from './roster-upload.models';
+import {
+  courseCodeMessage,
+  errorCode,
+  errorDetail,
+  errorStatus,
+  userErrorMessage,
+} from './http-error.utils';
 
 /**
  * Turn a transport failure into a message the professor can act on.
@@ -29,62 +34,26 @@ import {
  * worth retrying. A single generic message would hide all three.
  */
 function toRosterUploadErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail || error.problem.title || fallback;
-  }
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null) {
-      if ('detail' in body && typeof body.detail === 'string' && body.detail) return body.detail;
-      if ('message' in body && typeof body.message === 'string' && body.message) {
-        return body.message;
-      }
-    }
-    if (error.status === 403) {
-      return i18n.t('courses.rosterErrors.forbidden');
-    }
-    if (error.status === 400) {
-      return i18n.t('courses.rosterErrors.rejected');
-    }
-    if (error.status >= 500) {
-      return i18n.t('courses.rosterErrors.unavailable');
-    }
-    return `${error.status} ${error.statusText}`.trim() || fallback;
-  }
-  return error instanceof Error && error.message ? error.message : fallback;
-}
-
-/** Message carried by the backend error body, when it has one. */
-function backendMessageOf(error: unknown): string | undefined {
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null) {
-      // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
-      // use `message`. Both are checked so the duplicate is told apart either way.
-      if ('detail' in body && typeof body.detail === 'string' && body.detail) {
-        return body.detail;
-      }
-      if ('message' in body && typeof body.message === 'string') {
-        return body.message;
-      }
-    }
-  }
-  return undefined;
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.rosterErrors.forbidden');
+  if (status === 400) return i18n.t('courses.rosterErrors.rejected');
+  if (status >= 500) return i18n.t('courses.rosterErrors.unavailable');
+  return userErrorMessage(error, i18n, fallback);
 }
 
 /**
  * Whether the backend refused the request because the email was already listed.
  *
  * The manual alta answers 201 on success and 400 on a duplicate, so the plain
- * HTTP status cannot tell a duplicate from a malformed address; the specific
- * message is what distinguishes the two.
+ * HTTP status cannot tell a duplicate from a malformed address: the backend
+ * `code` does. Until every deployment sends it, the legacy wording still tells
+ * the duplicate apart; it is only compared, never shown.
  */
 function isDuplicateError(error: unknown): boolean {
-  return (
-    error instanceof HttpErrorResponse &&
-    error.status === 400 &&
-    backendMessageOf(error) === MANUAL_DUPLICATE_MESSAGE
-  );
+  if (errorCode(error) === 'COURSE_STUDENT_ALREADY_ENROLLED') return true;
+  return errorStatus(error) === 400 && errorDetail(error, '') === MANUAL_DUPLICATE_MESSAGE;
 }
 
 /**
@@ -138,7 +107,7 @@ export class RosterUploadService {
     payload: ManualEnrollmentRequest,
   ): Observable<ManualEnrollmentResult> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador del curso.'));
+      return throwError(() => new Error(this.i18n.t('courses.csvPage.missingCohort')));
     }
     const endpoint = MANUAL_ENROLLMENT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     return this.httpService
@@ -174,7 +143,7 @@ export class RosterUploadService {
    */
   importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador del curso.'));
+      return throwError(() => new Error(this.i18n.t('courses.csvPage.missingCohort')));
     }
     const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();

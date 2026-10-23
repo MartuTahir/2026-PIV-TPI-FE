@@ -16,6 +16,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericModal,
   GenericSelect,
@@ -61,6 +62,9 @@ import {
 } from '../../../ui/attendance/attendance-manual-table/attendance-manual-table.component';
 import { AttendanceQrProjectorComponent } from './attendance-qr-projector.component';
 
+/** Failed live reads in a row before the page warns that the counters stopped updating. */
+const LIVE_FAILURES_BEFORE_WARNING = 3;
+
 /** Request that identifies one poll: the class, the filters and whether it is still open. */
 interface PollKey {
   classId: string;
@@ -79,6 +83,7 @@ interface PollKey {
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
     GenericModal,
     GenericSelect,
@@ -278,6 +283,17 @@ interface PollKey {
                   </generic-badge>
                 </div>
               </div>
+              @if (liveStalled()) {
+                <generic-callout
+                  tone="warning"
+                  [title]="'courses.attendance.qr.liveStalledTitle' | t"
+                >
+                  <p>{{ 'courses.attendance.qr.liveStalledBody' | t }}</p>
+                  <generic-button action variant="secondary" size="sm" (click)="retryLive()">
+                    {{ 'courses.attendance.qr.liveStalledRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
               <app-attendance-manual-table
                 entryMode="KEYS"
                 [students]="rosterStudents()"
@@ -521,6 +537,11 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected readonly isChangingStatus = signal(false);
   /** The alert list can be folded away to leave the roster in view. */
   protected readonly showAlerts = signal(false);
+  /** Live reads failed in a row; the counters stop moving silently, so the page says so. */
+  private readonly liveFailures = signal(0);
+  protected readonly liveStalled = computed(
+    () => this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING,
+  );
 
   private readonly live = signal<AttendanceLive | undefined>(undefined);
   private readonly classStatus = linkedSignal<AttendanceClassStatus>(
@@ -700,7 +721,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
             const requestedAt = this.actionCount;
             return this.service.live(key.classId).pipe(
               map(live => ({ live, requestedAt })),
-              catchError(() => EMPTY),
+              catchError(() => this.onLiveFailure()),
             );
           }
           return timer(0, ATTENDANCE_LIVE_POLL_SECONDS * 1000).pipe(
@@ -708,7 +729,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
               const requestedAt = this.actionCount;
               return this.service.live(key.classId).pipe(
                 map(live => ({ live, requestedAt })),
-                catchError(() => EMPTY),
+                catchError(() => this.onLiveFailure()),
               );
             }),
           );
@@ -868,6 +889,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }
 
   private applyLive(live: AttendanceLive, requestedAt: number): void {
+    this.liveFailures.set(0);
     this.live.set(live);
     this.classStatus.set(live.classStatus);
     // A response requested before the professor's last action can still show the old state, so
@@ -884,8 +906,19 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     const requestedAt = this.actionCount;
     this.service.live(classId).subscribe({
       next: live => this.applyLive(live, requestedAt),
-      error: () => undefined,
+      error: () => this.onLiveFailure(),
     });
+  }
+
+  /** Manual read offered when the live update stopped working. */
+  protected retryLive(): void {
+    this.refreshLive();
+  }
+
+  /** Counts a failed live read; the poll keeps going and the next success clears the warning. */
+  private onLiveFailure(): typeof EMPTY {
+    this.liveFailures.update(failures => failures + 1);
+    return EMPTY;
   }
 
   private showError(error: unknown): void {

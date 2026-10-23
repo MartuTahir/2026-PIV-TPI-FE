@@ -994,6 +994,7 @@ export class CohortParticipantsPageComponent {
             this.i18n.t('courses.participants.errors.role'),
           );
           this.actionError.set(message);
+          this.toast.show(message, { tone: 'red' });
         },
       });
   }
