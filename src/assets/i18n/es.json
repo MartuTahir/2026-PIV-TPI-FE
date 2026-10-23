@@ -325,7 +325,8 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
-    }
+    },
+    "unknownCourse": "Curso no disponible"
   },
   "practicalReview": {
     "tabs": {
@@ -5855,6 +5856,7 @@
       "importErrors": {
         "unexpected": "Error inesperado.",
         "rejected": "El banco la rechazó: {{ message }}",
+        "rejectedGeneric": "El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.",
         "offline": "Sin conexión con el banco.",
         "forbidden": "Para importar tenés que ser docente de este curso con permiso de escritura.",
         "courseMismatch": "Esta pregunta se generó para otro curso, así que no se puede cargar en este banco.",
@@ -14338,8 +14340,7 @@
     "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
   },
   "writeError": {
-    "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
-    "httpFallback": "Error HTTP {{ status }}",
+    "http": "{{ action }} falló (HTTP {{ status }}).",
     "type": " Tipo: {{ type }}.",
     "retryAfter": " Retry-After: {{ value }}.",
     "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
@@ -14942,6 +14943,7 @@
     "expiredTitle": "Venció el plazo de corrección",
     "expiredBody": "El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no se guardó.",
     "staleTitle": "Esa respuesta ya no está en tu cola",
+    "staleBody": "Esta respuesta ya no se puede corregir: salió de tu cola y la nota no se guardó. Recargá para ver el estado actual.",
     "searching": "Buscando respuestas pendientes...",
     "loadErrorTitle": "No pudimos traer tu cola de corrección",
     "loadErrorDescription": "Probá de nuevo en unos segundos.",
@@ -14987,6 +14989,7 @@
       "reasonRequired": "Escribí el motivo de la modificación.",
       "reasonTooShort": "El motivo tiene que tener al menos {{ min }} caracteres.",
       "reasonInvalid": "Escribí un motivo válido con una explicación clara.",
+      "reasonRejected": "El servidor rechazó el motivo. Revisá el texto e intentá de nuevo.",
       "gradeRequired": "Escribí la nota.",
       "gradeRange": "La nota tiene que estar entre 0 y {{ max }}.",
       "gradeDecimals": "Usá hasta 2 decimales."
@@ -17231,6 +17234,8 @@
       "title": "Reparto que aplica el sistema (suma 100%)",
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
     },
+    "invalid": "La rúbrica tiene datos que el corrector no acepta.",
+    "invalidDetail": "Revisá que los criterios de estilo elegidos existan para este lenguaje y que, si Estilo pesa en la nota, tenga al menos un criterio activo.",
     "areas": {
       "share": "{{ value }}% de la nota",
       "shareLabel": "Peso relativo {{ position }}. Queda en {{ value }}% de la nota.",
@@ -17505,6 +17510,8 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
+    "loadingTitle": "Cargando desafío…",
+    "untitledChallenge": "Desafío sin título",
     "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
   },
   "sokoban": {
@@ -18630,7 +18637,8 @@
           "TIMEOUT": "Tiempo agotado",
           "OOM": "Sin memoria",
           "ERROR": "Con error"
-        }
+        },
+        "unnamed": "Suite sin nombre"
       },
       "test": {
         "PASSED": "Pasó",
@@ -18769,7 +18777,8 @@
     "challengeIdLabel": "ID del desafío",
     "filtersLabel": "Filtros y búsqueda de intentos",
     "searchPlaceholder": "Buscar por nombre o legajo...",
-    "unknownStudent": "Alumno desconocido ({{ id }})",
+    "unknownStudent": "Alumno desconocido",
+    "unnamedCourse": "Curso sin nombre",
     "legajo": "Legajo",
     "versionAria": "Versión {{ version }}",
     "namesUnavailableTitle": "Nombres no disponibles",

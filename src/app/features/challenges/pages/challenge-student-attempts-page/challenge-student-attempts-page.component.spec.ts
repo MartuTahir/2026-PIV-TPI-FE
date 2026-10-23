@@ -158,6 +158,26 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(component.challengeId()).toBe('challenge-1');
   });
 
+  it('falls back to page title "Intentos por alumno" when challenge versions have no title and never displays a raw UUID', () => {
+    mockVersions.set([]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Intentos por alumno');
+    expect(component.challengeTitle()).not.toContain('challenge-1');
+  });
+
+  it('falls back to the page title when the challenge title is blank, not only when it is absent', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '   ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Intentos por alumno');
+    expect(component.challengeTitle().trim()).not.toBe('');
+  });
+
+  it('trims the spaces around a real challenge title', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '  Desafío Algoritmos  ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Desafío Algoritmos');
+  });
+
   it('resolves the student name from the directory', () => {
     mockAttempts.set([
       {
@@ -192,7 +212,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     );
   });
 
-  it('falls back to the shortened identifier for unknown students', () => {
+  it('falls back to "Alumno desconocido" without UUID for unknown students', () => {
     mockAttempts.set([
       {
         attemptId: 'att-2',
@@ -216,7 +236,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     const rows = component.enrichedAttempts();
     expect(rows.length).toBe(1);
-    expect(rows[0].studentName).toBe('Alumno desconocido (dafa123c)');
+    expect(rows[0].studentName).toBe('Alumno desconocido');
   });
 
   it('shows an informational callout without hiding attempts when names are unavailable', () => {
@@ -246,7 +266,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failed = failureFixture.componentInstance;
     expect(failed.namesUnavailable()).toBe(true);
     expect(failed.enrichedAttempts().length).toBe(1);
-    expect(failed.enrichedAttempts()[0].studentName).toBe('Alumno desconocido (dafa123c)');
+    expect(failed.enrichedAttempts()[0].studentName).toBe('Alumno desconocido');
     const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Nombres no disponibles');
     // Informative callout: never announced as an assertive error.
@@ -264,13 +284,13 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(failureFixture.componentInstance.studentsMap().size).toBe(0);
   });
 
-  it('falls back to the shortened course id when the cohort lookup fails', () => {
+  it('falls back to unnamed course when the cohort lookup fails and no assigned name exists', () => {
     cohortResponse$ = throwError(() => new Error('Courses down'));
     assignedCourses$ = of([{ courseId: 'course-1' }]);
     const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failureFixture.detectChanges();
 
-    expect(failureFixture.componentInstance.courseName()).toBe('course-1'.slice(0, 8));
+    expect(failureFixture.componentInstance.courseName()).toBe('Curso sin nombre');
   });
 
   it('uses the cohort display name when the base name is missing', () => {
@@ -639,7 +659,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     ).toBeNull();
   });
 
-  it('labels the course combobox with the enriched course names and short-id fallback', () => {
+  it('labels the course combobox with the enriched course names and unnamed course fallback', () => {
     assignedCourses$ = of([
       { courseId: 'course-1', courseName: 'Algoritmos A' },
       { courseId: 'dafa123c-89f5-4721-922b-ac286923a11c' },
@@ -649,7 +669,31 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     expect(labeledFixture.componentInstance.courseOptions()).toEqual([
       { value: 'course-1', label: 'Algoritmos A' },
-      { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'dafa123c' },
+      { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('labels a blank course name as unnamed too, so no option is ever empty', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: '   ' },
+      { courseId: 'course-2', courseName: '' },
+    ]);
+    const blankFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    blankFixture.detectChanges();
+
+    expect(blankFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Curso sin nombre' },
+      { value: 'course-2', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('trims the spaces around a real course name', () => {
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: '  Algoritmos A  ' }]);
+    const trimmedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    trimmedFixture.detectChanges();
+
+    expect(trimmedFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Algoritmos A' },
     ]);
   });
 
