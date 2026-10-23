@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
 } from '@angular/core';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
@@ -12,6 +13,7 @@ import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
 import { TheoryClozeEditorComponent } from './theory-cloze-editor.component';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   STATEMENT_CODE_LANGUAGES,
   StatementCode,
@@ -27,6 +29,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
+  GenericFitPage,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -668,7 +671,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericInput,
     GenericSegmented,
     GenericSelect,
+    GenericFitPage,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
@@ -754,8 +759,34 @@ export class TheoryItemFormComponent {
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.help`);
   });
 
-  /** Label of the penalty checkbox for the chosen mode. */
+  /** Height of one line of the statement, and what its box adds around the lines. */
+  protected readonly statementLine = 23;
+  protected readonly statementChrome = 100;
+
+  /** Lines of statement that fit the free height of its column, once measured. */
+  readonly statementFit = signal(0);
+
+  /** Rows of the statement: three, or as many as fit when the form is in two columns. */
+  readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
+
+  /** Title of the formula section: with distractors or with tolerance, by type. */
+  readonly formulaTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.isCalculatedMultipleChoice()
+        ? 'theoryForm.formulaDistractors'
+        : 'theoryForm.formulaTolerance',
+    );
+  });
+
+  /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penaltyShort`);
+  });
+
+  /** What the penalty does in the chosen mode, with an example, for the help beside it. */
+  readonly mcPenaltyHelp = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
   });

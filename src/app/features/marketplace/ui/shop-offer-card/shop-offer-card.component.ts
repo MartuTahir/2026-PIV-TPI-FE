@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericCard,
   GenericButtonStyle,
   GenericIcon,
   GenericItemIcon,
@@ -26,14 +27,15 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericCard,
     GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     TPipe,
   ],
   template: `
-    <article
-      [class]="'tpi-card tpi-studs tpi-offer-card card tone-' + offer().tone"
+    <generic-card
+      [class]="'tpi-offer-card card tone-' + offer().tone"
       [class.is-deal]="discount()"
       [class.is-row]="view() === 'list'"
       [class.is-compact]="isCompact()"
@@ -142,7 +144,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           </div>
         </div>
       </div>
-    </article>
+    </generic-card>
   `,
   styleUrl: './shop-offer-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

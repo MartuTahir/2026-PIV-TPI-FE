@@ -149,7 +149,7 @@ describe('CohortInvitationsPageComponent', () => {
     component: CohortInvitationsPageComponent;
   }
 
-  function setup(canWrite = true): SetupResult {
+  function setup(canWrite = true, courseBaseName?: string): SetupResult {
     service = new CoursesServiceStub();
     savedBlobs = [];
     TestBed.configureTestingModule({
@@ -160,7 +160,10 @@ describe('CohortInvitationsPageComponent', () => {
         { provide: CoursesService, useValue: service },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal(null), canWrite: signal(canWrite) },
+          useValue: {
+            cohort: signal(courseBaseName ? { id: 'cohort-1', courseBaseName } : null),
+            canWrite: signal(canWrite),
+          },
         },
         {
           provide: BLOB_SAVER,
@@ -331,15 +334,27 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('Se pidieron 3 invitaciones');
   });
 
-  it('exports the not-delivered CSV through the blob saver', () => {
-    const { fixture, host } = setup();
+  it('exports the not-delivered CSV through the blob saver, named by course and day', () => {
+    const { fixture, host } = setup(true, 'Programación IV');
 
     buttonByText(host, 'Exportar no entregadas')?.click();
     fixture.detectChanges();
 
     expect(service.exportCalls).toBe(1);
     expect(savedBlobs.length).toBe(1);
-    expect(savedBlobs[0].filename).toBe('invitaciones-no-entregadas-cohort-1.csv');
+    expect(savedBlobs[0].filename).toMatch(
+      /^invitaciones-no-entregadas-programacion-iv-\d{4}-\d{2}-\d{2}\.csv$/,
+    );
+    expect(savedBlobs[0].filename).not.toContain('cohort-1');
+  });
+
+  it('names the export by day alone when the course name is not known', () => {
+    const { fixture, host } = setup();
+
+    buttonByText(host, 'Exportar no entregadas')?.click();
+    fixture.detectChanges();
+
+    expect(savedBlobs[0].filename).toMatch(/^invitaciones-no-entregadas-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
   it('hides the write actions for a read-only professor', () => {

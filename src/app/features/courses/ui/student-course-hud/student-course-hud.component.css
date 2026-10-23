@@ -9,7 +9,6 @@
   background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
   border: 1px solid var(--tpi-border);
   border-radius: 8px;
-  overflow: hidden;
 }
 
 :host(.grid) .gamification-hud {

@@ -32,6 +32,7 @@ import {
   parseJsonValue,
   stringifyValue,
 } from '../../data-access/course-parameter-json';
+import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
 import { COURSE_PARAMETERS_API } from '../../data-access/course-parameters.api';
 import {
   CourseParameterView,
@@ -441,15 +442,15 @@ export class CourseParametersEditorComponent {
             return;
           }
           if (this.courseId() !== courseId) return;
+          const unknown = this.i18n.t('admin.courseParameters.validation.unknown');
+          // The validator speaks for the backend: its reasons are shown without the ids they name.
           this.validationErrors.set(
             result.errors.length > 0
-              ? result.errors
-              : [
-                  {
-                    field: 'value',
-                    message: this.i18n.t('admin.courseParameters.validation.unknown'),
-                  },
-                ],
+              ? result.errors.map(item => ({
+                  ...item,
+                  message: redactTechnicalIds(item.message, unknown),
+                }))
+              : [{ field: 'value', message: unknown }],
           );
           this.busy.set(false);
         },

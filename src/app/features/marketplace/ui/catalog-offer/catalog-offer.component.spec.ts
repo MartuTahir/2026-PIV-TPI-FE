@@ -338,7 +338,7 @@ describe('CatalogOfferComponent', () => {
       it('disables both actions while a change is in flight', () => {
         const root = render('ACTIVE', { view, busy: true });
 
-        expect(button(root, 'Pausar')?.disabled).toBe(true);
+        expect(button(root, 'Pausando')?.disabled).toBe(true);
         expect(button(root, 'Editar')?.disabled).toBe(true);
       });
 

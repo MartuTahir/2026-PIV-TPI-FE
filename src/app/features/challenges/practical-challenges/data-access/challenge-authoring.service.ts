@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 
 import { Observable, catchError, map, tap, throwError } from 'rxjs';
@@ -7,6 +7,8 @@ import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
+  BugFixBaseline,
+  BugFixPreview,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
@@ -63,6 +65,12 @@ export const templateSyncEndpoint = (challengeId: string, message?: string): str
 export const contentStatusEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/content/status`;
 
+export const bugFixBaselineEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/bug-fix-baseline`;
+
+export const bugFixPreviewEndpoint = (challengeId: string, previewId: string): string =>
+  `${bugFixBaselineEndpoint(challengeId)}/previews/${previewId}`;
+
 /**
  * Endpoint that reports the repository provisioning state of a challenge.
  * @param challengeId challenge identifier
@@ -95,6 +103,7 @@ export class ChallengeAuthoringService {
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
+  private readonly bugFixPreviewId = signal<string | undefined>(undefined);
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -157,11 +166,40 @@ export class ChallengeAuthoringService {
   });
 
   /**
+   * Last run of the hidden tests against the original code of the selected challenge. Only a
+   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   */
+  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+    const id = this.challengeId();
+    const isBugFixing =
+      this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
+    return id && isBugFixing
+      ? {
+          url: bugFixBaselineEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  readonly bugFixPreview = this.httpService.resource<BugFixPreview>(() => {
+    const id = this.challengeId();
+    const previewId = this.bugFixPreviewId();
+    return id && previewId
+      ? {
+          url: bugFixPreviewEndpoint(id, previewId),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  /**
    * Selects the challenge to author. Repeated selections of the same identifier
-   * are safe: they resolve to the same single context.
+   * are safe: they resolve to the same single context. Selecting another challenge forgets the
+   * draft preview of the previous one, which belongs to that challenge only.
    * @param challengeId challenge identifier, or undefined to clear the selection
    */
   select(challengeId: string | undefined): void {
+    if (untracked(this.challengeId) !== challengeId) this.bugFixPreviewId.set(undefined);
     this.challengeId.set(challengeId);
   }
 
@@ -172,6 +210,38 @@ export class ChallengeAuthoringService {
     this.challenge.reload();
     this.templateFiles.reload();
     this.contentStatus.reload();
+    this.bugFixBaseline.reload();
+    this.bugFixPreview.reload();
+  }
+
+  /**
+   * Runs the hidden tests against the original code of the selected bug-fixing challenge again,
+   * whatever the state of the last run. Saving the template already requests one by itself; this
+   * is the way out of a run that failed or stayed pending.
+   * @returns the new run, still pending
+   */
+  retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
+    const id = this.challengeId();
+    if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
+    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {}).pipe(
+      tap(() => this.bugFixBaseline.reload()),
+    );
+  }
+
+  rerunBugFixBaseline(files: readonly WorkspaceFileDto[]): Observable<BugFixPreview> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    this.bugFixPreviewId.set(undefined);
+    return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
+      files,
+    }).pipe(
+      tap(preview => {
+        this.bugFixPreviewId.set(preview.previewId);
+        this.bugFixPreview.reload();
+      }),
+    );
   }
 
   /**

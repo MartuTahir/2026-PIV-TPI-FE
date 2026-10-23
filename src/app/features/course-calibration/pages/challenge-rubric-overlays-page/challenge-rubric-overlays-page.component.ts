@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { failureAnswer } from '../../data-access/calibration.models';
@@ -144,9 +145,11 @@ export class ChallengeRubricOverlaysPageComponent {
         error: (failure: unknown) => {
           this.creating.set(false);
           const answer = failureAnswer(failure);
-          const detail = answer?.body?.['detail'];
+          const sent = answer?.body?.['detail'];
+          // The reason llm-service sent may name an id: it is shown without it.
+          const detail = typeof sent === 'string' ? redactTechnicalIds(sent) : '';
           this.createError.set(
-            answer?.status === 422 && typeof detail === 'string'
+            answer?.status === 422 && detail !== ''
               ? this.i18n.t('courses.calibration.overlays.errors.invalid', { detail })
               : this.i18n.t('courses.calibration.errors.generic'),
           );

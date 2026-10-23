@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   ApplicableChallenges,
   BaseTemplate,
@@ -155,7 +156,12 @@ export class CatalogManageService {
   ): HttpResourceRef<RawManageOffer[] | undefined> {
     return this.httpService.resource<RawManageOffer[]>(() => {
       const id = courseId();
-      return id ? this.catalogPath(id) : undefined;
+      return id
+        ? {
+            url: this.catalogPath(id),
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
@@ -168,7 +174,12 @@ export class CatalogManageService {
     enabled: () => boolean = () => true,
   ): HttpResourceRef<BaseTemplate[] | undefined> {
     return this.httpService.resource<BaseTemplate[]>(() =>
-      enabled() ? '/api/market/templates' : undefined,
+      enabled()
+        ? {
+            url: '/api/market/templates',
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
     );
   }
 

@@ -5,9 +5,11 @@ generic-card {
   min-width: 0;
 }
 
-/* The kit card draws its surface on an inner element; the grid stretches it to the row. */
+/* The kit card draws its surface on an inner element; the grid stretches it to the row and keeps
+   it there, so content taller than the card scrolls inside it. */
 generic-card {
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .soon-widget {
@@ -16,6 +18,17 @@ generic-card {
   gap: var(--space-2);
   height: 100%;
   min-height: 0;
+}
+
+/* Content that does not fit even at the smallest zoom scrolls, so the text keeps a readable size. */
+.soon-widget.scrolls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.soon-widget.scrolls:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .soon {
