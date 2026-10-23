@@ -166,6 +166,36 @@ describe('GradingFeedbackComponent', () => {
     });
   });
 
+  it('blocks saving and publishing while the summary is blank, and says why', () => {
+    const saved = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.saveDraft.subscribe(saved);
+
+    fixture.componentInstance.changeSummary('   ');
+    fixture.detectChanges();
+    fixture.componentInstance.requestSave(false);
+    fixture.componentInstance.requestSave(true);
+
+    expect(fixture.componentInstance.canSave()).toBe(false);
+    expect(fixture.componentInstance.canPublish()).toBe(false);
+    expect(saved).not.toHaveBeenCalled();
+    expect(host().textContent).toContain('Este texto no puede quedar vacío');
+  });
+
+  it('does not send the new text of a comment the teacher then removed', () => {
+    const saved = vi.fn();
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.saveDraft.subscribe(saved);
+
+    fixture.componentInstance.changeCommentBody('g1', 'Texto editado');
+    fixture.componentInstance.markRemoved('g1');
+    fixture.detectChanges();
+    fixture.componentInstance.requestSave(false);
+
+    const sent = saved.mock.calls[0][0] as { edit: { commentBodies?: unknown } };
+    expect(sent.edit.commentBodies).toBeUndefined();
+  });
+
   it('publishes after saving, and only with an observation left', () => {
     const saved = vi.fn();
     render({ published, draft }, { editable: true });

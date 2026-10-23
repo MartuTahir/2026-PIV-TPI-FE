@@ -37,6 +37,7 @@ import {
   commentPosition,
   editHasChanges,
   editOf,
+  hasBlankText,
   gradeText,
   hasFeedbackContent,
   hasUnpublishedDraft,
@@ -222,6 +223,9 @@ interface ServerCopy {
               [label]="'practicalReview.gradingFeedback.summaryLabel' | t"
               [hint]="'practicalReview.gradingFeedback.summaryHint' | t"
               [value]="working().summary"
+              [error]="
+                working().summary.trim() ? '' : ('practicalReview.gradingFeedback.requiredText' | t)
+              "
               [rows]="3"
               [disabled]="busy()"
               (valueChange)="changeSummary($event)"
@@ -477,12 +481,19 @@ export class GradingFeedbackComponent {
     const draft = this.draft();
     return !!draft && editHasChanges(editOf(this.working(), draft, this.removed()));
   });
+  /** A text the backend requires is blank: nothing can be saved or published until it is filled. */
+  readonly blankText = computed(() => hasBlankText(this.working(), this.removed()));
   readonly canSave = computed(
-    () => this.editable() && !!this.draft() && this.dirty() && !this.busy(),
+    () => this.editable() && !!this.draft() && this.dirty() && !this.blankText() && !this.busy(),
   );
   /** The backend refuses a draft without observations: at least one visible comment is needed. */
   readonly canPublish = computed(
-    () => this.editable() && !!this.draft() && this.comments().length > 0 && !this.busy(),
+    () =>
+      this.editable() &&
+      !!this.draft() &&
+      this.comments().length > 0 &&
+      !this.blankText() &&
+      !this.busy(),
   );
 
   readonly criterionOptions = computed<GenericSelectOption[]>(() => {

@@ -10,6 +10,7 @@ import {
   criterionLabel,
   editHasChanges,
   editOf,
+  hasBlankText,
   gradeText,
   gradingFeedbackOf,
   hasFeedbackContent,
@@ -185,9 +186,35 @@ describe('grading feedback rules', () => {
     expect(rebased.comments[0]?.body).toBe('Cuerpo mío.');
   });
 
-  it('clears the summary with null rather than an empty string', () => {
+  it('never sends a blank summary: null would keep the old one and the backend refuses ""', () => {
     const edit = editOf({ summary: '', criteria: [], comments: [] }, draft(), []);
-    expect(edit.summary).toBeNull();
-    expect(editHasChanges(edit)).toBe(true);
+    expect(edit.summary).toBeUndefined();
+    expect(editHasChanges(edit)).toBe(false);
+  });
+
+  it('does not send the edited body of a comment that was removed', () => {
+    const stored = draft();
+    const working = workingCopyOf(stored);
+    const edit = editOf(
+      { ...working, comments: [{ ...working.comments[0], body: 'Texto editado.' }] },
+      stored,
+      ['g1'],
+    );
+
+    expect(edit.commentBodies).toBeUndefined();
+    expect(edit.removedComments).toEqual(['g1']);
+  });
+
+  it('reports a blank summary, criterion or kept comment, and ignores a removed one', () => {
+    const working = workingCopyOf(draft());
+
+    expect(hasBlankText(working, [])).toBe(false);
+    expect(hasBlankText({ ...working, summary: '  ' }, [])).toBe(true);
+    expect(
+      hasBlankText({ ...working, criteria: [{ criterionId: 'code_quality', feedback: '' }] }, []),
+    ).toBe(true);
+    const blankComment = { ...working, comments: [{ ...working.comments[0], body: ' ' }] };
+    expect(hasBlankText(blankComment, [])).toBe(true);
+    expect(hasBlankText(blankComment, [working.comments[0].commentId])).toBe(false);
   });
 });

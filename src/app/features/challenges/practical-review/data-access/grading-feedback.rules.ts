@@ -171,9 +171,11 @@ export function editOf(
     removedComments?: readonly string[];
   } = {};
 
+  // The backend reads a null summary as "keep the current one" and refuses a blank one, so a
+  // blank summary is never sent: the editor blocks it (see `hasBlankText`).
   const storedSummary = stored?.content.summary ?? '';
-  if (working.summary !== storedSummary) {
-    edit.summary = working.summary.trim() ? working.summary : null;
+  if (working.summary !== storedSummary && working.summary.trim()) {
+    edit.summary = working.summary;
   }
 
   const criterionChanges: Record<string, string> = {};
@@ -189,6 +191,8 @@ export function editOf(
 
   const commentChanges: Record<string, string> = {};
   for (const comment of working.comments) {
+    // A removed comment keeps its edited text locally; the backend refuses an id in both lists.
+    if (removedComments.includes(comment.commentId)) continue;
     const original = stored?.content.comments.find(item => item.commentId === comment.commentId);
     if (original && original.body !== comment.body) {
       commentChanges[comment.commentId] = comment.body;
@@ -199,6 +203,26 @@ export function editOf(
   if (removedComments.length > 0) edit.removedComments = removedComments;
 
   return edit;
+}
+
+/**
+ * The backend refuses blank texts in a feedback: the summary, the explanation of a criterion and
+ * the body of a comment that stays. The editor blocks saving instead of sending them.
+ * @param working what the teacher sees
+ * @param removedComments comments the teacher removed locally, which no longer count
+ * @returns whether some text that has to be there is blank
+ */
+export function hasBlankText(
+  working: GradingFeedbackWorkingCopy,
+  removedComments: readonly string[],
+): boolean {
+  return (
+    !working.summary.trim() ||
+    working.criteria.some(criterion => !criterion.feedback.trim()) ||
+    working.comments.some(
+      comment => !removedComments.includes(comment.commentId) && !comment.body.trim(),
+    )
+  );
 }
 
 /** @returns whether the edit carries anything to save */

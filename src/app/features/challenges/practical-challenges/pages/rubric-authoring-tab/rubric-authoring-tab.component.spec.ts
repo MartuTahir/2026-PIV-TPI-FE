@@ -528,6 +528,32 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
     });
 
+    it('shows neither editor while the course has not said whether it has AI', () => {
+      fixture = TestBed.createComponent(RubricAuthoringTabComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('aiEnabled', undefined);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.aiPending()).toBe(true);
+      expect(host().querySelector('generic-segmented')).toBeNull();
+      expect(host().querySelector('app-rubric-editor')).toBeNull();
+      expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+    });
+
+    it('shows no editor and cannot save when the evaluator could not be read', () => {
+      evaluatorResource = resource();
+      evaluatorResource.error.mockReturnValue(new Error('offline'));
+
+      render(true);
+
+      expect(fixture.componentInstance.evaluatorUnknown()).toBe(true);
+      expect(host().querySelector('app-rubric-editor')).toBeNull();
+      expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+      expect(host().querySelector('generic-callout')).not.toBeNull();
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+    });
+
     it('leaves the confirmation without writing anything', () => {
       evaluatorResource = evaluatorOf('INTERNAL');
       render(true);

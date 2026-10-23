@@ -74,7 +74,7 @@ interface EvaluatorFailure {
     TPipe,
   ],
   template: `
-    <div class="rubric-tab" [attr.aria-busy]="isLoading() || evaluatorLoading()">
+    <div class="rubric-tab" [attr.aria-busy]="isLoading() || evaluatorLoading() || aiPending()">
       @if (aiEnabled()) {
         <section class="evaluator" [attr.aria-busy]="evaluatorLoading()">
           <generic-segmented
@@ -110,11 +110,13 @@ interface EvaluatorFailure {
         </section>
       }
 
-      @if (evaluatorLoading()) {
+      @if (aiPending() || evaluatorLoading()) {
         <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
         <div class="rubric-loading" aria-live="polite">
           <generic-spinner [label]="'llmGradingRubric.evaluator.loading' | t" />
         </div>
+      } @else if (evaluatorUnknown()) {
+        <!-- The evaluator could not be read: the callout above offers to try again. -->
       } @else if (showLlm()) {
         <app-llm-grading-rubric-tab [challengeId]="challengeId()" (saved)="llmRubricSaved()" />
       } @else if (isReady()) {
@@ -204,8 +206,13 @@ interface EvaluatorFailure {
 })
 export class RubricAuthoringTabComponent {
   readonly challengeId = input.required<string>();
-  /** Whether the course has AI enabled; it gates every LLM read and the evaluator control. */
-  readonly aiEnabled = input(false);
+  /**
+   * Whether the course has AI enabled; it gates every LLM read and the evaluator control. While it
+   * is `undefined` the answer is still pending and no editor is shown.
+   */
+  readonly aiEnabled = input<boolean | undefined>(false);
+  /** The course has not answered whether it has AI: nothing can be edited yet. */
+  readonly aiPending = computed(() => this.aiEnabled() === undefined);
 
   readonly service = inject(RubricAuthoringService);
   readonly languageCatalog = inject(LanguageCatalogService);
@@ -232,7 +239,7 @@ export class RubricAuthoringTabComponent {
 
   /**
    * Evaluator of the selected challenge. A course without AI never reads it, so the tab behaves
-   * exactly as before for those courses; a failed read falls back to the safe `INTERNAL`.
+   * exactly as before for those courses; a failed read shows no editor until a retry answers.
    */
   private readonly evaluatorResource = this.llm.evaluator(() =>
     this.aiEnabled() ? this.challengeId() : undefined,
@@ -256,11 +263,14 @@ export class RubricAuthoringTabComponent {
    */
   readonly selection = linkedSignal<GradingEvaluator>(() => this.shown());
   readonly evaluatorLoading = computed(
-    () => this.aiEnabled() && !this.evaluatorResource.hasValue() && !this.evaluatorResource.error(),
+    () =>
+      this.aiEnabled() === true &&
+      !this.evaluatorResource.hasValue() &&
+      !this.evaluatorResource.error(),
   );
   /**
    * What the evaluator control explains: a rejected switch with its reason, or a read that could not
-   * confirm the evaluator (the safe `INTERNAL` is shown meanwhile).
+   * confirm the evaluator (no editor is shown meanwhile, see `evaluatorUnknown`).
    */
   readonly evaluatorFailure = computed<EvaluatorFailure | null>(() => {
     const failure = this.evaluatorError();
@@ -272,6 +282,14 @@ export class RubricAuthoringTabComponent {
       retry: true,
     };
   });
+  /**
+   * The evaluator could not be read. Falling back to `INTERNAL` would let the teacher edit and save
+   * an institutional rubric a challenge that grades with the LLM does not use, so no editor is
+   * shown and nothing can be saved until a retry answers.
+   */
+  readonly evaluatorUnknown = computed(
+    () => !!this.aiEnabled() && !!this.evaluatorResource.error(),
+  );
   /** The LLM rubric is shown when the challenge grades with it or while it is being prepared. */
   readonly showLlm = computed(() => this.aiEnabled() && this.shown() === 'LLM');
 
@@ -298,6 +316,7 @@ export class RubricAuthoringTabComponent {
   readonly canSaveChanges = computed(
     () =>
       !this.saving() &&
+      !this.evaluatorUnknown() &&
       (this.showLlm() ? (this.llmTab()?.canSave() ?? false) : (this.editor()?.canSave() ?? false)),
   );
 

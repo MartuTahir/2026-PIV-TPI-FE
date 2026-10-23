@@ -12,7 +12,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { environment } from '../../../../../../environments/environment';
@@ -1652,6 +1652,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
       coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
       openRubric();
 
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('does not know yet while the course is being read, so no editor can be edited and lost', () => {
+      coursesApi.getCohortById.mockReturnValue(NEVER);
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBeUndefined();
+    });
+
+    it('reads the course once and keeps the answer for the next visits', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+      const reads = coursesApi.getCohortById.mock.calls.length;
+
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(coursesApi.getCohortById.mock.calls.length).toBe(reads);
       expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
     });
 

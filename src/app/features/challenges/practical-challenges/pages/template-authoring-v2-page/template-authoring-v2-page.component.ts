@@ -660,6 +660,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * so a run being followed and the draft survive switching tabs.
    */
   readonly calibrationVisited = signal(false);
+  /** The rubric tab was opened once: its course is read once and kept for the next visits. */
+  private readonly rubricVisited = signal(false);
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
@@ -733,22 +735,34 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /**
    * The course of the challenge whose AI permission gates the LLM evaluator. It is read only while
    * the rubric tab is open: any other tab never pays for it, and a course without AI never sends an
-   * LLM-related request.
+   * LLM-related request. It is read the first time the tab opens, not on every visit.
    */
   private readonly rubricCourse = rxResource({
     params: () =>
-      this.activeTab() === 'rubric' ? (this.calibrationCourseId() ?? undefined) : undefined,
+      this.rubricVisited() || this.activeTab() === 'rubric'
+        ? (this.calibrationCourseId() ?? undefined)
+        : undefined,
     stream: ({ params }) => this.courses.getCohortById(params),
   });
 
   /**
-   * Whether the rubric tab may offer the LLM evaluator. Only an explicit `true` does: a missing
-   * read, a missing field or a stored `false` keep the institutional editor exactly as before.
+   * Whether the rubric tab may offer the LLM evaluator, or `undefined` while that is still not
+   * known: the tab then shows neither editor, because edits made in the institutional one would be
+   * lost when the answer swaps it. Only an explicit `true` offers the LLM; a failed read, a missing
+   * field or a stored `false` keep the institutional editor exactly as before.
    */
-  readonly rubricAiEnabled = computed(() => {
+  readonly rubricAiEnabled = computed<boolean | undefined>(() => {
     const courseId = this.calibrationCourseId();
-    const cohort = this.rubricCourse.hasValue() ? this.rubricCourse.value() : undefined;
-    return !!courseId && cohort?.id === courseId && cohort.aiEnabled === true;
+    if (!courseId) {
+      // The course comes with the challenge: until it answers there is no way to know.
+      const challenge = this.service.challenge;
+      return !challenge.hasValue() && !challenge.error() ? undefined : false;
+    }
+    if (this.rubricCourse.hasValue()) {
+      const cohort = this.rubricCourse.value();
+      return cohort.id === courseId && cohort.aiEnabled === true;
+    }
+    return this.rubricCourse.error() ? false : undefined;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -1296,6 +1310,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.activeTab.set(id);
     }
     if (id === 'calibration') this.calibrationVisited.set(true);
+    if (id === 'rubric') this.rubricVisited.set(true);
     this.shownTab.set(this.activeTab());
   }
 

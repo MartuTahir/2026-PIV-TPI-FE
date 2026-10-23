@@ -631,7 +631,8 @@
         "bodyRequired": "Escribí el comentario antes de agregarlo.",
         "startLine": "La línea inicial debe ser un número mayor o igual a 1.",
         "endLine": "La línea final debe ser mayor o igual a la inicial."
-      }
+      },
+      "requiredText": "Este texto no puede quedar vacío."
     }
   },
   "challengeForm": {
