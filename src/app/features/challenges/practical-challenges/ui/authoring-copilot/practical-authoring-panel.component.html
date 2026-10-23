@@ -51,9 +51,21 @@
           @case ('uncertain') {
             <generic-callout
               tone="warning"
-              [title]="'practicalAuthoringCopilot.uncertain.title' | t"
+              [title]="
+                (confirmed()
+                  ? 'practicalAuthoringCopilot.confirmed.title'
+                  : 'practicalAuthoringCopilot.uncertain.title'
+                ) | t
+              "
             >
-              <p>{{ 'practicalAuthoringCopilot.uncertain.message' | t }}</p>
+              <p>
+                {{
+                  (confirmed()
+                    ? 'practicalAuthoringCopilot.confirmed.message'
+                    : 'practicalAuthoringCopilot.uncertain.message'
+                  ) | t
+                }}
+              </p>
               <generic-button
                 data-testid="copilot-consult"
                 action

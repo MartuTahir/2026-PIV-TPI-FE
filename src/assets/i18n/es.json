@@ -22013,6 +22013,10 @@
     "pendingStatus": "Esperando a que el copiloto empiece a generar…",
     "generatingStatus": "El copiloto está generando una propuesta. Podés seguir editando; no se aplica nada solo.",
     "pollingRetry": "No pudimos leer el estado. Reintentando…",
+    "confirmed": {
+      "title": "La aceptación quedó confirmada en el servidor",
+      "message": "No se aplicó a tu borrador porque cambió o la respuesta no coincide. Revisá el contenido confirmado en solo lectura; no reintentes la aceptación."
+    },
     "uncertain": {
       "title": "No pudimos confirmar la decisión",
       "message": "No se aplicó nada al borrador. Consultá el estado antes de volver a intentar; no reintentes la aceptación automáticamente.",

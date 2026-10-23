@@ -22013,6 +22013,10 @@
     "pendingStatus": "Waiting for the copilot to start generating…",
     "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
     "pollingRetry": "We could not read the status. Retrying…",
+    "confirmed": {
+      "title": "The acceptance was confirmed on the server",
+      "message": "It was not applied to your draft because the draft changed or the response does not match. Review the confirmed content read-only; do not retry the acceptance."
+    },
     "uncertain": {
       "title": "We could not confirm the decision",
       "message": "Nothing was applied to the draft. Check the status before trying again; do not retry the acceptance automatically.",

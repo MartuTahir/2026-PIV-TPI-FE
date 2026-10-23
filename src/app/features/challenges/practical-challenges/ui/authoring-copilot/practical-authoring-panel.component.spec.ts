@@ -179,6 +179,16 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().querySelector('[data-testid="copilot-generate"]')).toBeNull();
   });
 
+  it('explains a confirmed acceptance that could not be applied, read-only', () => {
+    setup('uncertain', { proposal: PROPOSAL });
+    fixture.componentRef.setInput('confirmed', true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('La aceptación quedó confirmada en el servidor');
+    expect(host().textContent).toContain('Contenido confirmado por el servidor');
+    expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
+  });
+
   it('shows the accepted outcome and keeps generation blocked while the draft is dirty', () => {
     setup('accepted', { enabled: false });
     fixture.componentRef.setInput(

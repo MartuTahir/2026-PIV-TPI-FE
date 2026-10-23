@@ -83,6 +83,7 @@ export class PracticalAuthoringPanelComponent {
   readonly files = input<readonly AuthoringDraftFile[]>([]);
   readonly statusMessage = input('');
   readonly errorMessage = input('');
+  readonly confirmed = input(false);
   readonly languageForPath = input<(path: string) => string>(() => 'plaintext');
 
   readonly generate = output<string>();

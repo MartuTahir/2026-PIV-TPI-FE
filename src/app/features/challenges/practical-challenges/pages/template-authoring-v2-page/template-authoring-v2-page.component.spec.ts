@@ -12,7 +12,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -24,6 +24,16 @@ import {
   BugFixPreview,
   ChallengeProvisioningHint,
 } from '../../data-access/challenge-authoring.models';
+import {
+  PracticalAuthoringOperation,
+  PracticalAuthoringProposal,
+} from '../../data-access/practical-authoring.models';
+import {
+  PracticalAuthoringError,
+  PracticalAuthoringService,
+} from '../../data-access/practical-authoring.service';
+import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -287,11 +297,47 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   const calibrationRuns = { activeResource: vi.fn(() => resource()) };
   const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
+  const copilotOperation = signal<PracticalAuthoringOperation | undefined>(undefined);
+  const copilotProposalValue = signal<unknown>(undefined);
+  const copilotProposalError = signal<unknown>(undefined);
+  const copilotProposalResource = {
+    ...resource(),
+    isLoading: (): boolean => false,
+    error: (): unknown => copilotProposalError(),
+    hasValue: (): boolean => copilotProposalValue() !== undefined,
+    value: (): unknown => copilotProposalValue(),
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
+  const copilotPoller = {
+    operation: copilotOperation.asReadonly(),
+    polling: signal(false),
+    lastError: signal<PracticalAuthoringError | undefined>(undefined),
+    proposalId: signal<string | undefined>(undefined),
+    observe: vi.fn(),
+    stop: vi.fn(),
+  };
+  const copilotApi = {
+    proposal: copilotProposalResource,
+    selectProposal: vi.fn(),
+    clearProposal: vi.fn(),
+    reloadProposal: vi.fn(),
+    createOperation: vi.fn(),
+    decideProposal: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
-  const render = (files: { path: string; content: string }[]): void => {
+  const render = (
+    files: { path: string; content: string }[],
+    overrides: Record<string, unknown> = {},
+  ): void => {
     api.challenge.hasValue = (): boolean => true;
-    api.challenge.value = (): unknown => ({ ...challenge, id: 'challenge-1', title: 'Suma' });
+    api.challenge.value = (): unknown => ({
+      ...challenge,
+      ...overrides,
+      id: 'challenge-1',
+      title: 'Suma',
+    });
     api.templateFiles.hasValue = (): boolean => true;
     api.templateFiles.value = (): unknown => files;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
@@ -346,6 +392,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockClear();
+    copilotOperation.set(undefined);
+    copilotProposalValue.set(undefined);
+    copilotProposalError.set(undefined);
+    copilotProposalResource.reload.mockClear();
+    copilotPoller.polling.set(false);
+    copilotPoller.lastError.set(undefined);
+    copilotPoller.observe.mockClear();
+    copilotPoller.stop.mockClear();
+    copilotApi.selectProposal.mockClear();
+    copilotApi.clearProposal.mockClear();
+    copilotApi.reloadProposal.mockClear();
+    copilotApi.createOperation.mockClear();
+    copilotApi.decideProposal.mockClear();
+    memberships.getMembership.mockReset();
+    memberships.getMembership.mockReturnValue(of(undefined));
+    coursesApi.getCohortById.mockReset();
+    coursesApi.getCohortById.mockReturnValue(of(undefined));
     api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
     api.provisioningStatus.mockReset();
@@ -386,6 +449,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
@@ -408,6 +472,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
           },
         },
       ],
+    });
+    TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+      set: { providers: [{ provide: PracticalAuthoringPoller, useValue: copilotPoller }] },
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: { imports: [TestCardsSectionComponent] },
@@ -4142,6 +4209,408 @@ describe('TemplateAuthoringV2PageComponent', () => {
         '[data-testid="frontend-badge"]',
       );
       expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+    });
+  });
+
+  describe('authoring copilot', () => {
+    const MAIN = 'class Main {}';
+    const AFTER = 'class Main {\r\n  // árbol\r\n}\r\n';
+    const operation = (
+      overrides: Partial<PracticalAuthoringOperation> = {},
+    ): PracticalAuthoringOperation => ({
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      status: 'PENDING_DISPATCH',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      proposalId: null,
+      createdAt: '2026-10-23T00:00:00Z',
+      updatedAt: '2026-10-23T00:00:00Z',
+      expiresAt: '2099-10-23T00:00:00Z',
+      errorCode: null,
+      ...overrides,
+    });
+    const proposal = (
+      operations: PracticalAuthoringProposal['operations'],
+      overrides: Partial<PracticalAuthoringProposal> = {},
+    ): PracticalAuthoringProposal => ({
+      proposalId: 'proposal-1',
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      status: 'PENDING_REVIEW',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      summary: 'Agrega una validación.',
+      operations,
+      createdAt: '2026-10-23T00:00:00Z',
+      updatedAt: '2026-10-23T00:00:00Z',
+      expiresAt: '2099-10-23T00:00:00Z',
+      decidedAt: null,
+      ...overrides,
+    });
+    const openCopilot = (
+      files: { path: string; content: string }[] = [{ path: 'Main.java', content: MAIN }],
+      cohort: Record<string, unknown> = {
+        id: COHORT_ID,
+        status: 'ACTIVE',
+        aiEnabled: true,
+        authoringEnabled: true,
+      },
+      overrides: Record<string, unknown> = {},
+    ): TemplateAuthoringV2PageComponent => {
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(of(cohort));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(files, { courseCohortId: COHORT_ID, versionCommitSha: 'rev-1', ...overrides });
+      fixture.componentInstance.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    };
+    const readyProposal = (
+      page: TemplateAuthoringV2PageComponent,
+      operations: PracticalAuthoringProposal['operations'],
+      overrides: Partial<PracticalAuthoringProposal> = {},
+    ): PracticalAuthoringProposal => {
+      const ready = proposal(operations, overrides);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+      return ready;
+    };
+
+    it('fails closed when the cohort does not enable both AI and authoring', () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }], {
+        id: COHORT_ID,
+        status: 'ACTIVE',
+        aiEnabled: true,
+        authoringEnabled: false,
+      });
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+    });
+
+    it('blocks generation while the draft has unsaved changes', () => {
+      const page = openCopilot();
+      page.editContent('class Main { int value; }');
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Guardá o descartá');
+    });
+
+    it('reuses the idempotency key only when retrying the same ambiguous creation', () => {
+      const page = openCopilot();
+      copilotApi.createOperation.mockReturnValueOnce(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      page.startCopilotGeneration('agregá un test');
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotError()).toContain('No pudimos confirmar si la generación se inició');
+      const first = copilotApi.createOperation.mock.calls[0][0] as { idempotencyKey: string };
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('agregá un test');
+      const second = copilotApi.createOperation.mock.calls[1][0] as { idempotencyKey: string };
+
+      expect(second.idempotencyKey).toBe(first.idempotencyKey);
+      expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
+    });
+
+    it('accepts a reviewed subset into the draft without saving or syncing', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: AFTER }]);
+      expect(page.pendingChanges()).toBe(1);
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: AFTER },
+      ]);
+    });
+
+    it('only applies the operations returned by ACCEPT, never the whole proposal', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/a_B.java',
+          beforeSha256: null,
+          afterContent: 'class Nueva {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({
+          ...ready,
+          status: 'ACCEPTED' as const,
+          operations: [ready.operations[1]],
+        }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java', 'src/main/a_B.java']);
+
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: MAIN },
+        { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+      ]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('does not overwrite an edit made while the decision is in flight', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.copilotError()).toContain('El archivo Main.java cambió');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('re-checks the editor context after the deferred pre-POST validation', async () => {
+      const page = openCopilot();
+      readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...proposal([]), status: 'ACCEPTED' as const }),
+      );
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      await pending;
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('ignores an ACCEPT that resolves after the editor context changed', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.copilotPhase()).not.toBe('accepted');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('keeps a lost decision uncertain, never retries it and never applies the GET', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      copilotProposalValue.set({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('rejects without touching the draft or saving', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(of({ ...ready, status: 'REJECTED' }));
+
+      await page.rejectCopilotProposal();
+
+      expect(page.copilotPhase()).toBe('rejected');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('ignores a late creation response after the editor context changed', () => {
+      const page = openCopilot();
+      const response = new Subject<PracticalAuthoringOperation>();
+      copilotApi.createOperation.mockReturnValue(response.asObservable());
+
+      page.startCopilotGeneration('agregá un test');
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      response.next(operation());
+      response.complete();
+
+      expect(copilotPoller.observe).not.toHaveBeenCalled();
+    });
+
+    it('blocks without a saved revision', () => {
+      const page = openCopilot(
+        [{ path: 'Main.java', content: MAIN }],
+        { id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true },
+        { versionCommitSha: '' },
+      );
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
+    });
+
+    it('blocks while the repository baseline is still a snapshot', () => {
+      api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'SNAPSHOT';
+      const page = openCopilot();
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá a que el repositorio');
+    });
+
+    it('blocks while the draft has unresolved conflicts', () => {
+      const page = openCopilot();
+      page.conflictPaths.set(['Main.java']);
+      TestBed.tick();
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Revisá los conflictos');
+    });
+
+    it('reloads challenge metadata after Save and uses the new revision once it settles', () => {
+      const loading = signal(false);
+      api.challenge.isLoading = (): boolean => loading();
+      const page = openCopilot();
+      page.editContent('class Main { int value; }');
+      loading.set(true);
+
+      page.save();
+
+      expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      expect(page.copilotMetadataRefreshing()).toBe(true);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá a que el repositorio');
+
+      loading.set(false);
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-2',
+      });
+      page.copilotMetadataRefreshing.set(false);
+      TestBed.tick();
+      expect(page.copilotEnabled()).toBe(true);
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+
+      page.startCopilotGeneration('usá la revisión nueva');
+
+      const start = copilotApi.createOperation.mock.calls[0][0] as { baseRevision: string };
+      expect(start.baseRevision).toBe('rev-2');
+    });
+
+    it('keeps deletedPaths for the explicit Save after accepting a deletion', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Old.java', content: 'class Old {}' },
+      ]);
+      const ready = readyProposal(page, [
+        {
+          operation: 'DELETE',
+          path: 'Old.java',
+          beforeSha256: await sha256Hex('class Old {}'),
+          afterContent: null,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Old.java']);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      page.save();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: MAIN }],
+        ['Old.java'],
+      );
     });
   });
 });
