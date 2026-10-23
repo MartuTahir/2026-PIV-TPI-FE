@@ -36,7 +36,9 @@ import {
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   buildRosterTemplateCsv,
   CsvImportResult,
@@ -708,11 +710,8 @@ export class CohortParticipantsPageComponent {
       if (status === 404) {
         return this.i18n.t('courses.participants.errors.notFound');
       }
-      if ('message' in err && typeof (err as { message?: unknown }).message === 'string') {
-        return (err as { message: string }).message;
-      }
     }
-    return this.i18n.t('courses.participants.errors.generic');
+    return userErrorMessage(err, this.i18n.t('courses.participants.errors.generic'));
   });
 
   onSearchChange(term: string): void {
@@ -850,10 +849,7 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : this.i18n.t('courses.participants.errors.withdraw');
+        const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.withdraw'));
         this.statusModalError.set(message);
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
@@ -921,10 +917,10 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : this.i18n.t('courses.participants.errors.reactivate');
+        const message = userErrorMessage(
+          err,
+          this.i18n.t('courses.participants.errors.reactivate'),
+        );
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
       },
@@ -987,8 +983,7 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
-          const message =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.role');
+          const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.role'));
           this.actionError.set(message);
         },
       });
@@ -1045,8 +1040,7 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.group');
+        const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.group'));
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
       },
@@ -1093,6 +1087,18 @@ export class CohortParticipantsPageComponent {
     this.contextFacade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
+  /** CSV name built from the cohort name: the file must not expose the cohort id. */
+  private exportFileName(): string {
+    const cohort = this.contextFacade.cohort();
+    const slug = (cohort ? cohortDisplayName(cohort) : '')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return slug ? `participantes-${slug}.csv` : 'participantes-curso.csv';
+  }
+
   exportCsv(): void {
     const id = this.effectiveCohortId();
     if (!id) {
@@ -1105,12 +1111,11 @@ export class CohortParticipantsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (blob: Blob) => {
-          this.blobSaver(blob, `participantes-curso-${id}.csv`);
+          this.blobSaver(blob, this.exportFileName());
           this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
         },
         error: (err: unknown) => {
-          const msg =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.export');
+          const msg = userErrorMessage(err, this.i18n.t('courses.participants.errors.export'));
           this.exportError.set(msg);
           this.toast.show(msg, { tone: 'red' });
         },

@@ -36,6 +36,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { readCohortSettings } from '../../data-access/cohort-settings.models';
+import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
 import {
   RestrictionCondition,
   SectionRestrictionConfiguration,
@@ -85,17 +86,14 @@ function resolveJoinUrl(
   return url && url.trim().length > 0 ? url : null;
 }
 
-function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (typeof body === 'object' && body !== null) {
-    if ('message' in body && typeof body.message === 'string') return body.message;
-    if ('detail' in body && typeof body.detail === 'string') return body.detail;
-  }
-  if (error.status === 403) return i18n.t('courses.sectionErrors.forbidden');
-  if (error.status === 404) return i18n.t('courses.sectionErrors.notFound');
-  if (error.status === 409) return i18n.t('courses.sectionErrors.conflict');
-  if (error.status === 428) return i18n.t('courses.sectionErrors.missingVersion');
-  return i18n.t(fallback);
+/** Translated message per status; the backend text is never shown, it can carry technical ids. */
+function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.sectionErrors.forbidden');
+  if (status === 404) return i18n.t('courses.sectionErrors.notFound');
+  if (status === 409) return i18n.t('courses.sectionErrors.conflict');
+  if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
+  return userErrorMessage(error, i18n.t(fallback));
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */

@@ -69,13 +69,21 @@ export class ParameterHistoryPageComponent {
   });
 
   /** Newest version first with its author resolved; the first one is the value in force. */
-  readonly versions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly versions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();

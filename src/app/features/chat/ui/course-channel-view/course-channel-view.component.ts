@@ -23,10 +23,15 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
+import { agentReasonKey } from '../../../../shared/agent/agent.models';
+import {
+  AgentNotice,
+  CHAT_MESSAGE_MAX_LENGTH,
+  CourseChannelStatus,
+} from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
@@ -156,6 +161,19 @@ let nextMentionListId = 0;
           </generic-callout>
         }
 
+        <!-- Always mounted, so screen readers announce every change of the agent. -->
+        <p class="channel__agent-status" role="status">
+          <span [class.channel__sr-only]="!agentThinking()">{{ agentStatus() }}</span>
+        </p>
+        @if (agentNotice(); as notice) {
+          <generic-callout tone="info" [live]="false" [title]="'agent.chat.noticeTitle' | t">
+            <p>{{ noticeText(notice) }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
+              {{ 'agent.chat.dismiss' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
         @if (replyingTo(); as target) {
           <app-chat-reply-bar
             [authorName]="target.authorName"
@@ -280,6 +298,12 @@ let nextMentionListId = 0;
       background: var(--tpi-bg, #f9fafb);
     }
 
+    .channel__agent-status {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+
     .channel__composer {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -374,6 +398,37 @@ export class CourseChannelViewComponent {
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
+  /** True while the course @agente prepares an answer to a mention of the viewer. */
+  readonly agentThinking = input(false);
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = input<AgentNotice | null>(null);
+  /** The viewer closed the notice about the agent. */
+  readonly agentNoticeDismiss = output<void>();
+
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * What the live region says: that the agent is writing, or why it did not answer. The notice
+   * itself is not live, so the dismiss button is never read as part of the message.
+   */
+  protected readonly agentStatus = computed(() => {
+    this.i18n.lang();
+    if (this.agentThinking()) {
+      return this.i18n.t('agent.chat.thinking');
+    }
+    const notice = this.agentNotice();
+    return notice ? this.noticeText(notice) : '';
+  });
+
+  /** The reason the agent did not answer, with the wait when the service gave one. */
+  protected noticeText(notice: AgentNotice): string {
+    const reason = this.i18n.t(agentReasonKey(notice.reason));
+    if (!notice.retryAfterSeconds) {
+      return reason;
+    }
+    const minutes = Math.max(1, Math.ceil(notice.retryAfterSeconds / 60));
+    return `${reason} ${this.i18n.t('agent.unavailable.retryAfter', { minutes })}`;
+  }
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();

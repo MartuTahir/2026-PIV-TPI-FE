@@ -411,7 +411,10 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba."
     },
     "aiEvaluation": {
       "title": "Evaluación del uso de IA",
@@ -589,6 +592,7 @@
       "preparing": "Preparando contenido…",
       "retry": "Continuar al contenido",
       "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
       "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
       "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
@@ -2506,8 +2510,8 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Billetera",
-      "wallet": "Billetera",
-      "community": "Comunidad"
+      "community": "Comunidad",
+      "wallet": "Billetera"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -2726,7 +2730,17 @@
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
-      "httpError": "No pudimos enviar el enlace"
+      "httpError": "No pudimos enviar el enlace",
+      "title": "Recuperar contraseña",
+      "subtitle": "Te enviamos un enlace para restablecerla",
+      "emailValid": "Ingresá un email válido.",
+      "emailRequired": "Ingresá tu email.",
+      "successTitle": "Revisá tu email",
+      "successText": "Si el email está registrado, vas a recibir un enlace para restablecer tu contraseña. Es válido por 15 minutos y de un solo uso.",
+      "backToLogin": "Volver a iniciar sesión",
+      "errorTitle": "No pudimos enviar el enlace",
+      "sending": "Enviando enlace",
+      "send": "Enviar enlace"
     },
     "google": {
       "or": "o",
@@ -2756,6 +2770,56 @@
         "title": "¿Cerrar sesión?",
         "text": "Vas a salir de tu cuenta. Podés volver a iniciar sesión cuando quieras.",
         "confirm": "Cerrar sesión"
+      }
+    },
+    "resendActivation": {
+      "title": "Reenviar activación",
+      "subtitle": "Te mandamos un nuevo enlace a tu email",
+      "email": "Email",
+      "emailValid": "Ingresá un email válido.",
+      "emailRequired": "Ingresá tu email.",
+      "successText": "Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.",
+      "backToLogin": "Volver a iniciar sesión",
+      "sending": "Enviando…",
+      "send": "Reenviar enlace"
+    },
+    "resetPassword": {
+      "title": "Nueva contraseña",
+      "newPassword": "Nueva contraseña",
+      "passwordRequirements": "La contraseña no cumple los requisitos indicados.",
+      "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "confirmPassword": "Confirmar contraseña",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "successTitle": "Contraseña actualizada",
+      "successText": "Tu contraseña fue actualizada. Ya podés iniciar sesión.",
+      "login": "Iniciar sesión",
+      "updating": "Actualizando contraseña…",
+      "submit": "Restablecer contraseña",
+      "errorTitle": "No pudimos restablecer la contraseña",
+      "errors": {
+        "invalidToken": "El enlace no tiene un token válido.",
+        "expiredLink": "El enlace es inválido, ya fue usado, o venció (dura 15 minutos).",
+        "policy": "La contraseña no cumple la política requerida.",
+        "generic": "No pudimos restablecer la contraseña. Probá de nuevo."
+      }
+    },
+    "changePassword": {
+      "sessionNoticeTitle": "Tu sesión se cerrará",
+      "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
+      "currentPassword": "Contraseña actual",
+      "currentPasswordRequired": "Ingresá tu contraseña actual.",
+      "newPassword": "Nueva contraseña",
+      "passwordRequirements": "La contraseña no cumple los requisitos indicados.",
+      "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "confirmPassword": "Confirmar nueva contraseña",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "updating": "Cambiando contraseña…",
+      "submit": "Cambiar contraseña y cerrar sesión",
+      "errorTitle": "No pudimos cambiar la contraseña",
+      "errors": {
+        "currentIncorrect": "La contraseña actual es incorrecta.",
+        "policy": "La nueva contraseña no cumple la política requerida.",
+        "generic": "No pudimos cambiar la contraseña. Probá de nuevo."
       }
     }
   },
@@ -3445,7 +3509,12 @@
   },
   "levelHud": {
     "level": "Nivel",
+    "xp": "XP",
+    "progressLabel": "Progreso de XP",
+    "details": "Ver progreso del nivel {{ level }}",
+    "towardLevel": "para llegar al nivel {{ next }}",
     "max": "Nivel máximo",
+    "xpTotal": "XP total",
     "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
@@ -7196,6 +7265,8 @@
           "pageTitle": "Historial",
           "inForce": "Vigente",
           "loadedBy": "Cargó",
+          "authorLoading": "Cargando autor…",
+          "authorUnknown": "Usuario sin nombre",
           "initialValue": "Valor inicial",
           "noReason": "Sin motivo",
           "unchanged": "Sin cambios: {{ fields }}",
@@ -7774,25 +7845,20 @@
       },
       "chatModeration": {
         "name": "Moderador del chat",
-        "readOnly": "Solo lectura",
-        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
-        "loading": "Cargando los proveedores de moderación",
-        "loadError": "No se pudieron cargar los proveedores de moderación",
-        "empty": "No hay proveedores de moderación configurados.",
-        "mode": {
-          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
-          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        "description": "Revisa los mensajes del chat entre personas. Elegí qué clasificador decide y cuál responde si ese falla.",
+        "principal": "Principal (decide)",
+        "backup": "Respaldo (opcional)",
+        "noBackup": "Sin respaldo",
+        "sameModel": "El principal y el respaldo tienen que ser modelos distintos.",
+        "noClassifiersTitle": "Sin clasificadores para elegir",
+        "noClassifiers": "Cargá una key de Groq u OpenAI y probá la conexión: ofrecen los clasificadores de moderación.",
+        "toast": {
+          "saved": "Moderador del chat guardado",
+          "savedBody": "Rige desde la próxima revisión; cada instancia lo toma en menos de 30 segundos."
         },
-        "deciding": "Decide",
-        "fallback": "Respaldo",
-        "notRegistered": "Sin clave",
-        "breaker": {
-          "CLOSED": "Disponible",
-          "HALF_OPEN": "Recuperándose",
-          "OPEN": "Cortado"
-        },
-        "timeout": "Límite de {{ ms }} ms",
-        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+        "loadError": "No se pudo cargar el moderador del chat",
+        "loading": "Cargando el moderador del chat",
+        "hint": "Sin una asignación, rige la configuración de llm-service."
       },
       "functions": {
         "title": "Modelos por función",
@@ -7816,9 +7882,17 @@
           "name": "Evaluador",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
+        "PRACTICAL_GRADER": {
+          "name": "Corrector prácticos",
+          "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
+        },
         "GENERATOR": {
-          "name": "Generador",
-          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
+          "name": "Generador teóricos",
+          "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
+        },
+        "AUTHORING": {
+          "name": "Generador prácticos",
+          "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -7836,6 +7910,7 @@
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
         "limitReached": "(límite de 3 del proveedor)",
+        "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
@@ -7866,7 +7941,6 @@
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
         "save": "Guardar",
-        "saveCandidate": "Guardar como candidato",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",
         "toast": {
@@ -8127,7 +8201,7 @@
         "studentSection": "Alumno",
         "legajo": "Legajo",
         "lastActivity": "Última actividad",
-        "noAccount": "No se encontró la cuenta de este alumno en el directorio. Identificador:",
+        "noAccount": "No se encontró la cuenta de este alumno en el directorio, así que no hay nombre, correo ni legajo para mostrar.",
         "challengesSection": "Desafíos",
         "totalAttempts": "intentos en total",
         "livesExhaustedPrefix": "Se quedó sin vidas ",
@@ -8160,7 +8234,7 @@
         "refreshFailedTitle": "No se pudo actualizar el panel",
         "refreshFailedBody": "Se muestran los últimos datos.",
         "namesWarningTitle": "Alumnos sin nombre",
-        "namesWarningBody": "No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su identificador.",
+        "namesWarningBody": "No se pudo leer el directorio de usuarios, así que los alumnos aparecen sin nombre, correo ni legajo.",
         "noStudentsTitle": "Sin alumnos con datos",
         "noStudentsBody": "Todavía no hay alumnos con actividad registrada en este curso.",
         "orderNote": "Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva más tiempo sin actividad.",
@@ -9457,7 +9531,10 @@
         "date": "Fecha y hora",
         "amount": "Monto",
         "status": "Estado",
-        "reversed": "Revertido"
+        "reversed": "Revertido",
+        "item": "Ítem adquirido",
+        "itemFallback": "Ítem del Mercado",
+        "itemLoading": "Cargando el ítem adquirido"
       },
       "resource": "Recurso",
       "resources": {
@@ -10026,7 +10103,8 @@
       "xpTitle": "Nivel y experiencia",
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
-      "chat": "Chat"
+      "chat": "Chat",
+      "xp": "XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -12279,12 +12357,23 @@
       "retry": "Reintentar"
     },
     "aiSettings": {
+      "agent": {
+        "title": "Agente del curso",
+        "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
+        "switch": "El agente responde en el canal y en los foros",
+        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "turnedOn": "El agente quedó encendido en el curso",
+        "turnedOff": "El agente quedó apagado en el curso",
+        "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
+        "loadError": "No se pudo leer si el agente está encendido.",
+        "retry": "Reintentar"
+      },
       "title": "IA del curso",
       "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
       "loading": "Cargando el curso…",
       "personal": {
         "title": "Tu key en este curso",
-        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El chat del material y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
         "manage": "Administrar mis keys",
         "add": "Cargar una key",
         "noKeysTitle": "Todavía no cargaste una key personal",
@@ -12322,8 +12411,8 @@
         "loadError": "No se pudo cargar tu key en este curso."
       },
       "functions": {
-        "title": "Lo que usan tus alumnos",
-        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "title": "Modelos del curso",
+        "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
         "platform": "Plataforma",
         "course": "Elegido para este curso",
         "pending": "Espera la calibración del curso",
@@ -14273,6 +14362,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Encontrar el bug",
+      "BUG_FIXING": "Arreglar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
       "SQL_QUERY": "Consulta SQL"
@@ -14850,7 +14940,10 @@
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
-    "list": "📋 Ver en lista",
+    "progressToggle": "{{ progress }}: mostrar u ocultar la lista de nodos",
+    "unitProgressCount": "{{ done }}/{{ total }} completados",
+    "unitProgressLabel": "Progreso de la unidad",
+    "hideList": "Ocultar la lista de nodos",
     "avatarTitle": "Tu personaje del editor de avatar",
     "cameraHelpTitle": "Cambiar de cámara",
     "camFirstFull": "Primera persona",
@@ -15059,10 +15152,18 @@
     "failed": "Fallido",
     "available": "Disponible",
     "locked": "Bloqueado",
-    "lockedTitle": "{{ type }} {{ position }} · bloqueado",
+    "lockedTitle": "{{ type }} {{ position }}",
     "meta": "{{ type }} · {{ requirement }}",
     "mandatory": "Obligatorio",
-    "optional": "Opcional"
+    "optional": "Opcional",
+    "summary": "{{ done }} de {{ total }} completados",
+    "groupOpen": "Para hacer ahora",
+    "groupLocked": "Bloqueados",
+    "groupDone": "Leídos y completados",
+    "next": "Siguiente paso",
+    "goChallenge": "Ir al desafío",
+    "goContent": "Ir al contenido",
+    "goAria": "{{ label }}: {{ title }}"
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
@@ -15617,7 +15718,7 @@
     "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
-    "title": "🌍 Archipiélago {{ name }}",
+    "title": "Archipiélago {{ name }}",
     "hint": "⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar",
     "no3d": "Tu navegador no puede mostrar el mapa 3D del archipiélago.",
     "loading": "Cargando…",
@@ -16491,6 +16592,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
+      "BUG_FIXING": "Arreglá el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
       "SQL_QUERY": "Consulta SQL"
@@ -16693,6 +16795,52 @@
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
+    "bugFixBaseline": {
+      "retryStored": "Reintentar validación guardada",
+      "status": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válido",
+        "INVALID": "Inválido",
+        "FAILED": "Falló la ejecución"
+      },
+      "title": {
+        "READY": "Los tests detectan el bug",
+        "INVALID": "Ningún test detecta el bug",
+        "FAILED": "No se pudo correr el código original",
+        "LOAD_FAILED": "No se pudo leer el estado del código original"
+      },
+      "body": {
+        "READY": "{{ passing }} test/s pasan exitosamente (en verde) y {{ failing }} deben ser corregidos por el alumno (en rojo).",
+        "INVALID": "Los cambios se guardaron. Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte. El desafío todavía no habilita intentos.",
+        "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
+        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
+      },
+      "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
+      "previewFinished": "Vista previa de los tests finalizada",
+      "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
+      "markFailing": "✗ Detecta el bug",
+      "markPassing": "✓ Ya pasa con el código original",
+      "savedStatus": "Validación guardada: {{ status }}",
+      "previewStatus": "Borrador: {{ status }}",
+      "preview": "Probar el borrador",
+      "previewRunning": "Probando el borrador…",
+      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
+      "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
+      "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
+      "previewLimits": {
+        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
+        "size": "El código del borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java para probarlo."
+      },
+      "testsTitle": "Tests de la validación guardada",
+      "testsNone": "Ninguno.",
+      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
+      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
+    },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
     "expandExplorerShort": "Mostrar explorador",
@@ -16801,7 +16949,8 @@
     "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
-    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -18183,7 +18332,46 @@
       "website": "Sitio web"
     }
   },
+  "agent": {
+    "name": "Agente",
+    "badge": "IA del curso",
+    "suggestionRole": "Asistente del curso",
+    "sources": {
+      "title": "Fuentes",
+      "page": "pág. {{ page }}"
+    },
+    "chat": {
+      "thinking": "El agente está preparando una respuesta…",
+      "noticeTitle": "El agente no respondió",
+      "dismiss": "Entendido"
+    },
+    "unavailable": {
+      "BLOCKED": "Su respuesta no pasó la moderación del curso.",
+      "DISCARDED": "El agente no está disponible en este curso.",
+      "QUOTA_EXCEEDED": "Llegaste al límite de consultas al agente por hoy.",
+      "LOOP_SUSPECTED": "Hubo demasiadas menciones seguidas. Esperá unos minutos.",
+      "FAILED": "El agente no está disponible ahora. Probá más tarde.",
+      "TIMEOUT": "El agente tardó demasiado. Probá de nuevo.",
+      "retryAfter": "Probá de nuevo en {{ minutes }} min."
+    }
+  },
   "community": {
+    "agentNote": {
+      "label": "Nota del agente",
+      "mention": "Mencionar al agente",
+      "mentionHint": "Escribí @agente y el agente del curso responde con el material del curso, citando las fuentes. Su nota no cuenta como respuesta.",
+      "status": {
+        "PENDING": "El agente está preparando su nota…",
+        "READY": "El agente no encontró esto en el material del curso.",
+        "BLOCKED": "El agente no pudo responder esto.",
+        "DISCARDED": "El agente no está disponible en este curso.",
+        "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
+        "FAILED": "El agente no está disponible ahora. Probá más tarde."
+      },
+      "announce": {
+        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
+      }
+    },
     "attachments": {
       "title": "Archivos adjuntos",
       "description": "Agregá archivos de código, texto, JSON, ZIP o imágenes. Te quedan {{ remaining }} lugares.",

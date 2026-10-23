@@ -81,17 +81,11 @@ export interface ScopedItems {
 }
 
 /**
- * Color family of a course backpack. Each value is resolved to a UI Kit
- * accent token, so the backpack adapts automatically to light/dark themes.
- */
-export type BackpackTone = 'red' | 'green' | 'cyan' | 'gold' | 'magenta';
-
-/**
  * Visual description of a course backpack. `imageUrl` is reserved for the
- * definitive asset; while it is absent, a token-based pixel placeholder is drawn.
+ * definitive asset; while it is absent, a pixel placeholder is drawn in the accent
+ * the user picked (the theme's own accent when they picked none).
  */
 export interface CourseBackpack {
-  tone: BackpackTone;
   /** Library icon drawn on the front pocket. Takes precedence over `emblemText`. */
   emblemIcon?: GenericIconName;
   /** Short text (1-2 chars) drawn on the front pocket, e.g. "A" or "JS". */

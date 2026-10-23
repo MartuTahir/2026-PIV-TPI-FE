@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -114,8 +114,8 @@ import { MaterialAccessComponent } from '../../ui/material-access/material-acces
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
-import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
   loadUnitContent,
@@ -131,10 +131,13 @@ import {
   GenericDropdown,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   type GenericMenuItem,
   GenericPopover,
+  GenericProgress,
   GenericSkeleton,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 /** How long the controls line stays on screen after entering the unit. */
@@ -167,9 +170,12 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericButton,
     GenericButtonStyle,
     GenericDropdown,
+    GenericIconButton,
     GenericPopover,
+    GenericProgress,
     GenericSkeleton,
     GenericTitle,
+    GenericTooltip,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
@@ -600,6 +606,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly visibleNodeNames = computed(() =>
     visibleNodeNamesOf(this.store.sections(), this.store.progress()),
   );
+  /** Node highlighted by the unit list; null when pointer and focus leave it. */
+  protected readonly hoveredNode = signal<string | null>(null);
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
@@ -646,31 +654,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
-  protected readonly readingProgress = rxResource({
-    params: () => {
-      const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
-        : undefined;
-    },
-    stream: ({ params }) => {
-      if (!params.studentId) {
-        this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
-        return of(undefined);
-      }
-      return this.port
-        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
-        .pipe(catchError(() => of(undefined)));
-    },
+  /** Unit completion includes every read content and completed challenge. */
+  protected readonly unitProgress = computed(() => {
+    const entries = this.unitEntries();
+    return { done: entries.filter(isDone).length, total: entries.length };
   });
 
-  protected readonly readingProgressLabel = computed(() => {
+  /** Accessible progress label kept in sync with the current language. */
+  protected readonly unitProgressText = computed(() => {
     this.i18n.lang();
-    const p = this.readingProgress.value();
-    if (!p) return null;
-    return p.mandatoryTotal === 0
-      ? this.i18n.t('hexWorld.noMandatory')
-      : this.i18n.t('hexWorld.readCount', { read: p.readCount, total: p.mandatoryTotal });
+    return this.i18n.t('unitNodeList.summary', this.unitProgress());
   });
 
   readonly challenge = signal<ModulePlaced | null>(null);
@@ -788,7 +781,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (document.visibilityState !== 'visible' || !this.aid()) return;
     this.store.reload();
     this.unitContent.reload();
-    this.readingProgress.reload();
   };
 
   constructor() {
@@ -816,8 +808,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
     effect(() => {
-      const obj = this.nextObjective();
-      this.world3d.setGuideNode?.(obj?.nodeId ?? null, obj?.status ?? 'ready');
+      const hovered = this.hoveredNode();
+      const objective = this.nextObjective();
+      this.world3d.setGuideNode?.(
+        hovered ?? objective?.nodeId ?? null,
+        hovered ? 'ready' : (objective?.status ?? 'ready'),
+      );
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -1419,7 +1415,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // raced the write and could still read back the pre-read state (T-19.3).
       this.store.markContentRead(m.attachmentId, () => {
         this.unitContent.reload();
-        this.readingProgress.reload();
       });
       this.audio.playUnlock();
       // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
