@@ -92,7 +92,8 @@ export interface VoteResponse {
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
 /** Lifecycle status of a question or resolution post. */
-export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE' | 'HIDDEN';
+export type PostStatus =
+  'OPEN' | 'ANSWERED' | 'SOLVED' | 'CLOSED' | 'LOCKED' | 'DUPLICATE' | 'HIDDEN';
 
 export interface PostAuthor {
   userId: string;
@@ -248,6 +249,36 @@ export interface ThreadAnswer {
   comments?: PostComment[];
 }
 
+/** Id and title of the original question a duplicate points to. */
+export interface CanonicalPostRef {
+  id: string;
+  title: string;
+}
+
+/** One question of the cohort feed, as returned by `GET /cohorts/{cohortId}/posts`. */
+export interface FeedItem {
+  id: string;
+  forumId: string;
+  postType: PostType;
+  title: string;
+  status: PostStatus;
+  author: PostAuthor;
+  tags: PostTag[];
+  score: number;
+  answersCount: number;
+  isFeatured: boolean;
+  hasAcceptedAnswer: boolean;
+  createdAt: string;
+}
+
+/** One page of the cohort feed. */
+export interface FeedPage {
+  items: FeedItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PostDetail {
   id: string;
   cohortId: string;
@@ -260,6 +291,8 @@ export interface PostDetail {
   contentMarkdown: string | null;
   status: PostStatus;
   canonicalPostId?: string | null;
+  /** Original question this one duplicates, or `null`/absent when it is not a duplicate. */
+  canonicalPost?: CanonicalPostRef | null;
   score: number;
   upvotesCount: number;
   downvotesCount: number;
@@ -311,7 +344,10 @@ export type ReportReason = 'SPAM' | 'OFFENSIVE' | 'DUPLICATE' | 'INAPPROPRIATE' 
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 
 /** Moderation action applied to a piece of content. */
-export type ModerationAction = 'HIDE' | 'RESTORE';
+export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | 'FEATURE' | PostModerationAction;
+
+/** Moderation actions that change the state of a question rather than its visibility. */
+export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';
 
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
@@ -399,6 +435,8 @@ export interface ModerationActionRequest {
   readonly reason: string;
   /** Report the action closes, or `null` when the action is not tied to one. */
   readonly reportId: string | null;
+  /** Original question; mandatory for `DUPLICATE`, ignored by the other actions. */
+  readonly canonicalPostId?: string;
 }
 
 /** Outcome of a moderation action. */

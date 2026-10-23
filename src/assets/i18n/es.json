@@ -18472,6 +18472,84 @@
         "gone": "Ya no existe"
       }
     },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
+      },
+      "body": {
+        "CLOSE": "La pregunta deja de admitir nuevas respuestas. Podés reabrirla cuando quieras.",
+        "REOPEN": "La pregunta vuelve a estar abierta y admite nuevas respuestas.",
+        "LOCK": "La pregunta queda congelada: no admite respuestas ni votos de quienes no moderan.",
+        "UNLOCK": "La pregunta vuelve al estado que tenía antes de bloquearla.",
+        "FEATURE": "La pregunta aparece primera en su foro y lleva la marca «Destacada».",
+        "UNFEATURE": "La pregunta vuelve a ordenarse como las demás y pierde la marca «Destacada»."
+      },
+      "confirm": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
+      },
+      "reasonLabel": "Motivo",
+      "reasonHint": "Queda registrado en el historial de moderación.",
+      "reasonRequired": "El motivo es obligatorio",
+      "cancel": "Cancelar",
+      "toast": {
+        "CLOSE": "Pregunta cerrada.",
+        "REOPEN": "Pregunta reabierta.",
+        "LOCK": "Pregunta bloqueada.",
+        "UNLOCK": "Pregunta desbloqueada.",
+        "FEATURE": "Pregunta destacada.",
+        "UNFEATURE": "Se quitó el destacado."
+      },
+      "errors": {
+        "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
+        "forbidden": "No tenés permiso para moderar esta pregunta.",
+        "readOnly": "La comunidad está archivada: no se puede moderar.",
+        "notFound": "Esa pregunta ya no existe.",
+        "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
+        "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
+      }
+    },
+    "duplicate": {
+      "title": "Marcar como duplicada",
+      "subtitle": "Buscá la pregunta original de la cohorte",
+      "searchLabel": "Buscar pregunta original",
+      "searchPlaceholder": "Escribí parte del título o del texto",
+      "searchClear": "Borrar búsqueda",
+      "searchHint": "Escribí al menos 2 letras para buscar.",
+      "searching": "Buscando preguntas",
+      "searchError": "No pudimos buscar preguntas. Probá de nuevo en un rato.",
+      "noResults": "Ninguna pregunta de la cohorte coincide con esa búsqueda.",
+      "originalLabel": "Pregunta original",
+      "originalRequired": "Elegí la pregunta original",
+      "originalPlaceholder": "Elegí la pregunta original",
+      "reasonLabel": "Motivo",
+      "reasonHint": "Queda registrado en el historial y lo ve el autor.",
+      "reasonRequired": "El motivo es obligatorio",
+      "cancel": "Cancelar",
+      "submit": "Marcar como duplicada",
+      "submitting": "Marcando...",
+      "toast": "Pregunta marcada como duplicada.",
+      "errors": {
+        "conflict": "Esa pregunta ya está oculta o marcada como duplicada. Se actualizó para que veas cómo quedó.",
+        "invalid": "La pregunta original no sirve: tiene que ser otra pregunta de la misma cohorte, visible y que no sea duplicada. Elegí otra.",
+        "forbidden": "No tenés permiso para marcar duplicadas en esta cohorte.",
+        "readOnly": "La comunidad está archivada: no se puede moderar.",
+        "notFound": "Esa pregunta o su original ya no existen.",
+        "generic": "No pudimos marcar la pregunta. Probá de nuevo en un rato."
+      },
+      "notice": "Esta pregunta ya tiene respuesta en:",
+      "noticeFallback": "la pregunta original",
+      "noticeLabel": "Aviso de pregunta duplicada"
+    },
     "report": {
       "action": "Reportar",
       "title": "Reportar contenido",
@@ -18789,7 +18867,8 @@
       "teacherValidatedBadge": "Validada por el docente",
       "acceptAsSolution": "Aceptar respuesta",
       "unacceptSolution": "Quitar aceptación",
-      "lockedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "lockedNotice": "Esta publicación está bloqueada. No se admiten respuestas ni votos.",
+      "closedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
       "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
       "deletedPost": "Esta publicación fue eliminada.",
       "deletedAnswer": "Esta respuesta fue eliminada.",
@@ -18797,7 +18876,8 @@
         "OPEN": "Abierta",
         "ANSWERED": "Respondida",
         "SOLVED": "Resuelta",
-        "LOCKED": "Cerrada",
+        "CLOSED": "Cerrada",
+        "LOCKED": "Bloqueada",
         "DUPLICATE": "Duplicada"
       },
       "badgeFeatured": "Destacada",
@@ -18818,7 +18898,7 @@
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
         "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
-        "locked": "Esta publicación está cerrada.",
+        "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
         "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
@@ -18832,7 +18912,14 @@
         "postLabel": "Acciones de la publicación",
         "answerLabel": "Acciones de la respuesta",
         "edit": "Editar",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "duplicate": "Marcar como duplicada",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
+        "close": "Cerrar",
+        "reopen": "Reabrir",
+        "lock": "Bloquear",
+        "unlock": "Desbloquear"
       },
       "edit": {
         "title": "Editar publicación",

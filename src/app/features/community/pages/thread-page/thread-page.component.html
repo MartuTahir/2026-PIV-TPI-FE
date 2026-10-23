@@ -35,6 +35,22 @@
     <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
     @let p = post()!;
 
+    @if (p.status === 'DUPLICATE' && p.canonicalPost; as original) {
+      <div class="thread-notice">
+        <generic-callout tone="info" role="status">
+          {{ 'community.duplicate.notice' | t }}
+          <a
+            genericButton
+            variant="link"
+            size="sm"
+            [routerLink]="['/courses', cohortId(), 'community', 'posts', original.id]"
+          >
+            {{ original.title }}
+          </a>
+        </generic-callout>
+      </div>
+    }
+
     <article class="thread-main-card">
       <header class="thread-header">
         <div class="thread-header-content">
@@ -52,7 +68,7 @@
           </div>
 
           @if (!isEditingPost()) {
-            <h1 class="thread-title">{{ p.title }}</h1>
+            <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
 
             <div class="thread-meta-row">
               <div class="author-info">
@@ -97,6 +113,21 @@
           </div>
         }
       </header>
+
+      <!-- Rendered only while an action waits for its reason, so each one starts with an empty form. -->
+      @if (moderationAction(); as action) {
+        <app-community-post-moderation-panel
+          [action]="action"
+          [submitting]="isModerating()"
+          [errorKey]="moderationErrorKey()"
+          [results]="duplicateResults()"
+          [searching]="isSearchingDuplicates()"
+          [searchFailed]="duplicateSearchFailed()"
+          (searched)="onDuplicateSearch($event)"
+          (confirmed)="confirmModeration($event)"
+          (cancelled)="cancelModeration()"
+        />
+      }
 
       <div class="thread-body">
         @if (p.isDeleted) {
@@ -312,6 +343,14 @@
       <div class="thread-notice">
         <generic-callout tone="warning" role="status">
           {{ 'community.thread.lockedNotice' | t }}
+        </generic-callout>
+      </div>
+    }
+
+    @if (p.status === 'CLOSED') {
+      <div class="thread-notice">
+        <generic-callout tone="info" role="status">
+          {{ 'community.thread.closedNotice' | t }}
         </generic-callout>
       </div>
     }
