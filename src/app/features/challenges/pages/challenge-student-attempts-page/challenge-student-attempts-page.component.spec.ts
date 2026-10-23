@@ -432,7 +432,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   it('handles 403, 404 and 503 HTTP errors appropriately', () => {
     mockAttemptsError.set(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('No tienes permisos');
+    expect(component.errorMessage()).toContain('No tenés permisos');
+    expect(component.errorMessage()).toContain('Solicitá acceso');
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
@@ -441,6 +442,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
     expect(component.errorMessage()).toContain('no está disponible');
+    expect(component.errorMessage()).toContain('Volvé a probar');
   });
 
   it('does NOT display the challenge ID in the header meta', () => {
