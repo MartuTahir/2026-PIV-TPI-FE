@@ -498,16 +498,16 @@ export class RubricAuthoringTabComponent {
       this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
-    // A 400 explains itself: show the backend text as it comes next to the generic message.
-    const detail =
-      error instanceof RubricWriteError && error.status === 400 ? error.detail : undefined;
+    // The backend text never reaches the toast (UUID-010). A 400 rejects the rubric itself (an
+    // unknown style check, Style weighted with no active criterion): say so in our own words.
+    const languageKey =
+      error instanceof WriteHttpError ? languageFailureKey(error.code ?? error.type) : undefined;
+    const invalid = !languageKey && error instanceof RubricWriteError && error.status === 400;
     this.toast.error(
       this.i18n.t(
-        error instanceof WriteHttpError
-          ? (languageFailureKey(error.code ?? error.type) ?? 'rubricAuthoring.saveError')
-          : 'rubricAuthoring.saveError',
+        languageKey ?? (invalid ? 'rubricAuthoring.invalid' : 'rubricAuthoring.saveError'),
       ),
-      detail,
+      invalid ? this.i18n.t('rubricAuthoring.invalidDetail') : undefined,
     );
   }
 

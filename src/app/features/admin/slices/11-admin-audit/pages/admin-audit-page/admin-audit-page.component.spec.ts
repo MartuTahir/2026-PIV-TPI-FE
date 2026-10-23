@@ -503,14 +503,17 @@ describe('AdminAuditPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('badGateway_502_showsBackendDetail', async () => {
+  it('badGateway_502_explainsItInSpanishWithoutTheBackendText', async () => {
     // GIVEN / WHEN
     await createFixture({
       error: backendError(502, 'The Backoffice did not answer in time'),
     });
 
     // THEN
-    expect(element().textContent).toContain('The Backoffice did not answer in time');
+    expect(element().textContent).toContain(
+      'El Backoffice no pudo devolver el historial de auditoría a tiempo.',
+    );
+    expect(element().textContent).not.toContain('The Backoffice did not answer in time');
     expect(button('Reintentar')).toBeDefined();
   });
 
@@ -645,7 +648,6 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(fixture.componentInstance.exportFailure()).toEqual({
       message: 'No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.',
-      detail: 'Export failed',
       retryable: false,
     });
     expect(reportExports.download).not.toHaveBeenCalled();
@@ -690,8 +692,8 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.exportFailure()).toEqual({
-      message: 'Revisá los filtros de la búsqueda.',
-      detail: 'filters.from must not be after filters.to',
+      message:
+        'Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.',
       retryable: false,
     });
     expect(reportExports.track).not.toHaveBeenCalled();

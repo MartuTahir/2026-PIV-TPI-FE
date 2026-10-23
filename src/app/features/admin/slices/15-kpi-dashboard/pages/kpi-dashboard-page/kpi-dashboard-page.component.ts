@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -178,6 +179,12 @@ export class KpiDashboardPageComponent {
 
   /** Load failure of the platform KPIs. */
   readonly loadError = this.service.platformKpis.error;
+  /** Why the KPIs could not be read and what to do, in the user's language (never the server text). */
+  readonly loadErrorReason = computed(() => {
+    this.i18n.lang();
+    const error = this.loadError();
+    return error ? backofficeErrorText(error, this.i18n).message : '';
+  });
 
   /** Why the values on screen are shown or hidden; null while there is no KPI. */
   readonly status = computed<CsatKpiStatus | null>(() => {

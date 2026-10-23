@@ -223,6 +223,25 @@ describe('PracticalAttemptPageComponent', () => {
     expect(lineButtons().every(button => button.disabled)).toBe(true);
   });
 
+  it('labels a graded item the view does not know with a marker, never its id (UUID-016)', async () => {
+    await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
+
+    buttonWithText('Entregar').click();
+    fixture.detectChanges();
+    buttonWithText('Sí, entregar').click();
+    http.expectOne(`${BASE}/answer/submit`).flush({
+      attempt_id: ATTEMPT,
+      status: 'GRADED',
+      quality: 100,
+      submitted_at: '2026-10-14T12:00:00Z',
+      items: [{ item_id: 'ghost-blank-9', correct: true }],
+    });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Hueco ?: correcto');
+    expect(textOf(fixture)).not.toContain('ghost-blank-9');
+  });
+
   it('reports a save made from another tab', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

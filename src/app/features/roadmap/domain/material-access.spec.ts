@@ -115,12 +115,15 @@ describe('material-access', () => {
       ).toBeUndefined();
     });
 
-    it.each(['pagina.html', 'notas.txt', 'sin-extension', 'apunte.pdf.html'])(
-      'never frames %s, so an uploaded page cannot run with the app session',
-      file => {
-        expect(embeddedViewerOf(signed(file), APP)).toBeUndefined();
-      },
-    );
+    it.each(['notas.txt', 'sin-extension'])('never frames %s', file => {
+      expect(embeddedViewerOf(signed(file), APP)).toBeUndefined();
+    });
+
+    // The html viewer frames the sanitized text in a sandbox, never the file itself, so an
+    // uploaded page cannot run with the app session.
+    it.each(['pagina.html', 'apunte.pdf.html', 'viejo.HTM'])('shows %s as an HTML page', file => {
+      expect(embeddedViewerOf(signed(file), APP)).toBe('html');
+    });
 
     it('frames nothing that is not an openable URL', () => {
       expect(embeddedViewerOf('javascript:alert(1)', APP)).toBeUndefined();

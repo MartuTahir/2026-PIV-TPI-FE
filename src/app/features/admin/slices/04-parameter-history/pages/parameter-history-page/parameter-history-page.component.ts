@@ -12,6 +12,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { historyLoadErrorMessage } from '../../data-access/history-load-error';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { historyAuthorIds, withHistoryAuthors } from '../../data-access/parameter-history.view';
@@ -86,11 +87,8 @@ export class ParameterHistoryPageComponent {
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
-    if (!this.historyResource.error()) {
-      return null;
-    }
-    // Never the backend message: it is written for developers and can carry ids.
-    return this.i18n.t('admin.backoffice.parameters.history.loadError');
+    const error = this.historyResource.error();
+    return error ? historyLoadErrorMessage(error, this.i18n) : null;
   });
 
   /**

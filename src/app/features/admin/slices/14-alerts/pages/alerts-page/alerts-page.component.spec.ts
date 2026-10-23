@@ -475,7 +475,10 @@ describe('AlertsPageComponent', () => {
     });
 
     // THEN
-    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    // What failed, why and what to do (ERR-094), never the text of the server.
+    expect(component.feedbackError()).toBe(
+      'No se pudo guardar el umbral de alerta. Ocurrió un problema en el servidor y no se guardó ningún cambio. Intentá de nuevo en unos minutos; si sigue pasando, avisá al equipo de Backoffice.',
+    );
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
   });
