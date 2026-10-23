@@ -1676,7 +1676,7 @@
       "eventsTitle": "Eventos",
       "overviewLabel": "Cronología horizontal de eventos",
       "overviewEmpty": "Todavía no hay eventos para ubicar en la cronología.",
-      "sessionBand": "Sesión - {{ id }}",
+      "sessionBand": "Sesión",
       "clusterLabel": "{{ count }} eventos cercanos desde {{ timestamp }}. Ver el primero en la lista.",
       "gapBreak": "Corte",
       "gapUnexplained": "Sin explicación",
@@ -11286,8 +11286,8 @@
       "summaryLocked": "se mostrará bloqueada",
       "summaryHidden": "se ocultará",
       "summaryText": "El estudiante debe cumplir {{ combination }} de las {{ count }} condiciones. Si no cumple, la sección {{ result }}.",
-      "configuredGroup": "Grupo configurado ({{ id }})",
-      "configuredSection": "Sección configurada ({{ id }})",
+      "configuredGroup": "Grupo configurado que ya no está disponible",
+      "configuredSection": "Sección configurada que ya no está disponible",
       "labels": {
         "DATE": "FECHA",
         "GROUP": "GRUPO",
@@ -12559,7 +12559,8 @@
         "detail": "Desglose",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "Sin nota"
+        "noScore": "Sin nota",
+        "untitledChallenge": "Desafío sin título"
       },
       "cell": {
         "notStarted": "Sin empezar",
@@ -13161,7 +13162,7 @@
         "locked": "Desafíos que no cambian",
         "lockedReason": "Ya tiene intentos calificados; no se migra.",
         "noChallenges": "El curso todavía no tiene desafíos: la calibración rige para los que se creen.",
-        "challenge": "Desafío {{ id }}",
+        "challenge": "Desafío {{ position }}",
         "confirm": "Confirmar activación",
         "confirming": "Activando…",
         "retryPreview": "Volver a cargar la lista",
@@ -13286,7 +13287,8 @@
           "goldenSet": "Golden Set",
           "detail": "Detalle"
         },
-        "refreshing": "Actualizando…"
+        "refreshing": "Actualizando…",
+        "versionUnavailable": "Versión no disponible"
       },
       "runDetail": {
         "open": "Ver detalle",
@@ -13321,7 +13323,8 @@
           "body": "Tenés {{ count }} correcciones sin publicar. Si salís, se pierden.",
           "stay": "Quedarme",
           "confirm": "Salir y descartar"
-        }
+        },
+        "caseWithoutOrder": "Sin número"
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",
@@ -13636,14 +13639,15 @@
           "vsHumanValue": "activa {{ baseline }} · candidata {{ candidate }}"
         },
         "divergentTitle": "Casos con más diferencia",
-        "delta": "{{ ref }}: activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
+        "delta": "{{ position }}. Activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
         "errors": {
           "sampleSize": "La cantidad de casos tiene que ser un entero de 1 a 100.",
           "threshold": "El umbral tiene que ser mayor que 0.",
           "noActive": "El curso no tiene una calibración activa con la que comparar.",
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
           "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
-        }
+        },
+        "unknownRubric": "Rúbrica no disponible"
       },
       "overlays": {
         "title": "Rúbrica propia del desafío",
@@ -17937,7 +17941,7 @@
       "telegram": {
         "title": "Telegram Personal",
         "description": "Recibí alertas y novedades directamente en tu chat privado con el bot institucional.",
-        "linked": "Vinculado (Chat ID: {{ chatId }})",
+        "linked": "Vinculado",
         "unlinked": "No vinculado",
         "bind": "Vincular Telegram",
         "unlink": "Desvincular",
@@ -18467,7 +18471,7 @@
     "legajo": "Legajo",
     "versionAria": "Versión {{ version }}",
     "namesUnavailableTitle": "Nombres no disponibles",
-    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que ves legajos o identificadores en lugar de los nombres. Los intentos se muestran igual.",
+    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que algunos alumnos aparecen sin nombre. Los intentos se muestran igual.",
     "late": "Entrega tardía",
     "baseScoreAbbr": "base: {{ score }}",
     "durationMinutes": "{{ count }} min",
@@ -18493,7 +18497,7 @@
       "selectCourseLabel": "Curso / Cohorte",
       "selectCoursePlaceholder": "Selecciona un curso",
       "manualCourseIdLabel": "ID del curso",
-      "manualCourseIdPlaceholder": "UUID del curso",
+      "manualCourseIdPlaceholder": "Código del curso",
       "switchToSelect": "Volver a la lista de cursos",
       "switchToManual": "Cargar el ID manualmente",
       "cancel": "Cancelar",

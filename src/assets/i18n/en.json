@@ -1676,7 +1676,7 @@
       "eventsTitle": "Events",
       "overviewLabel": "Horizontal event chronology",
       "overviewEmpty": "There are no events to place on the timeline yet.",
-      "sessionBand": "Session - {{ id }}",
+      "sessionBand": "Session",
       "clusterLabel": "{{ count }} nearby events from {{ timestamp }}. Show the first in the list.",
       "gapBreak": "Break",
       "gapUnexplained": "Unexplained",
@@ -11286,8 +11286,8 @@
       "summaryLocked": "will be shown as locked",
       "summaryHidden": "will be hidden",
       "summaryText": "The student must meet {{ combination }} of the {{ count }} conditions. Otherwise, the section {{ result }}.",
-      "configuredGroup": "Configured group ({{ id }})",
-      "configuredSection": "Configured section ({{ id }})",
+      "configuredGroup": "Configured group that is no longer available",
+      "configuredSection": "Configured section that is no longer available",
       "labels": {
         "DATE": "DATE",
         "GROUP": "GROUP",
@@ -12559,7 +12559,8 @@
         "detail": "Breakdown",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "No grade"
+        "noScore": "No grade",
+        "untitledChallenge": "Untitled challenge"
       },
       "cell": {
         "notStarted": "Not started",
@@ -13161,7 +13162,7 @@
         "locked": "Challenges that do not change",
         "lockedReason": "It already has graded attempts; it is not migrated.",
         "noChallenges": "The course has no challenges yet: the calibration applies to the ones created later.",
-        "challenge": "Challenge {{ id }}",
+        "challenge": "Challenge {{ position }}",
         "confirm": "Confirm activation",
         "confirming": "Activating…",
         "retryPreview": "Reload the list",
@@ -13286,7 +13287,8 @@
           "goldenSet": "Golden Set",
           "detail": "Detail"
         },
-        "refreshing": "Refreshing…"
+        "refreshing": "Refreshing…",
+        "versionUnavailable": "Version not available"
       },
       "runDetail": {
         "open": "View detail",
@@ -13321,7 +13323,8 @@
           "body": "You have {{ count }} corrections not yet published. If you leave, they are lost.",
           "stay": "Stay",
           "confirm": "Leave and discard"
-        }
+        },
+        "caseWithoutOrder": "No number"
       },
       "review": {
         "title": "Case {{ n }} · {{ dimension }}",
@@ -13636,14 +13639,15 @@
           "vsHumanValue": "active {{ baseline }} · candidate {{ candidate }}"
         },
         "divergentTitle": "Cases with the most difference",
-        "delta": "{{ ref }}: active {{ baseline }} · candidate {{ candidate }} · difference {{ delta }}",
+        "delta": "{{ position }}. Active {{ baseline }} · candidate {{ candidate }} · difference {{ delta }}",
         "errors": {
           "sampleSize": "The number of cases must be a whole number from 1 to 100.",
           "threshold": "The threshold must be above 0.",
           "noActive": "The course has no active calibration to compare with.",
           "invalid": "The server rejected the run: check that the candidate is not the active rubric and that the number of cases is not over the maximum.",
           "notFound": "The chosen rubric or Golden Set no longer exists in the course."
-        }
+        },
+        "unknownRubric": "Rubric not available"
       },
       "overlays": {
         "title": "Challenge own rubric",
@@ -17937,7 +17941,7 @@
       "telegram": {
         "title": "Personal Telegram",
         "description": "Receive alerts and updates directly in your private chat with the institutional bot.",
-        "linked": "Linked (Chat ID: {{ chatId }})",
+        "linked": "Linked",
         "unlinked": "Not linked",
         "bind": "Link Telegram",
         "unlink": "Unlink",
@@ -18467,7 +18471,7 @@
     "legajo": "Student ID",
     "versionAria": "Version {{ version }}",
     "namesUnavailableTitle": "Names unavailable",
-    "namesUnavailableMessage": "We couldn't load the course roster, so student numbers or identifiers are shown instead of names. Attempts are still listed.",
+    "namesUnavailableMessage": "We couldn't load the course roster, so some students are shown without a name. Attempts are still listed.",
     "late": "Late submission",
     "baseScoreAbbr": "base: {{ score }}",
     "durationMinutes": "{{ count }} min",
@@ -18493,7 +18497,7 @@
       "selectCourseLabel": "Course / Cohort",
       "selectCoursePlaceholder": "Select a course",
       "manualCourseIdLabel": "Course ID",
-      "manualCourseIdPlaceholder": "Course UUID",
+      "manualCourseIdPlaceholder": "Course code",
       "switchToSelect": "Back to the course list",
       "switchToManual": "Enter the ID manually",
       "cancel": "Cancel",
