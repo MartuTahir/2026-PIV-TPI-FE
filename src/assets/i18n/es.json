@@ -15101,6 +15101,9 @@
       "RELATED_TO": "Relacionado con"
     },
     "hiddenEdge": "(oculta)",
+    "hiddenUnit": "Unidad oculta para los estudiantes",
+    "unitStartNode": "Inicio de la unidad",
+    "unitEndNode": "Fin de la unidad",
     "minimap": "Minimapa",
     "fit": "Encuadrar",
     "connect": "Unir",

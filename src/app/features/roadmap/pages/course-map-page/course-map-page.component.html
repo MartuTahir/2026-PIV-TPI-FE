@@ -126,9 +126,13 @@
             <g
               class="map-group-box"
               [class.group-collapsed]="g.collapsed"
+              [class.group-hidden]="g.hidden"
               (click)="select(g.id)"
               (dblclick)="toggleCollapse(g.id)"
             >
+              @if (g.hidden) {
+                <title>{{ 'courseMap.hiddenUnit' | t }}</title>
+              }
               <rect
                 [attr.x]="g.x"
                 [attr.y]="g.y"
@@ -164,12 +168,16 @@
               </text>
             </g>
           }
-          <!-- Catalog Prerequisite Edges -->
+          <!-- Catalog relations between nodes: requires, recommends and the informative ones -->
           @for (e of edges(); track e.id) {
-            @if (e.kind === 'prereq') {
+            <!-- Containment lines stay in the model (minimap, counts) but are not drawn as edges. -->
+            @if (e.kind !== 'tree') {
               <g
                 class="map-edge-group"
                 [class.edge-selected]="selectedEdgeId() === e.id"
+                [class.edge-prereq]="e.kind === 'prereq'"
+                [class.edge-relation]="e.kind === 'relation'"
+                [class.edge-muted]="e.variant === 'muted'"
                 (click)="selectEdge(e.id); $event.stopPropagation()"
               >
                 <path
@@ -179,7 +187,6 @@
                   [class.edge-solid]="e.lineStyle === 'solid'"
                   [class.edge-dashed]="e.lineStyle === 'dashed'"
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
-                  [class.edge-prereq]="true"
                 />
                 <!-- Edge Label pill for catalog relations -->
                 @if (e.label) {
@@ -424,7 +431,7 @@
         <div class="side-box">
           <p>
             <strong>{{ 'courseMap.edgeType' | t }}:</strong>
-            {{ edge.relationType }}
+            {{ 'courseMap.edgeTypes.' + edge.relationType | t }}
           </p>
           <p>
             <strong>{{ 'courseMap.edgeSource' | t }}:</strong>
@@ -437,7 +444,7 @@
         </div>
 
         <div class="side-actions">
-          @if (edge.kind === 'prereq') {
+          @if (edge.removable) {
             <generic-button variant="danger" size="sm" class="wide" (click)="removeSelectedEdge()">
               {{ 'courseMap.deleteEdge' | t }}
             </generic-button>
@@ -469,6 +476,10 @@
         } @else if (s.kind === 'node' && s.available === false) {
           <generic-badge tone="gold" appearance="outline" size="sm">
             {{ 'courseMap.unavailable' | t }}
+          </generic-badge>
+        } @else if (s.kind === 'section' && s.hidden) {
+          <generic-badge tone="gold" appearance="outline" size="sm">
+            {{ 'courseMap.hiddenUnit' | t }}
           </generic-badge>
         }
         <p class="side-text">{{ s.detail }}</p>

@@ -1,8 +1,12 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+
+import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
@@ -22,8 +26,24 @@ import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
   type CatalogRelationType,
+  type GraphVisualVariant,
+  type RoadmapGraphView,
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
+import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
+import {
+  autoPosition,
+  CANVAS_TOP,
+  COLUMN_GAP,
+  layoutColumns,
+  MIN_SECTION_WIDTH,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  PADDING_X,
+  SECTION_GAP,
+  unitBox,
+  type NodePair,
+} from './map-layout';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -69,6 +89,8 @@ export interface N {
   height?: number;
   sectionId?: string;
   nodeType?: NodeType;
+  /** Start or end node the backend creates per unit (HU-64); it has no editable type. */
+  boundary?: 'start' | 'end';
   orderNumber?: number;
   url?: string;
   available?: boolean;
@@ -76,6 +98,10 @@ export interface N {
   visited?: boolean;
   passed?: boolean;
   ruleSummary?: string;
+  /** Only on units: false when Courses hides it from the student (the teacher still sees it). */
+  hidden?: boolean;
+  /** Only on units: nodes it holds, so a collapsed unit still says how many it keeps. */
+  nodeCount?: number;
 }
 
 export interface E {
@@ -86,12 +112,14 @@ export interface E {
   y1: number;
   x2: number;
   y2: number;
-  kind: 'tree' | 'prereq';
+  kind: 'tree' | 'prereq' | 'relation';
   relationType: CatalogRelationType;
   label?: string;
   lineStyle: 'solid' | 'dashed' | 'dotted';
   directed: boolean;
-  variant: 'default' | 'accent' | 'muted';
+  variant: GraphVisualVariant;
+  /** Whether the map can remove it, as the roadmap connection it came from is known. */
+  removable?: boolean;
   pathD?: string;
 }
 
@@ -115,6 +143,30 @@ export interface SectionGroupBounds {
   collapsed: boolean;
   nodeCount: number;
   biome?: string;
+  /** False when Courses hides the unit from the student; the map draws it dashed. */
+  hidden?: boolean;
+}
+
+/** A unit the map draws, from the graph view or, failing that, from the open roadmap. */
+interface UnitDraft {
+  id: string;
+  name: string;
+  visible: boolean;
+  sortOrder?: number;
+}
+
+/** A node the map draws, from the graph view or, failing that, from the open roadmap. */
+interface NodeDraft {
+  id: string;
+  label: string;
+  sectionId: string;
+  type?: NodeType;
+  boundary?: 'start' | 'end';
+  /** Saved position of the teacher's editor; null tells the map to lay the node out itself. */
+  x: number | null;
+  y: number | null;
+  sortOrder?: number;
+  available?: boolean;
 }
 
 interface Dlg {
@@ -154,10 +206,18 @@ const NODE_EMOJI: Record<NodeType, string> = {
   milestone: '🏁',
 };
 
+function nodeColorOf(type: NodeType | undefined): string {
+  return type ? NODE_COLOR[type] : 'var(--tpi-text-secondary)';
+}
+
 function nodeRadius(type: NodeType): number {
   if (type === 'theory') return 18;
   if (type === 'boss') return 24;
   return 20;
+}
+
+function boundaryEmoji(boundary: 'start' | 'end' | undefined): string {
+  return boundary === 'end' ? '🏁' : '🚩';
 }
 
 function linesFor(s: string, untitled: string): string[] {
@@ -227,12 +287,13 @@ export class CourseMapPageComponent {
   });
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
+  private readonly graphViewService = inject(RoadmapGraphViewService);
+  private readonly logger = inject(LoggerService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
   private static readonly MIN_ZOOM = 1.0;
   private static readonly MAX_ZOOM = 4;
-  private static readonly NODE_WIDTH = 230;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
@@ -262,172 +323,280 @@ export class CourseMapPageComponent {
     return SECTION_COLOR;
   }
 
+  /**
+   * What the graph read depends on. The roadmap identity is part of it because every mutation
+   * reloads it: the map then re-reads the graph instead of keeping a node the teacher just moved.
+   */
+  private readonly graphRequest = computed(() => ({
+    courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
+    roadmapId: this.store.roadmapId(),
+    groupId: this.store.selectedGroupId(),
+    revision: this.store.roadmap(),
+  }));
+
+  /**
+   * `GET /roadmaps/{id}/graph` (or `/courses/{courseId}/graph`), already resolved for the caller's
+   * role: nodes with their saved position, the five catalog relations, the units and the ones the
+   * student cannot see (T-18.5). Null while it loads, when it fails, or before a roadmap is open;
+   * the map then draws itself from the section DTOs, so a graph the backend cannot answer yet
+   * never leaves the teacher without a map.
+   */
+  private readonly graphView = toSignal<RoadmapGraphView | null>(
+    toObservable(this.graphRequest).pipe(
+      distinctUntilChanged(
+        (previous, current) =>
+          previous.courseCohortId === current.courseCohortId &&
+          previous.roadmapId === current.roadmapId &&
+          previous.groupId === current.groupId &&
+          previous.revision === current.revision,
+      ),
+      switchMap(request => {
+        if (!request.courseCohortId) return of(null);
+        const read = request.roadmapId
+          ? this.graphViewService.readRoadmapGraph(request.roadmapId, request.groupId)
+          : this.graphViewService.readCourseGraph(request.courseCohortId, request.groupId);
+        return read.pipe(
+          catchError((error: unknown) => {
+            this.logger.warn(
+              'The roadmap graph could not be read; drawing it from the roadmap sections',
+              error,
+            );
+            return of(null);
+          }),
+        );
+      }),
+    ),
+    { initialValue: null },
+  );
+
+  /** Units to draw, in the order the backend sends them; the roadmap is the fallback. */
+  private unitDrafts(): UnitDraft[] {
+    const view = this.graphView();
+    const units: UnitDraft[] = view?.groups.length
+      ? [...view.groups]
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+          .map(group => ({
+            id: group.id,
+            name: group.label,
+            visible: group.visible !== false,
+            sortOrder: group.sortOrder,
+          }))
+      : this.store.sections().map(section => ({
+          id: section.id,
+          name: section.name,
+          visible: section.visible !== false,
+          sortOrder: section.order,
+        }));
+    // A node whose unit the answer did not carry is still drawn, in its own column: dropping it
+    // would take a node the teacher can edit out of the map.
+    const known = new Set(units.map(unit => unit.id));
+    for (const draft of this.nodeDrafts()) {
+      if (!draft.sectionId || known.has(draft.sectionId)) continue;
+      known.add(draft.sectionId);
+      const section = this.store.sectionById(draft.sectionId);
+      units.push({
+        id: draft.sectionId,
+        name: section?.name ?? draft.sectionId,
+        visible: section ? section.visible !== false : true,
+      });
+    }
+    return units;
+  }
+
+  /** Nodes to draw, with the position the teacher saved (null when it was never moved). */
+  private nodeDrafts(): NodeDraft[] {
+    const view = this.graphView();
+    if (view) {
+      return view.nodes.map(node => ({
+        id: node.id,
+        label: node.label,
+        sectionId: node.groupId ?? '',
+        type: node.type,
+        boundary: node.boundary,
+        x: node.x ?? null,
+        y: node.y ?? null,
+        sortOrder: node.sortOrder,
+        available: node.available,
+      }));
+    }
+    return this.store.sections().flatMap(section =>
+      section.activities.map(activity => ({
+        id: activity.id,
+        label: activity.name,
+        sectionId: section.id,
+        type: activity.type,
+        x: null,
+        y: null,
+        sortOrder: activity.sortOrder,
+        available: activity.available ?? true,
+      })),
+    );
+  }
+
+  /** Pairs that order the columns of a unit: only `requires` blocks, so only it moves a node. */
+  private prerequisitePairs(): NodePair[] {
+    const view = this.graphView();
+    if (view) {
+      return view.edges
+        .filter(edge => edge.relationType === 'REQUIRES')
+        .map(edge => ({ from: edge.source, to: edge.target }));
+    }
+    return this.store.connections().map(connection => ({
+      from: connection.nodeOriginId,
+      to: connection.nodeDestinationId,
+    }));
+  }
+
   readonly nodes = computed<N[]>(() => {
-    const roadmap = this.store.roadmap();
-    if (!roadmap) return [];
     this.i18n.lang();
+    const view = this.graphView();
+    if (!this.store.roadmap() && !view) return [];
+
+    const units = this.unitDrafts();
+    const drafts = this.nodeDrafts();
+    const prerequisites = this.prerequisitePairs();
+    const hide = new Set(this.collapsed());
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
-    const hide = new Set(this.collapsed());
-
-    const NODE_WIDTH = 230;
-    const NODE_HEIGHT = 74;
-    const COL_GAP = 50;
-    const ROW_GAP = 24;
-    const PADDING_X = 24;
-    const HEADER_H = 44;
-    const PADDING_Y = 20;
-    const SECTION_GAP = 80;
+    const activities = new Map(this.allActivities().map(activity => [activity.id, activity]));
 
     const ns: N[] = [];
     let activityIndex = 0;
-
     let currentSectionX = 0;
-    for (const u of roadmap.sections) {
-      if (hide.has(u.id)) {
-        const uWidth = 260;
-        const uHeight = 60;
+
+    for (const unit of units) {
+      const members = drafts
+        .filter(draft => draft.sectionId === unit.id)
+        .map((draft, index) => ({ draft, order: draft.sortOrder ?? index + 1 }))
+        .sort((a, b) => a.order - b.order)
+        .map(entry => entry.draft);
+
+      if (hide.has(unit.id)) {
+        // A collapsed unit keeps only its header: its nodes and their edges go with it.
         ns.push({
-          id: u.id,
-          label: u.name,
+          id: unit.id,
+          label: unit.name,
           kind: 'section',
-          detail: u.name,
+          detail: unit.name,
           color: SECTION_COLOR,
-          x: currentSectionX + uWidth / 2,
-          y: 70,
+          x: currentSectionX + MIN_SECTION_WIDTH / 2,
+          y: CANVAS_TOP,
           r: 26,
-          width: uWidth,
-          height: uHeight,
+          width: MIN_SECTION_WIDTH,
+          height: 60,
+          hidden: !unit.visible,
+          nodeCount: members.length,
         });
-        currentSectionX += uWidth + SECTION_GAP;
+        currentSectionX += MIN_SECTION_WIDTH + SECTION_GAP;
         continue;
       }
 
-      // Determine column based on prerequisites within the roadmap
-      const colMap = new Map<string, number>();
-      for (const a of u.activities) {
-        colMap.set(a.id, 0);
-      }
-      let changed = true;
-      let it = 0;
-      while (changed && it < u.activities.length) {
-        changed = false;
-        it++;
-        for (const conn of roadmap.connections) {
-          if (colMap.has(conn.nodeOriginId) && colMap.has(conn.nodeDestinationId)) {
-            const originCol = colMap.get(conn.nodeOriginId)!;
-            const destCol = colMap.get(conn.nodeDestinationId)!;
-            if (destCol <= originCol) {
-              colMap.set(conn.nodeDestinationId, originCol + 1);
-              changed = true;
-            }
-          }
-        }
+      const byColumn = new Map<number, NodeDraft[]>();
+      const columns = layoutColumns(
+        members.map(member => member.id),
+        prerequisites,
+      );
+      for (const member of members) {
+        const column = columns.get(member.id) ?? 0;
+        byColumn.set(column, [...(byColumn.get(column) ?? []), member]);
       }
 
-      const byCol = new Map<number, Activity[]>();
-      for (const a of u.activities) {
-        const c = colMap.get(a.id) ?? 0;
-        const list = byCol.get(c) ?? [];
-        list.push(a);
-        byCol.set(c, list);
-      }
+      const totalColumns = byColumn.size > 0 ? Math.max(...byColumn.keys()) + 1 : 1;
+      const contentWidth =
+        PADDING_X * 2 + totalColumns * NODE_WIDTH + (totalColumns - 1) * COLUMN_GAP;
+      const minWidth = Math.max(240, unit.name.length * 8 + 80);
 
-      const totalCols = byCol.size > 0 ? Math.max(...byCol.keys()) + 1 : 1;
-      let maxRowsInCol = 1;
-      for (const acts of byCol.values()) {
-        if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
-      }
-
-      const minHeaderWidth = Math.max(240, u.name.length * 8 + 80);
-      const contentWidth = PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP;
-      const uWidth = Math.max(minHeaderWidth, contentWidth);
-      const uHeight =
-        HEADER_H +
-        PADDING_Y +
-        maxRowsInCol * NODE_HEIGHT +
-        (maxRowsInCol - 1) * ROW_GAP +
-        PADDING_Y;
-
-      ns.push({
-        id: u.id,
-        label: u.name,
-        kind: 'section',
-        detail: u.name,
-        color: SECTION_COLOR,
-        x: currentSectionX + uWidth / 2,
-        y: 70,
-        r: 26,
-        width: uWidth,
-        height: uHeight,
+      const placed = members.map((member): N => {
+        const column = columns.get(member.id) ?? 0;
+        const row = (byColumn.get(column) ?? []).indexOf(member);
+        const auto = autoPosition(column, row, currentSectionX);
+        activityIndex++;
+        const activity = activities.get(member.id);
+        const type = member.type ?? activity?.type;
+        return {
+          id: member.id,
+          label: member.label,
+          kind: 'node',
+          detail: this.detailOfNode(member, activity),
+          color: nodeColorOf(type),
+          // A saved position is the teacher's own layout; without one the map keeps its columns.
+          x: member.x ?? auto.x,
+          y: member.y ?? auto.y,
+          r: type ? nodeRadius(type) : 18,
+          width: NODE_WIDTH,
+          height: NODE_HEIGHT,
+          sectionId: unit.id,
+          nodeType: type,
+          boundary: member.boundary,
+          url: activity?.resourceUrl,
+          available: member.available ?? activity?.available ?? true,
+          challengeUnavailable: activity?.challengeUnavailable ?? false,
+          visited: done.has(member.id),
+          passed: passed.has(member.id),
+          ruleSummary: this.ruleSummaryOf(activity),
+          orderNumber: activityIndex,
+        };
       });
 
-      for (const [col, acts] of byCol.entries()) {
-        acts.forEach((a, row) => {
-          activityIndex++;
-          const nx = currentSectionX + PADDING_X + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2;
-          const ny = 70 + HEADER_H + PADDING_Y + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2;
-          const ruleNode = combinedRuleOf(a);
-          const ruleSummary = ruleNode
-            ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
-            : undefined;
-
-          ns.push({
-            id: a.id,
-            label: a.name,
-            kind: 'node',
-            detail: nodeDetail(this.i18n, a),
-            color: NODE_COLOR[a.type],
-            x: nx,
-            y: ny,
-            r: nodeRadius(a.type),
-            width: NODE_WIDTH,
-            height: NODE_HEIGHT,
-            sectionId: u.id,
-            nodeType: a.type,
-            url: a.resourceUrl,
-            available: a.available ?? true,
-            challengeUnavailable: a.challengeUnavailable ?? false,
-            visited: done.has(a.id),
-            passed: passed.has(a.id),
-            ruleSummary,
-            orderNumber: activityIndex,
-          });
-        });
-      }
-
-      currentSectionX += uWidth + SECTION_GAP;
+      const box = unitBox(placed, currentSectionX, Math.max(minWidth, contentWidth));
+      ns.push({
+        id: unit.id,
+        label: unit.name,
+        kind: 'section',
+        detail: unit.name,
+        color: SECTION_COLOR,
+        x: box.left + box.width / 2,
+        y: box.top,
+        r: 26,
+        width: box.width,
+        height: box.height,
+        hidden: !unit.visible,
+        nodeCount: members.length,
+      });
+      ns.push(...placed);
+      currentSectionX = box.left + box.width + SECTION_GAP;
     }
 
     return ns;
   });
 
+  /** Detail line of a node card: what the roadmap knows of it, else its translated type. */
+  private detailOfNode(draft: NodeDraft, activity: Activity | undefined): string {
+    if (activity) return nodeDetail(this.i18n, activity);
+    if (draft.type) return this.i18n.t(NODE_TYPE_LABEL[draft.type]);
+    if (draft.boundary) {
+      return this.i18n.t(
+        draft.boundary === 'start' ? 'courseMap.unitStartNode' : 'courseMap.unitEndNode',
+      );
+    }
+    return '';
+  }
+
+  /** Rule pill of a node, when the roadmap carries a rule for it (the graph view does not). */
+  private ruleSummaryOf(activity: Activity | undefined): string | undefined {
+    if (!activity || !combinedRuleOf(activity)) return undefined;
+    return `${prerequisiteModeOf(activity)} (${prerequisitesOf(this.store.connections(), activity.id).length})`;
+  }
+
   readonly groupBounds = computed<SectionGroupBounds[]>(() => {
-    const roadmap = this.store.roadmap();
-    if (!roadmap) return [];
-    const hide = new Set(this.collapsed());
     const ns = this.nodes();
-
-    return roadmap.sections.map(section => {
-      const sectionNode = ns.find(n => n.id === section.id);
-      const isCollapsed = hide.has(section.id);
-      const sx = sectionNode ? sectionNode.x : 0;
-      const sy = sectionNode ? sectionNode.y : 70;
-      const sw = sectionNode?.width ?? 300;
-      const sh = sectionNode?.height ?? (isCollapsed ? 60 : 150);
-
-      return {
+    const hide = new Set(this.collapsed());
+    return ns
+      .filter(node => node.kind === 'section')
+      .map(section => ({
         id: section.id,
-        name: section.name,
-        x: sx - sw / 2,
-        y: sy,
-        width: sw,
-        height: sh,
-        collapsed: isCollapsed,
-        nodeCount: section.activities.length,
-        biome: section.biome,
-      };
-    });
+        name: section.label,
+        x: section.x - (section.width ?? MIN_SECTION_WIDTH) / 2,
+        y: section.y,
+        width: section.width ?? MIN_SECTION_WIDTH,
+        height: section.height ?? 150,
+        collapsed: hide.has(section.id),
+        nodeCount:
+          section.nodeCount ??
+          ns.filter(node => node.kind === 'node' && node.sectionId === section.id).length,
+        biome: this.store.sectionById(section.id)?.biome,
+        hidden: section.hidden ?? false,
+      }));
   });
 
   readonly unitFlows = computed<UnitFlow[]>(() => {
@@ -458,98 +627,139 @@ export class CourseMapPageComponent {
   });
 
   readonly edges = computed<E[]>(() => {
-    const roadmap = this.store.roadmap();
-    if (!roadmap) return [];
     this.i18n.lang();
-    const byId = new Map(this.nodes().map(n => [n.id, n]));
+    const view = this.graphView();
+    if (!this.store.roadmap() && !view) return [];
+    const drawn = this.nodes();
+    const byId = new Map(drawn.map(node => [node.id, node]));
     const hide = new Set(this.collapsed());
     const es: E[] = [];
 
-    const link = (
-      id: string,
-      f: string,
-      t: string,
-      kind: E['kind'],
-      relType: CatalogRelationType,
-      label?: string,
-    ): void => {
-      const p = byId.get(f);
-      const q = byId.get(t);
-      if (p && q) {
-        let x1 = p.x;
-        let y1 = p.y;
-        let x2 = q.x;
-        let y2 = q.y;
+    const link = (edge: {
+      id: string;
+      source: string;
+      target: string;
+      kind: E['kind'];
+      relationType: CatalogRelationType;
+      label: string;
+      lineStyle: E['lineStyle'];
+      directed: boolean;
+      variant: E['variant'];
+      removable?: boolean;
+    }): void => {
+      const p = byId.get(edge.source);
+      const q = byId.get(edge.target);
+      if (!p || !q) return;
+      if (es.some(existing => existing.id === edge.id)) return;
+      let x1 = p.x;
+      let y1 = p.y;
+      let x2 = q.x;
+      let y2 = q.y;
 
-        if (kind === 'prereq') {
-          if (p.kind === 'node' && p.sectionId && hide.has(p.sectionId)) {
-            const groupNode = byId.get(p.sectionId);
-            if (groupNode) {
-              x1 = groupNode.x;
-              y1 = groupNode.y;
-            }
-          }
-          if (q.kind === 'node' && q.sectionId && hide.has(q.sectionId)) {
-            const groupNode = byId.get(q.sectionId);
-            if (groupNode) {
-              x2 = groupNode.x;
-              y2 = groupNode.y;
-            }
-          }
+      if (p.kind === 'node' && p.sectionId && hide.has(p.sectionId)) {
+        const groupNode = byId.get(p.sectionId);
+        if (groupNode) {
+          x1 = groupNode.x;
+          y1 = groupNode.y;
         }
-
-        const halfW = CourseMapPageComponent.NODE_WIDTH / 2;
-        const startX = p.kind === 'node' ? x1 + halfW : x1;
-        const startY = y1;
-        const endX = q.kind === 'node' ? x2 - halfW : x2;
-        const endY = y2;
-        const dx = Math.abs(endX - startX);
-
-        let pathD = '';
-        if (endX >= startX) {
-          const cx1 = startX + Math.max(dx * 0.45, 30);
-          const cx2 = endX - Math.max(dx * 0.45, 30);
-          pathD = `M ${startX} ${startY} C ${cx1} ${startY}, ${cx2} ${endY}, ${endX} ${endY}`;
-        } else {
-          const cy = Math.max(startY, endY) + 70;
-          pathD = `M ${startX} ${startY} C ${startX + 50} ${cy}, ${endX - 50} ${cy}, ${endX} ${endY}`;
-        }
-
-        const lineStyle =
-          relType === 'REQUIRES' ? 'solid' : relType === 'RECOMMENDS' ? 'dashed' : 'dotted';
-        const directed = relType !== 'RELATED_TO';
-        const defaultLabel = this.i18n.t(`courseMap.edgeTypes.${relType}`);
-
-        es.push({
-          id,
-          source: f,
-          target: t,
-          x1,
-          y1,
-          x2,
-          y2,
-          kind,
-          relationType: relType,
-          label: label ?? defaultLabel,
-          lineStyle,
-          directed,
-          variant: 'default',
-          pathD,
-        });
       }
+      if (q.kind === 'node' && q.sectionId && hide.has(q.sectionId)) {
+        const groupNode = byId.get(q.sectionId);
+        if (groupNode) {
+          x2 = groupNode.x;
+          y2 = groupNode.y;
+        }
+      }
+
+      const halfWidth = NODE_WIDTH / 2;
+      const startX = p.kind === 'node' ? x1 + halfWidth : x1;
+      const startY = y1;
+      const endX = q.kind === 'node' ? x2 - halfWidth : x2;
+      const endY = y2;
+      const dx = Math.abs(endX - startX);
+
+      let pathD = '';
+      if (endX >= startX) {
+        const cx1 = startX + Math.max(dx * 0.45, 30);
+        const cx2 = endX - Math.max(dx * 0.45, 30);
+        pathD = `M ${startX} ${startY} C ${cx1} ${startY}, ${cx2} ${endY}, ${endX} ${endY}`;
+      } else {
+        const cy = Math.max(startY, endY) + 70;
+        pathD = `M ${startX} ${startY} C ${startX + 50} ${cy}, ${endX - 50} ${cy}, ${endX} ${endY}`;
+      }
+
+      es.push({ ...edge, x1, y1, x2, y2, pathD });
     };
 
-    for (const u of roadmap.sections) {
-      for (const a of u.activities) {
-        link(`tree-${u.id}-${a.id}`, u.id, a.id, 'tree', 'PART_OF');
-      }
+    // Containment: every node belongs to its unit. The graph view does not need to repeat it.
+    for (const node of drawn) {
+      if (node.kind !== 'node' || !node.sectionId) continue;
+      link({
+        id: `tree-${node.sectionId}-${node.id}`,
+        source: node.sectionId,
+        target: node.id,
+        kind: 'tree',
+        relationType: 'PART_OF',
+        label: this.i18n.t('courseMap.edgeTypes.PART_OF'),
+        lineStyle: 'dotted',
+        directed: true,
+        variant: 'default',
+      });
     }
 
-    for (const c of roadmap.connections) {
-      link(c.id, c.nodeOriginId, c.nodeDestinationId, 'prereq', 'REQUIRES');
+    if (view) {
+      for (const edge of view.edges) {
+        const source = byId.get(edge.source);
+        const target = byId.get(edge.target);
+        if (!source || !target) continue;
+        // The containment columns above already draw a unit holding its nodes.
+        if (source.kind === 'section' && edge.relationType === 'PART_OF') continue;
+        const relationType = edge.relationType ?? 'RELATED_TO';
+        const requires = relationType === 'REQUIRES';
+        // A `requires` edge is removed through the roadmap connection it came from.
+        const connectionId = requires ? this.connectionIdOf(edge.source, edge.target) : undefined;
+        link({
+          id: connectionId ?? edge.id,
+          source: edge.source,
+          target: edge.target,
+          kind: requires ? 'prereq' : 'relation',
+          relationType,
+          label: edge.label ?? this.i18n.t(`courseMap.edgeTypes.${relationType}`),
+          lineStyle: edge.lineStyle ?? 'solid',
+          directed: edge.directed ?? true,
+          variant: edge.variant === 'muted' ? 'muted' : 'default',
+          removable: connectionId !== undefined,
+        });
+      }
+      return es;
+    }
+
+    // Fallback: the roadmap only knows prerequisites, so that is all the map can draw.
+    for (const connection of this.store.connections()) {
+      link({
+        id: connection.id,
+        source: connection.nodeOriginId,
+        target: connection.nodeDestinationId,
+        kind: 'prereq',
+        relationType: 'REQUIRES',
+        label: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
+        lineStyle: 'solid',
+        directed: true,
+        variant: 'default',
+        removable: true,
+      });
     }
     return es;
   });
+
+  /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */
+  private connectionIdOf(source: string, target: string): string | undefined {
+    return this.store
+      .connections()
+      .find(
+        connection => connection.nodeOriginId === source && connection.nodeDestinationId === target,
+      )?.id;
+  }
 
   readonly selected = computed(() => this.nodes().find(n => n.id === this.selId()) ?? null);
   readonly selectedActivity = computed<Activity | null>(() => {
@@ -611,9 +821,10 @@ export class CourseMapPageComponent {
     return { x: curX, y: curY, width: curW, height: curH };
   });
 
-  emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
+  emojiFor(n: Pick<N, 'kind' | 'nodeType' | 'boundary'>): string {
     if (n.kind === 'course') return '🏰';
     if (n.kind === 'section') return '🌍';
+    if (n.boundary) return boundaryEmoji(n.boundary);
     return NODE_EMOJI[n.nodeType ?? 'theory'];
   }
 
@@ -842,7 +1053,7 @@ export class CourseMapPageComponent {
 
   removeSelectedEdge(): void {
     const edge = this.selectedEdge();
-    if (edge?.kind !== 'prereq') return;
+    if (edge?.kind !== 'prereq' || !edge.removable) return;
     this.store.removeConnection(edge.id);
     this.selectedEdgeId.set(null);
   }

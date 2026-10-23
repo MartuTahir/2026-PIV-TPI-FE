@@ -15101,6 +15101,9 @@
       "RELATED_TO": "Related to"
     },
     "hiddenEdge": "(hidden)",
+    "hiddenUnit": "Unit hidden from students",
+    "unitStartNode": "Unit start",
+    "unitEndNode": "Unit end",
     "minimap": "Minimap",
     "fit": "Fit to screen",
     "connect": "Connect",

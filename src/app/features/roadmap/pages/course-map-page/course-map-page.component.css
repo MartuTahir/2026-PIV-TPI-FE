@@ -178,14 +178,38 @@
   stroke-dasharray: 2 4;
 }
 
-.map-edge-line.edge-prereq {
+.map-edge-line.edge-tree {
+  stroke: var(--border-subtle);
+  opacity: 0.3;
+}
+
+/* Only `requires` blocks, so only it is drawn as the primary path. */
+.map-edge-group.edge-prereq .map-edge-line {
   stroke: var(--tpi-primary);
   stroke-width: 2.5;
 }
 
-.map-edge-line.edge-tree {
-  stroke: var(--border-subtle);
-  opacity: 0.3;
+/* Informative relations sit behind the paths the student has to follow. */
+.map-edge-group.edge-relation .map-edge-line {
+  stroke-width: 2;
+  opacity: 0.85;
+}
+
+/* A relation Courses hides from the student stays on the teacher's map, muted. */
+.map-edge-group.edge-muted .map-edge-line {
+  stroke: var(--tpi-text-secondary);
+  opacity: 0.4;
+}
+
+/* A unit Courses hides from the student keeps its place, dashed. */
+.map-group-box.group-hidden .group-rect {
+  stroke-dasharray: 8 5;
+  stroke: var(--tpi-text-secondary);
+  opacity: 0.7;
+}
+
+.map-group-box.group-hidden .group-title {
+  fill: var(--tpi-text-secondary);
 }
 
 .map-edge-group.edge-selected .map-edge-line {
@@ -204,6 +228,11 @@
   fill: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 700;
+}
+
+.map-edge-group.edge-muted .edge-label-text {
+  fill: var(--tpi-text-secondary);
+  opacity: 0.7;
 }
 
 .map-node-card-hit {
