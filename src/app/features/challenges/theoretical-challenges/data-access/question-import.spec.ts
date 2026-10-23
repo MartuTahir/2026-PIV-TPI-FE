@@ -163,7 +163,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
     });
   });
 
-  it('shows why the bank rejected a question', () => {
+  it('answers with generic copy when the 400 rejection code is not cataloged (UUID-015)', () => {
     expect(
       importFailureReason(
         new HttpErrorResponse({
@@ -171,7 +171,9 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
           error: { message: 'statement: item.statement.too_long' },
         }),
       ),
-    ).toBe('El banco la rechazó: statement: item.statement.too_long');
+    ).toBe(
+      'El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
+    );
   });
 
   const rejection = (status: number, message?: string): HttpErrorResponse =>
@@ -199,7 +201,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
       importFailureReason(
         bankProblem(400, 'criterion.answers: item.criterion.short_answer.answers_min_size'),
       ),
-    ).toBe('El banco la rechazó: criterion.answers: item.criterion.short_answer.answers_min_size');
+    ).toBe('El banco la rechazó: Debe ingresar al menos una respuesta válida');
   });
 
   it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {

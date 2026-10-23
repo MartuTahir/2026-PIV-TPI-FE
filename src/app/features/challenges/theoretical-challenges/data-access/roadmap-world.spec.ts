@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
 import {
@@ -84,14 +85,40 @@ describe('ChallengeWorldService (HU74, contract with roadmap)', () => {
     expect(course).toBeNull();
   });
 
-  it('falls back to the meadow on a biome the front has no art for', () => {
+  it('falls back to the meadow on a biome the front has no art for, but still gives its course', () => {
     get.mockReturnValue(of(answer('WILD_WEST')));
     const worlds = service();
 
     const course = resolve(worlds, 'ch-1');
 
     expect(worlds.world()).toBe(DEFAULT_WORLD);
-    expect(course).toBeNull();
+    // The student's pet lives in that course, so it is still asked for there.
+    expect(course).toBe('co-1');
+  });
+
+  it('draws the world whatever the case or the spaces roadmap sent it in', () => {
+    get.mockReturnValue(of(answer(' pirate_island ')));
+    const worlds = service();
+
+    resolve(worlds, 'ch-1');
+
+    expect(worlds.world()).toBe('PIRATE_ISLAND');
+  });
+
+  it('warns when it falls back, so "roadmap said meadow" is told from "roadmap did not answer"', () => {
+    const warn = vi.fn();
+    TestBed.overrideProvider(LoggerService, { useValue: { warn } });
+    get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    resolve(service(), 'ch-1');
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    get.mockReturnValueOnce(of(answer('WILD_WEST')));
+    resolve(service(), 'ch-1');
+    expect(warn).toHaveBeenCalledTimes(2);
+
+    get.mockReturnValueOnce(of(answer('SNOW')));
+    resolve(service(), 'ch-1');
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
   it('does not call roadmap for an attempt without a challenge', () => {

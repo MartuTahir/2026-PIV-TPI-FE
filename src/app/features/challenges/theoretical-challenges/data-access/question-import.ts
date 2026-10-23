@@ -8,7 +8,12 @@ import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
 import { sumPoints } from './draft-review.rules';
 import { httpFailureOf } from './question-generator.rules';
-import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
+import {
+  TheoryItem,
+  TheoryItemRequest,
+  TheoryItemType,
+  translateProblemCodes,
+} from './theory-bank.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
 import { MAX_CATEGORIES_PER_ITEM } from './item-category.models';
@@ -251,13 +256,17 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
   switch (failure.status) {
     case 0:
       return t('theoretical.draftReview.importErrors.offline');
-    case 400:
+    case 400: {
       if (message.includes('item.origin.course_mismatch')) {
         return t('theoretical.draftReview.importErrors.courseMismatch');
       }
-      return message !== ''
-        ? t('theoretical.draftReview.importErrors.rejected', { message })
-        : t('theoretical.draftReview.importErrors.failed');
+      // UUID-015: only cataloged rejection codes are shown, translated; an arbitrary
+      // server string falls back to a generic localized copy instead of being interpolated.
+      const rejection = message !== '' ? translateProblemCodes(t, message) : null;
+      return rejection !== null
+        ? t('theoretical.draftReview.importErrors.rejected', { message: rejection })
+        : t('theoretical.draftReview.importErrors.rejectedGeneric');
+    }
     case 403:
       // item.course.not_teacher: also a read-only teacher, and a user id that is not a UUID.
       return t('theoretical.draftReview.importErrors.forbidden');
