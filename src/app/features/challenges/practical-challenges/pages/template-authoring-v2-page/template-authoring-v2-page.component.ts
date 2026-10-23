@@ -1845,6 +1845,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.baselineNotice.set(false);
           this.clearDraft();
           this.refreshBaselineAfterSave(this.challengeId());
+          // The resource is shared by every page instance: keep it fresh so a later visit does not
+          // seed from the pre-save files. The editor refs come from the read above, never from it.
+          this.filesResource.reload();
           this.service.contentStatus.reload();
           // Each save of a bug-fixing template runs its tests against the original code again.
           if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
