@@ -20,6 +20,18 @@ export interface CourseRoadmap {
   /** The course was archived in Courses: every roadmap of it is read-only. */
   readonly archived: boolean;
   readonly createdAt: string;
+  /**
+   * Every student of the course sees it (HU-61); when false, only those of `groupIds`. Missing
+   * from a backend without HU-61 (T-61.1), which means everyone, as before.
+   */
+  readonly visibleToAll?: boolean;
+  /** Courses groups that see it when it is not for everyone. Empty or missing when it is. */
+  readonly groupIds?: readonly string[];
+}
+
+/** Whether only some groups see the roadmap; a backend without HU-61 means everyone. */
+export function isForSomeGroups(roadmap: CourseRoadmap): boolean {
+  return roadmap.visibleToAll === false;
 }
 
 /** Course settings of the roadmap service (T-57.1). */
@@ -69,6 +81,8 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   'course.not-owner': 'notOwner',
   'roadmap.not-found-by-id': 'notFound',
   'roadmap.conflict': 'conflict',
+  'roadmap.groups-required': 'groupsRequired',
+  'roadmap.group-unknown': 'groupUnknown',
 };
 
 /** i18n key (under `courseRoadmaps.errors`) of the message for a backend error code. */

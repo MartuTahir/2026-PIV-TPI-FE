@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
 
 import {
   GenericButton,
@@ -35,13 +36,17 @@ const MAX_QUESTION_LENGTH = 1000;
  */
 @Component({
   selector: 'app-attempt-tutor-panel',
-  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea, MascotComponent, TPipe],
   template: `
     <aside class="tutor-panel" [attr.aria-label]="'practicalUi.tutor.ariaLabel' | t">
       <header class="tutor-panel__header">
-        <div class="tutor-panel__heading">
-          <h2 class="tutor-panel__title">{{ 'practicalUi.tutor.title' | t }}</h2>
-          <p class="tutor-panel__subtitle">{{ 'practicalUi.tutor.subtitle' | t }}</p>
+        <div class="tutor-panel__brand">
+          <!-- Decorative: the status, the limit and the errors have their own text. -->
+          <app-mascot inline class="tutor-panel__mascot" [mood]="mood()" />
+          <div class="tutor-panel__heading">
+            <h2 class="tutor-panel__title">{{ 'practicalUi.tutor.title' | t }}</h2>
+            <p class="tutor-panel__subtitle">{{ 'practicalUi.tutor.subtitle' | t }}</p>
+          </div>
         </div>
         <generic-button variant="ghost" size="sm" (click)="closed.emit()">
           {{ 'practicalUi.tutor.hide' | t }}
@@ -135,6 +140,18 @@ const MAX_QUESTION_LENGTH = 1000;
         gap: 0.75rem;
         padding: 1rem;
         border-bottom: 1px solid var(--tpi-border, #e5e7eb);
+      }
+
+      .tutor-panel__brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+      }
+
+      .tutor-panel__mascot {
+        width: 2.75rem;
+        flex: none;
       }
 
       .tutor-panel__heading {
@@ -311,6 +328,20 @@ export class AttemptTutorPanelComponent {
       !this.usageLimitReached() &&
       this.draft().trim().length > 0,
   );
+
+  /**
+   * How the mascot looks: switched off at the usage limit, thinking while a question is in
+   * flight, startled by the error of the last one and resting otherwise.
+   */
+  readonly mood = computed<MascotMood>(() => {
+    if (this.usageLimitReached()) {
+      return 'offline';
+    }
+    if (this.sending()) {
+      return 'thinking';
+    }
+    return this.error() ? 'oops' : 'idle';
+  });
 
   /**
    * Contextual explanation shown next to the submit action.

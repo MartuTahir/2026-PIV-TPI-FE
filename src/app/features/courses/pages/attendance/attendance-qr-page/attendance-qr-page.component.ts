@@ -103,7 +103,20 @@ interface PollKey {
       <div class="loading">
         <generic-skeleton variant="card" aria-hidden="true" />
       </div>
-    } @else if (detail.error() || !detail.value()) {
+    } @else if (detail.error()) {
+      <generic-empty-state
+        role="status"
+        [title]="'courses.attendance.qr.loadErrorTitle' | t"
+        [description]="'courses.attendance.qr.loadErrorBody' | t"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="detail.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+        <a action genericButton variant="primary" size="sm" [routerLink]="startLink()">
+          {{ 'courses.attendance.manual.backToStart' | t }}
+        </a>
+      </generic-empty-state>
+    } @else if (!detail.value()) {
       <generic-empty-state
         role="status"
         [title]="'courses.attendance.qr.loadErrorTitle' | t"
@@ -189,10 +202,26 @@ interface PollKey {
                   }
 
                   @if (filteredAlerts().length === 0) {
-                    <generic-empty-state
-                      [title]="'courses.attendance.qr.alerts.emptyTitle' | t"
-                      [description]="'courses.attendance.qr.alerts.emptyBody' | t"
-                    />
+                    @if (isAlertFilterActive()) {
+                      <generic-empty-state
+                        [title]="'common.states.filtered.title' | t"
+                        [description]="'common.states.filtered.description' | t"
+                      >
+                        <generic-button
+                          action
+                          variant="secondary"
+                          size="sm"
+                          (click)="clearAlertFilters()"
+                        >
+                          {{ 'common.actions.clearFilters' | t }}
+                        </generic-button>
+                      </generic-empty-state>
+                    } @else {
+                      <generic-empty-state
+                        [title]="'courses.attendance.qr.alerts.emptyTitle' | t"
+                        [description]="'courses.attendance.qr.alerts.emptyBody' | t"
+                      />
+                    }
                   } @else {
                     <ul class="alert-list">
                       @for (alert of filteredAlerts(); track alert.id) {
@@ -518,6 +547,13 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   private leaveAnswer?: (canLeave: boolean) => void;
   protected readonly levelFilter = signal<string>('');
   protected readonly networkFilter = signal<string>('');
+  protected readonly isAlertFilterActive = computed(
+    () => this.levelFilter() !== '' || this.networkFilter() !== '',
+  );
+  protected clearAlertFilters(): void {
+    this.levelFilter.set('');
+    this.networkFilter.set('');
+  }
   protected readonly isChangingStatus = signal(false);
   /** The alert list can be folded away to leave the roster in view. */
   protected readonly showAlerts = signal(false);

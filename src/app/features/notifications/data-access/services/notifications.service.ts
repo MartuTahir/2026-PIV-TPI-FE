@@ -8,7 +8,6 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
-import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import {
   isNotificationStreamEvent,
   type ExecuteActionResponse,
@@ -69,7 +68,6 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly reviews = inject(AppealReviewState);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
@@ -401,27 +399,11 @@ export class NotificationsService {
     if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
       this.termsNoticesState.update(count => count + 1);
     }
-    this.applyAppealVerdict(notification);
     if (!this.isChatNotification(notification)) {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
       this.markAsRead(notification.id);
-    }
-  }
-
-  /**
-   * Passes the verdict of one appeal on to the message it was about. The title and the
-   * body are free text, so the decision uses the fields the backend sets for it; without
-   * them no message is touched.
-   */
-  private applyAppealVerdict(notification: UserNotification): void {
-    const type = notification.notificationType?.trim().toUpperCase() ?? '';
-    const verdict = notification.resolutionStatus;
-    const messageId = notification.messageId;
-    if (type !== 'APPEAL_RESOLUTION' || !messageId) return;
-    if (verdict === 'ACCEPTED' || verdict === 'REJECTED') {
-      this.reviews.resolve(messageId, verdict);
     }
   }
 

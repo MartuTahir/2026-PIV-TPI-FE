@@ -2,10 +2,12 @@ import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
 
 import {
@@ -14,16 +16,31 @@ import {
   CodeCommentInput,
   CodeReview,
   CodeReviewList,
+  GradingFeedback,
+  GradingFeedbackCommentInput,
+  GradingFeedbackDraft,
+  GradingFeedbackEdit,
+  Regrade,
+  RegradeList,
   ReviewAction,
   ReviewError,
   ReviewFailureKind,
-  StudentCodeReviews,
 } from './code-review.models';
 
 const encode = (value: string): string => encodeURIComponent(value);
 
 /** Review errors are shown inline (callouts, field messages), so the global toast stays off. */
 const inlineErrors = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/** Body of the textual edit, in the wire casing the case converter must not touch (map keys). */
+function feedbackEditBody(edit: GradingFeedbackEdit): Readonly<Record<string, unknown>> {
+  const body: Record<string, unknown> = {};
+  if (edit.summary !== undefined) body['summary'] = edit.summary;
+  if (edit.criterionFeedback !== undefined) body['criterion_feedback'] = edit.criterionFeedback;
+  if (edit.commentBodies !== undefined) body['comment_bodies'] = edit.commentBodies;
+  if (edit.removedComments !== undefined) body['removed_comments'] = edit.removedComments;
+  return body;
+}
 
 /** The failure kind of an HTTP status; anything unexpected is a generic failure. */
 function kindOf(status: number | undefined): ReviewFailureKind {
@@ -76,18 +93,43 @@ export class CodeReviewService {
   }
 
   /**
-   * Published rounds of the student's own attempt (read only). The failure is not toasted: the
-   * code stays readable without the comments, and a foreign attempt answers 404 on purpose.
+   * Published rounds and the published automatic feedback of the student's own attempt (read
+   * only). It is the published projection: a draft is never queried or serialized. The failure is
+   * not toasted: the code stays readable without the comments, and a foreign attempt answers 404
+   * on purpose.
    */
-  studentReview(attemptId: () => string | undefined): ResourceRef<StudentCodeReviews | undefined> {
+  studentReview(attemptId: () => string | undefined): ResourceRef<CodeReviewList | undefined> {
     return rxResource({
       params: attemptId,
       stream: ({ params }) =>
-        this.http.get<StudentCodeReviews>(
-          `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/code-reviews`,
+        this.http.get<CodeReviewList>(
+          `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(params)}/code-reviews/published`,
           { context: inlineErrors() },
         ),
     });
+  }
+
+  /**
+   * Re-corrections of the attempt, newest first (teacher only). Not toasted: with the feature off
+   * the routes answer 404, and the screen simply offers no result.
+   */
+  regrades(attemptId: () => string | undefined): ResourceRef<RegradeList | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<RegradeList>(this.regradesBase(params), { context: inlineErrors() }),
+    });
+  }
+
+  /** Re-grades the attempt with the suggestions of a published round; `PENDING` when it is async. */
+  requestRegrade(attemptId: string, codeReviewId: string): Observable<Regrade> {
+    return this.http
+      .post<Regrade, { codeReviewId: string }>(
+        this.regradesBase(attemptId),
+        { codeReviewId },
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('regrade', error))));
   }
 
   /** Adds a comment to the caller's draft; the first comment creates the draft. */
@@ -132,6 +174,94 @@ export class CodeReviewService {
         { context: inlineErrors() },
       )
       .pipe(catchError(error => throwError(() => toReviewError('publish', error))));
+  }
+
+  /**
+   * Opens the caller's private copy of the currently published automatic feedback.
+   * @param attemptId the attempt
+   * @returns the working copy
+   */
+  openGradingFeedbackDraft(attemptId: string): Observable<GradingFeedbackDraft> {
+    return this.http
+      .post<GradingFeedbackDraft, null>(`${this.base(attemptId)}/grading-feedback/draft`, null, {
+        context: inlineErrors(),
+      })
+      .pipe(catchError(error => throwError(() => toReviewError('feedbackSave', error))));
+  }
+
+  /**
+   * Saves private textual edits. The published feedback stays untouched until it is published.
+   *
+   * The body is sent already in snake_case with the case converter skipped: the keys of
+   * `criterion_feedback` and `comment_bodies` are ids that must keep their spelling. The skip also
+   * covers the answer, so it is camel-cased here, as the converter would have done.
+   * @param attemptId the attempt
+   * @param edit replacement summary, criterion texts, comment bodies and removed comments
+   * @returns the updated working copy
+   */
+  saveGradingFeedbackDraft(
+    attemptId: string,
+    edit: GradingFeedbackEdit,
+  ): Observable<GradingFeedbackDraft> {
+    return this.http
+      .patch<unknown, Readonly<Record<string, unknown>>>(
+        `${this.base(attemptId)}/grading-feedback/draft`,
+        feedbackEditBody(edit),
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true).set(SKIP_CASE_CONVERSION, true) },
+      )
+      .pipe(
+        map(draft => transformKeys(draft, snakeToCamel) as GradingFeedbackDraft),
+        catchError(error => throwError(() => toReviewError('feedbackSave', error))),
+      );
+  }
+
+  /**
+   * Adds an observation to the caller's draft, opening it first when needed. The backend validates
+   * the path and the line range against the frozen submission.
+   * @param attemptId the attempt
+   * @param input criterion, file range and text
+   * @returns the updated working copy
+   */
+  addGradingFeedbackComment(
+    attemptId: string,
+    input: GradingFeedbackCommentInput,
+  ): Observable<GradingFeedbackDraft> {
+    return this.http
+      .post<GradingFeedbackDraft, GradingFeedbackCommentInput>(
+        `${this.base(attemptId)}/grading-feedback/draft/comments`,
+        input,
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('feedbackComment', error))));
+  }
+
+  /**
+   * Publishes the stored draft into the same logical feedback and restarts its retention.
+   * @param attemptId the attempt
+   * @returns the effective publication
+   */
+  publishGradingFeedbackDraft(attemptId: string): Observable<GradingFeedback> {
+    return this.http
+      .post<GradingFeedback, null>(`${this.base(attemptId)}/grading-feedback/draft/publish`, null, {
+        context: inlineErrors(),
+      })
+      .pipe(catchError(error => throwError(() => toReviewError('feedbackPublish', error))));
+  }
+
+  /**
+   * Discards only the caller's private changes; the publication is kept.
+   * @param attemptId the attempt
+   */
+  discardGradingFeedbackDraft(attemptId: string): Observable<void> {
+    return this.http
+      .delete<void>(`${this.base(attemptId)}/grading-feedback/draft`, {
+        context: inlineErrors(),
+      })
+      .pipe(catchError(error => throwError(() => toReviewError('feedbackDiscard', error))));
+  }
+
+  private regradesBase(attemptId: string): string {
+    return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/regrades`;
   }
 
   private base(attemptId: string): string {

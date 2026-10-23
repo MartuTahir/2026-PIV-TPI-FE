@@ -95,6 +95,26 @@ export class CourseRoadmapsService {
   }
 
   /**
+   * Who sees it (HU-61, T-61.1): every student of the course (`all`), or only those of
+   * `groupIds`. Replaces the whole assignment, so it also removes groups.
+   */
+  assignGroups(
+    roadmapId: string,
+    all: boolean,
+    groupIds: readonly string[],
+  ): Observable<CourseRoadmap> {
+    return this.http
+      .put<ApiResponse<CourseRoadmap>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/groups`,
+        { all, groupIds: all ? [] : groupIds },
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) => throwError(() => toRoadmapApiError('assignGroups', error))),
+      );
+  }
+
+  /**
    * Copies it, with its structure and rules and without the progress of the students, into
    * another course of the teacher (or this one) under a new name (T-71.3). The answer lists what
    * lost its anchor to Courses when the target is another course.

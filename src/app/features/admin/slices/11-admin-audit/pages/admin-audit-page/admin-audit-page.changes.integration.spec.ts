@@ -1,0 +1,242 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { environment } from '../../../../../../../environments/environment';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
+import { AUDIT_URL } from '../../data-access/admin-audit.service';
+import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
+import { AdminAuditPageComponent } from './admin-audit-page.component';
+
+const AUDIT_REQUEST_URL = `${environment.apiUrl}${AUDIT_URL}`;
+
+/** Entry as the backend writes it, with the keys of the stored values untouched (BE #215). */
+const WIRE_PAGE = {
+  items: [
+    {
+      event_id: 'evt-change',
+      event_type: 'PARAMETER_CHANGED',
+      occurred_at: '2026-10-20T17:30:00Z',
+      correlation_id: '00-trace-change-01',
+      actor_id: 'SYSTEM',
+      role: 'ADMIN',
+      source: 'backoffice-service',
+      payload: { param_key: 'PAR-12', reason: 'Ajuste de vidas' },
+      entity_type: 'GLOBAL_PARAMETER',
+      entity_key: 'PAR-12',
+      summary_label: 'Vidas del alumno',
+      old_value: { initial_lives: 3, max_lives: 3 },
+      new_value: { initial_lives: 5, max_lives: 5 },
+    },
+    {
+      event_id: 'evt-created',
+      event_type: 'PARAMETER_DEFINITION_CREATED',
+      occurred_at: '2026-10-21T10:00:00Z',
+      correlation_id: '00-trace-created-01',
+      actor_id: 'SYSTEM',
+      role: 'ADMIN',
+      source: 'backoffice-service',
+      payload: { param_key: 'PAR-30' },
+      entity_type: 'PARAMETER_DEFINITION',
+      entity_key: 'PAR-30',
+      summary_label: 'Nuevo parametro',
+      old_value: null,
+      new_value: { param_key: 'PAR-30', value_type: 'INTEGER' },
+    },
+  ],
+  total: 2,
+  next_offset: null,
+};
+
+/**
+ * Cross-testing of S3-15 and S3-17 (Maximo): the before/after view end to end. The unit specs
+ * check `toAuditPage` and the drawer apart, with typed entries; this spec runs the real page,
+ * the real `AdminAuditService`, the real case converter and the real drawer, and reads a wire
+ * page written the way the backend writes it.
+ */
+describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-15, S3-17)', () => {
+  let fixture: ComponentFixture<AdminAuditPageComponent>;
+  let httpTesting: HttpTestingController;
+  let i18n: I18nPort;
+
+  /** Answers the open audit request and renders the page. */
+  async function answerAudit(body: object = WIRE_PAGE): Promise<void> {
+    TestBed.tick();
+    const request: TestRequest = httpTesting.expectOne(
+      candidate => candidate.url === AUDIT_REQUEST_URL,
+    );
+    request.flush(body);
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+  }
+
+  /** Root element typed, so the DOM queries below are checked by the compiler. */
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Opens the detail of the row at `position`, as the ADMIN clicks "Ver cambio". */
+  function openRow(position: number): void {
+    const buttons = root().querySelectorAll<HTMLElement>('button.view-change');
+    buttons[position].click();
+    fixture.detectChanges();
+  }
+
+  function drawerText(): string {
+    return root().textContent ?? '';
+  }
+
+  beforeEach(() => {
+    const lookupStub = {
+      users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
+      unknown: signal<ReadonlySet<string>>(new Set()),
+      failed: signal<ReadonlySet<string>>(new Set()),
+      pending: signal(false),
+      request: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [AdminAuditPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+      ],
+    }).overrideComponent(AdminAuditPageComponent, {
+      set: { providers: [{ provide: UserLookupService, useValue: lookupStub }] },
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+    i18n = TestBed.inject(I18nPort);
+    fixture = TestBed.createComponent(AdminAuditPageComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => httpTesting.verify());
+
+  it('changeWithBeforeAndAfter_showsTheRowAndTheStoredKeysInTheDiff', async () => {
+    // GIVEN a page with one change of two stored keys
+    await answerAudit();
+
+    // THEN the row names the resource and its key, never the UUID
+    expect(drawerText()).toContain('Vidas del alumno');
+    expect(drawerText()).toContain('PAR-12');
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.events.parameterChanged'));
+
+    // WHEN the ADMIN opens its detail
+    openRow(0);
+
+    // THEN the comparison has the Before and After columns the ADMIN reads
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.after'));
+
+    // THEN the keys are the ones the backend stored, not a camelCase version (S3-17)
+    expect(drawerText()).toContain('initial_lives');
+    expect(drawerText()).toContain('max_lives');
+    expect(drawerText()).not.toContain('initialLives');
+    expect(drawerText()).toContain('3');
+    expect(drawerText()).toContain('5');
+  });
+
+  it('changedObject_marksOnlyTheKeysThatChanged', async () => {
+    // GIVEN a change where every stored key changed
+    await answerAudit();
+    openRow(0);
+
+    // WHEN the comparison is on screen
+    // THEN it carries one changed badge per changed key, with a text and not only a colour
+    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const badgeCount = Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).filter(
+      badge => badge.textContent?.trim() === changed,
+    ).length;
+    expect(badgeCount).toBe(2);
+  });
+
+  it('creation_rendersTheNewRecordWithoutChangedBadges', async () => {
+    // GIVEN a creation: the backend sends null before and the stored object after
+    await answerAudit();
+
+    // THEN the row summarises the fields the new record starts with
+    expect(drawerText()).toContain(
+      i18n.t('admin.backoffice.audit.table.createdFields', { count: 2 }),
+    );
+
+    // WHEN the ADMIN opens its detail
+    openRow(1);
+
+    // THEN the Before column says it is a new record and no line is marked as a change
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.newRecord'));
+    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    expect(
+      Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).some(
+        badge => badge.textContent?.trim() === changed,
+      ),
+    ).toBe(false);
+  });
+
+  it('payloadWithStoredKeys_keepsThemAndShowsTheReason', async () => {
+    // GIVEN the payload stores `param_key` and a camelCase key of an older row
+    await answerAudit({
+      items: [
+        {
+          ...WIRE_PAGE.items[0],
+          payload: { param_key: 'PAR-12', initialLives: 3, reason: 'Ajuste de vidas' },
+        },
+      ],
+      total: 1,
+      next_offset: null,
+    });
+
+    // WHEN the ADMIN opens the detail
+    openRow(0);
+
+    // THEN the drawer receives the payload exactly as it was stored (S3-17)
+    const drawer = fixture.debugElement.query(By.directive(AuditChangeDrawerComponent))
+      .componentInstance as AuditChangeDrawerComponent;
+    expect(drawer.entry()?.payload).toEqual({
+      param_key: 'PAR-12',
+      initialLives: 3,
+      reason: 'Ajuste de vidas',
+    });
+    expect(drawer.entry()?.payload).not.toHaveProperty('paramKey');
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.reason'));
+    expect(drawerText()).toContain('Ajuste de vidas');
+  });
+
+  it('entryWithoutEventId_isStillShownWithARowId', async () => {
+    // GIVEN the backend mapper leaves the id of an entry empty
+    await answerAudit({
+      items: [
+        {
+          event_id: null,
+          event_type: 'PARAMETER_CHANGED',
+          occurred_at: '2026-10-20T17:30:00Z',
+          actor_id: 'SYSTEM',
+          role: 'ADMIN',
+          source: 'backoffice-service',
+          payload: null,
+          entity_type: 'GLOBAL_PARAMETER',
+          entity_key: 'PAR-12',
+          summary_label: 'Vidas del alumno',
+          old_value: 3,
+          new_value: 5,
+        },
+      ],
+      total: 1,
+      next_offset: null,
+    });
+
+    // THEN the entry is not dropped from the trail and its detail opens
+    expect(drawerText()).toContain('PAR-12');
+    openRow(0);
+    expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
+  });
+});

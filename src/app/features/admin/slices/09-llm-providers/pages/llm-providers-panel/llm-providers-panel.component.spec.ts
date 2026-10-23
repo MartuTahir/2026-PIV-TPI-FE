@@ -50,7 +50,10 @@ describe('LlmProvidersPanelComponent', () => {
   ): HTMLElement {
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
-    const protocols = fakeResource<readonly ProviderProtocol[]>(PROTOCOLS);
+    const protocols = fakeResource<readonly ProviderProtocol[]>([
+      ...PROTOCOLS,
+      { key: 'fake', displayName: 'Fake (modo de prueba)', credentialFields: [] },
+    ]);
     service = {
       cardsResource: vi.fn(() => cards),
       protocolsResource: vi.fn(() => protocols),
@@ -80,6 +83,19 @@ describe('LlmProvidersPanelComponent', () => {
   }
 
   afterEach(() => fixture?.destroy());
+
+  it('theTestProtocolIsNotOfferedAsAProvider', () => {
+    render();
+
+    expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('fake');
+    expect(panel.addableProtocols().length).toBe(PROTOCOLS.length);
+  });
+
+  it('personalKeysDoNotOfferTheLocalEmbeddingsProtocol', () => {
+    render(MINE_SCOPE);
+
+    expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('onnx-local');
+  });
 
   it('showsOneCardPerProviderAndTheVaultLine', () => {
     const host = render();

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -8,6 +8,7 @@ import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { ToastService } from '../../../core/services/toast.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   AvatarModularConfig,
   readModularConfig,
@@ -93,6 +94,8 @@ export class AvatarModularService {
   private readonly http = inject(HttpGenericService, { optional: true });
   private readonly toast = inject(ToastService, { optional: true });
   private readonly i18n = inject(I18nPort, { optional: true });
+  private readonly identity = inject(TokenStoreService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly loader = new GLTFLoader();
   private readonly classCache = new Map<string, GLTF | null>();
   private readonly classPromises = new Map<string, Promise<GLTF | null>>();
@@ -127,10 +130,41 @@ export class AvatarModularService {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Config waiting for that write, so `flush()` can send it without waiting for the debounce. */
   private pending: AvatarModularConfig | null = null;
+  /** Latest local edit, retained until its own upload succeeds. */
+  private draft: { key: string; config: AvatarModularConfig } | null = null;
+  /** Serializes uploads so an older request cannot overwrite a newer edit on the server. */
+  private uploading = false;
   /** Failed uploads in a row for the config being sent; a new edit starts over. */
   private failedUploads = 0;
   /** True while the last avatar could not be uploaded to the backend (it only lives in this browser). */
   readonly saveFailed = signal(false);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+    });
+  }
+
+  private draftKey(): string | null {
+    const userId = this.identity.userId();
+    return userId ? `${MODULAR_CONFIG_KEY}_draft:${userId}` : null;
+  }
+
+  /** Unconfirmed edits are isolated by account and never inferred from an old shared cache. */
+  private readDraft(): AvatarModularConfig | null {
+    const key = this.draftKey();
+    if (!key) return null;
+    if (this.draft?.key === key) return this.draft.config;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+      return sanitizeModularConfig(value);
+    } catch {
+      return null;
+    }
+  }
 
   /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
   preloadEditorAssets(): void {
@@ -170,7 +204,10 @@ export class AvatarModularService {
     const sanitized = sanitizeModularConfig(config);
     this.loadToken += 1;
     this.remote.set(sanitized);
+    const key = this.draftKey();
+    this.draft = key ? { key, config: sanitized } : null;
     try {
+      if (key) localStorage.setItem(key, JSON.stringify(sanitized));
       localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify(sanitized));
     } catch {
       /* ignore: without storage the change does not survive refresh */
@@ -181,11 +218,18 @@ export class AvatarModularService {
 
   /**
    * Loads the student's global avatar (#203): one avatar shared by every course and device.
-   * Falls back to the local copy only when the backend does not answer; a backend answer of "no
-   * avatar" wins over the cache, so the server is the source of truth.
+   * Unconfirmed local edits take precedence and are uploaded again on entry. Otherwise the server
+   * is the source of truth, with the local cache used only when the backend does not answer.
    */
   async load(): Promise<void> {
     const token = ++this.loadToken;
+    const draft = this.readDraft();
+    if (draft) {
+      this.draft = { key: this.draftKey()!, config: draft };
+      this.remote.set(draft);
+      this.persist(draft);
+      return;
+    }
     this.remote.set(undefined);
     if (!this.http) return;
     try {
@@ -243,9 +287,13 @@ export class AvatarModularService {
   /** Sends the config `persist()` kept, if any, and clears the pending state. */
   private sendPending(): void {
     this.saveTimer = null;
+    if (this.uploading) return;
     const pending = this.pending;
     this.pending = null;
     if (!pending || !this.http) return;
+    const draft = this.draft;
+    if (draft && draft.key !== this.draftKey()) return;
+    this.uploading = true;
     this.http
       .put<ApiResponse<{ avatar: AvatarModularConfig }>, { avatar: AvatarModularConfig }>(
         GLOBAL_AVATAR_ENDPOINT,
@@ -253,11 +301,31 @@ export class AvatarModularService {
       )
       .subscribe({
         next: () => {
+          this.uploading = false;
           this.failedUploads = 0;
+          if (draft && this.draft === draft) {
+            try {
+              // Another tab may have saved a newer draft while this request was in flight.
+              if (localStorage.getItem(draft.key) === JSON.stringify(pending)) {
+                localStorage.removeItem(draft.key);
+              }
+            } catch {
+              /* Storage may be unavailable; keep the in-memory avatar. */
+            }
+            this.draft = null;
+          }
           // A newer edit is still waiting: the avatar is not saved until that one goes out.
           if (!this.pending) this.saveFailed.set(false);
+          else if (!this.saveTimer) this.sendPending();
         },
-        error: () => this.retryUpload(pending),
+        error: () => {
+          this.uploading = false;
+          if (draft !== this.draft || (draft && draft.key !== this.draftKey())) {
+            if (this.pending && !this.saveTimer) this.sendPending();
+            return;
+          }
+          this.retryUpload(pending);
+        },
       });
   }
 

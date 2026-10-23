@@ -1,6 +1,6 @@
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   FALLBACK_DATE_PATTERN,
@@ -105,6 +105,41 @@ describe('regional-format', () => {
       expect(formatInstant(undefined, 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('');
       expect(formatInstant('', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('');
       expect(formatInstant('not a date', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('not a date');
+    });
+
+    it('retries with the fallback pattern when Angular rejects the configured one', () => {
+      // GIVEN SYS-03 holds a pattern longer than Angular accepts
+      const rejected = 'y'.repeat(300);
+
+      // WHEN
+      const text = formatInstant(INSTANT, rejected, 'es-AR', CORDOBA, FALLBACK_DATE_PATTERN);
+
+      // THEN the screen shows the agreed fallback instead of breaking
+      expect(text).toBe('20/10/2026');
+    });
+  });
+
+  describe('offsetAt without a readable zone name', () => {
+    it('answers undefined when Intl gives no timeZoneName part', () => {
+      // GIVEN an Intl implementation that omits the zone name (defensive path)
+      const parts = vi
+        .spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+        .mockReturnValue([{ type: 'literal', value: 'x' }] as Intl.DateTimeFormatPart[]);
+
+      // WHEN / THEN the browser zone is used instead of a wrong offset
+      expect(offsetAt(new Date(INSTANT), CORDOBA)).toBeUndefined();
+      parts.mockRestore();
+    });
+
+    it('answers undefined for a zone name Angular cannot read', () => {
+      // GIVEN a timeZoneName part outside the GMT(+HH:mm) shape
+      const parts = vi
+        .spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+        .mockReturnValue([{ type: 'timeZoneName', value: 'XYZ' }] as Intl.DateTimeFormatPart[]);
+
+      // WHEN / THEN
+      expect(offsetAt(new Date(INSTANT), CORDOBA)).toBeUndefined();
+      parts.mockRestore();
     });
   });
 
