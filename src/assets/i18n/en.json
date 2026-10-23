@@ -6232,6 +6232,20 @@
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
+      },
+      "help": {
+        "thresholds": {
+          "title": "Configured thresholds",
+          "step1": "A threshold is the acceptable range of an indicator, for one course or for the whole platform.",
+          "step2": "Every 15 minutes the enabled thresholds are checked: if the value falls below the minimum or above the maximum, an alert is triggered.",
+          "step3": "A disabled threshold is not checked; disabling or deleting it makes its active alerts inactive."
+        },
+        "alerts": {
+          "title": "Alerts",
+          "step1": "An alert warns that an indicator went outside the range of its threshold, and it stays active while it is outside.",
+          "step2": "It becomes inactive by itself when the value is back in range or when its threshold is disabled or deleted.",
+          "step3": "An active alert of a course is notified to its students only once: afterwards the screen shows when it was sent."
+        }
       }
     },
     "reportBuilder": {
