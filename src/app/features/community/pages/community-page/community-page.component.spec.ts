@@ -545,5 +545,29 @@ describe('CommunityPageComponent', () => {
       expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
       expect(store.error()).toBeNull();
     });
+
+    it('navigates to the resolution editor when onPublishResolution is invoked', () => {
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.onPublishResolution();
+
+      expect(navSpy).toHaveBeenCalledTimes(1);
+      expect(navSpy.mock.calls[0]?.[0]).toEqual(['new']);
+      expect(navSpy.mock.calls[0]?.[1]?.queryParams).toEqual({
+        tipo: 'CHALLENGE_RESOLUTION',
+        foro: 'f-1',
+      });
+    });
+
+    it('does not navigate in onPublishResolution when community is read-only', () => {
+      store.setMe({ ...mockMe, isReadOnly: true });
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate');
+
+      component.onPublishResolution();
+
+      expect(navSpy).not.toHaveBeenCalled();
+    });
   });
 });

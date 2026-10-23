@@ -18327,7 +18327,18 @@
       "empty": {
         "title": "There are no questions here yet.",
         "description": "When someone asks in this forum, the question will show up in this list."
-      }
+      },
+      "lockedResolutions": {
+        "title": "Locked resolutions",
+        "single": "There is 1 hidden resolution to protect the challenge solving experience.",
+        "multiple": "There are {{ count }} hidden resolutions to protect the challenge solving experience.",
+        "unlocksAt": "Estimated release date: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "There are no resolutions here yet.",
+        "description": "Solutions shared by students and teachers will show up here once released."
+      },
+      "publishResolution": "Publish resolution"
     },
     "emptyForums": {
       "title": "No forums available",

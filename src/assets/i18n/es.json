@@ -18327,7 +18327,18 @@
       "empty": {
         "title": "Todavía no hay preguntas acá.",
         "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
-      }
+      },
+      "lockedResolutions": {
+        "title": "Resoluciones bloqueadas",
+        "single": "Hay 1 resolución oculta para proteger la experiencia de resolución de los desafíos.",
+        "multiple": "Hay {{ count }} resoluciones ocultas para proteger la experiencia de resolución de los desafíos.",
+        "unlocksAt": "Fecha estimada de liberación: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "Todavía no hay resoluciones acá.",
+        "description": "Las soluciones compartidas por estudiantes y docentes aparecerán acá una vez liberadas."
+      },
+      "publishResolution": "Publicar resolución"
     },
     "emptyForums": {
       "title": "No hay foros disponibles",

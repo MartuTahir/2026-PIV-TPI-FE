@@ -325,4 +325,29 @@ describe('CommunityFeedStore', () => {
       vi.restoreAllMocks();
     });
   });
+
+  describe('locked resolutions', () => {
+    it('defaults lockedCount to 0 and unlocksAt to null when backend omits them', async () => {
+      const store = await createStore();
+      feedRequest().flush(page());
+      await settle();
+
+      expect(store.lockedCount()).toBe(0);
+      expect(store.unlocksAt()).toBeNull();
+    });
+
+    it('exposes lockedCount and unlocksAt when present in the response', async () => {
+      const store = await createStore();
+      feedRequest().flush(
+        page({
+          lockedCount: 4,
+          unlocksAt: '2026-10-25T18:00:00Z',
+        }),
+      );
+      await settle();
+
+      expect(store.lockedCount()).toBe(4);
+      expect(store.unlocksAt()).toBe('2026-10-25T18:00:00Z');
+    });
+  });
 });

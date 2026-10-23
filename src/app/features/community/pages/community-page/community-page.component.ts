@@ -247,6 +247,18 @@ export class CommunityPageComponent {
     });
   }
 
+  /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
+  onPublishResolution(): void {
+    if (!this.canAskInForum()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: {
+        tipo: 'CHALLENGE_RESOLUTION',
+        [FORUM_QUERY_PARAM]: this.selectedForum()?.id,
+      },
+    });
+  }
+
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;

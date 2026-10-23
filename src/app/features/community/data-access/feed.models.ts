@@ -54,4 +54,8 @@ export interface FeedPage {
   page: number;
   size: number;
   total: number;
+  /** Resolutions matching filters not visible yet to the viewer (D18, HU-C7.2); only in the resolutions tab. */
+  lockedCount?: number | null;
+  /** Estimated release ISO timestamp for the locked resolutions of a single challenge. */
+  unlocksAt?: string | null;
 }

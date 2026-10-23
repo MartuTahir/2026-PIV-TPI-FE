@@ -101,3 +101,17 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.locked-banner {
+  min-width: 0;
+}
+
+.locked-message,
+.locked-date {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.locked-date {
+  margin-top: var(--space-1);
+}

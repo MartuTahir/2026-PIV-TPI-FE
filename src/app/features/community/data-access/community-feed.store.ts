@@ -73,6 +73,12 @@ export class CommunityFeedStore {
 
   readonly total = computed(() => this.lastPage()?.total ?? 0);
 
+  /** Number of resolutions matching filters not visible yet to the viewer (D18, HU-C7.2). */
+  readonly lockedCount = computed(() => this.lastPage()?.lockedCount ?? 0);
+
+  /** Estimated release ISO timestamp for locked resolutions of a single challenge, or null. */
+  readonly unlocksAt = computed(() => this.lastPage()?.unlocksAt ?? null);
+
   constructor() {
     toObservable(this.searchText)
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())

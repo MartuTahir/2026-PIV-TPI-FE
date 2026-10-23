@@ -229,4 +229,37 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(component.formError()).toBe('community.forums.errors.readOnly');
     http.expectNone(forumsUrl);
   });
+
+  it('converts wire snake_case locked_count and unlocks_at in the resolutions tab and displays the blocking notice (HU-C7.2-T3)', async () => {
+    component.feed.setTab('resolutions');
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const open = http
+        .match(req => req.url.endsWith('/posts') && req.params.get('tab') === 'resolutions')
+        .filter(req => !req.cancelled);
+      expect(open.length).toBeGreaterThan(0);
+      open.forEach(req =>
+        req.flush({
+          items: [],
+          page: 0,
+          size: 20,
+          total: 0,
+          locked_count: 2,
+          unlocks_at: '2026-10-25T18:00:00Z',
+        }),
+      );
+    });
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const banner = host.querySelector('.locked-banner');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain('community.feed.lockedResolutions.multiple');
+      expect(host.querySelector('.locked-date')?.textContent).toContain(
+        'community.feed.lockedResolutions.unlocksAt',
+      );
+    });
+  });
 });

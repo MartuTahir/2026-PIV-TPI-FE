@@ -314,4 +314,101 @@ describe('CommunityFeedComponent', () => {
       expect(focus).not.toHaveBeenCalled();
     });
   });
+
+  describe('resolutions tab and blocking notice (HU-C7.2-T3)', () => {
+    it('shows the plural blocking callout when lockedCount > 1 on the resolutions tab', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: 3,
+        unlocksAt: null,
+      });
+
+      const banner = host.querySelector('.locked-banner');
+      expect(banner).not.toBeNull();
+      expect(banner?.getAttribute('role')).toBe('status');
+      expect(banner?.textContent).toContain('community.feed.lockedResolutions.title');
+      expect(banner?.textContent).toContain('community.feed.lockedResolutions.multiple');
+      expect(host.querySelector('.locked-date')).toBeNull();
+    });
+
+    it('shows the singular blocking callout when lockedCount === 1 on the resolutions tab', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: 1,
+        unlocksAt: null,
+      });
+
+      const banner = host.querySelector('.locked-banner');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain('community.feed.lockedResolutions.single');
+      expect(banner?.textContent).not.toContain('community.feed.lockedResolutions.multiple');
+    });
+
+    it('displays the estimated unlock date when unlocksAt is a valid ISO timestamp', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: 2,
+        unlocksAt: '2026-10-25T18:00:00Z',
+      });
+
+      const dateEl = host.querySelector('.locked-date');
+      expect(dateEl).not.toBeNull();
+      expect(dateEl?.textContent).toContain('community.feed.lockedResolutions.unlocksAt');
+    });
+
+    it('omits the unlock date gracefully when unlocksAt is malformed', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: 2,
+        unlocksAt: 'invalid-date-value',
+      });
+
+      expect(host.querySelector('.locked-banner')).not.toBeNull();
+      expect(host.querySelector('.locked-date')).toBeNull();
+    });
+
+    it('hides the blocking callout when lockedCount is 0 or negative', () => {
+      const hostZero = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: 0,
+      });
+      expect(hostZero.querySelector('.locked-banner')).toBeNull();
+
+      const hostNegative = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        lockedCount: -1,
+      });
+      expect(hostNegative.querySelector('.locked-banner')).toBeNull();
+    });
+
+    it('hides the blocking callout on non-resolution tabs even if lockedCount > 0', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'recent' },
+        lockedCount: 5,
+        unlocksAt: '2026-10-25T18:00:00Z',
+      });
+
+      expect(host.querySelector('.locked-banner')).toBeNull();
+    });
+
+    it('renders both the blocking callout and the resolutions empty state when all resolutions are locked', () => {
+      const host = render({
+        query: { ...QUERY, tab: 'resolutions' },
+        cards: [],
+        total: 0,
+        lockedCount: 4,
+        canAskQuestion: true,
+      });
+      const published = emitted<void>(next => feed.publishResolution.subscribe(next));
+
+      expect(host.querySelector('.locked-banner')).not.toBeNull();
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyResolutions.title',
+      );
+      const actionBtn = host.querySelector<HTMLButtonElement>('.state-action button');
+      expect(actionBtn?.textContent).toContain('community.feed.publishResolution');
+      actionBtn?.click();
+      expect(published).toHaveLength(1);
+    });
+  });
 });

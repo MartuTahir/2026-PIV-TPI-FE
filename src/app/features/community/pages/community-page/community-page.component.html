@@ -130,6 +130,8 @@
             [query]="feed.query()"
             [cards]="feed.cards()"
             [total]="feed.total()"
+            [lockedCount]="feed.lockedCount()"
+            [unlocksAt]="feed.unlocksAt()"
             [isLoading]="feed.feed.isLoading()"
             [hasError]="!!feed.feed.error()"
             [viewMode]="feed.viewMode()"
@@ -145,6 +147,7 @@
             (pageSizeChange)="feed.setPageSize($event)"
             (retry)="feed.reload()"
             (askQuestion)="onAskQuestion()"
+            (publishResolution)="onPublishResolution()"
           />
         </section>
       }
