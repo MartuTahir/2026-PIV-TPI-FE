@@ -857,7 +857,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const labels = [...root.querySelectorAll('.map-edge-group .edge-label-text')].map(label =>
         label.textContent?.trim(),
       );
-      expect(labels).toContain(draggable.label);
+      expect(labels).toContain(draggable.typeLabel);
       expect(labels).toContain('Requiere');
       const line = root.querySelector<SVGPathElement>('.map-edge-group .map-edge-line');
       expect(line?.getAttribute('marker-end')).toContain('map-edge-arrow');
@@ -972,8 +972,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         directed: true,
         variant: 'muted',
       });
-      expect(edge?.label).toContain('Recomienda');
-      expect(edge?.label).toContain('(oculta)');
+      expect(edge?.typeLabel).toBe('Recomienda');
+      // The line always names the real type; the panel and the legend say it is hidden.
+      expect(edge?.visible).toBe(false);
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.map-edge-group.edge-relation.edge-muted')).not.toBeNull();
     });

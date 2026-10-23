@@ -38,6 +38,7 @@ import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
   type NewTypedRelation,
+  type RelationPatch,
   type RoadmapReadOptions,
 } from '../roadmap/roadmap-data.port';
 import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
@@ -82,6 +83,7 @@ import {
   toBackendSectionBody,
 } from './roadmap-mapper';
 import type {
+  BackendTypedRelationPatch,
   BackendTypedRelationRequest,
   BackendTypedRelationResponse,
 } from './backend-graph-view.dto';
@@ -674,6 +676,72 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
+   * Exchanges the place of two siblings: two PATCH /nodes/{id} with the `sort_order` of the other
+   * one. The rest of the unit keeps its order, which is what dropping a node on a sibling means.
+   */
+  override swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const activities = section?.activities ?? [];
+        const firstIndex = activities.findIndex((a: Activity) => a.id === firstActivityId);
+        const secondIndex = activities.findIndex((a: Activity) => a.id === secondActivityId);
+        const first = activities[firstIndex];
+        const second = activities[secondIndex];
+        if (!first || !second || firstIndex === secondIndex) {
+          return throwError(
+            () => new RoadmapApiError('swapActivityOrder', 404, 'node.not-found', firstActivityId),
+          );
+        }
+        const firstOrder = sortOrderOf(first, firstIndex);
+        const secondOrder = sortOrderOf(second, secondIndex);
+        if (firstOrder === secondOrder) return of(undefined);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${firstActivityId}`,
+            toBackendNodePatchBody({ sortOrder: secondOrder }),
+          )
+          .pipe(
+            switchMap(() =>
+              this.http.patch<ApiResponse<BackendNodeResponse>>(
+                `${ROADMAP_API_PREFIX}/nodes/${secondActivityId}`,
+                toBackendNodePatchBody({ sortOrder: firstOrder }),
+              ),
+            ),
+            map((): void => undefined),
+          );
+      }),
+      this.fail('swapActivityOrder'),
+    );
+  }
+
+  /**
+   * Moves a node to another unit — mirrors PATCH /nodes/{id}/section with `section_id` (added by
+   * the backend). The node is appended at the end of the destination unit.
+   */
+  override moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
+        { sectionId },
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('moveActivityToSection'),
+      );
+  }
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
@@ -926,6 +994,58 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           return created;
         }),
         this.fail('addRelation'),
+      );
+  }
+
+  /**
+   * Edits a typed relation — mirror of PATCH /roadmaps/{roadmapId}/relations/{relationId}. Only
+   * the fields present in the patch travel; `requires` is refused, as it belongs to the rules.
+   */
+  override updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation> {
+    if (patch.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'updateRelation',
+            400,
+            'relation.requires-uses-rules',
+            'requires comes from the node or unit rules',
+          ),
+      );
+    }
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('updateRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
+      );
+    }
+    const body: BackendTypedRelationPatch = {};
+    if (patch.relationType) body.relationType = CATALOG_TO_WIRE_RELATION[patch.relationType];
+    if (patch.label !== undefined) body.label = patch.label ?? '';
+    if (patch.visible !== undefined) body.visible = patch.visible;
+    return this.http
+      .patch<ApiResponse<BackendTypedRelationResponse>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendTypedRelationResponse>) => {
+          const updated = backendRelationToRoadmapRelation(response.data);
+          if (!updated) {
+            throw new RoadmapApiError(
+              'updateRelation',
+              400,
+              'relation.type-unknown',
+              response.data.relationType,
+            );
+          }
+          return updated;
+        }),
+        this.fail('updateRelation'),
       );
   }
 

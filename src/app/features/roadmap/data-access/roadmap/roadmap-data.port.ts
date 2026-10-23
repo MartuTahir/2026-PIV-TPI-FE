@@ -34,6 +34,15 @@ export interface NewTypedRelation {
   label?: string;
 }
 
+/** What the map can change of an existing typed relation; absent fields keep their value. */
+export interface RelationPatch {
+  relationType?: CatalogRelationType;
+  /** Own name of the edge; null removes it and falls back to the translated type. */
+  label?: string | null;
+  /** Whether the student sees the edge. */
+  visible?: boolean;
+}
+
 /**
  * Single data gateway of the front (01-arquitectura-y-stack.md §4). No component
  * calls `HttpClient` directly: everything goes through here. Two interchangeable implementations
@@ -130,6 +139,29 @@ export abstract class RoadmapDataPort {
   ): Observable<void>;
 
   /**
+   * Exchanges the order of two nodes of the same unit, keeping every other sibling where it is —
+   * mirrors two PATCH /nodes/{id} with the `sort_order` of the other one. A node dropped on a
+   * sibling of its unit takes its place and its rules.
+   */
+  abstract swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void>;
+
+  /**
+   * Moves a node to another unit of the same roadmap, as the drag and drop of the map does —
+   * mirrors PATCH /nodes/{id}/section with `section_id`. The node is appended at the end of the
+   * destination unit. The backend may not expose it yet: the caller must be able to say so.
+   */
+  abstract moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void>;
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    * Visible but not startable while false.
    */
@@ -183,6 +215,17 @@ export abstract class RoadmapDataPort {
   abstract addRelation(
     courseCohortId: string,
     relation: NewTypedRelation,
+  ): Observable<RoadmapRelation>;
+
+  /**
+   * Changes the type, the own label or the visibility of a typed relation — mirrors
+   * PATCH /roadmaps/{roadmapId}/relations/{relationId}. `requires` is not edited here: it is a
+   * node rule, so the backend refuses it and the front never offers it.
+   */
+  abstract updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
   ): Observable<RoadmapRelation>;
 
   /**

@@ -69,6 +69,8 @@ export interface GenericGraphEdge {
   source: string;
   target: string;
   label?: string;
+  /** Own name the backend stored for the relation, without the type or the hidden suffix. */
+  ownLabel?: string;
   lineStyle?: GraphEdgeLineStyle;
   directed?: boolean;
   variant?: GraphVisualVariant;

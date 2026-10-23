@@ -107,10 +107,46 @@
   flex: 1;
 }
 
+/* Roadmap and commission the map is drawn for */
+.map-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: var(--fs-small);
+}
+
+.context-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  color: var(--tpi-text);
+}
+
+.context-label {
+  color: var(--tpi-text-secondary);
+  font-weight: 700;
+}
+
+.context-select {
+  min-width: 13rem;
+}
+
+.context-hint {
+  margin-left: auto;
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
 .map-body {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--roadmap-navbar-h) - 49px);
+
+  /* The toolbar and the roadmap/commission bar sit above the canvas. */
+  height: calc(100vh - var(--roadmap-navbar-h) - 49px - 46px);
   overflow: hidden;
 }
 
@@ -134,30 +170,46 @@
   height: 100%;
 }
 
+/* A unit is one large translucent circle: the colour is the unit, the name is written on top. */
 .map-group-box {
   cursor: pointer;
-  transition: opacity 0.2s ease;
 }
 
-.group-rect {
-  fill: color-mix(in srgb, var(--tpi-surface) 95%, transparent);
-  stroke: var(--tpi-border);
-  stroke-width: 1.5;
-  transition: stroke 0.15s ease;
+.group-circle {
+  fill-opacity: 0.14;
+  stroke-width: 2;
+  stroke-opacity: 0.6;
+  transition:
+    fill-opacity 0.2s ease,
+    stroke-width 0.2s ease,
+    stroke-opacity 0.2s ease;
 }
 
-.map-group-box:hover .group-rect {
-  stroke: var(--tpi-primary);
+.map-group-box:hover .group-circle {
+  fill-opacity: 0.22;
+  stroke-opacity: 1;
 }
 
-.group-header {
-  fill: color-mix(in srgb, var(--tpi-surface) 75%, var(--tpi-border));
+/* A unit Courses hides from the student keeps its place, dashed. */
+.map-group-box.group-hidden .group-circle {
+  stroke-dasharray: 10 6;
+  stroke-opacity: 0.4;
+}
+
+/* The unit that would receive the dragged node grows and brightens. */
+.map-group-box.group-drop-target .group-circle {
+  fill-opacity: 0.3;
+  stroke-opacity: 1;
+  stroke-width: 4;
 }
 
 .group-title {
   fill: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--tpi-bg);
+  stroke-width: 4px;
 }
 
 /* A unit Courses hides from the student says it in words, not only with a dashed border. */
@@ -170,8 +222,11 @@
 
 .group-badge {
   fill: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--tpi-bg);
+  stroke-width: 4px;
 }
 
 .edge-marker-head {
@@ -185,6 +240,7 @@
 
 .map-edge-group {
   cursor: pointer;
+  transition: opacity 0.18s ease;
 }
 
 .map-edge-line {
@@ -210,11 +266,6 @@
   stroke-dasharray: 2 4;
 }
 
-.map-edge-line.edge-tree {
-  stroke: var(--border-subtle);
-  opacity: 0.3;
-}
-
 /* Only `requires` blocks, so only it is drawn as the primary path. */
 .map-edge-group.edge-prereq .map-edge-line {
   stroke: var(--tpi-primary);
@@ -232,15 +283,30 @@
   stroke: var(--tpi-text-secondary);
 }
 
-/* A unit Courses hides from the student keeps its place, dashed. */
-.map-group-box.group-hidden .group-rect {
-  stroke-dasharray: 8 5;
-  stroke: var(--tpi-text-secondary);
-  opacity: 0.7;
+/* Selecting a node lights its `requires` paths; everything else fades. */
+.map-edge-group.edge-dimmed {
+  opacity: 0.16;
 }
 
-.map-group-box.group-hidden .group-title {
-  fill: var(--tpi-text-secondary);
+.map-edge-group.edge-highlighted .map-edge-line {
+  stroke: var(--accent-gold-fill);
+  stroke-width: 4;
+  opacity: 1;
+}
+
+/* While a node is dragged its edges stretch: a heavier line reads as tension. */
+.map-edge-group.edge-dragging .map-edge-line {
+  stroke-width: 3;
+}
+
+.map-edge-group:focus-visible {
+  outline: none;
+}
+
+.map-edge-group:focus-visible .map-edge-line {
+  stroke: var(--accent-gold-fill);
+  stroke-width: 4;
+  stroke-dasharray: none;
 }
 
 .map-edge-group.edge-selected .map-edge-line {
@@ -252,7 +318,6 @@
   fill: var(--bg-surface);
   stroke: var(--border-subtle);
   stroke-width: 1.5;
-  box-shadow: var(--shadow-card);
 }
 
 .edge-label-text {
@@ -266,8 +331,41 @@
 }
 
 .map-node {
-  cursor: pointer;
+  cursor: grab;
   outline: none;
+}
+
+.map-node.node-dragging {
+  cursor: grabbing;
+}
+
+/* The jelly: the circle grows while dragged and overshoots when it lands. */
+.node-scale {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.map-node.node-dragging .node-scale {
+  transform: scale(1.14);
+}
+
+.map-node.node-bouncing .node-scale {
+  animation: node-bounce 430ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes node-bounce {
+  0% {
+    transform: scale(1.14);
+  }
+
+  55% {
+    transform: scale(0.94);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* The node is one circle: the type glyph inside, the title underneath, no card. */
@@ -281,10 +379,22 @@
   stroke-width: 4;
 }
 
+.map-node.node-drop-target .node-circle {
+  stroke-width: 6;
+}
+
 /* The type is read from the glyph, not from the colour of the ring. */
 .node-glyph {
   fill: var(--tpi-text);
   font-size: var(--fs-h3);
+  pointer-events: none;
+}
+
+/* Summary of the rule, inside the circle and never on top of the glyph. */
+.node-rule {
+  fill: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
   pointer-events: none;
 }
 
@@ -378,6 +488,23 @@
   height: 100%;
 }
 
+/* Feedback of the drop, while a node is dragged. */
+.drag-hint {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  pointer-events: none;
+}
+
 .map-zoom {
   position: absolute;
   bottom: 1rem;
@@ -427,6 +554,10 @@
   font-size: var(--fs-small);
 }
 
+.side-rule p {
+  margin: 0;
+}
+
 .side-link {
   display: block;
   margin-top: var(--space-2);
@@ -438,12 +569,24 @@
   text-overflow: ellipsis;
 }
 
+.side-form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
 .side-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
   margin-top: var(--space-4);
   font-size: var(--fs-small);
+}
+
+.side-actions generic-callout,
+.side-actions generic-select {
+  display: block;
+  grid-column: span 2;
 }
 
 .wide {
@@ -554,48 +697,17 @@ kbd {
   color: var(--tpi-text);
 }
 
+/* Without motion there is no jelly and no bounce: the node simply changes place. */
 @media (prefers-reduced-motion: reduce) {
   .node-circle,
   .map-group-box,
-  .group-rect {
+  .group-circle,
+  .map-edge-group,
+  .node-scale {
     transition: none;
   }
-}
 
-.unit-flow-group {
-  pointer-events: none;
+  .map-node.node-bouncing .node-scale {
+    animation: none;
+  }
 }
-
-.unit-flow-line {
-  stroke: var(--tpi-primary);
-  stroke-width: 2.5;
-  stroke-dasharray: 6 3;
-  fill: none;
-  opacity: 0.65;
-}
-
-.unit-flow-badge-bg {
-  fill: var(--tpi-surface);
-  stroke: var(--tpi-primary);
-  stroke-width: 1.5;
-}
-
-.unit-flow-badge-text {
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  fill: var(--tpi-primary);
-}
-
-.node-order-bg {
-  fill: var(--tpi-surface);
-  stroke: var(--tpi-border);
-  stroke-width: 1;
-}
-
-.node-order-text {
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  fill: var(--tpi-text-secondary);
-}
-
-/*# sourceMappingURL=course-map-page.component.css.map */
