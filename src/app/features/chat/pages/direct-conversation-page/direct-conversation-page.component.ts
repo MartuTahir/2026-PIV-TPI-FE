@@ -21,11 +21,13 @@ import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.compo
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
@@ -44,7 +46,7 @@ const PRESENCE_OWNER = 'direct-conversation';
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  imports: [DirectConversationViewComponent, ChatReportDockComponent],
+  imports: [DirectConversationViewComponent, ChatReportDockComponent, ChatClearConfirmComponent],
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
@@ -58,6 +60,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [sendError]="sendError()"
       [muted]="muted()"
       [muteBusy]="muteBusy()"
+      [clearBusy]="clearing()"
       [replyingTo]="replyingTo()"
       (send)="send($event)"
       (reply)="startReply($event)"
@@ -65,9 +68,12 @@ const PRESENCE_OWNER = 'direct-conversation';
       (retry)="reload()"
       (report)="reports.open($event.id)"
       (mutedChange)="setMuted($event)"
+      (clearRequested)="confirmingClear.set(true)"
     >
       <app-chat-report-dock #reports chatComposerTop />
     </app-direct-conversation-view>
+
+    <app-chat-clear-confirm [(open)]="confirmingClear" (confirmed)="clearConversation()" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -81,6 +87,7 @@ export class DirectConversationPageComponent {
   private readonly presence = inject(PresenceService);
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
+  private readonly panelData = inject(ChatPanelDataService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -98,6 +105,10 @@ export class DirectConversationPageComponent {
 
   readonly forcedReadOnly = signal(false);
   readonly sendError = signal<string | null>(null);
+  /** True while the "clear chat" confirmation is open. */
+  readonly confirmingClear = signal(false);
+  /** True while the clear request is in flight. */
+  readonly clearing = signal(false);
 
   readonly institutional = computed(() => this.accessResource.value()?.kind === 'STUDENT_TEACHER');
 
@@ -270,6 +281,34 @@ export class DirectConversationPageComponent {
       .setMuted(roomId, muted)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
+  }
+
+  /**
+   * Clears the conversation for the signed-in person only. The local thread is emptied before the
+   * history is fetched again, since seeding merges what is still on screen.
+   */
+  clearConversation(): void {
+    const roomId = this.roomId();
+    if (!roomId || this.clearing()) {
+      return;
+    }
+    this.clearing.set(true);
+    this.chat
+      .clearRoom(roomId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.channelState.clearLocalMessages();
+          this.historyResource.reload();
+          this.panelData.refreshUnread();
+          this.toast.success(this.i18n.t('chat.clear.success'));
+          this.clearing.set(false);
+        },
+        error: () => {
+          this.toast.error(this.i18n.t('chat.clear.error'));
+          this.clearing.set(false);
+        },
+      });
   }
 
   reload(): void {

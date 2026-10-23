@@ -175,6 +175,19 @@ export class ChatChannelStateService {
   }
 
   /**
+   * Empties the local thread of the channel on screen, without touching the live subscriptions.
+   * The server already hides the history for this person; dropping the local lines first keeps
+   * {@link seedDelivered} from merging them back when the history is fetched again.
+   */
+  clearLocalMessages(): void {
+    this.messages.set([]);
+    this.latestBlockedFeedback.set(null);
+    this.replyToId.set(null);
+    this.clearWaiting();
+    this.agentNotice.set(null);
+  }
+
+  /**
    * Makes the next send an answer to a message. Only a delivered message the server has stored can be
    * answered: the backend refuses a parent it does not know.
    *

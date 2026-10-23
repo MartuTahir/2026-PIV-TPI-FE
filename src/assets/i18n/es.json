@@ -5741,6 +5741,15 @@
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
     },
+    "clear": {
+      "action": "Vaciar chat",
+      "confirmTitle": "¿Vaciar este chat?",
+      "confirmBody": "Se van a ocultar todos los mensajes de esta conversación solo para vos. Los demás los siguen viendo. No se puede deshacer.",
+      "confirm": "Vaciar chat",
+      "cancel": "Cancelar",
+      "success": "Vaciaste el chat",
+      "error": "No se pudo vaciar el chat. Intentá de nuevo."
+    },
     "mentions": {
       "listLabel": "Personas para mencionar",
       "count": "{{ count }} personas para mencionar. Usá las flechas para elegir y Enter para confirmar.",

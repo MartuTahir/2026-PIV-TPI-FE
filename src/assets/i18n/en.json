@@ -5741,6 +5741,15 @@
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
     },
+    "clear": {
+      "action": "Clear chat",
+      "confirmTitle": "Clear this chat?",
+      "confirmBody": "All the messages of this conversation will be hidden only for you. Everyone else still sees them. This cannot be undone.",
+      "confirm": "Clear chat",
+      "cancel": "Cancel",
+      "success": "You cleared the chat",
+      "error": "The chat could not be cleared. Try again."
+    },
     "mentions": {
       "listLabel": "People to mention",
       "count": "{{ count }} people to mention. Use the arrow keys to choose and Enter to confirm.",

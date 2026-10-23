@@ -2,9 +2,10 @@ import '@angular/compiler';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -24,9 +25,11 @@ import {
   Conversation,
   LocalChatMessage,
 } from '../../data-access/chat.models';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { DirectConversationPageComponent } from './direct-conversation-page.component';
 
 const ROOM_ID = 'conv-1';
@@ -58,6 +61,7 @@ class MockChatService {
   readonly conversations = { value: this.conversationRows.asReadonly() };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   readonly reload = vi.fn();
+  readonly clearRoom = vi.fn((): Observable<void> => of(undefined));
   muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
     channelId,
     muted,
@@ -104,6 +108,7 @@ class MockChatChannelStateService {
   sendMessage = vi.fn();
   startReply = vi.fn();
   cancelReply = vi.fn();
+  clearLocalMessages = vi.fn();
 }
 
 class MockChatStompService {
@@ -119,6 +124,11 @@ class MockChatStompService {
 
 class MockToastService {
   readonly error = vi.fn();
+  readonly success = vi.fn();
+}
+
+class MockChatPanelDataService {
+  readonly refreshUnread = vi.fn();
 }
 
 /** Presence the page reads, with no HTTP and no polling behind it. */
@@ -141,6 +151,7 @@ describe('DirectConversationPageComponent', () => {
   let presence: MockPresenceService;
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
+  let panelData: MockChatPanelDataService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -150,6 +161,7 @@ describe('DirectConversationPageComponent', () => {
     presence = new MockPresenceService();
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
+    panelData = new MockChatPanelDataService();
 
     await TestBed.configureTestingModule({
       imports: [DirectConversationPageComponent],
@@ -175,6 +187,7 @@ describe('DirectConversationPageComponent', () => {
         { provide: ChatChannelStateService, useValue: channelState },
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
+        { provide: ChatPanelDataService, useValue: panelData },
       ],
     }).compileComponents();
 
@@ -248,6 +261,53 @@ describe('DirectConversationPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.conversation__clear',
+      );
+    const confirmClear = (): void => {
+      const confirm = fixture.debugElement.query(By.directive(ChatClearConfirmComponent))
+        .componentInstance as ChatClearConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+    };
+
+    it('asks before clearing and does not call the server on the first click', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingClear()).toBe(true);
+      expect(chatService.clearRoom).not.toHaveBeenCalled();
+    });
+
+    it('clears the room, empties the thread, reloads the history and the unread count', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+      chatService.reload.mockClear();
+
+      confirmClear();
+
+      expect(chatService.clearRoom).toHaveBeenCalledWith(ROOM_ID);
+      expect(channelState.clearLocalMessages).toHaveBeenCalled();
+      expect(chatService.reload).toHaveBeenCalled();
+      expect(panelData.refreshUnread).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Vaciaste el chat');
+      expect(fixture.componentInstance.clearing()).toBe(false);
+    });
+
+    it('keeps the thread and tells the person when the clear fails', () => {
+      chatService.clearRoom.mockReturnValueOnce(throwError(() => new Error('nope')));
+
+      confirmClear();
+
+      expect(channelState.clearLocalMessages).not.toHaveBeenCalled();
+      expect(panelData.refreshUnread).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('No se pudo vaciar el chat. Intentá de nuevo.');
+      expect(fixture.componentInstance.clearing()).toBe(false);
+    });
   });
 
   // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────

@@ -184,6 +184,13 @@ describe('ChatService', () => {
     expect(httpStub.putBody).toEqual({ muted: false });
   });
 
+  it('clears a room for the caller with POST /chat/rooms/{roomId}/clear and an empty body', () => {
+    service.clearRoom('room-7').subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/rooms/room-7/clear');
+    expect(httpStub.postBody).toEqual({});
+  });
+
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
     let result: CourseChannel | undefined;
     httpStub.getResult = {

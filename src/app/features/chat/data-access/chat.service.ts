@@ -180,4 +180,12 @@ export class ChatService {
       .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
       .pipe(map(normalizeCourseChannel));
   }
+
+  /**
+   * Hides all messages of a room for the signed-in person only.
+   * Messages after clearing remain visible.
+   */
+  clearRoom(roomId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
 }

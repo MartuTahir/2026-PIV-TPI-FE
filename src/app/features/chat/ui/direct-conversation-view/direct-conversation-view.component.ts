@@ -17,6 +17,8 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -53,6 +55,8 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     ChatEmojiComposerDirective,
     ChatEmojiPickerComponent,
@@ -68,6 +72,20 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       <header class="conversation__header">
         <h2 class="conversation__title">{{ title() }}</h2>
         <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
+        @if (!readOnly()) {
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            class="conversation__clear"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            [disabled]="clearBusy()"
+            (click)="clearRequested.emit()"
+          >
+            <generic-icon name="trash" [size]="18" />
+          </button>
+        }
         <app-chat-mute-toggle
           class="conversation__mute"
           [muted]="muted()"
@@ -197,9 +215,15 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       gap: 0.75rem;
     }
 
-    /* The mute control sits at the end of the header, after the peer name. */
+    /* The clear and mute controls sit at the end of the header, after the peer name. The clear
+       control is hidden in a read-only room, so the mute control keeps the push on its own. */
+    .conversation__clear,
     .conversation__mute {
       margin-inline-start: auto;
+    }
+
+    .conversation__clear + .conversation__mute {
+      margin-inline-start: 0;
     }
 
     /* The presence state sits next to the title, and inside the chat panel this
@@ -310,6 +334,8 @@ export class DirectConversationViewComponent {
   readonly muted = input(false);
   /** True while a mute change is in flight. */
   readonly muteBusy = input(false);
+  /** True while clearing the conversation. */
+  readonly clearBusy = input(false);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
 
@@ -322,6 +348,8 @@ export class DirectConversationViewComponent {
   readonly retry = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
+  /** The person asked to clear the conversation. */
+  readonly clearRequested = output<void>();
 
   readonly draft = signal('');
 

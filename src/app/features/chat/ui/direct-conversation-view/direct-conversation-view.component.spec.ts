@@ -157,6 +157,38 @@ describe('DirectConversationViewComponent', () => {
     expect(emitted).toHaveBeenCalledWith(true);
   });
 
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.conversation__clear',
+      );
+
+    it('offers a named clear control and asks the container to clear', () => {
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.clearRequested.subscribe(emitted);
+
+      expect(clearButton()?.getAttribute('aria-label')).toBe('Vaciar chat');
+      clearButton()?.click();
+
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the control while the clear is in flight', () => {
+      fixture.componentRef.setInput('clearBusy', true);
+      fixture.detectChanges();
+
+      expect(clearButton()?.disabled).toBe(true);
+    });
+
+    it('hides the control when the conversation is read-only', () => {
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(clearButton()).toBeNull();
+    });
+  });
+
   it('emits the trimmed draft on submit', () => {
     fixture.detectChanges();
     const emitted = vi.fn();
