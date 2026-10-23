@@ -314,13 +314,30 @@ export class MascotMotion {
     let flap = 1;
     let look: number | null = null;
 
-    // Rest: bob, sway and rock, each pet at its own pace.
-    y += Math.sin(time * P.bob[1]) * P.bob[0];
-    yaw += -0.35 + Math.sin(time * P.yaw[1]) * P.yaw[0];
-    roll += Math.sin(time * P.roll[1]) * P.roll[0];
+    // Rest: organic breathing, multi-harmonic bob and sway with natural inertia.
+    // Combining two out-of-phase harmonics avoids the stiff, robotic sine wave.
+    const bobH1 = Math.sin(time * P.bob[1]) * P.bob[0];
+    const bobH2 = Math.sin(time * P.bob[1] * 0.47 + 1.2) * (P.bob[0] * 0.35);
+    y += bobH1 + bobH2;
+
+    const yawH1 = Math.sin(time * P.yaw[1]) * P.yaw[0];
+    const yawH2 = Math.sin(time * P.yaw[1] * 0.38 + 2.1) * (P.yaw[0] * 0.25);
+    yaw += -0.32 + yawH1 + yawH2;
+
+    const rollH1 = Math.sin(time * P.roll[1]) * P.roll[0];
+    const rollH2 = Math.sin(time * P.roll[1] * 0.52 + 0.8) * (P.roll[0] * 0.3);
+    roll += rollH1 + rollH2;
+
+    // Banking physics: when drifting horizontally/vertically, tilt slightly in direction of motion
+    if (this.options.type === 'fly') {
+      roll += -yawH1 * 0.45;
+      pitch += bobH1 * 0.35;
+    }
+
     if (kind === 'drone') {
-      x += Math.sin(time * 37) * 0.004;
-      y += Math.sin(time * 43) * 0.003;
+      x += (Math.sin(time * 23) + Math.sin(time * 37) * 0.5) * 0.0035;
+      y += (Math.sin(time * 29) + Math.sin(time * 43) * 0.5) * 0.0028;
+      pitch += Math.sin(time * 19) * 0.015;
     } else if (kind === 'ghost') {
       x += (Math.sin(time * 0.5) + Math.sin(time * 1.3 + 1.7) * 0.5) * 0.035;
     } else if (kind === 'bat') {
@@ -372,17 +389,22 @@ export class MascotMotion {
       }
     }
 
-    // Entrance: flies in from the button, spinning, with a small bounce at the end.
+    // Entrance: smooth cinematic arc from the button with overshoot and banking.
     if (this.appear) {
       const k = (time - this.appear.t0) / DURATION.appear;
       if (k >= 1) {
         this.appear = null;
       } else {
-        const inverse = 1 - clamp(k, 0, 1);
-        x += this.appear.from.x * inverse * inverse;
-        y += this.appear.from.y * inverse * inverse;
-        scale = Math.max(easeOutBack(clamp(k, 0, 1)), 0.0001);
-        yaw += inverse * Math.PI * 2;
+        const t = clamp(k, 0, 1);
+        const inverse = 1 - t;
+        // Ease-out cubic with parabolic arc (lift higher mid-flight for natural trajectory)
+        const arcY = Math.sin(Math.PI * t) * 0.12;
+        x += this.appear.from.x * (inverse * inverse * inverse);
+        y += this.appear.from.y * (inverse * inverse) + arcY;
+        scale = Math.max(easeOutBack(t), 0.0001);
+        yaw += inverse * Math.PI * 1.5;
+        // Subtle banking during entry flight
+        roll += Math.sin(Math.PI * t) * (this.appear.from.x > 0 ? -0.2 : 0.2);
       }
     }
 

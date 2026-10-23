@@ -115,6 +115,13 @@ export class HelpMascotStage {
     this.motion?.cheer(this.now());
   }
 
+  /** Triggers a signature gesture or reacts on user interaction / click. */
+  react(): void {
+    if (!this.motion) return;
+    this.motion.gesture(this.now());
+    this.motion.hop(this.now());
+  }
+
   /** Gentle nod while the student reads a text of `duration` seconds. */
   speak(duration: number): void {
     this.motion?.speak(this.now(), duration);

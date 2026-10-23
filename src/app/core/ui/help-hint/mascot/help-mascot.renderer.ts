@@ -135,7 +135,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
     if (idle && idle !== action) {
       idle.reset();
       idle.play();
-      action.crossFadeTo(idle, fadeDuration, false);
+      action.crossFadeTo(idle, Math.max(fadeDuration, 0.25), false);
     } else {
       action.fadeOut(fadeDuration);
     }
@@ -144,14 +144,14 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
   function playClip(role: ClipRole, cap: number, time: number): void {
     const clip = clipsByRole[role];
     if (!mixer || !clip) return;
-    if (running) endClip(0.08);
+    if (running) endClip(0.18);
     const action = mixer.clipAction(clip);
     action.reset();
     action.setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();
-    if (idle && idle !== action) idle.crossFadeTo(action, 0.15, false);
-    else action.fadeIn(0.12);
+    if (idle && idle !== action) idle.crossFadeTo(action, 0.28, false);
+    else action.fadeIn(0.2);
     running = { action, until: time + Math.min(clip.duration, cap) };
   }
 

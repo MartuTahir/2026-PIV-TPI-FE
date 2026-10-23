@@ -195,11 +195,28 @@ export class HelpHintComponent {
         event.preventDefault();
         this.requestClose();
       };
-      const onPointer = (event: Event): void => {
+      const onPointer = (event: MouseEvent): void => {
         const target = event.target as Node | null;
         const panel = this.panelElement();
         if (!target || !panel) return;
         if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
+
+        // Clicking the mascot makes it react with a gesture & hop instead of closing the popover
+        const area = this.stageArea();
+        if (area) {
+          const x = event.clientX;
+          const y = event.clientY;
+          if (
+            x >= area.left &&
+            x <= area.left + area.width &&
+            y >= area.top &&
+            y <= area.top + area.height
+          ) {
+            this.stage.react();
+            return;
+          }
+        }
+
         // Like the library: a click inside another overlay (a toast, a select) does not close it.
         if (this.fromAnotherOverlay(target)) return;
         this.requestClose();
