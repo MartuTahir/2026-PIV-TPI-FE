@@ -181,6 +181,6 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(
       root.querySelector('generic-spinner [role="status"]')?.getAttribute('aria-label'),
     ).toBeTruthy();
-    expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('generic-skeleton')).toBeNull();
   });
 });
