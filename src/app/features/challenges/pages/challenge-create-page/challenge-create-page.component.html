@@ -136,6 +136,7 @@
               <generic-select
                 [label]="'contentPage.challengeType' | t"
                 [options]="practicalTypeOptions()"
+                [hint]="practicalTypeHint()"
                 [required]="true"
                 [(value)]="practicalType"
                 [disabled]="fieldsDisabled()"

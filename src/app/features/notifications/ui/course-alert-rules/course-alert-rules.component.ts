@@ -112,10 +112,9 @@ export class CourseAlertRulesComponent {
           this.toast.success(this.i18n.t('notifications.courseAlerts.saveSuccess'));
           this.rulesResource.reload();
         },
-        error: (err: unknown) => {
+        error: (_err: unknown) => {
           this.isSaving.set(false);
-          const detail = (err as { error?: { detail?: string } })?.error?.detail;
-          this.toast.error(this.i18n.t('notifications.courseAlerts.saveError'), detail);
+          this.toast.error(this.i18n.t('notifications.courseAlerts.saveError'));
         },
       });
   }
@@ -127,10 +126,9 @@ export class CourseAlertRulesComponent {
         this.isTriggering.set(false);
         this.toast.success(this.i18n.t('notifications.courseAlerts.triggerSuccess'));
       },
-      error: (err: unknown) => {
+      error: (_err: unknown) => {
         this.isTriggering.set(false);
-        const detail = (err as { error?: { detail?: string } })?.error?.detail;
-        this.toast.error(this.i18n.t('notifications.courseAlerts.triggerError'), detail);
+        this.toast.error(this.i18n.t('notifications.courseAlerts.triggerError'));
       },
     });
   }

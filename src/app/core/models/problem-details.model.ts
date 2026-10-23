@@ -1,3 +1,4 @@
+import type { I18nParams } from '../i18n/i18n.models';
 import type { I18nPort } from '../i18n/i18n.port';
 
 /** One invalid field of a validation error (`errors[]` of the common error contract). */
@@ -300,6 +301,65 @@ export function translatedAgreedMessage(
   if (!i18n || !hasAgreedMessage(slug)) return undefined;
   const key = errorMessageKey(slug);
   return i18n.has(key) ? i18n.t(key) : undefined;
+}
+
+/** i18n key holding the user-facing text of a contract `code`. */
+export function errorCodeMessageKey(code: string): string {
+  return `errors.byCode.${code}`;
+}
+
+/** i18n key holding the text for an HTTP status that has no text of its own (`5xx` for 500+). */
+export function errorStatusMessageKey(status: number): string {
+  return `errors.byStatus.${status >= 500 ? '5xx' : status}`;
+}
+
+/** Keeps the `params` of the contract that a translation can interpolate (strings and numbers). */
+function interpolableParams(params: ProblemDetails['params']): I18nParams {
+  const result: I18nParams = {};
+  for (const [name, value] of Object.entries(params ?? {})) {
+    if (typeof value === 'string' || typeof value === 'number') result[name] = value;
+  }
+  return result;
+}
+
+/**
+ * Whether the `detail` of this error is meant to reach the user: field validation names the
+ * offending field, which a generic text would lose.
+ */
+function keepsServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return slug === 'validation' || (problem.code?.startsWith('VALIDATION_') ?? false);
+}
+
+/**
+ * The user-facing text of an error, in the language the user picked, without ever showing the
+ * backend's own `detail` (it is not translated and may name internals) once the service sends a
+ * `code`. Order:
+ * 1. `errors.byCode.<code>` — one entry per code, interpolating the contract `params`;
+ * 2. `errors.byType.<slug>` — the agreed text of a legacy type;
+ * 3. `errors.byStatus.<status>` — a text for the HTTP status;
+ * 4. `errors.unexpected`.
+ *
+ * Returns `undefined` when the i18n layer is missing or loading, and for a body without `code`
+ * (a service that has not migrated) — `ApiError` then keeps its previous behaviour.
+ */
+export function resolveErrorMessage(
+  i18n: I18nPort | null,
+  problem: ProblemDetails,
+  slug: ErrorTypeSlug | null,
+): string | undefined {
+  if (!i18n) return undefined;
+  const code = problem.code ?? null;
+  if (code) {
+    const key = errorCodeMessageKey(code);
+    if (i18n.has(key)) return i18n.t(key, interpolableParams(problem.params));
+  }
+  const agreed = translatedAgreedMessage(i18n, slug);
+  if (agreed) return agreed;
+  if (!code || keepsServerDetail(problem, slug)) return undefined;
+  // Dictionary still loading: keep the previous behaviour rather than showing a raw key.
+  if (!i18n.has('errors.unexpected')) return undefined;
+  const statusKey = errorStatusMessageKey(problem.status);
+  return i18n.has(statusKey) ? i18n.t(statusKey) : i18n.t('errors.unexpected');
 }
 
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */

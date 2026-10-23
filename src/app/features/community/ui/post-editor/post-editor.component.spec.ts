@@ -292,6 +292,22 @@ describe('PostEditorComponent', () => {
 
     expect(component.forumId()).toBe('f-1');
   });
+
+  it('offers to mention the course agent, never in a challenge resolution', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const mention = (): HTMLButtonElement | null =>
+      compiled.querySelector<HTMLButtonElement>('.agent-mention button');
+    expect(compiled.querySelector('.agent-mention')?.textContent).toContain('Mencionar al agente');
+
+    component.content.set('¿Qué es una pila?');
+    mention()!.click();
+    expect(component.content()).toBe('¿Qué es una pila? @agente ');
+
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    fixture.detectChanges();
+    expect(mention()).toBeNull();
+  });
+
   it('blocks submission when an attachment item is invalid', () => {
     const submitSpy = vi.fn();
     component.submitted.subscribe(submitSpy);

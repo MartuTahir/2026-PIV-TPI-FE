@@ -29,11 +29,7 @@ import {
 } from '../../../../data-access/reports.models';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
-import {
-  RUN_FAILED_MESSAGE,
-  ReportBuilderPageComponent,
-  SAVE_FAILED_MESSAGE,
-} from './report-builder-page.component';
+import { ReportBuilderPageComponent } from './report-builder-page.component';
 
 /** The slice of an HttpResourceRef the page reads, backed by writable signals. */
 interface FakeResource<T> {
@@ -428,7 +424,9 @@ describe('ReportBuilderPageComponent', () => {
     service.run.error.set(new HttpErrorResponse({ status: 0 }));
 
     // THEN
-    expect(component.runError()).toBe(RUN_FAILED_MESSAGE);
+    expect(component.runError()).toBe(
+      'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
+    );
   });
 
   it('runError_withoutError_isNull', async () => {
@@ -548,7 +546,9 @@ describe('ReportBuilderPageComponent', () => {
     service.saveResult.error(new HttpErrorResponse({ status: 0 }));
 
     // THEN
-    expect(component.saveError()).toBe(SAVE_FAILED_MESSAGE);
+    expect(component.saveError()).toBe(
+      'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
+    );
   });
 
   it('runStatus_eachState_announcesItForScreenReaders', async () => {
@@ -629,7 +629,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
   });
 
-  it('run_forbidden_showsTheBackendMessageWithoutBreakingThePage', async () => {
+  it('run_forbidden_showsTheFixedMessageWithoutBreakingThePage', async () => {
     // GIVEN: the caller may not read that course
     http
       .expectOne('/api/backoffice/reports/run')
@@ -644,7 +644,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
       TestBed.tick();
       fixture.detectChanges();
     }).not.toThrow();
-    expect(text()).toContain('Access denied: insufficient permissions');
+    expect(text()).toContain('No tenés permisos para realizar esta acción.');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-config-form'),
@@ -782,7 +782,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     await settle();
 
     // THEN
-    expect(text()).toContain('Course CURS-2W2 not found');
+    expect(text()).toContain('No encontramos lo que buscabas.');
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
@@ -909,7 +909,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN: the error is visible and the list is not asked for again
     expect(component.saving()).toBe(false);
-    expect(text()).toContain('Access denied: insufficient permissions');
+    expect(text()).toContain('No tenés permisos para realizar esta acción.');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
   });

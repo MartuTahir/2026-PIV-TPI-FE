@@ -28,6 +28,8 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
+import { userErrorMessage } from '../../../../utils/user-error-message.util';
 import {
   ReportConfig,
   ReportRunRequest,
@@ -211,18 +213,22 @@ export class ReportBuilderPageComponent {
 }
 
 /**
- * Reads the ErrorApi message of a failed request (e.g. a period longer than
- * the backend allows), falling back to the given generic message.
+ * Message for a failed request. Only the reason of a rejected request (400 or 422, e.g. a period longer
+ * than the backend allows) comes from the backend, and without the ids it may name; any other
+ * failure says what its status means, falling back to the given generic message.
  */
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
+  if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null && 'message' in body) {
       const message = body.message;
-      if (typeof message === 'string' && message.trim() !== '') {
-        return message;
+      if (typeof message === 'string') {
+        const reason = redactTechnicalIds(message);
+        if (reason !== '') {
+          return reason;
+        }
       }
     }
   }
-  return fallback;
+  return userErrorMessage(error, fallback);
 }

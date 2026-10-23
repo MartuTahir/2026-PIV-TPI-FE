@@ -34,11 +34,9 @@
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
-        <div class="retry-action">
-          <generic-button variant="ghost" size="sm" (click)="reloadRuns()">
-            {{ 'admin.calibration.runs.retry' | t }}
-          </generic-button>
-        </div>
+        <generic-button action variant="ghost" size="sm" (click)="reloadRuns()">
+          {{ 'admin.calibration.runs.retry' | t }}
+        </generic-button>
       </generic-callout>
     } @else if (runRows().length === 0) {
       <generic-empty-state

@@ -31,10 +31,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.retry-action {
-  margin-top: var(--space-2);
-}
-
 .detail,
 .dimensions,
 .verdict {

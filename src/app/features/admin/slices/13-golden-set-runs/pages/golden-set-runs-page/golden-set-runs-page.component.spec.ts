@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -59,7 +60,7 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
     providers: [
-      provideSpanishI18n(),
+      provideSwitchableI18n(),
       {
         provide: CalibrationRunsService,
         useValue: {
@@ -219,9 +220,9 @@ describe('GoldenSetRunsPageComponent', () => {
     });
 
     expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
-    const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
-      button.textContent?.includes('Reintentar'),
-    );
+    const retry = Array.from(host(fixture).querySelectorAll('generic-callout button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    ) as HTMLButtonElement | undefined;
     retry!.click();
 
     expect(runsResource.reloadCalls).toBe(1);
@@ -368,6 +369,29 @@ describe('GoldenSetRunsPageComponent', () => {
     component.closeDetail();
     fixture.detectChanges();
     expect(host(fixture).querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('names the runs table with a caption for screen readers', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelector('.runs-table caption')?.textContent?.trim()).toBe(
+      'Corridas de calibración',
+    );
+  });
+
+  it('keeps the help in the active language after switching it', async () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN
+    const trigger = host(fixture).querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(trigger?.getAttribute('aria-label')).toBe('Help: Calibration runs');
   });
 
   it('refuses to open the detail of a run without an id', () => {

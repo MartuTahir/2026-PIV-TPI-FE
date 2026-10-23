@@ -223,6 +223,29 @@ describe('ShadowRunsPageComponent', () => {
     expect(runs.reload).toHaveBeenCalled();
   });
 
+  it('namesTheMostDivergentCasesByTheirPlaceNeverByTheirSourceReference', () => {
+    const host = render([
+      run('a', 'COMPLETED', {
+        summary: {
+          ...SUMMARY,
+          most_divergent: [
+            {
+              source_ref: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+              baseline_final: 70,
+              candidate_final: 58,
+              delta: -12,
+            },
+          ],
+        },
+      }),
+    ]);
+
+    expect(host.querySelector('.deltas')?.textContent).toContain(
+      'courses.calibration.shadow.delta',
+    );
+    expect(host.textContent).not.toContain('3fa85f64');
+  });
+
   it('showsTheSummaryOfAFinishedRun', () => {
     const host = render([run('a', 'COMPLETED', { summary: SUMMARY })]);
 
@@ -231,7 +254,7 @@ describe('ShadowRunsPageComponent', () => {
     expect(page.percent(0.5)).toContain('50');
     expect(page.score(null)).toBe('—');
     expect(page.rubricName('r2')).toBe('courses.calibration.start.versionOption');
-    expect(page.rubricName('unknown-id')).toBe('unknown-');
+    expect(page.rubricName('unknown-id')).toBe('courses.calibration.shadow.unknownRubric');
   });
 
   it('showsWhyARunFailed', () => {

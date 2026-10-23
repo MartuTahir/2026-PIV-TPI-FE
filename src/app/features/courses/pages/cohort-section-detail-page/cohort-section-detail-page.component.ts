@@ -92,11 +92,11 @@ import {
         @if (isLoading()) {
           <!-- The page loading above keeps its live region mounted and shows the state. -->
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
             <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>

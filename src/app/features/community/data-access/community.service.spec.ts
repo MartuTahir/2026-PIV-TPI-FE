@@ -19,7 +19,9 @@ import {
   AttachmentUploadUrl,
   CohortCommunity,
   CohortMe,
+  FeedPage,
   Forum,
+  PostComment,
   PostDetail,
   ThreadAnswer,
   VoteResponse,
@@ -319,6 +321,25 @@ describe('CommunityService', () => {
       params: { page: 1, size: 20 },
     });
     expect(result).toEqual(mockPostDetail);
+  });
+
+  it('searches the cohort questions by text without the global error toast', () => {
+    const page: FeedPage = { items: [], page: 0, size: 8, total: 0 };
+    httpMock.get.mockReturnValue(of(page));
+
+    let result: FeedPage | undefined;
+    service.searchPosts(mockCohortId, 'recursión').subscribe(res => {
+      result = res;
+    });
+
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: Record<string, unknown>; context: HttpContext },
+    ];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+    expect(options.params).toEqual({ q: 'recursión', size: 8 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(result).toEqual(page);
   });
 
   it('submits a new answer to a post thread', () => {
@@ -646,5 +667,63 @@ describe('CommunityService', () => {
 
     expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1');
     expect(completed).toBe(true);
+  });
+
+  describe('comments', () => {
+    const createdComment: PostComment = {
+      id: 'c-1',
+      cohortId: mockCohortId,
+      postId: 'p-1',
+      answerId: null,
+      authorUserId: 'u-1',
+      author: { userId: 'u-1', displayName: 'Ada', avatarUrl: null },
+      contentText: 'Buen punto',
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-22T10:00:00Z',
+    };
+
+    it('comments a question via POST /community/posts/:id/comments', () => {
+      httpMock.post.mockReturnValue(of(createdComment));
+
+      let result: PostComment | undefined;
+      service.commentPost('p-1', 'Buen punto').subscribe(res => (result = res));
+
+      expect(result).toEqual(createdComment);
+      const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+      expect(url).toBe('/community/posts/p-1/comments');
+      expect(body).toEqual({ contentText: 'Buen punto' });
+      // The composer shows the failure inline, so the global toast must not fire as well
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('comments an answer via POST /community/answers/:id/comments', () => {
+      httpMock.post.mockReturnValue(of({ ...createdComment, answerId: 'a-1' }));
+
+      let result: PostComment | undefined;
+      service.commentAnswer('a-1', 'Gracias').subscribe(res => (result = res));
+
+      expect(result?.answerId).toBe('a-1');
+      const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+      expect(url).toBe('/community/answers/a-1/comments');
+      expect(body).toEqual({ contentText: 'Gracias' });
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('deletes an own comment via DELETE /community/comments/:id', () => {
+      httpMock.delete.mockReturnValue(of(undefined));
+
+      let completed = false;
+      service.deleteComment('c-1').subscribe({
+        next: () => {
+          completed = true;
+        },
+      });
+
+      const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+      expect(url).toBe('/community/comments/c-1');
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(completed).toBe(true);
+    });
   });
 });
