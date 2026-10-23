@@ -978,48 +978,89 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     });
   });
 
-  // Opt-in auxiliary course endpoints for local dev preview without Java backend
-  if (process.env.COMMUNITY_COURSE_MOCK === '1') {
-    app.get('/api/course/course-cohorts/me', (req, res) => {
-      res.json({
-        content: [
-          {
-            id: 'c-active',
-            course_base_id: 'cb-1',
-            course_base_name: 'Programación IV',
-            role: 'PROFESSOR',
-            status: 'ACTIVE',
-            is_active: true,
-          },
-        ],
-      });
-    });
+  // Auxiliary course & accounting mock endpoints for cohort c-active preview
+  app.get('/api/course/students/me/pending-surveys', (req, res) => {
+    res.json([]);
+  });
 
-    app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
-      const { cohortId } = req.params;
-      res.json({
-        cohort_id: cohortId,
-        user_id: 'u-docente',
-        roles: ['PROFESSOR'],
-        role: 'PROFESSOR',
-        status: 'ACTIVE',
-        is_active: true,
-        can_write: true,
-      });
+  app.get('/api/course/course-cohorts/me', (req, res) => {
+    res.json({
+      content: [
+        {
+          id: 'c-active',
+          course_base_id: 'cb-1',
+          course_base_name: 'Programación IV',
+          role: 'STUDENT',
+          status: 'ACTIVE',
+          is_active: true,
+        },
+      ],
+      total_elements: 1,
+      total_pages: 1,
     });
+  });
 
-    app.get('/api/course/course-cohorts/:cohortId', (req, res) => {
-      const { cohortId } = req.params;
-      res.json({
-        id: cohortId,
-        course_base_id: 'course-base-p4',
-        course_base_name: 'Programación IV',
-        status: 'ACTIVE',
-        start_date: '2026-03-01T00:00:00Z',
-        end_date: '2026-11-30T00:00:00Z',
-        is_active: true,
-        short_description: 'Comisión 2K6 - 2026',
-      });
+  app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      cohort_id: cohortId,
+      user_id: 'u-student',
+      roles: ['STUDENT'],
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      is_active: true,
+      can_write: false,
     });
-  }
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId', (req, res) => {
+    const { cohortId } = req.params;
+    res.json({
+      id: cohortId,
+      course_base_id: 'course-base-p4',
+      course_base_name: 'Programación IV',
+      status: 'ACTIVE',
+      start_date: '2026-03-01T00:00:00Z',
+      end_date: '2026-11-30T00:00:00Z',
+      is_active: true,
+      short_description: 'Comisión 2K6 - 2026',
+      ai_enabled: true,
+    });
+  });
+
+  app.get('/api/course/course-cohorts/:cohortId/professors', (req, res) => {
+    res.json({
+      data: [
+        {
+          professor_id: 'u-docente',
+          name: 'Prof. Carlos Sánchez',
+          email: 'profesor@utn.edu.ar',
+          role: 'teacher',
+        },
+      ],
+      total: 1,
+    });
+  });
+
+  app.get('/api/accounting/courses/:cohortId/accounts/me', (req, res) => {
+    res.json({
+      course_id: req.params.cohortId,
+      lives: 3,
+      max_lives: 3,
+      coins: 0,
+    });
+  });
+
+  app.get('/api/accounting/courses/:cohortId/accounts/me/items', (req, res) => {
+    res.json({ items: [] });
+  });
+
+  app.get('/api/course/enrollments/me', (req, res) => {
+    res.json([
+      {
+        cohort_id: 'c-active',
+        status: 'ACTIVE',
+      },
+    ]);
+  });
 }
