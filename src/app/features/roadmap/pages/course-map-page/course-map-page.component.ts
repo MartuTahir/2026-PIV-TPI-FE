@@ -222,6 +222,10 @@ interface Dlg {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   itemEffects?: ItemEffect[];
 }
 
@@ -1175,6 +1179,10 @@ export class CourseMapPageComponent {
       contentId: a.contentId,
       isMandatory: a.isMandatory,
       difficulty: a.difficulty,
+      availableFrom: a.availableFrom,
+      availableUntil: a.availableUntil,
+      allowedRetries: a.allowedRetries,
+      timeLimitMinutes: a.timeLimitMinutes,
       itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
@@ -1595,11 +1603,12 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   return parts.join(' — ');
 }
 
-/** Whether both lists say the same about the allowed effects; absent and empty are different. */
+/** Whether both lists allow the same item effects; absent and empty both mean no listed effects. */
 function sameEffects(
   next: readonly ItemEffect[] | undefined,
   current: readonly ItemEffect[] | undefined,
 ): boolean {
-  if ((next === undefined) !== (current === undefined)) return false;
-  return [...(next ?? [])].sort().join(',') === [...(current ?? [])].sort().join(',');
+  const nextSet = new Set(next ?? []);
+  const currentSet = new Set(current ?? []);
+  return nextSet.size === currentSet.size && [...nextSet].every(effect => currentSet.has(effect));
 }

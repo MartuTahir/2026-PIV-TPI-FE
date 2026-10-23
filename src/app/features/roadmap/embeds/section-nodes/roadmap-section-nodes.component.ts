@@ -134,6 +134,10 @@ interface Editing {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }
@@ -1318,6 +1322,10 @@ export class RoadmapSectionNodesComponent {
       iconKey: node.iconKey,
       contentId: node.contentId,
       difficulty: node.difficulty,
+      availableFrom: node.availableFrom,
+      availableUntil: node.availableUntil,
+      allowedRetries: node.allowedRetries,
+      timeLimitMinutes: node.timeLimitMinutes,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }

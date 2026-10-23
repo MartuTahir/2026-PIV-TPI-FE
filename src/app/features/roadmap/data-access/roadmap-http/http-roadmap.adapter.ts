@@ -520,6 +520,38 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
+        const availabilityChanged =
+          (dto.availableFrom ?? undefined) !== (current.availableFrom ?? undefined) ||
+          (dto.availableUntil ?? undefined) !== (current.availableUntil ?? undefined);
+        const timeLimitChanged =
+          (dto.timeLimitMinutes ?? undefined) !== (current.timeLimitMinutes ?? undefined);
+        if (availabilityChanged || timeLimitChanged) {
+          // NodeRequest is a full replacement. Keep every field the dialog does not edit from
+          // the current node, while letting blank availability/limit fields clear their values.
+          const merged: NewActivity = {
+            name: dto.name,
+            type: dto.type,
+            isMandatory: dto.isMandatory,
+            challengeId: dto.challengeId ?? current.challengeId,
+            livesPolicy: dto.livesPolicy ?? current.livesPolicy,
+            iconKey: dto.iconKey ?? current.iconKey,
+            description: dto.description ?? current.description,
+            difficulty: dto.difficulty ?? current.difficulty,
+            resourceUrl: dto.resourceUrl ?? current.resourceUrl,
+            resourceType: dto.resourceType ?? current.resourceType,
+            positionX: dto.positionX ?? current.positionX,
+            positionY: dto.positionY ?? current.positionY,
+            biome: dto.biome ?? current.biome,
+            allowedRetries: dto.allowedRetries ?? current.allowedRetries,
+            availableFrom: dto.availableFrom,
+            availableUntil: dto.availableUntil,
+            timeLimitMinutes: dto.timeLimitMinutes,
+          };
+          return this.http.put<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+            toBackendNodeBody(merged, current.sortOrder ?? index + 1),
+          );
+        }
         // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
         // desde current/dto para que un RECOVERY no caiga a STANDARD.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
@@ -535,6 +567,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             difficulty: dto.difficulty ?? current.difficulty,
             resourceUrl: dto.resourceUrl,
             resourceType: dto.resourceType,
+            allowedRetries: dto.allowedRetries,
           }),
         );
       }),

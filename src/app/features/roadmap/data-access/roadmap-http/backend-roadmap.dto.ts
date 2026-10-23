@@ -187,9 +187,8 @@ export interface BackendNodeRequest {
 }
 
 /**
- * Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved.
- * The backend's `NodePatch` carries no availability window, attempts or time limit: those are
- * written by the full `PUT /nodes/{nodeId}` body only.
+ * Body for `PATCH /nodes/{nodeId}`: partial update of the fields accepted by `NodePatch`.
+ * Availability bounds and time limits are only accepted by the full `PUT /nodes/{nodeId}` body.
  */
 export interface BackendNodePatch {
   type?: BackendNodeType;
@@ -206,6 +205,7 @@ export interface BackendNodePatch {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */

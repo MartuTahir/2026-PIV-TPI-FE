@@ -257,6 +257,49 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(root.querySelector(`#node-elem-${created?.id}`)).not.toBeNull();
   });
 
+  it('does not PATCH item effects when an edit leaves them unchanged', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: [],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes item effects when an edit changes the allowed set', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+    });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      ['ABSORB_FAILURE'],
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
   it('edits a node keeping its type when the dialog omits it', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
