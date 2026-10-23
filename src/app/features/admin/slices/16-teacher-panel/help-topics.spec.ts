@@ -93,12 +93,12 @@ describe('TEACHER_PANEL_HELP_TOPICS', () => {
     // THEN
     expect(spanish).toEqual([
       'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
-      'El riesgo sube con los días sin actividad (desde 5, medio; más de 10, alto) y con los desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+      'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
       'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
     ]);
     expect(english).toEqual([
       'The panel lists the students of the course with their academic risk level, to know who to support first.',
-      'Risk rises with days without activity (from 5, medium; over 10, high) and with failed challenges (from 40%, medium; over 60%, high).',
+      'Risk rises with days without activity (from 5, medium; over 10, high) and failed challenges (from 40%, medium; over 60%, high).',
       'Trend compares the current risk with the one of the previous measurement; if there is none, it says "First measurement".',
     ]);
   });

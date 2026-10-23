@@ -425,7 +425,7 @@ describe('TeacherPanelPageComponent', () => {
 
       expect(steps).toEqual([
         'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
-        'El riesgo sube con los días sin actividad (desde 5, medio; más de 10, alto) y con los desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+        'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
         'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
       ]);
       expect(document.querySelector('[role="dialog"]')).toBeNull();
