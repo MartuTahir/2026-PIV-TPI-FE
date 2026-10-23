@@ -6,7 +6,6 @@ import {
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -39,16 +38,14 @@ import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
-import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
-import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector and management actions, and the base content layout.
+ * feed area, and forum creation/edit modals.
  */
 @Component({
   selector: 'app-community-page',
@@ -67,13 +64,10 @@ const FORUM_QUERY_PARAM = 'foro';
     HelpHintComponent,
     OverlayFocusDirective,
     CommunityFeedComponent,
-    CommunityForumActionsComponent,
     CommunityForumFormComponent,
-    CommunityForumSelectorComponent,
     RouterLink,
     TPipe,
   ],
-  // The feed state lives and dies with this page (HU-C2.3-T3).
   providers: [CommunityFeedStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
@@ -89,8 +83,6 @@ export class CommunityPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
-
-  readonly forumSelector = viewChild(CommunityForumSelectorComponent);
 
   readonly cohortId = computed(
     () =>
@@ -111,6 +103,8 @@ export class CommunityPageComponent {
   readonly error = this.store.error;
   readonly canManageForums = this.store.canManageForums;
 
+  readonly courseDisplayName = computed(() => this.community()?.name ?? '');
+
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
@@ -121,16 +115,6 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
-
-  /** Tab and tabpanel ids shared with the selector, so `aria-controls` resolves. */
-  readonly selectedPanelId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.panelId(forum.id) ?? null) : null;
-  });
-  readonly selectedTabId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.tabId(forum.id) ?? null) : null;
-  });
 
   /** The URL is the source of truth for the selected forum (also on back/forward). */
   private readonly forumParam = toSignal(
@@ -158,6 +142,24 @@ export class CommunityPageComponent {
   readonly canAskInForum = computed(
     () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
   );
+
+  onAskQuestion(): void {
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: this.selectedForumId() ? { foro: this.selectedForumId() } : null,
+    });
+  }
+
+  onPublishResolution(): void {
+    if (this.isReadOnly()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: {
+        tipo: 'CHALLENGE_RESOLUTION',
+        ...(this.selectedForumId() ? { foro: this.selectedForumId() } : {}),
+      },
+    });
+  }
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -238,27 +240,6 @@ export class CommunityPageComponent {
     if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
-  /** The empty-state button of the feed opens the question editor, like the action of the header. */
-  onAskQuestion(): void {
-    if (!this.canAskInForum()) return;
-    void this.router.navigate(['new'], {
-      relativeTo: this.route,
-      queryParams: { [FORUM_QUERY_PARAM]: this.selectedForum()?.id },
-    });
-  }
-
-  /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
-  onPublishResolution(): void {
-    if (!this.canAskInForum()) return;
-    void this.router.navigate(['new'], {
-      relativeTo: this.route,
-      queryParams: {
-        tipo: 'CHALLENGE_RESOLUTION',
-        [FORUM_QUERY_PARAM]: this.selectedForum()?.id,
-      },
-    });
-  }
-
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
@@ -324,8 +305,7 @@ export class CommunityPageComponent {
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      // Another forum starts at its first page (HU-C2.3-T3).
-      queryParams: { [FORUM_QUERY_PARAM]: forumId, page: null },
+      queryParams: { [FORUM_QUERY_PARAM]: forumId },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
