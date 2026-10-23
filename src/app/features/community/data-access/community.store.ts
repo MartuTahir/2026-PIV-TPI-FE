@@ -11,9 +11,6 @@ const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 /**
  * Signal-based store holding the contextual state of the active cohort community.
  */
-/** Pattern ensuring only valid hex colors are accepted for cohort styling. */
-const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
-
 @Injectable({
   providedIn: 'root',
 })

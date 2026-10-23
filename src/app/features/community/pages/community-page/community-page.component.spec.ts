@@ -1,17 +1,9 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-try {
-  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-} catch {
-  // Already initialized
-}
 
 import { ToastService } from '@2026-p4-fe/ui';
 
@@ -20,7 +12,6 @@ import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.mo
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
-import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunityPageComponent } from './community-page.component';
 
 describe('CommunityPageComponent', () => {
@@ -128,8 +119,6 @@ describe('CommunityPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         CommunityStore,
         { provide: CommunityService, useValue: communityService },
         provideRouter([]),
@@ -232,40 +221,26 @@ describe('CommunityPageComponent', () => {
     });
   });
 
-  describe('forum list and panel', () => {
-    it('passes every forum, archived ones included, to the selector', () => {
-      const selector = fixture.debugElement.query(By.directive(CommunityForumSelectorComponent));
-      const forums = (selector.componentInstance as CommunityForumSelectorComponent).forums();
+  describe('forum list and feed', () => {
+    it('passes every forum, archived ones included, to the feed', () => {
+      const feed = fixture.debugElement.query(By.directive(CommunityFeedComponent));
+      const forums = (feed.componentInstance as CommunityFeedComponent).forums();
 
       expect(forums.length).toBe(3);
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('links the tabpanel to the selected tab through the selector ids', () => {
-      const root = fixture.nativeElement as HTMLElement;
-      const tabpanel = root.querySelector('[role="tabpanel"]');
-      const selector = component.forumSelector();
-
-      expect(tabpanel?.getAttribute('id')).toBe(selector?.panelId('f-1'));
-      expect(tabpanel?.getAttribute('aria-labelledby')).toBe(selector?.tabId('f-1'));
-      expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
-    });
-
-    it('marks an archived forum with a badge and an explanatory notice', () => {
+    it('marks an archived forum with an explanatory notice', () => {
       store.setSelectedForumId('f-archived');
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-badge')?.textContent).toContain(
-        'community.forums.archivedBadge',
-      );
       expect(root.textContent).toContain('community.forums.archivedNotice');
     });
 
     it('shows no archived notice for an active forum', () => {
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelector('generic-badge')).toBeNull();
       expect(root.textContent).not.toContain('community.forums.archivedNotice');
     });
   });
@@ -277,7 +252,7 @@ describe('CommunityPageComponent', () => {
     it('renders no management controls without can_create_forums', () => {
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelector('app-community-forum-actions button')).toBeNull();
+      expect(root.querySelector('.cm-forum-actions button')).toBeNull();
     });
 
     it('renders the management controls with can_create_forums', () => {
@@ -285,17 +260,16 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('app-community-forum-actions button')).toBeTruthy();
+      expect(root.querySelector('.cm-forum-actions button')).toBeTruthy();
     });
 
-    it('keeps the controls visible but disabled when the community is read only', () => {
+    it('keeps the controls hidden when the community is read only', () => {
       grantForumPermission();
       store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      const control = root.querySelector('app-community-forum-actions button');
-      expect(control?.getAttribute('aria-disabled')).toBe('true');
+      expect(root.querySelector('.cm-forum-actions')).toBeNull();
     });
   });
 

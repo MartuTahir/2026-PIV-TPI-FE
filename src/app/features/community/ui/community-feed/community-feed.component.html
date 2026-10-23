@@ -1,3 +1,98 @@
+<div class="toolbar">
+  @if (forums().length > 0) {
+    <div class="forum">
+      <generic-select
+        [label]="'community.forums.selectLabel' | t"
+        [options]="forumOptions()"
+        [value]="selectedForumId() ?? ''"
+        (valueChange)="forumSelected.emit($event)"
+      />
+    </div>
+
+    @if (canManageForums() && !isReadOnly()) {
+      <div class="cm-forum-actions">
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="createForumRequested.emit()"
+        >
+          {{ 'community.forums.actions.createShort' | t }}
+        </button>
+        @if (selectedForum()) {
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="editForumRequested.emit()"
+          >
+            {{ 'community.forums.actions.editShort' | t }}
+          </button>
+          @if (!selectedForum()?.isArchived) {
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="archiveForumRequested.emit()"
+            >
+              {{ 'community.forums.actions.archiveShort' | t }}
+            </button>
+          } @else {
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="restoreForumRequested.emit()"
+            >
+              {{ 'community.forums.actions.restore' | t }}
+            </button>
+          }
+        }
+      </div>
+    }
+  }
+
+  <div class="grow">
+    <generic-search-field
+      class="search"
+      [(value)]="searchText"
+      [label]="'community.feed.search.label' | t"
+      [placeholder]="'community.feed.search.placeholder' | t"
+      [clearLabel]="'community.feed.search.clear' | t"
+    />
+  </div>
+
+  <generic-view-toggle
+    class="view-toggle"
+    [view]="viewMode()"
+    [legend]="'community.feed.view.group' | t"
+    [cardsLabel]="'community.feed.view.cards' | t"
+    [listLabel]="'community.feed.view.list' | t"
+    (viewChange)="viewModeChange.emit($event)"
+  />
+</div>
+
+@if (query().tag; as tag) {
+  <p class="active-tag">
+    <span>{{ 'community.feed.activeTag' | t }}</span>
+    <strong class="active-tag-name">{{ tag }}</strong>
+    <button
+      genericButton
+      variant="ghost"
+      size="sm"
+      type="button"
+      [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
+      (click)="tagCleared.emit()"
+    >
+      {{ 'community.feed.clearTag' | t }}
+    </button>
+  </p>
+}
+
 <generic-tabs
   #tabs
   class="tabs"
@@ -19,54 +114,20 @@
   [id]="tabs.panelId(query().tab)"
   [attr.aria-labelledby]="tabs.tabId(query().tab)"
 >
-  <div class="toolbar">
-    <generic-search-field
-      class="search"
-      [(value)]="searchText"
-      [label]="'community.feed.search.label' | t"
-      [placeholder]="'community.feed.search.placeholder' | t"
-      [clearLabel]="'community.feed.search.clear' | t"
-    />
-
-    @if (query().tag; as tag) {
-      <p class="active-tag">
-        <span>{{ 'community.feed.activeTag' | t }}</span>
-        <strong class="active-tag-name">{{ tag }}</strong>
-        <button
-          genericButton
-          variant="ghost"
-          size="sm"
-          type="button"
-          [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
-          (click)="tagCleared.emit()"
-        >
-          {{ 'community.feed.clearTag' | t }}
-        </button>
-      </p>
-    }
-
-    <generic-view-toggle
-      class="view-toggle"
-      [mode]="viewMode()"
-      (modeChange)="viewModeChange.emit($event)"
-      [groupLabel]="'community.feed.view.group' | t"
-      [cardsLabel]="'community.feed.view.cards' | t"
-      [cardsTitle]="'community.feed.view.cards' | t"
-      [listLabel]="'community.feed.view.list' | t"
-      [listTitle]="'community.feed.view.list' | t"
-    />
-  </div>
-  @if (hasLockedResolutions()) {
+  @if (showLockedNotice()) {
     <div class="locked-banner" role="status">
-      <generic-callout tone="info" [title]="'community.feed.lockedResolutions.title' | t">
-        <p class="locked-message">
+      <generic-callout tone="neutral">
+        <p class="locked-title">
+          <strong>{{ 'community.feed.lockedResolutions.title' | t }}</strong>
+        </p>
+        <p class="locked-description">
           @if (lockedCount() === 1) {
             {{ 'community.feed.lockedResolutions.single' | t }}
           } @else {
             {{ 'community.feed.lockedResolutions.multiple' | t: { count: lockedCount() } }}
           }
         </p>
-        @if (formattedUnlocksAt(); as unlockDate) {
+        @if (formattedUnlockDate(); as unlockDate) {
           <p class="locked-date">
             {{ 'community.feed.lockedResolutions.unlocksAt' | t: { date: unlockDate } }}
           </p>
@@ -90,18 +151,16 @@
         }
       </ul>
     } @else if (hasError()) {
-      <div role="alert">
-        <generic-empty-state
-          [title]="'community.feed.error.title' | t"
-          [description]="'community.feed.error.description' | t"
-        >
-          <div class="state-action" action>
-            <button genericButton variant="secondary" type="button" (click)="retry.emit()">
-              {{ 'community.feed.error.retry' | t }}
-            </button>
-          </div>
-        </generic-empty-state>
-      </div>
+      <generic-empty-state
+        [title]="'community.feed.error.title' | t"
+        [description]="'community.feed.error.description' | t"
+      >
+        <div class="state-action" action>
+          <button genericButton variant="secondary" type="button" (click)="retry.emit()">
+            {{ 'community.feed.error.retry' | t }}
+          </button>
+        </div>
+      </generic-empty-state>
     } @else if (!hasPosts() && isFiltered()) {
       <generic-empty-state
         [title]="'community.feed.filteredOut.title' | t"
@@ -113,42 +172,39 @@
           </button>
         </div>
       </generic-empty-state>
-    } @else if (!hasPosts()) {
+    } @else if (!hasPosts() && query().tab === 'resolutions') {
       <generic-empty-state
-        [title]="
-          (isResolutionsTab()
-            ? 'community.feed.emptyResolutions.title'
-            : 'community.feed.empty.title'
-          ) | t
-        "
-        [description]="
-          (isResolutionsTab()
-            ? 'community.feed.emptyResolutions.description'
-            : 'community.feed.empty.description'
-          ) | t
-        "
+        [title]="'community.feed.emptyResolutions.title' | t"
+        [description]="'community.feed.emptyResolutions.description' | t"
       >
         @if (canAskQuestion()) {
           <div class="state-action" action>
-            @if (isResolutionsTab()) {
-              <button
-                genericButton
-                variant="primary"
-                type="button"
-                (click)="publishResolution.emit()"
-              >
-                {{ 'community.feed.publishResolution' | t }}
-              </button>
-            } @else {
-              <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
-                {{ 'community.askQuestion' | t }}
-              </button>
-            }
+            <button
+              genericButton
+              variant="primary"
+              type="button"
+              (click)="publishResolution.emit()"
+            >
+              {{ 'community.feed.publishResolution' | t }}
+            </button>
           </div>
         }
       </generic-empty-state>
-    } @else {
-      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
+    } @else if (!hasPosts()) {
+      <generic-empty-state
+        [title]="'community.feed.empty.title' | t"
+        [description]="'community.feed.empty.description' | t"
+      >
+        @if (canAskQuestion()) {
+          <div class="state-action" action>
+            <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
+              {{ 'community.askQuestion' | t }}
+            </button>
+          </div>
+        }
+      </generic-empty-state>
+    } @else if (viewMode() === 'cards') {
+      <ul class="cards" role="list">
         @for (card of cards(); track card.id) {
           <li>
             <app-community-post-card
@@ -160,6 +216,19 @@
           </li>
         }
       </ul>
+    } @else {
+      <ol class="list" role="list">
+        @for (card of cards(); track card.id) {
+          <li>
+            <app-community-post-card
+              [card]="card"
+              [cohortId]="cohortId()"
+              [accentColor]="accentColor()"
+              (tagSelected)="tagSelected.emit($event)"
+            />
+          </li>
+        }
+      </ol>
     }
   </div>
 

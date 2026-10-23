@@ -10764,7 +10764,8 @@
       "groups": "Grupos",
       "settings": "Configuración",
       "aiConsumption": "IA",
-      "parameters": "Parámetros"
+      "parameters": "Parámetros",
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -19646,7 +19647,10 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
-        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "createShort": "+ Nuevo foro",
+        "editShort": "Editar foro",
+        "archiveShort": "Archivar"
       },
       "sectionLabel": "Foros de la comunidad",
       "archivedBadge": "Archivado",
@@ -19670,7 +19674,8 @@
         "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
         "confirm": "Archivar",
         "cancel": "Cancelar"
-      }
+      },
+      "selectLabel": "Foro"
     },
     "thread": {
       "back": "Volver a la comunidad",
@@ -19831,59 +19836,6 @@
         "forbidden": "No tenés permiso para votar en esta cohorte."
       }
     },
-    "feed": {
-      "tabs": {
-        "popular": "Populares",
-        "recent": "Recientes",
-        "unanswered": "Sin respuesta",
-        "featured": "Destacadas",
-        "resolutions": "Resoluciones"
-      },
-      "status": {
-        "resolved": "Resuelta",
-        "answered": "Respondida",
-        "unanswered": "Sin respuesta"
-      },
-      "card": {
-        "featured": "Destacada",
-        "hidden": "Oculta",
-        "tags": "Etiquetas",
-        "filterByTag": "Filtrar por la etiqueta {{ tag }}",
-        "moreTags": "{{ count }} etiquetas más",
-        "votes": "votos",
-        "answers": "respuestas"
-      },
-      "search": {
-        "label": "Buscar en el foro",
-        "placeholder": "Buscar preguntas",
-        "clear": "Borrar la búsqueda"
-      },
-      "activeTag": "Etiqueta:",
-      "clearTag": "Quitar",
-      "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
-      "view": {
-        "group": "Vista del foro",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
-      "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
-      "loading": "Cargando las preguntas…",
-      "noun": "preguntas",
-      "error": {
-        "title": "No pudimos cargar las preguntas.",
-        "description": "Revisá tu conexión y probá de nuevo.",
-        "retry": "Reintentar"
-      },
-      "filteredOut": {
-        "title": "No encontramos preguntas con esos filtros.",
-        "description": "Probá con otras palabras u otra etiqueta.",
-        "clear": "Limpiar filtros"
-      },
-      "empty": {
-        "title": "Todavía no hay preguntas acá.",
-        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
-      }
-    },
     "postEditor": {
       "titleQuestion": "Hacer una pregunta",
       "titleResolution": "Publicar resolución de desafío",
@@ -19922,7 +19874,8 @@
       "successToastTitle": "Publicación creada",
       "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
       "successResolutionBody": "Tu resolución ha sido publicada con éxito."
-    }
+    },
+    "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}"
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",

@@ -10764,7 +10764,8 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
-      "parameters": "Parameters"
+      "parameters": "Parameters",
+      "community": "Community"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -19646,7 +19647,10 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
       "sectionLabel": "Community forums",
       "archivedBadge": "Archived",
@@ -19670,7 +19674,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "back": "Back to community",
@@ -19831,59 +19836,6 @@
         "forbidden": "You do not have permission to vote in this cohort."
       }
     },
-    "feed": {
-      "tabs": {
-        "popular": "Popular",
-        "recent": "Recent",
-        "unanswered": "Unanswered",
-        "featured": "Featured",
-        "resolutions": "Resolutions"
-      },
-      "status": {
-        "resolved": "Solved",
-        "answered": "Answered",
-        "unanswered": "Unanswered"
-      },
-      "card": {
-        "featured": "Featured",
-        "hidden": "Hidden",
-        "tags": "Tags",
-        "filterByTag": "Filter by the tag {{ tag }}",
-        "moreTags": "{{ count }} more tags",
-        "votes": "votes",
-        "answers": "answers"
-      },
-      "search": {
-        "label": "Search the forum",
-        "placeholder": "Search questions",
-        "clear": "Clear the search"
-      },
-      "activeTag": "Tag:",
-      "clearTag": "Remove",
-      "clearTagLabel": "Remove the filter by the tag {{ tag }}",
-      "view": {
-        "group": "Forum view",
-        "cards": "Cards",
-        "list": "List"
-      },
-      "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
-      "loading": "Loading the questions…",
-      "noun": "questions",
-      "error": {
-        "title": "We could not load the questions.",
-        "description": "Check your connection and try again.",
-        "retry": "Retry"
-      },
-      "filteredOut": {
-        "title": "No questions match those filters.",
-        "description": "Try other words or another tag.",
-        "clear": "Clear filters"
-      },
-      "empty": {
-        "title": "There are no questions here yet.",
-        "description": "When someone asks in this forum, the question will show up in this list."
-      }
-    },
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
@@ -19922,7 +19874,8 @@
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
       "successResolutionBody": "Your resolution was successfully published."
-    }
+    },
+    "subtitle": "Questions and answers from your cohort · {{ course }}"
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",

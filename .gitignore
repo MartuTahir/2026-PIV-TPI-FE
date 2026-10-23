@@ -34,5 +34,9 @@ graphify-out/
 .harness/bypass.log
 .harness/status.log
 
+# Local dev proxy profiles
+proxy.conf.*-local.cjs
+proxy.conf.community-local.cjs
+
 # ui-review reports are generated per run
 docs/skills/ui-review/reports/
