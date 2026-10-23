@@ -6170,6 +6170,7 @@
         "inactiveSince": "Inactiva desde: {{ date }}",
         "notified": "Notificación enviada el {{ date }} a las {{ time }}",
         "notify": "Notificar Alumnos",
+        "notifyFailed": "No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.",
         "globalNoNotify": "Las alertas globales no se notifican a alumnos.",
         "caption": "Alertas de monitoreo",
         "columns": {
