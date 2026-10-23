@@ -8387,6 +8387,15 @@
       "failedPlural": "{{ count }} failed",
       "livesExhaustedSingle": "1 time",
       "livesExhaustedPlural": "{{ count }} times",
+      "lives": {
+        "ratio": "{{ current }} of {{ max }} lives",
+        "ratioOver": "{{ current }} lives, {{ extra }} more than the maximum of {{ max }}",
+        "extra": "+{{ count }}",
+        "value": "{{ current }}/{{ max }} lives",
+        "valueOver": "{{ current }} lives (maximum {{ max }})",
+        "sourceGlobal": "Lives follow the platform-wide setting: this course has no setting of its own.",
+        "sourceFactoryDefault": "Lives follow the system default: neither this course nor the platform has a setting of its own."
+      },
       "columns": {
         "legajo": "File ID",
         "student": "Student",
@@ -8442,7 +8451,6 @@
         "comparedPrefix": "Compared to previous measurement. Calculated on ",
         "noRiskFactors": "No registered reasons.",
         "gamificationSection": "Gamification",
-        "livesSuffix": "lives",
         "actionsHistorySection": "Activity summary",
         "noActions": "No recent actions recorded.",
         "challengesTrackingSection": "Challenge tracking",
