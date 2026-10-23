@@ -2863,12 +2863,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const challengeId = this.challengeId();
     const userId = this.auth.currentUser()?.id ?? null;
     const attempt = this.copilotAttempt;
-    const validation = await validateAuthoringAcceptance(
-      proposal.operations,
-      paths,
-      this.draftFiles(),
-    );
+    const draftBefore = this.draftFiles();
+    const validation = await validateAuthoringAcceptance(proposal.operations, paths, draftBefore);
     if (!this.isCopilotContextCurrent(challengeId, attempt, userId)) return;
+    if (this.draftFiles() !== draftBefore || this.copilotProposal() !== proposal) {
+      if (this.copilotProposal() === proposal) {
+        this.copilotError.set(this.i18n.t('practicalAuthoringCopilot.failure.draftChanged'));
+      }
+      return;
+    }
     if (!validation.ok) {
       this.copilotError.set(this.failureText(validation.failures));
       return;

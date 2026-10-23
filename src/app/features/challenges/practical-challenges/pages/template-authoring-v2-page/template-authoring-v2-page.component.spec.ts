@@ -4413,6 +4413,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
+    it('rejects a draft change that lands while the pre-POST hashes are pending', async () => {
+      const page = openCopilot();
+      readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      await pending;
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(page.copilotError()).toContain(
+        'Tu borrador cambió mientras se confirmaba la decisión',
+      );
+    });
+
     it('re-checks the editor context after the deferred pre-POST validation', async () => {
       const page = openCopilot();
       readyProposal(page, [
