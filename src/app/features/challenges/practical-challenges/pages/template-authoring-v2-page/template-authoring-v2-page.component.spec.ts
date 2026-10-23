@@ -33,6 +33,7 @@ import {
   PracticalAuthoringService,
 } from '../../data-access/practical-authoring.service';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
 import {
   BUG_FIX_BASELINE_POLL_MS,
@@ -474,7 +475,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
     TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
-      set: { providers: [{ provide: PracticalAuthoringPoller, useValue: copilotPoller }] },
+      set: {
+        providers: [
+          ChallengeProvisioningPoller,
+          { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+        ],
+      },
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: { imports: [TestCardsSectionComponent] },

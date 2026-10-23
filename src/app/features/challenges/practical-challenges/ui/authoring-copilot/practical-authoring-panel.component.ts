@@ -16,6 +16,7 @@ import {
   GenericCard,
   GenericCheckbox,
   GenericIcon,
+  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -66,6 +67,7 @@ export interface AuthoringPanelProposal {
     GenericCard,
     GenericCheckbox,
     GenericIcon,
+    GenericTextarea,
     GenericTitle,
     MonacoDiffEditorComponent,
     TPipe,
