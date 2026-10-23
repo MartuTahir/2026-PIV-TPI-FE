@@ -83,13 +83,11 @@ describe('PracticalAuthoringPanelComponent', () => {
     fixture.componentRef.setInput('disabledReason', 'Falta una revisión guardada.');
     fixture.detectChanges();
 
-    expect(control('copilot-activator').disabled).toBe(true);
+    expect(control('copilot-activator').disabled).toBe(false);
     expect(host().querySelector('.disabled-reason')?.textContent).toContain(
       'Falta una revisión guardada.',
     );
 
-    fixture.componentRef.setInput('enabled', true);
-    fixture.detectChanges();
     control('copilot-activator').click();
     fixture.detectChanges();
 

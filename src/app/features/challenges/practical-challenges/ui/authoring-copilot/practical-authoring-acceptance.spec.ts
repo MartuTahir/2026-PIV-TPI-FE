@@ -132,6 +132,21 @@ describe('validateAuthoringAcceptance', () => {
     );
   });
 
+  it('rejects a selected path that appears twice in the original proposal', async () => {
+    const { changes, files } = await fixtures();
+
+    const result = await validateAuthoringAcceptance(
+      [changes[0], changes[0]],
+      ['src/main/Main.java'],
+      files,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failures: [{ code: 'duplicate-path', path: 'src/main/Main.java' }],
+    });
+  });
+
   it('rejects a CREATE whose path already exists or collides with a folder', async () => {
     const { changes } = await fixtures();
     const created = changes[2];

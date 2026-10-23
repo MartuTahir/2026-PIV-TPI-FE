@@ -22012,6 +22012,7 @@
     },
     "pendingStatus": "Esperando a que el copiloto empiece a generar…",
     "generatingStatus": "El copiloto está generando una propuesta. Podés seguir editando; no se aplica nada solo.",
+    "pollingRetry": "No pudimos leer el estado. Reintentando…",
     "uncertain": {
       "title": "No pudimos confirmar la decisión",
       "message": "No se aplicó nada al borrador. Consultá el estado antes de volver a intentar; no reintentes la aceptación automáticamente.",
@@ -22059,10 +22060,30 @@
     },
     "outcome": {
       "accepted": "Propuesta aceptada. Los cambios quedaron en el borrador local; usá Guardar para persistirlos.",
+      "creationUncertain": "No pudimos confirmar si la generación se inició. No se aplicó nada al borrador. Reintentá con la misma instrucción para reutilizar el intento.",
+      "loadingProposal": "Leyendo la propuesta…",
       "rejected": "Propuesta rechazada. El borrador no cambió.",
       "generationFailed": "La generación falló. Revisá la instrucción y volvé a intentar.",
       "expired": "La propuesta expiró. Generá una nueva.",
       "stale": "La revisión cambió y la propuesta quedó desactualizada. Generá una nueva."
+    },
+    "readOnlyHint": "Contenido confirmado por el servidor. No se aplicó al borrador; copiá lo que necesites.",
+    "error": {
+      "invalid_authoring_request": "La instrucción no es válida.",
+      "authoring_operation_active": "Ya hay una operación activa para este desafío. Esperá a que termine.",
+      "authoring_proposal_pending": "Ya hay una propuesta pendiente de revisión. Decidila antes de generar otra.",
+      "authoring_operation_expired": "La operación expiró. Generá una nueva.",
+      "authoring_proposal_expired": "La propuesta expiró. Generá una nueva.",
+      "stale_authoring_proposal": "La revisión guardada cambió. Guardá y generá una nueva propuesta.",
+      "invalid_authoring_change_set": "La propuesta no se puede aplicar sobre el borrador actual.",
+      "authoring_base_revision_unavailable": "No pudimos leer la revisión guardada. Guardá y volvé a intentar.",
+      "idempotency_key_reused": "El intento anterior no coincide con esta instrucción. Generá una propuesta nueva.",
+      "authoring_operation_not_found": "No encontramos la operación. Generá una propuesta nueva.",
+      "authoring_proposal_not_found": "No encontramos la propuesta. Generá una nueva.",
+      "authoring_proposal_decided": "La propuesta ya fue decidida. Consultá su estado.",
+      "course_authoring_policy_unavailable": "La política de autoría no está disponible. Reintentá más tarde.",
+      "authoring_provider_unavailable": "El proveedor del copiloto no está disponible. Reintentá más tarde.",
+      "generic": "No pudimos completar la operación del copiloto. Reintentá más tarde."
     },
     "failure": {
       "emptySelection": "Seleccioná al menos un archivo.",
@@ -22074,7 +22095,8 @@
       "hashMismatch": "El archivo {path} cambió desde que se generó la propuesta.",
       "invalidChange": "La operación sobre {path} no es válida.",
       "unexpectedPath": "La respuesta incluyó un archivo que no elegiste.",
-      "mismatchedChange": "La respuesta no coincide con la propuesta revisada."
+      "mismatchedChange": "La respuesta no coincide con la propuesta revisada.",
+      "draftChanged": "Tu borrador cambió mientras se confirmaba la decisión. No se aplicó nada; revisá el cambio y volvé a intentar."
     }
   },
   "practicalAuthoringV2": {

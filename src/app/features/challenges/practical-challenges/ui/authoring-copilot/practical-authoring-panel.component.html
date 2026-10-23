@@ -3,7 +3,6 @@
     data-testid="copilot-activator"
     variant="ghost"
     size="md"
-    [disabled]="!enabled()"
     [ariaExpanded]="open()"
     [ariaControls]="panelId"
     (click)="toggle()"
@@ -69,7 +68,7 @@
           }
         }
 
-        @if (phase() === 'ready' || phase() === 'deciding') {
+        @if (phase() === 'ready' || phase() === 'deciding' || (readOnly() && proposal())) {
           @if (proposal(); as proposal) {
             <div class="proposal">
               <generic-title level="3">{{ 'practicalAuthoringCopilot.summary' | t }}</generic-title>
@@ -84,7 +83,7 @@
                     variant="ghost"
                     size="sm"
                     type="button"
-                    [disabled]="deciding()"
+                    [disabled]="deciding() || readOnly()"
                     (click)="selectAll()"
                   >
                     {{ 'practicalAuthoringCopilot.selectAll' | t }}
@@ -94,7 +93,7 @@
                     variant="ghost"
                     size="sm"
                     type="button"
-                    [disabled]="deciding()"
+                    [disabled]="deciding() || readOnly()"
                     (click)="clearSelection()"
                   >
                     {{ 'practicalAuthoringCopilot.clearSelection' | t }}
@@ -110,7 +109,7 @@
                       [label]="change.path"
                       [description]="kindKey(change.operation) | t"
                       [checked]="isSelected(change.path)"
-                      [disabled]="deciding()"
+                      [disabled]="deciding() || readOnly()"
                       (checkedChange)="toggleSelection(change.path, $event)"
                     />
                     <generic-badge size="sm" appearance="soft" [tone]="kindTone(change.operation)">
@@ -148,39 +147,43 @@
                 </div>
               }
 
-              <div class="actions">
-                <generic-button
-                  data-testid="copilot-reject"
-                  variant="ghost"
-                  size="md"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="reject.emit()"
-                >
-                  {{
-                    (deciding()
-                      ? 'practicalAuthoringCopilot.rejecting'
-                      : 'practicalAuthoringCopilot.reject'
-                    ) | t
-                  }}
-                </generic-button>
-                <generic-button
-                  data-testid="copilot-accept"
-                  variant="primary"
-                  size="md"
-                  type="button"
-                  [disabled]="!canAccept()"
-                  (click)="acceptSelected()"
-                >
-                  {{
-                    (deciding()
-                      ? 'practicalAuthoringCopilot.accepting'
-                      : 'practicalAuthoringCopilot.accept'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
-              @if (!selected().size) {
+              @if (readOnly()) {
+                <p class="hint">{{ 'practicalAuthoringCopilot.readOnlyHint' | t }}</p>
+              } @else {
+                <div class="actions">
+                  <generic-button
+                    data-testid="copilot-reject"
+                    variant="ghost"
+                    size="md"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="reject.emit()"
+                  >
+                    {{
+                      (deciding()
+                        ? 'practicalAuthoringCopilot.rejecting'
+                        : 'practicalAuthoringCopilot.reject'
+                      ) | t
+                    }}
+                  </generic-button>
+                  <generic-button
+                    data-testid="copilot-accept"
+                    variant="primary"
+                    size="md"
+                    type="button"
+                    [disabled]="!canAccept()"
+                    (click)="acceptSelected()"
+                  >
+                    {{
+                      (deciding()
+                        ? 'practicalAuthoringCopilot.accepting'
+                        : 'practicalAuthoringCopilot.accept'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              }
+              @if (!readOnly() && !selected().size) {
                 <p class="selection-warning" role="status">
                   {{ 'practicalAuthoringCopilot.noSelection' | t }}
                 </p>

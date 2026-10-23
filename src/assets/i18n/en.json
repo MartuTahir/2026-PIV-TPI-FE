@@ -22012,6 +22012,7 @@
     },
     "pendingStatus": "Waiting for the copilot to start generating…",
     "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
+    "pollingRetry": "We could not read the status. Retrying…",
     "uncertain": {
       "title": "We could not confirm the decision",
       "message": "Nothing was applied to the draft. Check the status before trying again; do not retry the acceptance automatically.",
@@ -22059,10 +22060,30 @@
     },
     "outcome": {
       "accepted": "Proposal accepted. The changes are in the local draft; use Save to persist them.",
+      "creationUncertain": "We could not confirm whether generation started. Nothing was applied to the draft. Retry with the same instruction to reuse the attempt.",
+      "loadingProposal": "Reading the proposal…",
       "rejected": "Proposal rejected. The draft did not change.",
       "generationFailed": "Generation failed. Review the instruction and try again.",
       "expired": "The proposal expired. Generate a new one.",
       "stale": "The revision changed and the proposal is outdated. Generate a new one."
+    },
+    "readOnlyHint": "Content confirmed by the server. It was not applied to the draft; copy what you need.",
+    "error": {
+      "invalid_authoring_request": "The instruction is not valid.",
+      "authoring_operation_active": "There is already an active operation for this challenge. Wait for it to finish.",
+      "authoring_proposal_pending": "There is already a proposal pending review. Decide it before generating another.",
+      "authoring_operation_expired": "The operation expired. Generate a new one.",
+      "authoring_proposal_expired": "The proposal expired. Generate a new one.",
+      "stale_authoring_proposal": "The saved revision changed. Save and generate a new proposal.",
+      "invalid_authoring_change_set": "The proposal cannot be applied to the current draft.",
+      "authoring_base_revision_unavailable": "We could not read the saved revision. Save and try again.",
+      "idempotency_key_reused": "The previous attempt does not match this instruction. Generate a new proposal.",
+      "authoring_operation_not_found": "We could not find the operation. Generate a new proposal.",
+      "authoring_proposal_not_found": "We could not find the proposal. Generate a new one.",
+      "authoring_proposal_decided": "The proposal was already decided. Check its status.",
+      "course_authoring_policy_unavailable": "The authoring policy is not available. Try again later.",
+      "authoring_provider_unavailable": "The copilot provider is not available. Try again later.",
+      "generic": "We could not complete the copilot operation. Try again later."
     },
     "failure": {
       "emptySelection": "Select at least one file.",
@@ -22074,7 +22095,8 @@
       "hashMismatch": "The file {path} changed since the proposal was generated.",
       "invalidChange": "The operation on {path} is not valid.",
       "unexpectedPath": "The response included a file you did not select.",
-      "mismatchedChange": "The response does not match the reviewed proposal."
+      "mismatchedChange": "The response does not match the reviewed proposal.",
+      "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again."
     }
   },
   "practicalAuthoringV2": {

@@ -104,6 +104,7 @@ export class PracticalAuthoringPanelComponent {
   });
 
   readonly deciding = computed(() => this.phase() === 'deciding');
+  readonly readOnly = computed(() => this.phase() === 'uncertain');
   readonly canGenerate = computed(
     () => this.enabled() && !this.busy() && this.instruction().trim().length > 0,
   );

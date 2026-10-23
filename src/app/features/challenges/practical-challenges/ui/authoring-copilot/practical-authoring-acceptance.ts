@@ -115,7 +115,12 @@ export async function validateAuthoringAcceptance(
   const failures: AuthoringAcceptanceFailure[] = [];
   if (selectedPaths.length === 0) failures.push({ code: 'empty-selection' });
 
-  const changesByPath = new Map(changes.map(change => [change.path, change]));
+  const changesByPath = new Map<string, AuthoringFileChange>();
+  const changeCounts = new Map<string, number>();
+  for (const change of changes) {
+    changesByPath.set(change.path, change);
+    changeCounts.set(change.path, (changeCounts.get(change.path) ?? 0) + 1);
+  }
   const draftByPath = new Map(draftFiles.map(file => [file.path, file]));
   const seen = new Set<string>();
   const uniquePaths: string[] = [];
@@ -135,6 +140,10 @@ export async function validateAuthoringAcceptance(
     }
     if (!isValidAuthoringPath(path)) {
       failures.push({ code: 'unsafe-path', path });
+      continue;
+    }
+    if ((changeCounts.get(path) ?? 0) > 1) {
+      failures.push({ code: 'duplicate-path', path });
       continue;
     }
     withChangeFailure(change, draftByPath, failures);
