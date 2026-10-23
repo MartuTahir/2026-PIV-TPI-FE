@@ -322,6 +322,11 @@ export function withSubsections(sections: readonly Section[]): Section[] {
   return sections.flatMap(section => [section, ...withSubsections(section.subsections ?? [])]);
 }
 
+/** Activities of units and zones, in section order and then activity order. */
+export function activitiesOf(sections: readonly Section[]): Activity[] {
+  return withSubsections(sections).flatMap(section => section.activities);
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);

@@ -12,7 +12,7 @@ import type {
   Section,
   UnlockedNodeDetail,
 } from './roadmap.models';
-import { withSubsections } from './roadmap.models';
+import { activitiesOf, withSubsections } from './roadmap.models';
 
 /** Content nodes of a unit as the student sees them (HU-05, T-05.4). */
 export interface UnitContent {
@@ -129,7 +129,7 @@ export function visibleNodeNamesOf(
 ): Map<string, string> {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const names = new Map<string, string>();
-  for (const activity of sections.flatMap(section => section.activities)) {
+  for (const activity of activitiesOf(sections)) {
     const row = progressById.get(activity.id);
     if (row && row.status !== 'locked' && !row.hidden && activity.name) {
       names.set(activity.id, activity.name);

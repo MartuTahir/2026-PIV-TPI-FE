@@ -232,8 +232,8 @@ export function backendRoadmapToRoadmap(
 ): Roadmap {
   const sections = dto.sections.map(backendSectionToSection);
   const connections: Connection[] = [];
-  // The nodes of the subsections too (HU-58): their prerequisites are edges like any other
-  for (const section of dto.sections.flatMap(root => [root, ...(root.subsections ?? [])])) {
+  // The nodes of sections and zones at any depth (HU-58): prerequisites are edges like any other
+  for (const section of flattenBackendSections(dto.sections)) {
     for (const node of section.nodes) {
       const rule = fromBackendRule(node.rule);
       // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.
@@ -268,6 +268,16 @@ export function backendRoadmapToRoadmap(
         }
       : {}),
   };
+}
+
+/** Backend sections in depth-first order, including zones nested at any depth. */
+function flattenBackendSections(
+  sections: readonly BackendSectionResponse[],
+): BackendSectionResponse[] {
+  return sections.flatMap(section => [
+    section,
+    ...flattenBackendSections(section.subsections ?? []),
+  ]);
 }
 
 /**

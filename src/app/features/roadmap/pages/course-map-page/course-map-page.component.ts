@@ -7,7 +7,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
-import { unitWithZoneNodes, zonesOf } from '../../data-access/roadmap/roadmap.models';
+import { activitiesOf, unitWithZoneNodes, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -836,7 +836,7 @@ export class CourseMapPageComponent {
   }
 
   private allActivities(): Activity[] {
-    return this.sections().flatMap(section => section.activities);
+    return activitiesOf(this.sections());
   }
 
   reset(): void {

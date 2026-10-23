@@ -192,7 +192,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap) return of(void 0);
     // Cascading removal: also the connections touching its nodes (RF-NFR-01, 400/404 of the
     // openapi for sections — here it is reflected as graph cleanup in the mock).
-    const nodeIds = new Set(this.section(roadmap, sectionId)?.activities.map(a => a.id) ?? []);
+    const removed = this.section(roadmap, sectionId);
+    const nodeIds = new Set(
+      withSubsections(removed ? [removed] : []).flatMap(section =>
+        section.activities.map(activity => activity.id),
+      ),
+    );
     roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
     roadmap.connections = roadmap.connections.filter(
       c => !nodeIds.has(c.nodeOriginId) && !nodeIds.has(c.nodeDestinationId),
@@ -271,7 +276,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
       // The nodes whose combined rule required it lose that leaf (and the groups it empties).
-      for (const other of roadmap.sections.flatMap(s => s.activities)) {
+      for (const other of withSubsections(roadmap.sections).flatMap(s => s.activities)) {
         if (!other.rule || !ruleLeaves(other.rule).includes(activityId)) continue;
         const pruned = withoutElement(other.rule, activityId);
         if (needsRuleTree(pruned)) other.rule = pruned;
@@ -657,7 +662,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     );
     const nodes = progress.nodes.map(node => {
       if (node.status !== 'locked') return node;
-      const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
+      const section = withSubsections(roadmap.sections).find(s =>
+        s.activities.some(a => a.id === node.nodeId),
+      );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
       const blockReason = blockReasonOf(roadmap, section, activity, progress);
@@ -934,7 +941,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {
-    for (const u of roadmap.sections) {
+    for (const u of withSubsections(roadmap.sections)) {
       const a = u.activities.find(x => x.id === activityId);
       if (a) return a;
     }

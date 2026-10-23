@@ -20,7 +20,7 @@ import { combinedRuleOf, ruleLeaves } from './rule-tree';
  * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
  */
 export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
-  for (const section of sections) {
+  for (const section of withSubsections(sections)) {
     const index = section.activities.findIndex(activity => activity.id === nodeId);
     if (index >= 0) return section.activities.slice(0, index);
   }
@@ -29,7 +29,9 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
 
 /** Unit that owns the node, or undefined when no unit has it. */
 function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
-  return sections.find(section => section.activities.some(activity => activity.id === nodeId));
+  return withSubsections(sections).find(section =>
+    section.activities.some(activity => activity.id === nodeId),
+  );
 }
 
 /** Something a rule can require: a node or a unit, with what to show under its name. */
@@ -64,7 +66,7 @@ export function nodeRuleCandidates(
   const editedUnitId = unitOfNode(sections, nodeId)?.id;
   // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
   const editedIndex = beforeList.length;
-  return sections.flatMap(section => {
+  return withSubsections(sections).flatMap(section => {
     // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
     // its own position there, so this one never judges it.
     const sameUnit = section.id === editedUnitId;
