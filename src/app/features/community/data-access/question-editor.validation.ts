@@ -3,6 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { QuestionDraft, QuestionErrors } from './question-editor.models';
 
+export const QUESTION_TITLE_MAX_LENGTH = 255;
+export const QUESTION_CONTENT_MAX_LENGTH = 30000;
+
 const UNICODE_SPACE = /\p{White_Space}+/gu;
 const blank = (value: string): boolean => value.replace(UNICODE_SPACE, '').length === 0;
 
@@ -32,13 +35,13 @@ export function validateQuestion(draft: QuestionDraft): QuestionErrors {
   if (
     blank(draft.title) ||
     draft.title.length < 10 ||
-    draft.title.length > 255 ||
+    draft.title.length > QUESTION_TITLE_MAX_LENGTH ||
     draft.title.includes('\0')
   )
     errors.title = 'title';
   if (
     blank(draft.contentMarkdown) ||
-    draft.contentMarkdown.length > 30000 ||
+    draft.contentMarkdown.length > QUESTION_CONTENT_MAX_LENGTH ||
     draft.contentMarkdown.includes('\0')
   )
     errors.contentMarkdown = 'body';

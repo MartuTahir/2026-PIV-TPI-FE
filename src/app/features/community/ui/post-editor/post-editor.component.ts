@@ -45,6 +45,8 @@ import {
   QuestionTag,
 } from '../../data-access/question-editor.models';
 import {
+  QUESTION_CONTENT_MAX_LENGTH,
+  QUESTION_TITLE_MAX_LENGTH,
   normalizeQuestionTag,
   parseQuestionTags,
   validateQuestion,
@@ -92,6 +94,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostEditorComponent {
+  readonly titleMaxLength = QUESTION_TITLE_MAX_LENGTH;
+  readonly contentMaxLength = QUESTION_CONTENT_MAX_LENGTH;
+
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -171,8 +176,16 @@ export class PostEditorComponent {
   readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'QUESTION', label: this.i18n.t('community.postEditor.typeQuestion') },
-      { value: 'CHALLENGE_RESOLUTION', label: this.i18n.t('community.postEditor.typeResolution') },
+      {
+        value: 'QUESTION',
+        label: this.i18n.t('community.postEditor.typeQuestion'),
+        disabled: this.isFormDisabled(),
+      },
+      {
+        value: 'CHALLENGE_RESOLUTION',
+        label: this.i18n.t('community.postEditor.typeResolution'),
+        disabled: this.isFormDisabled(),
+      },
     ];
   });
 

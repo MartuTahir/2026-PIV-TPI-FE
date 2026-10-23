@@ -67,6 +67,16 @@ describe('PostEditorComponent', () => {
     expect(labels.some(l => l?.includes('Desafío'))).toBe(true);
   });
 
+  it('exposes a single named group for choosing the post type', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const selector = host.querySelector('.type-selector')!;
+    const groups = selector.querySelectorAll('[role="group"], [role="radiogroup"]');
+
+    expect(selector.tagName).not.toBe('FIELDSET');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].getAttribute('aria-label')).toBe('Tipo de publicación');
+  });
+
   it('preselects forum from selectedForumId input', () => {
     fixture.componentRef.setInput('selectedForumId', 'f-2');
     fixture.detectChanges();
@@ -486,7 +496,11 @@ describe('PostEditorComponent', () => {
       const mention = host.querySelector<HTMLButtonElement>('.agent-mention button')!;
       expect(title.disabled).toBe(true);
       expect(mention.disabled).toBe(true);
-      expect(host.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+      const typeButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
+      expect(typeButtons).toHaveLength(2);
+      for (const button of typeButtons) expect(button.disabled).toBe(true);
+      typeButtons[1].click();
+      expect(component.selectedType()).toBe('QUESTION');
       mention.click();
       component.edit('title', 'Replacement title');
       expect(component.title()).toBe('');

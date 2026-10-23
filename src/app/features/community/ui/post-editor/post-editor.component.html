@@ -48,15 +48,14 @@
     [attr.aria-busy]="loading()"
   >
     <!-- Post Type Selector (generic-segmented) -->
-    <fieldset class="field-group type-selector" [disabled]="isFormDisabled()">
-      <legend class="visually-hidden">{{ 'community.postEditor.typeLabel' | t }}</legend>
+    <div class="field-group type-selector">
       <generic-segmented
         [label]="'community.postEditor.typeLabel' | t"
         [options]="typeOptions()"
         [value]="selectedType()"
         (valueChange)="onTypeChange($event)"
       />
-    </fieldset>
+    </div>
 
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
     @if (isResolution()) {
@@ -155,9 +154,9 @@
         [hint]="
           ('community.postEditor.titleHint' | t) +
           ' · ' +
-          ('community.postEditor.titleCount' | t: { count: title().length, max: 255 })
+          ('community.postEditor.titleCount' | t: { count: title().length, max: titleMaxLength })
         "
-        [maxlength]="255"
+        [maxlength]="titleMaxLength"
         [value]="title()"
         (valueChange)="edit('title', $event)"
         [error]="fieldError('title')"
@@ -190,7 +189,7 @@
             [value]="content()"
             (valueChange)="edit('contentMarkdown', $event)"
             [error]="fieldError('contentMarkdown')"
-            [maxLength]="30000"
+            [maxLength]="contentMaxLength"
             [showCount]="true"
             [required]="true"
             [disabled]="isFormDisabled()"
