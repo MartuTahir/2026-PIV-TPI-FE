@@ -10652,6 +10652,7 @@
       "subjectPlaceholder": "Escribí para buscar o seleccioná una materia...",
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
+      "createSubject": "+ Nueva materia",
       "courseName": "Nombre del curso (opcional)",
       "courseNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
       "description": "Descripción corta (opcional)",
@@ -10677,7 +10678,7 @@
       "endDate": "Fecha de fin *",
       "datePlaceholder": "dd/mm/aaaa",
       "startDateHint": "Formato dd/mm/aaaa.",
-      "endDateHint": "Se completa con 6 meses desde el inicio; podés cambiarla.",
+      "endDateHint": "Se completa con 4 meses desde el inicio; podés cambiarla.",
       "modalityLabel": "Modalidad de cursada",
       "modalityPills": {
         "PRESENTIAL": "Presencial (Física)",

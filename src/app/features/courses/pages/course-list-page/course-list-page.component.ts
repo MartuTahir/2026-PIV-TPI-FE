@@ -324,6 +324,25 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         </main>
       </section>
 
+      @if (isCreateCohortModalOpen()) {
+        <app-course-cohort-form-modal
+          [courseBases]="availableCourseBases()"
+          [initialCourseBaseId]="newCourseBaseId()"
+          [canCreateCourseBase]="isGestor()"
+          [professors]="availableProfessors()"
+          [existingCohorts]="cohorts()"
+          [cloneOriginCohort]="selectedCohortToClone()"
+          [submitting]="isSubmittingCohort()"
+          [requestError]="cohortRequestError()"
+          [nameConflict]="cohortNameConflict()"
+          (createCourseBaseRequested)="openCreateModal()"
+          (submitted)="createCourseCohort($event)"
+          (cloneSubmitted)="cloneCourseCohort($event)"
+          (cancelled)="closeCreateCohortModal()"
+        />
+      }
+
+      <!-- After the cohort form so it stacks on top when opened from its subject picker. -->
       @if (isCreateModalOpen()) {
         <app-course-base-form-modal
           [institutionId]="institutionId()!"
@@ -331,21 +350,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [requestError]="requestError()"
           (submitted)="createCourseBase($event)"
           (cancelled)="closeCreateModal()"
-        />
-      }
-
-      @if (isCreateCohortModalOpen()) {
-        <app-course-cohort-form-modal
-          [courseBases]="availableCourseBases()"
-          [professors]="availableProfessors()"
-          [existingCohorts]="cohorts()"
-          [cloneOriginCohort]="selectedCohortToClone()"
-          [submitting]="isSubmittingCohort()"
-          [requestError]="cohortRequestError()"
-          [nameConflict]="cohortNameConflict()"
-          (submitted)="createCourseCohort($event)"
-          (cloneSubmitted)="cloneCourseCohort($event)"
-          (cancelled)="closeCreateCohortModal()"
         />
       }
     }
@@ -701,6 +705,8 @@ export class CourseListPageComponent {
   readonly isSubmittingCohort = signal(false);
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  /** Subject created from inside the cohort form, preselected there once it exists. */
+  readonly newCourseBaseId = signal('');
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
@@ -837,6 +843,11 @@ export class CourseListPageComponent {
         next: courseBase => {
           this.createdCourseName.set(courseBase.name);
           this.isCreateModalOpen.set(false);
+          // Opened from the cohort form: offer the new subject there, already picked.
+          if (this.isCreateCohortModalOpen()) {
+            this.availableCourseBases.update(bases => [...bases, courseBase]);
+            this.newCourseBaseId.set(courseBase.id);
+          }
         },
         error: (error: unknown) => {
           const conflict = nameConflictOf(error);
@@ -859,6 +870,7 @@ export class CourseListPageComponent {
       return;
     }
     this.selectedCohortToClone.set(originCohort ?? null);
+    this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
     this.createdCohort.set(null);
