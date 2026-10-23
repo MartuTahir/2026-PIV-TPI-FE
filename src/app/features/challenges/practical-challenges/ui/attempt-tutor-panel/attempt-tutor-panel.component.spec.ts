@@ -126,6 +126,82 @@ describe('AttemptTutorPanelComponent', () => {
     expect(nativeText()).toContain('límite del tutor');
   });
 
+  describe('the mascot', () => {
+    const mood = (): string | null | undefined =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.tutor-panel__mascot [data-mood]')
+        ?.getAttribute('data-mood');
+
+    it('rests while the student is writing', () => {
+      fixture.detectChanges();
+
+      expect(mood()).toBe('idle');
+    });
+
+    it('thinks while a question is in flight', () => {
+      fixture.componentRef.setInput('sending', true);
+      fixture.detectChanges();
+
+      expect(mood()).toBe('thinking');
+    });
+
+    it('is startled by the error of the last question', () => {
+      fixture.componentRef.setInput('error', 'No se pudo enviar.');
+      fixture.detectChanges();
+
+      expect(mood()).toBe('oops');
+    });
+
+    it('is switched off once the usage limit is reached', () => {
+      fixture.componentRef.setInput('usageLimitReached', true);
+      fixture.detectChanges();
+
+      expect(mood()).toBe('offline');
+    });
+
+    it('keeps the limit above everything else', () => {
+      fixture.componentRef.setInput('usageLimitReached', true);
+      fixture.componentRef.setInput('sending', true);
+      fixture.componentRef.setInput('error', 'No se pudo enviar.');
+      fixture.detectChanges();
+
+      expect(mood()).toBe('offline');
+    });
+
+    it('thinks again when a new question goes out after an error', () => {
+      fixture.componentRef.setInput('error', 'No se pudo enviar.');
+      fixture.detectChanges();
+      expect(mood()).toBe('oops');
+
+      fixture.componentRef.setInput('sending', true);
+      fixture.detectChanges();
+
+      expect(mood()).toBe('thinking');
+    });
+
+    it('is decorative: it is hidden from assistive technology and keeps the title', () => {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.tutor-panel__mascot svg')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(host.querySelector('.tutor-panel__title')?.textContent).toContain('Asistencia de IA');
+    });
+
+    it('does not change what the student can do', () => {
+      fixture.componentRef.setInput('usageLimitReached', true);
+      fixture.componentInstance.draft.set('Una duda');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canSubmit()).toBe(false);
+      fixture.componentRef.setInput('usageLimitReached', false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canSubmit()).toBe(true);
+    });
+  });
+
   it('asks the container to close the panel', () => {
     let closed = false;
     fixture.componentInstance.closed.subscribe(() => (closed = true));

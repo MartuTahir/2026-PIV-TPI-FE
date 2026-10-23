@@ -66,6 +66,33 @@ describe('CommunityStore', () => {
     expect(store.isReadOnly()).toBe(false);
   });
 
+  describe('cohortColor', () => {
+    it('is null while there is no community, and when the cohort has no color', () => {
+      expect(store.cohortColor()).toBeNull();
+
+      store.setCommunity(mockCommunity);
+      expect(store.cohortColor()).toBeNull();
+
+      store.setCommunity({ ...mockCommunity, cohortColor: null });
+      expect(store.cohortColor()).toBeNull();
+    });
+
+    it('is the color the back sends', () => {
+      store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+
+      expect(store.cohortColor()).toBe('#3A86FF');
+    });
+
+    it.each(['blue', '#FFF', '3A86FF', '#3A86FFAA', ' #3A86FF', 'url(//evil.test/x)', '#3A86FF;x'])(
+      'ignores %s: it ends in a style binding, so only #RRGGBB goes through',
+      value => {
+        store.setCommunity({ ...mockCommunity, cohortColor: value });
+
+        expect(store.cohortColor()).toBeNull();
+      },
+    );
+  });
+
   it('updates state and reacts to read-only status', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);

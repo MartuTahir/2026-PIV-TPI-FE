@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -539,6 +540,11 @@ export class CohortSettingsFormComponent {
   readonly saveSuccess = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
+  /**
+   * Whether the form holds unsaved changes. Emitted from an effect, which runs once the
+   * inputs are bound: a parent reading `hasChanges()` through a query could run first.
+   */
+  readonly dirtyChange = output<boolean>();
 
   readonly icons = SECTION_ICONS;
   readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
@@ -610,6 +616,7 @@ export class CohortSettingsFormComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
+    effect(() => this.dirtyChange.emit(this.hasChanges()));
   }
 
   readonly locked = computed(() => this.readOnly() || this.submitting());

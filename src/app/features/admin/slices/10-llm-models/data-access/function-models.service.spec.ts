@@ -66,35 +66,14 @@ describe('FunctionModelsService', () => {
     const generator = TestBed.runInInjectionContext(() =>
       service.singleResource('GENERATOR', () => true),
     );
-    const moderation = TestBed.runInInjectionContext(() =>
-      service.chatModerationResource(() => true),
-    );
     TestBed.tick();
 
     const assignment = http.expectOne('/api/llm/model-assignments/generator');
     expect(assignment.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     assignment.flush({ model_deployment_id: 'd5' });
-    const providers = http.expectOne('/api/llm/admin/moderation/providers');
-    expect(providers.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    providers.flush({
-      routing_mode: 'PRIORITY',
-      providers: [
-        {
-          provider: 'llama-guard',
-          model: 'openai/gpt-oss-safeguard-20b',
-          position: 1,
-          deciding: true,
-          registered: true,
-          breaker: 'CLOSED',
-          timeout_ms: 1800,
-        },
-      ],
-    });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(generator.value()?.modelDeploymentId).toBe('d5');
-    expect(moderation.value()?.routingMode).toBe('PRIORITY');
-    expect(moderation.value()?.providers[0].timeoutMs).toBe(1800);
   });
 
   it('savingTheGenerator_putsItsSingleModel', () => {
@@ -125,6 +104,21 @@ describe('FunctionModelsService', () => {
       backups: [{ model_deployment_id: 'd3', priority: 1 }],
     });
     tutor.flush({});
+
+    service.saveChatModeration('d7', 'd8', 'k-3').subscribe();
+    const moderation = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(moderation.request.method).toBe('PUT');
+    expect(moderation.request.headers.get('Idempotency-Key')).toBe('k-3');
+    expect(moderation.request.body).toEqual({
+      principal_model_deployment_id: 'd7',
+      backups: [{ model_deployment_id: 'd8', priority: 1 }],
+    });
+    moderation.flush({});
+
+    service.saveChatModeration('d7', null, 'k-4').subscribe();
+    const alone = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(alone.request.body).toEqual({ principal_model_deployment_id: 'd7', backups: [] });
+    alone.flush({});
 
     service.saveSingle('EMBEDDING', 'd4', 'k-2').subscribe();
     const single = http.expectOne('/api/llm/model-assignments/embedding');
@@ -211,5 +205,43 @@ describe('FunctionModelsService', () => {
     expect(http.expectOne('/api/llm/courses/c%201/personal-keys/tutor').request.method).toBe(
       'DELETE',
     );
+  });
+
+  it('readsTheChatModerationChainQuietly_andNotWhenItIsNotAsked', async () => {
+    const chain = TestBed.runInInjectionContext(() =>
+      service.chatModerationChainResource(() => true),
+    );
+    const off = TestBed.runInInjectionContext(() =>
+      service.chatModerationChainResource(() => false),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ principal_model_deployment_id: 'd7', backups: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(chain.value()).toEqual({ principalModelDeploymentId: 'd7', backups: [] });
+    expect(off.value()).toBeUndefined();
+  });
+
+  it('courseAgent_startsOffAndIsSwitchedOnTheCoursePath', async () => {
+    const setting = TestBed.runInInjectionContext(() => service.courseAgentResource(() => 'c 1'));
+    expect(setting.value()).toEqual({ enabled: false });
+    TestBed.tick();
+    const get = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(get.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    get.flush({ enabled: true, updated_at: '2026-10-22T12:00:00Z', updated_by: 'u1' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(setting.value()).toEqual({
+      enabled: true,
+      updatedAt: '2026-10-22T12:00:00Z',
+      updatedBy: 'u1',
+    });
+
+    service.setCourseAgent('c 1', false).subscribe();
+    const put = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ enabled: false });
+    put.flush({ enabled: false });
   });
 });

@@ -1,24 +1,34 @@
 import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, Observable, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AttachmentDownloadUrl,
+  AttachmentUploadProgress,
+  AttachmentUploadUrl,
+  AttachmentUploadUrlRequest,
+  ConfirmAttachmentUploadRequest,
   CohortCommunity,
   CohortMe,
   CreateAnswerRequest,
+  CreateCommentRequest,
   CreateForumRequest,
   CreatePostRequest,
+  CreateReportRequest,
+  FeedPage,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  PostComment,
   PostDetail,
+  PostAttachment,
   PostResponse,
   ReportItem,
   ReportPage,
   ReportPageQuery,
+  ReportResponse,
   ReportTargetType,
   ResolveReportRequest,
   ThreadAnswer,
@@ -144,6 +154,21 @@ export class CommunityService {
   }
 
   /**
+   * Files a report against a piece of content of a cohort.
+   *
+   * @param cohortId Cohort the reported content belongs to.
+   * @param body Reported content, reason and optional description.
+   * @returns The created report in `PENDING` state.
+   */
+  createReport(cohortId: string, body: CreateReportRequest): Observable<ReportResponse> {
+    return this.http.post<ReportResponse>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/reports`,
+      body,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
    * Hides or restores reported content, closing the linked report with the action.
    *
    * @param targetType Kind of the moderated content.
@@ -215,6 +240,21 @@ export class CommunityService {
   }
 
   /**
+   * Searches the questions of a cohort by text, newest first. The mark-as-duplicate flow
+   * uses it to find the original question.
+   *
+   * @param cohortId Cohort whose feed is searched.
+   * @param query Text to look for (the backend accepts up to 200 characters).
+   * @param size Most results to return.
+   */
+  searchPosts(cohortId: string, query: string, size = 8): Observable<FeedPage> {
+    return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
+      params: { q: query, size },
+      ...INLINE_FAILURE,
+    });
+  }
+
+  /**
    * Retrieves the full thread of a post with ordered answers.
    */
   getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
@@ -266,6 +306,129 @@ export class CommunityService {
   }
 
   /**
+   * Requests a one-minute Garage URL for a supported attachment. This authenticated request is
+   * intentionally separate from the raw storage transfer below.
+   */
+  requestAttachmentUploadUrl(
+    postId: string,
+    request: AttachmentUploadUrlRequest,
+  ): Observable<AttachmentUploadUrl> {
+    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/attachments/upload-url`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * PUTs only the file bytes to the signed storage URL. A standalone XHR is used because browser
+   * fetch has no upload progress events. Credentials are disabled and no application HTTP client,
+   * interceptor, cookie, or Authorization header is involved in this cross-origin request.
+   *
+   * @param uploadUrl Signed URL returned by the community API.
+   * @param file Original file selected by the user.
+   * @param contentType Exact Content-Type returned with the signature.
+   * @param onProgress Callback for determinate per-file byte progress.
+   */
+  uploadAttachmentBytes(
+    uploadUrl: string,
+    file: File,
+    headersOrContentType: Record<string, string> | string,
+    onProgress: (percent: number) => void,
+  ): Observable<void> {
+    return new Observable<void>(subscriber => {
+      if (new URL(uploadUrl).origin === globalThis.location?.origin) {
+        subscriber.error(new Error('Attachment storage URL must use a separate origin'));
+        return;
+      }
+
+      const request = new XMLHttpRequest();
+      let settled = false;
+
+      request.open('PUT', uploadUrl, true);
+      request.withCredentials = false;
+      if (typeof headersOrContentType === 'string') {
+        request.setRequestHeader('Content-Type', headersOrContentType);
+      } else {
+        for (const [headerName, headerValue] of Object.entries(headersOrContentType)) {
+          request.setRequestHeader(headerName, headerValue);
+        }
+      }
+      request.upload.onprogress = (event): void => {
+        if (event.lengthComputable && event.total > 0) {
+          const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+          onProgress(percent);
+        }
+      };
+      request.onload = (): void => {
+        settled = true;
+        if (request.status >= 200 && request.status < 300) {
+          onProgress(100);
+          subscriber.next();
+          subscriber.complete();
+        } else {
+          subscriber.error(new Error(`Attachment transfer failed with status ${request.status}`));
+        }
+      };
+      request.onerror = (): void => {
+        settled = true;
+        subscriber.error(new Error('Attachment transfer failed due to a network error'));
+      };
+      request.onabort = (): void => {
+        settled = true;
+        subscriber.error(new Error('Attachment transfer was cancelled'));
+      };
+      request.send(file);
+
+      return () => {
+        if (!settled) request.abort();
+      };
+    });
+  }
+
+  /**
+   * Confirms that Garage accepted the bytes and registers the object as a visible post attachment.
+   */
+  confirmAttachmentUpload(
+    postId: string,
+    request: ConfirmAttachmentUploadRequest,
+  ): Observable<PostAttachment> {
+    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/attachments`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /** Requests, transfers, and confirms one attachment while reporting byte progress and phase. */
+  uploadAttachment(
+    postId: string,
+    file: File,
+    request: AttachmentUploadUrlRequest,
+    onProgress: (progress: AttachmentUploadProgress) => void,
+  ): Observable<PostAttachment> {
+    return this.requestAttachmentUploadUrl(postId, request).pipe(
+      switchMap(upload => {
+        const headers: Record<string, string> = {
+          'Content-Type': upload.contentType,
+          ...(upload.requiredHeaders ?? {}),
+        };
+        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
+          onProgress({ phase: 'uploading', percent }),
+        ).pipe(
+          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
+          switchMap(() =>
+            this.confirmAttachmentUpload(postId, {
+              uploadId: upload.uploadId,
+              filename: file.name,
+            }),
+          ),
+        );
+      }),
+    );
+  }
+
+  /**
    * Partially updates a community post (title, tags, markdown content, and optional reason).
    */
   updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
@@ -297,5 +460,44 @@ export class CommunityService {
    */
   deleteAnswer(answerId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`);
+  }
+
+  /**
+   * Comments a question. The composer renders the failure, so no global toast is raised.
+   *
+   * @param postId Commented question.
+   * @param contentText Plain text, 1 to 1000 characters.
+   * @returns The created comment.
+   */
+  commentPost(postId: string, contentText: string): Observable<PostComment> {
+    return this.http.post<PostComment, CreateCommentRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/comments`,
+      { contentText },
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Comments an answer. The composer renders the failure, so no global toast is raised.
+   *
+   * @param answerId Commented answer.
+   * @param contentText Plain text, 1 to 1000 characters.
+   * @returns The created comment.
+   */
+  commentAnswer(answerId: string, contentText: string): Observable<PostComment> {
+    return this.http.post<PostComment, CreateCommentRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}/comments`,
+      { contentText },
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Soft deletes the caller's own comment (the backend refuses any other caller).
+   *
+   * @param commentId Comment to delete.
+   */
+  deleteComment(commentId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/comments/${commentId}`, INLINE_FAILURE);
   }
 }

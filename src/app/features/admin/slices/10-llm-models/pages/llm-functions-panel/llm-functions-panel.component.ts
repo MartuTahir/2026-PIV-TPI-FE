@@ -35,6 +35,8 @@ import {
   COURSE_FUNCTIONS,
   EMPTY_DRAFT,
   FunctionDraft,
+  isGraderUnassigned,
+  isModerationUnassigned,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -50,6 +52,25 @@ import {
   EvaluatorState,
   LlmFunctionCardComponent,
 } from '../../ui/llm-function-card/llm-function-card.component';
+
+/**
+ * Whether an optional function's card can show: hidden until the first answer and when the read
+ * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
+ *
+ * @param resource the function's assignment read
+ * @param unassigned which read failures mean "no model"
+ * @returns whether to show its card
+ */
+function readable(
+  resource: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error' | 'isLoading'>,
+  unassigned: (error: unknown) => boolean = isUnassigned,
+): boolean {
+  const error = resource.error();
+  if (error) {
+    return unassigned(error);
+  }
+  return !resource.isLoading() || resource.value() !== undefined;
+}
 
 /**
  * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
@@ -88,9 +109,21 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
-  /** A course only shows the functions it may override; the Generator is platform only. */
+  /**
+   * A course only shows the functions it may override; the theory generator is platform only. The
+   * practical grader and generator show only while llm-service can read them.
+   */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
+      if (fn.key === 'PRACTICAL_GRADER') {
+        return readable(this.practicalGrader, isGraderUnassigned);
+      }
+      return fn.key !== 'AUTHORING' || readable(this.authoring);
+    }),
+  );
+  /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
+  readonly chatModerationBefore = computed<LlmFunction>(() =>
+    this.functions().some(fn => fn.key === 'PRACTICAL_GRADER') ? 'PRACTICAL_GRADER' : 'EMBEDDING',
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -99,7 +132,17 @@ export class LlmFunctionsPanelComponent {
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  /**
+   * The practical grader and generator are read in a course too: an llm-service that cannot read
+   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
+   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
+   */
+  readonly practicalGrader = this.models.singleResource(
+    'PRACTICAL_GRADER',
+    () => this.scope().kind !== 'mine',
+  );
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
+  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
@@ -109,11 +152,17 @@ export class LlmFunctionsPanelComponent {
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
-  /** Read only: the chat moderation models come from the llm-service configuration. */
-  readonly chatModeration = this.models.chatModerationResource(this.isGlobal);
-  readonly chatModerationStatus = computed(() =>
-    this.chatModeration.error() ? null : (this.chatModeration.value() ?? null),
-  );
+  /** The classifiers assigned to the chat moderation; none until an admin picks them. */
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationBusy = signal(false);
+  /**
+   * The read failed for a reason other than "no assignment": the card says so instead of showing
+   * empty selectors that would replace the assignment on save.
+   */
+  readonly chatModerationFailed = computed(() => {
+    const error = this.chatModerationChain.error();
+    return !!error && !isModerationUnassigned(error);
+  });
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
@@ -208,8 +257,12 @@ export class LlmFunctionsPanelComponent {
       }
       case 'MODERATOR':
         return this.singleDraft(this.moderator);
+      case 'PRACTICAL_GRADER':
+        return this.singleDraft(this.practicalGrader);
       case 'GENERATOR':
         return this.singleDraft(this.generator);
+      case 'AUTHORING':
+        return this.singleDraft(this.authoring);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -430,6 +483,50 @@ export class LlmFunctionsPanelComponent {
     return this.courseAssignments.value().find(item => item.function === fn);
   }
 
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
+    return chain
+      ? {
+          principal: this.refOf(chain.principalModelDeploymentId),
+          backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        }
+      : EMPTY_DRAFT;
+  });
+
+  /**
+   * Registers the classifiers that are only discovered, then assigns them to the chat moderation.
+   *
+   * @param draft the principal and, at most, one backup
+   */
+  saveChatModeration(draft: FunctionDraft): void {
+    const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    this.chatModerationBusy.set(true);
+    this.registered(refs)
+      .pipe(
+        switchMap(([principal, backup]) =>
+          this.models.saveChatModeration(principal, backup ?? null, crypto.randomUUID()),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.chatModerationBusy.set(false);
+          this.toast.success(
+            this.i18n.t('admin.llm.chatModeration.toast.saved'),
+            this.i18n.t('admin.llm.chatModeration.toast.savedBody'),
+          );
+          this.cards.reload();
+          this.chatModerationChain.reload();
+        },
+        error: (failure: unknown) => {
+          this.chatModerationBusy.set(false);
+          this.toastProblem(toProviderProblem(failure));
+          this.cards.reload();
+        },
+      });
+  }
+
   private refOf(deploymentId: string | null): string | null {
     if (!deploymentId) {
       return null;
@@ -490,8 +587,14 @@ export class LlmFunctionsPanelComponent {
       case 'MODERATOR':
         this.moderator.reload();
         return;
+      case 'PRACTICAL_GRADER':
+        this.practicalGrader.reload();
+        return;
       case 'GENERATOR':
         this.generator.reload();
+        return;
+      case 'AUTHORING':
+        this.authoring.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();
