@@ -15608,6 +15608,8 @@
     "rulesFailed": "No se pudieron guardar las reglas",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad",
+    "itemEffectsSaved": "Ítems permitidos guardados",
+    "itemEffectsFailed": "No se pudieron guardar los ítems permitidos",
     "coursesFailed": "No se pudieron cargar los cursos",
     "courseAdded": "Curso creado",
     "courseAddFailed": "No se pudo crear el curso",

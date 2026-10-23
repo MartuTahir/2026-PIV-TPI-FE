@@ -6,6 +6,7 @@ import {
   Connection,
   CourseMaterials,
   CourseSummary,
+  ItemEffect,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -136,6 +137,13 @@ export abstract class RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     available: boolean,
+  ): Observable<Activity>;
+
+  /** Effects of the items the challenge allows; empty means none. */
+  abstract updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
   ): Observable<Activity>;
 
   /**

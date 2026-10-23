@@ -15608,6 +15608,8 @@
     "rulesFailed": "The rules could not be saved",
     "availabilitySaved": "Availability saved",
     "availabilityFailed": "The availability could not be saved",
+    "itemEffectsSaved": "Allowed items saved",
+    "itemEffectsFailed": "The allowed items could not be saved",
     "coursesFailed": "The courses could not be loaded",
     "courseAdded": "Course created",
     "courseAddFailed": "The course could not be created",

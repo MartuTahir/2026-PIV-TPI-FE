@@ -28,7 +28,18 @@ export const NODE_TYPES = [
 // rules work with, and a boundary is none of those things.
 export type NodeBoundary = 'start' | 'end';
 
-// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+// Effects of an item a challenge lets the student use (Motor's AllowedItemEffect). Life items are
+// absent on purpose: they are consumables used outside the attempt.
+export type ItemEffect = 'ABSORB_FAILURE' | 'XP_MULTIPLIER' | 'COIN_MULTIPLIER';
+
+/** Runtime values of {@link ItemEffect}, for validating untrusted data. */
+export const ITEM_EFFECTS = [
+  'ABSORB_FAILURE',
+  'XP_MULTIPLIER',
+  'COIN_MULTIPLIER',
+] as const satisfies readonly ItemEffect[];
+
+/** Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4). */
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
 /** Runtime values of {@link LivesPolicy}, for validating untrusted data. */
@@ -157,6 +168,9 @@ export interface Activity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Effects of the items the challenge lets the student use. Absent means no override (the Motor
+  // decides with the challenge's own settings); an empty list means none.
+  allowedItemEffects?: ItemEffect[];
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;

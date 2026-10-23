@@ -20,6 +20,7 @@ import {
   CourseSummary,
   GroupOption,
   GroupSelection,
+  ItemEffect,
   MaterialChoices,
   NewActivity,
   NewSection,
@@ -1260,6 +1261,28 @@ export class RoadmapStore {
       },
       error: err => {
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        onError(err);
+      },
+    });
+  }
+
+  /** Effects of the items the node allows; empty means none. */
+  updateItemEffects(
+    nodeId: string,
+    effects: readonly ItemEffect[],
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateItemEffects(courseCohortId, nodeId, effects).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.itemEffectsSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.itemEffectsFailed')));
         onError(err);
       },
     });

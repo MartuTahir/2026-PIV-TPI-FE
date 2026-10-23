@@ -17,6 +17,7 @@ import {
   CourseMaterials,
   CourseSummary,
   GroupOption,
+  type ItemEffect,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -690,6 +691,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAvailability'),
+      );
+  }
+
+  override updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
+  ): Observable<Activity> {
+    void courseCohortId;
+    // The case converter turns this key into `allowed_item_effects` on the wire.
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/allowed-item-effects`,
+        { allowedItemEffects: [...effects] },
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateItemEffects'),
       );
   }
 

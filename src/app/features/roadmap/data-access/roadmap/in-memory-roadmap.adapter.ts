@@ -25,6 +25,7 @@ import {
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
+  type ItemEffect,
   sortOrderOf,
 } from './roadmap.models';
 import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
@@ -303,6 +304,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !activity)
       return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
     activity.available = available;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
+  override updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.allowedItemEffects = [...effects];
     this.save(roadmap);
     return of(structuredClone(activity));
   }

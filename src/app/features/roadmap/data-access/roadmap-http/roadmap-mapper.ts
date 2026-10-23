@@ -32,6 +32,8 @@ import {
   UnitMaterial,
   UnlockedNodeDetail,
   CourseMaterials,
+  ITEM_EFFECTS,
+  type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
@@ -184,7 +186,22 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     biome: node.biome,
     ...availabilityOf(node),
     ...challengeParametersOf(node),
+    ...itemEffectsOf(node),
   };
+}
+
+/**
+ * Effects the node allows, filtered to the closed catalog: the Motor's names are the only ones
+ * that mean something, and an unknown value is dropped instead of reaching the screen.
+ */
+function itemEffectsOf(dto: { allowedItemEffects?: string[] | null }): {
+  allowedItemEffects?: ItemEffect[];
+} {
+  if (!Array.isArray(dto.allowedItemEffects)) return {};
+  const known = dto.allowedItemEffects.filter((effect): effect is ItemEffect =>
+    (ITEM_EFFECTS as readonly string[]).includes(effect),
+  );
+  return { allowedItemEffects: known };
 }
 
 /** Availability window of a unit or a node, as the front keeps it: the ISO-8601 instants verbatim. */

@@ -68,6 +68,8 @@ export interface BackendNodeResponse {
   rule?: BackendRuleNode | null;
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
+  /** Effects of the items the challenge allows; absent = no override, [] = none. */
+  allowedItemEffects?: string[] | null;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
@@ -298,6 +300,8 @@ export interface BackendNodeProgressView {
   availableAt?: string | null;
   /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
   hidden?: boolean | null;
+  /** Effects of the items the challenge allows; absent = no override, [] = none. */
+  allowedItemEffects?: string[] | null;
   /** Left of the node's rule; only with `prerequisite_pending`, omitted by an older backend (T-59.5). */
   missing?: BackendMissingRule | null;
   /** Left of the unit's rule; only with `unit_prerequisite_pending` (T-59.5). */
