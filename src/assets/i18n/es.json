@@ -5366,6 +5366,34 @@
     }
   },
   "chat": {
+    "notes": {
+      "title": "Notas",
+      "people": "Notas de personas",
+      "loading": "Actualizando notas",
+      "add": "Tu nota...",
+      "createLabel": "Crear tu nota, {{ name }}",
+      "viewLabel": "Ver la nota de {{ name }}",
+      "loadMore": "Cargar más notas",
+      "retry": "Reintentar",
+      "unknownName": "Integrante",
+      "editorTitle": "Tu nota",
+      "textLabel": "¿Qué querés compartir?",
+      "publish": "Publicar nota",
+      "replace": "Actualizar nota",
+      "dismiss": "Cerrar",
+      "delete": "Eliminar nota",
+      "expired": "Esta nota ya venció. Volvé a actualizar las notas.",
+      "published": "Tu nota se publicó.",
+      "saving": "Guardando tu nota",
+      "errors": {
+        "unavailable": "Las notas no están disponibles ahora. Reintentá en unos momentos.",
+        "rateLimited": "Hiciste varias acciones seguidas. Esperá un minuto y reintentá.",
+        "forbidden": "No tenés permiso para esta acción. Actualizá las notas para revisar el acceso.",
+        "validation": "Revisá el texto: usá entre 1 y 80 caracteres visibles, sin etiquetas ni saltos de línea.",
+        "account": "Tu cuenta necesita una verificación para continuar. Seguí las indicaciones de la sesión.",
+        "generic": "No pudimos completar la acción. Conservamos lo que escribiste; reintentá."
+      }
+    },
     "emoji": {
       "trigger": "Elegir un emoji",
       "panel": "Selector de emojis",
