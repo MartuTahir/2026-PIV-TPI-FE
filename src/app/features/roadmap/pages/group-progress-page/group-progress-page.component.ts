@@ -11,7 +11,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
@@ -57,7 +56,6 @@ interface ProgressLine {
   selector: 'app-group-progress-page',
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
@@ -175,13 +173,8 @@ interface ProgressLine {
 
         <generic-callout tone="info" [title]="'groupProgress.rankingNoteTitle' | t">
           <p class="note">{{ 'groupProgress.rankingNote' | t }}</p>
-          <a
-            class="note-link"
-            genericButton
-            variant="link"
-            size="sm"
-            [routerLink]="['/ranking', courseId]"
-          >
+          <!-- A text link inside the note, not a button: it keeps the primary color of the page. -->
+          <a class="note-link" [routerLink]="['/ranking', courseId]">
             {{ 'groupProgress.rankingLink' | t }}
           </a>
         </generic-callout>

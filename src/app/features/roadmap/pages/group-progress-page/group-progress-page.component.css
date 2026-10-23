@@ -46,3 +46,8 @@
 .note {
   margin: 0 0 var(--space-2);
 }
+
+.note-link {
+  color: var(--tpi-primary);
+  text-decoration: underline;
+}

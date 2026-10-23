@@ -204,10 +204,16 @@ li.empty {
   white-space: nowrap;
 }
 
+/*
+ * inline-block (not flex) so the ellipsis above applies; no padding, so a title that opens
+ * something keeps the same height as a plain title (the kit link button adds 4px top and bottom).
+ */
 .node-title-link {
-  display: inline-flex;
+  display: inline-block;
   max-width: 100%;
+  padding: 0;
   color: var(--tpi-primary);
+  text-align: start;
   text-decoration: none;
 }
 
