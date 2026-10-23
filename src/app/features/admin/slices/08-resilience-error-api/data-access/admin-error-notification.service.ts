@@ -52,6 +52,15 @@ export class AdminErrorNotificationService {
       null,
   );
 
+  /** Banners on screen right now: a Backoffice page shows one, any other page none. */
+  private readonly outlets = signal(0);
+
+  /**
+   * Whether a banner is on screen to show a notification. Outside the Backoffice layout there is
+   * none, so a failure there must still be told some other way (the global toast).
+   */
+  readonly hasOutlet = computed(() => this.outlets() > 0);
+
   /**
    * Pushes an error notification into the active queue.
    * Accepts either an adapted `ErrorApi` or a direct string message.
@@ -90,5 +99,17 @@ export class AdminErrorNotificationService {
    */
   clear(): void {
     this.notifications.set([]);
+  }
+
+  /** Tells the service a banner is on screen; the returned function says it left. */
+  attachOutlet(): () => void {
+    this.outlets.update(count => count + 1);
+    let attached = true;
+    return () => {
+      if (attached) {
+        attached = false;
+        this.outlets.update(count => Math.max(0, count - 1));
+      }
+    };
   }
 }

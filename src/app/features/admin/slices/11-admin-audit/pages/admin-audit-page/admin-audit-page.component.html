@@ -42,12 +42,9 @@
   } @else {
     @if (failure(); as error) {
       <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
-           (a partial error) and the detail line is what support asks for. -->
+           (a partial error). -->
       <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
         <p>{{ error.message }}</p>
-        @if (error.detail) {
-          <p class="detail">{{ error.detail }}</p>
-        }
         @if (error.retryable) {
           <generic-button action variant="ghost" size="sm" (click)="retry()">
             {{ 'common.actions.retry' | t }}
@@ -66,9 +63,6 @@
       @if (exportFailure(); as error) {
         <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
           <p>{{ error.message }}</p>
-          @if (error.detail) {
-            <p class="detail">{{ error.detail }}</p>
-          }
         </generic-callout>
       }
       <app-admin-audit-table

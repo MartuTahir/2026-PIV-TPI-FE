@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
 import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -53,8 +54,8 @@ interface ExportProgress {
  * (`event_id`, `next_offset`, `entity_type`…) one by one.
  *
  * Skipping the converter also leaves the error body in snake_case: today
- * `describeAuditError` reads only `status` and `message`, but a compound field
- * of the error (e.g. `retry_after`) has to be read by its wire name.
+ * `describeAuditError` reads only `status`, but a compound field of the error
+ * (e.g. `retry_after`) has to be read by its wire name.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminAuditService {
@@ -101,7 +102,7 @@ export class AdminAuditService {
     return this.httpService
       .get<unknown>(AUDIT_URL, {
         params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
-        context: skipCaseConversion(),
+        context: auditContext(),
       })
       .pipe(
         map(toAuditPage),
@@ -125,8 +126,16 @@ export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
   return {
     url: AUDIT_URL,
     params: buildAuditParams(query, AUDIT_PAGE_SIZE),
-    context: skipCaseConversion(),
+    context: auditContext(),
   };
+}
+
+/**
+ * Context of every audit read: no case conversion (see `AdminAuditService`) and no global toast,
+ * because the screen tells the failure itself, with `describeAuditError`.
+ */
+function auditContext(): HttpContext {
+  return skipCaseConversion().set(SKIP_ERROR_TOAST, true);
 }
 
 /**
