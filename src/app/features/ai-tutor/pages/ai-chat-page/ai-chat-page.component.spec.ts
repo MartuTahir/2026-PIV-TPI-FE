@@ -64,6 +64,20 @@ describe('AiChatPageComponent mascot', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-mascot')).toBe(robot);
   });
 
+  it('tells the user a challenge is the topic without showing its id', () => {
+    const fixture = TestBed.createComponent(AiChatPageComponent);
+    fixture.componentRef.setInput('challengeId', '3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('desafío');
+    expect(text).not.toContain('3fa85f64');
+  });
+
+  it('shows no challenge context when the route carries none', () => {
+    expect((render().nativeElement as HTMLElement).querySelector('.context')).toBeNull();
+  });
+
   it('hides the decorative robot from assistive technology', () => {
     const svg = (render().nativeElement as HTMLElement).querySelector('app-mascot svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');

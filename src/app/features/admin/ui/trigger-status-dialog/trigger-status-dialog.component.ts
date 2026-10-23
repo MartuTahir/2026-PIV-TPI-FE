@@ -66,7 +66,6 @@ interface StatusForm {
         <div id="trigger-summary-info" class="trigger-summary">
           <p class="summary-label">{{ 'admin.triggers.statusDialog.triggerLabel' | t }}</p>
           <p class="summary-title">{{ trigger().triggerName }}</p>
-          <code class="summary-id">{{ trigger().triggerId }}</code>
         </div>
 
         <div class="transition-indicator">
@@ -162,12 +161,6 @@ interface StatusForm {
         margin: 0;
         font-weight: 600;
         color: var(--tpi-text);
-      }
-
-      .summary-id {
-        font-family: var(--font-mono);
-        font-size: var(--fs-micro);
-        color: var(--tpi-text-secondary);
       }
 
       .transition-indicator {

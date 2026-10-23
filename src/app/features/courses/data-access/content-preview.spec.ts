@@ -127,7 +127,8 @@ describe('loadContentPreview', () => {
 
   it('shows a PDF from a local copy, without sending the app cookies', async () => {
     const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local-pdf');
-    const fetchFn = answering(new Blob(['%PDF']));
+    // A string body: jsdom's Blob has no stream(), which Node's Response needs to read it.
+    const fetchFn = answering('%PDF');
 
     const preview = await loadContentPreview('pdf', 'https://s/guia.pdf', signal, fetchFn);
 
