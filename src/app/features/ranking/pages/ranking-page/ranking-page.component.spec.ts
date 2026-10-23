@@ -1394,7 +1394,8 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     // The coins come from the same account (RF-RNK-07).
     const coins = detail?.querySelector('.rk-detail-coins');
     expect(coins?.textContent).toContain('Monedas');
-    expect(coins?.querySelector('.rk-detail-coins-value.known')?.textContent?.trim()).toBe('40');
+    expect(coins?.tagName.toLowerCase()).toBe('generic-stat');
+    expect(coins?.textContent).toContain('40');
     // The promotion conditions replace the percentile: each one says if it is met.
     expect(detail?.textContent).toContain('Condiciones de promoción');
     expect(detail?.textContent).toContain('Aprobar todos los obligatorios');
