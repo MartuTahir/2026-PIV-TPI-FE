@@ -15,6 +15,7 @@ import {
   PracticalChallengeResponse,
   PracticalChallengeUpdateRequest,
   TemplateSource,
+  TemplateRefExpectation,
   TemplateSyncRequest,
 } from './challenge-authoring.models';
 import {
@@ -89,6 +90,15 @@ export const provisioningRetryEndpoint = (challengeId: string): string =>
 
 /** Response header that says the template files come from the base template snapshot. */
 export const TEMPLATE_SOURCE_HEADER = 'X-Template-Source';
+
+/** Response header with the observed `main` commit of the template. */
+export const TEMPLATE_MAIN_SHA_HEADER = 'X-Template-Main-Sha';
+
+/** Response header with the observed `tests` commit, absent when that branch does not exist. */
+export const TEMPLATE_TESTS_SHA_HEADER = 'X-Template-Tests-Sha';
+
+const MAIN_REF = 'refs/heads/main';
+const TESTS_REF = 'refs/heads/tests';
 
 /**
  * Professor authoring of a practical challenge (G05).
@@ -367,8 +377,26 @@ export class ChallengeAuthoringService {
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
-    const body: TemplateSyncRequest = { files, deletedPaths };
+    const body: TemplateSyncRequest = {
+      files,
+      deletedPaths,
+      expectedRefs: this.observedTemplateRefs(),
+    };
     return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
+  }
+
+  /**
+   * Refs the backend reported when the template files were last loaded. The sync is a
+   * compare-and-swap: it only commits over the commits the editor actually read, so the
+   * save must echo them. An absent header means the branch did not exist at load time.
+   * @returns the observed `main` and `tests` refs
+   */
+  private observedTemplateRefs(): TemplateRefExpectation[] {
+    const headers = this.templateFiles.headers();
+    return [
+      { ref: MAIN_REF, sha: headers?.get(TEMPLATE_MAIN_SHA_HEADER) ?? null },
+      { ref: TESTS_REF, sha: headers?.get(TEMPLATE_TESTS_SHA_HEADER) ?? null },
+    ];
   }
 
   // The practical-challenge backend travels snake_case on the wire (org

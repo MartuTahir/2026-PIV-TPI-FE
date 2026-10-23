@@ -414,7 +414,42 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.body).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],
+        expectedRefs: [
+          { ref: 'refs/heads/main', sha: null },
+          { ref: 'refs/heads/tests', sha: null },
+        ],
       });
+    });
+
+    it('echoes the refs observed when the template was loaded as expected refs', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      templateHeaders = new HttpHeaders({
+        'X-Template-Main-Sha': 'main-sha',
+        'X-Template-Tests-Sha': 'tests-sha',
+      });
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
+
+      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+
+      expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: 'main-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+    });
+
+    it('sends a null sha for a tests branch that did not exist when loaded', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      templateHeaders = new HttpHeaders({ 'X-Template-Main-Sha': 'main-sha' });
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
+
+      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+
+      expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: 'main-sha' },
+        { ref: 'refs/heads/tests', sha: null },
+      ]);
     });
 
     it('rejects the challenge-scoped writes when no challenge has been selected', async () => {

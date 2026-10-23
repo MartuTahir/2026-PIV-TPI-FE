@@ -28,6 +28,17 @@ export interface PracticalChallengeUpdateRequest {
 export interface TemplateSyncRequest {
   readonly files: readonly WorkspaceFileDto[];
   readonly deletedPaths?: readonly string[];
+  /** Refs the editor observed when it loaded the template; the backend rejects a stale save. */
+  readonly expectedRefs: readonly TemplateRefExpectation[];
+}
+
+/**
+ * One branch the editor observed, with the commit it loaded. A null `sha` means the branch did
+ * not exist when the template was loaded.
+ */
+export interface TemplateRefExpectation {
+  readonly ref: string;
+  readonly sha: string | null;
 }
 
 /**
