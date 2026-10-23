@@ -7182,6 +7182,8 @@
           "pageTitle": "Historial",
           "inForce": "Vigente",
           "loadedBy": "Cargó",
+          "authorLoading": "Cargando autor…",
+          "authorUnknown": "Usuario sin nombre",
           "initialValue": "Valor inicial",
           "noReason": "Sin motivo",
           "unchanged": "Sin cambios: {{ fields }}",

@@ -7,11 +7,20 @@ import {
   ParameterHistoryEntry,
 } from './parameter-history.model';
 
-/** Shown while the account of the author is still being looked up. */
-const LOADING_AUTHOR_LABEL = 'Cargando autor…';
+/** Localized labels supplied by the presentation layer; this mapper stays independent of i18n. */
+export interface HistoryAuthorLabels {
+  readonly loading: string;
+  readonly unknown: string;
+}
+
+/** Spanish defaults preserve the existing pure-mapper API for callers and tests. */
+export const DEFAULT_HISTORY_AUTHOR_LABELS: HistoryAuthorLabels = {
+  loading: 'Cargando autor…',
+  unknown: 'Usuario sin nombre',
+};
 
 /** Shown for an author the users directory could not name: its account id tells a person nothing. */
-export const UNKNOWN_AUTHOR_LABEL = 'Usuario sin nombre';
+export const UNKNOWN_AUTHOR_LABEL = DEFAULT_HISTORY_AUTHOR_LABELS.unknown;
 
 /** True for a write made by the platform itself: no author, or a `SYSTEM` actor. */
 export function isSystemAuthor(changedBy: string | null | undefined): boolean {
@@ -60,6 +69,7 @@ export function formatHistoryAuthor(
   changedBy: string | null | undefined,
   userMap?: Map<string, HistoryUser>,
   authorLoading = false,
+  labels: HistoryAuthorLabels = DEFAULT_HISTORY_AUTHOR_LABELS,
 ): HistoryAuthorInfo {
   if (!changedBy) {
     return { displayName: 'Sistema', tooltip: 'SYSTEM' };
@@ -75,7 +85,7 @@ export function formatHistoryAuthor(
       email: user.email && user.email !== user.fullName ? user.email : undefined,
     };
   }
-  return { displayName: authorLoading ? LOADING_AUTHOR_LABEL : UNKNOWN_AUTHOR_LABEL };
+  return { displayName: authorLoading ? labels.loading : labels.unknown };
 }
 
 /** What `UserLookupService` knows so far: the accounts it resolved and the ids it could not. */
@@ -93,6 +103,7 @@ export interface HistoryAuthorLookups {
 export function withHistoryAuthors(
   entries: readonly ParameterHistoryEntry[],
   lookups: HistoryAuthorLookups,
+  labels: HistoryAuthorLabels = DEFAULT_HISTORY_AUTHOR_LABELS,
 ): HistoryVersionView[] {
   const userMap = toHistoryUserMap(lookups.users);
   const settled = (id: string): boolean =>
@@ -101,6 +112,6 @@ export function withHistoryAuthors(
     .sort((a, b) => b.version - a.version)
     .map(entry => ({
       ...entry,
-      author: formatHistoryAuthor(entry.changedBy, userMap, !settled(entry.changedBy)),
+      author: formatHistoryAuthor(entry.changedBy, userMap, !settled(entry.changedBy), labels),
     }));
 }

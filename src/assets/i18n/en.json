@@ -7182,6 +7182,8 @@
           "pageTitle": "History",
           "inForce": "Current",
           "loadedBy": "Loaded by",
+          "authorLoading": "Loading author…",
+          "authorUnknown": "Unnamed user",
           "initialValue": "Initial value",
           "noReason": "No reason",
           "unchanged": "Unchanged: {{ fields }}",

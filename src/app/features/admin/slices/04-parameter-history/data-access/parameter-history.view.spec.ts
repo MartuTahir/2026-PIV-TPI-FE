@@ -225,6 +225,28 @@ describe('withHistoryAuthors', () => {
     ]);
   });
 
+  it('should use localized loading and unknown labels in Spanish and English', () => {
+    const authors = [entry(2, 'pending-user'), entry(1, 'missing-user')];
+    const authorLookups = lookups({ unknown: new Set(['missing-user']) });
+    const spanish = withHistoryAuthors(authors, authorLookups, {
+      loading: 'Cargando autor…',
+      unknown: 'Usuario sin nombre',
+    });
+    const english = withHistoryAuthors(authors, authorLookups, {
+      loading: 'Loading author…',
+      unknown: 'Unnamed user',
+    });
+
+    expect(spanish.map(version => version.author.displayName)).toEqual([
+      'Cargando autor…',
+      'Usuario sin nombre',
+    ]);
+    expect(english.map(version => version.author.displayName)).toEqual([
+      'Loading author…',
+      'Unnamed user',
+    ]);
+  });
+
   it('should name an author users-service does not know as an unnamed user', () => {
     expect(names({ unknown: new Set(['u-2']) }, 'u-2')).toEqual([UNKNOWN_AUTHOR_LABEL]);
   });
