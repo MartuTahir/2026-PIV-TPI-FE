@@ -6390,17 +6390,11 @@
         }
       },
       "help": {
-        "thresholds": {
-          "title": "Configured thresholds",
-          "step1": "A threshold is the acceptable range of an indicator, for one course or for the whole platform.",
-          "step2": "Every 15 minutes the enabled thresholds are checked: if the value falls below the minimum or above the maximum, an alert is triggered.",
-          "step3": "A disabled threshold is not checked; disabling or deleting it makes its active alerts inactive."
-        },
-        "alerts": {
-          "title": "Alerts",
-          "step1": "An alert warns that an indicator went outside the range of its threshold, and it stays active while it is outside.",
-          "step2": "It becomes inactive by itself when the value is back in range or when its threshold is disabled or deleted.",
-          "step3": "An active alert of a course is notified to its students only once: afterwards the screen shows when it was sent."
+        "alertsAndThresholds": {
+          "title": "Alerts and monitoring thresholds",
+          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
         }
       }
     },
@@ -6449,6 +6443,14 @@
         "templateNamePlaceholder": "E.g.: Weekly course pass rate",
         "favorite": "Mark as favorite",
         "saveTemplate": "Save template"
+      },
+      "help": {
+        "reportBuilder": {
+          "title": "Dynamic reports",
+          "step1": "You pick the period, the metrics (the columns) and the course; an administrator can leave it on every course.",
+          "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
+          "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
+        }
       }
     },
     "reportExport": {
@@ -6856,11 +6858,6 @@
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
       },
       "help": {
-        "estimatedAmounts": {
-          "title": "Estimated amounts",
-          "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
-          "step2": "That is why they may differ from what the provider charges."
-        },
         "monthSummary": {
           "title": "Month summary",
           "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
@@ -6884,6 +6881,18 @@
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
+        },
+        "balanceByProvider": {
+          "title": "Balance by provider",
+          "step1": "Funded is the total declared for the provider; Consumed, the estimated spend; Remaining, the difference; and % Consumed, Consumed over Funded.",
+          "step2": "They are cumulative totals. “Set total balance” replaces the funded total; it does not add to it. Today every balance is declared: none is read from the provider.",
+          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
+        },
+        "domainUsage": {
+          "title": "Usage by domain",
+          "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
+          "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }
       },
       "state": {
@@ -7086,7 +7095,6 @@
       },
       "domainsRanking": {
         "title": "Usage by domain",
-        "subtitle": "AI spending attribution by platform functional area.",
         "tableCaption": "Domain usage ranking",
         "domain": "Domain",
         "calls": "Calls",
@@ -7103,7 +7111,6 @@
         "viewMode": "View mode",
         "filterFrom": "From",
         "filterTo": "To",
-        "includeNonAi": "Include courses without AI",
         "filtersAria": "Consumption filters",
         "searchPlaceholder": "Search domain...",
         "actions": "Actions",
@@ -7256,8 +7263,6 @@
       "providers": {
         "tableCaption": "Balance by provider",
         "title": "Balance by provider",
-        "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
-        "includeNonAi": "Include courses without AI",
         "emptyTitle": "No providers with consumption",
         "emptyDescription": "No AI consumption or active balances were recorded in the system.",
         "viewMode": "View mode",
@@ -7375,9 +7380,6 @@
         "errorsHistorical": "of errors (historical)",
         "withError": "with error",
         "unprocessedEvents": "Events that could not be processed",
-        "statusHealthy": "Healthy",
-        "statusDegraded": "Degraded",
-        "statusStale": "Inactive",
         "ageMinutes": "{{ minutes }} min ago",
         "ageHours": "{{ hours }} h ago",
         "ageHoursMinutes": "{{ hours }} h {{ minutes }} min ago",
@@ -7393,7 +7395,6 @@
         "viewList": "View as table",
         "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
         "pageTitle": "Data monitor",
-        "pageDescription": "Real-time monitoring of event freshness and ingestion across different topics and services.",
         "topics": "Topics",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
@@ -7404,7 +7405,39 @@
         "freshnessLoadError": "Could not load topic freshness.",
         "error": "Error",
         "retry": "Retry",
-        "updatedAtMinute": "Updated {{ time }} · updates every minute"
+        "updatedAtMinute": "Updated {{ time }} · updates every minute",
+        "help": {
+          "dataMonitor": {
+            "title": "Data monitor",
+            "step1": "It shows the events the other topics of the platform send to the Backoffice, grouped by the topic that publishes them.",
+            "step2": "Processed are the accepted events; Duplicates, resends of an event already received, which are discarded; Errors, the ones that could not be processed.",
+            "step3": "They are cumulative totals. Last hour counts the ones accepted in the last 60 minutes. The screen updates itself every 5 seconds while it is on screen."
+          },
+          "sourceStates": {
+            "title": "State of each topic",
+            "step1": "Delayed: more minutes than the freshness threshold (PAR-23, 15 by default) went by without accepted events. No events: the topic has none accepted yet.",
+            "step2": "With errors: it is up to date, but more than 5% of its events failed. The error ratio is Errors ÷ (Processed + Errors) since the start; duplicates do not count.",
+            "step3": "Up to date: it received events within the threshold and no more than 5% failed. Topics that need attention come first."
+          }
+        },
+        "health": {
+          "noEvents": {
+            "label": "No events",
+            "detail": "No events: this source has not published any event yet."
+          },
+          "delayed": {
+            "label": "Delayed"
+          },
+          "withErrors": {
+            "label": "With errors",
+            "detail": "With errors: more than {{ percent }}% of the received events failed (historical)."
+          },
+          "upToDate": {
+            "label": "Up to date",
+            "detail": "Up to date: it received events in the last {{ minutes }} min.",
+            "detailWithErrors": "Up to date: it received events in the last {{ minutes }} min and no more than {{ percent }}% of its events failed."
+          }
+        }
       },
       "title": "Backoffice",
       "nav": {
@@ -8227,7 +8260,6 @@
         "started": "Calibration started. It is running with the evaluator candidate.",
         "start": "Start calibration",
         "starting": "Starting…",
-        "startHint": "The model marked as evaluator candidate is calibrated with the institutional profile.",
         "listTitle": "Runs",
         "loading": "Loading runs…",
         "loadErrorTitle": "The runs could not be loaded",
@@ -8252,18 +8284,20 @@
           "value": "Value",
           "actions": "Actions"
         },
-        "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
         "help": {
-          "title": "How to read a run",
-          "summary": "A lower MAE is better",
-          "mae": "Average difference between the model's grade and the reference grade. The lower, the better.",
           "PASSED": "The model grades within the accepted margin and can be used as evaluator.",
           "FAILED": "The model strays too far from the reference grades. Try another model.",
           "ERROR": "The run could not finish (the reason is in the detail). It says nothing about the model.",
           "RUNNING": "The calibration is still executing.",
           "QUEUED": "Waiting for its turn to run.",
           "CANCELLED": "The run stopped before finishing and has no verdict.",
-          "EXPIRED": "It had passed, but its evidence is out of date: there is a new rubric or golden set, or its term ran out. It does not mean the model got worse."
+          "EXPIRED": "It had passed, but its evidence is out of date: there is a new rubric or golden set, or its term ran out. It does not mean the model got worse.",
+          "calibrationRuns": {
+            "title": "Calibration runs",
+            "step1": "Each run has the model marked as evaluator candidate grade the cases of the institutional golden set and compares its grades with the reference ones.",
+            "step2": "MAE: average difference between the model's final grade and the reference one, from 0 to 100. Largest single error: the largest difference in one dimension of one case.",
+            "step3": "Approved: MAE of 5 or less and no single error above 10; otherwise, Disapproved. Failed: the run did not finish and does not judge the model."
+          }
         },
         "close": "Close",
         "failureTitle": "Why it did not finish",
@@ -8273,7 +8307,6 @@
           "started": "Started",
           "finished": "Finished"
         },
-        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "emptyDimensions": "No errors by dimension.",
         "otherFieldsTitle": "Other fields",
         "emptyOtherFields": "No other fields.",
@@ -8285,7 +8318,8 @@
           "queued": "Queued",
           "cancelled": "Cancelled",
           "expired": "Expired"
-        }
+        },
+        "notPassedTitle": "Why it did not pass"
       },
       "verdict": {
         "title": "Active evaluator calibration",
@@ -8908,28 +8942,6 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
-      }
-    },
-    "ingestion": {
-      "help": {
-        "sources": {
-          "title": "Topics",
-          "step1": "Each card, or row in the table view, is a topic that sends events to the Backoffice; the ones that need attention come first.",
-          "step2": "“Processed” are the accepted events; “Duplicates”, the discarded redeliveries; “with error” (“Errors” in the table), the ones that could not be processed.",
-          "step3": "“in the last hour” counts the processed events of the last 60 minutes; the error rate (“Error ratio” in the table) is all-time and leaves duplicates out."
-        },
-        "health": {
-          "title": "Topic states",
-          "step1": "The state tells whether a topic sends events on time and without failures: “Al día”, “Atrasado”, “Sin eventos” or “Con errores”.",
-          "step2": "“Atrasado” means more minutes than the threshold (PAR-23, 15 by default) without receiving events; “Sin eventos”, that no valid one has arrived yet.",
-          "step3": "“Con errores” means on time but with more than 5 % of its events failed; if it is also late, “Atrasado” is shown."
-        },
-        "events": {
-          "title": "Topic events",
-          "step1": "These are the latest events the Backoffice accepted from this topic, up to 50.",
-          "step2": "“Registration Date” is the date and time each event reached the Backoffice; “Event” says what happened, with a readable name.",
-          "step3": "Duplicates and failed events are not listed: they only add to the topic's counters, on its card or in the table."
-        }
       }
     }
   },
@@ -15353,7 +15365,10 @@
       "title": "View feedback",
       "loading": "Loading feedback",
       "score": "Score",
-      "verdict": { "PASSED": "Passed", "FAILED": "Not passed" },
+      "verdict": {
+        "PASSED": "Passed",
+        "FAILED": "Not passed"
+      },
       "state": {
         "IN_PROGRESS": "You have an attempt in progress",
         "PENDING_CORRECTION": "Waiting for the teacher's correction",
