@@ -52,7 +52,6 @@ type FileAction = 'open' | 'download';
   imports: [
     BackLinkComponent,
     ContentPreviewComponent,
-    BackLinkComponent,
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
