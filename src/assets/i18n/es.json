@@ -20345,6 +20345,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "unsupportedSelection": "Se omitieron archivos con formatos no admitidos. Elegí solo los tipos indicados arriba.",
         "tooLarge": "{{ filename }} supera el límite de 5 MB.",
         "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
         "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",

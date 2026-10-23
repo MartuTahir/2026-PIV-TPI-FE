@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 
 import { GenericToastTone, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../i18n';
+
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
@@ -19,11 +21,18 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly uiToast = inject(UiToastService);
+  private readonly i18n = inject(I18nPort);
 
   readonly toasts = this.uiToast.toasts.asReadonly();
 
   show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
-    const message = detail ? (title ? `${title}: ${detail}` : detail) : title;
+    const normalizedTitle = title.trim();
+    const normalizedDetail = detail?.trim();
+    const message = normalizedDetail
+      ? normalizedTitle
+        ? `${normalizedTitle}: ${normalizedDetail}`
+        : normalizedDetail
+      : normalizedTitle || this.i18n.t('errors.unexpected');
     return this.uiToast.show(message, {
       tone: KIND_TO_TONE[kind],
       duration: timeoutMs,

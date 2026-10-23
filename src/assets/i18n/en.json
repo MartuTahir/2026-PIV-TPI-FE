@@ -20345,6 +20345,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "unsupportedSelection": "Files with unsupported formats were skipped. Choose only the file types listed above.",
         "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
         "tooMany": "You cannot attach more than 10 files to a post.",
         "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
