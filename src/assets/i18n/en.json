@@ -206,7 +206,60 @@
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "The AI provider rejected the credentials. Check the configured key.",
       "BACKOFFICE_CALIBRATION_TOLERANCE_UNREADABLE": "The configured calibration tolerance could not be read. Check that parameter.",
       "BACKOFFICE_IDENTITY_REJECTED": "The users service rejected the request. Try again in a few minutes.",
-      "CAPABILITY_MISMATCH": "The definition does not match what the owning microservice declared for this parameter. Use the same value type and the same validation rules."
+      "CAPABILITY_MISMATCH": "The definition does not match what the owning microservice declared for this parameter. Use the same value type and the same validation rules.",
+      "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
+      "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course.",
+      "COURSE_GROUP_NAME_TAKEN": "A group with that name already exists in this course. Choose another name.",
+      "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
+      "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval.",
+      "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
+      "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
+      "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
+      "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
+      "INVALID_LETTER": "The letter must be a single letter from A to Z.",
+      "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
+      "EMPTY_NAME": "The name cannot be empty.",
+      "NAME_TOO_LONG": "The name is too long (24 characters at most).",
+      "INVALID_VALUE": "The value must be between 0 and 1.",
+      "INVALID_COLOR": "Pick a color.",
+      "SYSTEM_STATUS_PROTECTED": "The Present and Absent statuses cannot be removed, deactivated or given another value.",
+      "MAX_STATUSES_REACHED": "A course can have up to 6 statuses.",
+      "STATUS_HAS_RECORDS": "That status already has records. Deactivate it instead of removing it.",
+      "STATUS_NOT_FOUND": "The status no longer exists.",
+      "STATUS_NOT_AVAILABLE": "The chosen status does not exist or is deactivated.",
+      "STUDENT_NOT_IN_ROSTER": "One of the students is no longer in the class list.",
+      "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
+      "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
+      "INVALID_NEXT_KEY": "That key cannot be used.",
+      "INVALID_THRESHOLD_COUNT": "The number of absences must be 1 or more.",
+      "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
+      "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
+      "LABEL_TOO_LONG": "The label is too long (20 characters at most).",
+      "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
+      "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
+      "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
+      "ATTENDANCE_ALREADY_SET": "The professor already set your attendance. Ask them to change it if it is a mistake.",
+      "CLASS_CLOSED": "The class is closed.",
+      "NOT_IN_ROSTER": "Your account is not enabled in this course.",
+      "NOT_A_QR_CLASS": "This class does not use a QR code.",
+      "ALERT_NOT_FOUND": "The alert no longer exists.",
+      "ALERT_ALREADY_RESOLVED": "That alert was already reviewed.",
+      "STUDENT_NOT_IN_ALERT": "That student is not part of the alert.",
+      "INVALID_QR_STEP": "The QR time must be between 3 and 5 seconds.",
+      "COHORT_NOT_ACTIVE": "Only an active course can be archived.",
+      "PENDING_ENROLLMENTS": "There are pending enrollment requests. Approve or reject them before archiving.",
+      "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
+      "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
+      "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
+      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -716,6 +769,13 @@
             "notFound": "Re-grading is not available right now.",
             "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
             "validation": "Choose a published review to re-grade."
+          },
+          "adjust": {
+            "validation": "Check the grade and the reason.",
+            "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
+            "manualGrading": "The teacher sets this attempt's grade in the Motor, so it cannot be adjusted from here.",
+            "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
+            "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
           }
         },
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
@@ -732,6 +792,31 @@
           },
           "noCompile": "The delivery does not compile with the suggestions applied.",
           "error": "The re-grade could not finish. Try again."
+        },
+        "grade": {
+          "title": "Adjust the grade (optional)",
+          "current": "Grade in force",
+          "none": "Not graded",
+          "regraded": "Grade with the suggestions",
+          "useRegrade": "Use this grade",
+          "finalLabel": "Solution grade (0 to 100)",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
+          "reasonLabel": "Reason for the grade",
+          "held": "The grade is saved for this attempt, but it is not sent to Motor yet and the student does not see it.",
+          "line": "Grade in force: {{ quality }} (revision {{ revision }}) · not sent to Motor yet",
+          "adjustAction": "Adjust grade",
+          "adjustTitle": "Adjust the grade",
+          "confirm": "Confirm grade",
+          "errors": {
+            "quality": {
+              "required": "Enter the solution grade.",
+              "invalid": "Enter a grade from 0 to 100 with up to two decimals."
+            },
+            "reason": {
+              "required": "The reason is required to confirm a grade.",
+              "tooLong": "The reason is too long (2000 characters at most)."
+            }
+          }
         }
       }
     },
@@ -2810,7 +2895,7 @@
       "accept": "Accept",
       "reject": "I don't accept",
       "errors": {
-        "acceptFailed": "We couldn't record your acceptance. Try again in a few seconds."
+        "acceptFailed": "We couldn't record your acceptance of the terms. Check your connection and try again in a few seconds."
       },
       "rejectConfirm": {
         "title": "Reject the terms?",
@@ -2923,7 +3008,7 @@
       "signIn": "Sign in normally",
       "errors": {
         "title": "We couldn't validate the invitation",
-        "invalid": "The invitation link is invalid or expired.",
+        "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
         "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
@@ -2931,7 +3016,9 @@
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
-        "validation": "Check the details you entered."
+        "validation": "Check the details you entered.",
+        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
+        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
       },
       "otp": {
         "title": "Verify your email",
@@ -2959,7 +3046,11 @@
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
-      "httpError": "We couldn't send the link",
+      "httpError": "We couldn't send the link to your backup email. Try again in a few minutes.",
+      "errors": {
+        "tooManyAttempts": "You requested the link several times in a row. Wait {{ minutes }} min and try again.",
+        "generic": "Check that the email is spelled correctly and try again in a few minutes."
+      },
       "title": "Reset password",
       "subtitle": "We will send you a link to reset it",
       "emailValid": "Enter a valid email address.",
@@ -3025,9 +3116,10 @@
       "updating": "Updating password…",
       "submit": "Reset password",
       "errorTitle": "We couldn't reset the password",
+      "requestNewLink": "Request a new link",
       "errors": {
-        "invalidToken": "The link does not have a valid token.",
-        "expiredLink": "The link is invalid, was already used, or has expired (it lasts 15 minutes).",
+        "invalidToken": "The recovery link is incomplete. Open the full link from the email or request a new one.",
+        "expiredLink": "The link was already used or has expired (it lasts 15 minutes). Request a new one to reset your password.",
         "policy": "The password does not meet the required policy.",
         "generic": "We couldn't reset the password. Please try again."
       }
@@ -9501,7 +9593,7 @@
       "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
       "loading": "Checking…",
       "continue": "Continue with my invitation",
-      "invalidLink": "The link does not have a valid invitation token.",
+      "invalidLink": "The invitation link is incomplete. Open the full link from the email or ask whoever sent it to you for a new invitation.",
       "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
       "kind": {
         "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
@@ -10121,21 +10213,6 @@
     }
   },
   "courses": {
-    "errorCodes": {
-      "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
-      "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
-      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
-      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
-      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
-      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
-      "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
-      "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
-      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course.",
-      "COURSE_GROUP_NAME_TAKEN": "A group with that name already exists in this course. Choose another name.",
-      "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
-      "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval."
-    },
     "parameters": {
       "title": "Course parameters",
       "subtitle": "Current course values and personalized settings.",
@@ -10440,10 +10517,7 @@
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
-        "deactivateDraftForbidden": "You don't have permission to remove this draft.",
-        "duplicateSubjectName": "An active subject with that name already exists in the institution. Choose another name.",
-        "duplicateSubjectShortName": "An active subject with that short name already exists in the institution. Choose another short name.",
-        "duplicateCourseName": "A course with that name already exists. Choose another name."
+        "deactivateDraftForbidden": "You don't have permission to remove this draft."
       }
     },
     "card": {
@@ -10971,17 +11045,11 @@
       }
     },
     "archiveErrors": {
-      "COHORT_NOT_ACTIVE": "Only an active course can be archived.",
-      "PENDING_ENROLLMENTS": "There are pending enrollment requests. Approve or reject them before archiving.",
-      "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
-      "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
-      "OPEN_CHALLENGE_ATTEMPTS": "There are challenges with open or ungraded attempts in the Challenge Engine.",
       "forbidden": "You don't have permission to archive this course.",
       "notFound": "The course doesn't exist or was removed.",
       "conflict": "The course doesn't meet the requirements to be archived yet.",
       "unavailable": "The Challenge Engine or the evaluator is unavailable, so we can't confirm there are no open challenges or ungraded attempts. Try again later.",
       "generic": "Couldn't archive the course. Try again in a few minutes.",
-      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
       "PENDING_LLM_EVALUATIONS_COUNT": "The evaluator still has {{ count }} attempt(s) without a published grade. Wait until they are graded before archiving.",
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "The evaluator still has {{ count }} attempt(s) without a published grade, the oldest since {{ date }}. Wait until they are graded before archiving."
     },
@@ -11061,8 +11129,7 @@
         "calibration": "The AI calibration must be approved to enable it in an active course.",
         "maxStudents": "Capacity can't be lower than the number of students already enrolled or awaiting approval.",
         "archived": "The course is archived and can no longer be changed.",
-        "generic": "Couldn't save the settings. Check that the backend is running.",
-        "duplicateName": "A course with that name already exists. Choose another name."
+        "generic": "Couldn't save the settings. Check that the backend is running."
       },
       "deleteErrors": {
         "forbidden": "You don't have permission to remove this course.",
@@ -12177,38 +12244,7 @@
       "errors": {
         "generic": "We could not complete the action. Please try again.",
         "forbidden": "You are not allowed to make this change.",
-        "conflict": "The course is archived or the change clashes with another one.",
-        "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
-        "INVALID_LETTER": "The letter must be a single letter from A to Z.",
-        "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
-        "EMPTY_NAME": "The name cannot be empty.",
-        "NAME_TOO_LONG": "The name is too long (24 characters at most).",
-        "INVALID_VALUE": "The value must be between 0 and 1.",
-        "INVALID_COLOR": "Pick a color.",
-        "SYSTEM_STATUS_PROTECTED": "The Present and Absent statuses cannot be removed, deactivated or given another value.",
-        "MAX_STATUSES_REACHED": "A course can have up to 6 statuses.",
-        "STATUS_HAS_RECORDS": "That status already has records. Deactivate it instead of removing it.",
-        "STATUS_NOT_FOUND": "The status no longer exists.",
-        "STATUS_NOT_AVAILABLE": "The chosen status does not exist or is deactivated.",
-        "STUDENT_NOT_IN_ROSTER": "One of the students is no longer in the class list.",
-        "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
-        "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
-        "INVALID_NEXT_KEY": "That key cannot be used.",
-        "INVALID_THRESHOLD_COUNT": "The number of absences must be 1 or more.",
-        "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
-        "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
-        "LABEL_TOO_LONG": "The label is too long (20 characters at most).",
-        "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
-        "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
-        "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
-        "ATTENDANCE_ALREADY_SET": "The professor already set your attendance. Ask them to change it if it is a mistake.",
-        "CLASS_CLOSED": "The class is closed.",
-        "NOT_IN_ROSTER": "Your account is not enabled in this course.",
-        "NOT_A_QR_CLASS": "This class does not use a QR code.",
-        "ALERT_NOT_FOUND": "The alert no longer exists.",
-        "ALERT_ALREADY_RESOLVED": "That alert was already reviewed.",
-        "STUDENT_NOT_IN_ALERT": "That student is not part of the alert.",
-        "INVALID_QR_STEP": "The QR time must be between 3 and 5 seconds."
+        "conflict": "The course is archived or the change clashes with another one."
       },
       "start": {
         "methodTitle": "Attendance methods",
@@ -18946,7 +18982,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "There are already student submissions: the target cannot change.",
-      "saveFailed": "The target could not be saved. Try again."
+      "saveFailed": "The target could not be saved. Try again.",
+      "unavailable": "The chosen target is no longer available. Pick another one and try again."
     }
   },
   "studentAttempts": {
@@ -19315,7 +19352,11 @@
         "title": "There are no resolutions here yet.",
         "description": "Solutions shared by students and teachers will show up here once released."
       },
-      "publishResolution": "Publish resolution"
+      "publishResolution": "Publish resolution",
+      "pageUnavailable": {
+        "title": "No questions are available on this page.",
+        "description": "Reload this page or use the pager to find available questions."
+      }
     },
     "emptyForums": {
       "title": "No forums available",
@@ -20062,7 +20103,65 @@
       "validationSummary": "Please check the errors before submitting:",
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
-      "successResolutionBody": "Your resolution was successfully published."
+      "successResolutionBody": "Your resolution was successfully published.",
+      "challengesLoading": "Loading completed challenges…",
+      "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
+      "titleCount": "{{ count }}/{{ max }} characters"
+    },
+    "questionEditor": {
+      "heading": "Ask a question",
+      "back": "Back to the community",
+      "forumContext": "Publishing in",
+      "titleLabel": "Title (required)",
+      "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
+      "bodyLabel": "Question (required)",
+      "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
+      "tagsLabel": "Tags (required)",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "selectedTags": "Question tags",
+      "write": "Write",
+      "preview": "Preview",
+      "previewEmpty": "Write your question to see the preview.",
+      "suggestions": "Choose a suggestion or write a new tag.",
+      "tagsLoading": "Finding tags…",
+      "tagsFailure": "We could not load suggestions. You can write your tags or try again.",
+      "retry": "Try again",
+      "publish": "Publish question",
+      "publishing": "Publishing…",
+      "loading": "Loading the community…",
+      "readOnly": "This community is read-only. You can read questions but cannot publish new ones.",
+      "forumUnavailable": "This forum is not available for publication. Return to the community and choose an active forum.",
+      "forbidden": "You do not have permission to publish in this community. Contact the teaching team.",
+      "leaveTitle": "Leave without publishing?",
+      "leaveMessage": "The content of this question will be lost.",
+      "leaveConfirm": "Leave without publishing",
+      "leaveCancel": "Keep writing",
+      "validation": {
+        "summary": "Review the marked fields before publishing.",
+        "title": "Enter a title between 10 and 255 characters, without null characters.",
+        "body": "Enter a question up to 30,000 characters, without null characters.",
+        "tags": "Enter between 1 and 5 tags. Each must contain between 1 and 50 valid characters.",
+        "serverField": "The server did not accept this field. Review it and publish again."
+      },
+      "errors": {
+        "offline": "You are offline. Your question is still here; check your connection and publish again.",
+        "session": "Your session expired. Sign in to publish.",
+        "forbidden": "You no longer have permission to publish. Your question is still here; contact the teaching team.",
+        "notFound": "This forum is no longer available. Copy your question and return to the community to choose another.",
+        "conflict": "The forum changed or was archived. Copy your question and return to the community.",
+        "readOnly": "The community became read-only. Your question is still here so you can copy it.",
+        "invalid": "We could not validate the question. Review the title, body and tags, then publish again.",
+        "tooMany": "You made several attempts in a row. Wait a moment and publish again.",
+        "unavailable": "The community is unavailable. Your question is still here; try again in a few minutes.",
+        "server": "We could not publish the question. Your content is still here; try again.",
+        "contract": "We could not contact the community. Your question is still here; try again later.",
+        "unexpected": "We could not publish the question. Your content is still here; try again.",
+        "serverField": "Check this field and try again."
+      },
+      "newTags": "You can create a new tag by typing it in the field."
+    },
+    "author": {
+      "unknown": "Unknown author"
     }
   },
   "homeSummary": {
@@ -20335,7 +20434,8 @@
       "noSnapshots": "There are no text snapshots to show.",
       "play": "Play",
       "pause": "Pause",
-      "progress": "Answer playback progress"
+      "progress": "Answer playback progress",
+      "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
     }
   },
   "npcDialogue": {
