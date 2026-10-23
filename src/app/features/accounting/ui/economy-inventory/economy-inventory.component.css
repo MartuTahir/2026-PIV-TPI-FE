@@ -167,6 +167,24 @@
   opacity: 0.9;
 }
 
+/* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
+.drop.chosen {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.target {
+  min-height: 1lh;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.target:empty {
+  display: none;
+}
+
 .hint {
   display: flex;
   align-items: flex-start;
@@ -181,45 +199,120 @@
   color: var(--accent-primary-fill);
 }
 
-/* Available items: search and order, filters, the list and its pager. */
+/* Available items: the search with the menu of filters and order beside it, then the list. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-3);
 }
 
+/* The search takes the room the filters menu leaves. */
 .search {
   flex: 1 1 14rem;
   min-width: 0;
 }
 
-.filters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+.results {
+  min-height: 1lh;
+  margin: var(--space-3) 0 0;
 }
 
-.results-bar {
+/* As wide as the panel it opens ([width]="288") and as high as the search beside it (the kit's
+   38px control height), so the menu keeps its size open and the toolbar lines up. */
+.filter-trigger {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  inline-size: 18rem;
+  max-inline-size: 100%;
+  block-size: 2.375rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  text-align: start;
+}
+
+.toolbar generic-popover:hover .filter-trigger,
+.toolbar generic-popover:focus-within .filter-trigger {
+  border-color: var(--tpi-primary);
+}
+
+.filter-label {
+  flex: none;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.filter-value {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 2.25rem;
-  margin-top: var(--space-3);
+  min-inline-size: 0;
+  font-size: var(--fs-small);
+}
+
+.filter-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-value generic-icon {
+  flex-shrink: 0;
+  transform: rotate(90deg);
+}
+
+/* The panel scrolls as a whole, so the search and "Limpiar filtros" stay at its end. */
+.filter-panel {
+  display: grid;
+  gap: var(--space-4);
+  max-height: min(32rem, 70vh);
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.filter-options {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.filter-options legend {
+  margin-bottom: var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.filter-sort {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: var(--space-3) var(--space-2);
   align-content: start;
   min-height: 8.5rem;
   padding: var(--space-3) var(--space-1);
-  border-block: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; the list draws its tiles a quarter
+   larger, as a whole so the icon, the scope marker and the units badge keep their proportions. */
+.pool app-accounting-item-slot {
+  zoom: 1.25;
 }
 
 .pool:focus-visible {

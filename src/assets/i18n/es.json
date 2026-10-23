@@ -9360,7 +9360,7 @@
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -9382,7 +9382,6 @@
         "kinds": "Filtrar por tipo",
         "fitsNow": "Solo los que entran en la mochila ahora",
         "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
-        "sortTrigger": "Ordenar: {{ sort }}",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
@@ -9392,7 +9391,15 @@
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
-        "noun": "ítems"
+        "noun": "ítems",
+        "anyScope": "Todos los alcances",
+        "anyKind": "Todos los tipos",
+        "option": "{{ label }} ({{ count }})",
+        "menu": "Filtros y orden",
+        "summary": "{{ filters }} · {{ sort }}",
+        "none": "Sin filtros",
+        "active": "{{ count }} filtros",
+        "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
       "kindDescriptions": {
@@ -9409,7 +9416,10 @@
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"
-      }
+      },
+      "chosenSlot": "Ranura elegida de {{ scope }}",
+      "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
     },
     "slot": {
       "units": "unidades",

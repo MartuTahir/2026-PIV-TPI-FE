@@ -16,18 +16,18 @@ import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cd
 import {
   GenericBadge,
   GenericButton,
-  GenericDropdown,
+  GenericCheckbox,
   GenericEmptyState,
-  GenericFilterChips,
   GenericIcon,
   GenericItemIcon,
   GenericItemSlot,
   GenericPagination,
+  GenericPopover,
+  GenericRadioGroup,
   GenericSearchField,
   GenericSectionCard,
-  GenericSwitch,
 } from '@2026-p4-fe/ui';
-import type { GenericFilterChipOption, GenericMenuItem, ItemSlotState } from '@2026-p4-fe/ui';
+import type { GenericRadioOption, ItemSlotState } from '@2026-p4-fe/ui';
 
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
@@ -43,6 +43,7 @@ import {
   buildLayout,
   canEquipIn,
   firstFreeSlot,
+  freeSlotFrom,
   isEquippable,
   layoutPreferences,
   layoutSelection,
@@ -97,13 +98,30 @@ type DragData =
 /** What the student picked to read about it and equip or remove it. */
 type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: string };
 
+/** One checkbox of a filter menu, with the free units it matches. */
+interface FilterMenuOption {
+  value: string;
+  label: string;
+}
+
+/** A filter of the available items: a group of checkboxes of the filters menu. */
+interface FilterMenu {
+  id: 'scopes' | 'kinds';
+  label: string;
+  /** Checkbox that clears the filter, e.g. "Todos los tipos". */
+  anyLabel: string;
+  options: FilterMenuOption[];
+}
+
 /**
  * Inventory screen of one course. On the left, the backpack: a row per kind of challenge with
  * three slots each, one unit of an item per slot; general items fit in any row. In the middle,
  * every available item in one list, narrowed by name, scope, type and room in the backpack, in
  * the order the student picks and paged below. On the right, a card with the picked item and its
  * "Equipar" or "Quitar" action; a free slot pressed while an item is picked also receives it.
- * Items also move by dragging them between the list and the slots. Every change is the whole
+ * A free slot pressed with nothing picked becomes the chosen slot: a double click on an available
+ * item (or "Equipar") puts it there, and the next free slot of the row stays chosen for the next
+ * one. Items also move by dragging them between the list and the slots. Every change is the whole
  * selection the page sends to Accounting.
  */
 @Component({
@@ -116,16 +134,16 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropListGroup,
     GenericBadge,
     GenericButton,
-    GenericDropdown,
+    GenericCheckbox,
     GenericEmptyState,
-    GenericFilterChips,
     GenericIcon,
     GenericItemIcon,
     GenericItemSlot,
     GenericPagination,
+    GenericPopover,
+    GenericRadioGroup,
     GenericSearchField,
     GenericSectionCard,
-    GenericSwitch,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
     HelpHintComponent,
@@ -167,6 +185,15 @@ export class EconomyInventoryComponent {
     source: this.courseId,
     computation: () => null,
   });
+
+  /** Free slot the student chose to receive the next item; it resets on another course. */
+  protected readonly target = linkedSignal<string, BagSlot | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
+
+  /** Why the last double click equipped nothing, read out until the next change. */
+  protected readonly notice = signal<string | null>(null);
 
   /** Scope of the item being dragged, so the slots can say whether it fits. */
   protected readonly dragging = signal<ItemScope | null>(null);
@@ -284,47 +311,75 @@ export class EconomyInventoryComponent {
 
   protected readonly hasFilters = computed(() => hasInventoryFilters(this.filters()));
 
-  /** One chip per filtered scope with its free units; an empty scope can only be turned off. */
-  protected readonly scopeOptions = computed((): GenericFilterChipOption[] => {
+  /**
+   * The scope and type filters, each a group of checkboxes of the filters menu. Every option can be
+   * checked along with the others, even one with no free units, so a picked scope never locks the
+   * rest out.
+   */
+  protected readonly filterMenus = computed((): FilterMenu[] => {
     this.i18n.lang();
-    const counts = countFreeBy(this.available(), item => item.scope);
-    const picked = this.filters().scopes;
-    const offered = this.sections().filter(section => !UNFILTERED_SCOPES.includes(section.scope));
-    return offered.map(section => {
-      const count = counts.get(section.scope) ?? 0;
-      return {
+    const filters = this.filters();
+    const scopeCounts = countFreeBy(this.available(), item => item.scope);
+    const kindCounts = countFreeBy(this.available(), kindOf);
+    const scopes = this.sections()
+      .filter(section => !UNFILTERED_SCOPES.includes(section.scope))
+      .map(section => ({
         value: section.scope,
-        label: this.i18n.t(section.labelKey),
-        count,
-        disabled: count === 0 && !picked.includes(section.scope),
-      };
-    });
-  });
-
-  /** One chip per filtered type the student has, plus the picked ones, with their free units. */
-  protected readonly kindOptions = computed((): GenericFilterChipOption[] => {
-    this.i18n.lang();
-    const counts = countFreeBy(this.available(), kindOf);
-    const picked = this.filters().kinds;
-    return FILTER_KINDS.filter(kind => counts.has(kind) || picked.includes(kind)).map(kind => ({
+        label: this.optionLabel(this.i18n.t(section.labelKey), scopeCounts.get(section.scope)),
+      }));
+    const kinds = FILTER_KINDS.filter(
+      kind => kindCounts.has(kind) || filters.kinds.includes(kind),
+    ).map(kind => ({
       value: kind,
-      label: this.i18n.t(`accounting.inventory.kinds.${kind}`),
-      count: counts.get(kind) ?? 0,
+      label: this.optionLabel(
+        this.i18n.t(`accounting.inventory.kinds.${kind}`),
+        kindCounts.get(kind),
+      ),
     }));
+    const menus: FilterMenu[] = [
+      {
+        id: 'scopes',
+        label: this.i18n.t('accounting.inventory.filters.scopes'),
+        anyLabel: this.i18n.t('accounting.inventory.filters.anyScope'),
+        options: scopes,
+      },
+    ];
+    if (kinds.length > 0) {
+      menus.push({
+        id: 'kinds',
+        label: this.i18n.t('accounting.inventory.filters.kinds'),
+        anyLabel: this.i18n.t('accounting.inventory.filters.anyKind'),
+        options: kinds,
+      });
+    }
+    return menus;
   });
 
-  protected readonly sortOptions = computed((): GenericMenuItem[] => {
+  /** One order at a time, so the menu lists them as radios. */
+  protected readonly sortOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
     return INVENTORY_SORTS.map(id => ({
-      id,
+      value: id,
       label: this.i18n.t(`accounting.inventory.filters.sort.${id}`),
     }));
   });
 
-  /** The trigger names the order in use, so the menu needs no label above it. */
-  protected readonly sortTrigger = computed(() => {
+  /** Filters of the menu in use: each checked scope or type and "only what fits now". The search
+   * is beside the menu, so it is not counted. */
+  protected readonly activeFilters = computed(() => {
+    const { scopes, kinds, fitsNow } = this.filters();
+    return scopes.length + kinds.length + (fitsNow ? 1 : 0);
+  });
+
+  /** What the trigger of the menu says: how many filters are on and the order in use. */
+  protected readonly filtersSummary = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('accounting.inventory.filters.sortTrigger', {
+    const count = this.activeFilters();
+    return this.i18n.t('accounting.inventory.filters.summary', {
+      filters:
+        count === 0
+          ? this.i18n.t('accounting.inventory.filters.none')
+          : this.i18n.t('accounting.inventory.filters.active', { count }),
       sort: this.i18n.t(`accounting.inventory.filters.sort.${this.sort()}`),
     });
   });
@@ -353,7 +408,18 @@ export class EconomyInventoryComponent {
       item: entry.item,
       from: 'pool' as const,
       free: entry.free.length,
-      slot: firstFreeSlot(this.layout(), entry.item.scope),
+      slot: this.slotFor(entry.item.scope),
+    };
+  });
+
+  /** The chosen slot, while it is still free, with the name of its row. */
+  protected readonly targetInfo = computed(() => {
+    const target = this.target();
+    if (!target || this.layout()[target.row][target.index] !== null) return null;
+    this.i18n.lang();
+    return {
+      ...target,
+      scope: this.i18n.t(this.sectionOfScope(target.row).labelKey),
     };
   });
 
@@ -371,11 +437,61 @@ export class EconomyInventoryComponent {
     return selected?.from === 'pool' ? selected.item.scope : null;
   });
 
-  /** Whether the item being moved fits a slot, so the slot lights up or dims. */
-  protected slotState(row: BagRow): ItemSlotState {
+  /**
+   * Whether the item being moved fits a slot, so the slot lights up or dims; with nothing moving,
+   * the chosen slot is the one lit.
+   */
+  protected slotState(row: BagRow, index: number): ItemSlotState {
     const scope = this.incoming();
-    if (!scope) return 'empty';
+    if (!scope) return this.isTarget(row, index) ? 'ready' : 'empty';
     return canEquipIn(scope, row) ? 'ready' : 'off';
+  }
+
+  protected isTarget(row: BagRow, index: number): boolean {
+    const target = this.targetInfo();
+    return target?.row === row && target.index === index;
+  }
+
+  /**
+   * A free slot pressed with no item of the list picked becomes the chosen slot, or stops being
+   * it when pressed again. With an item picked, the slot receives it instead (`placePicked`).
+   */
+  protected chooseSlot(row: BagRow, index: number): void {
+    if (this.picked()?.from === 'pool' || this.layout()[row][index] !== null) return;
+    this.notice.set(null);
+    this.target.set(this.isTarget(row, index) ? null : { row, index });
+  }
+
+  /**
+   * Double click on an available item: one unit goes to the chosen slot (or, with none chosen, to
+   * the first free slot it fits). An item that does not fit the chosen row stays in the list and
+   * the reason is read out.
+   */
+  protected quickEquip(item: AccountingItem): void {
+    if (this.saving()) return;
+    const slot = this.slotFor(item.scope);
+    if (slot) {
+      this.equipInto(item.id, slot);
+    } else {
+      this.notice.set(this.noSlotReason(item));
+    }
+  }
+
+  /** Why an item has no slot to go to now: the chosen row is another one, or none is free. */
+  protected noSlotReason(item: AccountingItem): string {
+    this.i18n.lang();
+    const target = this.targetInfo();
+    if (target && !canEquipIn(item.scope, target.row)) {
+      return this.i18n.t('accounting.inventory.doesNotFitTarget', {
+        item: item.name,
+        scope: target.scope,
+      });
+    }
+    return this.i18n.t(
+      isEquippable(item.scope)
+        ? 'accounting.inventory.noFreeSlot'
+        : 'accounting.inventory.notEquippable',
+    );
   }
 
   protected isPicked(target: Picked): boolean {
@@ -470,11 +586,29 @@ export class EconomyInventoryComponent {
     this.filters.update(filters => ({ ...filters, ...change }));
   }
 
+  protected isFiltered(menu: FilterMenu['id'], value: string): boolean {
+    return this.filters()[menu].includes(value);
+  }
+
+  /** A checkbox of a filter menu: adds or takes out its value, keeping the menu order. */
+  protected toggleFilter(menu: FilterMenu, value: string, checked: boolean): void {
+    const current = this.filters()[menu.id];
+    const next = menu.options
+      .map(option => option.value)
+      .filter(known => (known === value ? checked : current.includes(known)));
+    this.setFilters({ [menu.id]: next });
+  }
+
+  /** The "Todos" checkbox of a filter menu: the filter stops narrowing the list. */
+  protected clearFilter(menu: FilterMenu['id']): void {
+    this.setFilters({ [menu]: [] });
+  }
+
   protected clearFilters(): void {
     this.filters.set(NO_INVENTORY_FILTERS);
   }
 
-  protected setSort(id: string): void {
+  protected setSort(id: string | undefined): void {
     const sort = INVENTORY_SORTS.find(known => known === id);
     if (sort) this.sort.set(sort);
   }
@@ -511,12 +645,29 @@ export class EconomyInventoryComponent {
     return this.sectionOfScope(item.scope);
   }
 
-  protected slotLabel(row: BagRow, item: AccountingItem | null): string {
+  protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
     const scope = this.i18n.t(this.sectionOfScope(row).labelKey);
-    return item
-      ? this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope })
-      : this.i18n.t('accounting.inventory.emptySlot', { scope });
+    if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
+    return this.i18n.t(
+      this.isTarget(row, index)
+        ? 'accounting.inventory.chosenSlot'
+        : 'accounting.inventory.emptySlot',
+      { scope },
+    );
+  }
+
+  /** Where an item of `scope` goes now: the chosen slot (or the next free one of its row) when
+   * there is one, else the first free slot it fits; `null` when it does not fit. */
+  private slotFor(scope: ItemScope): BagSlot | null {
+    const target = this.targetInfo();
+    if (!target) return firstFreeSlot(this.layout(), scope);
+    return canEquipIn(scope, target.row) ? freeSlotFrom(this.layout(), target) : null;
+  }
+
+  /** Option of a filter menu with the free units it matches, e.g. "Prácticos (3)". */
+  private optionLabel(label: string, count = 0): string {
+    return this.i18n.t('accounting.inventory.filters.option', { label, count });
   }
 
   private sectionOfScope(scope: ItemScope): ItemScopeSection {
@@ -535,6 +686,12 @@ export class EconomyInventoryComponent {
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
       this.picked.set({ from: 'slot', instanceId: unit });
     }
+    // The chosen slot is taken: the next free one of its row stays chosen for the next item.
+    const target = this.target();
+    if (target?.row === slot.row && target.index === slot.index) {
+      this.target.set(freeSlotFrom(next, slot));
+    }
+    this.notice.set(null);
     this.commit(next);
   }
 
