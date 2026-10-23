@@ -56,7 +56,7 @@
         <generic-input
           type="number"
           inputmode="decimal"
-          [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnit() }"
+          [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMin' | t"
           [hint]="
             currentUnit() === '%'
@@ -71,7 +71,7 @@
         <generic-input
           type="number"
           inputmode="decimal"
-          [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnit() }"
+          [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMax' | t"
           [hint]="
             currentUnit() === '%'

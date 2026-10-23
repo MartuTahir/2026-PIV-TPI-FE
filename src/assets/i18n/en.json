@@ -6311,7 +6311,19 @@
         "create": "Create threshold",
         "save": "Save",
         "creating": "Creating…",
-        "saving": "Saving…"
+        "saving": "Saving…",
+        "errors": {
+          "duplicateCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the course \"{{ course }}\".",
+          "duplicatePickedCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the chosen course.",
+          "duplicateGlobal": "A global threshold for the indicator \"{{ indicator }}\" already exists.",
+          "invalidNumber": "Enter a valid number.",
+          "minNegative": "The minimum value cannot be negative.",
+          "minPercent": "The minimum percentage cannot be over 100%.",
+          "minAboveMax": "The minimum value cannot be greater than the maximum value.",
+          "maxNegative": "The maximum value cannot be negative.",
+          "maxPercent": "The maximum percentage cannot be over 100%.",
+          "noLimit": "Set at least one limit (minimum or maximum)."
+        }
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -6327,7 +6339,16 @@
         "reasonLabel": "Pedagogical reason or message (optional)",
         "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
         "sending": "Sending…",
-        "send": "Send notification"
+        "send": "Send notification",
+        "courseSubtitle": "Course: {{ course }}",
+        "globalSubtitle": "Scope: Global",
+        "studentFallback": "Student",
+        "risk": {
+          "active": "Active",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "failures": "{{ count }} failures"
+        }
       },
       "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
@@ -6434,6 +6455,10 @@
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
+      },
+      "scopeGlobal": "Global",
+      "units": {
+        "days": "days"
       }
     },
     "reportBuilder": {

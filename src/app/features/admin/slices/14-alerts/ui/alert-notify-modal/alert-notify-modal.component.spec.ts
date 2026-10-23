@@ -3,7 +3,7 @@ import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   AffectedStudentItem,
   Alert,
@@ -197,5 +197,76 @@ describe('AlertNotifyModalComponent', () => {
 
     expect(component.isLoadingStudents()).toBe(false);
     expect(component.loadedStudents().length).toBe(0);
+  });
+
+  it('names the course in the subtitle, and the global scope, in Spanish', () => {
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.componentRef.setInput('alert', mockAlert);
+    expect(component.modalSubtitle()).toBe('Curso: Programación IV');
+
+    fixture.componentRef.setInput('alert', { ...mockAlert, courseId: null });
+    expect(component.modalSubtitle()).toBe('Alcance: Global');
+  });
+});
+
+describe('AlertNotifyModalComponent in English', () => {
+  const alert: Alert = {
+    id: 'al-1',
+    thresholdId: 'th-1',
+    indicator: 'INACTIVITY_DAYS',
+    courseId: 'CURS-2W2',
+    currentValue: 12,
+    status: 'ACTIVE',
+    triggeredAt: '2026-10-15T10:00:00Z',
+    resolvedAt: null,
+    details: '',
+  };
+
+  it('says the subtitle, the indicator, the unit and the student risk in English', async () => {
+    const httpSpy: Pick<HttpGenericService, 'get' | 'post'> = { get: vi.fn(), post: vi.fn() };
+    vi.mocked(httpSpy.get).mockReturnValue(
+      of({
+        courseId: 'CURS-2W2',
+        students: [
+          {
+            courseId: 'CURS-2W2',
+            studentId: 'stu-1',
+            lastActivityAt: null,
+            attempts: 5,
+            passed: 1,
+            failed: 4,
+            livesExhausted: 2,
+            riskLevel: 'RED',
+            riskFactors: 'FALLOS',
+            riskComputedAt: '2026-10-15T09:00:00Z',
+            previousRiskLevel: 'YELLOW',
+          },
+        ],
+        riskDistribution: { RED: 1 },
+        courseApprovalRate: 40,
+        freshness: { asOf: null, stale: false, thresholdMinutes: 15, sources: [] },
+      }),
+    );
+    await TestBed.configureTestingModule({
+      imports: [AlertNotifyModalComponent],
+      providers: [provideEnglishI18n(), { provide: HttpGenericService, useValue: httpSpy }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertNotifyModalComponent);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programming IV']]));
+    fixture.componentRef.setInput('alert', alert);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+
+    expect(component.modalSubtitle()).toBe('Course: Programming IV');
+    expect(component.indicatorLabel()).toBe('Days of inactivity');
+    expect(component.metricValue()).toBe('12 days');
+    expect(component.affectedStudentsList().map(student => student.riskLabel)).toEqual([
+      'High risk',
+    ]);
+
+    fixture.componentRef.setInput('alert', { ...alert, courseId: null });
+    expect(component.modalSubtitle()).toBe('Scope: Global');
   });
 });
