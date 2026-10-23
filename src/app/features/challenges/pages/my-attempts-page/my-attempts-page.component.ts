@@ -170,7 +170,8 @@ export class MyAttemptsPageComponent {
       return {
         id: detail.attemptId,
         title: attempt.title ?? this.i18n.t('myAttempts.unknownTitle'),
-        course: courses.get(attempt.courseId) ?? attempt.courseId,
+        // Never the raw course id: a course missing from the student's cohorts gets a label.
+        course: courses.get(attempt.courseId) ?? this.i18n.t('myAttempts.unknownCourse'),
         type: this.i18n.t(`myAttempts.types.${attempt.type ?? 'unknown'}`),
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:

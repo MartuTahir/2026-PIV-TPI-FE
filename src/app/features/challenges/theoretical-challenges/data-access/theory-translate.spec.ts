@@ -60,7 +60,7 @@ describe('PR475: localized generator, draft and import messages', () => {
     ).toBe("You reached today's request limit for this course. You can request again in 2 min.");
   });
 
-  it('translates document validation and keeps backend rejection detail as data', () => {
+  it('translates document validation and never interpolates an unknown rejection (UUID-015)', () => {
     const t = translator(en);
     expect(validateGenerationForm(DEFAULT_GENERATION_FORM, [], t).documents).toBe(
       'Choose at least one document from the course material.',
@@ -70,6 +70,8 @@ describe('PR475: localized generator, draft and import messages', () => {
         new HttpErrorResponse({ status: 400, error: { message: 'criterion.invalid' } }),
         t,
       ),
-    ).toBe('The bank rejected it: criterion.invalid');
+    ).toBe(
+      'The bank rejected the question and we could not identify why. Review it and try again.',
+    );
   });
 });

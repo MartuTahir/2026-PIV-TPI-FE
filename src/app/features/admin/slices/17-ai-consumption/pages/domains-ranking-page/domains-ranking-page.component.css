@@ -22,12 +22,6 @@
   gap: var(--space-1);
 }
 
-.page-subtitle {
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
-  margin: var(--space-1) 0 0;
-}
-
 .toolbar-row {
   display: flex;
   align-items: flex-end;

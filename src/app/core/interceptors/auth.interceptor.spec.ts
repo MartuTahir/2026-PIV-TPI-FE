@@ -250,7 +250,7 @@ describe('authInterceptor', () => {
   });
 
   describe('toast messages', () => {
-    it('shows the backend detail for a type outside the agreed list', () => {
+    it('shows a generic message, not the backend detail, for a type with neither a code nor an agreed text', () => {
       httpClient.get('/api/data').subscribe({ error: () => undefined });
 
       httpTestingController.expectOne('/api/data').flush(
@@ -263,7 +263,10 @@ describe('authInterceptor', () => {
         { status: 500, statusText: 'Server Error' },
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('Something odd happened');
+      expect(toastSpy.error).toHaveBeenCalledWith(
+        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      );
+      expect(toastSpy.error).not.toHaveBeenCalledWith('Something odd happened');
     });
 
     it('does not toast types the component shows inline', () => {
@@ -377,6 +380,34 @@ describe('authInterceptor', () => {
 
       expect(toastSpy.error).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('does not toast the challenge-provisioning refusal when the request skips the toast, but still fails the caller', () => {
+      let failure: unknown;
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+      httpClient.get('/api/challenges/c-1/content/status', { context }).subscribe({
+        error: (err: unknown) => {
+          failure = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/challenges/c-1/content/status').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+          status: 409,
+          title: 'Conflict',
+          detail: 'The template repository of challenge c-1 is still being created; try again',
+          code: 'PRACTICAL_CHALLENGE_PROVISIONING',
+          provisioningStatus: 'PROVISIONING',
+        },
+        { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '3' } },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+      expect(failure).toBeInstanceOf(ApiError);
+      expect((failure as ApiError).problem.status).toBe(409);
+      expect((failure as ApiError).code).toBe('PRACTICAL_CHALLENGE_PROVISIONING');
     });
 
     it('preserves the business code and params of a problem body', () => {

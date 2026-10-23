@@ -12,25 +12,23 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 }
 
-.intro {
-  display: grid;
+/* The title may wrap at narrow widths, so the help never falls off the screen. */
+.title-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
 }
 
-.lede,
 .hint {
   max-width: 70ch;
   margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.hint {
   font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .detail,

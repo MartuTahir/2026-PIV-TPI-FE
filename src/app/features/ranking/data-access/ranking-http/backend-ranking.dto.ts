@@ -33,6 +33,13 @@ export interface BackendRankingStats {
 export interface BackendRankingRow {
   studentId?: string;
   pseudonym?: string;
+  /** Users profile of the row, for staff, when Users answered (names, file number, photo). */
+  profile?: {
+    firstNames?: string | null;
+    lastNames?: string | null;
+    fileNumber?: string | null;
+    avatarUrl?: string | null;
+  } | null;
   xpTotal: number;
   position: number;
   percentile: number;

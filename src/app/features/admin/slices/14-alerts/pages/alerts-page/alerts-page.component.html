@@ -1,13 +1,10 @@
 <section class="alerts-page page" aria-labelledby="alerts-page-title">
   <header class="page-head">
-    <!-- Beside the heading, never inside it: the help of the open tab, when that tab has one. -->
     <div class="title-row">
       <generic-title id="alerts-page-title" [level]="1">
         {{ 'admin.alerts.title' | t }}
       </generic-title>
-      @if (help(); as topic) {
-        <app-help-hint [topic]="topic" />
-      }
+      <app-help-hint [topic]="help.alertsAndThresholds" />
     </div>
 
     <div class="header-actions">

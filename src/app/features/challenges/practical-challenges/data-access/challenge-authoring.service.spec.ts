@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, HttpHeaders, HttpResourceRequest } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpHeaders,
+  HttpResourceRequest,
+  HttpResponse,
+} from '@angular/common/http';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
@@ -16,6 +21,7 @@ import {
   provisioningRetryEndpoint,
   provisioningStatusEndpoint,
   templateFilesEndpoint,
+  templateRefsFromHeaders,
   templateSyncEndpoint,
 } from './challenge-authoring.service';
 import { ChallengeType } from './practical-challenges.models';
@@ -42,6 +48,8 @@ describe('ChallengeAuthoringService', () => {
   let templateHeaders: HttpHeaders | undefined;
   let getResult$: Observable<unknown>;
   let lastGet: CapturedRequest | undefined;
+  let getResponse$: Observable<unknown>;
+  let lastGetResponse: CapturedRequest | undefined;
   let challengeType: string = ChallengeType.AlgorithmsWithAutomaticTests;
   let postResult$: Observable<unknown>;
   let patchResult$: Observable<unknown>;
@@ -66,6 +74,10 @@ describe('ChallengeAuthoringService', () => {
       lastGet = { path, options };
       return getResult$;
     },
+    getResponse: (path: string, options?: RequestOptions): Observable<unknown> => {
+      lastGetResponse = { path, options };
+      return getResponse$;
+    },
     post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       lastPost = { path, body, options };
       return postResult$;
@@ -82,6 +94,8 @@ describe('ChallengeAuthoringService', () => {
     templateHeaders = undefined;
     getResult$ = of(undefined);
     lastGet = undefined;
+    getResponse$ = of(undefined);
+    lastGetResponse = undefined;
     challengeType = ChallengeType.AlgorithmsWithAutomaticTests;
     postResult$ = of(undefined);
     patchResult$ = of(undefined);
@@ -132,9 +146,13 @@ describe('ChallengeAuthoringService', () => {
     expect(resourceCallbacks[2]()).toBeUndefined();
 
     challengePresent = true;
-    expect(resourceCallbacks[2]()).toBe(
-      '/practical-challenge/challenges/challenge-1/content/status',
-    );
+    const statusRequest = resourceCallbacks[2]();
+    if (!statusRequest || typeof statusRequest === 'string') {
+      throw new Error('Expected a content status request with an HTTP context');
+    }
+    expect(statusRequest.url).toBe('/practical-challenge/challenges/challenge-1/content/status');
+    // The transient provisioning 409 is not a failure, and the content page owns every error.
+    expect(statusRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the global error toast on both reads that drive the setup redirect', () => {
@@ -410,7 +428,89 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.body).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],
+        expectedRefs: [
+          { ref: 'refs/heads/main', sha: null },
+          { ref: 'refs/heads/tests', sha: null },
+        ],
       });
+    });
+
+    it('sends the adopted baseline refs, never the live headers of the resource', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      // The resource moved on (a reload, another writer) but the editor still holds its old files.
+      templateHeaders = new HttpHeaders({
+        'X-Template-Main-Sha': 'newer-main-sha',
+        'X-Template-Tests-Sha': 'newer-tests-sha',
+      });
+      service.adoptBaselineRefs([
+        { ref: 'refs/heads/main', sha: 'adopted-main-sha' },
+        { ref: 'refs/heads/tests', sha: null },
+      ]);
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
+
+      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+
+      expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: 'adopted-main-sha' },
+        { ref: 'refs/heads/tests', sha: null },
+      ]);
+    });
+
+    it('forgets the adopted refs when another challenge is selected', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      service.adoptBaselineRefs([{ ref: 'refs/heads/main', sha: 'adopted-main-sha' }]);
+      service.select('challenge-2');
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
+
+      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+
+      expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: null },
+        { ref: 'refs/heads/tests', sha: null },
+      ]);
+    });
+
+    it('reads the template files together with the refs they were served at', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      getResponse$ = of(
+        new HttpResponse({
+          body: [{ path: 'a.java', content: 'x' }],
+          headers: new HttpHeaders({ 'X-Template-Main-Sha': 'main-sha' }),
+        }),
+      );
+
+      const read = await firstValueFrom(service.readTemplateBaseline('challenge-1'));
+
+      expect(lastGetResponse?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/template/files',
+      );
+      expect(lastGetResponse?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(read).toEqual({
+        files: [{ path: 'a.java', content: 'x' }],
+        refs: [
+          { ref: 'refs/heads/main', sha: 'main-sha' },
+          { ref: 'refs/heads/tests', sha: null },
+        ],
+      });
+    });
+
+    it('reports the refs of the loaded resource for a page to adopt', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      templateHeaders = new HttpHeaders({
+        'X-Template-Main-Sha': 'main-sha',
+        'X-Template-Tests-Sha': 'tests-sha',
+      });
+
+      expect(service.templateResourceRefs()).toEqual([
+        { ref: 'refs/heads/main', sha: 'main-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      expect(templateRefsFromHeaders(undefined)).toEqual([
+        { ref: 'refs/heads/main', sha: null },
+        { ref: 'refs/heads/tests', sha: null },
+      ]);
     });
 
     it('rejects the challenge-scoped writes when no challenge has been selected', async () => {

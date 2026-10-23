@@ -172,7 +172,10 @@
                 @let meta = statusMeta(user.accountStatus);
                 <tr [class.is-editing]="user.id === roleUser()?.id">
                   <td>
-                    <a class="user-link" [routerLink]="['/profile/public', user.id]">
+                    <a
+                      class="user-link"
+                      [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                    >
                       <generic-avatar
                         size="xs"
                         ring="none"

@@ -94,7 +94,7 @@ requirement is missing is reported as inactive.
 ## Excluded from the audit
 
 Game scenes that keep their own look on purpose: `ui/arcade-walkway/`, `ui/rosco-*`,
-`ui/avatar-sprite/`, `roadmap/engine/`, `roadmap/domain/`, `pages/worlds-page/`. The harness still
+`roadmap/engine/`, `roadmap/domain/`, `pages/worlds-page/`. The harness still
 covers them through its baselines.
 
 ## When the kit changes

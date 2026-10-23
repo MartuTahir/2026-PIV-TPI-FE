@@ -5,10 +5,12 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
 import {
   DEFAULT_PET,
+  devPetFrom,
   GLOBAL_PET_ENDPOINT,
   PET_KINDS,
   StudentPetResponse,
@@ -77,6 +79,49 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
     expect(pets.pet()).toEqual(DEFAULT_PET);
   });
 
+  describe('what the log tells', () => {
+    const warn = vi.fn();
+
+    beforeEach(() => {
+      warn.mockReset();
+      TestBed.overrideProvider(LoggerService, { useValue: { warn, debug: vi.fn() } });
+    });
+
+    it('warns when roadmap does not answer, and when it sends a pet the front cannot draw', () => {
+      get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      service().load('co-1').subscribe();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('did not answer');
+
+      warn.mockClear();
+      get.mockReturnValueOnce(of(envelope({ pet: 'MUMMY', color: null })));
+      service().load('co-1').subscribe();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('cannot draw');
+    });
+
+    it('stays quiet for a pet it knows and for a student who picked none', () => {
+      get.mockReturnValueOnce(of(envelope({ pet: 'penguin', color: null })));
+      service().load('co-1').subscribe();
+      get.mockReturnValueOnce(of(envelope({ pet: 'none', color: null })));
+      service().load('co-1').subscribe();
+      get.mockReturnValueOnce(of(envelope({ pet: null, color: null })));
+      service().load('co-1').subscribe();
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('devPetFrom (test attempts)', () => {
+    it('plays the default pet without a query, the scene character for NONE, and a variant on request', () => {
+      expect(devPetFrom(null)).toEqual(DEFAULT_PET);
+      expect(devPetFrom('none')).toBeNull();
+      expect(devPetFrom('penguin')).toEqual({ kind: 'PENGUIN' });
+      expect(devPetFrom('chicken:b')).toEqual({ kind: 'CHICKEN', color: 'B' });
+      expect(devPetFrom('mummy')).toEqual(DEFAULT_PET);
+    });
+  });
+
   describe('petFromResponse', () => {
     it('keeps only the variants A and B, and A when there is none, for the chicken and the robot', () => {
       expect(petFromResponse({ pet: 'CHICKEN', color: 'B' })).toEqual({
@@ -124,6 +169,21 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
       for (const id of roadmapIds) {
         expect(petFromResponse({ pet: id.toUpperCase(), color: null }).kind).toBe(id.toUpperCase());
+      }
+    });
+
+    it('finds a pet whatever the case or the spaces roadmap sent it in', () => {
+      expect(petFromResponse({ pet: 'penguin', color: null })).toEqual({ kind: 'PENGUIN' });
+      expect(petFromResponse({ pet: ' Demon_Walk ', color: null })).toEqual({ kind: 'DEMON_WALK' });
+      expect(petFromResponse({ pet: 'chicken', color: 'b' })).toEqual({
+        kind: 'CHICKEN',
+        color: 'A',
+      });
+    });
+
+    it('plays the default pet for a student who picked none, in any spelling', () => {
+      for (const none of ['none', 'NONE', 'Ninguna', '', null]) {
+        expect(petFromResponse({ pet: none, color: null })).toEqual(DEFAULT_PET);
       }
     });
 

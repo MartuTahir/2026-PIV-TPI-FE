@@ -209,8 +209,7 @@ interface OrderRow {
             </p>
             @for (notice of cancelNoticeList(); track notice.orderId) {
               <p class="cancel-notice" role="status">
-                {{ 'marketplace.purchases.purchase' | t }} #{{ notice.orderId }}:
-                {{ notice.message }}
+                {{ notice.name || ('marketplace.purchases.reward' | t) }}: {{ notice.message }}
               </p>
             }
 
@@ -271,7 +270,6 @@ interface OrderRow {
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
                             </span>
                             <span class="muted">
-                              {{ 'marketplace.purchases.purchase' | t }} #{{ row.order.orderId }} ·
                               {{ row.order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
                             </span>
                           </div>
@@ -430,8 +428,7 @@ export class StudentOrdersPageComponent {
     return this.rows().filter(
       ({ order, bucket }) =>
         (this.status() === 'ALL' || bucket === this.status()) &&
-        (query === '' ||
-          `${order.customName ?? ''} ${order.orderId}`.toLowerCase().includes(query)),
+        (query === '' || (order.customName ?? '').toLowerCase().includes(query)),
     );
   });
 
@@ -480,8 +477,14 @@ export class StudentOrdersPageComponent {
 
   readonly cancellingOrderIds = signal<ReadonlySet<string | number>>(new Set());
   readonly cancelNotices = signal<ReadonlyMap<string | number, string>>(new Map());
+  /** Each notice names the purchased item, never the technical order id. */
   readonly cancelNoticeList = computed(() =>
-    [...this.cancelNotices()].map(([orderId, message]) => ({ orderId, message })),
+    [...this.cancelNotices()].map(([orderId, message]) => ({
+      orderId,
+      message,
+      name: this.rows().find(({ order }) => String(order.orderId) === String(orderId))?.order
+        .customName,
+    })),
   );
 
   constructor() {

@@ -64,11 +64,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             <generic-title id="domains-page-title" [level]="1">
               {{ 'admin.aiConsumption.domainsRanking.title' | t }}
             </generic-title>
-            <app-help-hint [topic]="help.estimatedAmounts" />
+            <app-help-hint [topic]="help.domainUsage" />
           </div>
-          <p class="page-subtitle">
-            {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
-          </p>
         </div>
       </header>
 
