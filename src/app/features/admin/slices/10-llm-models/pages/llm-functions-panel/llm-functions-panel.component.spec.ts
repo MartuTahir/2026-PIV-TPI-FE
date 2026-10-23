@@ -522,6 +522,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.test('p1|llama-3.1-8b-instant');
     expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
   it('aProviderTestFailureUsesSafeLocalizedCopy', () => {

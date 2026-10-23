@@ -333,7 +333,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {

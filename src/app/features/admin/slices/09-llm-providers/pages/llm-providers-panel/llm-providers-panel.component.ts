@@ -16,6 +16,7 @@ import { switchMap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
@@ -125,6 +126,7 @@ const ONNX_PROTOCOL = 'onnx-local';
   imports: [
     AnnouncePaginationDirective,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
@@ -459,7 +461,7 @@ export class LlmProvidersPanelComponent {
   private testExisting(card: ProviderCard): void {
     this.tests.update(current => ({ ...current, [card.id]: { status: 'running' } }));
     this.service
-      .testExisting(this.scope(), card.id)
+      .testExisting(this.scope(), card.id, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result =>

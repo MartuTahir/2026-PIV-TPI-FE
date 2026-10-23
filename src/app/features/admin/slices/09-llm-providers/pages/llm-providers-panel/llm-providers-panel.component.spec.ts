@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -40,6 +41,7 @@ describe('LlmProvidersPanelComponent', () => {
   let fixture: ComponentFixture<LlmProvidersPanelComponent>;
   let panel: LlmProvidersPanelComponent;
   let cards: FakeResource<readonly ProviderCard[]>;
+  let protocols: FakeResource<readonly ProviderProtocol[]>;
   let status: FakeResource<SecretStoreStatus | undefined>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -51,7 +53,7 @@ describe('LlmProvidersPanelComponent', () => {
   ): HTMLElement {
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
-    const protocols = fakeResource<readonly ProviderProtocol[]>([
+    protocols = fakeResource<readonly ProviderProtocol[]>([
       ...PROTOCOLS,
       { key: 'fake', displayName: 'Fake (modo de prueba)', credentialFields: [] },
     ]);
@@ -143,6 +145,45 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.vaultDown()).toBe(true);
   });
 
+  it('protocolLoadFailureShowsSafeRetryAndPreventsAddingWithoutProtocols', () => {
+    const host = render();
+    protocols.error.set(new Error('SECRET: protocol catalogue internals'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los proveedores disponibles');
+    expect(host.textContent).toContain(
+      'No pod\u00e9s agregar un proveedor hasta que se recupere la lista. Reintent\u00e1 la consulta.',
+    );
+    expect(host.textContent).not.toContain('SECRET: protocol catalogue internals');
+    expect(host.querySelector<HTMLButtonElement>('.head generic-button button')?.disabled).toBe(
+      true,
+    );
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(protocols.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('vaultStatusReadFailureShowsSafeRetryAndNeverExposesBackendDetail', () => {
+    const host = render();
+    status.error.set(new Error('SECRET: vault topology and credentials'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudo verificar el estado del Vault');
+    expect(host.textContent).toContain(
+      'Pod\u00e9s seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves est\u00e1 disponible. Reintent\u00e1 la consulta.',
+    );
+    expect(host.textContent).not.toContain('SECRET: vault topology and credentials');
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(status.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('addTestsFirst_andARejectedKeyStoresNothing', () => {
     render();
     service['testNew'].mockReturnValue(
@@ -178,6 +219,29 @@ describe('LlmProvidersPanelComponent', () => {
 
     expect(panel.drawerError()?.body).toBe('Nothing was saved. Check the key and try again.');
     expect(panel.drawerError()?.body).not.toContain('SECRET: invalid API credential');
+  });
+
+  it('usesTheSafe422CopyForAnApiErrorWithoutShowingItsRawDetail', () => {
+    render();
+    const rejectedCredential: ProblemDetails & { error: string } = {
+      type: 'https://api.example/errors/provider-rejected',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'SECRET: provider authentication diagnostics',
+      instance: '/llm/admin/providers',
+      requestId: 'req-1',
+      error: 'provider_unavailable',
+    };
+    service['create'].mockReturnValue(throwError(() => new ApiError(rejectedCredential, null)));
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.title).toBe('La clave no es válida (422)');
+    expect(panel.drawerError()?.body).toBe(
+      'No se guardó nada. Revisá la clave e intentá de nuevo.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('SECRET: provider authentication diagnostics');
   });
 
   it('addSavesAfterTheTest_closesTheDrawerAndReloads', () => {
@@ -348,7 +412,7 @@ describe('LlmProvidersPanelComponent', () => {
     service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
     panel.onAction(GROQ_CARD, 'edit');
     panel.edit({ displayName: 'Groq', configuration: { baseUrl: 'https://other.example/v1' } });
-    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1');
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
@@ -392,6 +456,9 @@ describe('LlmProvidersPanelComponent', () => {
     service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
     panel.onAction(GROQ_CARD, 'test');
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', {
+      quiet: true,
+    });
   });
 
   describe('provider detail', () => {
