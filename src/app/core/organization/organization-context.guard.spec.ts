@@ -100,6 +100,44 @@ describe('organizationContextGuard', () => {
     expect(parsed.fragment).toBe('list');
   });
 
+  it('moves organization sessions from the legacy root shell into their own namespace', () => {
+    session = {
+      isAuthenticated: (): boolean => true,
+      organizationId: (): string | null => 'org-uba',
+      organizationSlug: (): string | null => 'uba',
+    };
+    TestBed.overrideProvider(TokenStoreService, { useValue: session });
+    const tree = TestBed.runInInjectionContext(() =>
+      organizationSessionGuard({} as never, { url: '/courses/c%201/general?tab=a#top' } as never),
+    ) as UrlTree;
+    const router = TestBed.inject(Router);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'o',
+      'uba',
+      'courses',
+      'c 1',
+      'general',
+    ]);
+    expect(parsed.queryParams['tab']).toBe('a');
+    expect(parsed.fragment).toBe('top');
+  });
+
+  it('lets organization sessions stay on an already scoped URL', () => {
+    session = {
+      isAuthenticated: (): boolean => true,
+      organizationId: (): string | null => 'org-uba',
+      organizationSlug: (): string | null => 'uba',
+    };
+    TestBed.overrideProvider(TokenStoreService, { useValue: session });
+    expect(
+      TestBed.runInInjectionContext(() =>
+        organizationSessionGuard({} as never, { url: '/o/uba/courses' } as never),
+      ),
+    ).toBe(true);
+  });
+
   it('keeps the active session and redirects to its organization while preserving the link', async () => {
     session = {
       isAuthenticated: () => true,

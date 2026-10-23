@@ -10036,9 +10036,9 @@
     },
     "student": {
       "subtitles": {
-        "active": "Tus asignaturas activas en curso de la Tecnicatura Universitaria en Programación.",
+        "active": "Tus asignaturas activas en curso.",
         "history": "Materias de cuatrimestres anteriores e historial académico en modo consulta.",
-        "all": "Todas las asignaturas registradas en tu plan de la Tecnicatura Universitaria en Programación."
+        "all": "Todas las asignaturas registradas en tu plan."
       },
       "tabsAria": "Filtrar por ciclo de cursada",
       "tabs": {

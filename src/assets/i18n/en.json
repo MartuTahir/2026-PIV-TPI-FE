@@ -10036,9 +10036,9 @@
     },
     "student": {
       "subtitles": {
-        "active": "Your active subjects in the University Technical Degree in Programming.",
+        "active": "Your active subjects in progress.",
         "history": "Subjects from previous terms and your academic history, read-only.",
-        "all": "Every subject registered in your University Technical Degree in Programming plan."
+        "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
       "tabs": {

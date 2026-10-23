@@ -7,7 +7,7 @@ import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { OrganizationContextService } from './organization-context.service';
 import { PublicOrganization } from './organization.models';
-import { stripOrganizationRoutePrefix } from './organization-route.util';
+import { organizationPathPrefix, stripOrganizationRoutePrefix } from './organization-route.util';
 
 /** Supplies organization branding to the auth stage as resolved route data. */
 export const organizationBrandResolver: ResolveFn<PublicOrganization | null> = () =>
@@ -19,14 +19,29 @@ export const platformContextGuard: CanActivateFn = () => {
   return true;
 };
 
-/** Keeps platform sessions out of the legacy root shell, whose routes are organization-scoped. */
+/**
+ * Keeps platform sessions out of the legacy root shell, whose routes are organization-scoped, and
+ * moves organization sessions that land there (absolute links such as `/courses`) back under
+ * their own `/o/:slug` namespace, so no screen renders without the organization context.
+ */
 export const organizationSessionGuard: CanActivateFn = (_route, state) => {
   const tokenStore = inject(TokenStoreService);
-  if (!tokenStore.isAuthenticated() || tokenStore.organizationId() !== null) return true;
+  if (!tokenStore.isAuthenticated()) return true;
 
   const router = inject(Router);
   const parsed = router.parseUrl(state.url);
-  return router.createUrlTree(['/platform'], {
+  if (tokenStore.organizationId() === null) {
+    return router.createUrlTree(['/platform'], {
+      queryParams: parsed.queryParams,
+      fragment: parsed.fragment ?? undefined,
+    });
+  }
+
+  const sessionSlug = tokenStore.organizationSlug();
+  if (!sessionSlug || organizationPathPrefix(state.url)) return true;
+
+  const segments = parsed.root.children['primary']?.segments.map(segment => segment.path) ?? [];
+  return router.createUrlTree(['/o', sessionSlug, ...segments], {
     queryParams: parsed.queryParams,
     fragment: parsed.fragment ?? undefined,
   });
