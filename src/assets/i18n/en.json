@@ -2726,7 +2726,17 @@
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
-      "httpError": "We couldn't send the link"
+      "httpError": "We couldn't send the link",
+      "title": "Reset password",
+      "subtitle": "We will send you a link to reset it",
+      "emailValid": "Enter a valid email address.",
+      "emailRequired": "Enter your email address.",
+      "successTitle": "Check your email",
+      "successText": "If the email is registered, you will receive a password reset link shortly. It is valid for 15 minutes and can only be used once.",
+      "backToLogin": "Back to login",
+      "errorTitle": "Could not send the link",
+      "sending": "Sending link",
+      "send": "Send link"
     },
     "google": {
       "or": "or",
@@ -2756,6 +2766,56 @@
         "title": "Sign out?",
         "text": "You're about to leave your account. You can sign in again whenever you want.",
         "confirm": "Sign out"
+      }
+    },
+    "resendActivation": {
+      "title": "Resend activation",
+      "subtitle": "We will send a new link to your email",
+      "email": "Email",
+      "emailValid": "Enter a valid email address.",
+      "emailRequired": "Enter your email address.",
+      "successText": "If the email is registered, you will receive a new activation link shortly.",
+      "backToLogin": "Back to login",
+      "sending": "Sending…",
+      "send": "Resend link"
+    },
+    "resetPassword": {
+      "title": "New password",
+      "newPassword": "New password",
+      "passwordRequirements": "The password does not meet the specified requirements.",
+      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "confirmPassword": "Confirm password",
+      "passwordMismatch": "Passwords do not match.",
+      "successTitle": "Password updated",
+      "successText": "Your password has been updated. You can now log in.",
+      "login": "Log in",
+      "updating": "Updating password…",
+      "submit": "Reset password",
+      "errorTitle": "We couldn't reset the password",
+      "errors": {
+        "invalidToken": "The link does not have a valid token.",
+        "expiredLink": "The link is invalid, was already used, or has expired (it lasts 15 minutes).",
+        "policy": "The password does not meet the required policy.",
+        "generic": "We couldn't reset the password. Please try again."
+      }
+    },
+    "changePassword": {
+      "sessionNoticeTitle": "Your session will be closed",
+      "sessionNoticeText": "Changing your password will close your current session. You will need to log in again.",
+      "currentPassword": "Current password",
+      "currentPasswordRequired": "Enter your current password.",
+      "newPassword": "New password",
+      "passwordRequirements": "The password does not meet the specified requirements.",
+      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "confirmPassword": "Confirm new password",
+      "passwordMismatch": "Passwords do not match.",
+      "updating": "Changing password…",
+      "submit": "Change password and sign out",
+      "errorTitle": "We couldn't change the password",
+      "errors": {
+        "currentIncorrect": "The current password is incorrect.",
+        "policy": "The new password does not meet the required policy.",
+        "generic": "We couldn't change the password. Please try again."
       }
     }
   },
