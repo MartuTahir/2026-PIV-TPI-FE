@@ -5,7 +5,7 @@ description: Add or change the user-facing text of backend error codes in the TP
 
 # Add backend error messages (errors.byCode)
 
-Complements rule 12 of [`AGENTS.md`](../../../AGENTS.md) (i18n). Skillhub: `localized-api-error-copy` (provisional) states the general rule; this skill is the procedure for this repository.
+Complements rule 12 of [`AGENTS.md`](../../../AGENTS.md) (i18n). Skillhub: `add-a-backend-error-message-to-the-central-dictionary` (provisional) is the same procedure for any team; `localized-api-error-copy` (provisional) states the general principle of keeping backend text out of the UI.
 
 The front never shows the backend `detail` once a service sends a `code`. It resolves the text from the dictionaries (`resolveErrorMessage`, `src/app/core/models/problem-details.model.ts`):
 
