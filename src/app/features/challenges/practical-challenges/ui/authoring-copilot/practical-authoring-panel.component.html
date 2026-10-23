@@ -226,6 +226,7 @@
               [value]="instruction()"
               (valueChange)="instruction.set($event)"
             />
+            <!-- ui-review: generate and accept are mutually exclusive phases; only one primary renders at a time -->
             <generic-button
               data-testid="copilot-generate"
               type="submit"
