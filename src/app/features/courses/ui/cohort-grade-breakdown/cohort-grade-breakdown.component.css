@@ -189,6 +189,7 @@
 
 /* Only the notes the header does not already state. */
 .challenge-meta,
+.challenge-attempts,
 .challenge-note {
   margin: 0;
   font-size: var(--fs-small);

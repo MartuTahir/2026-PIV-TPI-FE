@@ -110,6 +110,10 @@ export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
   attemptsLeft: number | null;
   pendingCorrection: boolean | null;
   attempts: CourseGradeAttempt[];
+  xp?: number | null;
+  coins?: number | null;
+  xpReward?: number | null;
+  coinsReward?: number | null;
 }
 
 /** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */

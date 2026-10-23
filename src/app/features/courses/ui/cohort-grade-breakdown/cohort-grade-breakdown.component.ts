@@ -32,6 +32,7 @@ import {
   AttemptCategory,
   CourseGradeAttempt,
   CourseGradeBreakdown,
+  GRADE_SCALE_MAX,
   GradeAttemptStatus,
   GradeClosureReason,
   GradeVerdict,
@@ -67,6 +68,7 @@ interface AttemptView {
   verdict: GradeVerdict | null;
   verdictLabel: string | null;
   submittedDate: string | null;
+  durationLabel: string | null;
   late: boolean;
   closureReason: GradeClosureReason | null;
   closureLabel: string | null;
@@ -102,6 +104,9 @@ interface ChallengeView {
   previousAttempts: AttemptView[];
   practical: boolean;
   theoretical: boolean;
+  attemptsRatioLabel: string | null;
+  xpLabel: string | null;
+  coinsLabel: string | null;
 }
 
 /** Joins the meaningful parts of a line, e.g. the challenge meta, separated by a middle dot. */
@@ -110,6 +115,41 @@ function summaryLine(parts: (string | null)[]): string {
 }
 
 /** Smooth scrolling is motion the person may have asked their system to remove. */
+/** Formats a numeric score on the 0-100 scale as e.g. "70 / 100". */
+function formatScoreOutOfMax(score: number | null, locale: string, i18n: I18nPort): string | null {
+  const formatted = formatGradeScore(score, locale);
+  return formatted === null
+    ? null
+    : i18n.t('courses.grades.breakdown.scoreOutOf', {
+        score: formatted,
+        max: GRADE_SCALE_MAX,
+      });
+}
+
+/** Formats duration elapsed in minutes or seconds to readable text. */
+function formatAttemptDuration(
+  durationMinutes: number | null | undefined,
+  resolutionSeconds: number | null | undefined,
+  i18n: I18nPort,
+): string | null {
+  const totalSeconds =
+    resolutionSeconds ??
+    (durationMinutes !== null && durationMinutes !== undefined ? durationMinutes * 60 : null);
+  if (totalSeconds === null || totalSeconds < 0) {
+    return null;
+  }
+  if (totalSeconds < 60) {
+    return i18n.t('courses.grades.breakdown.durationFormat.underMinute');
+  }
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return i18n.t('courses.grades.breakdown.durationFormat.hoursAndMinutes', { hours, minutes });
+  }
+  return i18n.t('courses.grades.breakdown.durationFormat.minutes', { count: totalMinutes });
+}
+
 function scrollBehavior(): ScrollBehavior {
   const reduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -237,7 +277,27 @@ export class CohortGradeBreakdownComponent {
       const primaryIndex = countedIndex >= 0 ? countedIndex : attempts.length - 1;
       const scoreState: AttemptScoreState =
         state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral';
-      const scoreLabel = formatGradeScore(challenge.countedScore, locale);
+      const scoreLabel = formatScoreOutOfMax(challenge.countedScore, locale, this.i18n);
+      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length;
+      const attemptsLeft = challenge.attemptsLeft ?? 0;
+      const totalAttempts = attemptsUsed + attemptsLeft;
+      const attemptsRatioLabel =
+        totalAttempts > 0
+          ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
+              used: attemptsUsed,
+              total: totalAttempts,
+            })
+          : null;
+      const xpAmount = challenge.xpReward ?? challenge.xp ?? null;
+      const coinsAmount = challenge.coinsReward ?? challenge.coins ?? null;
+      const xpLabel =
+        xpAmount !== null && xpAmount > 0
+          ? this.i18n.t('courses.grades.breakdown.rewards.xp', { amount: xpAmount })
+          : null;
+      const coinsLabel =
+        coinsAmount !== null && coinsAmount > 0
+          ? this.i18n.t('courses.grades.breakdown.rewards.coins', { amount: coinsAmount })
+          : null;
       const primary = attempts[primaryIndex] ?? null;
       const previousAttempts = attempts.filter((_, index) => index !== primaryIndex);
       return {
@@ -257,11 +317,13 @@ export class CohortGradeBreakdownComponent {
         primary,
         // With attempts to contrast, the number belongs in the attempt too; alone, the header
         // already said it, and repeating it reads as two different grades.
-        showPrimaryScore:
-          primary !== null && (previousAttempts.length > 0 || primary.scoreLabel !== scoreLabel),
+        showPrimaryScore: primary !== null && primary.scoreLabel !== null,
         previousAttempts,
         practical,
         theoretical,
+        attemptsRatioLabel,
+        xpLabel,
+        coinsLabel,
       };
     });
   });
@@ -296,7 +358,7 @@ export class CohortGradeBreakdownComponent {
   ): AttemptView {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t('courses.grades.breakdown.' + key, params);
-    const scoreLabel = formatGradeScore(attempt.score, locale);
+    const scoreLabel = formatScoreOutOfMax(attempt.score, locale, this.i18n);
     return {
       id: attempt.attemptId,
       title:
@@ -315,6 +377,11 @@ export class CohortGradeBreakdownComponent {
       verdict: attempt.verdict,
       verdictLabel: attempt.verdict ? t('verdict.' + attempt.verdict) : null,
       submittedDate: this.formatSubmittedAt(attempt.submittedAt, locale),
+      durationLabel: formatAttemptDuration(
+        attempt.durationMinutes,
+        attempt.resolutionDurationSeconds,
+        this.i18n,
+      ),
       late: attempt.late === true,
       closureReason: attempt.closureReason,
       closureLabel: attempt.closureReason ? t('closure.' + attempt.closureReason) : null,

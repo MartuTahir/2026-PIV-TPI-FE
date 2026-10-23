@@ -12415,6 +12415,17 @@
         "threshold": "Aprueba con más de {{ threshold }}",
         "mandatory": "Obligatorio",
         "optional": "Optativo",
+        "attemptsProgress": "{{ used }} de {{ total }} intentos",
+        "durationFormat": {
+          "underMinute": "< 1 min",
+          "minutes": "{{ count }} min",
+          "hoursAndMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "rewards": {
+          "xp": "+{{ amount }} XP",
+          "coins": "+{{ amount }} monedas"
+        },
+        "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
         "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
@@ -12434,6 +12445,7 @@
         "fields": {
           "category": "Categoría",
           "submitted": "Entrega",
+          "duration": "Duración",
           "status": "Estado",
           "verdict": "Resultado",
           "score": "Nota"

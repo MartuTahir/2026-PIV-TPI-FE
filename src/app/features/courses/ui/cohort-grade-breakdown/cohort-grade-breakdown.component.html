@@ -77,6 +77,16 @@
                       {{ 'courses.grades.breakdown.focused' | t }}
                     </generic-badge>
                   }
+                  @if (challenge.xpLabel; as xp) {
+                    <generic-badge tone="primary" size="sm">
+                      {{ xp }}
+                    </generic-badge>
+                  }
+                  @if (challenge.coinsLabel; as coins) {
+                    <generic-badge tone="gold" size="sm">
+                      {{ coins }}
+                    </generic-badge>
+                  }
                   <p class="challenge-outcome">
                     @if (challenge.scoreLabel; as scoreLabel) {
                       <span
@@ -92,10 +102,13 @@
                 </div>
               </header>
 
-              @if (challenge.meta || challenge.thresholdLabel) {
+              @if (challenge.meta || challenge.thresholdLabel || challenge.attemptsRatioLabel) {
                 <div class="challenge-subhead">
                   @if (challenge.meta; as meta) {
                     <p class="challenge-meta">{{ meta }}</p>
+                  }
+                  @if (challenge.attemptsRatioLabel; as attemptsRatio) {
+                    <p class="challenge-attempts">{{ attemptsRatio }}</p>
                   }
                   @if (challenge.thresholdLabel; as thresholdLabel) {
                     <p class="challenge-note">{{ thresholdLabel }}</p>
@@ -147,6 +160,12 @@
                       <dt>{{ 'courses.grades.breakdown.fields.category' | t }}</dt>
                       <dd>{{ attempt.categoryLabel }}</dd>
                     </div>
+                    @if (attempt.durationLabel; as duration) {
+                      <div class="attempt-fact">
+                        <dt>{{ 'courses.grades.breakdown.fields.duration' | t }}</dt>
+                        <dd>{{ duration }}</dd>
+                      </div>
+                    }
                     @if (attempt.submittedDate; as submittedDate) {
                       <div class="attempt-fact">
                         <dt>{{ 'courses.grades.breakdown.fields.submitted' | t }}</dt>

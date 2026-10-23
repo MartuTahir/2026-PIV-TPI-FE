@@ -12413,6 +12413,17 @@
         "final": "Final grade",
         "status": "Status",
         "threshold": "Passes above {{ threshold }}",
+        "attemptsProgress": "{{ used }} of {{ total }} attempts",
+        "durationFormat": {
+          "underMinute": "< 1 min",
+          "minutes": "{{ count }} min",
+          "hoursAndMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "rewards": {
+          "xp": "+{{ amount }} XP",
+          "coins": "+{{ amount }} coins"
+        },
+        "scoreOutOf": "{{ score }} / {{ max }}",
         "mandatory": "Mandatory",
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
@@ -12434,6 +12445,7 @@
         "fields": {
           "category": "Category",
           "submitted": "Submission",
+          "duration": "Duration",
           "status": "Status",
           "verdict": "Verdict",
           "score": "Grade"

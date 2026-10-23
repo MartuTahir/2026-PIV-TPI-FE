@@ -1,7 +1,16 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
@@ -56,6 +65,8 @@ const breakdown: CourseGradeBreakdown = {
       attemptsUsed: 2,
       attemptsLeft: 0,
       pendingCorrection: false,
+      xp: 100,
+      coins: 50,
       attempts: [
         {
           attemptId: 'a1',
@@ -70,8 +81,8 @@ const breakdown: CourseGradeBreakdown = {
           submittedAt: null,
           completedAt: null,
           evaluatedAt: null,
-          durationMinutes: null,
-          resolutionDurationSeconds: null,
+          durationMinutes: 20,
+          resolutionDurationSeconds: 1200,
         },
         {
           attemptId: 'a2',
@@ -86,8 +97,8 @@ const breakdown: CourseGradeBreakdown = {
           submittedAt: '2026-06-15T14:30:00.000Z',
           completedAt: null,
           evaluatedAt: null,
-          durationMinutes: null,
-          resolutionDurationSeconds: null,
+          durationMinutes: 45,
+          resolutionDurationSeconds: 2700,
         },
         {
           attemptId: 'a3',
@@ -171,7 +182,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(primary?.querySelector('.attempt-title') ?? null)).toContain('Intento 2');
     expect(text(primary)).toContain('Cuenta para la nota');
     expect(text(primary)).toContain('Entregado tarde');
-    expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5');
+    expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
 
     const disclosure = loops?.querySelector<HTMLDetailsElement>('generic-disclosure details');
@@ -187,13 +198,20 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(history[0].querySelector('.attempt-title'))).toContain('Intento 1');
     expect(history[0].classList.contains('counted')).toBe(false);
     expect(text(history[0])).not.toContain('Cuenta para la nota');
-    expect(text(history[0].querySelector('.attempt-score-value'))).toBe('40');
+    expect(text(history[0].querySelector('.attempt-score-value'))).toBe('40 / 100');
     expect(history[0].querySelector('.attempt-score')?.classList.contains('failed')).toBe(true);
+    expect(facts(primary!)).toMatchObject({
+      Duración: '45 min',
+    });
     expect(facts(history[0])).toMatchObject({
       Categoría: 'Normal',
       Estado: 'Corregido',
       Resultado: 'Desaprobado',
+      Duración: '20 min',
     });
+    expect(text(loops?.querySelector('.challenge-attempts'))).toBe('2 de 2 intentos');
+    expect(text(loops?.querySelector('.challenge-flags'))).toContain('+100 XP');
+    expect(text(loops?.querySelector('.challenge-flags'))).toContain('+50 monedas');
     expect(text(history[0].querySelector('.attempt-facts'))).not.toContain('·');
 
     expect(text(history[1].querySelector('.attempt-title'))).toContain('Intento extra');
@@ -216,7 +234,7 @@ describe('CohortGradeBreakdownComponent', () => {
     const loops = card('Loops TP');
     const primary = loops?.querySelector<HTMLElement>(':scope > .attempt');
 
-    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5');
+    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5 / 100');
     expect(text(loops?.querySelector('.challenge-state') ?? null)).toBe('Aprobado');
     expect(text(loops?.querySelector('.challenge-meta') ?? null)).toBe('Práctico · Obligatorio');
     expect(text(loops?.querySelector('.challenge-note') ?? null)).toBe('Aprueba con más de 60');
@@ -224,7 +242,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(primary?.querySelector('.challenge-score')).toBeNull();
   });
 
-  it('does not echo in the only attempt the score the header already states', () => {
+  it('shows the score in the primary attempt even when it is the only attempt', () => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,
@@ -239,9 +257,10 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
 
     const loops = card('Loops TP');
-    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5');
+    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5 / 100');
     const primary = loops?.querySelector<HTMLElement>(':scope > .attempt');
-    expect(primary?.querySelector('.attempt-score')).toBeNull();
+    expect(primary?.querySelector('.attempt-score')).not.toBeNull();
+    expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(text(primary?.querySelector('.attempt-title') ?? null)).toContain('Intento 2');
     expect(text(primary)).toContain('Cuenta para la nota');
     expect(facts(primary!)).toMatchObject({ Resultado: 'Aprobado' });
