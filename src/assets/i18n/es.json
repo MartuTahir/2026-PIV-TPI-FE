@@ -19256,6 +19256,45 @@
       "emptyImprove": "Sin sugerencias por ahora.",
       "comparison": "{{ value }}% sobre el promedio"
     },
+    "info": {
+      "open": "Cómo se calcula tu estado",
+      "title": "¿Cómo se calcula tu estado de salud?",
+      "subtitle": "Una explicación simple, sin tecnicismos.",
+      "close": "Cerrar explicación",
+      "intro": "No hace falta saber nada técnico. Acá te contamos qué mira la plataforma y cómo se arma tu puntaje.",
+      "score": {
+        "title": "Tu puntaje general",
+        "body": "Tu estado se resume en un puntaje de 0 a 100. Cuanto más alto, mejor es tu situación académica. No depende de una sola actividad: combina cuatro pilares de tu recorrido en el curso."
+      },
+      "pillars": {
+        "title": "Los cuatro pilares",
+        "intro": "Cada pilar recibe una nota de 0 a 100. Esa nota se multiplica por el peso del pilar, que ves en su tarjeta, y el resultado es lo que aporta al puntaje general.",
+        "avance": "Mira cuántos desafíos obligatorios completaste sobre el total disponible.",
+        "xp": "Tiene en cuenta el XP que acumulaste y cómo te comparás con el resto del curso.",
+        "vidas": "Considera cuántos corazones conservás y si mantenés actividad semana tras semana.",
+        "ia": "Valora cuánto usás el Tutor IA y la calidad de esas interacciones.",
+        "weight": "Cada tarjeta muestra el peso de ese pilar en tu curso. Un pilar con más peso influye más en el resultado."
+      },
+      "combine": {
+        "title": "Cómo se combina",
+        "body": "La suma de los aportes de los cuatro pilares forma tu puntaje general.",
+        "example": "Por ejemplo: si un pilar pesa 30% y su nota es 80, aporta 24 puntos. Si pesa 20% y su nota es 60, aporta 12.",
+        "excluded": "Si un pilar todavía no tiene datos suficientes, no se cuenta y su peso se reparte entre los otros. Por eso el puntaje puede cambiar aunque no hayas hecho nada distinto."
+      },
+      "states": {
+        "title": "Qué significan los estados",
+        "body": "Según tu puntaje, tu estado puede ser En riesgo, Estable o Saludable. La pantalla te muestra en cuál estás y cuántos puntos te faltan para el siguiente. El estado es una guía para acompañarte, no una nota ni una sanción."
+      },
+      "updates": {
+        "title": "Cuándo se actualiza",
+        "body": "El cálculo usa tu actividad en el curso. La pantalla muestra cuándo fue la última actualización. Si cambiaste algo, usá Actualizar para ver la versión más reciente."
+      },
+      "improve": {
+        "title": "Cómo mejorarlo",
+        "body": "Completar los desafíos obligatorios, sumar experiencia, mantener la constancia y usar el Tutor IA con consultas claras son las formas más directas de mejorar. La tarjeta marcada como foco de mejora te indica por dónde empezar."
+      },
+      "note": "Este estado es una guía para acompañarte y no reemplaza la devolución de tus docentes."
+    },
     "pet": {
       "aria": "Mascota: {{ pet }}"
     },

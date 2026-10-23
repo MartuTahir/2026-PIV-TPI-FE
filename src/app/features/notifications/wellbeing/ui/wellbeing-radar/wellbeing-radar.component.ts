@@ -105,6 +105,13 @@ const RADIUS = 78;
   styles: `
     :host {
       display: block;
+      height: 100%;
+    }
+
+    generic-card {
+      display: grid;
+      grid-template: 1fr / 1fr;
+      height: 100%;
     }
 
     .card-head {

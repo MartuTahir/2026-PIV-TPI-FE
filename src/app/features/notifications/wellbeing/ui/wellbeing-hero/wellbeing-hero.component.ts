@@ -112,7 +112,7 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
 
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 0.95fr);
+      grid-template-columns: minmax(0, 1.69fr) auto minmax(0, 1fr);
       align-items: center;
       gap: 1.5rem;
       padding: 1.5rem;

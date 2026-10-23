@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  AppearanceService,
+  GenericBadge,
+  GenericCard,
+  GenericIcon,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -24,10 +30,27 @@ import {
   imports: [GenericBadge, GenericCard, GenericIcon, GenericProgress, TPipe],
   template: `
     <generic-card padding="md" class="pillar-card" [class.pillar-card--weak]="weak()">
-      <article class="pillar">
+      <article class="pillar" [class.pillar--xp]="component().key === 'XP'">
         <header class="pillar__head">
           <span class="pillar__icon" [attr.data-tone]="tone()" aria-hidden="true">
-            <generic-icon [name]="icon()" [size]="17" />
+            @if (isSober() && icon() === 'fire') {
+              <svg
+                class="pillar__flame"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                focusable="false"
+              >
+                <path
+                  d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"
+                />
+              </svg>
+            } @else {
+              <generic-icon [name]="icon()" [size]="17" />
+            }
           </span>
 
           <div class="pillar__title">
@@ -89,11 +112,14 @@ import {
     }
 
     .pillar-card {
+      display: grid;
+      grid-template: 1fr / 1fr;
       height: 100%;
+      border-radius: var(--radius-card);
     }
 
     .pillar-card--weak {
-      outline: 2px solid var(--tpi-warning);
+      outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
     }
 
@@ -130,6 +156,21 @@ import {
     .pillar__icon[data-tone='secondary'] {
       color: var(--tpi-secondary);
       background: color-mix(in srgb, var(--tpi-secondary) 15%, transparent);
+    }
+
+    :host-context([data-appearance='sober']) .pillar--xp {
+      --xp-accent: color-mix(in srgb, var(--tpi-primary) 55%, var(--tpi-danger) 45%);
+      --accent-secondary-fill: var(--xp-accent);
+    }
+
+    :host-context([data-appearance='sober']) .pillar--xp .pillar__icon {
+      color: var(--xp-accent);
+      background: color-mix(in srgb, var(--xp-accent) 15%, transparent);
+    }
+
+    .pillar__flame {
+      width: 17px;
+      height: 17px;
     }
 
     .pillar__icon[data-tone='danger'] {
@@ -218,6 +259,7 @@ export class WellbeingPillarCardComponent {
   readonly weak = input(false);
 
   private readonly i18n = inject(I18nPort);
+  private readonly appearance = inject(AppearanceService);
 
   readonly locale = computed(() => localeOf(this.i18n.lang()));
   readonly nameKey = computed(() => componentNameKey(this.component().key));
@@ -227,6 +269,7 @@ export class WellbeingPillarCardComponent {
     return key ? this.i18n.t(key) : this.component().key;
   });
   readonly icon = computed(() => componentIcon(this.component().key));
+  readonly isSober = computed(() => this.appearance.appearance() === 'sober');
   readonly tone = computed(() => componentTone(this.component().key));
   readonly progressTone = computed(() => {
     const tone = this.tone();

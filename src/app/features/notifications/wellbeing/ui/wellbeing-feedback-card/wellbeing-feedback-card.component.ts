@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -11,7 +10,7 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
 @Component({
   selector: 'app-wellbeing-feedback-card',
   standalone: true,
-  imports: [RouterLink, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
+  imports: [GenericCard, GenericIcon, TPipe],
   template: `
     <generic-card padding="none">
       <article class="feedback" [attr.data-tone]="tone()">
@@ -38,19 +37,6 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
                     {{ comparison.key | t: comparison.params }}
                   </span>
                 }
-
-                @if (item.action; as action) {
-                  <a
-                    genericButton
-                    variant="primary"
-                    size="lg"
-                    class="feedback__action"
-                    [routerLink]="action.route"
-                  >
-                    {{ action.label }}
-                    <span aria-hidden="true">→</span>
-                  </a>
-                }
               </li>
             }
           </ul>
@@ -61,6 +47,12 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
   styles: `
     :host {
       display: block;
+      height: 100%;
+    }
+
+    generic-card {
+      display: grid;
+      grid-template: 1fr / 1fr;
       height: 100%;
     }
 
@@ -146,11 +138,6 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
 
     .feedback[data-tone='improve'] .feedback__comparison {
       color: var(--tpi-primary);
-    }
-
-    .feedback__action {
-      justify-self: start;
-      margin-top: 0.2rem;
     }
 
     .feedback__empty {

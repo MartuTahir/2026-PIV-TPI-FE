@@ -135,9 +135,23 @@ describe('WellbeingPageComponent', () => {
     expect(text()).toContain('Neutro');
     expect(text()).toContain('Avance');
     expect(text()).toContain('Experiencia / XP');
-    expect(text()).toContain('Ver Desafíos Disponibles');
+    expect(host().querySelector('a[href="/challenges"]')).toBeNull();
     expect(text()).toContain('El resumen semanal va a aparecer cuando esté disponible.');
     expect(text()).toContain('Todavía no hay historial suficiente.');
+  });
+
+  it('opens the calculation guide from the header', () => {
+    show(WELLBEING_FIGMA);
+
+    const button = host().querySelector<HTMLButtonElement>(
+      'button[aria-label="Cómo se calcula tu estado"]',
+    );
+    expect(button).not.toBeNull();
+
+    button?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.infoOpen()).toBe(true);
   });
 
   it('renders the student pet with the roadmap sprite', () => {
