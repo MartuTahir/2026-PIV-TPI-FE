@@ -3339,7 +3339,7 @@
         "mismatch": "El correo no coincide con el que pediste",
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       }
     },
     "identity": {
@@ -3634,7 +3634,7 @@
         "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
-        "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
+        "removeFailed": "No pudimos quitar el banner en este momento. Probá de nuevo en unos minutos."
       },
       "removeConfirmTitle": "¿Quitar tu banner?",
       "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
@@ -3691,7 +3691,7 @@
       "loading": "Cargando historial…",
       "retry": "Reintentar",
       "errorTitle": "No pudimos traer el historial",
-      "errorDescription": "Probá de nuevo en unos segundos.",
+      "errorDescription": "Puede ser un problema de conexión. Revisá tu red y probá de nuevo.",
       "empty": "Todavía no hay accesos registrados.",
       "unknownPlace": "Ubicación desconocida",
       "unknownDate": "Fecha desconocida",
@@ -3789,7 +3789,7 @@
         "github": "Ingresá un perfil de GitHub (github.com/usuario).",
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
-        "failed": "No pudimos guardar los cambios. Probá de nuevo."
+        "failed": "Puede ser un problema de conexión o del servicio. Revisá los campos y probá de nuevo en unos minutos."
       }
     },
     "trustedDevices": {
@@ -3834,8 +3834,8 @@
       "revokedAll": "Dispositivos revocados",
       "errors": {
         "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
-        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
-        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
+        "renameFailed": "No pudimos guardar el nombre del dispositivo. Revisá tu conexión y probá de nuevo.",
+        "unknown": "No pudimos revocar el dispositivo. Puede que siga teniendo acceso a tu cuenta; probá de nuevo."
       }
     },
     "totp": {
@@ -3946,6 +3946,9 @@
     "aiKeys": {
       "title": "Mis keys de IA",
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
+    },
+    "publicProfile": {
+      "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto."
     }
   },
   "levelHud": {
@@ -19559,7 +19562,7 @@
     "panel": "Mini perfil de {{ name }}",
     "viewProfile": "Ver perfil",
     "loading": "Cargando el perfil",
-    "missing": "Esta persona ya no está disponible.",
+    "missing": "No encontramos este perfil. Puede que la cuenta ya no esté disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar",
     "localTime": "ahora son las {{ time }}",
