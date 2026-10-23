@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
 import { AuthoringDraftFile, AuthoringFileChange } from './practical-authoring-acceptance';
@@ -59,11 +59,15 @@ describe('PracticalAuthoringPanelComponent', () => {
 
   function setup(
     phase: AuthoringCopilotPhase = 'idle',
-    overrides: { enabled?: boolean; proposal?: AuthoringPanelProposal | null } = {},
+    overrides: {
+      enabled?: boolean;
+      proposal?: AuthoringPanelProposal | null;
+      english?: boolean;
+    } = {},
   ): void {
     TestBed.configureTestingModule({
       imports: [PracticalAuthoringPanelComponent],
-      providers: [provideSpanishI18n()],
+      providers: [overrides.english ? provideEnglishI18n() : provideSpanishI18n()],
     });
     TestBed.overrideComponent(PracticalAuthoringPanelComponent, {
       remove: { imports: [MonacoDiffEditorComponent] },
@@ -80,6 +84,10 @@ describe('PracticalAuthoringPanelComponent', () => {
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
+  }
+
+  function phaseBadgeText(): string {
+    return host().querySelector('.panel-header generic-badge')?.textContent?.trim() ?? '';
   }
 
   function control(testId: string): HTMLButtonElement {
@@ -208,11 +216,64 @@ describe('PracticalAuthoringPanelComponent', () => {
     let consulted = 0;
     fixture.componentInstance.consultStatus.subscribe(() => (consulted += 1));
 
-    expect(host().textContent).toContain('No pudimos confirmar la decisión');
+    expect(host().textContent).toContain('Estado de la decisión');
+    expect(host().textContent).not.toContain('No pudimos confirmar la decisión');
+    expect(phaseBadgeText()).toBe('Sin aplicar');
     control('copilot-consult').click();
 
     expect(consulted).toBe(1);
     expect(host().querySelector('[data-testid="copilot-generate"]')).toBeNull();
+  });
+
+  it.each([
+    {
+      status: 'PENDING_REVIEW',
+      statusText: 'La propuesta sigue pendiente de decisión.',
+    },
+    {
+      status: 'ACCEPTED',
+      statusText:
+        'El servidor registró la aceptación, pero esta lectura muestra la propuesta original y no el subconjunto aceptado.',
+    },
+    {
+      status: 'REJECTED',
+      statusText: 'El servidor registró el rechazo. El borrador no cambió.',
+    },
+  ])('does not contradict a definitive consulted status ($status)', ({ status, statusText }) => {
+    setup('uncertain', { proposal: { ...PROPOSAL, status } });
+    fixture.componentRef.setInput('confirmed', false);
+    fixture.componentRef.setInput('statusMessage', statusText);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain(statusText);
+    expect(host().textContent).toContain('Estado de la decisión');
+    expect(host().textContent).not.toContain('No pudimos confirmar la decisión');
+    expect(phaseBadgeText()).toBe('Sin aplicar');
+    expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
+    expect(checkboxes().every(box => box.disabled)).toBe(true);
+  });
+
+  it('uses the neutral uncertain callout in English too', () => {
+    setup('uncertain', { english: true });
+    fixture.componentRef.setInput('statusMessage', 'The proposal is still pending a decision.');
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Decision status');
+    expect(host().textContent).toContain('The proposal is still pending a decision.');
+    expect(host().textContent).not.toContain('We could not confirm the decision');
+    expect(host().textContent).not.toContain('The acceptance was confirmed on the server');
+    expect(phaseBadgeText()).toBe('Not applied');
+  });
+
+  it('keeps the confirmed English copy instead of the neutral uncertain title', () => {
+    setup('uncertain', { english: true, proposal: PROPOSAL });
+    fixture.componentRef.setInput('confirmed', true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('The acceptance was confirmed on the server');
+    expect(host().textContent).toContain('Content confirmed by the server');
+    expect(host().textContent).not.toContain('Decision status');
+    expect(phaseBadgeText()).toBe('Not applied');
   });
 
   it('explains a confirmed acceptance that could not be applied, read-only', () => {
@@ -222,6 +283,7 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     expect(host().textContent).toContain('La aceptación quedó confirmada en el servidor');
     expect(host().textContent).toContain('Contenido confirmado por el servidor');
+    expect(phaseBadgeText()).toBe('Sin aplicar');
     expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
   });
 

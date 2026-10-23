@@ -22008,7 +22008,7 @@
       "failed": "Failed",
       "expired": "Expired",
       "stale": "Outdated",
-      "uncertain": "Unconfirmed"
+      "uncertain": "Not applied"
     },
     "pendingStatus": "Waiting for the copilot to start generating…",
     "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
@@ -22018,8 +22018,8 @@
       "message": "It was not applied to your draft because the draft changed or the response does not match. Review the confirmed content read-only; do not retry the acceptance."
     },
     "uncertain": {
-      "title": "We could not confirm the decision",
-      "message": "Nothing was applied to the draft. Check the status before trying again; do not retry the acceptance automatically.",
+      "title": "Decision status",
+      "message": "Nothing was applied to the draft. Check the server status and review the proposal read-only if needed; do not retry the acceptance automatically.",
       "consult": "Check status",
       "consulting": "Checking…",
       "consultedAccepted": "The server recorded the acceptance, but it was not applied to the draft. Review the confirmed content and apply it manually.",

@@ -1269,6 +1269,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
+    // The permission reads are lazy: while the panel has never been open they are idle and have
+    // no value yet. That is preparing, not a settled denial, so it must not say "forbidden".
+    if (!this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
     if (!this.calibrationCanWrite()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.forbidden');
     }

@@ -22008,7 +22008,7 @@
       "failed": "Falló",
       "expired": "Expirada",
       "stale": "Desactualizada",
-      "uncertain": "Sin confirmar"
+      "uncertain": "Sin aplicar"
     },
     "pendingStatus": "Esperando a que el copiloto empiece a generar…",
     "generatingStatus": "El copiloto está generando una propuesta. Podés seguir editando; no se aplica nada solo.",
@@ -22018,8 +22018,8 @@
       "message": "No se aplicó a tu borrador porque cambió o la respuesta no coincide. Revisá el contenido confirmado en solo lectura; no reintentes la aceptación."
     },
     "uncertain": {
-      "title": "No pudimos confirmar la decisión",
-      "message": "No se aplicó nada al borrador. Consultá el estado antes de volver a intentar; no reintentes la aceptación automáticamente.",
+      "title": "Estado de la decisión",
+      "message": "No se aplicó nada al borrador. Consultá el estado del servidor y revisá la propuesta en solo lectura si hace falta; no reintentes la aceptación automáticamente.",
       "consult": "Consultar estado",
       "consulting": "Consultando…",
       "consultedAccepted": "El servidor registró la aceptación, pero no se aplicó al borrador. Revisá el contenido confirmado y aplicalo manualmente.",
