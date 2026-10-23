@@ -20240,6 +20240,7 @@
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
       "errorTitle": "Error al cargar la evaluación",
+      "loadError": "No pudimos cargar la evaluación de la cohorte. Verificá si la encuesta sigue vigente o reintentá.",
       "retry": "Reintentar",
       "noProfessorsTitle": "Sin docentes asignados",
       "noProfessorsText": "Esta sección no cuenta con docentes para evaluar.",
@@ -20252,8 +20253,8 @@
       "submitting": "Enviando...",
       "successToastTitle": "¡Encuesta enviada con éxito!",
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
-      "errorToastTitle": "Error al enviar la evaluación",
-      "errorToastBody": "Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente."
+      "errorToastTitle": "No pudimos enviar tu evaluación",
+      "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar."
     },
     "matrix": {
       "label": "Matriz de evaluación",
