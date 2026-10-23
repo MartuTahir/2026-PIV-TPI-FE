@@ -213,12 +213,18 @@ export function noteLength(text: string): number {
 
 /** Validate the effective text and bound the original input; the server remains authoritative. */
 export function validNoteText(text: string): boolean {
+  return prepareNoteText(text).valid;
+}
+
+/** Prepare one consistent counter, validation result and plain-text mutation payload. */
+export function prepareNoteText(text: string): { text: string; length: number; valid: boolean } {
   const normalized = normalizeNoteText(text);
-  return (
+  const length = [...graphemes.segment(normalized)].length;
+  const valid =
     text.length <= 4096 &&
     !/[\p{Cc}\p{Cs}]/u.test(text.replace(/[\t\n\r]/gu, '')) &&
-    [...graphemes.segment(normalized)].length <= NOTES_TEXT_LIMIT &&
+    length <= NOTES_TEXT_LIMIT &&
     /[^\s\p{Cf}\p{Cc}\p{Cs}\p{M}]/u.test(normalized) &&
-    !/[\p{Cc}\p{Cs}]/u.test(normalized)
-  );
+    !/[\p{Cc}\p{Cs}]/u.test(normalized);
+  return { text: normalized, length, valid };
 }

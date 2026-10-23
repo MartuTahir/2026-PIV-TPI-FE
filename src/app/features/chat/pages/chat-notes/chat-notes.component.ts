@@ -32,11 +32,9 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { NotesSessionService } from '../../data-access/notes-session.service';
 import {
   NOTES_TEXT_LIMIT,
-  normalizeNoteText,
-  noteLength,
   noteTiles,
   notesProblemKey,
-  validNoteText,
+  prepareNoteText,
 } from '../../data-access/notes.logic';
 import { NotePerson } from '../../data-access/notes.models';
 import { NotesStripComponent } from '../../ui/notes-strip/notes-strip.component';
@@ -95,20 +93,17 @@ export class ChatNotesComponent {
     if (!owner) return [];
     const admin = this.tokens.roles()[0] === 'ADMIN';
     const people = admin ? this.session.authors() : this.roster();
-    return noteTiles(this.session.notes(), owner, people, this.i18n.t('chat.notes.unknownName'))
-      .filter(
-        tile =>
-          tile.own ||
-          this.roleFilter() === 'ALL' ||
-          people.some(
-            person => person.userId === tile.authorId && person.role === this.roleFilter(),
-          ),
-      )
-      .map(tile =>
-        admin && tile.own && !['ALL', 'ADMIN'].includes(this.roleFilter())
-          ? { ...tile, note: null }
-          : tile,
-      );
+    return noteTiles(
+      this.session.notes(),
+      owner,
+      people,
+      this.i18n.t('chat.notes.unknownName'),
+    ).filter(
+      tile =>
+        tile.own ||
+        this.roleFilter() === 'ALL' ||
+        people.some(person => person.userId === tile.authorId && person.role === this.roleFilter()),
+    );
   });
   readonly ownNote = computed(() =>
     this.session.notes().find(note => note.authorId === this.auth.currentUser()?.id),
@@ -128,8 +123,9 @@ export class ChatNotesComponent {
   readonly expiredSelection = computed(
     () => this.selectedNoteId() !== null && !this.viewer() && !this.editing(),
   );
-  readonly draftLength = computed(() => noteLength(this.draft()));
-  readonly validDraft = computed(() => validNoteText(this.draft()));
+  private readonly preparedDraft = computed(() => prepareNoteText(this.draft()));
+  readonly draftLength = computed(() => this.preparedDraft().length);
+  readonly validDraft = computed(() => this.preparedDraft().valid);
   readonly invalidDraft = computed(() => this.interacted() && !this.validDraft());
   readonly counter = computed(() => `${this.draftLength()}/${NOTES_TEXT_LIMIT}`);
   readonly deletableNote = computed(() => {
@@ -139,10 +135,6 @@ export class ChatNotesComponent {
 
   constructor() {
     effect(() => {
-      const enabled = this.active();
-      const cohortId = this.cohortId();
-      const roster = this.roster();
-      const roleFilter = this.roleFilter();
       const ownerId = this.auth.currentUser()?.id ?? null;
       const actorRole = this.tokens.roles()[0] ?? null;
       untracked(() => {
@@ -155,6 +147,14 @@ export class ChatNotesComponent {
           this.pending.set(false);
           this.announcement.set(null);
         }
+      });
+    });
+    effect(() => {
+      const enabled = this.active();
+      const cohortId = this.cohortId();
+      const roster = this.roster();
+      const roleFilter = this.roleFilter();
+      untracked(() => {
         if (
           (cohortId !== this.selectedCohort || roleFilter !== this.selectedFilter) &&
           !this.editing()
@@ -162,6 +162,7 @@ export class ChatNotesComponent {
           this.closeViewer(false);
         this.selectedCohort = cohortId;
         this.selectedFilter = roleFilter;
+        // Authentication changes alone must not reuse the previous actor's inputs.
         this.session.configure(enabled, cohortId, roster, roleFilter);
       });
     });
@@ -244,7 +245,7 @@ export class ChatNotesComponent {
     this.pending.set(true);
     this.mutationError.set(null);
     this.session
-      .publish(normalizeNoteText(this.draft()))
+      .publish(this.preparedDraft().text)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -287,7 +288,7 @@ export class ChatNotesComponent {
       return;
     event.preventDefault();
     event.stopPropagation();
-    this.submit();
+    if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) this.submit();
   }
 
   closeViewer(restoreFocus = true): void {

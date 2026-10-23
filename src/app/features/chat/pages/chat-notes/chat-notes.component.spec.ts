@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -25,6 +27,87 @@ const note = (authorId = OWNER): EphemeralNote => ({
   text: 'A complete note 👩🏽‍💻',
   createdAt: '2026-10-21T12:00:00Z',
   expiresAt: '2026-10-22T12:00:00Z',
+});
+
+describe('ChatNotesComponent — actor-scoped HTTP integration', () => {
+  let fixture: ComponentFixture<ChatNotesComponent>;
+  let http: HttpTestingController;
+  const user = signal({ id: OWNER, role: 'STUDENT', firstName: 'A', lastName: 'User' });
+  const url = '/api/users/notes';
+
+  beforeEach(() => {
+    user.set({ id: OWNER, role: 'STUDENT', firstName: 'A', lastName: 'User' });
+    TestBed.configureTestingModule({
+      imports: [ChatNotesComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: user } },
+        { provide: TokenStoreService, useValue: { roles: computed(() => [user().role]) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it.each([
+    ['STUDENT', 'STUDENT'],
+    ['STUDENT', 'ADMIN'],
+    ['ADMIN', 'STUDENT'],
+    ['ADMIN', 'ADMIN'],
+  ])(
+    'does not reconfigure %s A inputs merely because authentication becomes %s B',
+    async (from, to) => {
+      user.update(value => ({ ...value, role: from }));
+      fixture = TestBed.createComponent(ChatNotesComponent);
+      fixture.componentRef.setInput('active', true);
+      fixture.componentRef.setInput('visible', true);
+      fixture.componentRef.setInput('cohortId', COHORT);
+      fixture.componentRef.setInput('roster', [
+        { userId: PEER, name: 'Previous peer', role: 'STUDENT' },
+      ]);
+      fixture.detectChanges();
+      const previous = http.expectOne(request => request.url === url);
+      user.update(value => ({ ...value, id: PEER, role: to }));
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(previous.cancelled).toBe(true);
+      http.expectNone(request => request.url === url);
+      expect(fixture.componentInstance.session.notes()).toEqual([]);
+
+      // New scope inputs, not the authentication effect, authorize reconfiguration.
+      fixture.componentRef.setInput('cohortId', OWNER);
+      fixture.componentRef.setInput('roster', [
+        { userId: COHORT, name: 'New peer', role: 'PROFESSOR' },
+      ]);
+      fixture.componentRef.setInput('roleFilter', 'PROFESSOR');
+      fixture.detectChanges();
+      TestBed.tick();
+      const current = http.expectOne(request => request.url === url);
+      expect(current.request.params.get('cohort_id')).toBe(to === 'ADMIN' ? null : OWNER);
+      expect(current.request.params.get('peer_ids')).toBe(to === 'ADMIN' ? null : COHORT);
+      expect(current.request.params.get('author_role')).toBe(to === 'ADMIN' ? 'PROFESSOR' : null);
+      expect(() => previous.flush({ notes: [note()] })).toThrow(/cancelled/i);
+      current.flush({
+        notes: [],
+        authors: [],
+        nextCursor: null,
+        serverTime: new Date().toISOString(),
+        visibilityPartial: false,
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      http.expectNone(request => request.url === url);
+    },
+  );
 });
 
 describe('ChatNotesComponent interactions', () => {
@@ -226,30 +309,103 @@ describe('ChatNotesComponent interactions', () => {
     return event;
   }
 
-  it.each([false, true])('submits a new draft on Enter (shift=%s) once while pending', shiftKey => {
+  it('submits a new draft on plain Enter exactly once across keyboard and form submission while pending', () => {
     component.select(OWNER);
     fixture.detectChanges();
     const textarea = typeDraft('  Hello\n\nworld 👩🏽‍💻  ');
-    expect(key(textarea, 'Enter', { shiftKey }).defaultPrevented).toBe(true);
+    expect(key(textarea, 'Enter').defaultPrevented).toBe(true);
     expect(session.publish).toHaveBeenCalledExactlyOnceWith('Hello world 👩🏽‍💻');
-    key(textarea, 'Enter', { shiftKey });
-    component.submit();
+    key(textarea, 'Enter');
+    element
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(session.publish).toHaveBeenCalledTimes(1);
     expect(component.editing()).toBe(true);
     expect(component.draft()).not.toBe('');
   });
 
-  it.each([false, true])('updates the directly opened own note on Enter (shift=%s)', shiftKey => {
+  it('updates the directly opened own note on plain Enter', () => {
     notes.set([note()]);
     fixture.detectChanges();
     element.querySelector<HTMLButtonElement>(`[data-note-author="${OWNER}"]`)!.click();
     fixture.detectChanges();
     expect(element.querySelector('textarea')?.value).toBe(note().text);
     const textarea = typeDraft('<b>Updated</b>\r\ntext');
-    key(textarea, 'Enter', { shiftKey });
+    key(textarea, 'Enter');
     expect(session.publish).toHaveBeenCalledExactlyOnceWith('Updated text');
     expect(notes()[0].text).toBe(note().text);
   });
+
+  it.each(
+    Array.from({ length: 15 }, (_, index) => ({
+      shiftKey: !!((index + 1) & 1),
+      ctrlKey: !!((index + 1) & 2),
+      metaKey: !!((index + 1) & 4),
+      altKey: !!((index + 1) & 8),
+    })),
+  )('prevents modified Enter without publishing or inserting a newline (%j)', modifiers => {
+    component.select(OWNER);
+    fixture.detectChanges();
+    const textarea = typeDraft('Single line');
+    expect(key(textarea, 'Enter', modifiers).defaultPrevented).toBe(true);
+    expect(session.publish).not.toHaveBeenCalled();
+    expect(component.pending()).toBe(false);
+    expect(component.draft()).toBe('Single line');
+    expect(textarea.value).toBe('Single line');
+  });
+
+  it('normalizes an unchanged markup draft once for counter, validity and submission', () => {
+    component.select(OWNER);
+    fixture.detectChanges();
+    const createElement = vi.spyOn(document, 'createElement');
+    try {
+      typeDraft('<b>Hello</b>\nworld');
+      const parses = (): number =>
+        createElement.mock.calls.filter(([tag]) => tag === 'template').length;
+      expect(component.counter()).toBe('11/80');
+      expect(component.validDraft()).toBe(true);
+      expect(parses()).toBe(1);
+      fixture.detectChanges();
+      component.draftLength();
+      component.validDraft();
+      component.submit();
+      expect(session.publish).toHaveBeenCalledExactlyOnceWith('Hello world');
+      expect(parses()).toBe(1);
+      publication.error(new Error('Retry allowed'));
+      component.changeDraft('<i>Changed</i>');
+      fixture.detectChanges();
+      expect(component.counter()).toBe('7/80');
+      expect(component.validDraft()).toBe(true);
+      expect(parses()).toBe(2);
+    } finally {
+      createElement.mockRestore();
+    }
+  });
+
+  it.each([
+    ['  Hello\r\n\nworld  ', 'Hello world', 11, true],
+    ['<b>e\u0301 👩🏽‍💻</b>', 'e\u0301 👩🏽‍💻', 3, true],
+    ['<script>hidden()</script><div>Visible</div>', 'Visible', 7, true],
+    ['2 < 3 and 5 > 4', '2 < 3 and 5 > 4', 15, true],
+    ['<script>hidden()</script>', '', 0, false],
+    ['👨‍👩‍👧‍👦'.repeat(80), '👨‍👩‍👧‍👦'.repeat(80), 80, true],
+    ['e\u0301'.repeat(81), 'e\u0301'.repeat(81), 81, false],
+    [' '.repeat(4096) + 'x', 'x', 1, false],
+    ['<b>Good\u0000</b>', 'Good', 4, false],
+  ] as const)(
+    'uses the same effective content for counter, validity and payload (%s)',
+    (raw, normalized, length, valid) => {
+      component.select(OWNER);
+      fixture.detectChanges();
+      typeDraft(raw);
+      expect(component.draftLength()).toBe(length);
+      expect(component.counter()).toBe(`${length}/80`);
+      expect(component.validDraft()).toBe(valid);
+      component.submit();
+      if (valid) expect(session.publish).toHaveBeenCalledExactlyOnceWith(normalized);
+      else expect(session.publish).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not submit composition Enter, legacy IME Enter, or keys outside the textarea', () => {
     component.select(OWNER);
@@ -668,7 +824,7 @@ describe('ChatNotesComponent interactions', () => {
     expect(element.querySelector('form')).toBeNull();
   });
 
-  it('uses admin server identities and the Chat filter without leaking the own admin preview into Professors', () => {
+  it('filters admin external authors while retaining the personal note and draft through filter changes', () => {
     user.update(value => ({ ...value, role: 'ADMIN' }));
     session.authors.set([{ userId: PEER, name: 'Professor Lee', role: 'PROFESSOR' }]);
     notes.set([note(), note(PEER)]);
@@ -680,7 +836,7 @@ describe('ChatNotesComponent interactions', () => {
       expect.any(Array),
       'PROFESSOR',
     );
-    expect(component.tiles()[0].note).toBeNull();
+    expect(component.tiles()[0].note).toEqual(note());
     expect(component.tiles()[1].name).toBe('Professor Lee');
     component.select(OWNER);
     component.changeDraft('Keep my draft');
@@ -689,7 +845,74 @@ describe('ChatNotesComponent interactions', () => {
     expect(component.draft()).toBe('Keep my draft');
     expect(component.editing()).toBe(true);
     expect(session.configure).toHaveBeenLastCalledWith(true, COHORT, expect.any(Array), 'ADMIN');
+    expect(component.tiles().map(tile => tile.authorId)).toEqual([OWNER]);
+    expect(component.tiles()[0].note).toEqual(note());
   });
+
+  it.each(['ALL', 'ADMIN', 'PROFESSOR', 'STUDENT'])(
+    'keeps the ADMIN own tile, label and prefill consistent under %s',
+    filter => {
+      user.update(value => ({ ...value, role: 'ADMIN' }));
+      session.authors.set([{ userId: PEER, name: 'Professor Lee', role: 'PROFESSOR' }]);
+      notes.set([note(), note(PEER)]);
+      fixture.componentRef.setInput('roleFilter', filter);
+      fixture.detectChanges();
+      const own = element.querySelector<HTMLButtonElement>(`[data-note-author="${OWNER}"]`)!;
+      expect(component.tiles()[0].note).toEqual(note());
+      expect(component.ownNote()).toEqual(note());
+      expect(component.ownEmpty()).toBe(false);
+      expect(own.querySelector('.note-placeholder')).toBeNull();
+      expect(own.querySelector('.note-preview')?.textContent).toContain(note().text);
+      expect(own.getAttribute('aria-label')).toBe(
+        TestBed.inject(I18nPort).t('chat.notes.viewLabel', { name: 'Ana Pérez' }),
+      );
+      expect(
+        component
+          .tiles()
+          .slice(1)
+          .map(tile => tile.authorId),
+      ).toEqual(['ALL', 'PROFESSOR'].includes(filter) ? [PEER] : []);
+      own.click();
+      fixture.detectChanges();
+      expect(element.querySelector('textarea')?.value).toBe(note().text);
+      expect(element.querySelector('form')?.textContent).toContain('Actualizar nota');
+      expect(component.deletableNote()).toEqual(note());
+    },
+  );
+
+  it.each([false, true])(
+    'creates or replaces a personal ADMIN note under a PROFESSOR filter (existing=%s)',
+    existing => {
+      user.update(value => ({ ...value, role: 'ADMIN' }));
+      notes.set(existing ? [note()] : []);
+      fixture.componentRef.setInput('roleFilter', 'PROFESSOR');
+      fixture.detectChanges();
+      const own = (): HTMLButtonElement =>
+        element.querySelector<HTMLButtonElement>(`[data-note-author="${OWNER}"]`)!;
+      expect(component.ownEmpty()).toBe(!existing);
+      expect(own().querySelector('.note-placeholder') !== null).toBe(!existing);
+      expect(own().getAttribute('aria-label')).toBe(
+        TestBed.inject(I18nPort).t(existing ? 'chat.notes.viewLabel' : 'chat.notes.createLabel', {
+          name: 'Ana Pérez',
+        }),
+      );
+      own().click();
+      fixture.detectChanges();
+      expect(element.querySelector('textarea')?.value).toBe(existing ? note().text : '');
+      typeDraft('Personal update');
+      key(element.querySelector('textarea')!, 'Enter');
+      expect(session.publish).toHaveBeenCalledExactlyOnceWith('Personal update');
+      const confirmed = { ...note(), id: 'confirmed', text: 'Personal update' };
+      notes.set([confirmed]);
+      publication.next(confirmed);
+      publication.complete();
+      fixture.detectChanges();
+      expect(component.tiles()[0].note).toEqual(confirmed);
+      expect(own().querySelector('.note-placeholder')).toBeNull();
+      expect(own().querySelector('.note-preview')?.textContent).toContain('Personal update');
+      expect(component.ownEmpty()).toBe(false);
+    },
+  );
 
   it('filters academic peer tiles immediately while retaining the own tile first', () => {
     const professor = '00000000-0000-4000-8000-000000000004';
@@ -808,7 +1031,7 @@ describe('ChatNotesComponent interactions', () => {
     session.authors.set([{ userId: PEER, name: 'Agustín Baldassari', role: 'PROFESSOR' }]);
     notes.set([note(), note(PEER)]);
     fixture.detectChanges();
-    expect(component.tiles()[0].note).toBeNull();
+    expect(component.tiles()[0].note).toEqual(note());
     expect(component.tiles()[1].name).toBe('Agustín Baldassari');
     expect(
       element.querySelector(`[data-note-author="${PEER}"]`)?.getAttribute('aria-label'),

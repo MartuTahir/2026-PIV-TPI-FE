@@ -23,6 +23,13 @@ const OTHER = '00000000-0000-4000-8000-000000000004';
 const NOW = Date.parse('2026-10-21T12:00:00Z');
 const URL = '/api/users/notes';
 const roster = [{ userId: PEER, name: 'Lee', role: 'STUDENT' }];
+interface TestActor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  avatarUrl: string;
+}
 const wireNote = (id: string, authorId = OWNER): object => ({
   id,
   author_id: authorId,
@@ -39,7 +46,7 @@ const feed = (notes: readonly object[] = [], visibilityPartial = false): object 
 describe('NotesSessionService — real resource and interceptors', () => {
   let service: NotesSessionService;
   let http: HttpTestingController;
-  const user = signal({
+  const user = signal<TestActor | null>({
     id: OWNER,
     firstName: 'Ana',
     lastName: 'Pérez',
@@ -70,7 +77,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
           useValue: {
             patchClaims: vi.fn(),
             roles: computed(() => [
-              user().role === 'teacher' ? 'PROFESSOR' : user().role.toUpperCase(),
+              user()?.role === 'teacher' ? 'PROFESSOR' : user()?.role.toUpperCase(),
             ]),
           },
         },
@@ -83,9 +90,13 @@ describe('NotesSessionService — real resource and interceptors', () => {
   });
 
   afterEach(() => {
-    http.verify({ ignoreCancelled: true });
-    vi.restoreAllMocks();
-    toast.error.mockClear();
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      TestBed.resetTestingModule();
+      vi.restoreAllMocks();
+      toast.error.mockClear();
+    }
   });
 
   function open(): void {
@@ -167,9 +178,12 @@ describe('NotesSessionService — real resource and interceptors', () => {
     getRequest().error(new ProgressEvent('error'));
     await settle();
     expect(ownKnown()).toBe(true);
-    user.update(value => ({ ...value, id: OTHER }));
+    user.update(value => ({ ...value!, id: OTHER }));
     TestBed.tick();
     expect(ownKnown()).toBe(false);
+    http.expectNone(request => request.method === 'GET');
+    service.configure(true, OTHER, roster);
+    TestBed.tick();
     getRequest().flush(feed());
     await settle();
     expect(ownKnown()).toBe(true);
@@ -215,7 +229,10 @@ describe('NotesSessionService — real resource and interceptors', () => {
     await settle();
     service.remove('own').subscribe();
     const deletion = http.expectOne(`${URL}/me/own`);
-    user.update(value => ({ ...value, id: OTHER }));
+    user.update(value => ({ ...value!, id: OTHER }));
+    TestBed.tick();
+    http.expectNone(request => request.method === 'GET');
+    service.configure(true, OTHER, roster);
     TestBed.tick();
     getRequest().flush(feed([wireNote('new-account', OTHER)]));
     await settle();
@@ -231,7 +248,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
   }));
 
   it('retains a live professor note for the real lowercase admin UI identity without a cohort', async () => {
-    user.update(value => ({ ...value, role: 'admin' }));
+    user.update(value => ({ ...value!, role: 'admin' }));
     service.configure(true, null, [], 'ALL');
     TestBed.tick();
     const request = getRequest();
@@ -252,7 +269,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
   it.each(['student', 'teacher'])(
     'uses the canonical Chat role for legacy %s UI identities',
     async role => {
-      user.update(value => ({ ...value, role }));
+      user.update(value => ({ ...value!, role }));
       open();
       const request = getRequest();
       request.flush(feed([wireNote('peer-note', PEER)]));
@@ -460,7 +477,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
   });
 
   it('discovers all admin-visible roles using server cursors and buffered ten-note reveals', async () => {
-    user.update(value => ({ ...value, role: 'ADMIN' }));
+    user.update(value => ({ ...value!, role: 'ADMIN' }));
     open();
     let previous = 0;
     let requests = 0;
@@ -510,7 +527,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
   });
 
   it('cancels admin filter scopes, drops mismatched authors, retries the same cursor and resets on demotion', async () => {
-    user.update(value => ({ ...value, role: 'ADMIN' }));
+    user.update(value => ({ ...value!, role: 'ADMIN' }));
     open();
     const all = getRequest();
     service.configure(true, COHORT, roster, 'PROFESSOR');
@@ -546,7 +563,7 @@ describe('NotesSessionService — real resource and interceptors', () => {
     TestBed.tick();
     const admins = getRequest();
     expect(admins.request.params.get('author_role')).toBe('ADMIN');
-    user.update(value => ({ ...value, role: 'STUDENT' }));
+    user.update(value => ({ ...value!, role: 'STUDENT' }));
     service.configure(true, COHORT, roster, 'ADMIN');
     TestBed.tick();
     expect(admins.cancelled).toBe(true);
@@ -609,6 +626,186 @@ describe('NotesSessionService — real resource and interceptors', () => {
     await settle();
     expect(service.notes()[0].id).toBe('another-tab');
   });
+
+  it.each(['publish', 'replace', 'delete'] as const)(
+    'keeps a confirmed %s when a GET has completed but its resource result is not reconciled yet',
+    async mutation => {
+      open();
+      getRequest().flush(feed([wireNote('original')]));
+      await settle();
+      service.refresh();
+      TestBed.tick();
+      getRequest().flush(feed([wireNote('stale')]));
+      // Flush the mutation before the resource loader's promise continuation/effect.
+      if (mutation === 'delete') {
+        service.remove('original').subscribe();
+        http.expectOne(`${URL}/me/original`).flush(null, { status: 204, statusText: 'No Content' });
+      } else {
+        service.publish(mutation).subscribe();
+        http.expectOne(`${URL}/me`).flush(wireNote('confirmed'));
+      }
+      await settle();
+      expect(service.notes().map(note => note.id)).toEqual(
+        mutation === 'delete' ? [] : ['confirmed'],
+      );
+    },
+  );
+
+  it.each(['before response', 'after response'])(
+    'discards a superseded filter read (%s) without borrowing a newer request revision',
+    async ordering => {
+      const people = [...roster, { userId: OTHER, name: 'Professor', role: 'PROFESSOR' }];
+      service.configure(true, COHORT, people, 'STUDENT');
+      TestBed.tick();
+      const first = getRequest();
+      service.publish('First publication').subscribe();
+      http.expectOne(`${URL}/me`).flush(wireNote('first'));
+      if (ordering === 'after response')
+        first.flush(feed([wireNote('stale'), wireNote('student', PEER)]));
+      service.configure(true, COHORT, people, 'PROFESSOR');
+      TestBed.tick();
+      if (ordering === 'before response') {
+        expect(first.cancelled).toBe(true);
+        expect(() => first.flush(feed([wireNote('stale')]))).toThrow(/cancelled/i);
+      }
+      const second = getRequest();
+      expect(second.request.params.get('peer_ids')).toBe(OTHER);
+      service.publish('Second publication').subscribe();
+      http.expectOne(`${URL}/me`).flush(wireNote('second'));
+      second.flush(
+        feed([wireNote('first'), wireNote('professor', OTHER), wireNote('unauthorized', PEER)]),
+      );
+      await settle();
+      expect(service.notes().map(note => note.id)).toEqual(['second', 'professor']);
+      http.expectNone(request => request.method === 'GET');
+    },
+  );
+
+  it('captures consecutive read revisions independently and accepts a later authoritative refresh', async () => {
+    open();
+    const first = getRequest();
+    service.publish('First').subscribe();
+    http.expectOne(`${URL}/me`).flush(wireNote('first'));
+    first.flush(feed([wireNote('old')]));
+    await settle();
+    expect(service.notes()[0].id).toBe('first');
+    service.refresh();
+    TestBed.tick();
+    const second = getRequest();
+    service.remove('first').subscribe();
+    http.expectOne(`${URL}/me/first`).flush(null, { status: 204, statusText: 'No Content' });
+    second.flush(feed([wireNote('first')]));
+    await settle();
+    expect(service.notes()).toEqual([]);
+    service.refresh();
+    TestBed.tick();
+    getRequest().flush(feed([wireNote('another-tab')]));
+    await settle();
+    expect(service.notes()[0].id).toBe('another-tab');
+  });
+
+  it.each([
+    ['STUDENT', 'STUDENT'],
+    ['STUDENT', 'ADMIN'],
+    ['ADMIN', 'STUDENT'],
+    ['ADMIN', 'ADMIN'],
+  ])(
+    'invalidates %s A scope before %s B can read and resumes exactly once after configuration',
+    async (from, to) => {
+      user.update(value => ({ ...value!, role: from }));
+      open();
+      const stale = getRequest();
+      user.update(value => ({ ...value!, id: OTHER, role: to }));
+      TestBed.tick();
+      expect(stale.cancelled).toBe(true);
+      expect(service.notes()).toEqual([]);
+      expect(service.authors()).toEqual([]);
+      expect(service.loading()).toBe(false);
+      http.expectNone(request => request.method === 'GET');
+      expect(() => stale.flush(feed([wireNote('previous-account')]))).toThrow(/cancelled/i);
+      service.refresh();
+      service.loadMore();
+      TestBed.tick();
+      http.expectNone(request => request.method === 'GET');
+
+      const nextRoster = [{ userId: OWNER, name: 'New peer', role: 'STUDENT' }];
+      service.configure(true, PEER, nextRoster, to === 'ADMIN' ? 'PROFESSOR' : 'STUDENT');
+      TestBed.tick();
+      const current = getRequest();
+      expect(current.request.params.keys().sort()).toEqual(
+        to === 'ADMIN' ? ['author_role'] : ['cohort_id', 'peer_ids'],
+      );
+      expect(current.request.params.get('cohort_id')).toBe(to === 'ADMIN' ? null : PEER);
+      expect(current.request.params.get('peer_ids')).toBe(to === 'ADMIN' ? null : OWNER);
+      expect(current.request.params.get('author_role')).toBe(to === 'ADMIN' ? 'PROFESSOR' : null);
+      current.flush({
+        ...feed([wireNote('current-account', OTHER), wireNote('not-in-scope', PEER)]),
+        authors: [],
+        next_cursor: null,
+      });
+      await settle();
+      expect(service.notes().map(note => note.id)).toEqual(['current-account']);
+      service.configure(true, PEER, nextRoster, to === 'ADMIN' ? 'PROFESSOR' : 'STUDENT');
+      TestBed.tick();
+      http.expectNone(request => request.method === 'GET');
+    },
+  );
+
+  it('waits for a new scope on same-account role change and cancels the old cohort on cohort change', async () => {
+    open();
+    const student = getRequest();
+    user.update(value => ({ ...value!, role: 'ADMIN' }));
+    TestBed.tick();
+    expect(student.cancelled).toBe(true);
+    http.expectNone(request => request.method === 'GET');
+    service.configure(true, null, [], 'ADMIN');
+    TestBed.tick();
+    const admin = getRequest();
+    expect(admin.request.params.get('author_role')).toBe('ADMIN');
+    admin.flush({ ...feed(), authors: [], next_cursor: null });
+    await settle();
+    user.update(value => ({ ...value!, role: 'STUDENT' }));
+    TestBed.tick();
+    http.expectNone(request => request.method === 'GET');
+    service.configure(true, COHORT, roster);
+    TestBed.tick();
+    const oldCohort = getRequest();
+    service.configure(true, OTHER, []);
+    TestBed.tick();
+    expect(oldCohort.cancelled).toBe(true);
+    const next = getRequest();
+    expect(next.request.params.keys()).toEqual([]);
+    next.flush(feed());
+    await settle();
+  });
+
+  it.each([false, true])(
+    'cancels logout reads and handles login without reusing previous scope (cleanup completed=%s)',
+    async cleaned => {
+      open();
+      const stale = getRequest();
+      user.set(null);
+      if (cleaned) {
+        TestBed.tick();
+        expect(stale.cancelled).toBe(true);
+        expect(service.notes()).toEqual([]);
+        expect(service.loading()).toBe(false);
+        http.expectNone(request => request.method === 'GET');
+      }
+      user.set({ id: OTHER, firstName: 'B', lastName: 'User', role: 'ADMIN', avatarUrl: '' });
+      // Configure before the actor effect runs: it must not cause a second restart.
+      service.configure(true, null, [], 'STUDENT');
+      TestBed.tick();
+      expect(stale.cancelled).toBe(true);
+      expect(() => stale.flush(feed([wireNote('previous-account')]))).toThrow(/cancelled/i);
+      const current = getRequest();
+      expect(current.request.params.get('author_role')).toBe('STUDENT');
+      current.flush({ ...feed([wireNote('current', OTHER)]), authors: [], next_cursor: null });
+      await settle();
+      expect(service.notes().map(note => note.id)).toEqual(['current']);
+      http.expectNone(request => request.method === 'GET');
+    },
+  );
 
   it('R02: expires against server time on interaction even when the local clock is skewed', async () => {
     vi.mocked(Date.now).mockReturnValue(NOW - 86_400_000);
@@ -681,12 +878,15 @@ describe('NotesSessionService — real resource and interceptors', () => {
     await settle();
     service.publish('Old session').subscribe();
     const pending = http.expectOne(`${URL}/me`);
-    user.update(value => ({ ...value, id: OTHER }));
+    user.update(value => ({ ...value!, id: OTHER }));
     TestBed.tick();
     expect(service.notes()).toEqual([]);
     pending.flush(wireNote('old-session'));
     TestBed.tick();
     expect(service.notes()).toEqual([]);
+    http.expectNone(request => request.method === 'GET');
+    service.configure(true, OTHER, roster);
+    TestBed.tick();
     getRequest().flush(feed());
     await settle();
   });

@@ -242,6 +242,8 @@ export class NotesSessionService {
     if (ownerId === this.actorId && role === this.actorRole) return false;
     this.actorId = ownerId;
     this.actorRole = role;
+    // A new actor must be configured before any previous actor's scope can be read.
+    this.context.set({ enabled: false, cohortId: null, peerIds: [], adminRole: null });
     this.snapshot.set({ notes: [], ownRevision: 0 });
     this.ownKnownState.set(false);
     this.authorState.set([]);
