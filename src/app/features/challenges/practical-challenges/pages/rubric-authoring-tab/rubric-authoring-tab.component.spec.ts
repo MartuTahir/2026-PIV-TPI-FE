@@ -171,29 +171,96 @@ describe('RubricAuthoringTabComponent', () => {
     expect(fixture.componentInstance.saving()).toBe(false);
   });
 
-  it('shows the reason of a 400 exactly as the backend gives it', () => {
-    const detail =
+  describe('save errors never show the backend text (UUID-010)', () => {
+    const BACKEND =
       "Unknown style check 'NAME_NOT_DESCRIPTIVE'; allowed: NAMING, LONG_METHOD, DUPLICATE_LITERAL";
-    api.save.mockReturnValue(
-      throwError(
-        () =>
-          new RubricWriteError(400, 'invalid', {
-            type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
-            title: 'invalid-evaluation-rubric',
-            detail,
-            retryAfter: undefined,
-          }),
-      ),
-    );
-    render();
+    const INVALID_TITLE = 'La rúbrica tiene datos que el corrector no acepta.';
+    const INVALID_DETAIL =
+      'Revisá que los criterios de estilo elegidos existan para este lenguaje y que, si Estilo pesa en la nota, tenga al menos un criterio activo.';
+    const failWith = (error: unknown): void => {
+      api.save.mockReturnValue(throwError(() => error));
+      render();
+      fixture.componentInstance.save(request);
+    };
+    const shown = (): string => JSON.stringify(toast.error.mock.calls);
 
-    fixture.componentInstance.save(request);
+    it('explains an invalid rubric in its own words instead of the backend text', () => {
+      failWith(
+        new RubricWriteError(400, 'invalid', {
+          type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+          title: 'invalid-evaluation-rubric',
+          detail: BACKEND,
+          retryAfter: undefined,
+        }),
+      );
 
-    expect(toast.error).toHaveBeenCalledWith(
-      'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
-      detail,
-    );
-    expect(fixture.componentInstance.saving()).toBe(false);
+      expect(toast.error).toHaveBeenCalledWith(INVALID_TITLE, INVALID_DETAIL);
+      expect(shown()).not.toContain('NAME_NOT_DESCRIPTIVE');
+      expect(fixture.componentInstance.saving()).toBe(false);
+    });
+
+    it('never forwards the backend title or type either', () => {
+      failWith(
+        new RubricWriteError(400, 'invalid', {
+          type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+          title: 'invalid-evaluation-rubric',
+          detail: BACKEND,
+          retryAfter: undefined,
+        }),
+      );
+
+      expect(shown()).not.toContain('invalid-evaluation-rubric');
+      expect(shown()).not.toContain('tpi.utn.frc');
+    });
+
+    it('explains a 400 without a backend detail the same way', () => {
+      failWith(new RubricWriteError(400, 'invalid'));
+
+      expect(toast.error).toHaveBeenCalledWith(INVALID_TITLE, INVALID_DETAIL);
+    });
+
+    it('keeps the language message for an unsupported language, without the backend text', () => {
+      failWith(
+        new RubricWriteError(400, 'unsupported', {
+          type: 'https://tpi.utn.frc/errors/unsupported-language',
+          title: 'unsupported-language',
+          detail: 'Language KOTLIN is not supported',
+          retryAfter: undefined,
+        }),
+      );
+
+      const [message, detail] = toast.error.mock.calls[0] as [string, unknown];
+      expect(message).not.toBe(INVALID_TITLE);
+      expect(detail).toBeUndefined();
+      expect(shown()).not.toContain('KOTLIN');
+    });
+
+    it('does not show the backend text of a server failure', () => {
+      failWith(
+        new RubricWriteError(500, 'down', {
+          type: undefined,
+          title: 'Internal Server Error',
+          detail: 'NullPointerException at RubricService.java:88',
+          retryAfter: undefined,
+        }),
+      );
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+        undefined,
+      );
+      expect(shown()).not.toContain('NullPointerException');
+    });
+
+    it('uses the generic message for an error that is not from the backend', () => {
+      failWith(new Error('network down'));
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+        undefined,
+      );
+      expect(shown()).not.toContain('network down');
+    });
   });
 
   it('saves what the editor emits', () => {

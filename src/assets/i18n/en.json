@@ -16641,7 +16641,9 @@
     "split": {
       "title": "Split the system applies (adds up to 100%)",
       "allZero": "Raise at least one weight above 0 to be able to save."
-    }
+    },
+    "invalid": "The rubric has values the grader does not accept.",
+    "invalidDetail": "Check that the selected style criteria exist for this language and that, if Style weighs in the grade, it has at least one active criterion."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",

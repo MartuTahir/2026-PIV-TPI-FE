@@ -16641,7 +16641,9 @@
     "split": {
       "title": "Reparto que aplica el sistema (suma 100%)",
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
-    }
+    },
+    "invalid": "La rúbrica tiene datos que el corrector no acepta.",
+    "invalidDetail": "Revisá que los criterios de estilo elegidos existan para este lenguaje y que, si Estilo pesa en la nota, tenga al menos un criterio activo."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
