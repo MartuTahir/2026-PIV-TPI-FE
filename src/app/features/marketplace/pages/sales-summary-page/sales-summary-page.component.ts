@@ -167,8 +167,8 @@ export class SalesSummaryPageComponent {
   readonly data = computed(() => (this.summary.error() ? undefined : this.summary.value()));
 
   /**
-   * Offers per page. Five rows plus the header and the pager fit the panel
-   * under the stats at 1366x768 without scrolling the page.
+   * Offers per page. Ten rows plus the header and the pager are meant to fit the panel under the
+   * stats at 1366x768 without scrolling the page.
    */
   readonly offersPageSize = 10;
 

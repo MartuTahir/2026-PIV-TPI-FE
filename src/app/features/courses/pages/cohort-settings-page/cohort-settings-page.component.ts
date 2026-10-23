@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
@@ -266,6 +259,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
+          (dirtyChange)="formDirty.set($event)"
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
@@ -627,13 +621,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   });
   /** The Gestor and professors with write access on the cohort can activate it. */
   readonly canActivate = computed(() => this.facade.canWrite());
-  /** Configuration form, rendered once the cohort is loaded. */
-  private readonly settingsForm = viewChild(CohortSettingsFormComponent);
+  /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
+  protected readonly formDirty = signal(false);
   /**
    * Whether the form holds changes that were not saved. Activation waits for them: it
    * uses the saved configuration, so an unsaved AI switch would not apply.
    */
-  readonly hasUnsavedChanges = computed(() => this.settingsForm()?.hasChanges() ?? false);
+  readonly hasUnsavedChanges = computed(() => this.cohort() !== null && this.formDirty());
   readonly activationDisabled = computed(
     () => !this.isDraft() || !this.canActivate() || this.isActivating() || this.hasUnsavedChanges(),
   );

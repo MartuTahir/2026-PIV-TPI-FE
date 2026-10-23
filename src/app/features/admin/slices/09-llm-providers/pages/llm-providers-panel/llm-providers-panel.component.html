@@ -133,7 +133,7 @@
   } @else {
     <app-llm-provider-drawer
       [mode]="open.kind"
-      [protocols]="protocols.value()"
+      [protocols]="addableProtocols()"
       [present]="present()"
       [card]="open.card"
       [usedBy]="overlayUsedBy()"

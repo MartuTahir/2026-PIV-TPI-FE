@@ -13,9 +13,15 @@ export type TestCardScoring = 'proportional' | 'all_or_nothing';
 export const SCORING_MODES: readonly TestCardScoring[] = ['proportional', 'all_or_nothing'];
 
 /**
+ * Wire values of `visibility`, in the order the card offers them: every test, only the status,
+ * or only the score. The single place to change if the Sandbox confirms other names.
+ */
+export const VISIBILITY_VALUES = ['tests', 'status', 'score'] as const;
+
+/**
  * How much of a suite the student sees: every test, only the status, or only the score.
  */
-export type TestCardVisibility = 'tests' | 'status' | 'score';
+export type TestCardVisibility = (typeof VISIBILITY_VALUES)[number];
 
 /**
  * One test card of the auto-grading form; it compiles to one suite of `grading.yml`.

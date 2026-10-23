@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="skill-catalog-title">
+  <span class="tpi-sr-only" role="status">
+    @if (catalog.isLoading() && !catalog.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <h2 id="skill-catalog-title">{{ 'courses.calibration.skillCatalog.title' | t }}</h2>
     <p class="intro">{{ 'courses.calibration.skillCatalog.intro' | t }}</p>
@@ -70,6 +75,9 @@
             >
               @switch (instruction(skill.skill_key)?.status) {
                 @case ('loading') {
+                  <span class="tpi-sr-only" role="status">
+                    {{ 'courses.calibration.loading' | t }}
+                  </span>
                   <generic-skeleton variant="text" [lines]="2" />
                 }
                 @case ('error') {

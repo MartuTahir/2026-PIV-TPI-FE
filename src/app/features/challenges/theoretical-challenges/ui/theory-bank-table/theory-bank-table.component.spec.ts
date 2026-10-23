@@ -6,10 +6,13 @@ import { TestBed } from '@angular/core/testing';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 
 import {
+  BankRowAction,
   TheoryBankTableComponent,
   formatBankDate,
   formatUsage,
+  formatVersion,
   toBankRows,
+  typeTone,
 } from './theory-bank-table.component';
 
 const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => ({
@@ -102,19 +105,79 @@ describe('TheoryBankTableComponent', () => {
     expect(host.querySelector('nav.pager')).toBeNull();
   });
 
-  it('forwards rowClick event when onRowClick is triggered', () => {
+  it('names only the number of the latest version, which is what the bank lists', () => {
+    expect(formatVersion(i18n, item({ versionNumber: 3, totalVersions: 3 }))).toBe('v3');
+    expect(formatVersion(i18n, item())).toBe('v2 de 3');
+  });
+
+  it('identifies each row by its question without a column for the id', () => {
     const fixture = TestBed.createComponent(TheoryBankTableComponent);
     fixture.componentRef.setInput('items', [item()]);
     fixture.detectChanges();
 
-    let clickedRow: Record<string, unknown> | undefined;
-    fixture.componentInstance.rowClick.subscribe((row: Record<string, unknown>) => {
-      clickedRow = row;
-    });
+    expect(fixture.componentInstance.columns().map(column => column.key)).not.toContain('itemId');
+    expect(fixture.componentInstance.rows()[0]['itemId']).toBe(7);
+  });
 
-    const targetRow = fixture.componentInstance.rows()[0];
-    fixture.componentInstance.onRowClick(targetRow);
+  it('forwards the question of a clicked row', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    const question = item();
+    fixture.componentRef.setInput('items', [question]);
+    fixture.detectChanges();
 
-    expect(clickedRow).toEqual(targetRow);
+    let clicked: TheoryItemSummary | undefined;
+    fixture.componentInstance.rowClick.subscribe(value => (clicked = value));
+    fixture.componentInstance.onRowClick(fixture.componentInstance.rows()[0]);
+
+    expect(clicked).toBe(question);
+  });
+
+  it('forwards an action of the row menu with the question of its row', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    const question = item();
+    fixture.componentRef.setInput('items', [question]);
+    fixture.detectChanges();
+
+    let chosen: BankRowAction | undefined;
+    fixture.componentInstance.action.subscribe(value => (chosen = value));
+    fixture.componentInstance.onAction({ id: 'edit', label: 'Editar' }, { itemId: 7 });
+
+    expect(chosen).toEqual({ id: 'edit', item: question });
+  });
+
+  it('shows the type and the usage as badges, with their text', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item(), item({ itemId: 8, usedInContents: 0 })]);
+    fixture.detectChanges();
+    const badges = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tbody generic-badge'),
+      badge => badge.textContent?.trim(),
+    );
+
+    expect(badges).toEqual([
+      'Opción múltiple',
+      'Usada en 2 cuestionarios',
+      'Opción múltiple',
+      'Sin usar',
+    ]);
+    expect(fixture.componentInstance.isUsed({ itemId: 7 })).toBe(true);
+    expect(fixture.componentInstance.isUsed({ itemId: 8 })).toBe(false);
+  });
+
+  it('gives each family of question types its own badge tone', () => {
+    expect(typeTone('TRUE_FALSE')).toBe('primary');
+    // Not `secondary`: the arcade "electric" palette paints it the same blue as `primary`.
+    expect(typeTone('ORDERING')).toBe('success');
+    expect(typeTone('OPEN_ANSWER')).toBe('gold');
+    expect(typeTone('CALCULATED')).toBe('neutral');
+  });
+
+  it('marks the selected question by its id', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.componentRef.setInput('selectedId', 7);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedKey()).toBe('7');
   });
 });

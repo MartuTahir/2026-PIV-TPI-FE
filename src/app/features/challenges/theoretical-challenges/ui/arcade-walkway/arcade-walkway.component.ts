@@ -109,6 +109,7 @@ import {
   ArcadeQuestionSignComponent,
   ArcadeQuestionSignView,
 } from './arcade-question-sign.component';
+import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
@@ -301,6 +302,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeChoiceDoorComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
+    IntegrityCaptureDirective,
     ArcadeActorComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,

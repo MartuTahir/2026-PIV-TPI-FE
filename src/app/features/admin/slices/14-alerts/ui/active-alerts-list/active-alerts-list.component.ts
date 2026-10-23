@@ -182,16 +182,22 @@ export class ActiveAlertsListComponent {
     return query !== '' || course !== '' || status !== ALL_STATUSES;
   });
 
-  /** Alerts matching the search, the course and the status, in the order the backend sent them. */
+  /**
+   * Alerts matching the search, the course and the status. The active ones come first, in cards and
+   * in the table alike, so an inactive alert never pushes an active one to a later page; within each
+   * status the order the backend sent them is kept.
+   */
   readonly filteredAlerts = computed(() => {
     this.i18n.lang();
     const { query, course, status } = this.filters();
-    return this.alerts().filter(alert => {
-      const matchesCourse =
-        !course || (course === PLATFORM_ONLY ? !alert.courseId : alert.courseId === course);
-      const matchesStatus = status === ALL_STATUSES || alert.status === status;
-      return matchesCourse && matchesStatus && (!query || this.searchText(alert).includes(query));
-    });
+    return this.alerts()
+      .filter(alert => {
+        const matchesCourse =
+          !course || (course === PLATFORM_ONLY ? !alert.courseId : alert.courseId === course);
+        const matchesStatus = status === ALL_STATUSES || alert.status === status;
+        return matchesCourse && matchesStatus && (!query || this.searchText(alert).includes(query));
+      })
+      .sort((a, b) => activeFirst(a) - activeFirst(b));
   });
 
   readonly total = computed(() => this.filteredAlerts().length);
@@ -350,6 +356,11 @@ export class ActiveAlertsListComponent {
       [this.getIndicatorLabel(alert), this.courseLabel(alert), description].join(' '),
     );
   }
+}
+
+/** Sort key that puts active alerts before inactive ones; `sort` is stable, so ties keep their order. */
+function activeFirst(alert: Alert): number {
+  return alert.status === 'ACTIVE' ? 0 : 1;
 }
 
 /** Two filter states are the same when every filter holds the same value. */

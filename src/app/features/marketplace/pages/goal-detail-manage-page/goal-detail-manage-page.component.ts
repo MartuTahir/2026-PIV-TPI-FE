@@ -79,8 +79,8 @@ const CLOCK_TICK_MS = 30_000;
       <section class="detail-page">
         <div class="head-block">
           <header class="page-head">
-            <div class="head-text" #pageHeading tabindex="-1">
-              <generic-title [level]="1">
+            <div class="head-text">
+              <generic-title #pageHeading [level]="1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
               </generic-title>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
@@ -159,7 +159,7 @@ const CLOCK_TICK_MS = 30_000;
         } @else if (!goal()) {
           <generic-empty-state
             [title]="'marketplace.goals.manage.notFoundTitle' | t"
-            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t"
           />
         } @else if (goal(); as g) {
           <generic-card class="summary-card">
@@ -384,7 +384,9 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
+    read: ElementRef,
+  });
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -605,10 +607,18 @@ export class GoalDetailManagePageComponent {
     if (this.destroyed) return;
     afterNextRender(
       () => {
-        if (!this.destroyed) this.heading()?.nativeElement.focus();
+        if (!this.destroyed) this.focusHeading();
       },
       { injector: this.injector },
     );
+  }
+
+  /** Focuses the title's heading itself, so a screen reader announces it and not the whole header. */
+  private focusHeading(): void {
+    const title = this.heading()?.nativeElement.querySelector<HTMLElement>('[role="heading"]');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
   }
 
   /**
@@ -624,7 +634,7 @@ export class GoalDetailManagePageComponent {
       () => {
         if (this.destroyed) return;
         if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
-        else this.heading()?.nativeElement.focus();
+        else this.focusHeading();
       },
       { injector: this.injector },
     );

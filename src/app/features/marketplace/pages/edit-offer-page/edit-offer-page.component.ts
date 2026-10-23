@@ -121,7 +121,7 @@ import {
         } @else if (!offer()) {
           <generic-empty-state
             [title]="'marketplace.manage.offerNotFoundTitle' | t"
-            [description]="'marketplace.manage.offerNotFoundDescription' | t: { id: offerId() }"
+            [description]="'marketplace.manage.offerNotFoundDescription' | t"
           />
         } @else {
           <app-offer-form

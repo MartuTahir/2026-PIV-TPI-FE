@@ -139,6 +139,98 @@ describe('IngestionMonitorService wire contract', () => {
     ]);
   });
 
+  it('freshnessResource_healthFieldsInSnakeCase_readsThemAsCamelCase', async () => {
+    // GIVEN the response S3-18 sends: ratio with four decimals, hour count and semaphore
+    const service = TestBed.inject(IngestionMonitorService);
+    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
+      {
+        source_team: 'T03',
+        last_event_at: '2026-10-17T14:58:00Z',
+        events_processed: 8,
+        duplicates_discarded: 1,
+        dead_lettered: 2,
+        stale: false,
+        minutes_since_last_event: 2,
+        threshold_minutes: 15,
+        events_last_hour: 8,
+        error_ratio: 0.2,
+        health_status: 'DEGRADED',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN the three fields of S3-18 reach the model under their camelCase names
+    const source = resource.value()?.[0];
+    expect(source?.eventsLastHour).toBe(8);
+    expect(source?.errorRatio).toBe(0.2);
+    expect(source?.healthStatus).toBe('DEGRADED');
+  });
+
+  it('freshnessResource_sourceThatNeverPublished_keepsNullsAndStaleStatus', async () => {
+    // GIVEN a source with a counter row but no event yet
+    const service = TestBed.inject(IngestionMonitorService);
+    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
+      {
+        source_team: 'T09',
+        last_event_at: null,
+        events_processed: 0,
+        duplicates_discarded: 0,
+        dead_lettered: 0,
+        stale: true,
+        minutes_since_last_event: null,
+        threshold_minutes: 15,
+        events_last_hour: 0,
+        error_ratio: 0,
+        health_status: 'STALE',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN the nulls stay null (the card shows "Sin eventos") and the zero ratio is not lost
+    const source = resource.value()?.[0];
+    expect(source?.lastEventAt).toBeNull();
+    expect(source?.minutesSinceLastEvent).toBeNull();
+    expect(source?.eventsLastHour).toBe(0);
+    expect(source?.errorRatio).toBe(0);
+    expect(source?.healthStatus).toBe('STALE');
+  });
+
+  it('freshnessResource_backendWithoutHealthFields_leavesThemUndefined', async () => {
+    // GIVEN a backend from before S3-18, which the model still has to tolerate
+    const service = TestBed.inject(IngestionMonitorService);
+    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
+      {
+        source_team: 'T02',
+        last_event_at: '2026-10-01T10:00:00Z',
+        events_processed: 3,
+        duplicates_discarded: 0,
+        dead_lettered: 0,
+        stale: false,
+        minutes_since_last_event: 1,
+        threshold_minutes: 15,
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    const source = resource.value()?.[0];
+    expect(source?.eventsLastHour).toBeUndefined();
+    expect(source?.errorRatio).toBeUndefined();
+    expect(source?.healthStatus).toBeUndefined();
+  });
+
   it('eventsResource_snakeCaseResponse_readsCamelCaseFieldsAndKeepsTheQueryParamName', async () => {
     // GIVEN
     const service = TestBed.inject(IngestionMonitorService);

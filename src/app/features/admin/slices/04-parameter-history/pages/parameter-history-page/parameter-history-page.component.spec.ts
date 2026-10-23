@@ -7,6 +7,8 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
@@ -79,6 +81,7 @@ describe('ParameterHistoryPageComponent', () => {
             },
           },
         },
+        provideSwitchableI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -126,7 +129,7 @@ describe('ParameterHistoryPageComponent', () => {
   }
 
   function authorName(): HTMLElement | null {
-    return element().querySelector<HTMLElement>('.version-actor strong[tabindex]');
+    return element().querySelector<HTMLElement>('.version-actor strong');
   }
 
   it('should query the history of the key from the route and follow its changes', async () => {
@@ -180,12 +183,38 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelectorAll('.after').length).toBe(1);
   });
 
-  it('should show the backend message and reload on retry', async () => {
+  it('should mark the first version as the initial value also when its value is a list', async () => {
+    // GIVEN a parameter whose value is a list (like PAR-26), which the list cannot compare
     await createFixture({
-      error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),
+      value: [
+        {
+          ...entry,
+          version: 2,
+          value: ['frc.utn.edu.ar', 'utn.edu.ar'],
+          previousValue: ['frc.utn.edu.ar'],
+        },
+        { ...entry, version: 1, value: ['frc.utn.edu.ar'], previousValue: null },
+      ],
     });
 
-    expect(element().textContent).toContain('Parámetro inexistente');
+    // WHEN
+    const items = Array.from(element().querySelectorAll('ol.version-list > li'));
+
+    // THEN only the first version is the initial value, as the help says
+    expect(items[1].textContent).toContain('Valor inicial');
+    expect(items[0].textContent).not.toContain('Valor inicial');
+  });
+
+  it('should show a fixed message, not the backend one, and reload on retry', async () => {
+    await createFixture({
+      error: new HttpErrorResponse({
+        status: 404,
+        error: { message: 'Parámetro 3fa85f64-5717-4562-b3fc-2c963f66afa6 inexistente' },
+      }),
+    });
+
+    expect(element().textContent).toContain('No se pudo cargar el historial del parámetro.');
+    expect(element().textContent).not.toContain('3fa85f64');
     element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
@@ -252,13 +281,53 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelector('.unchanged')?.textContent).toContain('Medio, Difícil');
   });
 
-  it('should count the versions in the subtitle', async () => {
+  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [entry] });
 
-    expect(element().textContent).toContain('1 versión');
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07)
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 Historial');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+
+    // AND the help replaces the line that described the screen
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      ),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Historial de versiones',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(element().textContent).not.toContain('el historial no se puede editar');
   });
 
-  it('should render the author full name, email and tooltip when users-service knows the account', async () => {
+  it('should follow a language change in the title and in the words of each version', async () => {
+    // GIVEN the version in force with no reason and the first version
+    await createFixture({
+      value: [
+        { ...entry, reason: '' },
+        { ...entry, version: 1, previousValue: null },
+      ],
+    });
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN the words the help quotes are the ones on screen
+    const text = element().textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('PAR-13 History');
+    expect(text).toContain('Current');
+    expect(text).toContain('Initial value');
+    expect(text).toContain('Loaded by');
+    expect(text).toContain('No reason');
+    expect(text).not.toContain('Vigente');
+  });
+
+  it('should render the author full name and email when users-service knows the account', async () => {
     await createFixture({
       value: [entry],
       users: [
@@ -279,7 +348,7 @@ describe('ParameterHistoryPageComponent', () => {
     expect(authorName()?.textContent?.trim()).toBe('Luciano Paz');
   });
 
-  describe('author identifier tooltip', () => {
+  describe('author tooltip', () => {
     const adminUser: AdminUser = {
       id: 'usr-admin-1',
       firstNames: 'Luciano',
@@ -288,22 +357,36 @@ describe('ParameterHistoryPageComponent', () => {
       role: 'ADMIN',
       accountStatus: 'ACTIVE',
     };
+    const systemEntry = { ...entry, changedBy: 'SYSTEM_SEED' };
+
+    it('should never show the account id of a user, not even in a tooltip', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+      const name = authorName();
+
+      name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(element().querySelector('generic-tooltip')).toBeNull();
+      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(name?.hasAttribute('tabindex')).toBe(false);
+      expect(element().textContent).not.toContain('usr-admin-1');
+    });
 
     it('should not rely on the native title attribute, which keyboard and touch cannot reach', async () => {
-      await createFixture({ value: [entry], users: [adminUser] });
+      await createFixture({ value: [systemEntry] });
 
       expect(authorName()?.hasAttribute('title')).toBe(false);
     });
 
-    it('should keep the identifier hidden until the author is hovered or focused', async () => {
-      await createFixture({ value: [entry], users: [adminUser] });
+    it('should keep the job hidden until the author is hovered or focused', async () => {
+      await createFixture({ value: [systemEntry] });
 
       expect(element().querySelector('[role="tooltip"]')).toBeNull();
       expect(authorName()?.hasAttribute('aria-describedby')).toBe(false);
     });
 
-    it('should show the original identifier when the author name receives keyboard focus', async () => {
-      await createFixture({ value: [entry], users: [adminUser] });
+    it('should show the job of a platform write when the author name receives keyboard focus', async () => {
+      await createFixture({ value: [systemEntry] });
       const name = authorName();
 
       name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -311,23 +394,23 @@ describe('ParameterHistoryPageComponent', () => {
 
       const tooltip = element().querySelector('[role="tooltip"]');
       expect(name?.getAttribute('tabindex')).toBe('0');
-      expect(tooltip?.textContent?.trim()).toBe('usr-admin-1');
+      expect(tooltip?.textContent?.trim()).toBe('SYSTEM_SEED');
       expect(name?.getAttribute('aria-describedby')).toBe(tooltip?.id);
     });
 
-    it('should show the original identifier on mouse hover', async () => {
-      await createFixture({ value: [entry], users: [adminUser] });
+    it('should show the job of a platform write on mouse hover', async () => {
+      await createFixture({ value: [systemEntry] });
 
       element()
         .querySelector('generic-tooltip')
         ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       fixture.detectChanges();
 
-      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('usr-admin-1');
+      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
     });
 
-    it('should hide the identifier again when the focus leaves the author name', async () => {
-      await createFixture({ value: [entry], users: [adminUser] });
+    it('should hide the job again when the focus leaves the author name', async () => {
+      await createFixture({ value: [systemEntry] });
       const name = authorName();
       name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
@@ -365,20 +448,21 @@ describe('ParameterHistoryPageComponent', () => {
       ],
     });
 
-    const names = Array.from(element().querySelectorAll('.version-actor strong[tabindex]'), node =>
+    const names = Array.from(element().querySelectorAll('.version-actor strong'), node =>
       node.textContent?.trim(),
     );
     expect(names).toEqual(['Luciano Paz', 'Sistema']);
   });
 
-  it('should fallback to changedBy when users-service does not know the author', async () => {
+  it('should name an author users-service does not know as an unnamed user, never by its id', async () => {
     await createFixture({
       value: [entry],
       users: [],
     });
 
     const meta = element().querySelector('.version-actor');
-    expect(meta?.textContent).toContain('usr-admin-1');
+    expect(meta?.textContent).toContain('Usuario sin nombre');
+    expect(element().textContent).not.toContain('usr-admin-1');
   });
 
   it('should show a loading label instead of the raw identifier while the author is looked up', async () => {
@@ -388,14 +472,15 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().querySelector('.version-actor')?.textContent).not.toContain('usr-admin-1');
   });
 
-  it('should keep the author identifier and show no error when the lookup fails', async () => {
+  it('should name the author as an unnamed user and show no error when the lookup fails', async () => {
     await createFixture({
       value: [entry],
       users: undefined,
       usersError: true,
     });
 
-    expect(element().querySelector('.version-actor')?.textContent).toContain('usr-admin-1');
+    expect(element().querySelector('.version-actor')?.textContent).toContain('Usuario sin nombre');
+    expect(element().textContent).not.toContain('usr-admin-1');
     expect(element().querySelector('generic-callout')).toBeNull();
     expect(element().textContent).toContain('Ajuste por calibración');
   });
@@ -412,7 +497,7 @@ describe('ParameterHistoryPageComponent', () => {
     const mateo: AdminUser = { ...luciano, id: 'usr-admin-2', firstNames: 'Mateo', lastNames: 'C' };
 
     const authorNames = (): (string | undefined)[] =>
-      Array.from(element().querySelectorAll('.version-actor strong[tabindex]'), node =>
+      Array.from(element().querySelectorAll('.version-actor strong'), node =>
         node.textContent?.trim(),
       );
 
@@ -472,13 +557,13 @@ describe('ParameterHistoryPageComponent', () => {
       expect(lookups.every(request => request.request.context.get(SKIP_ERROR_TOAST))).toBe(true);
     });
 
-    it('should keep the id of an author whose lookup fails and still name the others', async () => {
+    it('should name an author whose lookup fails as an unnamed user and still name the others', async () => {
       await createFixture({
         value: [entry, { ...entry, version: 1, changedBy: 'usr-gone-9' }],
         users: [luciano],
       });
 
-      expect(authorNames()).toEqual(['Luciano Paz', 'usr-gone-9']);
+      expect(authorNames()).toEqual(['Luciano Paz', 'Usuario sin nombre']);
       expect(element().querySelector('generic-callout')).toBeNull();
     });
 
@@ -495,7 +580,7 @@ describe('ParameterHistoryPageComponent', () => {
       expect(authorNames()).toEqual(['Luciano Paz', 'Cargando autor…']);
       http.expectOne(`${PROFILE_URL}usr-admin-2`).flush({}, { status: 403, statusText: 'x' });
       fixture.detectChanges();
-      expect(authorNames()).toEqual(['Luciano Paz', 'usr-admin-2']);
+      expect(authorNames()).toEqual(['Luciano Paz', 'Usuario sin nombre']);
     });
 
     it('should name an author whose account comes back with its id in another letter case', async () => {
@@ -516,7 +601,7 @@ describe('ParameterHistoryPageComponent', () => {
       http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
       http.expectOne(`${PROFILE_URL}usr-admin-2`).flush({}, { status: 503, statusText: 'x' });
       fixture.detectChanges();
-      expect(authorNames()).toEqual(['Luciano Paz', 'usr-admin-2']);
+      expect(authorNames()).toEqual(['Luciano Paz', 'Usuario sin nombre']);
 
       fixture.componentInstance.reload();
       fixture.detectChanges();
@@ -532,13 +617,13 @@ describe('ParameterHistoryPageComponent', () => {
 
     it('should not ask again for an author users-service does not know when the history is reloaded', async () => {
       await createFixture({ value: [entry], users: [] });
-      expect(authorNames()).toEqual(['usr-admin-1']);
+      expect(authorNames()).toEqual(['Usuario sin nombre']);
 
       fixture.componentInstance.reload();
       fixture.detectChanges();
 
       http.expectNone(request => request.url.startsWith(PROFILE_URL));
-      expect(authorNames()).toEqual(['usr-admin-1']);
+      expect(authorNames()).toEqual(['Usuario sin nombre']);
     });
 
     it('should encode an author identifier that is not a plain id', async () => {

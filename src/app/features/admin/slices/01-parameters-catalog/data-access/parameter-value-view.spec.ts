@@ -213,6 +213,20 @@ describe('buildParameterValueView', () => {
       });
     });
 
+    it('should leave the entity ids out of the folded JSON', () => {
+      const view = buildParameterValueView('PAR-99', {
+        courseId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        updated_by: '8c9e6679-7425-40de-944b-e07fc1f90ae7',
+        limits: { id: 7, daily: 3 },
+        owners: ['8c9e6679-7425-40de-944b-e07fc1f90ae7', 'admin'],
+      });
+
+      expect(view).toEqual({
+        kind: 'raw',
+        json: JSON.stringify({ limits: { daily: 3 }, owners: ['admin'] }, null, 2),
+      });
+    });
+
     it('should fall back to pretty JSON when a property holds an array', () => {
       const view = buildParameterValueView('PAR-99', { tags: ['a'] });
 

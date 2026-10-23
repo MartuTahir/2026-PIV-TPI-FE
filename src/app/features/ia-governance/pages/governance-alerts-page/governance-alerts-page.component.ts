@@ -20,6 +20,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 import { AlertSeverityBadgeComponent } from '../../ui/alert-severity-badge/alert-severity-badge.component';
@@ -133,9 +134,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                 <dl class="alert-facts">
                   <div class="fact">
                     <dt>Curso</dt>
-                    <dd>
-                      <code>{{ alert.courseId }}</code>
-                    </dd>
+                    <dd>{{ courses.label(alert.courseId) }}</dd>
                   </div>
                   <div class="fact">
                     <dt>Detectada</dt>
@@ -154,7 +153,9 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                   variant="primary"
                   size="sm"
                   (click)="onOpenConsole(alert)"
-                  [attr.aria-label]="'Abrir la consola de calibración del curso ' + alert.courseId"
+                  [attr.aria-label]="
+                    'Abrir la consola de calibración del curso ' + courses.label(alert.courseId)
+                  "
                 >
                   Abrir consola
                 </generic-button>
@@ -163,7 +164,9 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                     variant="ghost"
                     size="sm"
                     (click)="onMarkAsRead(alert)"
-                    [attr.aria-label]="'Marcar como leída la alerta del curso ' + alert.courseId"
+                    [attr.aria-label]="
+                      'Marcar como leída la alerta del curso ' + courses.label(alert.courseId)
+                    "
                   >
                     Marcar como leída
                   </generic-button>
@@ -330,15 +333,6 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         color: var(--tpi-text);
       }
 
-      .fact code {
-        font-family: var(--font-mono);
-        font-size: var(--fs-micro);
-        padding: 0.125rem 0.375rem;
-        border-radius: var(--radius-control);
-        background: var(--bg-surface-alt);
-        color: var(--tpi-text-secondary);
-      }
-
       .alert-actions {
         display: flex;
         gap: 0.5rem;
@@ -346,9 +340,12 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
       }
     `,
   ],
+  providers: [CourseLookupService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GovernanceAlertsPageComponent {
+  /** Names the courses of the alerts: the page shows a course by its name, never by its id. */
+  protected readonly courses = inject(CourseLookupService);
   private readonly governanceService = inject(IaGovernanceService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
@@ -406,6 +403,8 @@ export class GovernanceAlertsPageComponent {
   );
 
   constructor() {
+    // Ask for the name of each course the page lists.
+    effect(() => this.courses.request(this.alerts().map(alert => alert.courseId)));
     // When alerts are resolved elsewhere the total can shrink below the page on screen, which
     // would leave an empty page; go back to the last page that still has alerts.
     effect(() => {

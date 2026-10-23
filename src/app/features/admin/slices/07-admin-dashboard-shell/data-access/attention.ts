@@ -31,7 +31,7 @@ export interface AttentionInput {
   highRiskStudents: number;
   /** Course the risk figure belongs to, or null when no course is selected. */
   riskCourseId: string | null;
-  /** Readable name of a course id; the id itself when omitted (a spec, or no lookup yet). */
+  /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
 }
 
@@ -95,7 +95,7 @@ export function buildAttentionItems(
   now: number = Date.now(),
 ): AttentionQueue {
   const ranked: Ranked[] = [];
-  const courseName = input.courseName ?? ((courseId: string): string => courseId);
+  const courseName = input.courseName ?? ((): string => t('admin.courseCatalog.unnamed'));
 
   for (const alert of input.alerts) {
     const elapsed = Math.max(0, (now - Date.parse(alert.triggeredAt)) / 60_000);

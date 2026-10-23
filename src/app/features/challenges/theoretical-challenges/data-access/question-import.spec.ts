@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { DraftQuestion, DraftView } from './question-generator.models';
 import {
@@ -174,6 +175,31 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
 
   const rejection = (status: number, message?: string): HttpErrorResponse =>
     new HttpErrorResponse({ status, error: message === undefined ? null : { message } });
+
+  it('HU92 - reads the rejection behind authInterceptor, which wraps the bank problem+json', () => {
+    const bankProblem = (status: number, message: string): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          detail: message,
+          instance: '/api/theoretical-challenge/items',
+          requestId: '',
+          status,
+          message,
+        } as never,
+        null,
+      );
+
+    expect(importFailureReason(bankProblem(403, 'cohortId: item.course.not_teacher'))).toBe(
+      'Para importar tenés que ser docente de este curso con permiso de escritura.',
+    );
+    expect(
+      importFailureReason(
+        bankProblem(400, 'criterion.answers: item.criterion.short_answer.answers_min_size'),
+      ),
+    ).toBe('El banco la rechazó: criterion.answers: item.criterion.short_answer.answers_min_size');
+  });
 
   it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {
     expect(importFailureReason(rejection(403, 'cohortId: item.course.not_teacher'))).toBe(

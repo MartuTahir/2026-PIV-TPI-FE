@@ -7,6 +7,7 @@ import { TokenStoreService } from '../../core/services/token-store.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
@@ -49,10 +50,15 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
+      'ai-consumption',
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      expect(child?.canActivate).toEqual([cohortProfessorGuard]);
+      expect(child?.canActivate).toEqual(
+        subroute === 'ai-consumption'
+          ? [cohortProfessorGuard, cohortAiEnabledGuard]
+          : [cohortProfessorGuard],
+      );
     }
   });
 
@@ -68,10 +74,22 @@ describe('COURSES_ROUTES', () => {
       'groups',
       'invitations',
       'settings',
+      'ai-consumption',
       'parameters',
     ]) {
       expect(childPaths).toContain(section);
     }
+  });
+
+  it('lazy loads AI consumption inside the professor-only cohort context', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption',
+    );
+    if (!route?.loadComponent) throw new Error('AI consumption is not lazy loaded');
+    const { CohortAiConsumptionPageComponent } =
+      await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
+    expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
+    expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {
@@ -274,6 +292,18 @@ describe('COURSES_ROUTES', () => {
     expect(index?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(settings?.canDeactivate).toBeUndefined();
     expect(calibration?.canDeactivate).toBeUndefined();
+  });
+
+  it('asks before leaving the question editor with unsaved edits, not the bank (HU59)', () => {
+    const bank = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'question-bank',
+    );
+    const editor = (path: string): Route | undefined =>
+      bank?.children?.find(child => child.path === path);
+
+    expect(editor('questions/:itemId/edit')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
