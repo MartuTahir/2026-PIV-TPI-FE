@@ -367,6 +367,7 @@
   flex-basis: 100%;
 }
 
+.grade-line,
 .regrade-result,
 .regrade-hint {
   flex-basis: 100%;

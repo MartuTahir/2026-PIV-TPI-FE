@@ -1,8 +1,9 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MyAttemptsQuery } from './my-attempts.models';
 import { MyAttemptsService } from './my-attempts.service';
@@ -41,6 +42,42 @@ describe('MyAttemptsService', () => {
     expect(resource.value()?.pagination.totalItems).toBe(25);
     expect(resource.value()?.pagination.pageSize).toBe(12);
     expect(resource.value()?.data).toEqual([]);
+  });
+
+  it('keeps global error handling enabled for existing callers by default', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      TestBed.inject(MyAttemptsService).resource(() => ({
+        page: 0,
+        size: 12,
+        search: '',
+        status: '',
+        type: '',
+      })),
+    );
+    TestBed.tick();
+    const request = http.expectOne(req => req.url.startsWith('/api/engine-challenge/attempts/me?'));
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    request.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.error()).toBeTruthy();
+  });
+
+  it('preserves an optional caller context so inline failure handling can suppress the global toast', async () => {
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const resource = TestBed.runInInjectionContext(() => {
+      const service = TestBed.inject(MyAttemptsService);
+      return service.resource(
+        () => ({ page: 0, size: 50, search: '', status: 'COMPLETED', type: '' }),
+        context,
+      );
+    });
+    TestBed.tick();
+    const request = http.expectOne(req => req.url.startsWith('/api/engine-challenge/attempts/me?'));
+    expect(request.request.context).toBe(context);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.error()).toBeTruthy();
   });
 
   it('cancels stale pages when filters change', () => {

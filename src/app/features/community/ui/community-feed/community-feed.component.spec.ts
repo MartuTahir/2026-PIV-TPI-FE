@@ -67,7 +67,12 @@ describe('CommunityFeedComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CommunityFeedComponent],
-      providers: [provideRouter([]), provideFakeI18n()],
+      providers: [
+        provideRouter([]),
+        provideFakeI18n({
+          'community.feed.summary': '{{ from }}–{{ to }} of {{ total }}',
+        }),
+      ],
     });
     fixture = TestBed.createComponent(CommunityFeedComponent);
     feed = fixture.componentInstance;
@@ -165,17 +170,57 @@ describe('CommunityFeedComponent', () => {
       expect(host.querySelector('ul.cards')).toBeNull();
     });
 
-    it('error: says it in plain words and offers to retry', () => {
-      const host = render({ hasError: true, cards: [] });
+    it('announces a load failure and offers retry until the feed recovers', () => {
+      const host = render({ isLoading: true, cards: [] });
       const retries = emitted<void>(next => feed.retry.subscribe(next));
+      expect(host.querySelector('[role="alert"]')).toBeNull();
 
-      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
-        'community.feed.error.title',
-      );
-      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
-
+      render({ hasError: true, cards: [] });
+      const alert = host.querySelector('[role="alert"]');
+      expect(alert).not.toBeNull();
+      expect(alert?.textContent).toContain('community.feed.error.title');
+      expect(alert?.textContent).toContain('community.feed.error.description');
+      const retry = alert?.querySelector<HTMLButtonElement>('button');
+      expect(retry?.textContent).toContain('community.feed.error.retry');
+      retry?.click();
       expect(retries).toHaveLength(1);
+
+      render({ isLoading: true, hasError: true, cards: [] });
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+      expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
+      render();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
     });
+
+    it.each([{}, { q: 'java' }, { tag: 'java' }])(
+      'keeps recovery and pagination for an empty page with positive totals (%j)',
+      filters => {
+        const host = render({
+          cards: [],
+          total: 25,
+          query: { ...QUERY, ...filters, page: 98, size: 12 },
+        });
+        const retries = emitted<void>(next => feed.retry.subscribe(next));
+        const pages = emitted<number>(next => feed.pageChange.subscribe(next));
+        expect(host.textContent).not.toContain('community.feed.empty.title');
+        expect(host.textContent).not.toContain('community.feed.filteredOut.title');
+        expect(host.textContent).toContain('community.feed.pageUnavailable.title');
+        expect(host.textContent).toContain('community.feed.pageUnavailable.description');
+        expect(host.querySelector('generic-pagination')).not.toBeNull();
+        expect(host.querySelector('.results-summary')?.textContent).toContain('0–0 of 25');
+        expect(host.querySelector('generic-pagination')?.textContent).toContain('0–0 of 25');
+        host.querySelector<HTMLButtonElement>('.state-action button')?.click();
+        expect(retries).toHaveLength(1);
+        host
+          .querySelector<HTMLButtonElement>(
+            'generic-pagination button[aria-label="common.pagination.page 1"]',
+          )
+          ?.click();
+        expect(pages).toEqual([0]);
+      },
+    );
 
     it('empty: invites to ask the first question', () => {
       const host = render({ cards: [], total: 0 });
@@ -226,13 +271,22 @@ describe('CommunityFeedComponent', () => {
       expect(tags).toEqual(['java']);
     });
 
+    it('announces only the visible items on a partially filled last page', () => {
+      const host = render({
+        cards: [card('p1')],
+        total: 25,
+        query: { ...QUERY, page: 2, size: 12 },
+      });
+      expect(host.querySelector('.results-summary')?.textContent).toContain('25–25 of 25');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('25–25 of 25');
+    });
+
     it('announces the range shown', () => {
       const host = render({ total: 57, query: { ...QUERY, page: 1 } });
 
       expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
-      expect(host.querySelector('.results-summary')?.textContent).toContain(
-        'community.feed.summary',
-      );
+      expect(host.querySelector('.results-summary')?.textContent).toContain('21–22 of 57');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('21–22 of 57');
     });
   });
 

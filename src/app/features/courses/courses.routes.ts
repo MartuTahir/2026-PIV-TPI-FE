@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -90,6 +91,26 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionSettingsPageComponent,
           ),
       },
+      // «Código HTML»: the professor writes an HTML page for the section and previews it.
+      {
+        path: 'general/sections/:sectionId/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // An HTML page of the course, shown as a web page and never as source.
+      {
+        path: 'general/pages/:contentId',
+        title: titleOf('courses.htmlPage.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',
@@ -113,6 +134,16 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
             m => m.CohortAttemptsPageComponent,
+          ),
+      },
+      {
+        path: 'progress',
+        title: titleOf('dashboard.studentProgress.title'),
+        canActivate: [cohortStudentGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/student-progress-page/student-progress-page.component').then(
+            m => m.StudentProgressPageComponent,
           ),
       },
       {

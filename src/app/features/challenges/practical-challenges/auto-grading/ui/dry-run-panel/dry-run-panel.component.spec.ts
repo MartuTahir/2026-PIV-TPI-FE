@@ -461,6 +461,41 @@ describe('DryRunPanelComponent', () => {
       expect(text()).toContain('Los cambios siguen como borrador');
     });
   });
+
+  describe('suite title (UUID-009)', () => {
+    const removed: DryRunSuiteView = { ...SUITES[0], id: 'suite-7f3a9c', name: null };
+
+    it('labelsASuiteWhoseCardWasRemovedInsteadOfShowingItsId', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [removed] });
+
+      const disclosure = host.querySelector('generic-disclosure');
+      expect(disclosure?.textContent).toContain('Suite sin nombre');
+      expect(text()).not.toContain('suite-7f3a9c');
+    });
+
+    it('keepsTheCardNameWhenTheCardExists', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: SUITES });
+
+      expect(fixture.componentInstance.suiteName(SUITES[0])).toBe('Casos básicos');
+      expect(text()).not.toContain('Suite sin nombre');
+    });
+
+    it('labelsOnlyTheSuitesWithoutName', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [SUITES[0], removed] });
+
+      const titles = Array.from(host.querySelectorAll('generic-disclosure')).map(
+        node => node.textContent ?? '',
+      );
+      expect(titles[0]).toContain('Casos básicos');
+      expect(titles[1]).toContain('Suite sin nombre');
+    });
+
+    it('keepsTheSummaryOfAnUnnamedSuite', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [removed] });
+
+      expect(host.querySelector('generic-disclosure')?.textContent).toContain('30 de 40 pts');
+    });
+  });
 });
 
 describe('DryRunPanelComponent with English i18n', () => {

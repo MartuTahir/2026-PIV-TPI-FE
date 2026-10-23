@@ -23,6 +23,12 @@
   margin-bottom: var(--space-5);
 }
 
+.catalog-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+}
+
 .catalog-form-body {
   display: flex;
   flex-direction: column;

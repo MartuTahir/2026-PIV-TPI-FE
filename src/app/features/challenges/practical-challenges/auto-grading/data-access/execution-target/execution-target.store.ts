@@ -20,9 +20,10 @@ export type ExecutionTargetStatus = 'idle' | 'loading' | 'loaded' | 'failed';
 
 /**
  * How the last assignment went: nothing sent, in flight, done, refused because real submissions
- * exist, or failed.
+ * exist (`409`), refused because the target is no longer assignable (`422`), or failed.
  */
-export type ExecutionTargetSaveStatus = 'idle' | 'saving' | 'saved' | 'locked' | 'failed';
+export type ExecutionTargetSaveStatus =
+  'idle' | 'saving' | 'saved' | 'locked' | 'unavailable' | 'failed';
 
 interface ExecutionTargetState {
   readonly status: ExecutionTargetStatus;
@@ -37,22 +38,36 @@ const initialState: ExecutionTargetState = {
 };
 
 const HTTP_CONFLICT = 409;
+const HTTP_UNPROCESSABLE = 422;
 
 /**
- * Whether the Sandbox refused the change because real submissions exist. The HTTP stack throws
- * either the raw `HttpErrorResponse` or the `ApiError` the auth interceptor builds from the
- * problem body.
+ * HTTP status of a failed request. The HTTP stack throws either the raw `HttpErrorResponse` or the
+ * `ApiError` the auth interceptor builds from the problem body.
  * @param failure thrown value
- * @returns true for a `409`
+ * @returns the status, or undefined when the failure has none (e.g. no network)
  */
-function isConflict(failure: unknown): boolean {
-  const status =
-    failure instanceof HttpErrorResponse
-      ? failure.status
-      : failure instanceof ApiError
-        ? failure.problem.status
-        : undefined;
-  return status === HTTP_CONFLICT;
+function statusOf(failure: unknown): number | undefined {
+  if (failure instanceof HttpErrorResponse) {
+    return failure.status;
+  }
+  return failure instanceof ApiError ? failure.problem.status : undefined;
+}
+
+/**
+ * How a failed assignment is told to the teacher: a `409` means real submissions exist, a `422`
+ * that the chosen target is no longer assignable, anything else is a generic failure.
+ * @param failure thrown value
+ * @returns the save status to keep
+ */
+function failureStatus(failure: unknown): ExecutionTargetSaveStatus {
+  switch (statusOf(failure)) {
+    case HTTP_CONFLICT:
+      return 'locked';
+    case HTTP_UNPROCESSABLE:
+      return 'unavailable';
+    default:
+      return 'failed';
+  }
 }
 
 /**
@@ -140,9 +155,10 @@ export const ExecutionTargetStore = signalStore(
             onSettled?.(true);
           },
           error: (failure: unknown) => {
-            const locked = isConflict(failure);
-            patchState(store, { saveStatus: locked ? 'locked' : 'failed' });
-            if (locked) {
+            const status = failureStatus(failure);
+            patchState(store, { saveStatus: status });
+            if (status !== 'failed') {
+              // The refusal changes what can be picked, so the list is read again.
               load(scope);
             }
             onSettled?.(false);

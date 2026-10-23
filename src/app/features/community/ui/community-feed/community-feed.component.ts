@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { Forum } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
@@ -47,6 +48,7 @@ const SKELETON_CARDS = [0, 1, 2];
   standalone: true,
   imports: [
     CommunityPostCardComponent,
+    ErrorStateComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -140,9 +142,11 @@ export class CommunityFeedComponent {
   protected readonly range = computed(() => {
     const { page, size } = this.query();
     const total = this.total();
+    const offset = page * size;
+    const visible = Math.min(this.cards().length, Math.max(0, total - offset));
     return {
-      from: total === 0 ? 0 : page * size + 1,
-      to: Math.min((page + 1) * size, total),
+      from: visible === 0 ? 0 : offset + 1,
+      to: visible === 0 ? 0 : offset + visible,
       total,
     };
   });

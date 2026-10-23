@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { ParameterHistoryEntry } from './parameter-history.model';
@@ -58,7 +59,8 @@ export class ParameterHistoryService {
     return this.httpService.resource<ParameterHistoryEntry[]>(
       () => {
         const url = buildHistoryUrl(key());
-        return url ? { url, context: skipCaseConversion() } : undefined;
+        // Both screens that read it tell a failure themselves, so no global toast repeats it.
+        return url ? { url, context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) } : undefined;
       },
       { parse: raw => (Array.isArray(raw) ? (raw as WireHistoryEntry[]).map(toHistoryEntry) : []) },
     );

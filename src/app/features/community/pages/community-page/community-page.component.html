@@ -19,7 +19,7 @@
           variant="primary"
           size="md"
           [routerLink]="['new']"
-          [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
+          [queryParams]="editorReturnParams()"
         >
           <generic-icon name="plus" [size]="16" />
           <span>{{ 'community.postEditor.titleQuestion' | t }}</span>

@@ -34,6 +34,7 @@ import {
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
@@ -286,10 +287,13 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
           this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            `No se pudo guardar el umbral de alerta. ${backofficeErrorText(err, this.i18n).message}`,
+          );
         }
       },
     });
@@ -322,9 +326,11 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set('Umbral eliminado correctamente.');
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          `No se pudo eliminar el umbral. ${backofficeErrorText(err, this.i18n).message}`,
+        );
       },
     });
   }

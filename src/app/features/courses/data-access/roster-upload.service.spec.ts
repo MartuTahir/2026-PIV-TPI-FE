@@ -124,7 +124,7 @@ describe('RosterUploadService', () => {
     );
   });
 
-  it('never shows the Problem Details detail of a service without code', async () => {
+  it('uses the screen text and never shows the Problem Details detail of a service without code', async () => {
     http.postResponse = new Observable(subscriber =>
       subscriber.error(
         new ApiError(problem(422, { detail: 'CSV header "institutional_email" not found' }), null),
@@ -342,6 +342,64 @@ describe('RosterUploadService', () => {
 
       expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
         'No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.',
+      );
+    });
+
+    it('falls back to the status text when the 400 body has no message', async () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: { code: 'BAD_REQUEST', status: 400 },
+          }),
+        ),
+      );
+
+      expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
+        'No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.',
+      );
+    });
+
+    it('keeps a 400 with a text body as a non-duplicate failure', async () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: 'institutional_email must be valid',
+          }),
+        ),
+      );
+
+      expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
+        'No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.',
+      );
+    });
+
+    it('keeps a 400 with a null body as a non-duplicate failure', async () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: null,
+          }),
+        ),
+      );
+
+      expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
+        'No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.',
+      );
+    });
+
+    it('falls back to the screen copy when the error keeps its server detail', async () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(new ApiError(problem(400, { detail: 'email: invalid' }), 'validation')),
+      );
+
+      expect(await messageOf(service.importCsv('c', new File(['x'], 'p.csv')))).toBe(
+        'No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido.',
       );
     });
 

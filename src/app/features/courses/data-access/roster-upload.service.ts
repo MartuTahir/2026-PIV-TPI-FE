@@ -44,9 +44,8 @@ export function rosterUploadErrorMessage(
   fallbackKey: string,
 ): string {
   if (error instanceof ApiError) {
-    if (error.hidesServerDetail) {
-      return i18n.t(fallbackKey);
-    }
+    // Without a `code` or an agreed type the contract only has a generic status text: the screen's is better.
+    if (error.hidesServerDetail) return i18n.t(fallbackKey);
     return resolveErrorMessage(i18n, error.problem, error.slug) ?? i18n.t(fallbackKey);
   }
   // A gateway or legacy answer that is not Problem Details still has a status worth telling.
@@ -58,18 +57,16 @@ export function rosterUploadErrorMessage(
 }
 
 /** Message carried by the backend error body, when it has one. */
-function backendMessageOf(error: unknown): string | undefined {
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null) {
-      // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
-      // use `message`. Both are checked so the duplicate is told apart either way.
-      if ('detail' in body && typeof body.detail === 'string' && body.detail) {
-        return body.detail;
-      }
-      if ('message' in body && typeof body.message === 'string') {
-        return body.message;
-      }
+function backendMessageOf(error: HttpErrorResponse): string | undefined {
+  const body: unknown = error.error;
+  if (typeof body === 'object' && body !== null) {
+    // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
+    // use `message`. Both are checked so the duplicate is told apart either way.
+    if ('detail' in body && typeof body.detail === 'string' && body.detail) {
+      return body.detail;
+    }
+    if ('message' in body && typeof body.message === 'string') {
+      return body.message;
     }
   }
   return undefined;

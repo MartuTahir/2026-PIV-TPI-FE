@@ -37,7 +37,11 @@ import {
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
-import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
+import {
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
@@ -51,6 +55,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function settingsErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
   const status = errorStatus(error);
   if (status === 403) return i18n.t('courses.sectionErrors.forbidden');
   if (status === 404) return i18n.t('courses.sectionErrors.notFound');
@@ -60,6 +66,8 @@ function settingsErrorMessage(error: unknown, i18n: I18nPort): string {
 }
 
 function contentErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
   const status = errorStatus(error);
   if (status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
   if (status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
@@ -144,6 +152,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
               (contentDeleteRequested)="askDeleteContent($event)"
+              (htmlPageRequested)="openHtmlPageEditor()"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -480,6 +489,16 @@ export class SectionSettingsPageComponent {
         error: (error: HttpErrorResponse) =>
           this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
+  }
+
+  /** «Código HTML»: writes an HTML page for this section, coming back here once saved. */
+  openHtmlPageEditor(): void {
+    const section = this.section();
+    if (!section) return;
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'html-page'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
   }
 
   publishFile(file: File): void {

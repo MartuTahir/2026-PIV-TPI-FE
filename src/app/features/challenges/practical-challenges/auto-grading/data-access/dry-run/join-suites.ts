@@ -17,8 +17,11 @@ export interface DryRunTestView {
  */
 export interface DryRunSuiteView {
   readonly id: string;
-  /** Name of the card, or the suite id when the card no longer exists. */
-  readonly name: string;
+  /**
+   * Name of the card, or null when the card no longer exists or has no name: the screen labels it,
+   * it never shows the suite id (UUID-009).
+   */
+  readonly name: string | null;
   /** `COMPLETED`, `TIMEOUT`, `OOM` or `ERROR`. */
   readonly status: string;
   readonly earned: number | null;
@@ -26,6 +29,17 @@ export interface DryRunSuiteView {
   readonly passedTests: number | null;
   readonly totalTests: number | null;
   readonly tests: readonly DryRunTestView[];
+}
+
+/**
+ * The trimmed name of a card, or null when it has none.
+ * @param name name of the card, if the card exists
+ * @returns the name to show, or null
+ */
+function cardName(name: string | undefined): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  return trimmed;
 }
 
 /**
@@ -44,7 +58,7 @@ export function joinSuites(
 
   return (result.suites ?? []).map(suite => ({
     id: suite.id,
-    name: nameById.get(suite.id) ?? suite.id,
+    name: cardName(nameById.get(suite.id)),
     status: suite.status,
     earned: suite.score?.earned ?? null,
     max: suite.score?.max ?? null,

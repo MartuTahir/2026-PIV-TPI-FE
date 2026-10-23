@@ -735,7 +735,9 @@ export class PracticalAttemptPageComponent {
         correct ? 'inlineAttempt.result.bugsFound' : 'inlineAttempt.result.bugsMissed',
       );
     }
-    const number = this.view()?.blanks.find(blank => blank.blankId === itemId)?.number ?? itemId;
+    // UUID-016: an id the view does not know is a technical id, never a blank number;
+    // a generic marker keeps the sentence readable without exposing it.
+    const number = this.view()?.blanks.find(blank => blank.blankId === itemId)?.number ?? '?';
     return this.i18n.t(
       correct ? 'inlineAttempt.result.blankRight' : 'inlineAttempt.result.blankWrong',
       {
