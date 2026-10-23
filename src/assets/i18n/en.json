@@ -8771,6 +8771,7 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
+      "viewRankingOf": "View ranking of {{ name }}",
       "courseCount": "1 course",
       "coursesCount": "{{ count }} courses",
       "noun": "courses",
@@ -8864,12 +8865,12 @@
         "badges": "Badges",
         "fileNumber": "File number",
         "mandatory": "Mandatory",
-        "lostLives": "Lost lives"
+        "lostLives": "Lost lives",
+        "percentile": "Percentile"
       },
-      "zone": {
-        "promo": "Promotion candidates",
-        "regular": "Regular",
-        "risk": "Risk zone · pending mandatory activities"
+      "cut": {
+        "p90": "P90 cutoff · promotion zone",
+        "p10": "P10 cutoff · risk zone"
       },
       "state": {
         "promo": "Candidate",
@@ -8948,11 +8949,9 @@
         "mandatory": "Percentage of mandatory course activities completed.",
         "lostLives": "Number of lives lost in challenges with limited attempts.",
         "badges": "Special badges and achievements earned in the course.",
-        "level": "Level reached based on total experience points."
-      },
-      "zoneBadgePromo": "{{ count }} top performing students",
-      "zoneBadgeRisk": "⚠️ {{ count }} at risk",
-      "zoneBadgeRegular": "{{ count }} students"
+        "level": "Level reached based on total experience points.",
+        "percentile": "Share of the course at this place or below it."
+      }
     },
     "detail": {
       "title": "Ranking detail",
@@ -8981,7 +8980,7 @@
       "locked": "Locked",
       "badge": "Badge",
       "open": "See the detail of {{ name }}",
-      "openMine": "See my detail",
+      "coins": "Coins",
       "close": "Close detail",
       "nextPosition": "Next position",
       "streak": "Streak",

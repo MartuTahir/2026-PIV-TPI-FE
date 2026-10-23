@@ -8771,6 +8771,7 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
+      "viewRankingOf": "Ver ranking de {{ name }}",
       "courseCount": "1 curso",
       "coursesCount": "{{ count }} cursos",
       "noun": "cursos",
@@ -8864,12 +8865,12 @@
         "badges": "Insignias",
         "fileNumber": "Legajo",
         "mandatory": "Obligatorios",
-        "lostLives": "Vidas perdidas"
+        "lostLives": "Vidas perdidas",
+        "percentile": "Percentil"
       },
-      "zone": {
-        "promo": "Candidatos a promoción",
-        "regular": "Regulares",
-        "risk": "Zona de riesgo · obligatorios pendientes"
+      "cut": {
+        "p90": "Corte P90 · zona de promoción",
+        "p10": "Corte P10 · zona de riesgo"
       },
       "state": {
         "promo": "Candidato",
@@ -8948,11 +8949,9 @@
         "mandatory": "Porcentaje de actividades obligatorias del curso completadas.",
         "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
         "badges": "Insignias especiales obtenidas en el curso.",
-        "level": "Nivel alcanzado según la experiencia acumulada."
-      },
-      "zoneBadgePromo": "{{ count }} estudiantes destacados",
-      "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
-      "zoneBadgeRegular": "{{ count }} estudiantes"
+        "level": "Nivel alcanzado según la experiencia acumulada.",
+        "percentile": "Porcentaje del curso que está en este puesto o por debajo."
+      }
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -8981,7 +8980,7 @@
       "locked": "Bloqueada",
       "badge": "Insignia",
       "open": "Ver detalle de {{ name }}",
-      "openMine": "Ver mi detalle",
+      "coins": "Monedas",
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
       "streak": "Racha",

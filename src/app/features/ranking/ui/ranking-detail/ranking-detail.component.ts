@@ -10,6 +10,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericIcon,
   GenericProgress,
   GenericStat,
   GenericTitle,
@@ -64,6 +65,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericIcon,
     GenericProgress,
     GenericStat,
     GenericAvatar,
@@ -88,6 +90,9 @@ export class RankingDetailComponent {
    * lives are then shown alone, never against a made-up maximum.
    */
   readonly maxLives = input<number | null>(null);
+
+  /** Coins of the student (RF-RNK-07), from their account; null shows a dash (anonymous rows). */
+  readonly coins = input<number | null>(null);
 
   /**
    * Lives and the course maximum (PAR-12), drawn as hearts like the course card. Null while either

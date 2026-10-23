@@ -16,6 +16,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -97,6 +98,7 @@ interface YearGroup {
     AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -244,17 +246,6 @@ export class RankingCoursePickerComponent {
         return b.startTime - a.startTime || byName(a, b);
       });
   });
-
-  /** Names worn by more than one course: their cards show the period to tell them apart. */
-  private readonly repeatedNames = computed(() => {
-    const seen = new Map<string, number>();
-    for (const c of this.all()) seen.set(c.name, (seen.get(c.name) ?? 0) + 1);
-    return new Set([...seen].filter(([, count]) => count > 1).map(([name]) => name));
-  });
-
-  protected isRepeated(course: PickerCourse): boolean {
-    return this.repeatedNames().has(course.name);
-  }
 
   protected readonly total = computed(() => this.matching().length);
   protected readonly pageSize = computed(() => PAGE_SIZE[this.view()]);

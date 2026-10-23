@@ -16,7 +16,12 @@ import type { CohortParticipant as GroupParticipant } from '../../../courses/dat
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-participant.models';
 import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
-import { RankingDataPort, RankingFailure, RankingLoadError } from '../ranking-data.port';
+import {
+  RankingAccount,
+  RankingDataPort,
+  RankingFailure,
+  RankingLoadError,
+} from '../ranking-data.port';
 import { RankingGroupMembers, RankingView, StaffRankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
@@ -273,19 +278,29 @@ export class HttpRankingAdapter extends RankingDataPort {
       .pipe(map(response => response.data?.currentLives ?? null));
   }
 
-  /** PAR-12 of the course, from the student's Accounting account (raw body, no envelope). */
-  override getMaxLives(
+  /** PAR-12 of the course and the coins, from the student's Accounting account (raw body). */
+  override getAccount(
     courseCohortId: string,
     studentId: string,
     isOwn: boolean,
-  ): Observable<number | null> {
+  ): Observable<RankingAccount | null> {
     const url = isOwn
       ? ACCOUNTING_ENDPOINTS.myAccount(courseCohortId)
       : ACCOUNTING_ENDPOINTS.studentAccount(courseCohortId, studentId);
-    return this.http.get<Pick<BackendAccountState, 'maxLives'>>(url, quiet()).pipe(
-      map(account => (account?.maxLives && account.maxLives > 0 ? account.maxLives : null)),
-      catchError(() => of(null)),
-    );
+    return this.http
+      .get<Partial<Pick<BackendAccountState, 'maxLives' | 'availableBalance'>> | null>(url, quiet())
+      .pipe(
+        map(account =>
+          account
+            ? {
+                maxLives: account.maxLives && account.maxLives > 0 ? account.maxLives : null,
+                coins:
+                  typeof account.availableBalance === 'number' ? account.availableBalance : null,
+              }
+            : null,
+        ),
+        catchError(() => of(null)),
+      );
   }
 
   /** The own row shows the session's name and the "My character" avatar. */

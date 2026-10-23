@@ -148,18 +148,40 @@
 }
 
 .podium-section {
-  margin: var(--space-2) 0;
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+/* The stage: the three steps rest on one floor. */
+.podium-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4) 0;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(
+      ellipse at 50% 100%,
+      color-mix(in srgb, var(--accent-gold-fill) 18%, transparent),
+      transparent 70%
+    ),
+    color-mix(in srgb, var(--tpi-primary) 5%, var(--tpi-surface));
+  border: 1px solid var(--tpi-border);
+  overflow: hidden;
 }
 
 /*
  * A podium: silver, gold, bronze, with gold in the middle and taller, the steps resting on one
- * line. Narrow screens stack them in place order (gold first).
+ * line. Narrow screens keep the three steps side by side, smaller.
  */
 .podium-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
-  gap: var(--space-4);
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  max-width: 44rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -177,93 +199,42 @@
   order: 3;
 }
 
-.podium-empty {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-@media (width <= 40rem) {
-  .podium-strip {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .podium-step.step-gold {
-    order: 0;
-  }
-}
-
 .podium-card {
-  border-radius: var(--radius-card);
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
-  min-height: 12.5rem;
-  transition:
-    transform 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.podium-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--tpi-primary);
-  box-shadow: var(--shadow-card);
-}
-
-.podium-card.gold {
-  border-color: color-mix(in srgb, var(--accent-gold-fill) 50%, var(--tpi-border));
-  background: color-mix(in srgb, var(--accent-gold-fill) 8%, var(--tpi-surface));
-}
-
-.podium-card.silver {
-  border-color: color-mix(in srgb, var(--tpi-border) 80%, var(--tpi-text));
-  background: color-mix(in srgb, var(--tpi-border) 12%, var(--tpi-surface));
-}
-
-.podium-card.bronze {
-  border-color: color-mix(in srgb, var(--tpi-warning) 40%, var(--tpi-border));
-  background: color-mix(in srgb, var(--tpi-warning) 6%, var(--tpi-surface));
-}
-
-.podium-step.step-gold .podium-card {
-  min-height: 14.5rem;
-}
-
-/* A place nobody reached yet keeps its step, quiet. */
-.podium-card.empty {
-  border-style: dashed;
-  opacity: 0.75;
-}
-
-.podium-card-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  align-items: stretch;
+  min-width: 0;
 }
 
-.podium-medal {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.podium-medal.gold {
-  color: var(--accent-gold);
-}
-
-.podium-medal.silver {
-  color: var(--tpi-text-secondary);
-}
-
-.podium-medal.bronze {
-  color: var(--tpi-warning);
-}
-
-.podium-top-bar {
+/* The character, alone above its step. */
+.podium-character {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 5.5rem;
+  padding-bottom: var(--space-2);
+  transition: transform 0.2s ease;
+}
+
+.podium-card:hover .podium-character {
+  transform: translateY(-4px);
+}
+
+.podium-name {
+  max-width: 100%;
+  margin: auto 0 0;
+  padding-top: var(--space-3);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--tpi-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium-shared {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .podium-xp-pill {
@@ -288,37 +259,114 @@
   color: var(--tpi-text-secondary);
 }
 
-.podium-user-section {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-}
-
-.podium-user-info {
+/*
+ * The step: a block whose height tells the place. The medal and the place sit at its top; who
+ * holds it, the XP and the button sit at its bottom, so the three steps read on the same lines.
+ */
+.podium-block {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
   gap: var(--space-1);
   min-width: 0;
-  flex: 1 1 auto;
+  padding: var(--space-3) var(--space-2);
+  text-align: center;
+  border: 1px solid var(--tpi-border);
+  border-bottom: none;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: color-mix(in srgb, var(--tpi-border) 30%, var(--tpi-surface));
+  box-shadow: inset 0 4px 0 color-mix(in srgb, var(--tpi-text) 10%, transparent);
 }
 
-.podium-name {
-  margin: 0;
+.podium-card.gold .podium-block {
+  min-height: 15rem;
+  border-color: color-mix(in srgb, var(--accent-gold-fill) 60%, var(--tpi-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-gold-fill) 45%, var(--tpi-surface)),
+    color-mix(in srgb, var(--accent-gold-fill) 15%, var(--tpi-surface))
+  );
+}
+
+.podium-card.silver .podium-block {
+  min-height: 13rem;
+  border-color: color-mix(in srgb, var(--tpi-text-secondary) 45%, var(--tpi-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tpi-text-secondary) 30%, var(--tpi-surface)),
+    color-mix(in srgb, var(--tpi-text-secondary) 10%, var(--tpi-surface))
+  );
+}
+
+.podium-card.bronze .podium-block {
+  min-height: 11.5rem;
+  border-color: color-mix(in srgb, var(--tpi-warning) 50%, var(--tpi-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tpi-warning) 35%, var(--tpi-surface)),
+    color-mix(in srgb, var(--tpi-warning) 10%, var(--tpi-surface))
+  );
+}
+
+.podium-medal-icon {
   font-size: var(--fs-h3);
-  font-weight: 700;
-  color: var(--tpi-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1;
 }
 
-.podium-card-footer {
-  margin-top: auto;
+.podium-place {
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tpi-text);
+}
+
+/* The own step stands out with the focus color of the platform. */
+.podium-card.me .podium-block {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
+/* A place nobody reached yet keeps its step, quiet. */
+.podium-card.empty .podium-block {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.podium-empty {
+  margin: auto 0 0;
+  text-align: center;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .podium-action-btn {
-  width: 100%;
+  margin-top: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .podium-stage {
+    padding-inline: var(--space-2);
+  }
+
+  .podium-name {
+    font-size: var(--fs-small);
+  }
+
+  .podium-place {
+    font-size: var(--fs-h2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .podium-character {
+    transition: none;
+  }
+
+  .podium-card:hover .podium-character {
+    transform: none;
+  }
 }
 
 .leaderboard-stream {
@@ -329,99 +377,6 @@
   padding: 0;
   list-style: none;
   width: 100%;
-}
-
-.zone-enclosure {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-  border-radius: var(--radius-card);
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.zone-enclosure.zone-none {
-  border: none;
-  background: transparent;
-  padding: 0;
-}
-
-.zone-enclosure.zone-regular {
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
-  padding: var(--space-3);
-}
-
-.zone-enclosure.zone-promo {
-  border: 1px solid color-mix(in srgb, var(--tpi-success) 55%, var(--tpi-border));
-  background: color-mix(in srgb, var(--tpi-success) 6%, var(--tpi-surface));
-  padding: var(--space-3);
-}
-
-.zone-enclosure.zone-promo:hover {
-  border-color: color-mix(in srgb, var(--tpi-success) 40%, var(--tpi-border));
-  box-shadow: var(--shadow-card);
-}
-
-.zone-enclosure.zone-risk {
-  border: 1px solid color-mix(in srgb, var(--tpi-danger) 55%, var(--tpi-border));
-  background: color-mix(in srgb, var(--tpi-danger) 6%, var(--tpi-surface));
-  padding: var(--space-3);
-}
-
-.zone-enclosure.zone-risk:hover {
-  border-color: color-mix(in srgb, var(--tpi-danger) 40%, var(--tpi-border));
-  box-shadow: var(--shadow-card);
-}
-
-.zone-enclosure-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  gap: var(--space-2);
-}
-
-.zone-enclosure-header.header-regular {
-  background: color-mix(in srgb, var(--tpi-border) 20%, var(--tpi-surface));
-  border: 1px solid var(--tpi-border);
-}
-
-.zone-enclosure-header.header-promo {
-  background: color-mix(in srgb, var(--tpi-success) 8%, var(--tpi-surface));
-  border: 1px solid color-mix(in srgb, var(--tpi-success) 20%, var(--tpi-border));
-}
-
-.zone-enclosure-header.header-risk {
-  background: color-mix(in srgb, var(--tpi-danger) 8%, var(--tpi-surface));
-  border: 1px solid color-mix(in srgb, var(--tpi-danger) 20%, var(--tpi-border));
-}
-
-.zone-enclosure-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.zone-heading {
-  margin: 0;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--tpi-text);
-}
-
-.zone-neon-dot {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .zone-neon-dot {
-    animation: none;
-  }
 }
 
 .zone-rows-list {
@@ -529,11 +484,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.podium-shared {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
 }
 
 .row-filenumber {
@@ -644,7 +594,7 @@ td {
   vertical-align: middle;
 }
 
-tbody tr:not(.zone) {
+tbody tr:not(.cut, .rank-gap) {
   height: 3.5rem;
 }
 
@@ -762,21 +712,45 @@ tr.me td {
   border-top: 2px dashed var(--tpi-border);
 }
 
+/* RF-RNK-04: the P90 and P10 cutoffs, a labelled dashed rule between two rows. */
+.cut {
+  list-style: none;
+}
+
+.cut-p90 {
+  color: var(--tpi-success);
+}
+
+.cut-p10 {
+  color: var(--tpi-danger);
+}
+
+.cut-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.cut-rule::before,
+.cut-rule::after {
+  content: '';
+  flex: 1;
+  border-top: 2px dashed currentcolor;
+}
+
+tr.cut td {
+  padding: var(--space-1) var(--space-3);
+  border-bottom: none;
+}
+
 tr.rank-gap td {
   height: var(--space-3);
   padding: 0;
   border-top: 2px dashed var(--tpi-border);
-}
-
-tr.zone td {
-  text-align: center;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--tpi-text-secondary);
-  background: var(--tpi-bg);
-  border-top: 1px solid var(--tpi-border);
-  border-bottom: 1px solid var(--tpi-border);
 }
 
 /* Same highlight in the table: green candidates (RF-RNK-05), red risk (RF-RNK-06). */
@@ -788,46 +762,12 @@ tr.row-standing-risk td {
   background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
 }
 
-tr.zone.promo td {
-  color: var(--tpi-success);
-  background: color-mix(in srgb, var(--tpi-success) 10%, var(--tpi-surface));
-  border-top: 2px solid var(--tpi-success);
-  border-bottom: 2px solid var(--tpi-success);
-}
-
-tr.zone.risk td {
-  color: var(--tpi-danger);
-  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
-  border-top: 2px solid var(--tpi-danger);
-  border-bottom: 2px solid var(--tpi-danger);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--tpi-danger) 24%, transparent);
-}
-
 tr.row-standing-promo td:first-child {
   border-left: 4px solid var(--tpi-success);
 }
 
 tr.row-standing-risk td:first-child {
   border-left: 4px solid var(--tpi-danger);
-}
-
-.table-zone-neon {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  margin-right: var(--space-2);
-  vertical-align: middle;
-}
-
-tr.zone.risk .table-zone-neon {
-  background: var(--tpi-danger);
-  box-shadow: 0 0 6px var(--tpi-danger);
-}
-
-tr.zone.promo .table-zone-neon {
-  background: var(--tpi-success);
-  box-shadow: 0 0 6px var(--tpi-success);
 }
 
 .visually-hidden {
@@ -890,5 +830,3 @@ tr.zone.promo .table-zone-neon {
 .pagination generic-pagination {
   width: 100%;
 }
-
-/*# sourceMappingURL=ranking-page.component.css.map */

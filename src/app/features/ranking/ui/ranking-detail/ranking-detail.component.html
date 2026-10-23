@@ -46,6 +46,16 @@
     @if (!showsBadgeList()) {
       <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
     }
+    <!-- Coins with the coin and the gold of the course card. -->
+    <div class="rk-detail-coins">
+      <span class="rk-detail-lives-label">
+        <generic-icon name="coin" [size]="16" />
+        {{ 'ranking.detail.coins' | t }}
+      </span>
+      <strong class="rk-detail-coins-value" [class.known]="coins() !== null">
+        {{ coins() ?? '—' }}
+      </strong>
+    </div>
     <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
     <!-- Lives with the hearts of the world and the inventory; the number while the maximum of the
          course is unknown, a dash while the lives themselves are. -->
