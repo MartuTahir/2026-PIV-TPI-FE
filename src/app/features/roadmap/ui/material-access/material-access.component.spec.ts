@@ -63,10 +63,10 @@ describe('MaterialAccessComponent', () => {
     );
   });
 
-  it('shows an unknown type as Courses sent it', () => {
+  it('gives an unknown type a neutral name', () => {
     const { root } = setup({ ...PUBLISHED, type: 'PODCAST' });
 
-    expect(root.textContent).toContain('PODCAST');
+    expect(root.textContent).toContain('Material complementario');
   });
 
   it('says so in text for a draft and offers no link', () => {
@@ -356,7 +356,7 @@ describe('MaterialAccessComponent', () => {
     const { root } = setup(PUBLISHED, { failed: true });
 
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-      'No pudimos abrir el material, intentá de nuevo',
+      'No pudimos abrir el material.',
     );
   });
 });

@@ -225,7 +225,10 @@ function supportsWebgl(): boolean {
         </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
-      <generic-empty-state [title]="'worldsPage.loadError' | t">
+      <generic-empty-state
+        [title]="'worldsPage.loadError' | t"
+        [description]="'worldsPage.loadErrorHint' | t"
+      >
         <generic-button action variant="ghost" size="sm" (click)="store.reload()">
           {{ 'worldsPage.retry' | t }}
         </generic-button>

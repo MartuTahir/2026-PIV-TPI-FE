@@ -1414,7 +1414,7 @@ describe('RoadmapStore', () => {
       store.moveActivityTo(section.id, first.id, third.id, false, onOk);
 
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('no se pudieron quitar'));
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('no pudimos quitar'));
       expect(onOk).toHaveBeenCalledOnce();
     });
   });
