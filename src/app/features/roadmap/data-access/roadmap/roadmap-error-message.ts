@@ -10,7 +10,7 @@ export interface RoadmapFieldError {
 
 /** What a failed roadmap request may carry for the user, read by shape (adapter errors). */
 interface RoadmapErrorDetails {
-  detail?: string;
+  status?: number;
   backendCode?: string;
   fieldErrors?: readonly RoadmapFieldError[];
 }
@@ -22,8 +22,8 @@ const VALIDATION_ERROR = 'VALIDATION_ERROR';
 const NAME_MIN_LENGTH = 3;
 const NAME_MAX_LENGTH = 80;
 
-/** A UUID anywhere in a text: a backend detail that carries one must not reach the user. */
-const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** Code the backend uses when a node name is already taken in its unit. */
+const DUPLICATE_NAME = 'ROADMAP_NODE_DUPLICATE_NAME';
 
 function detailsOf(err: unknown): RoadmapErrorDetails | undefined {
   return typeof err === 'object' && err !== null ? err : undefined;
@@ -37,9 +37,10 @@ function numberOr(value: unknown, fallback: number): number {
  * Message shown to the teacher when a roadmap request fails. It never shows the technical text
  * of the adapter ("Roadmap addActivity failed: …"):
  * - a validation error of the name says what the name needs;
- * - any other backend error shows the backend's own `detail`, which is already in Spanish,
- *   unless it carries a UUID;
+ * - a duplicated node name, a 403, a 404 and a 409 get their own translated explanation;
  * - otherwise, the translated `fallback` of the operation.
+ * The backend's own `detail` is never shown: it may name internal entities, carry ids or be in
+ * English.
  * @param err error received from the port
  * @param fallback translated message of the operation (e.g. "No se pudo agregar el contenido")
  * @param i18n translation port
@@ -55,9 +56,15 @@ export function roadmapErrorMessage(err: unknown, fallback: string, i18n: I18nPo
     });
   }
   if (details?.backendCode === VALIDATION_ERROR) return fallback;
-  const detail = details?.detail?.trim();
-  // An empty detail also falls back: ?? would keep the blank string.
-  return detail !== undefined && detail.length > 0 && !UUID_IN_TEXT.test(detail)
-    ? detail
-    : fallback;
+  if (details?.backendCode === DUPLICATE_NAME) return i18n.t('roadmapStore.errorDuplicateName');
+  switch (details?.status) {
+    case 403:
+      return i18n.t('roadmapStore.errorForbidden');
+    case 404:
+      return i18n.t('roadmapStore.errorNotFound');
+    case 409:
+      return i18n.t('roadmapStore.errorConflict');
+    default:
+      return fallback;
+  }
 }

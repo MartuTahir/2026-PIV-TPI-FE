@@ -38,34 +38,39 @@ describe('roadmapErrorMessage', () => {
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
   });
 
-  it("shows the backend's own detail, already in Spanish, for a business error", () => {
+  it('explains a duplicated node name in its own words, not with the backend detail', () => {
     const err = new RoadmapApiError('addActivity', 409, 'unknown', 'x', {
       detail: 'Ya hay un nodo activo con el nombre CI/CD en esta sección.',
       backendCode: 'ROADMAP_NODE_DUPLICATE_NAME',
     });
 
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(
-      'Ya hay un nodo activo con el nombre CI/CD en esta sección.',
+      'Ya hay un nodo con ese nombre en esta sección. Elegí otro nombre.',
     );
   });
 
-  it('falls back when the backend detail carries a UUID', () => {
-    const err = new RoadmapApiError('addActivity', 404, 'unknown', 'x', {
-      detail: 'No existe la sección 123e4567-e89b-12d3-a456-426614174000.',
-      backendCode: 'ROADMAP_SECTION_NOT_FOUND',
+  it('never shows the raw backend detail, even when it is in Spanish', () => {
+    const err = new RoadmapApiError('addActivity', 500, 'unknown', 'x', {
+      detail: 'Falló la consulta a tpi-courses para la sección de Materias.',
+      backendCode: 'ROADMAP_INTERNAL',
     });
 
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
   });
 
-  it('also catches an upper-case UUID in the middle of a longer detail', () => {
-    const err = new RoadmapApiError('addActivity', 409, 'unknown', 'x', {
-      detail:
-        'El nodo 123E4567-E89B-12D3-A456-426614174000 ya tiene progreso y no se puede borrar.',
-      backendCode: 'ROADMAP_NODE_HAS_PROGRESS',
-    });
+  it('maps a 403, a 404 and a 409 to translated explanations that say what to do', () => {
+    const detail = 'No existe la sección 123e4567-e89b-12d3-a456-426614174000.';
+    const of = (status: number): string =>
+      roadmapErrorMessage(
+        new RoadmapApiError('addActivity', status, 'unknown', 'x', { detail }),
+        FALLBACK,
+        i18n,
+      );
 
-    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
+    expect(of(403)).toBe('No tenés permiso para hacer este cambio en el roadmap.');
+    expect(of(404)).toContain('Recargá la página');
+    expect(of(409)).toContain('Recargá la página');
+    for (const status of [403, 404, 409]) expect(of(status)).not.toContain('123e4567');
   });
 
   it('falls back to the translated message, never to the technical text of the adapter', () => {
@@ -94,6 +99,14 @@ describe('roadmapErrorMessage', () => {
     expect(err.message).toContain('addActivity');
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(
       'El nombre tiene que tener entre 3 y 80 caracteres.',
+    );
+  });
+  it('keeps the existing unit and created-challenge messages free of internal service names (audit ERR-280, ERR-281)', () => {
+    expect(i18n.t('roadmapNodes.unitMissing')).toBe(
+      'Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.',
+    );
+    expect(i18n.t('roadmapNodes.createdChallengeMissing')).toBe(
+      'No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.',
     );
   });
 });

@@ -201,6 +201,9 @@ function errorCode(rawType: string, bodyCode: unknown): string {
   return rawType || 'unknown';
 }
 
+/** Neutral text for a failed request that carries no problem+json `detail` nor `title`. */
+const GENERIC_ERROR_MESSAGE = 'Error de comunicación con el servicio de roadmap';
+
 /** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
 export function toRoadmapApiError(
   operation: string,
@@ -221,7 +224,9 @@ export function toRoadmapApiError(
   // The interceptor camelCases every response and error body, so the service's `trace_id`
   // reaches this adapter as `traceId`.
   const traceId = typeof body?.traceId === 'string' ? body.traceId : undefined;
-  const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
+  // Never `error.message`: for a non-problem response it is the transport text ("Http failure
+  // response for http://…"), which must not travel up to any message. Status and code stay.
+  const message = detail ?? title ?? GENERIC_ERROR_MESSAGE;
   return new RoadmapApiError(operation, status, code, message, {
     detail,
     backendCode: typeof body?.code === 'string' ? body.code : undefined,

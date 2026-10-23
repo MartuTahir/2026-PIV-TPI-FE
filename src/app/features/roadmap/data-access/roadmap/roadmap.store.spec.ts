@@ -78,6 +78,46 @@ describe('RoadmapStore', () => {
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
   });
 
+  it('loadCourses() flags a course whose roadmap cannot be read instead of faking 0 units', async () => {
+    store.open(COURSE_SEED_ID);
+    const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    const real = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id, ...rest) =>
+      id === OTHER_COURSE
+        ? throwError(() => Object.assign(new Error('boom'), { status: 500 }))
+        : real(id, ...rest),
+    );
+    await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+    store.loadCourses();
+
+    expect(store.courses().find(c => c.courseCohortId === OTHER_COURSE)?.loadFailed).toBe(true);
+    expect(store.courses().find(c => c.courseCohortId === COURSE_SEED_ID)?.loadFailed).toBeFalsy();
+    expect(feedback).toHaveBeenCalledWith(
+      expect.stringContaining('No pudimos cargar la estructura'),
+    );
+  });
+
+  it('loadCourses() keeps a course without a roadmap yet (404) as really empty, with no warning', async () => {
+    store.open(COURSE_SEED_ID);
+    const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    const real = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id, ...rest) =>
+      id === OTHER_COURSE
+        ? throwError(() => Object.assign(new Error('missing'), { status: 404 }))
+        : real(id, ...rest),
+    );
+    await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+    store.loadCourses();
+
+    expect(store.courses().find(c => c.courseCohortId === OTHER_COURSE)).toMatchObject({
+      sections: 0,
+      nodes: 0,
+    });
+    expect(feedback).not.toHaveBeenCalled();
+  });
+
   it('createCourse() creates the course, reloads the list and returns it', () => {
     let created = '';
 
@@ -525,6 +565,32 @@ describe('RoadmapStore', () => {
       if (state.status !== 'error') throw new Error('expected an error state');
       expect(state.retryable).toBe(false);
       expect(state.message).not.toContain('inconsistente');
+    });
+
+    // 404 is left out: `syncNothing` still names Materias (tracked by a different audit row)
+    it.each([400, 403, 409, 500, 503])(
+      'never names the backend services in the message of a failed sync (%i)',
+      status => {
+        store.open(COURSE_SEED_ID);
+        failWith(status);
+
+        store.syncSections();
+
+        const state = store.sectionSync();
+        if (state.status !== 'error') throw new Error('expected an error state');
+        expect(state.message).not.toMatch(/Materias|Motor|backend/i);
+      },
+    );
+
+    it('tells the teacher to wait and try again when the course contents do not answer (503)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(503);
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.message).toContain('Intentá de nuevo más tarde');
     });
 
     it('logs the backend trace id of a rejected sync, to correlate it with support', () => {
