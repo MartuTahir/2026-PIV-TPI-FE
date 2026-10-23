@@ -1,13 +1,18 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { StaffInvitationService } from './staff-invitation.service';
 
 class HttpStub {
   calls: { method: string; path: string; body?: unknown }[] = [];
-  post<T>(path: string, body: unknown): Observable<T> {
+  /** Whether each call asked the interceptor to skip its global error toast, in call order. */
+  skipsToast: boolean[] = [];
+  post<T>(path: string, body: unknown, options?: { context?: HttpContext }): Observable<T> {
     this.calls.push({ method: 'POST', path, body });
+    this.skipsToast.push(options?.context?.get(SKIP_ERROR_TOAST) ?? false);
     return of({} as T);
   }
 }
@@ -63,5 +68,7 @@ describe('StaffInvitationService', () => {
         body: { token: 'secret' },
       },
     ]);
+    // The page shows peek, registration and verification errors inline; resend stays generic.
+    expect(http.skipsToast).toEqual([true, true, true, false]);
   });
 });

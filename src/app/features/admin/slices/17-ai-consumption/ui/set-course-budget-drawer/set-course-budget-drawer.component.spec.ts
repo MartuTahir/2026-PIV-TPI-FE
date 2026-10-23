@@ -75,14 +75,112 @@ describe('SetCourseBudgetDrawerComponent', () => {
     );
   });
 
+  const dialogButton = (label: string): HTMLButtonElement | undefined =>
+    Array.from(
+      host().querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal [role="alertdialog"] button',
+      ),
+    ).find(button => (button.textContent ?? '').includes(label));
+
+  /** Accepts the confirmation dialog with a click on its confirm button. */
+  function confirm(): void {
+    dialogButton('Confirmar total')?.click();
+    fixture.detectChanges();
+  }
+
   it('emits the payload with the amount as an exact string when both fields are valid', () => {
     // GIVEN / WHEN
     setAmount('50.0000');
     setReason('Cuatrimestre 2026');
     save();
 
+    // THEN: nothing is sent until the admin confirms
+    expect(submitted).toEqual([]);
+    expect(component.confirmOpen()).toBe(true);
+
+    // WHEN
+    confirm();
+
     // THEN
     expect(submitted).toEqual([{ totalUsd: '50.0000', reason: 'Cuatrimestre 2026' }]);
+  });
+
+  it('does not open the confirmation nor emit with a total over the ceiling', () => {
+    // GIVEN / WHEN
+    setAmount('100000000');
+    setReason('vale');
+    save();
+
+    // THEN
+    expect(component.confirmOpen()).toBe(false);
+    expect(submitted).toEqual([]);
+    expect(component.amountError()).not.toBe('');
+  });
+
+  it('shows the course and the formatted total in the confirmation', () => {
+    // GIVEN / WHEN
+    setAmount('1234.5');
+    setReason('Ajuste');
+    save();
+
+    // THEN
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog?.textContent).toContain('Curso sin nombre');
+    expect(dialog?.textContent).toContain('US$ 1.234,50');
+  });
+
+  it('starts the focus on cancel, so a second Enter from the form does not confirm', async () => {
+    // GIVEN / WHEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+    await fixture.whenStable();
+
+    // THEN
+    expect(document.activeElement?.textContent).toContain('Cancelar');
+    expect(document.activeElement?.closest('[role="alertdialog"]')).not.toBeNull();
+  });
+
+  it('keeps the form and sends nothing when the confirmation is cancelled', () => {
+    // GIVEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+
+    // WHEN
+    dialogButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(submitted).toEqual([]);
+    expect(closedCount).toBe(0);
+    expect(component.amount()).toBe('50');
+    expect(component.reason()).toBe('Ajuste');
+  });
+
+  it('does not close the drawer when Esc dismisses the confirmation', () => {
+    // GIVEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+
+    // WHEN
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    // THEN: the dialog is gone, the drawer stays with what was typed
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(closedCount).toBe(0);
+    expect(component.amount()).toBe('50');
+  });
+
+  it('accepts the ceiling itself', () => {
+    // GIVEN / WHEN
+    setAmount('99999999.9999');
+
+    // THEN
+    expect(component.amountError()).toBe('');
   });
 
   it('does not emit again while the mutation is in flight (Enter double submit)', () => {
@@ -92,10 +190,15 @@ describe('SetCourseBudgetDrawerComponent', () => {
     fixture.componentRef.setInput('sending', true);
     fixture.detectChanges();
 
-    // WHEN: the form fires submit too (e.g. Enter on the input)
-    save();
+    // WHEN: the form fires submit while the save button is disabled (Enter on the input)
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
 
-    // THEN: no second payload, one version only
+    // THEN: no confirmation to accept and no payload, one version only
+    expect(component.confirmOpen()).toBe(false);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
     expect(submitted).toEqual([]);
   });
 
@@ -148,6 +251,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
     setAmount('  16.75  ');
     setReason('  Ajuste  ');
     save();
+    confirm();
 
     // THEN
     expect(submitted).toEqual([{ totalUsd: '16.75', reason: 'Ajuste' }]);
