@@ -178,10 +178,15 @@ describe('SetCourseBudgetDrawerComponent', () => {
     fixture.componentRef.setInput('sending', true);
     fixture.detectChanges();
 
-    // WHEN: the form fires submit too (e.g. Enter on the input)
-    save();
+    // WHEN: the form fires submit while the save button is disabled (Enter on the input)
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
 
-    // THEN: no second payload, one version only
+    // THEN: no confirmation to accept and no payload, one version only
+    expect(component.confirmOpen()).toBe(false);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
     expect(submitted).toEqual([]);
   });
 

@@ -17,10 +17,9 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { compareUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
+import { compareUsd, DecimalUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
 import { CourseBudgetRequest } from '../../data-access/ai-consumption.models';
 import { courseLabelOf } from '../../data-access/ai-consumption-format';
 
@@ -34,7 +33,7 @@ export const INVALID_AMOUNT_KEY = 'admin.aiConsumption.users.budget.invalidAmoun
 export const MAXIMUM_USD_KEY = 'admin.aiConsumption.users.budget.maximumUsd';
 
 /** Highest total an admin can set: eight integer digits and four decimals. */
-export const MAX_TOTAL_USD = '99999999.9999';
+export const MAX_TOTAL_USD: DecimalUsd = '99999999.9999';
 
 /** Translation key of the "reason is mandatory" message. */
 export const REASON_REQUIRED_KEY = 'admin.aiConsumption.users.budget.reasonRequired';
@@ -45,8 +44,9 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
 /**
  * Drawer where the ADMIN sets the total budget of a course ("Fijar total del curso"). The amount
  * is the whole total, not an increment; it travels as an exact decimal string (`DecimalUsd`) and
- * the `reason` is mandatory. On send it emits the payload; the page performs the `PUT` and reports
- * success or a failure per field (the amount when the service refuses it with `minimum_usd`).
+ * the `reason` is mandatory. Saving asks for a confirmation of the course and the total, and only
+ * the confirmation emits the payload; the page performs the `PUT` and reports success or a failure
+ * per field (the amount when the service refuses it with `minimum_usd`).
  */
 @Component({
   selector: 'app-set-course-budget-drawer',
@@ -57,7 +57,6 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
     GenericDrawer,
     GenericInput,
     GenericTextarea,
-    OverlayFocusDirective,
     TPipe,
   ],
   template: `
@@ -193,7 +192,10 @@ export class SetCourseBudgetDrawerComponent {
     });
   }
 
-  /** Error of the amount: an invalid shape, or the minimum when the amount is still below it. */
+  /**
+   * Error of the amount: an invalid shape, a total over the ceiling, or the minimum when the amount
+   * is still below it.
+   */
   readonly amountError = computed(() => {
     const min = this.minimumUsd();
     const value = this.amount();
@@ -267,6 +269,9 @@ export class SetCourseBudgetDrawerComponent {
 
   /** The admin confirmed the total: emits the payload. */
   protected send(): void {
+    if (this.sending()) {
+      return;
+    }
     const value = this.amount().trim();
     this.submitted.emit({ totalUsd: value, reason: this.reason().trim() });
   }
