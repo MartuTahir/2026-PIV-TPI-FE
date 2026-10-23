@@ -19267,9 +19267,9 @@
     },
     "errors": {
       "title": "Error loading attempts",
-      "forbidden": "You do not have teaching permissions for this course",
+      "forbidden": "You don't have permission to view the attempts of this course. Ask the teaching team for access.",
       "notFound": "The challenge or course was not found",
-      "serviceUnavailable": "The service is currently unavailable. Please try again later.",
+      "serviceUnavailable": "The service is not available right now. Try again in a few minutes.",
       "generic": "An error occurred while loading student attempts."
     }
   },

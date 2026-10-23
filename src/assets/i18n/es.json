@@ -19267,9 +19267,9 @@
     },
     "errors": {
       "title": "Error al cargar intentos",
-      "forbidden": "No tienes permisos docentes sobre este curso",
+      "forbidden": "No tenés permisos para consultar los intentos de este curso. Solicitá acceso al equipo docente.",
       "notFound": "El desafío o curso no fue encontrado",
-      "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
+      "serviceUnavailable": "El servicio no está disponible en este momento. Volvé a probar en unos minutos.",
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
   },
