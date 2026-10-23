@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ErrorTypeSlug,
+  ProblemDetails,
+} from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUser, ChangeRoleRequest } from '../../data-access/admin-users.model';
@@ -199,5 +203,27 @@ describe('UserRolePageComponent', () => {
 
     expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
     expect(compiled.textContent).toContain('No pudimos cambiar el rol. Probá de nuevo.');
+  });
+
+  it('tells the admin when the user no longer exists instead of inviting a retry', () => {
+    changeRoleResult = throwError(
+      () =>
+        new ApiError(
+          {
+            ...LAST_ADMIN_PROBLEM,
+            type: 'https://tpi.utn.frc/errors/user-not-found',
+            status: 404,
+            detail: 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found',
+          },
+          'user-not-found' as ErrorTypeSlug,
+        ),
+    );
+    select('STUDENT');
+
+    submit();
+
+    expect(compiled.textContent).toContain('Ese usuario ya no existe. Actualizá la lista.');
+    expect(compiled.textContent).not.toContain('Probá de nuevo');
+    expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
   });
 });

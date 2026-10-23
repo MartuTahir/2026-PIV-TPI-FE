@@ -513,6 +513,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     show('Habilitados');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
+    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
     expect(compiled.querySelector('generic-pagination')).toBeNull();
     click('Reintentar');
     loadPage(0);
@@ -571,6 +572,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     show('Habilitados');
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
+    expect(compiled.textContent).toContain(
+      'La lista cambió mientras la recorrías. Volvé a cargarla.',
+    );
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
@@ -597,13 +601,16 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
+    expect(compiled.textContent).toContain(
+      'La lista cambió mientras la recorrías. Volvé a cargarla.',
+    );
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information.length).toBe(1);
     click('Reintentar');
     loadPage(0);
   });
 
-  it('does not retry non-validation errors on a non-zero page and hides their problem detail', () => {
+  it('does not retry non-validation errors on a non-zero page and explains them without their detail', () => {
     loadPage(0);
     show('Habilitados');
     goNext();
@@ -614,6 +621,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
+    expect(compiled.textContent).toContain('No tenés permisos para realizar esta acción.');
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
@@ -624,11 +632,11 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(
       {
         ...outOfRangeProblem,
-        type: 'https://tpi.utn.edu.ar/errors/not-found',
-        status: 404,
+        type: 'https://tpi.utn.edu.ar/errors/unexpected-error',
+        status: 500,
         detail,
       },
-      { status: 404, statusText: 'Not Found' },
+      { status: 500, statusText: 'Server Error' },
     );
     fixture.detectChanges();
     show('Habilitados');
