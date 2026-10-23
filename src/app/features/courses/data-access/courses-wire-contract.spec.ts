@@ -106,6 +106,43 @@ describe('courses wire contract (snake_case)', () => {
     req.flush({});
   });
 
+  it('sends the authoring preference as snake_case and reads it back', () => {
+    let result: { aiEnabled?: boolean; authoringEnabled?: boolean } | undefined;
+    TestBed.inject(CoursesService)
+      .updateCohortConfiguration('cohort-1', { authoringEnabled: true })
+      .subscribe(value => (result = value));
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ authoring_enabled: true });
+    req.flush({ id: 'cohort-1', ai_enabled: false, authoring_enabled: true });
+
+    expect(result?.aiEnabled).toBe(false);
+    expect(result?.authoringEnabled).toBe(true);
+  });
+
+  it('reads a missing or false authoring flag without inventing availability', () => {
+    let missing: { authoringEnabled?: boolean } | undefined;
+    TestBed.inject(CoursesService)
+      .updateCohortConfiguration('cohort-1', { authoringEnabled: false })
+      .subscribe(value => (missing = value));
+
+    controller
+      .expectOne('/api/course/course-cohorts/cohort-1')
+      .flush({ id: 'cohort-1', ai_enabled: true });
+    expect(missing?.authoringEnabled).toBeUndefined();
+
+    let disabled: { id?: string; aiEnabled?: boolean; authoringEnabled?: boolean } | undefined;
+    TestBed.inject(CoursesService)
+      .updateCohortConfiguration('cohort-1', { aiEnabled: true })
+      .subscribe(value => (disabled = value));
+
+    controller
+      .expectOne('/api/course/course-cohorts/cohort-1')
+      .flush({ id: 'cohort-1', ai_enabled: true, authoring_enabled: false });
+    expect(disabled).toEqual({ id: 'cohort-1', aiEnabled: true, authoringEnabled: false });
+  });
+
   it('sends the section creation body as snake_case', () => {
     TestBed.inject(SectionsService)
       .createSection('cohort-1', { title: 'Nueva', isVisible: false })
