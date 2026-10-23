@@ -13,6 +13,7 @@ import {
   QuestionImportService,
   importFailureReason as importFailureReasonRule,
   importableQuestions,
+  shuffledCopy,
   summarizeImport,
   toImportedItem,
 } from './question-import';
@@ -374,5 +375,131 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
     );
 
     expect(result()?.outsideCourse).toBe(true);
+  });
+});
+
+describe('toImportedItem, the five types that use the course material (T07 section 5)', () => {
+  /** Always draws 0: Fisher-Yates then moves the first item to the end. */
+  const first = (): number => 0;
+  /** Always draws just under 1: Fisher-Yates leaves the order as it was. */
+  const last = (): number => 0.999;
+
+  const pairs = [
+    { left: 'Pila', right: 'LIFO' },
+    { left: 'Cola', right: 'FIFO' },
+    { left: 'Lista', right: 'Secuencia' },
+  ];
+  const orderedItems = ['Calcular el hash', 'Ubicar la posición', 'Agregar la clave'];
+
+  it('shuffledCopy never leaves the original order of two or more items', () => {
+    expect(shuffledCopy(['a', 'b'], last)).toEqual(['b', 'a']);
+    expect(shuffledCopy(orderedItems, last)).not.toEqual(orderedItems);
+    expect(shuffledCopy(orderedItems, first)).not.toEqual(orderedItems);
+    expect([...shuffledCopy(orderedItems)].sort()).toEqual([...orderedItems].sort());
+    expect(shuffledCopy(['solo'])).toEqual(['solo']);
+  });
+
+  it('MATCHING keeps the left side in order, shuffles the right side and keys the pairs', () => {
+    const item = toImportedItem(
+      question({ type: 'MATCHING', options: undefined, correctOptionIndex: undefined, pairs }),
+      'req-1',
+      undefined,
+      [],
+      last,
+    );
+
+    expect(item).toMatchObject({ type: 'MATCHING', criterion: { pairs } });
+    const payload = item?.payload as { left: string[]; right: string[] };
+    expect(payload.left).toEqual(['Pila', 'Cola', 'Lista']);
+    expect(payload.right).not.toEqual(['LIFO', 'FIFO', 'Secuencia']);
+    expect([...payload.right].sort()).toEqual(['FIFO', 'LIFO', 'Secuencia']);
+  });
+
+  it('ORDERING shuffles what the student sees and keeps the order as the key', () => {
+    const item = toImportedItem(
+      question({ type: 'ORDERING', options: undefined, orderedItems }),
+      'req-1',
+      undefined,
+      [],
+      last,
+    );
+
+    expect(item?.criterion).toEqual({ order: orderedItems });
+    expect((item?.payload as { items: string[] }).items).not.toEqual(orderedItems);
+  });
+
+  it('MISSING_WORD shows the options of each gap and keeps the correct one in the key', () => {
+    expect(
+      toImportedItem(
+        question({
+          type: 'MISSING_WORD',
+          options: undefined,
+          text: 'Apilar y ___ son básicas.',
+          gaps: [{ options: ['desapilar', 'encolar', 'ordenar'], correctIndex: 0 }],
+        }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'MISSING_WORD',
+      payload: {
+        text: 'Apilar y ___ son básicas.',
+        gaps: [{ options: ['desapilar', 'encolar', 'ordenar'] }],
+      },
+      criterion: { gaps: [{ correctIndex: 0 }] },
+    });
+  });
+
+  it('NUMERIC shows nothing and keys the value with its margin', () => {
+    expect(
+      toImportedItem(
+        question({ type: 'NUMERIC', options: undefined, expectedValue: 2, tolerance: 0.5 }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'NUMERIC',
+      payload: {},
+      criterion: { expectedValue: 2, tolerance: 0.5 },
+    });
+  });
+
+  it('CLOZE builds each blank by its type and the total as the sum of the points', () => {
+    expect(
+      toImportedItem(
+        question({
+          type: 'CLOZE',
+          options: undefined,
+          text: 'Se ___ cuando supera ___; usa ___.',
+          blanks: [
+            { type: 'SHORT_ANSWER', points: 0.1, expectedAnswer: 'redimensiona' },
+            { type: 'NUMERIC', points: 0.2, expectedValue: 0.75, tolerance: 0 },
+            {
+              type: 'MULTIPLE_CHOICE',
+              points: 1,
+              options: ['encadenamiento', 'recursión', 'ordenamiento', 'herencia'],
+              correctOptionIndex: 0,
+            },
+          ],
+        }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'CLOZE',
+      payload: {
+        text: 'Se ___ cuando supera ___; usa ___.',
+        blanks: [
+          { payload: {} },
+          { payload: {} },
+          { payload: { options: ['encadenamiento', 'recursión', 'ordenamiento', 'herencia'] } },
+        ],
+      },
+      criterion: {
+        totalPoints: 1.3,
+        blanks: [
+          { type: 'SHORT_ANSWER', points: 0.1, criterion: { answers: ['redimensiona'] } },
+          { type: 'NUMERIC', points: 0.2, criterion: { expectedValue: 0.75, tolerance: 0 } },
+          { type: 'MULTIPLE_CHOICE', points: 1, criterion: { correctIndex: 0 } },
+        ],
+      },
+    });
   });
 });

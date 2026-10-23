@@ -25,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
+  DraftQuestionForm,
   MULTIPLE_CHOICE_OPTIONS,
   canApproveQuestion,
   canRegenerate,
@@ -39,6 +40,9 @@ import {
   GENERATED_QUESTION_DIFFICULTY_LABELS,
   GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
+
+import { DraftAnswerEditorComponent } from './draft-answer-editor.component';
+import { DraftAnswerViewComponent } from './draft-answer-view.component';
 
 /** Translation key of each review state; always shown as text, never by color alone. */
 export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
@@ -74,6 +78,8 @@ export type DraftQuestionAction =
   selector: 'app-draft-question-card',
   imports: [
     TPipe,
+    DraftAnswerEditorComponent,
+    DraftAnswerViewComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -160,12 +166,20 @@ export type DraftQuestionAction =
                 (valueChange)="patch({ expectedAnswer: $event })"
               />
             }
-            @default {
+            @case ('OPEN_ANSWER') {
               <generic-textarea
                 [label]="'theoretical.draftQuestion.guide' | t"
                 [rows]="4"
                 [value]="draft().expectedAnswer ?? ''"
                 (valueChange)="patch({ expectedAnswer: $event })"
+              />
+            }
+            @default {
+              <app-draft-answer-editor
+                [type]="q.type"
+                [form]="draft()"
+                [questionId]="q.id"
+                (formChange)="patch($event)"
               />
             }
           }
@@ -222,10 +236,13 @@ export type DraftQuestionAction =
                 <strong>{{ q.expectedAnswer }}</strong>
               </p>
             }
-            @default {
+            @case ('OPEN_ANSWER') {
               <p class="guide">
                 {{ 'theoretical.draftQuestion.guideLabel' | t }} {{ q.expectedAnswer }}
               </p>
+            }
+            @default {
+              <app-draft-answer-view [question]="q" />
             }
           }
         </div>
@@ -438,7 +455,7 @@ export class DraftQuestionCardComponent {
   protected readonly confirmingDiscard = signal(false);
 
   /** The edition in progress; it restarts from the question each time it changes. */
-  protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionEdit>({
+  protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionForm>({
     source: this.question,
     computation: question => editOf(question),
   });
@@ -478,7 +495,7 @@ export class DraftQuestionCardComponent {
     return value === undefined ? undefined : Number(value);
   }
 
-  protected patch(change: Partial<DraftQuestionEdit>): void {
+  protected patch(change: Partial<DraftQuestionForm>): void {
     this.draft.update(current => ({ ...current, ...change }));
   }
 
