@@ -20054,6 +20054,7 @@
     "votes": {
       "upvote": "Upvote",
       "downvote": "Downvote",
+      "ownContent": "You cannot vote on your own content",
       "cancelUpvote": "Remove upvote",
       "cancelDownvote": "Remove downvote",
       "score": "Post score: {{ score }}",
