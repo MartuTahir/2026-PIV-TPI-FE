@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
@@ -290,6 +290,37 @@ describe('GoldenSetEditorPageComponent', () => {
     page.retryLastAction();
 
     expect(goldenSets.publish).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed removal on the same case', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
+    goldenSets.deleteCase.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    page.askRemove(goldenCase(1));
+    page.confirmRemove();
+
+    expect(page.canRetry()).toBe(true);
+    expect(page.removing()).toBeNull();
+
+    goldenSets.deleteCase.mockReturnValue(of(undefined));
+    page.retryLastAction();
+
+    expect(goldenSets.deleteCase).toHaveBeenCalledTimes(2);
+    expect(goldenSets.deleteCase).toHaveBeenLastCalledWith('c1', 'gs1', 'case-1');
+  });
+
+  it('ignores a second removal or publish while one is in flight', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.deleteCase.mockReturnValue(NEVER);
+    goldenSets.publish.mockReturnValue(NEVER);
+
+    page.askRemove(goldenCase(1));
+    page.confirmRemove();
+    page.confirmRemove(goldenCase(2));
+    page.publish();
+
+    expect(goldenSets.deleteCase).toHaveBeenCalledTimes(1);
+    expect(goldenSets.publish).not.toHaveBeenCalled();
   });
 
   it('no more cases can be added at 5', () => {

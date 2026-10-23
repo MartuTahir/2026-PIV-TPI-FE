@@ -97,6 +97,8 @@ export class GoldenSetEditorPageComponent {
   readonly active = this.runs.activeResource(() => this.courseId());
 
   readonly removing = signal<GoldenSetCase | null>(null);
+  /** The case whose removal is in flight: `removing` is already cleared by then. */
+  readonly removingId = signal<string | null>(null);
   readonly busy = signal(false);
   readonly confirmOpen = signal(false);
   readonly importOpen = signal(false);
@@ -185,13 +187,14 @@ export class GoldenSetEditorPageComponent {
     }
   }
 
-  confirmRemove(): void {
+  /** @param target the case to remove; the one the dialog asked about unless a retry brings it */
+  confirmRemove(target: GoldenSetCase | null = this.removing()): void {
     const courseId = this.courseId();
-    const target = this.removing();
-    if (!courseId || !target) {
+    if (!courseId || !target || this.busy()) {
       return;
     }
     this.busy.set(true);
+    this.removingId.set(target.id);
     this.goldenSets
       .deleteCase(courseId, this.versionId(), target.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -199,6 +202,7 @@ export class GoldenSetEditorPageComponent {
         next: () => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.toast.success(
             this.i18n.t('courses.calibration.goldenSetEditor.toast.removed', {
               order: target.order + 1,
@@ -209,9 +213,11 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.problem.set(this.describe(failure, 'remove'));
+          // `removing` was cleared above, so the retry carries the case itself.
           this.retryFn = (): void => {
-            this.confirmRemove();
+            this.confirmRemove(target);
           };
           this.canRetry.set(true);
         },
@@ -246,7 +252,7 @@ export class GoldenSetEditorPageComponent {
 
   publish(): void {
     const courseId = this.courseId();
-    if (!courseId) {
+    if (!courseId || this.busy()) {
       return;
     }
     this.busy.set(true);

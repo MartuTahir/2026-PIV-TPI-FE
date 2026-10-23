@@ -132,7 +132,7 @@
                   (click)="askRemove(item)"
                 >
                   {{
-                    (busy() && removing()?.id === item.id
+                    (busy() && removingId() === item.id
                       ? 'courses.calibration.goldenSetEditor.removing'
                       : 'courses.calibration.goldenSetEditor.remove'
                     ) | t
