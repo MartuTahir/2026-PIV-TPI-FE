@@ -57,7 +57,36 @@ export function buildParameterValueView(
   if (isFlatRecord(value)) {
     return { kind: 'entries', entries: buildEntries(value, display) };
   }
-  return { kind: 'raw', json: JSON.stringify(value, null, 2) };
+  return { kind: 'raw', json: JSON.stringify(withoutTechnicalIds(value), null, 2) };
+}
+
+/** Property names that hold an entity id: `id`, `userId`, `user_id`, `uuid`. */
+const ID_KEY = /^(id|uuid)$|([a-z0-9]Id|_id|Uuid|_uuid)$/;
+
+/** A canonical UUID, the shape every entity id travels in. */
+const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The value without the entity ids it carries, so the folded JSON an admin can open never shows a
+ * UUID: properties named like an id and strings shaped like a UUID are left out.
+ */
+export function withoutTechnicalIds(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter(item => !(typeof item === 'string' && UUID_VALUE.test(item)))
+      .map(withoutTechnicalIds);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(
+          ([key, item]) =>
+            !ID_KEY.test(key) && !(typeof item === 'string' && UUID_VALUE.test(item)),
+        )
+        .map(([key, item]) => [key, withoutTechnicalIds(item)]),
+    );
+  }
+  return value;
 }
 
 function buildEntries(
