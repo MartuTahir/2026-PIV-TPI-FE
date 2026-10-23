@@ -36,10 +36,15 @@ import {
   UsersConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { formatUsd } from '../../data-access/decimal-usd';
 import { courseLabelOf } from '../../data-access/ai-consumption-format';
 import { UsersSort, sortUsers } from '../../data-access/users-sort';
 import { userNamesOf } from '../../data-access/ai-consumption-users-format';
-import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
+import {
+  ConsumptionProblem,
+  describeConsumptionError,
+  toConsumptionProblem,
+} from '../../data-access/consumption-error';
 import { ProfessorDetail, professorDetailOf } from '../../data-access/professor-detail';
 import { CoursePoolsComponent } from '../../ui/course-pools/course-pools.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -228,6 +233,9 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       [courseNames]="courses.names()"
       [sending]="budgetSending()"
       [submissionError]="budgetError()"
+      [amountSubmissionError]="budgetAmountError()"
+      [reasonSubmissionError]="budgetReasonError()"
+      (fieldEdited)="clearBudgetFieldError($event)"
       [minimumUsd]="budgetMinimum()"
       (closed)="closeBudget()"
       (submitted)="saveBudget($event)"
@@ -450,6 +458,8 @@ export class AiConsumptionUsersPageComponent {
   readonly budgetOpen = signal(false);
   readonly budgetSending = signal(false);
   readonly budgetError = signal('');
+  readonly budgetAmountError = signal('');
+  readonly budgetReasonError = signal('');
   readonly budgetMinimum = signal<string | null>(null);
   readonly budgetCourse = signal('');
 
@@ -469,6 +479,8 @@ export class AiConsumptionUsersPageComponent {
     this.budgetCourse.set(chosen);
     this.budgetMinimum.set(null);
     this.budgetError.set('');
+    this.budgetAmountError.set('');
+    this.budgetReasonError.set('');
     this.budgetOpen.set(true);
   }
 
@@ -483,6 +495,8 @@ export class AiConsumptionUsersPageComponent {
   closeBudget(): void {
     this.budgetOpen.set(false);
     this.budgetError.set('');
+    this.budgetAmountError.set('');
+    this.budgetReasonError.set('');
   }
 
   /**
@@ -501,6 +515,8 @@ export class AiConsumptionUsersPageComponent {
     const body = { totalUsd: payload.totalUsd, reason: payload.reason };
     this.budgetSending.set(true);
     this.budgetError.set('');
+    this.budgetAmountError.set('');
+    this.budgetReasonError.set('');
     this.budgetMinimum.set(null);
     this.service.setCourseBudget(course, body).subscribe({
       next: updated => {
@@ -514,14 +530,39 @@ export class AiConsumptionUsersPageComponent {
       error: (failure: unknown) => {
         this.budgetSending.set(false);
         const problem = toConsumptionProblem(failure);
-        if (problem.status === 422 && problem.minimumUsd) {
-          this.budgetMinimum.set(problem.minimumUsd);
-          this.budgetError.set('');
+        if (problem.status === 422) {
+          // Interpret stable contract fields, never expose an untranslated backend detail.
+          if (problem.code === 'invalid_amount' && problem.minimumUsd) {
+            this.budgetMinimum.set(problem.minimumUsd);
+          } else if (
+            problem.code === 'invalid_amount' ||
+            (problem.code === 'invalid_parameter' &&
+              ['total_usd', 'totalUsd'].includes(problem.parameter ?? ''))
+          ) {
+            const message = describeConsumptionError(
+              { ...problem, code: 'invalid_amount' },
+              amount => formatUsd(amount, this.i18n.locale()),
+            );
+            this.budgetAmountError.set(this.i18n.t(message.messageKey, message.params));
+          } else if (problem.code === 'invalid_parameter' && problem.parameter === 'reason') {
+            this.budgetReasonError.set(
+              this.i18n.t('admin.aiConsumption.users.budget.invalidReason'),
+            );
+          } else {
+            this.budgetError.set(this.i18n.t('admin.aiConsumption.users.budget.validationFailed'));
+          }
         } else {
           this.budgetError.set(this.i18n.t('admin.aiConsumption.users.saveFailed'));
         }
       },
     });
+  }
+
+  /** Clear only the edited field's rejection; the other field may still need correction. */
+  clearBudgetFieldError(field: 'amount' | 'reason'): void {
+    this.budgetError.set('');
+    if (field === 'amount') this.budgetAmountError.set('');
+    else this.budgetReasonError.set('');
   }
 
   /**

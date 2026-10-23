@@ -1,3 +1,4 @@
+import { expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -236,7 +237,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
     setAmount('10.0000');
     fixture.componentRef.setInput('minimumUsd', '20.0000');
     fixture.detectChanges();
-    expect(component.amountError()).toContain('20.0000');
+    expect(component.amountError()).toContain('US$ 20,00');
 
     // AND WHEN: the amount is corrected above the minimum
     setAmount('30.0000');
@@ -286,7 +287,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('20.0000');
+    expect(text()).toContain('US$ 20,00');
   });
 
   it('disables the actions while the mutation is in flight', () => {
@@ -353,5 +354,75 @@ describe('SetCourseBudgetDrawerComponent', () => {
     expect(component.amountError()).toContain('4 decimales');
     expect(REASON_REQUIRED_KEY).toContain('reasonRequired');
     expect(INVALID_AMOUNT_KEY).toContain('invalidAmount');
+  });
+
+  it('keeps an insufficient draft visible, focuses the total and prevents an unchanged retry', async () => {
+    setAmount('15');
+    setReason('Asignación del curso');
+    fixture.componentRef.setInput('minimumUsd', '20.0000');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = host().querySelector('generic-input input');
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
+    expect(text()).toContain('debe cubrir lo ya asignado');
+    expect(text()).toContain('US$ 20,00');
+    save();
+    expect(component.confirmOpen()).toBe(false);
+    expect(submitted).toEqual([]);
+    expect(component.amount()).toBe('15');
+    expect(component.reason()).toBe('Asignación del curso');
+    setAmount('20');
+    save();
+    confirm();
+    expect(submitted).toEqual([{ totalUsd: '20', reason: 'Asignación del curso' }]);
+  });
+
+  it.each(['amount', 'reason'] as const)(
+    'shows and focuses a server rejection on the %s field',
+    async field => {
+      setAmount('50');
+      setReason('Asignación del curso');
+      fixture.componentRef.setInput(
+        field === 'amount' ? 'amountSubmissionError' : 'reasonSubmissionError',
+        'Revisá este campo.',
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const input = host().querySelector(
+        field === 'amount' ? 'generic-input input' : 'generic-textarea textarea',
+      );
+      expect(document.activeElement).toBe(input);
+      expect(input?.getAttribute('aria-invalid')).toBe('true');
+      expect(text()).toContain('Revisá este campo.');
+      save();
+      expect(component.confirmOpen()).toBe(false);
+      expect(submitted).toEqual([]);
+      const edits: string[] = [];
+      component.fieldEdited.subscribe(value => edits.push(value));
+      if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement))
+        throw new Error('Missing form control');
+      input.value = field === 'amount' ? '60' : 'Motivo corregido';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      expect(edits).toEqual([field]);
+      expect(component.amount()).toBe(field === 'amount' ? '60' : '50');
+      expect(component.reason()).toBe(
+        field === 'reason' ? 'Motivo corregido' : 'Asignación del curso',
+      );
+    },
+  );
+
+  it('keeps a recoverable general rejection announced without clearing either field', () => {
+    setAmount('50');
+    setReason('Asignación del curso');
+    fixture.componentRef.setInput('submissionError', 'Revisá el total y el motivo.');
+    fixture.detectChanges();
+    expect(host().querySelector('[role="alert"]')?.textContent).toContain(
+      'Revisá el total y el motivo.',
+    );
+    expect(component.amount()).toBe('50');
+    expect(component.reason()).toBe('Asignación del curso');
+    expect(closedCount).toBe(0);
   });
 });

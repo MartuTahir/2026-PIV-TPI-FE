@@ -1,6 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  viewChild,
   computed,
   effect,
   inject,
@@ -82,12 +86,13 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
         </div>
 
         <generic-input
+          #amountControl
           [label]="'admin.aiConsumption.users.budget.totalLabel' | t"
           [value]="amount()"
           [error]="amountError()"
           [placeholder]="'admin.aiConsumption.users.budget.totalPlaceholder' | t"
           inputmode="decimal"
-          (valueChange)="amount.set($event)"
+          (valueChange)="onAmountChange($event)"
         />
 
         <div class="help">
@@ -95,6 +100,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
         </div>
 
         <generic-textarea
+          #reasonControl
           [label]="'admin.aiConsumption.users.budget.reasonLabel' | t"
           [value]="reason()"
           [required]="true"
@@ -145,6 +151,19 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
 })
 export class SetCourseBudgetDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly amountControl = viewChild<GenericInput, ElementRef<HTMLElement>>(
+    'amountControl',
+    {
+      read: ElementRef,
+    },
+  );
+  private readonly reasonControl = viewChild<GenericTextarea, ElementRef<HTMLElement>>(
+    'reasonControl',
+    {
+      read: ElementRef,
+    },
+  );
 
   /** Whether the drawer is open. */
   readonly open = input(false);
@@ -160,6 +179,11 @@ export class SetCourseBudgetDrawerComponent {
 
   /** Failure of the last submission, already translated: shown as an alert at the bottom. */
   readonly submissionError = input('');
+
+  /** Translated validation feedback for the total or reason, cleared when that field is edited. */
+  readonly amountSubmissionError = input('');
+  readonly reasonSubmissionError = input('');
+  readonly fieldEdited = output<'amount' | 'reason'>();
 
   /** Lowest amount the service accepts; shown under the amount field when the last try fell short. */
   readonly minimumUsd = input<string | null>(null);
@@ -194,6 +218,13 @@ export class SetCourseBudgetDrawerComponent {
         this.reasonTouched.set(false);
       }
     });
+    effect(() => {
+      const amountRejected = this.amountSubmissionError() || this.minimumUsd();
+      const reasonRejected = this.reasonSubmissionError();
+      if (this.open() && (amountRejected || reasonRejected)) {
+        this.focusField(amountRejected ? 'amount' : 'reason');
+      }
+    });
   }
 
   /**
@@ -211,14 +242,15 @@ export class SetCourseBudgetDrawerComponent {
         maximum: formatUsd(MAX_TOTAL_USD, this.i18n.locale()),
       });
     }
-    if (min && isBelowMinimum(value, min)) {
-      return this.i18n.t(MINIMUM_USD_KEY, { minimum: min });
+    if (min && isValidUsdAmount(value) && compareUsd(value.trim(), min) < 0) {
+      return this.i18n.t(MINIMUM_USD_KEY, { minimum: formatUsd(min, this.i18n.locale()) });
     }
-    return '';
+    return this.amountSubmissionError();
   });
 
   /** Error of the reason, shown only after the field was touched or a submit was attempted. */
   readonly reasonError = computed(() => {
+    if (this.reasonSubmissionError()) return this.reasonSubmissionError();
     if (!this.submitAttempted() && !this.reasonTouched()) {
       return '';
     }
@@ -233,10 +265,29 @@ export class SetCourseBudgetDrawerComponent {
     }),
   );
 
+  /** Preserve the draft while notifying the page to clear this field's previous rejection. */
+  protected onAmountChange(value: string): void {
+    this.amount.set(value);
+    this.fieldEdited.emit('amount');
+  }
+
+  /** Focus the field after kit error markup and confirmation focus restoration have settled. */
+  private focusField(field: 'amount' | 'reason'): void {
+    afterNextRender(
+      () => {
+        if (!this.open() || this.confirmOpen()) return;
+        const control = field === 'amount' ? this.amountControl() : this.reasonControl();
+        control?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** Marks the reason as touched, so its error appears once the admin moved on from it. */
   protected onReasonChange(value: string): void {
     this.reason.set(value);
     this.reasonTouched.set(true);
+    this.fieldEdited.emit('reason');
   }
 
   /** Name of the course; never its id. */
@@ -261,11 +312,8 @@ export class SetCourseBudgetDrawerComponent {
       return;
     }
     const value = this.amount().trim();
-    if (
-      !isValidUsdAmount(value) ||
-      compareUsd(value, MAX_TOTAL_USD) > 0 ||
-      this.reason().trim() === ''
-    ) {
+    if (!isValidUsdAmount(value) || this.amountError() !== '' || this.reasonError() !== '') {
+      this.focusField(!isValidUsdAmount(value) || this.amountError() ? 'amount' : 'reason');
       return;
     }
     this.confirmOpen.set(true);
@@ -279,16 +327,4 @@ export class SetCourseBudgetDrawerComponent {
     const value = this.amount().trim();
     this.submitted.emit({ totalUsd: value, reason: this.reason().trim() });
   }
-}
-
-/**
- * Whether an amount is still under the minimum the service accepts. The comparison reads both as
- * plain numbers, only to decide whether to keep showing the hint: the exact string is what is sent.
- *
- * @param amount amount the admin typed, after its shape was validated.
- * @param minimum lowest amount the service accepts.
- * @returns true when the amount is below the minimum.
- */
-function isBelowMinimum(amount: string, minimum: string): boolean {
-  return Number(amount) < Number(minimum);
 }

@@ -1,11 +1,14 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawer/set-course-budget-drawer.component';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -901,5 +904,171 @@ describe('AiConsumptionUsersPageComponent', () => {
       http.expectNone(profileUrl(STUDENT_UUID));
       expect(text()).toContain('Usuario sin nombre');
     });
+  });
+
+  it.each([
+    {
+      error: 'invalid_amount',
+      parameter: undefined,
+      field: 'amount',
+      text: 'El monto no es válido',
+    },
+    {
+      error: 'invalid_parameter',
+      parameter: 'total_usd',
+      field: 'amount',
+      text: 'El monto no es válido',
+    },
+    {
+      error: 'invalid_parameter',
+      parameter: 'totalUsd',
+      field: 'amount',
+      text: 'El monto no es válido',
+    },
+    { error: 'invalid_parameter', parameter: 'reason', field: 'reason', text: 'Revisá el motivo' },
+    {
+      error: 'invalid_parameter',
+      parameter: 'unknown_field',
+      field: 'general',
+      text: 'Revisá el total y el motivo',
+    },
+    {
+      error: undefined,
+      parameter: undefined,
+      field: 'general',
+      text: 'Revisá el total y el motivo',
+    },
+  ])(
+    'explains a 422 on $field using contract fields rather than raw backend detail',
+    async problem => {
+      await render(answer());
+      component.openBudget(COURSE_UUID);
+      const before = component.pools()[0];
+      setBudget.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { ...problem, detail: 'Internal database error: private data' },
+            }),
+        ),
+      );
+      component.saveBudget({ totalUsd: '10.0000', reason: 'Asignación del curso' });
+      const feedback =
+        problem.field === 'amount'
+          ? component.budgetAmountError()
+          : problem.field === 'reason'
+            ? component.budgetReasonError()
+            : component.budgetError();
+      expect(feedback).toContain(problem.text);
+      expect(feedback).not.toContain('Internal database');
+      expect(feedback).not.toContain('unknown_field');
+      expect(component.budgetOpen()).toBe(true);
+      expect(component.budgetSending()).toBe(false);
+      expect(component.pools()[0]).toEqual(before);
+      expect(toast).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads the reason rejection when the auth interceptor wraps the problem', async () => {
+    await render(answer());
+    component.openBudget(COURSE_UUID);
+    setBudget.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'urn:tpi:llm:problem:invalid-parameter',
+              status: 422,
+              title: 'Parámetro inválido',
+              detail: 'reason es obligatorio',
+              instance: '',
+              requestId: 'request-1',
+              ...{ error: 'invalid_parameter', parameter: 'reason' },
+            },
+            null,
+          ),
+      ),
+    );
+    component.saveBudget({ totalUsd: '20.0000', reason: 'Asignación' });
+    expect(component.budgetReasonError()).toContain('obligatorio');
+    expect(component.budgetAmountError()).toBe('');
+    expect(component.budgetError()).toBe('');
+  });
+
+  it('clears only the edited field rejection and resets feedback when another course is opened', async () => {
+    await render(answer());
+    component.budgetAmountError.set('Monto inválido');
+    component.budgetReasonError.set('Motivo inválido');
+    component.budgetError.set('Revisá los datos');
+    component.clearBudgetFieldError('amount');
+    expect(component.budgetAmountError()).toBe('');
+    expect(component.budgetReasonError()).toBe('Motivo inválido');
+    expect(component.budgetError()).toBe('');
+    component.clearBudgetFieldError('reason');
+    expect(component.budgetReasonError()).toBe('');
+    component.budgetAmountError.set('Monto inválido');
+    component.budgetReasonError.set('Motivo inválido');
+    component.openBudget('another-course');
+    expect(component.budgetAmountError()).toBe('');
+    expect(component.budgetReasonError()).toBe('');
+  });
+
+  it('preserves a rejected draft and saves the corrected total through the drawer confirmation', async () => {
+    await render(answer());
+    component.openBudget(COURSE_UUID);
+    fixture.detectChanges();
+    const drawerElement = fixture.debugElement.query(By.directive(SetCourseBudgetDrawerComponent));
+    const drawer = drawerElement.componentInstance as SetCourseBudgetDrawerComponent;
+    const host = drawerElement.nativeElement as HTMLElement;
+    drawer.amount.set('15');
+    drawer.reason.set('Asignación del curso');
+    const clickButton = (label: string): void => {
+      const button = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item =>
+        item.textContent?.includes(label),
+      );
+      if (!button) throw new Error(`Missing button: ${label}`);
+      button.click();
+      fixture.detectChanges();
+    };
+    setBudget
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { error: 'invalid_amount', minimumUsd: '20.0000' },
+            }),
+        ),
+      )
+      .mockReturnValueOnce(of({ ...MOCK_SET_BUDGET, totalUsd: '20.0000' }));
+    const before = component.pools()[0];
+    fixture.detectChanges();
+    clickButton('Guardar total');
+    clickButton('Confirmar total');
+    await fixture.whenStable();
+    expect(component.budgetOpen()).toBe(true);
+    expect(component.pools()[0]).toEqual(before);
+    expect(drawer.amount()).toBe('15');
+    expect(drawer.reason()).toBe('Asignación del curso');
+    expect(host.textContent).toContain('US$ 20,00');
+    const input = host.querySelector<HTMLInputElement>('generic-input input');
+    if (!input) throw new Error('Missing total input');
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(toast).not.toHaveBeenCalled();
+    input.value = '20.0000';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(drawer.amountError()).toBe('');
+    clickButton('Guardar total');
+    clickButton('Confirmar total');
+    expect(setBudget).toHaveBeenLastCalledWith(COURSE_UUID, {
+      totalUsd: '20.0000',
+      reason: 'Asignación del curso',
+    });
+    expect(component.pools()[0].totalUsd).toBe('20.0000');
+    expect(component.budgetOpen()).toBe(false);
+    expect(toast).toHaveBeenCalledOnce();
   });
 });
