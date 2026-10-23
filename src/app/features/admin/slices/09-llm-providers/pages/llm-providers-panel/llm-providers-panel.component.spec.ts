@@ -4,7 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -47,6 +47,7 @@ describe('LlmProvidersPanelComponent', () => {
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
     list: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
+    language: 'en' | 'es' = 'es',
   ): HTMLElement {
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
@@ -69,7 +70,7 @@ describe('LlmProvidersPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmProvidersPanelComponent],
       providers: [
-        provideSpanishI18n(),
+        language === 'en' ? provideEnglishI18n() : provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
@@ -158,9 +159,25 @@ describe('LlmProvidersPanelComponent', () => {
 
     expect(service['create']).not.toHaveBeenCalled();
     expect(panel.drawerError()?.title).toBe('La clave no es válida (422)');
-    expect(panel.drawerError()?.body).toContain('No se guardó nada en el vault ni en la base.');
+    expect(panel.drawerError()?.body).toBe(
+      'No se guardó nada. Revisá la clave e intentá de nuevo.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('El proveedor rechazó la clave.');
     expect(panel.drawerTest()).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
     expect(panel.overlay()?.kind).toBe('add');
+  });
+
+  it('usesTheEnglishStaticRejectionCopyWithoutShowingBackendDetails', () => {
+    render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD], 'en');
+    service['testNew'].mockReturnValue(
+      throwError(() => problem(422, { detail: 'SECRET: invalid API credential' })),
+    );
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.body).toBe('Nothing was saved. Check the key and try again.');
+    expect(panel.drawerError()?.body).not.toContain('SECRET: invalid API credential');
   });
 
   it('addSavesAfterTheTest_closesTheDrawerAndReloads', () => {

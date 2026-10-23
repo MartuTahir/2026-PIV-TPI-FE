@@ -7875,7 +7875,7 @@
           "duplicatedName": "There is already a provider with that name.",
           "duplicatedUrl": "There is already a provider with that URL.",
           "rejectedTitle": "The key is not valid (422)",
-          "rejectedBody": "{{ detail }} Nothing was stored in the vault or the database.",
+          "rejectedBody": "Nothing was saved. Check the key and try again.",
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
           "unreachableShort": "Not responding",

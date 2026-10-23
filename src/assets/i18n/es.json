@@ -7875,7 +7875,7 @@
           "duplicatedName": "Ya hay un proveedor con ese nombre.",
           "duplicatedUrl": "Ya hay un proveedor con esa URL.",
           "rejectedTitle": "La clave no es válida (422)",
-          "rejectedBody": "{{ detail }} No se guardó nada en el vault ni en la base.",
+          "rejectedBody": "No se guardó nada. Revisá la clave e intentá de nuevo.",
           "rejectedShort": "Rechazada por el proveedor",
           "rateLimitedShort": "Demasiadas pruebas, esperá un momento",
           "unreachableShort": "No responde",

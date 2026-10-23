@@ -544,9 +544,7 @@ export class LlmProvidersPanelComponent {
           }
         : {
             title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
+            body: this.i18n.t('admin.llm.providers.errors.rejectedBody'),
           };
     }
     return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
