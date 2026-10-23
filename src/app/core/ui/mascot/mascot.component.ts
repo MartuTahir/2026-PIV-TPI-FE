@@ -69,7 +69,8 @@ export class MascotComponent {
   }
 
   private aimAt(x: number, y: number): void {
-    if (this.reducedMotion?.matches) return;
+    // Switched off (`offline`): it keeps its eyes closed and stops following the pointer.
+    if (this.reducedMotion?.matches || this.mood() === 'offline') return;
     const rect = this.body().nativeElement.getBoundingClientRect();
     const dx = x - (rect.left + rect.width / 2);
     const dy = y - (rect.top + rect.height / 2);

@@ -119,6 +119,17 @@ describe('MascotComponent', () => {
     expect(offsetX(pupils())).toBeGreaterThan(5);
   });
 
+  it('stops following the pointer while it is switched off', () => {
+    create();
+    fixture.componentRef.setInput('mood', 'offline');
+    fixture.detectChanges();
+
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
+    vi.advanceTimersByTime(2000);
+
+    expect(pupils().style.transform).toBe('');
+  });
+
   it('does not move when the user prefers reduced motion', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     create();
