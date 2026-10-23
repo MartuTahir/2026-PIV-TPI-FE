@@ -38,7 +38,10 @@ import { challengeErrorStatus } from '../../data-access/challenge-error-message'
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 

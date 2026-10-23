@@ -30,8 +30,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CreatePostRequest, Forum, PostType } from '../../data-access/community.models';
+import { appendAgentMention } from '../../../../shared/agent/agent.models';
+import {
+  AttachmentUploadItem,
+  CreatePostRequest,
+  Forum,
+  PostType,
+} from '../../data-access/community.models';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
+import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAG_REGEX = /^[\p{L}0-9_-]+$/u;
@@ -66,6 +73,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericCallout,
     GenericButtonStyle,
     CommunityMarkdownComponent,
+    PostAttachmentUploadComponent,
     TPipe,
   ],
   templateUrl: './post-editor.component.html',
@@ -96,6 +104,13 @@ export class PostEditorComponent {
   /** Whether the creation request is currently in-flight. */
   readonly loading = input(false);
 
+  /** Upload queue owned by the smart editor page, including per-file status and errors. */
+  readonly attachmentUploads = input<readonly AttachmentUploadItem[]>([]);
+
+  /** Whether a post has already been persisted, so the primary action only retries attachments. */
+  readonly postAlreadyCreated = input(false);
+  readonly isFormDisabled = computed(() => this.loading() || this.postAlreadyCreated());
+
   /** Server error message returned by backend, if any. */
   readonly serverError = input<string | null>(null);
 
@@ -104,6 +119,12 @@ export class PostEditorComponent {
 
   /** Emitted when the user chooses to cancel editing. */
   readonly cancelled = output<void>();
+
+  /** Files selected by the author for upload after this post has been created. */
+  readonly attachmentFilesSelected = output<File[]>();
+
+  /** Removes a queued file or dismisses its corrected validation state. */
+  readonly attachmentUploadRemoved = output<string>();
 
   // Internal reactive form state
   readonly selectedType = signal<PostType>('QUESTION');
@@ -145,6 +166,11 @@ export class PostEditorComponent {
   });
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
+
+  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
+  insertAgentMention(): void {
+    this.content.update(appendAgentMention);
+  }
 
   readonly parsedTags = computed<string[]>(() => {
     const raw = this.tagsInput();
@@ -249,12 +275,17 @@ export class PostEditorComponent {
   }
 
   onTypeChange(val: string): void {
+    if (this.postAlreadyCreated()) return;
     this.selectedType.set(val === 'CHALLENGE_RESOLUTION' ? 'CHALLENGE_RESOLUTION' : 'QUESTION');
   }
 
   onSubmit(): void {
     this.hasAttemptedSubmit.set(true);
-    if (this.errorsList().length > 0 || this.loading()) {
+    if (
+      this.errorsList().length > 0 ||
+      this.loading() ||
+      this.attachmentUploads().some(item => item.status === 'invalid')
+    ) {
       afterNextRender(
         () => {
           this.errorSummary()?.nativeElement.focus();
