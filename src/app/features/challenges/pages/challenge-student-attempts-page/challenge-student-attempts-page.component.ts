@@ -191,8 +191,9 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly challengeTitle = computed(() => {
+    this.i18n.lang();
     const versions = this.versionsResource.value();
-    return versions?.[0]?.title ?? this.challengeId();
+    return versions?.[0]?.title?.trim() ?? this.i18n.t('studentAttempts.title');
   });
 
   readonly challengeVersion = computed<number | null>(() => {
@@ -201,9 +202,11 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const unnamed = this.i18n.t('studentAttempts.unnamedCourse');
     return this.assignedCourses().map(c => ({
       value: c.courseId,
-      label: c.courseName ?? c.courseId.slice(0, 8),
+      label: c.courseName?.trim() ?? unnamed,
     }));
   });
 
@@ -260,7 +263,7 @@ export class ChallengeStudentAttemptsPageComponent {
         const studentName =
           fullName !== ''
             ? fullName
-            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent(attempt.studentId));
+            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent());
 
         return {
           ...attempt,
@@ -383,22 +386,24 @@ export class ChallengeStudentAttemptsPageComponent {
       this.isLoadingCourse.set(true);
       this.courseError.set(null);
       const assigned = this.assignedCourses().find(c => c.courseId === cId);
-      if (assigned?.courseName) {
-        this.courseName.set(assigned.courseName);
+      const fallbackCourseName =
+        assigned?.courseName?.trim() ?? this.i18n.t('studentAttempts.unnamedCourse');
+
+      if (assigned?.courseName?.trim()) {
+        this.courseName.set(assigned.courseName.trim());
       }
-      const shortId = cId.slice(0, 8);
       const subscription = this.coursesService.getCohortById(cId).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
-          this.courseName.set(cohortDisplayName(detail).trim() || shortId);
+          this.courseName.set(cohortDisplayName(detail).trim() || fallbackCourseName);
           this.courseError.set(null);
           this.isLoadingCourse.set(false);
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403)) {
             this.courseError.set(err);
-          } else if (!assigned?.courseName) {
-            this.courseName.set(shortId);
+          } else if (!this.courseName()) {
+            this.courseName.set(fallbackCourseName);
           }
           this.isLoadingCourse.set(false);
         },
@@ -476,8 +481,8 @@ export class ChallengeStudentAttemptsPageComponent {
     this.tableRegion()?.nativeElement.focus();
   }
 
-  formatUnknownStudent(studentId: string): string {
-    return this.i18n.t('studentAttempts.unknownStudent', { id: studentId.slice(0, 8) });
+  formatUnknownStudent(): string {
+    return this.i18n.t('studentAttempts.unknownStudent');
   }
 
   isExtraordinaryClosure(attempt: CourseAttempt): boolean {

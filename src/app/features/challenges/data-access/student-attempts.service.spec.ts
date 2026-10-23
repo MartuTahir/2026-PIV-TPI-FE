@@ -119,11 +119,11 @@ describe('StudentAttemptsService', () => {
 
     expect(result).toEqual([
       { courseId: 'course-2', courseName: 'Programación III' },
-      { courseId: 'course-3', courseName: 'course-3' },
+      { courseId: 'course-3' },
     ]);
   });
 
-  it('falls back to the shortened course id when the cohort is not in the user Cohorts', () => {
+  it('leaves courseName undefined when the cohort is not in the user Cohorts', () => {
     let result: ChallengeCourseAssignment[] | undefined;
     service.getChallengeAssignedCourses('challenge-1').subscribe(courses => (result = courses));
 
@@ -135,12 +135,10 @@ describe('StudentAttemptsService', () => {
       .expectOne('/api/course/course-cohorts/me?page=0&size=100')
       .flush(cohortPage([{ id: 'other-course', courseBaseName: 'Otro curso' }]));
 
-    expect(result).toEqual([
-      { courseId: 'dafa123c-89f5-4721-922b-ac286923a11c', courseName: 'dafa123c' },
-    ]);
+    expect(result).toEqual([{ courseId: 'dafa123c-89f5-4721-922b-ac286923a11c' }]);
   });
 
-  it('keeps the assignments with a shortened id when the Cohorts lookup fails', () => {
+  it('keeps the assignments without courseName when the Cohorts lookup fails', () => {
     let result: ChallengeCourseAssignment[] | undefined;
     let failed = false;
     service.getChallengeAssignedCourses('challenge-1').subscribe({
@@ -156,9 +154,7 @@ describe('StudentAttemptsService', () => {
       .flush({}, { status: 500, statusText: 'Server Error' });
 
     expect(failed).toBe(false);
-    expect(result).toEqual([
-      { courseId: '11111111-2222-3333-4444-555555555555', courseName: '11111111' },
-    ]);
+    expect(result).toEqual([{ courseId: '11111111-2222-3333-4444-555555555555' }]);
   });
 
   it('reports a roadmap failure instead of treating it as no assignments', () => {
