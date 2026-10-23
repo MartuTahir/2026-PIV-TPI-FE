@@ -21,6 +21,7 @@
     @if (isAdmin()) {
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
     } @else if (courseScope.kind === 'course') {
+      <app-course-agent-panel [courseId]="courseScope.courseId" />
       <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
       <app-course-ai-functions-summary
         [assignments]="assignments.value()"

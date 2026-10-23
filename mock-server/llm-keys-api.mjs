@@ -820,6 +820,26 @@ export function registerLlmKeysMock(app, { requireSession }) {
       send(res, 204);
     }),
   );
+  // @agente in the course channel and forums (2026-10-22): off by default per course.
+  const agentView = courseId =>
+    (state.agent ??= {})[courseId] ?? { enabled: false, updated_at: null, updated_by: null };
+  app.get(
+    '/api/llm/courses/:courseId/agent',
+    route((req, res) => send(res, 200, agentView(req.params.courseId))),
+  );
+  app.put(
+    '/api/llm/courses/:courseId/agent',
+    route((req, res) => {
+      if (typeof req.body?.enabled !== 'boolean')
+        return problem(res, 400, 'validation_error', 'enabled es obligatorio');
+      (state.agent ??= {})[req.params.courseId] = {
+        enabled: req.body.enabled,
+        updated_at: new Date().toISOString(),
+        updated_by: MOCK_TEACHER,
+      };
+      return send(res, 200, agentView(req.params.courseId));
+    }),
+  );
   app.delete(
     '/api/llm/courses/:courseId/model-assignments/:fn',
     route((req, res) => {

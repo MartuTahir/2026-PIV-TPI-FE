@@ -393,3 +393,10 @@ export function courseChoicesOf(
     }));
   return [...own, ...platform];
 }
+
+/** Whether the course @agente answers in the course channel and the forums. */
+export interface CourseAgentSetting {
+  readonly enabled: boolean;
+  readonly updatedAt?: string | null;
+  readonly updatedBy?: string | null;
+}

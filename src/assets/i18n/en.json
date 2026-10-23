@@ -2506,8 +2506,8 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Wallet",
-      "wallet": "Wallet",
-      "community": "Community"
+      "community": "Community",
+      "wallet": "Wallet"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -5090,6 +5090,17 @@
     }
   },
   "chat": {
+    "emoji": {
+      "trigger": "Choose an emoji",
+      "panel": "Emoji picker",
+      "removed": "Only the emojis from the picker are allowed.",
+      "groups": {
+        "faces": "Faces",
+        "sad": "Sad and upset",
+        "gestures": "Gestures",
+        "hearts": "Hearts and symbols"
+      }
+    },
     "channel": {
       "send": "Send",
       "saveAndResend": "Save and resend",
@@ -5589,6 +5600,8 @@
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
       "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
+      "progressLabel": "Review progress",
+      "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
       "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
       "importButton": "Import to the bank",
       "confirm": {
@@ -5706,6 +5719,7 @@
       "materialEmpty": "This course has no material for question generation",
       "materialHint": "You can select course documents here once they are uploaded.",
       "submitError": "The request could not be sent",
+      "progressLabel": "Request progress",
       "followedHeading": "Request status",
       "followedError": "We could not check the status of the request",
       "checkAgain": "Check again",
@@ -9446,7 +9460,10 @@
         "date": "Date and time",
         "amount": "Amount",
         "status": "Status",
-        "reversed": "Reverted"
+        "reversed": "Reverted",
+        "item": "Item bought",
+        "itemFallback": "Mercado item",
+        "itemLoading": "Loading the item bought"
       },
       "resource": "Resource",
       "resources": {
@@ -10015,7 +10032,8 @@
       "xpTitle": "Level and experience",
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
-      "chat": "Chat"
+      "chat": "Chat",
+      "xp": "XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -10125,7 +10143,8 @@
       "aiLabel": "AI usage",
       "aiSwitch": "Use AI in this course",
       "aiBlocked": "AI can't be enabled because the subject has no approved calibration.",
-      "visibility": "Who can see the course",
+      "visibleToStudents": "Visible to students",
+      "visibleToStudentsHint": "When off, only teachers see it.",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
       "staffLabel": "Assigned Teaching Staff",
@@ -10139,15 +10158,20 @@
       "add": "+ Add",
       "startDate": "Start date *",
       "endDate": "End date *",
+      "datePlaceholder": "dd/mm/yyyy",
+      "startDateHint": "Format dd/mm/yyyy.",
+      "endDateHint": "Filled in 6 months after the start; you can change it.",
       "modalityLabel": "Course modality",
       "modalityPills": {
         "PRESENTIAL": "In person (On site)",
         "VIRTUAL": "Virtual (Online)",
         "HYBRID": "Hybrid (Mixed)"
       },
-      "startTime": "Start time (optional)",
+      "startTime": "Class start time (optional)",
+      "startTimeHint": "When each class starts.",
       "startTimePlaceholder": "E.g. 18:30",
-      "endTime": "End time (optional)",
+      "endTime": "Class end time (optional)",
+      "endTimeHint": "When each class ends.",
       "endTimePlaceholder": "E.g. 22:30",
       "classroom": "Classroom / Space or meeting link (optional)",
       "classroomPlaceholder": "E.g. Room 304 / https://meet.google.com/xyz",
@@ -10180,8 +10204,8 @@
         "enrollmentNoLimit": "No limit",
         "ai": "AI usage:",
         "visibility": "Visibility:",
-        "public": "Public",
-        "private": "Private",
+        "public": "Visible to students",
+        "private": "Teachers only",
         "tags": "Tags:",
         "color": "Color:",
         "notAvailable": "Not available"
@@ -10218,6 +10242,7 @@
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
         "endRequired": "The end date is required.",
+        "dateFormat": "Enter the date as dd/mm/yyyy, for example 15/03/2027.",
         "maxStudents": "Capacity must be a whole number greater than 0.",
         "deadlineBeforeOpen": "Enrollment can't close before it opens.",
         "deadlineAfterEnd": "Enrollment has to close before the course ends."
@@ -10309,6 +10334,7 @@
       "questionBank": "Question bank",
       "groups": "Groups",
       "settings": "Settings",
+      "aiConsumption": "AI",
       "parameters": "Parameters"
     },
     "attempts": {
@@ -10410,6 +10436,10 @@
       "calibrationShadow": {
         "title": "Shadow runs",
         "description": "Compare a candidate rubric with the active one"
+      },
+      "aiConsumption": {
+        "title": "AI usage and budget",
+        "description": "Review course usage and manage your students' budgets."
       },
       "calibrationOverlays": {
         "title": "Challenge own rubric",
@@ -12256,6 +12286,17 @@
       "retry": "Retry"
     },
     "aiSettings": {
+      "agent": {
+        "title": "Course agent",
+        "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
+        "switch": "The agent answers in the channel and the forums",
+        "hint": "When it is off, nobody in the course can use @agente.",
+        "turnedOn": "The agent is now on in the course",
+        "turnedOff": "The agent is now off in the course",
+        "saveError": "The course agent could not be changed. Try again.",
+        "loadError": "Could not read whether the agent is on.",
+        "retry": "Retry"
+      },
       "title": "Course AI",
       "intro": "Your personal key in this course and which AI your students use.",
       "loading": "Loading the course…",
@@ -13490,6 +13531,97 @@
     },
     "tabs": {
       "ARCHIVED": "Archived"
+    },
+    "aiConsumption": {
+      "resumeTopUp": "A previous top-up of {{ amount }} per student has {{ completed }} confirmed and {{ pending }} pending recipients. Continuing retries only pending recipients without crediting confirmed students again.",
+      "resumeAdd": "Continue pending top-up",
+      "pendingRunChanged": "A top-up is pending. Keep its amount and recipients to continue without duplicating credits.",
+      "discardTopUp": "Discard pending top-up",
+      "discardTopUpTitle": "Discard the pending top-up?",
+      "discardTopUpMessage": "Students already confirmed keep their credit. Pending students will not receive it unless you start a new top-up.",
+      "formerStudent": "Student outside the current roster",
+      "formerStudentReason": "Historical allocation: absent from the current roster and ineligible for new allocations.",
+      "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
+      "idempotencyConflict": "The operation is still in progress or its key was used with different data. Check its result before retrying.",
+      "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
+      "title": "AI usage and budget",
+      "description": "Review course usage and manage your students' budgets.",
+      "overview": "Course budget",
+      "total": "Total budget (USD)",
+      "spent": "Estimated usage (USD)",
+      "available": "Available to allocate (USD)",
+      "poolHint": "Available means the budget not yet allocated to students; it is not their remaining usable balance. These amounts cover the entire cohort.",
+      "usage": "Usage by feature",
+      "usageHint": "Review how AI was used during the selected period.",
+      "from": "From (UTC)",
+      "to": "To (UTC)",
+      "apply": "Apply dates",
+      "periodSpent": "Estimated usage for the period:",
+      "providers": "Provider details",
+      "students": "Student budgets",
+      "studentsHint": "Find a student or change the budget for all active students.",
+      "setAll": "Set amount for everyone",
+      "addAll": "Add funds for everyone",
+      "search": "Find a student by name",
+      "searchPlaceholder": "E.g. Ana Pérez",
+      "sortHint": "Click Allocated, Consumed or Remaining to sort highest first; click again to reverse the order.",
+      "student": "Student",
+      "allocated": "Allocated (USD)",
+      "consumed": "Consumed (USD)",
+      "remaining": "Remaining (USD)",
+      "actions": "Actions",
+      "editOne": "Change allocation",
+      "unassigned": "Unassigned",
+      "unknown": "Not reported",
+      "emptyStudents": "No students found.",
+      "emptyUsage": "No usage recorded for this period.",
+      "allHint": "Actions for everyone include all {{ count }} active students in the cohort, even when a search is applied or they are on another page.",
+      "singleTitle": "Change allocation for {{name}}",
+      "replaceTitle": "Set the same amount for everyone",
+      "addTitle": "Add funds for everyone",
+      "replaceHint": "This replaces each student's total allocation. If they had USD 10 and you set USD 5, their allocation becomes USD 5. It cannot be lower than their recorded consumption.",
+      "addHint": "A top-up increases each active student's current allocation by the entered amount. If they had USD 10 and you add USD 5, their allocation becomes USD 15. Top-ups are processed per student; confirmed changes are retained if any fail, and pending ones can be retried.",
+      "extraAmount": "Amount to add per student (USD)",
+      "newAmount": "New total allocation per student (USD)",
+      "affected": "Students affected",
+      "poolChange": "Net change in allocated budget",
+      "cancel": "Cancel",
+      "review": "Review changes",
+      "saving": "Saving…",
+      "save": "Confirm changes",
+      "confirmTitle": "Confirm this change?",
+      "confirmSet": "The total allocation will be set to {{ amount }} each for {{ count }} student(s), replacing their previous allocation.",
+      "confirmAdd": "{{ amount }} will be added to the current allocation of each of the {{ count }} active students.",
+      "success": "Budget updated for {{ count }} student(s).",
+      "failed": "The change could not be saved. Review the available budget.",
+      "invalidAmount": "Enter a valid amount with up to four decimal places.",
+      "positiveAmount": "The amount to add must be greater than zero.",
+      "minimum": "The amount cannot be lower than the recorded consumption of any affected student.",
+      "insufficient": "The available budget is insufficient for this operation.",
+      "dateError": "Select valid dates in order, within a range of up to 366 days.",
+      "readOnly": "You have read access; allocations cannot be changed.",
+      "denied": "You do not have permission to view this cohort.",
+      "unavailable": "The service is temporarily unavailable.",
+      "loading": "Loading data",
+      "domain": "Feature",
+      "calls": "Calls",
+      "cost": "Estimated cost (USD)",
+      "provider": "Provider",
+      "studentsNoun": "students",
+      "pagination": "Student pagination",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "showing": "Showing",
+      "of": "of",
+      "loadError": "This section could not be loaded",
+      "retry": "Retry",
+      "inactiveReason": "Inactive student: new allocations are unavailable.",
+      "pageAnnouncement": "Showing students {{ first }} to {{ last }} of {{ total }}.",
+      "requiredLegend": "Fields marked with * are required.",
+      "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
+      "tooMany": "This operation supports up to 500 active students.",
+      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
     }
   },
   "attemptLaunch": {
@@ -16769,6 +16901,9 @@
       "previous": "Previous",
       "next": "Next"
     },
+    "keyboard": {
+      "escape": "Esc"
+    },
     "states": {
       "loading": "Loading…",
       "filtered": {
@@ -17743,7 +17878,9 @@
         "noCards": "Add at least one test to try.",
         "cardErrors": "Fix the errors of the tests to try.",
         "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
-        "noTarget": "The challenge has no model solution yet."
+        "noTarget": "The challenge has no model solution yet.",
+        "rateLimited": "Test limit reached. You can try again in {{ seconds }} s.",
+        "inProgress": "A run is already in progress. You can try again in {{ seconds }} s."
       },
       "status": {
         "submitting": "Sending the run…",
@@ -18045,7 +18182,81 @@
       "website": "Website"
     }
   },
+  "agent": {
+    "name": "Agent",
+    "badge": "Course AI",
+    "suggestionRole": "Course assistant",
+    "sources": {
+      "title": "Sources",
+      "page": "p. {{ page }}"
+    },
+    "chat": {
+      "thinking": "The agent is preparing an answer…",
+      "noticeTitle": "The agent did not answer",
+      "dismiss": "Got it"
+    },
+    "unavailable": {
+      "BLOCKED": "Its answer did not pass the course moderation.",
+      "DISCARDED": "The agent is not available in this course.",
+      "QUOTA_EXCEEDED": "You reached today's limit of questions to the agent.",
+      "LOOP_SUSPECTED": "There were too many mentions in a row. Wait a few minutes.",
+      "FAILED": "The agent is not available right now. Try again later.",
+      "TIMEOUT": "The agent took too long. Try again.",
+      "retryAfter": "Try again in {{ minutes }} min."
+    }
+  },
   "community": {
+    "agentNote": {
+      "label": "Agent note",
+      "mention": "Mention the agent",
+      "mentionHint": "Write @agente and the course agent answers with the course material, citing its sources. Its note does not count as an answer.",
+      "status": {
+        "PENDING": "The agent is preparing its note…",
+        "READY": "The agent did not find this in the course material.",
+        "BLOCKED": "The agent could not answer this.",
+        "DISCARDED": "The agent is not available in this course.",
+        "LIMITED": "The agent limit was reached. Try again later.",
+        "FAILED": "The agent is not available right now. Try again later."
+      },
+      "announce": {
+        "ready": "The agent answered. Its note is under the message that mentioned it."
+      }
+    },
+    "attachments": {
+      "title": "Attachments",
+      "description": "Add code, text, JSON, ZIP, or image files. You have {{ remaining }} spots left.",
+      "chooseFiles": "Choose files",
+      "queueLabel": "Selected files",
+      "pickerTitle": "Attach files",
+      "pickerDescription": "Up to 10 files, 5 MB each: .java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg.",
+      "dropzoneLabel": "Drop files here",
+      "dropzoneHint": "or choose them from your device",
+      "maxSizeHint": "Up to {{ maxSizeMb }} MB per file",
+      "cancel": "Cancel",
+      "addSelected": "Add selected files",
+      "upload": "Upload files",
+      "retry": "Try again",
+      "remove": "Remove file",
+      "removeAria": "Remove {{ filename }}",
+      "status": {
+        "invalid": "Check this file",
+        "queued": "Queued",
+        "uploading": "Uploading",
+        "confirming": "Confirming file",
+        "failed": "Upload failed",
+        "percent": "{{ percent }} percent transferred"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
+        "tooMany": "You cannot attach more than 10 files to a post.",
+        "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
+        "forbidden": "{{ filename }}: you do not have permission to attach files to this post.",
+        "conflict": "{{ filename }}: the post or community does not accept attachments.",
+        "serverRejected": "{{ filename }}: the server rejected this file."
+      },
+      "success": "Attachments uploaded."
+    },
     "moderators": {
       "status": {
         "active": "Active",
@@ -18143,6 +18354,70 @@
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
+    "feed": {
+      "tabs": {
+        "popular": "Popular",
+        "recent": "Recent",
+        "unanswered": "Unanswered",
+        "featured": "Featured",
+        "resolutions": "Resolutions"
+      },
+      "status": {
+        "resolved": "Solved",
+        "answered": "Answered",
+        "unanswered": "Unanswered"
+      },
+      "card": {
+        "featured": "Featured",
+        "hidden": "Hidden",
+        "tags": "Tags",
+        "filterByTag": "Filter by the tag {{ tag }}",
+        "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers"
+      },
+      "search": {
+        "label": "Search the forum",
+        "placeholder": "Search questions",
+        "clear": "Clear the search"
+      },
+      "activeTag": "Tag:",
+      "clearTag": "Remove",
+      "clearTagLabel": "Remove the filter by the tag {{ tag }}",
+      "view": {
+        "group": "Forum view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
+      "loading": "Loading the questions…",
+      "noun": "questions",
+      "error": {
+        "title": "We could not load the questions.",
+        "description": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "filteredOut": {
+        "title": "No questions match those filters.",
+        "description": "Try other words or another tag.",
+        "clear": "Clear filters"
+      },
+      "empty": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "lockedResolutions": {
+        "title": "Locked resolutions",
+        "single": "There is 1 hidden resolution to protect the challenge solving experience.",
+        "multiple": "There are {{ count }} hidden resolutions to protect the challenge solving experience.",
+        "unlocksAt": "Estimated release date: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "There are no resolutions here yet.",
+        "description": "Solutions shared by students and teachers will show up here once released."
+      },
+      "publishResolution": "Publish resolution"
+    },
     "emptyForums": {
       "title": "No forums available",
       "description": "No official forums have been created in this community yet."
@@ -18303,6 +18578,84 @@
         "restored": "Restored",
         "gone": "No longer exists"
       }
+    },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "body": {
+        "CLOSE": "The question stops accepting new answers. You can reopen it at any time.",
+        "REOPEN": "The question is open again and accepts new answers.",
+        "LOCK": "The question is frozen: it accepts no answers or votes from non-moderators.",
+        "UNLOCK": "The question goes back to the state it had before it was locked.",
+        "FEATURE": "The question shows first in its forum and carries the \"Featured\" mark.",
+        "UNFEATURE": "The question is sorted like the others again and loses the \"Featured\" mark."
+      },
+      "confirm": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the moderation history.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "toast": {
+        "CLOSE": "Question closed.",
+        "REOPEN": "Question reopened.",
+        "LOCK": "Question locked.",
+        "UNLOCK": "Question unlocked.",
+        "FEATURE": "Question featured.",
+        "UNFEATURE": "Feature removed."
+      },
+      "errors": {
+        "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
+        "forbidden": "You do not have permission to moderate this question.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question no longer exists.",
+        "invalid": "We could not apply the action with that data. Check the reason and try again.",
+        "generic": "We could not apply the action. Try again in a moment."
+      }
+    },
+    "duplicate": {
+      "title": "Mark as duplicate",
+      "subtitle": "Find the original question in the cohort",
+      "searchLabel": "Search original question",
+      "searchPlaceholder": "Type part of the title or the text",
+      "searchClear": "Clear search",
+      "searchHint": "Type at least 2 letters to search.",
+      "searching": "Searching questions",
+      "searchError": "We could not search questions. Try again in a moment.",
+      "noResults": "No question in the cohort matches that search.",
+      "originalLabel": "Original question",
+      "originalRequired": "Pick the original question",
+      "originalPlaceholder": "Pick the original question",
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the history and the author can see it.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "submit": "Mark as duplicate",
+      "submitting": "Marking...",
+      "toast": "Question marked as duplicate.",
+      "errors": {
+        "conflict": "That question is already hidden or marked as a duplicate. It was refreshed so you can see the result.",
+        "invalid": "That original does not work: it has to be another visible question of the same cohort that is not a duplicate itself. Pick another one.",
+        "forbidden": "You do not have permission to mark duplicates in this cohort.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question or its original no longer exists.",
+        "generic": "We could not mark the question. Try again in a moment."
+      },
+      "notice": "This question already has an answer in:",
+      "noticeFallback": "the original question",
+      "noticeLabel": "Duplicate question notice"
     },
     "report": {
       "action": "Report",
@@ -18621,7 +18974,8 @@
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",
       "unacceptSolution": "Unaccept answer",
-      "lockedNotice": "This post is locked. New answers are not allowed.",
+      "lockedNotice": "This post is locked. Answers and votes are not allowed.",
+      "closedNotice": "This post is closed. New answers are not allowed.",
       "readOnlyNotice": "The community is currently in read-only mode.",
       "deletedPost": "This post has been deleted.",
       "deletedAnswer": "This answer has been deleted.",
@@ -18629,6 +18983,7 @@
         "OPEN": "Open",
         "ANSWERED": "Answered",
         "SOLVED": "Solved",
+        "CLOSED": "Closed",
         "LOCKED": "Locked",
         "DUPLICATE": "Duplicate"
       },
@@ -18664,7 +19019,14 @@
         "postLabel": "Post actions",
         "answerLabel": "Answer actions",
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "duplicate": "Mark as duplicate",
+        "feature": "Feature",
+        "unfeature": "Remove feature",
+        "close": "Close",
+        "reopen": "Reopen",
+        "lock": "Lock",
+        "unlock": "Unlock"
       },
       "edit": {
         "title": "Edit post",
@@ -18708,7 +19070,38 @@
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
       },
-      "deletedContent": "Deleted content"
+      "deletedContent": "Deleted content",
+      "comments": {
+        "add": "Comment",
+        "toggleAria": "Comment. Comments: {{ count }}",
+        "countAria": "Comments: {{ count }}",
+        "listLabel": "Comments",
+        "deleted": "Comment deleted",
+        "hidden": "Comment hidden by moderation",
+        "delete": "Delete comment",
+        "composerLabel": "Your comment",
+        "placeholder": "Write a comment...",
+        "submit": "Comment",
+        "submitting": "Posting...",
+        "cancel": "Cancel",
+        "success": "Comment posted.",
+        "errors": {
+          "required": "Write a comment before sending it.",
+          "submitFailed": "The comment could not be posted. Try again in a few minutes.",
+          "locked": "This post is closed and does not accept comments.",
+          "readOnly": "The community is in read-only mode.",
+          "accessDenied": "You do not have permission to comment in this cohort.",
+          "notFound": "The content you want to comment on is no longer available.",
+          "validationFailed": "Check the comment: it must be between 1 and 1000 characters long."
+        },
+        "deleteConfirm": {
+          "question": "Delete this comment?",
+          "confirm": "Delete",
+          "cancel": "Cancel",
+          "deleting": "Deleting...",
+          "success": "Comment deleted."
+        }
+      }
     },
     "votes": {
       "upvote": "Upvote",
@@ -18755,6 +19148,8 @@
       "tagsHint": "Between 1 and 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
+      "retryAttachments": "Retry attachments",
+      "attachmentsPendingNotice": "Your post is already published and cannot be edited. Retrying will only upload pending files and will not duplicate the post.",
       "submitting": "Publishing...",
       "cancel": "Cancel",
       "validationSummary": "Please check the errors before submitting:",
@@ -18978,5 +19373,11 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
+  },
+  "aiTutor": {
+    "chatPage": {
+      "title": "Chat with the AI Tutor",
+      "sampleData": "Sample data. Replace it once the real API contract exists."
+    }
   }
 }

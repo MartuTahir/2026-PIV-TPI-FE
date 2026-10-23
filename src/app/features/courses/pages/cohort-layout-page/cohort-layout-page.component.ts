@@ -106,6 +106,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
+          [aiEnabled]="currentCohort.aiEnabled === true"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">

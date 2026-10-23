@@ -223,4 +223,25 @@ describe('FunctionModelsService', () => {
     expect(chain.value()).toEqual({ principalModelDeploymentId: 'd7', backups: [] });
     expect(off.value()).toBeUndefined();
   });
+
+  it('courseAgent_startsOffAndIsSwitchedOnTheCoursePath', async () => {
+    const setting = TestBed.runInInjectionContext(() => service.courseAgentResource(() => 'c 1'));
+    expect(setting.value()).toEqual({ enabled: false });
+    TestBed.tick();
+    const get = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(get.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    get.flush({ enabled: true, updated_at: '2026-10-22T12:00:00Z', updated_by: 'u1' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(setting.value()).toEqual({
+      enabled: true,
+      updatedAt: '2026-10-22T12:00:00Z',
+      updatedBy: 'u1',
+    });
+
+    service.setCourseAgent('c 1', false).subscribe();
+    const put = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ enabled: false });
+    put.flush({ enabled: false });
+  });
 });

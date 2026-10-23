@@ -15,15 +15,10 @@ const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnro
 
 describe('enrollmentToCourseRef', () => {
   it('uses the cohort id and course name, without any accounting value', () => {
-    expect(enrollmentToCourseRef(enrollment('c-1', 'msi'), 0)).toEqual({
+    expect(enrollmentToCourseRef(enrollment('c-1', 'msi'))).toEqual({
       courseId: 'c-1',
       courseName: 'msi',
-      backpack: { tone: 'red', emblemText: 'MS' },
+      backpack: { emblemText: 'MS' },
     });
-  });
-
-  it('picks the backpack color by position', () => {
-    expect(enrollmentToCourseRef(enrollment('c-6', 'Java'), 5).backpack.tone).toBe('red');
-    expect(enrollmentToCourseRef(enrollment('c-2', 'Java'), 1).backpack.tone).toBe('green');
   });
 });
