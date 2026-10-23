@@ -137,7 +137,13 @@ export interface ModerationSubmission {
         />
 
         <div class="moderation-panel-actions">
-          <button genericButton type="button" variant="secondary" (click)="cancelled.emit()">
+          <button
+            genericButton
+            type="button"
+            variant="secondary"
+            [disabled]="submitting()"
+            (click)="cancelled.emit()"
+          >
             {{ 'community.postModeration.cancel' | t }}
           </button>
           <button

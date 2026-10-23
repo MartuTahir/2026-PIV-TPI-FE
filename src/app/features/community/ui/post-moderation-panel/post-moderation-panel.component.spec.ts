@@ -195,6 +195,17 @@ describe('PostModerationPanelComponent', () => {
       expect(cancelled).toBe(0);
     });
 
+    it('disables Cancel while the action is being sent', () => {
+      const cancel = (): HTMLButtonElement | null =>
+        host.querySelector('.moderation-panel-actions button[variant="secondary"]');
+      expect(cancel()?.disabled).toBe(false);
+
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      expect(cancel()?.disabled).toBe(true);
+    });
+
     it('leaves the Esc that closes the list of originals to the combobox', () => {
       show('DUPLICATE');
       fixture.componentRef.setInput('results', [item('post-2', 'Qué es la recursión')]);
