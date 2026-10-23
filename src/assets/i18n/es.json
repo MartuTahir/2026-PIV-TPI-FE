@@ -7039,6 +7039,12 @@
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
           "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         },
+        "systems": {
+          "title": "Sistemas",
+          "step1": "Sistemas junta las métricas técnicas de la IA en el período: tokens por proveedor y por modelo, y la latencia de cada dominio. No muestra alumnos, docentes ni cursos.",
+          "step2": "Los tokens suman los de entrada y salida de cada modelo en todos los dominios. Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
+          "step3": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos. Los dominios sin llamadas no aparecen."
+        },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
           "step1": "Aportado es el total declarado para el proveedor; Consumido, el gasto estimado; Restante, la diferencia, y % Consumido, Consumido sobre Aportado.",
@@ -7478,6 +7484,33 @@
         },
         "noFilteredResults": "No se encontraron proveedores que coincidan con los filtros aplicados."
       },
+      "systems": {
+        "title": "Sistemas",
+        "filtersAria": "Período de las métricas",
+        "filterFrom": "Desde",
+        "filterTo": "Hasta",
+        "partialTitle": "Faltan dominios",
+        "partialBody": "No se pudo cargar el detalle de: {{ domains }}. Las cifras de esta pestaña no los incluyen.",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin consumo en este período",
+        "emptyDescription": "Ningún dominio tuvo llamadas de IA en las fechas elegidas.",
+        "providersTitle": "Tokens por proveedor",
+        "providersChart": "Tokens (entrada + salida) por proveedor",
+        "providersCaption": "Llamadas y tokens de cada proveedor",
+        "provider": "Proveedor",
+        "calls": "Llamadas",
+        "tokensIn": "Tokens de entrada",
+        "tokensOut": "Tokens de salida",
+        "tokensTotal": "Tokens totales",
+        "latencyTitle": "Latencia por dominio (p50 / p95)",
+        "latencyP50Chart": "p50 por dominio, en milisegundos",
+        "latencyP95Chart": "p95 por dominio, en milisegundos",
+        "latencyCaption": "Llamadas y latencia p50 y p95 de cada dominio con llamadas",
+        "domain": "Dominio",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+      },
       "drawer": {
         "title": "Fijar saldo total — {{ provider }}",
         "subtitle": "Modificar el total histórico acumulado aportado a este proveedor.",
@@ -7630,6 +7663,7 @@
         "aiDomains": "Dominios",
         "aiTimeseries": "Evolución del costo",
         "aiUsers": "Usuarios y cursos",
+        "aiSystems": "Sistemas",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",

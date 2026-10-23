@@ -72,6 +72,16 @@ const CONSUMPTION_QUERIES = `${LLM}/java/ar/edu/utn/frc/tup/piv/llm/adapter/out/
 /** Configuration of the ceiling: the amount the summary measures the spending against. */
 const LLM_CONFIG = `${LLM}/resources/application.yml`;
 
+/** The definitions of the "Systems" tab were written and approved here. */
+const SYSTEMS_OWNER = 'defined by Bruno Gianoli (Group 06, Backoffice), 2026-10-23';
+
+/** Code of the llm-service at the commit the "Systems" definitions were read. */
+const SYSTEMS_LLM = 'tpi-llm@cd1a9a6a:app/src/main/java/ar/edu/utn/frc/tup/piv/llm';
+
+/** Branch of the "Systems" tab, where the screen the definitions describe lives. */
+const SYSTEMS_SLICE =
+  '2026-PIV-TPI-FE@feature/tema-12-s3-21-systems-tab:src/app/features/admin/slices/17-ai-consumption';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -122,5 +132,13 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
     `${FUNDS_SERVICE} (L85-95, L126-129)`,
     `${CONSUMPTION_QUERIES} (L160-166)`,
     SUMMARY_OWNER,
+  ],
+  systems: [
+    'tpi-llm@cd1a9a6a:docs/contracts/llm-service.openapi.yaml (L2607-2611, L6621-6633)',
+    `${SYSTEMS_LLM}/adapter/out/persistence/AiConsumptionRepository.java (L31-41, L62-63, L99-133)`,
+    `${SYSTEMS_SLICE}/data-access/systems-aggregate.ts`,
+    `${SYSTEMS_SLICE}/pages/ai-consumption-systems-page/ai-consumption-systems-page.component.ts`,
+    `${CURRENT_SLICE}/utils/date-range.util.ts (L27-31)`,
+    SYSTEMS_OWNER,
   ],
 };
