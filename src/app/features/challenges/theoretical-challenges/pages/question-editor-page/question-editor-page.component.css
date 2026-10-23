@@ -2,16 +2,21 @@
   display: block;
 }
 
-/* The editor fills what the window leaves below the course header: the page never scrolls. */
+/*
+ * The editor takes the whole window, so the question gets the room. The course header above
+ * it is out of the way; the back arrow returns to the bank. Only the form body scrolls.
+ */
 .question-editor-container {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 20rem;
+  padding: 1rem 1.5rem;
   box-sizing: border-box;
-
-  /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
-  overflow-y: auto;
+  background: var(--bg-app);
+  overflow: hidden;
 }
 
 /* Header: a single line */
