@@ -226,6 +226,75 @@ describe('AlertsPageComponent', () => {
     expect(list).toBeTruthy();
   });
 
+  describe('help', () => {
+    const trigger = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-help-hint button[aria-haspopup]',
+      );
+
+    it('thresholdsTab_open_explainsTheThresholdsBesideThePageHeading', () => {
+      // GIVEN / WHEN: the thresholds tab opens by default
+
+      // THEN
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('generic-title');
+      expect(trigger()?.getAttribute('aria-label')).toBe('Ayuda: Umbrales configurados');
+      expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+      expect(trigger()?.closest('h1, h2, h3, generic-title')).toBeNull();
+    });
+
+    it('alertsTab_open_explainsTheAlertsWithTheSameButton', () => {
+      // GIVEN
+      component.activeTab.set('alerts');
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-help-hint button[aria-haspopup]',
+      );
+      expect(buttons.length).toBe(1);
+      expect(trigger()?.getAttribute('aria-label')).toBe('Ayuda: Alertas');
+    });
+
+    it('manualTab_open_showsNoHelpUntilItHasItsOwnTopic', () => {
+      // GIVEN
+      component.selectTab('manual');
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      const heading = (fixture.nativeElement as HTMLElement).querySelector(
+        '.title-row generic-title',
+      );
+      expect(heading).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('manualTab_backToThresholds_showsTheThresholdsHelpAgain', () => {
+      // GIVEN
+      component.selectTab('manual');
+      fixture.detectChanges();
+
+      // WHEN
+      component.selectTab('thresholds');
+      fixture.detectChanges();
+
+      // THEN
+      expect(trigger()?.getAttribute('aria-label')).toBe('Ayuda: Umbrales configurados');
+    });
+
+    it('dropsTheDescriptionUnderTheHeading_theHelpCarriesItNow', () => {
+      // GIVEN / WHEN
+      const text = (fixture.nativeElement as HTMLElement).textContent;
+
+      // THEN
+      expect((fixture.nativeElement as HTMLElement).querySelector('.page-description')).toBeNull();
+      expect(text).not.toContain('Configuración de umbrales cuantitativos');
+    });
+  });
+
   it('calculates active alerts count correctly', () => {
     expect(component.activeAlertsCount()).toBe(1);
   });

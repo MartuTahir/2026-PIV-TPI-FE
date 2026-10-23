@@ -127,7 +127,6 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                           : {
                               date:
                                 (request.createdAt | date: 'short' : undefined : locale()) ?? '',
-                              id: request.studentId,
                             }
                     }}
                   </span>

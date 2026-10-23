@@ -23,26 +23,6 @@
     <span class="hud-val gold-text">{{ formattedCoins() }}</span>
   </generic-tooltip>
 
-  @if (layout() === 'row') {
-    <div class="hud-item">
-      <span class="hud-label">
-        <generic-icon name="bag" [size]="iconSize()" />
-        {{ 'courses.studentCard.backpack' | t }}
-      </span>
-      <generic-tooltip [text]="'courses.studentCard.backpackLink' | t">
-        <a
-          class="hud-inventory-btn"
-          [routerLink]="['/accounting/inventory']"
-          [queryParams]="{ course: courseId() }"
-          [attr.aria-label]="'courses.studentCard.backpackLink' | t"
-          (click)="$event.stopPropagation()"
-        >
-          <span>{{ 'courses.studentCard.viewBackpack' | t }}</span>
-        </a>
-      </generic-tooltip>
-    </div>
-  }
-
   @if (hasXpMetrics()) {
     <generic-tooltip class="hud-item xp-item" [text]="'courses.studentCard.xpTitle' | t">
       <div class="xp-header">
@@ -61,6 +41,14 @@
       >
         <span class="xp-fill" [style.width.%]="xpPercent()"></span>
       </div>
+    </generic-tooltip>
+  } @else {
+    <generic-tooltip class="hud-item" [text]="'courses.studentCard.xpTitle' | t">
+      <span class="hud-label">
+        <generic-icon name="star" [size]="iconSize()" />
+        {{ 'courses.studentCard.xp' | t }}
+      </span>
+      <span class="hud-val xp-text">{{ displayXp() }}</span>
     </generic-tooltip>
   }
 </div>

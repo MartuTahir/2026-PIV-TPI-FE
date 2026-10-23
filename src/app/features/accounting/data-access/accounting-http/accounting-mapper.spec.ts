@@ -37,7 +37,7 @@ const ACCOUNT: BackendAccountState = {
 const COURSE: CourseRef = {
   courseId: 'c-1',
   courseName: 'Course',
-  backpack: { tone: 'red' },
+  backpack: { emblemText: 'CO' },
 };
 
 describe('backendItemsToAccountingItems', () => {
@@ -120,7 +120,7 @@ describe('toCourseAccounting', () => {
 
     expect(course.courseId).toBe('c-1');
     expect(course.courseName).toBe('Course');
-    expect(course.backpack).toEqual({ tone: 'red' });
+    expect(course.backpack).toEqual({ emblemText: 'CO' });
     expect(course.coins).toBe(120);
     expect(course.lives).toBe(2);
     expect(course.maxLives).toBe(4);

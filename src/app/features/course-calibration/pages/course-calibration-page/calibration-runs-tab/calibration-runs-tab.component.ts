@@ -570,10 +570,13 @@ export class CalibrationRunsTabComponent {
       : key;
   }
 
-  /** @param challengeId a challenge @returns a short, readable reference to it */
-  challengeLabel(challengeId: string): string {
+  /**
+   * @param position place of the challenge in its list, from 1
+   * @returns a readable reference to it; never a piece of its id
+   */
+  challengeLabel(position: number): string {
     // TODO(G-CHALLENGE): the preview only returns ids; show the title once the backend sends it.
-    return this.i18n.t('courses.calibration.activation.challenge', { id: shortId(challengeId) });
+    return this.i18n.t('courses.calibration.activation.challenge', { position });
   }
 
   retryAll(): void {
