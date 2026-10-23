@@ -12720,7 +12720,8 @@
           "title": "Go back to the course calibration?",
           "body": "The challenge stops using its own calibration. You can create it again at any time.",
           "cancel": "Cancel",
-          "confirm": "Go back"
+          "confirm": "Go back",
+          "inheriting": "Going back…"
         },
         "own": {
           "title": "Own calibration",
@@ -12746,7 +12747,9 @@
           "outOfTolerance": "Out of tolerance: the mean error must be up to 5 and no individual error above 10.",
           "technicalFailure": "The calibration could not run. You can try again.",
           "activate": "Put it in use",
-          "runAgain": "Calibrate again"
+          "runAgain": "Calibrate again",
+          "applyingGoldenSet": "Applying…",
+          "activating": "Putting it in use…"
         },
         "runState": {
           "QUEUED": "Queued",
@@ -12771,7 +12774,8 @@
           "title": "Challenge rubric",
           "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
           "link": "View or edit the challenge rubric"
-        }
+        },
+        "rebasing": "Updating draft…"
       },
       "caseEditor": {
         "addMessage": "Add message",
@@ -12873,13 +12877,13 @@
         },
         "version": "Version {{ version }}",
         "view": "View",
-        "viewCase": "View case {{ order }}"
+        "viewCase": "View case {{ order }}",
+        "removing": "Removing…"
       },
       "publishConfirm": {
         "cancel": "Cancel",
         "consequence": "The course has an active calibration that uses this version. Publishing suspends it: the course has to be calibrated again and, until then, the course evaluator stays pending.",
         "publish": "Publish",
-        "publishing": "Publishing…",
         "title": "Publish {{ subject }}?",
         "undo": "A published version cannot be edited; to change it, create the next version."
       },
@@ -13154,7 +13158,8 @@
         "name": "Golden Set name",
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
-        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version.",
+        "deleting": "Deleting…"
       },
       "history": {
         "link": "View history",
@@ -13194,7 +13199,8 @@
           "rubric": "Rubric",
           "goldenSet": "Golden Set",
           "detail": "Detail"
-        }
+        },
+        "refreshing": "Refreshing…"
       },
       "runDetail": {
         "open": "View detail",
@@ -13207,9 +13213,6 @@
         "following": "The page refreshes on its own until the run finishes.",
         "created": "Started",
         "finished": "Finished",
-        "steps": {
-          "finished": "Finished"
-        },
         "review": "Review",
         "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
         "reviewAction": "Review score",
@@ -13477,7 +13480,8 @@
           "removeBody": "The whole pack is retired, with all its versions. This cannot be undone.",
           "removeConfirm": "Retire",
           "removed": "Pack retired",
-          "example": "Example"
+          "example": "Example",
+          "retiring": "Retiring…"
         },
         "errors": {
           "required": "Fill in this field.",

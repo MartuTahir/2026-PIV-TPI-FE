@@ -12720,7 +12720,8 @@
           "title": "¿Volver a la calibración del curso?",
           "body": "El desafío deja de usar su calibración propia. Podés volver a crearla cuando quieras.",
           "cancel": "Cancelar",
-          "confirm": "Volver a heredar"
+          "confirm": "Volver a heredar",
+          "inheriting": "Volviendo a heredar…"
         },
         "own": {
           "title": "Calibración propia",
@@ -12746,7 +12747,9 @@
           "outOfTolerance": "No cumple la tolerancia: el error medio tiene que ser hasta 5 y ningún error individual mayor a 10.",
           "technicalFailure": "La calibración no pudo ejecutarse. Podés intentarlo de nuevo.",
           "activate": "Hacer que rija",
-          "runAgain": "Calibrar de nuevo"
+          "runAgain": "Calibrar de nuevo",
+          "applyingGoldenSet": "Aplicando…",
+          "activating": "Activando…"
         },
         "runState": {
           "QUEUED": "En cola",
@@ -12771,7 +12774,8 @@
           "title": "Rúbrica del desafío",
           "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
           "link": "Ver o editar la rúbrica del desafío"
-        }
+        },
+        "rebasing": "Actualizando borrador…"
       },
       "caseEditor": {
         "addMessage": "Agregar mensaje",
@@ -12873,13 +12877,13 @@
         },
         "version": "Versión {{ version }}",
         "view": "Ver",
-        "viewCase": "Ver el caso {{ order }}"
+        "viewCase": "Ver el caso {{ order }}",
+        "removing": "Quitando…"
       },
       "publishConfirm": {
         "cancel": "Cancelar",
         "consequence": "El curso tiene una calibración activa que usa esta versión. Al publicar, esa calibración queda suspendida: hay que volver a calibrar y, mientras tanto, el evaluador del curso queda pendiente.",
         "publish": "Publicar",
-        "publishing": "Publicando…",
         "title": "¿Publicar {{ subject }}?",
         "undo": "Una versión publicada no se puede editar; para cambiarla, se crea la versión siguiente."
       },
@@ -13154,7 +13158,8 @@
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
-        "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva."
+        "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
+        "deleting": "Eliminando…"
       },
       "history": {
         "link": "Ver historial",
@@ -13194,7 +13199,8 @@
           "rubric": "Rúbrica",
           "goldenSet": "Golden Set",
           "detail": "Detalle"
-        }
+        },
+        "refreshing": "Actualizando…"
       },
       "runDetail": {
         "open": "Ver detalle",
@@ -13207,9 +13213,6 @@
         "following": "La página se actualiza sola hasta que la corrida termine.",
         "created": "Inicio",
         "finished": "Fin",
-        "steps": {
-          "finished": "Terminada"
-        },
         "review": "Revisar",
         "reviewHint": "Si un puntaje de referencia del Golden Set está mal, revisalo: las correcciones se publican juntas como una versión nueva.",
         "reviewAction": "Revisar puntaje",
@@ -13477,7 +13480,8 @@
           "removeBody": "Se retira el pack entero, con todas sus versiones. No se puede deshacer.",
           "removeConfirm": "Retirar",
           "removed": "Pack retirado",
-          "example": "Ejemplo"
+          "example": "Ejemplo",
+          "retiring": "Retirando…"
         },
         "errors": {
           "required": "Completá este campo.",
