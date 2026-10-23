@@ -1873,9 +1873,9 @@ describe('QuestionEditorPageComponent', () => {
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
 
-      expect(form().problems()).toContain('El texto debe contener al menos un marcador «___».');
+      expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
       expect(form().problems()).toContain(
-        'La cantidad de marcadores «___» (0) no coincide con los huecos configurados (1).',
+        'La cantidad de marcadores «_» (0) no coincide con los huecos configurados (1).',
       );
     });
 

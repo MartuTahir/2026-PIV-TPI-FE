@@ -178,7 +178,8 @@ describe('SalesSummaryPageComponent', () => {
     const offerRows = element.querySelectorAll('app-sales-offers-table tbody tr');
     expect(offerRows.length).toBe(2);
     expect(textOf(offerRows[0])).toContain('Escudo Arcano');
-    expect(textOf(offerRows[1])).toContain('Oferta sin nombre (#2)');
+    expect(textOf(offerRows[1])).toContain('Oferta sin nombre');
+    expect(textOf(offerRows[1])).not.toContain('#2');
     const failureRows = element.querySelectorAll('app-sales-failures-table tbody tr');
     expect(failureRows.length).toBe(2);
     expect(textOf(failureRows[0])).toContain('Saldo insuficiente');

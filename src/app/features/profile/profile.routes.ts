@@ -48,7 +48,7 @@ export const PROFILE_ROUTES: Routes = [
     ],
   },
   {
-    path: 'public/:id',
+    path: 'public/:ref',
     loadComponent: () =>
       import('./pages/public-profile-page/public-profile-page.component').then(
         m => m.PublicProfilePageComponent,

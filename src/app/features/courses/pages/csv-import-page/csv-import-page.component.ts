@@ -14,7 +14,11 @@ import {
   CSV_TEMPLATE_FILE_NAME,
 } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
+import {
+  RosterUploadError,
+  RosterUploadService,
+  rosterUploadErrorMessage,
+} from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
@@ -248,13 +252,11 @@ export class CsvImportPageComponent {
           );
         },
         error: (error: unknown) => {
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error && error.message) {
-            this.errorMessage.set(error.message);
-          } else {
-            this.errorMessage.set(this.i18n.t('csvImport.importFailed'));
-          }
+          this.errorMessage.set(
+            error instanceof RosterUploadError
+              ? error.message
+              : this.i18n.t('csvImport.importFailed'),
+          );
         },
       });
   }
@@ -299,11 +301,7 @@ export class CsvImportPageComponent {
             this.errorMessage.set(this.i18n.t('csvImport.duplicateEntry'));
             return;
           }
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else {
-            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
-          }
+          this.errorMessage.set(rosterUploadErrorMessage(error, this.i18n, 'csvImport.addFailed'));
         },
       });
   }

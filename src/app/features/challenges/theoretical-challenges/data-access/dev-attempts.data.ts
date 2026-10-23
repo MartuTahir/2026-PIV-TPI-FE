@@ -28,6 +28,7 @@ import {
   DEV_MACHINES_SPACE_ATTEMPT_ID,
   DEV_TYPES_ATTEMPT_ID,
   DEV_ARCADE_TYPES_ATTEMPT_ID,
+  DEV_MANY_GAPS_ATTEMPT_ID,
 } from './dev-attempts';
 
 /**
@@ -554,6 +555,78 @@ const TYPES_QUESTIONS: DevQuestion[] = [
   },
 ];
 
+/**
+ * A missing word of seven gaps (a bridge of seven holes), a CLOZE of seven blanks with the four
+ * subtypes and an open answer a professor grades (the attempt ends under review): few
+ * questions, to walk it again quickly. 30, 30 and 40 points; the CLOZE shares its points
+ * among the blanks.
+ */
+const MANY_GAPS_QUESTIONS: DevQuestion[] = [
+  {
+    question: {
+      itemVersionId: 901,
+      statement: 'Completá el recorrido de una petición HTTP.',
+      type: 'MISSING_WORD',
+      payload: {
+        text: 'El cliente ___ una petición, el servidor la ___, consulta la ___, arma la ___, responde con un ___ de estado, el cliente lo ___ y cierra la ___.',
+        gaps: [
+          { options: ['envía', 'recibe'] },
+          { options: ['procesa', 'ignora', 'duplica'] },
+          { options: ['base de datos', 'impresora'] },
+          { options: ['respuesta', 'pregunta'] },
+          { options: ['código', 'color', 'sonido'] },
+          { options: ['interpreta', 'borra'] },
+          { options: ['conexión', 'ventana'] },
+        ],
+      },
+      points: 30,
+    },
+    key: { kind: 'gaps', indexes: [0, 0, 0, 0, 0, 0, 0] },
+  },
+  {
+    question: {
+      itemVersionId: 902,
+      statement: 'Completá los huecos sobre Java.',
+      type: 'CLOZE',
+      payload: {
+        text: 'Java corre sobre la ___; es un lenguaje compilado: ___; un int ocupa ___ bytes; lo creó ___; su extensión de código es ___; el método de entrada se llama ___ y su primera versión salió en ___.',
+        blanks: [
+          { type: 'MULTIPLE_CHOICE', payload: { options: ['JVM', 'CLR', 'V8'] } },
+          { type: 'TRUE_FALSE', payload: {} },
+          { type: 'NUMERIC', payload: {} },
+          { type: 'SHORT_ANSWER', payload: {} },
+          { type: 'SHORT_ANSWER', payload: {} },
+          { type: 'SHORT_ANSWER', payload: {} },
+          { type: 'NUMERIC', payload: {} },
+        ],
+      },
+      points: 30,
+    },
+    key: {
+      kind: 'cloze',
+      blanks: [
+        { key: { kind: 'single', index: 0 }, points: 4 },
+        { key: { kind: 'value', value: true }, points: 4 },
+        { key: { kind: 'near', value: 4, tolerance: 0 }, points: 4 },
+        { key: { kind: 'text', answers: ['james gosling'] }, points: 4 },
+        { key: { kind: 'text', answers: ['.java', 'java'] }, points: 3 },
+        { key: { kind: 'text', answers: ['main'] }, points: 3 },
+        { key: { kind: 'near', value: 1995, tolerance: 0 }, points: 3 },
+      ],
+    },
+  },
+  {
+    question: {
+      itemVersionId: 903,
+      statement: 'Explicá con tus palabras para qué sirve una clase abstracta.',
+      type: 'OPEN_ANSWER',
+      payload: {},
+      points: 40,
+    },
+    key: { kind: 'text', answers: [] },
+  },
+];
+
 const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_ATTEMPT_ID]: { questions: CLASSIC_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_TYPES_ATTEMPT_ID]: { questions: TYPES_QUESTIONS, presentationMode: 'CLASSIC' },
@@ -650,6 +723,11 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_ARCADE_TYPES_ATTEMPT_ID]: {
     questions: [...TYPES_QUESTIONS],
     presentationMode: 'ARCADE',
+  },
+  [DEV_MANY_GAPS_ATTEMPT_ID]: {
+    questions: MANY_GAPS_QUESTIONS,
+    presentationMode: 'ARCADE',
+    world: 'MEADOW',
   },
 };
 

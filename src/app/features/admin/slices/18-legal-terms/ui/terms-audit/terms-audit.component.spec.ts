@@ -162,6 +162,16 @@ describe('TermsAuditComponent', () => {
     expect(textOf(fixture)).not.toContain('abcdef12');
   });
 
+  it('never shows the start of an account id when the person has no name or email', async () => {
+    const { fixture } = await create(
+      pageOf([entry({ actor: { id: 'zyxwvu9876', name: null, email: null } })]),
+    );
+    open(fixture);
+
+    expect(textOf(fixture)).toContain('admin.legalTerms.audit.unknownUser');
+    expect(textOf(fixture)).not.toContain('zyxwvu98');
+  });
+
   it('is read-only: a movement has nothing to edit or delete', async () => {
     const { fixture } = await create(pageOf([entry(), entry({ id: 'e2' })]));
     open(fixture);

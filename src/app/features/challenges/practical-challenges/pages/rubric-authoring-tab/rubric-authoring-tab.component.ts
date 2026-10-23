@@ -28,6 +28,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GradingEvaluator, LlmGradingEvaluator } from '../../data-access/llm-grading-rubric.models';
+import { RubricSaveOptions } from '../../data-access/rubric-save-options';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -317,6 +318,9 @@ export class RubricAuthoringTabComponent {
   private readonly editor = viewChild(RubricEditorComponent);
   private readonly llmTab = viewChild(LlmGradingRubricTabComponent);
 
+  /** Whether a save is in flight, whichever evaluator editor started it. */
+  readonly isSaving = computed(() => this.saving() || (this.llmTab()?.saving() ?? false));
+
   /** How many things differ from the saved rubric; the page shows it in its header. */
   readonly pendingChanges = computed(() =>
     this.showLlm()
@@ -364,14 +368,17 @@ export class RubricAuthoringTabComponent {
       .subscribe(state => untracked(() => this.validation.set(state)));
   }
 
-  /** Saves from outside the editor with the same path as its own button. */
-  saveChanges(): void {
-    if (!this.canSaveChanges()) return;
-    if (this.showLlm()) {
-      this.llmTab()?.save();
+  /** Saves from outside the editor (the page header) down the same path. */
+  saveChanges(options?: RubricSaveOptions): void {
+    if (!this.canSaveChanges()) {
+      options?.onSettled?.(false);
       return;
     }
-    this.savePublished();
+    if (this.showLlm()) {
+      this.llmTab()?.save(undefined, options);
+      return;
+    }
+    this.savePublished(options);
   }
 
   /** Goes back to the last saved rubric. */
@@ -438,7 +445,7 @@ export class RubricAuthoringTabComponent {
   }
 
   /** Checks the rubric once more and then publishes it. */
-  private savePublished(): void {
+  private savePublished(options?: RubricSaveOptions): void {
     const document = this.editor()?.builtDocument();
     if (!document) return;
     this.saving.set(true);
@@ -460,9 +467,13 @@ export class RubricAuthoringTabComponent {
       .subscribe({
         complete: () => {
           this.saving.set(false);
-          this.toast.success(this.i18n.t('rubricAuthoring.saved'));
+          if (!options?.quietSuccess) this.toast.success(this.i18n.t('rubricAuthoring.saved'));
+          options?.onSettled?.(true);
         },
-        error: (error: unknown) => this.handleSaveError(document, error),
+        error: (error: unknown) => {
+          this.handleSaveError(document, error);
+          options?.onSettled?.(false);
+        },
       });
   }
 
