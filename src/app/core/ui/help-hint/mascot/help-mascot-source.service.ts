@@ -67,8 +67,8 @@ export function readLocalStudentPet(): HelpMascot | null | undefined {
 }
 
 /**
- * Lazily fetches and caches the authenticated student's equipped pet from
- * `GET /api/roadmap/students/me/pet` the first time a help popover is opened.
+ * Fetches and caches the authenticated student's equipped pet from
+ * `GET /api/roadmap/students/me/pet`, once per user, when the first help of the page is shown.
  *
  * Guards root service injections behind optional `HttpClient` so unit tests that render
  * `<app-help-hint>` without HTTP or auth providers work with zero extra setup.
@@ -115,8 +115,10 @@ export class HelpMascotSourceService implements HelpMascotSource {
       return;
     }
 
+    // Asked once per user: every help on the page calls `load()`, and the locally saved pet
+    // (read above) already reflects a change made in the dock without asking the server again.
     const key = this.currentUserKey();
-    if (this.inFlight || (this.loadedKey === key && local === undefined)) {
+    if (this.inFlight || this.loadedKey === key) {
       return;
     }
 
@@ -137,6 +139,8 @@ export class HelpMascotSourceService implements HelpMascotSource {
       },
       error: () => {
         this.inFlight = false;
+        // Not retried on every help of the page: the next session (or user) asks again.
+        this.loadedKey = key;
         if (readLocalStudentPet() === undefined) {
           this._mascot.set(null);
         }

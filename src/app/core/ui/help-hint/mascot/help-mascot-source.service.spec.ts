@@ -194,6 +194,52 @@ describe('HelpMascotSourceService', () => {
       httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
     });
 
+    it('asks the server only once even when the pet is also saved in this browser', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'ghost' }));
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'GHOST', color: null } });
+      // Every other help on the page asks too: none of them reaches the server again.
+      service.load();
+      service.load();
+
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toEqual({ kind: 'ghost' });
+    });
+
+    it('does not retry the request on every help after it failed', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+      service.load();
+
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('asks again for another student who signs in on the same page', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'OWL', color: null } });
+
+      tokenStore.setFromMe({ ...STUDENT_ME, id: 'student-2' });
+      TestBed.tick();
+      service.load();
+
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'FOX', color: null } });
+      expect(service.mascot()).toEqual({ kind: 'fox' });
+    });
+
     it('falls back to null without throwing when the request fails', () => {
       tokenStore.setFromMe(STUDENT_ME);
 

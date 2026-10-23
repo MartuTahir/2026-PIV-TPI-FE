@@ -490,13 +490,14 @@ describe('HelpHintComponent', () => {
       return (popover.componentInstance as GenericPopover).gap();
     }
 
-    it('requests the mascot lazily only when the help opens, and puts it on stage', async () => {
+    it('asks for the mascot as soon as the help is shown, so it is ready on the first open', async () => {
       create({ mascot: { kind: 'chicken', variant: 'B' } });
-      expect(loadSpy).not.toHaveBeenCalled();
+      // Asked before opening: the source asks the server only once however many helps call it.
+      expect(loadSpy).toHaveBeenCalled();
+      expect(stage.show).not.toHaveBeenCalled();
 
       await open();
 
-      expect(loadSpy).toHaveBeenCalledTimes(1);
       expect(stage.show).toHaveBeenCalledTimes(1);
       expect(stage.show.mock.calls[0][0].kind).toBe('chicken');
       expect(stage.show.mock.calls[0][0].variant).toBe('B');

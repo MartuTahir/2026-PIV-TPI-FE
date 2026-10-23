@@ -38,12 +38,12 @@ export interface HelpMascot {
 
 /**
  * Source of the student's equipped mascot (`GET /api/roadmap/students/me/pet`).
- * Loaded lazily the first time a student opens a help popover.
+ * Asked for when a help is first shown, so the mascot is ready when it opens; only once per user.
  */
 export interface HelpMascotSource {
   /** Equipped mascot of the student, or `null` when none is equipped or the user is not a student. */
   readonly mascot: Signal<HelpMascot | null>;
-  /** Requests the student's mascot on demand when a help popover opens. */
+  /** Asks for the student's mascot; every help calls it, the source asks the server only once. */
   load?(): void;
 }
 
