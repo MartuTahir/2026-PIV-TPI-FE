@@ -9709,14 +9709,13 @@
       },
       "client-error": {
         "title": "No pudimos cargar tu economía",
-        "description": "Hubo un problema con el pedido. Si se repite, reportalo con el código de referencia."
+        "description": "Hubo un problema con el pedido. Si se repite, avisale a tu docente."
       },
       "unknown": {
         "title": "No pudimos cargar tu economía",
-        "description": "Ocurrió un error inesperado. Volvé a intentarlo y, si se repite, reportalo con el código de referencia."
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo y, si se repite, avisale a tu docente."
       },
       "retry": "Reintentar",
-      "reference": "Código de referencia:",
       "general": {
         "title": "No pudimos cargar tu economía"
       }
