@@ -86,6 +86,13 @@
       }
 
       <div class="hud-progress hud-progress-secondary">
+        @if (progressFailed()) {
+          <generic-callout tone="warning" [title]="'roadmapStore.progressFailed' | t">
+            <generic-button variant="secondary" size="sm" (click)="retryProgress()">
+              {{ 'hexWorld.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (levelFailed()) {
           <generic-callout tone="warning" [title]="'roadmapStore.levelFailed' | t">
             <generic-button variant="secondary" size="sm" (click)="retryLevel()">

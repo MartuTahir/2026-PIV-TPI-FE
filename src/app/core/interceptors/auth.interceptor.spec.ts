@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -549,6 +555,63 @@ describe('authInterceptor', () => {
       httpTestingController.expectOne('/api/data').flush({ ok: true });
 
       expect(result).toEqual({ ok: true });
+    });
+  });
+
+  describe('a failure without ProblemDetails', () => {
+    const CONNECTION =
+      'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
+
+    it('tells the user the server could not be reached when there is no response', () => {
+      let received: unknown;
+      httpClient.get('/api/data').subscribe({ error: (error: unknown) => (received = error) });
+
+      httpTestingController.expectOne('/api/data').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledWith(CONNECTION);
+      expect(received).toBeInstanceOf(HttpErrorResponse);
+    });
+
+    it('also tells it for an HTML error page of the gateway', () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush('<html>502 Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' });
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a single toast for a burst of failed requests', () => {
+      httpClient.get('/api/a').subscribe({ error: () => undefined });
+      httpClient.get('/api/b').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('error'));
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays silent for the requests that ask for it and leaves other bare errors to the screen', () => {
+      httpClient
+        .get('/api/a', { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+        .subscribe({ error: () => undefined });
+      httpClient
+        .get('/api/b', { context: new HttpContext().set(SILENT_AUTH_CHECK, true) })
+        .subscribe({ error: () => undefined });
+      httpClient.get('/api/c').subscribe({ error: () => undefined });
+      httpClient.get('/api/d').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('error'));
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+      httpTestingController
+        .expectOne('/api/c')
+        .flush('not found', { status: 404, statusText: 'Not Found' });
+      httpTestingController
+        .expectOne('/api/d')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
     });
   });
 

@@ -174,6 +174,21 @@ describe('ProfilePageComponent logout confirmation', () => {
     );
   }
 
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('offline')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+    expect(profileMe).toHaveBeenCalledTimes(3);
+  });
+
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
     const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>

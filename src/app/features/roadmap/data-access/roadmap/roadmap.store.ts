@@ -287,6 +287,12 @@ export class RoadmapStore {
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
+  /**
+   * The last read of the progress failed for a reason other than "nothing to show" (no progress
+   * yet, not enrolled, no session): the screen warns that what it shows may be out of date.
+   */
+  private readonly _progressFailed = signal(false);
+  readonly progressFailed = this._progressFailed.asReadonly();
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
     // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
@@ -310,16 +316,26 @@ export class RoadmapStore {
           a.groupId === b.groupId &&
           a.groupKnown === b.groupKnown,
       ),
-      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) =>
-        !opened || !studentId || !courseCohortId || !groupKnown
+      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) => {
+        this._progressFailed.set(false);
+        return !opened || !studentId || !courseCohortId || !groupKnown
           ? of(undefined)
           : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
-              catchError(() => of(undefined)),
-            ),
-      ),
+              catchError((error: unknown) => {
+                const status = statusOf(error);
+                this.logger.error('Roadmap progress load failed', {
+                  status,
+                  code: codeOf(error),
+                  traceId: traceIdOf(error),
+                });
+                this._progressFailed.set(status !== 401 && status !== 403 && status !== 404);
+                return of(undefined);
+              }),
+            );
+      }),
     ),
   );
   /**

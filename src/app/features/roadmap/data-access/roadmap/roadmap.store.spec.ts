@@ -944,6 +944,52 @@ describe('RoadmapStore', () => {
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
   });
 
+  describe('a failed progress read', () => {
+    function openAsStudent(): void {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'stu-demo',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+    }
+
+    it('is exposed and cleared once a retry reads it', () => {
+      const read = vi
+        .spyOn(port, 'getProgress')
+        .mockReturnValue(throwError(() => ({ status: 503 })));
+      openAsStudent();
+      expect(store.progressFailed()).toBe(true);
+
+      read.mockReturnValue(
+        of({
+          studentId: 'stu-demo',
+          courseCohortId: OTHER_COURSE,
+          xpTotal: 120,
+          currentLives: 3,
+          currentStreak: 0,
+          maxStreak: 0,
+          nodes: [],
+        }),
+      );
+      store.refreshProgress();
+      TestBed.tick();
+      expect(store.progressFailed()).toBe(false);
+      expect(store.progress()?.xpTotal).toBe(120);
+    });
+
+    it('is not a failure when there is nothing to show (no progress yet, not enrolled)', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 404 })));
+      openAsStudent();
+
+      expect(store.progress()).toBeUndefined();
+      expect(store.progressFailed()).toBe(false);
+    });
+  });
+
   describe('group of the student (HU-44, T-33.1)', () => {
     const GROUPS = [
       { id: 'g-1', name: '2W1' },

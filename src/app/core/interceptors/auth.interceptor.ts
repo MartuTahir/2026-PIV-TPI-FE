@@ -5,13 +5,14 @@ import {
   HttpInterceptorFn,
   HttpRequest,
 } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
   ErrorTypeSlug,
+  errorStatusMessageKey,
   problemSlug,
   toProblemDetails,
   resolveErrorMessage,
@@ -84,6 +85,39 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
+/** Used when the dictionary is not loaded yet; mirrors `errors.byStatus.0` of `es.json`. */
+const CONNECTION_MESSAGE =
+  'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
+
+/** A burst of failed requests (a dropped connection fails them all) shows a single toast. */
+const CONNECTION_NOTICE_WINDOW_MS = 10_000;
+
+/** When the last connection toast was shown; one per app, reset with the root injector. */
+@Injectable({ providedIn: 'root' })
+class ConnectionNoticeThrottle {
+  private lastShownAt = Number.NEGATIVE_INFINITY;
+
+  /** True, and starts a new window, when no connection toast was shown in the current one. */
+  take(): boolean {
+    const now = Date.now();
+    if (now - this.lastShownAt < CONNECTION_NOTICE_WINDOW_MS) return false;
+    this.lastShownAt = now;
+    return true;
+  }
+}
+
+/** What the gateway answers, with its own HTML page, when the service behind it is down. */
+const GATEWAY_FAILURES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * A failure that brings no ProblemDetails and is not the user's doing: no response at all
+ * (offline, timeout, CORS: status 0) or an HTML error page of the gateway (502, 503, 504).
+ * Any other bare error is left to the screen, which already says what failed.
+ */
+function isUnreachable(error: HttpErrorResponse): boolean {
+  return error.status === 0 || GATEWAY_FAILURES.has(error.status);
+}
+
 /**
  * For the session check on app boot (AuthService.restoreSession): an
  * anonymous visitor on a public page (login, activation via link) also fires
@@ -128,13 +162,32 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(ToastService);
   // Optional: without the i18n layer the agreed messages stay in Spanish.
   const i18n = inject(I18nPort, { optional: true });
+  const connectionNotice = inject(ConnectionNoticeThrottle);
+
+  /** The toast of a request that got no answer the app can read; the error still reaches the caller. */
+  const noticeUnreachable = (error: HttpErrorResponse, currentReq: HttpRequest<unknown>): void => {
+    if (
+      !isUnreachable(error) ||
+      currentReq.context.get(SKIP_ERROR_TOAST) ||
+      currentReq.context.get(SILENT_AUTH_CHECK) ||
+      !connectionNotice.take()
+    ) {
+      return;
+    }
+    const key = errorStatusMessageKey(error.status);
+    toast.error(i18n?.has(key) ? i18n.t(key) : CONNECTION_MESSAGE);
+  };
 
   const handleHttpError = (
     error: unknown,
     currentReq: HttpRequest<unknown>,
   ): Observable<HttpEvent<unknown>> => {
-    const problem = error instanceof HttpErrorResponse ? toProblemDetails(error.error) : null;
-    if (!(error instanceof HttpErrorResponse) || !problem) {
+    if (!(error instanceof HttpErrorResponse)) {
+      return throwError(() => error);
+    }
+    const problem = toProblemDetails(error.error);
+    if (!problem) {
+      noticeUnreachable(error, currentReq);
       return throwError(() => error);
     }
     const slug = problemSlug(problem);

@@ -208,6 +208,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected retryLevel(): void {
     this.store.retryLevel();
   }
+  /** The progress could not be read: the unit bars and the streak may be out of date. */
+  protected readonly progressFailed = this.store.progressFailed;
+
+  protected retryProgress(): void {
+    this.store.refreshProgress();
+  }
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
    * payload the world already loads. 0 while the progress is not available, so the flame stays

@@ -378,6 +378,7 @@
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar."
     },
     "byStatus": {
+      "0": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
       "401": "Tu sesión expiró o no estás identificado. Iniciá sesión de nuevo para continuar.",
       "403": "No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.",
@@ -3601,8 +3602,12 @@
       "cancel": "Cancelar"
     },
     "error": {
-      "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos.",
+      "title": "No pudimos cargar tu información de perfil",
+      "description": "Comprobá tu conexión y volvé a intentar.",
+      "retry": "Reintentar",
+      "unavailableTitle": "No pudimos comunicarnos con el servidor para consultar este perfil",
+      "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",
+      "partialTitle": "No pudimos cargar toda la información de este perfil. Reintentá para completarla.",
       "notFoundTitle": "No encontramos este perfil.",
       "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
@@ -16687,6 +16692,7 @@
     "unitRulesSaved": "Reglas de la unidad guardadas",
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad. Revisá las unidades elegidas y el mínimo de XP, evitá ciclos y volvé a guardar.",
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
+    "progressFailed": "No pudimos sincronizar tu progreso reciente. Reintentá; si no se resuelve, recargá la página.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso."
   },
