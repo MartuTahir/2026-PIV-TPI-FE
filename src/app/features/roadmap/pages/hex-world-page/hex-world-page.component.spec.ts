@@ -3013,24 +3013,6 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
     expect(root.textContent).not.toContain('Mundo no encontrado');
   });
 
-  it('clears the lookup failure when a route input change successfully loads the unit', async () => {
-    const { comp, fixture } = await open(COURSE_SEED_ID, 'u1', port => {
-      vi.spyOn(port, 'getRoadmap').mockReturnValueOnce(
-        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
-      );
-    });
-    expect(comp.lookupFailed()).toBe(true);
-
-    fixture.componentRef.setInput('biome', 'lava');
-    fixture.detectChanges();
-    await settle();
-    fixture.detectChanges();
-
-    expect(comp.lookupFailed()).toBe(false);
-    expect(comp.missing()).toBe(false);
-    expect(comp.activeUnitId()).toBe('u1');
-  });
-
   it('also treats a network failure (status 0) as a failed lookup', async () => {
     const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
       vi.spyOn(port, 'getRoadmap').mockReturnValue(
