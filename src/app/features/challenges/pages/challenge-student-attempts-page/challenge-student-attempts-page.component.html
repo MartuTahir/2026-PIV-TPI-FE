@@ -207,6 +207,7 @@
     @if (totalAttempts() > pageSize()) {
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           class="pager"
           [page]="page()"
           [pageSize]="pageSize()"

@@ -9,6 +9,7 @@ import {
   SendStompChatMessagePayload,
 } from './chat.models';
 import { referenceTo } from './chat-reply.logic';
+import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatStompService } from './chat-stomp.service';
 
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
@@ -120,11 +121,13 @@ export class ChatChannelStateService {
       });
 
     const channelTopic = `/topic/channels/${channelId}`;
-    this.channelSubscription = this.stomp.subscribe<ChatLiveMessage>(channelTopic).subscribe({
-      next: broadcast => {
-        this.handlePublicMessageBroadcast(broadcast);
-      },
-    });
+    this.channelSubscription = this.stomp
+      .subscribe<ChatLiveMessage | ChatMessageModeratedEvent>(channelTopic)
+      .subscribe({
+        next: broadcast => {
+          this.handlePublicBroadcast(broadcast);
+        },
+      });
   }
 
   /**
@@ -445,6 +448,55 @@ export class ChatChannelStateService {
   }
 
   /**
+   * Internal dispatcher for incoming public broadcast messages and moderation events from the channel topic.
+   */
+  handlePublicBroadcast(payload: ChatLiveMessage | ChatMessageModeratedEvent): void {
+    if (!payload) {
+      return;
+    }
+
+    if ('eventType' in payload && payload.eventType === 'MESSAGE_MODERATED') {
+      this.handleMessageModeratedEvent(payload);
+      return;
+    }
+
+    this.handlePublicMessageBroadcast(payload as ChatLiveMessage);
+  }
+
+  /**
+   * Updates state when a real-time moderation event arrives from /topic/channels/{channelId}.
+   */
+  handleMessageModeratedEvent(event: ChatMessageModeratedEvent | null | undefined): boolean {
+    if (!event?.messageId) {
+      return false;
+    }
+
+    const currentList = this.messages();
+    const exists = currentList.some(
+      msg => msg.id === event.messageId || msg.clientMessageId === event.messageId,
+    );
+    if (!exists) {
+      return false;
+    }
+
+    this.messages.update(list =>
+      list.map(msg => {
+        if (msg.id === event.messageId || msg.clientMessageId === event.messageId) {
+          return {
+            ...msg,
+            status: 'BLOCKED',
+            moderationStatus: 'BLOCKED',
+            displayMessage: event.displayMessage,
+            blockedAt: event.timestamp,
+          };
+        }
+        return msg;
+      }),
+    );
+    return true;
+  }
+
+  /**
    * Internal handler for incoming public broadcast messages from the channel topic.
    */
   private handlePublicMessageBroadcast(broadcast: ChatLiveMessage): void {
@@ -481,8 +533,8 @@ export class ChatChannelStateService {
       if (existing.status !== 'BLOCKED' && existing.moderationStatus !== 'BLOCKED') {
         return;
       }
-      // A blocked message is published only by its author's appeal, with the text the
-      // server released. Without that text, or from someone else, the block stays.
+      // A blocked message is published only when the server releases its text for the
+      // same author. Without that text, or from someone else, the block stays.
       const text = broadcast.body?.trim() ? broadcast.body : null;
       const sameAuthor = !existing.authorId || existing.authorId === broadcast.authorId;
       if (!text || !sameAuthor) {

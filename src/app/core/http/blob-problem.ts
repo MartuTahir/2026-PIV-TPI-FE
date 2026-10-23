@@ -5,8 +5,9 @@ import { catchError, from, map, Observable, of, switchMap, throwError } from 'rx
 import type { I18nPort } from '../i18n/i18n.port';
 import {
   ApiError,
-  problemTypeSlug,
+  problemSlug,
   ProblemDetails,
+  toProblemDetails,
   translatedAgreedMessage,
 } from '../models/problem-details.model';
 
@@ -29,7 +30,7 @@ export function mapBlobProblem<T>(
         catchError(() => of(null)),
         switchMap(problem => {
           if (!problem) return throwError(() => error);
-          const slug = problemTypeSlug(problem);
+          const slug = problemSlug(problem);
           return throwError(() => new ApiError(problem, slug, translatedAgreedMessage(i18n, slug)));
         }),
       );
@@ -41,16 +42,22 @@ function parseProblem(text: string): ProblemDetails | null {
   const body: unknown = JSON.parse(text);
   if (typeof body !== 'object' || body === null) return null;
   const raw = body as Record<string, unknown>;
-  if (typeof raw['type'] !== 'string' || typeof raw['status'] !== 'number') return null;
+  const problem = toProblemDetails(raw);
+  if (!problem) return null;
+  // Blob bodies skip the case converter, so the snake_case keys are read by hand.
   return {
-    type: raw['type'],
+    ...problem,
     title: typeof raw['title'] === 'string' ? raw['title'] : '',
-    status: raw['status'],
     detail: typeof raw['detail'] === 'string' ? raw['detail'] : '',
     instance: typeof raw['instance'] === 'string' ? raw['instance'] : '',
     requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',
     retryAfterSeconds:
       typeof raw['retry_after_seconds'] === 'number' ? raw['retry_after_seconds'] : undefined,
+    code: typeof raw['code'] === 'string' ? raw['code'] : undefined,
+    params:
+      typeof raw['params'] === 'object' && raw['params'] !== null && !Array.isArray(raw['params'])
+        ? (raw['params'] as Record<string, unknown>)
+        : undefined,
   };
 }
 

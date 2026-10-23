@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  viewChild,
   input,
   signal,
   untracked,
@@ -25,7 +24,7 @@ import { ChatService } from '../../data-access/chat.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
-import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
+import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
@@ -45,7 +44,7 @@ const PRESENCE_OWNER = 'direct-conversation';
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  imports: [DirectConversationViewComponent, ChatAppealDockComponent],
+  imports: [DirectConversationViewComponent, ChatReportDockComponent],
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
@@ -64,10 +63,10 @@ const PRESENCE_OWNER = 'direct-conversation';
       (reply)="startReply($event)"
       (replyCancel)="cancelReply()"
       (retry)="reload()"
-      (appeal)="appeals.open($event.id)"
+      (report)="reports.open($event.id)"
       (mutedChange)="setMuted($event)"
     >
-      <app-chat-appeal-dock #appeals chatComposerTop />
+      <app-chat-report-dock #reports chatComposerTop />
     </app-direct-conversation-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,7 +81,6 @@ export class DirectConversationPageComponent {
   private readonly presence = inject(PresenceService);
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
-  private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -191,8 +189,6 @@ export class DirectConversationPageComponent {
           : null,
       status: message.status,
       displayMessage: message.displayMessage,
-      appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
-      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
     })),
   );

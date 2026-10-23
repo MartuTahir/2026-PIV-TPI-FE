@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
 
@@ -146,7 +147,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -160,7 +161,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
+      expect(buttonLabels).toEqual(['Ver curso']);
     });
 
     it('shows only "Ver curso" action for GESTOR role', () => {
@@ -174,7 +175,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -186,7 +187,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
+      expect(buttonLabels).toEqual(['Ver curso']);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -215,23 +216,60 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('opens the course when clicking anywhere on the card but not on its buttons', () => {
+    it('offers "Modo Aventura" instead of "Ver curso", next to the ranking link, when opensAdventure is on', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
 
-      let views = 0;
-      component.viewCohort.subscribe(() => (views += 1));
+      const buttonLabels = Array.from(compiled.querySelectorAll('.actions generic-button')).map(b =>
+        b.textContent?.trim(),
+      );
+      expect(buttonLabels).toEqual(['Modo Aventura']);
+      // Both actions are children of the same grid, so they share a row
+      const actions = compiled.querySelector('.actions')!;
+      expect(actions.querySelector(':scope > generic-button')).not.toBeNull();
+      expect(actions.querySelector(':scope > a[href^="/ranking/"]')).not.toBeNull();
+    });
 
-      const card = compiled.querySelector<HTMLElement>('.cohort-card');
-      card?.querySelector<HTMLElement>('h2')?.click();
-      expect(views).toBe(1);
+    it('opens the chosen mode when the card itself is clicked, but not from its own controls', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+      const viewed: CourseCohortItem[] = [];
+      const roadmap: CourseCohortItem[] = [];
+      component.viewCohort.subscribe(c => viewed.push(c));
+      component.openRoadmap.subscribe(c => roadmap.push(c));
 
-      card?.querySelector<HTMLElement>('generic-button')?.click();
-      expect(views).toBe(1);
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(viewed).toEqual([mockCohortActive]);
+      expect(roadmap).toEqual([]);
+
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(roadmap).toEqual([mockCohortActive]);
+      expect(viewed).toEqual([mockCohortActive]);
+
+      // A click on the ranking link must not open anything (the navigation itself is stubbed)
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      compiled.querySelector<HTMLElement>('a[href^="/ranking/"]')!.click();
+      expect(roadmap).toEqual([mockCohortActive]);
+      expect(viewed).toEqual([mockCohortActive]);
+    });
+
+    it('opens the course when the dashboard summary card is clicked', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'summary');
+      fixture.detectChanges();
+      const viewed: CourseCohortItem[] = [];
+      component.viewCohort.subscribe(c => viewed.push(c));
+
+      compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(viewed).toEqual([mockCohortActive]);
     });
 
     it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
 
       let emittedCohort: CourseCohortItem | undefined;
@@ -364,8 +402,19 @@ describe('CohortCardComponent', () => {
       const rowActions = Array.from(
         compiled.querySelectorAll('.row-head .row-action generic-button'),
       ).map(b => b.textContent?.trim());
-      expect(rowActions).toContain('Ver curso');
-      expect(rowActions).toContain('Modo Aventura');
+      expect(rowActions).toEqual(['Ver curso']);
+    });
+
+    it('swaps "Ver curso" for "Modo Aventura" in the list view when opensAdventure is on', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('opensAdventure', true);
+      fixture.detectChanges();
+
+      const rowActions = Array.from(
+        compiled.querySelectorAll('.row-head .row-action generic-button'),
+      ).map(b => b.textContent?.trim());
+      expect(rowActions).toEqual(['Modo Aventura']);
     });
   });
 });

@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
@@ -31,6 +32,7 @@ import {
 import { createParameterValueDraft } from '../../data-access/parameter-value-draft';
 import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/parameter-confirm-dialog.component';
 import { ParameterValueEditorComponent } from '../parameter-value-editor/parameter-value-editor.component';
+import { PARAMETER_MUTATION_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Longest reason the panel accepts. It is a limit of this form only: the reason is optional
@@ -67,6 +69,7 @@ type PendingDialog =
     GenericCallout,
     GenericDrawer,
     GenericTextarea,
+    HelpHintComponent,
     OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
@@ -89,21 +92,29 @@ type PendingDialog =
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
         <div class="form-body" [attr.inert]="dialog() ? '' : null">
           @if (requestError()) {
-            <generic-callout tone="danger" [title]="'No se pudo modificar el parámetro'">
+            <generic-callout
+              tone="danger"
+              [title]="'admin.backoffice.parameters.edit.requestErrorTitle' | t"
+            >
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
 
-          <generic-callout tone="warning" [title]="'Este cambio no es retroactivo'">
-            <p>
-              La modificación entrará en vigencia a partir de su guardado y no afectará registros
-              históricos.
-            </p>
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.parameters.edit.notRetroactiveTitle' | t"
+          >
+            <p>{{ 'admin.backoffice.parameters.edit.notRetroactiveBody' | t }}</p>
           </generic-callout>
 
           <!-- Current parameter value presentation -->
           <div class="current-value-section">
-            <span class="section-label">Valor vigente actual (v{{ parameter().version }})</span>
+            <span class="section-label">
+              {{
+                'admin.backoffice.parameters.edit.currentValue'
+                  | t: { version: parameter().version }
+              }}
+            </span>
             <div class="current-value-card">
               <app-parameter-value [value]="parameter().value" [parameterKey]="parameter().key" />
             </div>
@@ -111,15 +122,23 @@ type PendingDialog =
 
           <!-- Visual editor for new value -->
           <div class="visual-editor-section">
-            <span class="section-label">Nuevo valor a aplicar</span>
+            <!-- Only the parameters whose options grow (PAR-01, PAR-02, PAR-09) need this help. -->
+            <div class="title-row">
+              <span class="section-label">
+                {{ 'admin.backoffice.parameters.edit.newValue' | t }}
+              </span>
+              @if (valueDraft.canAddOptions()) {
+                <app-help-hint [topic]="help.difficultiesAndLevels" />
+              }
+            </div>
             <app-parameter-value-editor [draft]="valueDraft" [locked]="isLocked()" />
           </div>
 
           <!-- Reason of the change -->
           <generic-textarea
-            label="Motivo del cambio"
+            [label]="'admin.backoffice.parameters.edit.reasonLabel' | t"
             [hint]="reasonHint"
-            placeholder="Explicá por qué se modifica este parámetro"
+            [placeholder]="'admin.backoffice.parameters.edit.reasonPlaceholder' | t"
             [rows]="2"
             [error]="reasonError()"
             [formField]="reasonForm.reason"
@@ -129,25 +148,22 @@ type PendingDialog =
         @if (dialog(); as pending) {
           @if (pending.kind === 'low-xp') {
             <app-parameter-confirm-dialog
-              title="XP menor que otras dificultades"
-              confirmLabel="Confirmar y guardar"
-              cancelLabel="Revisar el valor"
+              [title]="'admin.backoffice.parameters.edit.lowXp.title' | t"
+              [confirmLabel]="'admin.backoffice.parameters.edit.lowXp.confirm' | t"
+              [cancelLabel]="'admin.backoffice.parameters.edit.lowXp.cancel' | t"
               (confirmed)="acceptLowXp()"
               (cancelled)="dismissDialog()"
             >
               @for (line of lowXpLines(); track line) {
                 <p>{{ line }}</p>
               }
-              <p>
-                Una dificultad nueva suele otorgar más XP que las existentes. ¿Confirmás que el
-                valor es correcto?
-              </p>
+              <p>{{ 'admin.backoffice.parameters.edit.lowXp.question' | t }}</p>
             </app-parameter-confirm-dialog>
           } @else {
             <app-parameter-confirm-dialog
-              title="Hay cambios sin guardar"
-              confirmLabel="Salir sin guardar"
-              cancelLabel="Seguir editando"
+              [title]="'admin.backoffice.parameters.edit.discard.title' | t"
+              [confirmLabel]="'admin.backoffice.parameters.edit.discard.confirm' | t"
+              [cancelLabel]="'admin.backoffice.parameters.edit.discard.cancel' | t"
               confirmVariant="danger"
               (confirmed)="discardChanges()"
               (cancelled)="dismissDialog()"
@@ -164,85 +180,19 @@ type PendingDialog =
             [disabled]="isLocked()"
             (click)="requestClose()"
           >
-            Cancelar
+            {{ 'common.actions.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" [disabled]="!canSubmit()">
-            {{ submitting() ? 'Guardando...' : 'Guardar cambio' }}
+            {{
+              (submitting() ? 'common.actions.saving' : 'admin.backoffice.parameters.edit.submit')
+                | t
+            }}
           </generic-button>
         </div>
       </form>
     </generic-drawer>
   `,
-  styles: `
-    /* The actions stay in place; only the form body scrolls when the drawer is short. */
-    .form {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-height: 0;
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    /* Locked while a question is open: it reads as paused, not as editable. */
-    .form-body[inert] {
-      opacity: 0.55;
-    }
-
-    .form-body {
-      display: grid;
-      flex: 1;
-      gap: 0.9rem;
-      min-height: 0;
-      /* The drawer body already pads the sides; this only keeps the focus rings from being cut. */
-      padding: 0.25rem;
-      overflow-y: auto;
-      align-content: start;
-    }
-
-    .form p {
-      margin: 0;
-    }
-
-    .current-value-section,
-    .visual-editor-section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .section-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      font-family: var(--font-arcade), sans-serif;
-      user-select: text;
-    }
-
-    .current-value-card {
-      padding: 0.65rem 0.85rem;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-      user-select: text;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      flex: none;
-      gap: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-
-    @media (max-width: 32rem) {
-      .actions {
-        flex-direction: column-reverse;
-      }
-    }
-  `,
+  styleUrl: './parameter-edit-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterEditModalComponent {
@@ -291,6 +241,8 @@ export class ParameterEditModalComponent {
 
   /** Editing state of the new value (`ParameterValueDraft`); it starts over with each parameter. */
   readonly valueDraft = createParameterValueDraft(this.parameter, this.hasSubmitted);
+  /** Help beside the new value, for the parameters whose options grow (HC-05). */
+  protected readonly help = PARAMETER_MUTATION_HELP_TOPICS;
   /**
    * New value being edited, preloaded with the current one. A blank number field
    * is `undefined`, so it is reported as missing instead of being sent as `""`.

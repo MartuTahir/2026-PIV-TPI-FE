@@ -133,12 +133,11 @@ describe('ChannelMessageItemComponent', () => {
       from: 'me',
       authorRole: 'STUDENT',
       status: 'BLOCKED',
-      displayMessage:
-        'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
+      displayMessage: 'Tu mensaje no fue enviado porque incumple las normas.',
     });
 
     expect(element.textContent).toContain('incumple las normas');
-    expect(element.textContent).toContain('apelación');
+    expect(element.textContent).not.toContain('apelación');
     expect(element.textContent).not.toContain('texto original');
     expect(element.textContent).not.toContain('Enviando');
   });
@@ -366,12 +365,6 @@ describe('ChannelMessageItemComponent', () => {
       expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
     });
 
-    it('does not offer to report a message that already has an appeal', () => {
-      open(delivered({ appealPending: true }));
-
-      expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
-    });
-
     it('offers only to copy a message the server has not stored yet', () => {
       open(delivered({ id: 'local-1' }));
 
@@ -454,15 +447,15 @@ describe('ChannelMessageItemComponent', () => {
       expect(await closed()).toBe(true);
     });
 
-    it('reports through the same appeal flow', () => {
-      let appeals = 0;
-      fixture.componentInstance.appeal.subscribe(() => (appeals += 1));
+    it('reports through the dedicated report flow', () => {
+      let reports = 0;
+      fixture.componentInstance.report.subscribe(() => (reports += 1));
       open(delivered());
 
       items()[2].click();
       fixture.detectChanges();
 
-      expect(appeals).toBe(1);
+      expect(reports).toBe(1);
     });
 
     it('emits reply, leaving the behaviour for the reply feature', () => {

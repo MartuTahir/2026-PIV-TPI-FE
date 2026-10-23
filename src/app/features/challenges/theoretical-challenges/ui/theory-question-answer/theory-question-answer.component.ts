@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import {
   GenericBadge,
   GenericButton,
@@ -73,12 +74,19 @@ import {
     StatementTextPipe,
     StatementViewComponent,
     TPipe,
+    IntegrityCaptureDirective,
   ],
   template: `
-    <generic-card padding="md">
+    <generic-card
+      padding="md"
+      appIntegrityCapture
+      [integrityItemVersionId]="itemVersionId()"
+      [integritySnapshot]="response()"
+    >
       <header class="question-header">
         <app-statement-view
           class="question-statement"
+          data-integrity-statement
           [prefix]="index() + '. '"
           [statement]="statement()"
         />
@@ -450,6 +458,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {
+  readonly itemVersionId = input(0);
   private readonly i18n = inject(I18nPort);
 
   /** Position of the question in the attempt, from 1. */

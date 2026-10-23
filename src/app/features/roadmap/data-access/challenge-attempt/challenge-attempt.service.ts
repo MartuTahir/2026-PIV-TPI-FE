@@ -30,6 +30,22 @@ import {
   OpenAttemptCommand,
 } from './challenge-attempt.models';
 
+/** Business code of the Practical preflight when the student has no Git identity for the provider. */
+const STUDENT_GIT_NOT_CONFIGURED = 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED';
+
+/** Display names of the Git providers we know; an unknown value is never shown as sent. */
+const GIT_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  gitbucket: 'GitBucket',
+  gitea: 'Gitea',
+};
+
+function gitProviderLabel(provider: unknown): string {
+  const key = typeof provider === 'string' ? provider.trim().toLowerCase() : '';
+  return Object.hasOwn(GIT_PROVIDER_LABELS, key) ? GIT_PROVIDER_LABELS[key] : 'Git';
+}
+
 const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'not_enrolled',
   'course_archived',
@@ -484,6 +500,11 @@ export class ChallengeAttemptService {
    * server text through: the attempts are used up, a cooldown is running, or the service is down.
    */
   private describeApiError(error: ApiError): string {
+    if (error.problem.code === STUDENT_GIT_NOT_CONFIGURED) {
+      return this.i18n.t('attemptPreparing.failures.gitNotConfigured', {
+        provider: gitProviderLabel(error.problem.params?.['provider']),
+      });
+    }
     return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
   }
 

@@ -12,8 +12,8 @@ import { I18nPort } from '../i18n';
 import {
   ApiError,
   ErrorTypeSlug,
-  ProblemDetails,
-  problemTypeSlug,
+  problemSlug,
+  toProblemDetails,
   translatedAgreedMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
@@ -94,23 +94,30 @@ const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
 
 /**
+ * Marks the requests of the session check made at app boot (AuthService.restoreSession). A 401
+ * there is the expected answer for a visitor with no session, so the logging interceptor keeps it
+ * out of the error stream. Narrower than SILENT_AUTH_CHECK on purpose: the scheduled background
+ * refresh is also silent, but a 401 there means a session was lost and must stay an error.
+ */
+export const BOOT_SESSION_CHECK = new HttpContextToken<boolean>(() => false);
+
+/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
+export function httpStatusOf(error: unknown): number | null {
+  if (error instanceof ApiError) return error.problem.status;
+  if (error instanceof HttpErrorResponse) return error.status;
+  return null;
+}
+
+/**
  * For optional lookups whose failure the screen already absorbs (for example, resolving
  * author names in the parameter history): the error still reaches the caller, but no
  * global toast is shown for it.
  */
 export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
-function isProblemDetails(value: unknown): value is ProblemDetails {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    typeof (value as Record<string, unknown>)['type'] === 'string' &&
-    typeof (value as Record<string, unknown>)['status'] === 'number'
-  );
-}
-
 /**
- * Branches on the ProblemDetails `type`, never on the HTTP status alone —
+ * Branches on the ProblemDetails slug (its `type`, or its `code` when the body has no usable
+ * `type`; see `problemSlug`), never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
  * means one of three independent gates (account/password/onboarding).
  */
@@ -126,11 +133,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     error: unknown,
     currentReq: HttpRequest<unknown>,
   ): Observable<HttpEvent<unknown>> => {
-    if (!(error instanceof HttpErrorResponse) || !isProblemDetails(error.error)) {
+    const problem = error instanceof HttpErrorResponse ? toProblemDetails(error.error) : null;
+    if (!(error instanceof HttpErrorResponse) || !problem) {
       return throwError(() => error);
     }
-    const problem = error.error;
-    const slug = problemTypeSlug(problem);
+    const slug = problemSlug(problem);
     const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {

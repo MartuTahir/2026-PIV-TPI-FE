@@ -39,12 +39,15 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
+  GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
+  GenericTooltip,
   type GenericSelectOption,
-  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
@@ -72,10 +75,13 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
+    GenericPageLoading,
     GenericSegmented,
     GenericSelect,
-    GenericSpinner,
+    GenericTooltip,
     TPipe,
   ],
   template: `
@@ -84,9 +90,12 @@ function supportsWebgl(): boolean {
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
-            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
-              {{ 'worldsPage.back' | t }}
-            </a>
+            <generic-tooltip [text]="'worldsPage.backTitle' | t">
+              <a genericButton variant="quiet" size="sm" routerLink="/courses" class="worlds-back">
+                <generic-icon name="arrow-left" [size]="16" />
+                {{ 'worldsPage.back' | t }}
+              </a>
+            </generic-tooltip>
             <div>
               <h1 class="worlds-title">
                 {{ 'worldsPage.title' | t: { name: courseName() } }}
@@ -188,9 +197,9 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="primary" size="sm" routerLink="/courses">
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state [title]="'worldsPage.loadError' | t">
@@ -199,202 +208,10 @@ function supportsWebgl(): boolean {
         </generic-button>
       </generic-empty-state>
     } @else {
-      <div class="worlds-loading">
-        <generic-spinner size="lg" [label]="'worldsPage.loading' | t" />
-        <p aria-hidden="true">{{ 'worldsPage.loading' | t }}</p>
-      </div>
+      <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-    }
-
-    .worlds {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--tpi-bg);
-      color: var(--tpi-text);
-      user-select: none;
-    }
-
-    .worlds-header {
-      position: relative;
-      z-index: 20;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      padding: 0.625rem 1rem;
-      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-group {
-      min-width: 12rem;
-    }
-
-    .worlds-group-pick {
-      display: grid;
-      gap: 1rem;
-      max-width: 28rem;
-      margin: 0 auto;
-      padding: 3rem 1.5rem;
-    }
-
-    .worlds-heading {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .worlds-back {
-      padding: var(--space-1) var(--space-2);
-      border-radius: var(--tpi-radius-sm, 0.25rem);
-      font-family: var(--font-ui);
-      font-size: var(--fs-body-sm);
-      line-height: 1;
-      color: var(--tpi-text-secondary);
-      text-decoration: none;
-    }
-
-    .worlds-back:hover {
-      color: var(--tpi-text);
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-title {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      font-family: var(--font-display);
-      font-size: var(--fs-h4);
-      font-weight: 700;
-      color: var(--accent-gold-fill);
-    }
-
-    .worlds-loading {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-3);
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      flex: 1;
-      font-family: var(--font-ui);
-      color: var(--text-secondary);
-    }
-
-    .worlds-stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    .worlds-3d {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    .worlds-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    .worlds-canvas:active {
-      cursor: grabbing;
-    }
-
-    .worlds-hint {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      left: var(--tpi-space-3, 0.75rem);
-      z-index: 10;
-      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
-      border-radius: var(--tpi-radius-md, 0.5rem);
-      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
-      backdrop-filter: blur(4px);
-      font-family: var(--font-ui);
-      font-size: var(--fs-micro);
-      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
-      pointer-events: none;
-    }
-
-    .worlds-atmosphere-overlay {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      right: var(--tpi-space-3, 0.75rem);
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      gap: var(--tpi-space-2, 0.5rem);
-      pointer-events: auto;
-    }
-
-    .toast {
-      position: fixed;
-      top: 4rem;
-      left: 50%;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-4);
-      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
-      border-radius: var(--tpi-radius-lg, 0.75rem);
-      background: var(--accent-primary-fill);
-      box-shadow: var(--shadow-card);
-      backdrop-filter: blur(4px);
-      font-size: var(--fs-micro);
-      font-weight: 700;
-      color: var(--text-primary);
-      transform: translateX(-50%);
-      animation: toast-bounce 1s infinite;
-    }
-
-    /* Bounces with a transform so it never triggers layout. Each step repeats the
-       horizontal centering of .toast, which the animation would otherwise replace. */
-    @keyframes toast-bounce {
-      0%,
-      100% {
-        transform: translate(-50%, -0.25rem);
-      }
-      50% {
-        transform: translate(-50%, 0);
-      }
-    }
-    /* The global reduced-motion baseline cannot override the animation shorthand above
-       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
-    @media (prefers-reduced-motion: reduce) {
-      .toast {
-        animation: none;
-      }
-    }
-    @media (min-width: 640px) {
-      .worlds-header {
-        padding-inline: var(--space-5);
-      }
-      .worlds-title {
-        font-size: var(--fs-h3);
-      }
-    }
-  `,
+  styleUrl: './worlds-page.component.css',
 })
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
@@ -413,7 +230,7 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(worldSectionOf),
+          sections: roadmap.sections.map(section => worldSectionOf(section)),
         }
       : null;
   });

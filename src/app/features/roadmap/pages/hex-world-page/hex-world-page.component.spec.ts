@@ -17,6 +17,7 @@ import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
@@ -77,8 +78,20 @@ function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
 }
 
 describe('PlayComponent', () => {
+  // The world only needs the avatar lookup to resolve; the global avatar itself is covered by
+  // `avatar-modular-save.spec.ts` and the harbor specs.
+  const avatarStub = {
+    load: vi.fn().mockResolvedValue(undefined),
+    read: vi.fn().mockReturnValue(null),
+    buildAvatar: vi.fn().mockResolvedValue('Knight'),
+  };
+
   // The HUD renders the level through the t pipe (HU-38).
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), { provide: AvatarModularService, useValue: avatarStub }],
+    }),
+  );
 
   beforeEach(() => {
     localStorage.clear();
@@ -151,6 +164,16 @@ describe('PlayComponent', () => {
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
     expect(init).toHaveBeenCalled();
+  });
+
+  it('shows a skeleton, announced as a status, while the world loads', async () => {
+    const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
+    const el = fixture.nativeElement as HTMLElement;
+
+    const status = el.querySelector('.hex-overlay [role="status"][aria-busy="true"]');
+    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(status?.textContent?.trim()).toBe('Cargando…');
+    expect(el.querySelector('generic-spinner')).toBeNull();
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {
@@ -1173,7 +1196,7 @@ describe('PlayComponent', () => {
       expect(component.towerIds()).toEqual([]);
       expect(layout.attachments.length).toBeGreaterThan(0);
       // Its stretch needs nothing to open, and the unit is not done before reading.
-      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.isOpenNode('__content_u1')).toBe(true);
       expect(component.allComplete()).toBe(false);
 
       for (const chest of layout.attachments) {

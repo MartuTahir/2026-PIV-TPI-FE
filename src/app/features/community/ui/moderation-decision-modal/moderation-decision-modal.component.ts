@@ -26,7 +26,8 @@ import type { ModerationDecision } from '../../data-access/community.view';
  * Confirmation dialog of a moderation decision: the content at stake, the reason the
  * moderator has to justify it with, and the button that runs it. Hiding and restoring
  * are destructive enough to deserve the dialog; dismissing a report goes through the
- * same one so every decision leaves a reason in the log.
+ * same one so every decision leaves a reason in the log. The backend applies each decision
+ * to every pending report of the same content, and the dialog says so.
  */
 @Component({
   selector: 'app-community-moderation-decision-modal',
@@ -49,9 +50,7 @@ import type { ModerationDecision } from '../../data-access/community.view';
       [subtitle]="subtitle()"
     >
       <div class="decision">
-        @if (bodyMessageKey()) {
-          <p class="decision-body">{{ bodyMessageKey() | t }}</p>
-        }
+        <p class="decision-body">{{ bodyMessageKey() | t }}</p>
 
         @if (quoted()) {
           <blockquote class="decision-quote">{{ quoted() }}</blockquote>
@@ -134,10 +133,8 @@ export class ModerationDecisionModalComponent {
     () => `community.decision.reasonPlaceholder.${this.decision()}`,
   );
 
-  /** Explanation of the decision; restoring and dismissing show one, hiding does not. */
-  protected readonly bodyMessageKey = computed(() =>
-    this.decision() === 'hide' ? '' : `community.decision.body.${this.decision()}`,
-  );
+  /** Explanation of the decision, including that it closes every report of the same content. */
+  protected readonly bodyMessageKey = computed(() => `community.decision.body.${this.decision()}`);
 
   protected readonly confirmVariant = computed<CurrentButtonVariant>(() =>
     this.decision() === 'hide' ? 'danger' : 'primary',

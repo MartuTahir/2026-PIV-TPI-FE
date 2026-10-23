@@ -96,7 +96,7 @@ export class ProfessorHomeComponent {
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly totalCourses = input.required<number>();
   protected readonly currentUser = this.auth.currentUser;
-  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
+  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 8));
   private readonly flagged = signal<Record<string, number>>({});
   private readonly pending = signal<Record<string, number>>({});
   protected readonly flaggedReady = computed(() =>

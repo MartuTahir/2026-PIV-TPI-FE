@@ -23,13 +23,24 @@
   list-style: none;
   padding: 0;
   margin: 0;
+  align-items: stretch;
 }
 
 .course-grid li {
   display: flex;
   min-width: 0;
+  height: 100%;
 }
 
 .course-grid li > app-professor-course-summary {
-  flex: 1;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+@media (width <= 1400px) {
+  .course-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

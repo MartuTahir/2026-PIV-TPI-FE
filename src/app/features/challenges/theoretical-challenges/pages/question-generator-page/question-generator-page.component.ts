@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -46,6 +45,7 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -112,7 +112,7 @@ export const followedStatusMessage = (
   ],
   template: `
     <app-theory-nav />
-    <main class="generator-page">
+    <section class="generator-page">
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
@@ -130,6 +130,7 @@ export const followedStatusMessage = (
         </div>
       } @else if (cohorts.error()) {
         <generic-empty-state
+          role="status"
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
@@ -175,6 +176,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (material.error()) {
             <generic-empty-state
+              role="status"
               [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
@@ -301,6 +303,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (requests.error()) {
             <generic-empty-state
+              role="status"
               [title]="'theoretical.generator.historyError' | t"
               [description]="'theoretical.generator.historyRetry' | t"
             >
@@ -323,12 +326,14 @@ export const followedStatusMessage = (
           }
         </section>
       }
-    </main>
+    </section>
   `,
   styles: [
     `
       .generator-page {
         display: grid;
+        /* One shrinkable column, so a long title wraps instead of widening the page at 320px. */
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--page-gap);
       }
 
@@ -758,7 +763,7 @@ export class QuestionGeneratorPageComponent {
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        const status = error instanceof HttpErrorResponse ? error.status : undefined;
+        const status = httpFailureOf(error)?.status;
         if (origin === 'retry') {
           // The service checks a retry like any request: 400 means it cannot be repeated as it is.
           // Only the message is kept: the violations may quote the professor's instructions.

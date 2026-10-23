@@ -7,13 +7,14 @@ import { HttpGenericService } from '../../../../../../core/http';
 
 import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
 import { AutoGradingStore } from '../auto-grading.store';
+import { DryRunService } from '../dry-run/dry-run.service';
 
 import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
+import { TestCardDraft } from './test-card.model';
 
 const PROFILE: GradingProfile = {
   id: 'java21-junit',
   displayName: 'Java 21 + JUnit 5',
-  image: 'image@sha256:1',
   desktopToolchainImage: null,
   cardTypes: [
     { id: 'methods', label: 'Métodos específicos', selectors: [] },
@@ -30,6 +31,19 @@ const PROFILE: GradingProfile = {
 };
 
 const selectedProfile = signal<GradingProfile | null>(PROFILE);
+
+const LOADED_DRAFT: TestCardDraft = {
+  typeId: 'methods',
+  name: 'Casos base',
+  id: 'base-tests',
+  idEdited: true,
+  points: 30,
+  scoring: 'proportional',
+  visibility: 'tests',
+  className: 'a.B',
+  methods: ['testOne'],
+  collapsed: false,
+};
 
 const CardsHostStore = signalStore(withTestCards(selectedProfile.asReadonly()));
 
@@ -162,6 +176,40 @@ describe('withTestCards (without TestBed)', () => {
       'prueba-1-copia',
       'prueba-2',
     ]);
+  });
+
+  it('setVisibility changes only the visibility of that card, keeping the order', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const before = store.cards();
+
+    store.setVisibility('uid-2', 'status');
+
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-2']);
+    expect(store.cards()[0]).toBe(before[0]);
+    expect(store.cards()[1]).toEqual({ ...before[1], visibility: 'status' });
+    expect(before[1].visibility).toBe('tests');
+
+    store.setVisibility('uid-2', 'score');
+    expect(store.cards()[1].visibility).toBe('score');
+  });
+
+  it('setVisibility of an unknown uid is a no-op', () => {
+    store.addCard('class', 'Prueba 1');
+    const before = store.cards();
+
+    store.setVisibility('missing', 'score');
+
+    expect(store.cards()).toEqual(before);
+  });
+
+  it('duplicateCopiesTheVisibility', () => {
+    store.addCard('class', 'Prueba 1');
+    store.setVisibility('uid-1', 'status');
+
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().map(card => card.visibility)).toEqual(['status', 'status']);
   });
 
   it('duplicateCard of an unknown uid is a no-op', () => {
@@ -300,6 +348,26 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.cardErrors()['uid-1']).toEqual({ typeId: 'unavailable' });
   });
 
+  it('loadCardsReplacesTheCards', () => {
+    store.addCard('class', 'Prueba 1');
+
+    store.loadCards([LOADED_DRAFT, { ...LOADED_DRAFT, id: 'other', name: 'Otra' }]);
+
+    expect(store.cards()).toEqual([
+      { ...LOADED_DRAFT, uid: 'uid-2' },
+      { ...LOADED_DRAFT, uid: 'uid-3', id: 'other', name: 'Otra' },
+    ]);
+  });
+
+  it('loadedCardsKeepTheirIdWhenRenamed', () => {
+    store.loadCards([LOADED_DRAFT]);
+
+    store.updateCard('uid-1', { name: 'Nuevo nombre' });
+
+    expect(store.cards()[0].name).toBe('Nuevo nombre');
+    expect(store.cards()[0].id).toBe('base-tests');
+  });
+
   it('is part of AutoGradingStore and uses its selected profile', () => {
     const wire: GradingProfilesWire = {
       profiles: [
@@ -323,6 +391,7 @@ describe('withTestCards (without TestBed)', () => {
     const injector = Injector.create({
       providers: [
         AutoGradingStore,
+        DryRunService,
         {
           provide: HttpGenericService,
           // The store reads the profiles through a resource that is already loaded here.

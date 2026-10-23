@@ -40,6 +40,7 @@ import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
@@ -52,6 +53,7 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
+    AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
     GenericBadge,

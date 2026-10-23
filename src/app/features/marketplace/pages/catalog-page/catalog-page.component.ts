@@ -14,6 +14,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -41,7 +42,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { ToastService } from '../../../../core/services/toast.service';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
@@ -79,6 +79,7 @@ import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -96,8 +97,8 @@ export type PurchaseState =
   | {
       readonly status: 'accepted';
       readonly offerId: number;
-      /** Names the item in the success toast. */
-      readonly offerName: string;
+      /** The bought offer, which the success step of the confirmation shows. */
+      readonly offer: MarketplaceOffer;
       readonly order: CreateOrderResponse;
     };
 
@@ -112,6 +113,11 @@ const ALL_TYPES = 'ALL';
 /** Offers in the showcase (no pager), and per page of the shop before its area is measured. */
 const PAGE_SIZE = 6;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
+/**
+ * Fallback for the success step of the purchase confirmation: it normally closes when its check
+ * animation ends (~1.7s), but without motion (reduced motion, hidden tab) it closes after this.
+ */
+export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
 /**
  * Smallest box an offer needs in each view; the shop fits as many as its results area holds.
@@ -130,9 +136,21 @@ const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
  * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
  * its buy button: 348px measured, plus a little room. On a 1920px screen each card is 362px wide,
- * so there they keep their full size.
+ * so there three columns fit.
  */
 const SHOWCASE_CARD_WIDTH = 352;
+
+/**
+ * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
+ * row, at most 3 x 2), so the text never shrinks; the link to the full catalog covers the rest.
+ */
+function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
+  const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
+  return {
+    cols: Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH))),
+    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN.height))),
+  };
+}
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
@@ -179,7 +197,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  * result count, the pager and the type counts all need every offer, not one
  * server page of a filtered request. Each offer's name leads to its detail page. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
- * order and keeps any ending other than a success, which a toast announces. As the `showcase`
+ * order and keeps any ending other than a success. A success reopens the confirmation on its
+ * success step, which closes by itself when its check animation ends (with
+ * `PURCHASE_SUCCESS_AUTO_CLOSE_MS` as fallback). As the `showcase`
  * widget it previews up to six compact cards; the course header's Tienda tab opens the full
  * catalog.
  */
@@ -188,6 +208,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
   host: { '[attr.data-market-viewport]': "showcase() ? null : ''" },
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     TPipe,
     GenericButton,
@@ -225,31 +246,35 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         />
       }
 
-      <!-- Always mounted: the order status live region must exist before its text changes, so
-           "Compra en proceso" and any ending other than a success are announced. With nothing to
-           show, the bar leaves the layout but stays readable by assistive technology. -->
-      <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
-        <app-order-status [event]="tracking.event()" />
-        @if (tracking.event(); as ev) {
-          <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
-          @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
-            <app-cancel-order
-              [orderId]="ev.orderId"
-              [cancellable]="isCancellableOrderStatus(ev.status)"
-              [cancelling]="isCancellingOrder()"
-              [notice]="cancelNotice()"
-              (cancelConfirmed)="onCancelOrder($event)"
-            />
+      <!-- The showcase follows the order inside its heading instead (see below), so its offers
+           keep the same rows while a purchase runs. -->
+      @if (!showcase()) {
+        <!-- Always mounted: the order status live region must exist before its text changes, so
+             "Compra en proceso" and any ending other than a success are announced. With nothing to
+             show, the bar leaves the layout but stays readable by assistive technology. -->
+        <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
+          <app-order-status [event]="tracking.event()" />
+          @if (tracking.event(); as ev) {
+            <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
+            @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
+              <app-cancel-order
+                [orderId]="ev.orderId"
+                [cancellable]="isCancellableOrderStatus(ev.status)"
+                [cancelling]="isCancellingOrder()"
+                [notice]="cancelNotice()"
+                (cancelConfirmed)="onCancelOrder($event)"
+              />
+            }
           }
-        }
-      </div>
-      @if (tracking.interrupted()) {
-        <div role="status" aria-live="polite">
-          <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
-            {{ 'marketplace.purchases.checkStatus' | t }}
-          </generic-button>
         </div>
+        @if (tracking.interrupted()) {
+          <div role="status" aria-live="polite">
+            <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+              {{ 'marketplace.purchases.checkStatus' | t }}
+            </generic-button>
+          </div>
+        }
       }
       @if (courseClosed()) {
         <app-course-closed-notice audience="student" />
@@ -311,6 +336,36 @@ function forShopCard(shop: ShopOffer): ShopOffer {
             @if (showcase()) {
               <header class="showcase-heading">
                 <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
+                <!-- The order on one line of the heading, never a band of its own: the offers keep
+                     their rows while it runs. Always mounted, like the shop's bar, so its live
+                     region announces every change; with nothing to show it is visually hidden. -->
+                <div class="showcase-tracking" [class.tpi-sr-only]="!showsTrackedOrder()">
+                  <app-order-status [event]="tracking.event()" [inline]="true" />
+                  @if (tracking.event(); as ev) {
+                    @if (
+                      showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())
+                    ) {
+                      <app-cancel-order
+                        [orderId]="ev.orderId"
+                        [cancellable]="isCancellableOrderStatus(ev.status)"
+                        [cancelling]="isCancellingOrder()"
+                        [notice]="cancelNotice()"
+                        [inline]="true"
+                        (cancelConfirmed)="onCancelOrder($event)"
+                      />
+                    }
+                  }
+                </div>
+                @if (tracking.interrupted()) {
+                  <div class="showcase-interrupted" role="status" aria-live="polite">
+                    <p [title]="'marketplace.purchases.trackingInterrupted' | t">
+                      {{ 'marketplace.purchases.trackingInterrupted' | t }}
+                    </p>
+                    <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+                      {{ 'marketplace.purchases.checkStatus' | t }}
+                    </generic-button>
+                  </div>
+                }
                 <a
                   genericButton
                   variant="link"
@@ -411,7 +466,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     [style.--cols]="layout().cols"
                     [style.--rows]="layout().rows"
                     [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
-                    [style.--card-scale]="cardScale()"
                   >
                     @for (shopOffer of pageOffers(); track shopOffer.view.id) {
                       <app-shop-offer-card
@@ -438,6 +492,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
                   } @else if (shownOffers().length > pageSize()) {
                     <generic-pagination
+                      appAnnouncePagination
                       [noun]="'marketplace.catalog.noun' | t"
                       [total]="shownOffers().length"
                       [pageSize]="pageSize()"
@@ -468,7 +523,10 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       [offer]="selectedOffer()"
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
+      [success]="purchaseSuccess()"
       [(open)]="isConfirmOpen"
+      (openChange)="onConfirmOpenChange($event)"
+      (successAnimationDone)="closePurchaseSuccess()"
     >
       @if (selectedPurchase(); as selected) {
         <div footer>
@@ -497,7 +555,6 @@ export class CatalogPageComponent {
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
-  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
 
@@ -561,7 +618,10 @@ export class CatalogPageComponent {
 
   protected readonly layout = computed(() => {
     const { width, height: areaHeight } = this.area();
-    if (this.showcase() || width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
+    if (width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
+    // Phones scroll, so the showcase keeps its six offers there.
+    if (this.showcase() && this.narrow()) return FIRST_PAGE_LAYOUT;
+    if (this.showcase()) return showcaseLayout(width, areaHeight);
     if (this.narrow()) return { cols: 1, rows: 8 };
     const height = areaHeight - PAGER_SPACE;
     if (this.view() === 'list') {
@@ -573,19 +633,6 @@ export class CatalogPageComponent {
     };
   });
   protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
-  /**
-   * Zoom of the showcase cards on a fixed screen: it always shows its six offers (3 x 2), so on a
-   * smaller screen every card keeps its layout and shrinks by the same factor until it fits its
-   * cell. 1 on phones, where the page scrolls, and wherever the cards fit at full size.
-   */
-  protected readonly cardScale = computed(() => {
-    const { width, height } = this.area();
-    if (!this.showcase() || this.narrow() || width <= 0 || height <= 0) return 1;
-    const { cols, rows } = FIRST_PAGE_LAYOUT;
-    const cellWidth = (width - GAP * (cols - 1)) / cols;
-    const cellHeight = (height - GAP * (rows - 1)) / rows;
-    return Math.min(1, cellWidth / SHOWCASE_CARD_WIDTH, cellHeight / CARD_MIN.height);
-  });
 
   readonly affordableOnly = perCourseState(this.courseId, false);
   readonly sort = perCourseState(this.courseId, 'featured');
@@ -708,6 +755,9 @@ export class CatalogPageComponent {
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isConfirmOpen = perCourseState(this.courseId, false);
+  /** Item of the confirmed purchase while the confirmation shows its success step, or `null`. */
+  readonly purchaseSuccess = perCourseState<{ readonly name: string } | null>(this.courseId, null);
+  private successTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
    * offer modal, where the student confirmed, and are not routed to `actionError`:
@@ -725,14 +775,14 @@ export class CatalogPageComponent {
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
-    if (!offer || !this.isConfirmOpen()) {
+    if (!offer || !this.isConfirmOpen() || this.purchaseSuccess()) {
       return null;
     }
     this.i18n.lang();
     return { offer, view: this.purchaseViewFor(offer) };
   });
 
-  /** The tracking bar has an order to show; a confirmed one says nothing there (its toast does). */
+  /** The tracking bar has an order to show; a confirmed one says nothing there (its success step does). */
   protected readonly showsTrackedOrder = computed(() => {
     const event = this.tracking.event();
     return !!event && event.status !== 'CONFIRMED';
@@ -764,8 +814,10 @@ export class CatalogPageComponent {
       observer.observe(element);
       onCleanup(() => observer.disconnect());
     });
+    this.destroyRef.onDestroy(() => this.clearSuccessTimer());
     effect(() => {
       this.courseId();
+      this.clearSuccessTimer();
       this.activeRequest = null;
       this.tracking.reset();
       this.isCancellingOrder.set(false);
@@ -784,14 +836,11 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        // The confirmation closed when the order was accepted. Only a success is toasted; any
-        // other ending stays in the tracking bar, whose live region announces it.
+        // The confirmation closed when the order was accepted. A success reopens it on its
+        // success step; any other ending stays in the tracking bar, whose live region announces it.
         this.purchaseState.set({ status: 'idle' });
         if (event.status === 'CONFIRMED') {
-          this.toast.success(
-            this.i18n.t('marketplace.shop.purchaseSuccessTitle'),
-            this.i18n.t('marketplace.shop.purchaseSuccessDetail', { name: state.offerName }),
-          );
+          untracked(() => this.showPurchaseSuccess(state.offer));
         }
         this.catalog.reload();
         this.resourcesChanged.emit();
@@ -814,6 +863,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
+    this.endPurchaseSuccess();
     this.dismissFailedPurchase(offer);
     this.selectedOffer.set(offer);
     this.isConfirmOpen.set(true);
@@ -858,7 +908,7 @@ export class CatalogPageComponent {
           this.settlePurchase(offer.id, {
             status: 'accepted',
             offerId: offer.id,
-            offerName: offer.name,
+            offer,
             order,
           });
           // The confirmation is done once the order is accepted; the tracking bar follows it.
@@ -936,6 +986,50 @@ export class CatalogPageComponent {
           this.cancelNotice.set(cancelOrderErrorMessage(this.i18n, error));
         },
       });
+  }
+
+  /** Closing the confirmation (X, Esc or backdrop) also ends its success step. */
+  onConfirmOpenChange(open: boolean): void {
+    if (!open) {
+      this.endPurchaseSuccess();
+    }
+  }
+
+  /** The success step closes by itself once its check animation ends (or its fallback fires). */
+  closePurchaseSuccess(): void {
+    if (!this.purchaseSuccess()) {
+      return;
+    }
+    this.isConfirmOpen.set(false);
+    this.endPurchaseSuccess();
+  }
+
+  /**
+   * Turns the confirmation into its success step for `offer`, which closes by itself when its check
+   * animation ends or, as a fallback, after `PURCHASE_SUCCESS_AUTO_CLOSE_MS`; the student can close
+   * it earlier with the X or Esc.
+   */
+  private showPurchaseSuccess(offer: MarketplaceOffer): void {
+    this.clearSuccessTimer();
+    this.selectedOffer.set(offer);
+    this.purchaseSuccess.set({ name: offer.name });
+    this.isConfirmOpen.set(true);
+    this.successTimer = setTimeout(() => {
+      this.successTimer = null;
+      this.closePurchaseSuccess();
+    }, PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+  }
+
+  private endPurchaseSuccess(): void {
+    this.clearSuccessTimer();
+    this.purchaseSuccess.set(null);
+  }
+
+  private clearSuccessTimer(): void {
+    if (this.successTimer !== null) {
+      clearTimeout(this.successTimer);
+      this.successTimer = null;
+    }
   }
 
   /**

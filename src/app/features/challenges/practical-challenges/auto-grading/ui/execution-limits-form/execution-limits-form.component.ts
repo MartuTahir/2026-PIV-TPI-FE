@@ -10,21 +10,15 @@ import {
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
-  GenericCodeBlock,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
-  GenericText,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { GradingProfile } from '../../data-access/auto-grading.models';
-
-let nextExecutionLimitsFormId = 0;
 
 /**
  * Internal form model for the execution limits form.
@@ -43,38 +37,39 @@ export interface ExecutionLimitsFormModel {
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [
-    FormField,
-    GenericCodeBlock,
-    GenericSelect,
-    GenericSegmented,
-    GenericText,
-    HelpHintComponent,
-    TPipe,
-  ],
+  imports: [FormField, GenericSelect, GenericSegmented, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
-  protected readonly help = AUTO_GRADING_HELP_TOPICS;
-  private readonly instanceId = nextExecutionLimitsFormId++;
-
-  readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);
-  readonly image = input<string | null>(null);
   readonly timeoutSec = input<number | null>(null);
   readonly memoryMb = input<number | null>(null);
   readonly timeoutOptions = input<readonly number[]>([]);
   readonly memoryOptions = input<readonly number[]>([]);
   readonly disabled = input<boolean>(false);
+  /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
+  readonly profileServerError = input('');
+  readonly timeoutServerError = input('');
+  readonly memoryServerError = input('');
+  /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
+  readonly targetOptions = input<GenericSegmentedOption[]>([]);
+  /** Value of the chosen CI. */
+  readonly selectedTarget = input('');
+  /** Whether the target can no longer change, and why (real student submissions exist). */
+  readonly targetLockedReason = input('');
+  /** Why the assignment failed, as text. */
+  readonly targetError = input('');
 
   readonly profileChange = output<string>();
   readonly timeoutChange = output<number>();
   readonly memoryChange = output<number>();
+  /** The teacher chose another CI. */
+  readonly targetChange = output<string>();
 
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
@@ -107,12 +102,13 @@ export class ExecutionLimitsFormComponent {
 
   /**
    * Validation error message for `GenericSelect`.
-   * Signal Forms outputs errors for required(path.profileId) when empty.
+   * Signal Forms outputs errors for required(path.profileId) when empty; without a local error the
+   * Sandbox one is shown.
    */
   readonly profileError = computed(() => {
     const errors = this.executionForm.profileId().errors();
     if (errors.length === 0) {
-      return '';
+      return this.profileServerError();
     }
     return this.i18n.t('autoGrading.validation.profileRequired');
   });

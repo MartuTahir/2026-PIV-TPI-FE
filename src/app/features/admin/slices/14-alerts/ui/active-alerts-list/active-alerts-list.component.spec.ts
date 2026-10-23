@@ -1,13 +1,20 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { Alert } from '../../data-access/alerts.models';
-import { ActiveAlertsListComponent, PLATFORM_ONLY } from './active-alerts-list.component';
+import {
+  ALERTS_VIEW_KEY,
+  ActiveAlertsListComponent,
+  CARDS_PAGE_SIZE,
+  PLATFORM_ONLY,
+} from './active-alerts-list.component';
 
 describe('ActiveAlertsListComponent', () => {
   let component: ActiveAlertsListComponent;
@@ -38,11 +45,31 @@ describe('ActiveAlertsListComponent', () => {
     },
   ];
 
+  /** `count` active alerts of the course, with ids `al-0`, `al-1`… */
+  function manyAlerts(count: number): Alert[] {
+    return Array.from({ length: count }, (_, index) => ({
+      ...mockAlerts[0],
+      id: `al-${index}`,
+    }));
+  }
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function render(alerts: Alert[]): void {
+    fixture.componentRef.setInput('alerts', alerts);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.detectChanges();
+  }
+
   beforeEach(async () => {
+    localStorage.removeItem(ALERTS_VIEW_KEY);
     await TestBed.configureTestingModule({
       imports: [ActiveAlertsListComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           provide: AdminCourseCatalogService,
           useValue: { entries: signal([]), ensureLoaded: vi.fn() },
@@ -62,40 +89,35 @@ describe('ActiveAlertsListComponent', () => {
     component = fixture.componentInstance;
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(ALERTS_VIEW_KEY);
+  });
+
   it('renders empty state when there are no alerts', () => {
     fixture.componentRef.setInput('alerts', []);
     fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    const empty = root.querySelector('generic-empty-state');
+    const empty = root().querySelector('generic-empty-state');
     expect(empty).toBeTruthy();
+    expect(empty?.textContent).toContain('No hay alertas registradas');
   });
 
   it('renders alert cards when alerts are provided', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+    render(mockAlerts);
 
-    const root = fixture.nativeElement as HTMLElement;
-    const cards = root.querySelectorAll('.alert-card');
-    expect(cards.length).toBe(2);
+    expect(root().querySelectorAll('.alert-card').length).toBe(2);
+    // Each card has its own heading, so a screen reader can jump between them.
+    expect(root().querySelectorAll('.alert-card h3').length).toBe(2);
   });
 
-  it('emits resolve event when clicking resolve button on active alert', () => {
-    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
-    fixture.detectChanges();
+  it('template_activeAlert_offersNoManualResolution', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[0]]);
 
-    let resolvedAlert: Alert | undefined;
-    component.resolve.subscribe((al: Alert) => {
-      resolvedAlert = al;
-    });
-
-    const root = fixture.nativeElement as HTMLElement;
-    const resolveBtn = root.querySelector<HTMLButtonElement>(
-      '.alert-footer generic-button[variant="success"] button',
-    )!;
-    resolveBtn.click();
-
-    expect(resolvedAlert).toEqual(mockAlerts[0]);
+    // THEN: the project audit dropped "Resuelto"; the backend closes alerts on its own
+    expect(root().textContent).not.toContain('Marcar como resuelta');
+    expect(root().querySelector('.alert-footer generic-button[variant="success"]')).toBeNull();
   });
 
   it('renders technical backend breach details as user-friendly Spanish text', () => {
@@ -112,12 +134,9 @@ describe('ActiveAlertsListComponent', () => {
         'Indicator FAILURE_RATE breached threshold: current value=55 (boundaries: min=null, max=50)',
     };
 
-    fixture.componentRef.setInput('alerts', [backendAlert]);
-    fixture.detectChanges();
+    render([backendAlert]);
 
-    const root = fixture.nativeElement as HTMLElement;
-    const detailsEl = root.querySelector('.alert-details');
-
+    const detailsEl = root().querySelector('.alert-details');
     expect(detailsEl?.textContent).toContain(
       'El valor registrado (55 %) superó el límite máximo tolerado de 50 %.',
     );
@@ -138,33 +157,63 @@ describe('ActiveAlertsListComponent', () => {
       details: 'Alert resolved manually by administrator',
     };
 
-    fixture.componentRef.setInput('alerts', [resolvedAlert]);
-    fixture.detectChanges();
+    render([resolvedAlert]);
 
-    const root = fixture.nativeElement as HTMLElement;
-    const detailsEl = root.querySelector('.alert-details');
-
-    expect(detailsEl?.textContent).toContain('Alerta resuelta manualmente por el administrador.');
+    expect(root().querySelector('.alert-details')?.textContent).toContain(
+      'Alerta resuelta manualmente por el administrador.',
+    );
   });
 
-  it('displays visible Activa and Resuelta status badges', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+  it('statusBadge_activeAndInactive_areGreenAndRedWithTheirText', () => {
+    // GIVEN / WHEN
+    render(mockAlerts);
 
-    const root = fixture.nativeElement as HTMLElement;
-    const badges = root.querySelectorAll('.alert-status-badge generic-badge');
-
+    // THEN: the colour always comes with its word
+    const badges = root().querySelectorAll('generic-badge.alert-status-badge');
     expect(badges.length).toBe(2);
-    expect(badges[0].textContent).toContain('Activa');
-    expect(badges[1].textContent).toContain('Resuelta');
+    expect(badges[0].textContent?.trim()).toBe('Activa');
+    expect(component.statusTone(mockAlerts[0])).toBe('success');
+    expect(badges[1].textContent?.trim()).toBe('Inactiva');
+    expect(component.statusTone(mockAlerts[1])).toBe('danger');
+  });
+
+  it('badges_statusAndCourse_shareOneRowWithTheStatusFirst', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[0]]);
+
+    // THEN: both badges live in the same row, under the title
+    const badges = Array.from(
+      root().querySelectorAll('.alert-header > .alert-badges > generic-badge'),
+      badge => badge.textContent?.trim(),
+    );
+    expect(badges).toEqual(['Activa', 'Programación IV']);
+  });
+
+  it('timestamps_triggeredAt_isHighlightedAndTheInactiveDateIsNot', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[1]]);
+
+    // THEN: only the moment it fired takes the strong style
+    const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
+    expect(triggered.length).toBe(1);
+    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).not.toContain('Inactiva desde');
+  });
+
+  it('timestamps_inactiveAlert_saysSinceWhenItIsInactive', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[1]]);
+
+    // THEN: SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba
+    const stamps = root().querySelector('.timestamps-row')?.textContent ?? '';
+    expect(stamps).toContain('Inactiva desde: 06/10/2026 12:00');
+    expect(stamps).not.toContain('Resuelta');
   });
 
   it('shows the course by its name, never by its identifier', () => {
-    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
-    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
-    fixture.detectChanges();
+    render([mockAlerts[0]]);
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.alert-card');
+    const card = root().querySelector('.alert-card');
     expect(card?.textContent).toContain('Programación IV');
     expect(card?.textContent).not.toContain('CURS-2W2');
   });
@@ -173,61 +222,126 @@ describe('ActiveAlertsListComponent', () => {
     fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
     fixture.detectChanges();
 
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.alert-card');
+    const card = root().querySelector('.alert-card');
     expect(card?.textContent).toContain('Curso sin nombre');
     expect(card?.textContent).not.toContain('CURS-2W2');
   });
 
   it('displays configured duration when present on alert', () => {
-    const alertWithDuration: Alert = {
-      ...mockAlerts[0],
-      durationMinutes: 45,
-    };
+    render([{ ...mockAlerts[0], durationMinutes: 45 }]);
 
-    fixture.componentRef.setInput('alerts', [alertWithDuration]);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const durationEl = root.querySelector('.duration-row');
-
-    expect(durationEl?.textContent).toContain('45 min');
+    expect(root().querySelector('.duration-row')?.textContent).toContain('45 min');
   });
 
-  it('filters alerts by indicator name or Spanish label', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+  describe('search and status filter', () => {
+    beforeEach(() => render(mockAlerts));
 
-    component.searchName.set('reprobación');
-    fixture.detectChanges();
+    it('filters alerts by indicator name or Spanish label', () => {
+      component.searchName.set('reprobación');
+      fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    const cards = root.querySelectorAll('.alert-card');
-    expect(cards.length).toBe(1);
-    expect(cards[0].textContent).toContain('Tasa de reprobación');
+      const cards = root().querySelectorAll('.alert-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].textContent).toContain('Tasa de reprobación');
+    });
+
+    it('search_courseName_findsTheAlertsOfThatCourse', () => {
+      // WHEN
+      component.searchName.set('programación iv');
+
+      // THEN
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-1']);
+    });
+
+    it('search_withoutAccents_stillFindsTheAlert', () => {
+      // WHEN
+      component.searchName.set('REPROBACION');
+
+      // THEN
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-1']);
+    });
+
+    it('search_friendlyDescription_isSearchedInsteadOfTheBackendText', () => {
+      // GIVEN
+      const backendAlert: Alert = {
+        ...mockAlerts[0],
+        id: 'al-3',
+        details:
+          'Indicator FAILURE_RATE breached threshold: current value=55 (boundaries: min=null, max=50)',
+      };
+      render([backendAlert]);
+
+      // WHEN / THEN
+      component.searchName.set('límite máximo');
+      expect(component.filteredAlerts().length).toBe(1);
+      component.searchName.set('breached');
+      expect(component.filteredAlerts().length).toBe(0);
+    });
+
+    it('search_global_findsTheAlertsWithoutCourse', () => {
+      component.searchName.set('global');
+
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-2']);
+    });
+
+    it('statusFilter_inactive_showsOnlyInactiveAlerts', () => {
+      // WHEN
+      component.setStatusFilter('RESOLVED');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-2']);
+      expect(root().querySelector('generic-segmented')).not.toBeNull();
+    });
+
+    it('statusFilter_unknownValue_showsEveryAlert', () => {
+      component.setStatusFilter('SOMETHING');
+
+      expect(component.filteredAlerts().length).toBe(2);
+    });
+
+    it('renders empty state when search filters match no alerts', () => {
+      component.searchName.set('inexistente');
+      fixture.detectChanges();
+
+      const empty = root().querySelector('generic-empty-state');
+      expect(empty?.textContent).toContain('Sin resultados');
+      // Bound, not a static attribute: no native tooltip over the whole empty state.
+      expect(empty?.hasAttribute('title')).toBe(false);
+    });
+
+    it('clearFilters_filteredOutList_showsEveryAlertAgain', () => {
+      // GIVEN
+      component.searchName.set('inexistente');
+      component.setStatusFilter('ACTIVE');
+      component.courseFilter.set(PLATFORM_ONLY);
+      fixture.detectChanges();
+
+      // WHEN
+      root().querySelector<HTMLButtonElement>('generic-empty-state generic-button button')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.hasFilters()).toBe(false);
+      expect(root().querySelectorAll('.alert-card').length).toBe(2);
+    });
   });
 
   describe('course filter', () => {
     function pickerOptions(): string[] {
-      const root = fixture.nativeElement as HTMLElement;
-      root.querySelector<HTMLInputElement>('app-course-picker input')!.click();
+      root().querySelector<HTMLInputElement>('app-course-picker input')!.click();
       fixture.detectChanges();
-      return Array.from(root.querySelectorAll('app-course-picker [role="option"]')).map(
+      return Array.from(root().querySelectorAll('app-course-picker [role="option"]')).map(
         option => option.textContent?.trim() ?? '',
       );
     }
 
-    beforeEach(() => {
-      fixture.componentRef.setInput('alerts', mockAlerts);
-      fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
-      fixture.detectChanges();
-    });
+    beforeEach(() => render(mockAlerts));
 
     it('uses the shared course picker, not a text box', () => {
-      const root = fixture.nativeElement as HTMLElement;
-
-      expect(root.querySelector('app-course-picker')).not.toBeNull();
-      // The only text box left is the search by name.
-      expect(root.querySelectorAll('generic-input').length).toBe(1);
+      expect(root().querySelector('app-course-picker')).not.toBeNull();
+      // The only text box left is the search.
+      expect(root().querySelectorAll('generic-input').length).toBe(1);
     });
 
     it('offers every course, and the platform alone because some alert has no course', () => {
@@ -249,7 +363,7 @@ describe('ActiveAlertsListComponent', () => {
       component.courseFilter.set('CURS-2W2');
       fixture.detectChanges();
 
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card');
+      const cards = root().querySelectorAll('.alert-card');
       expect(cards.length).toBe(1);
       expect(cards[0].textContent).toContain('Programación IV');
     });
@@ -258,7 +372,7 @@ describe('ActiveAlertsListComponent', () => {
       component.courseFilter.set(PLATFORM_ONLY);
       fixture.detectChanges();
 
-      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card');
+      const cards = root().querySelectorAll('.alert-card');
       expect(cards.length).toBe(1);
       expect(cards[0].textContent).toContain('Global');
     });
@@ -268,88 +382,221 @@ describe('ActiveAlertsListComponent', () => {
       component.courseFilter.set('');
       fixture.detectChanges();
 
-      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card').length).toBe(2);
+      expect(root().querySelectorAll('.alert-card').length).toBe(2);
     });
   });
 
-  it('renders empty state when search filters match no alerts', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+  describe('notify', () => {
+    it('renders enabled [ Notificar Alumnos ] button on active alerts without notifiedAt', () => {
+      render([mockAlerts[0]]);
 
-    component.searchName.set('inexistente');
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const empty = root.querySelector('generic-empty-state');
-    expect(empty).toBeTruthy();
-    expect(empty?.textContent).toContain('Sin resultados');
-    // Bound, not a static attribute: no native tooltip over the whole empty state.
-    expect(empty?.hasAttribute('title')).toBe(false);
-  });
-
-  it('renders enabled [ Notificar Alumnos ] button on active alerts without notifiedAt', () => {
-    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const notifyBtn = root.querySelector<HTMLButtonElement>('.notify-button button');
-
-    expect(notifyBtn).toBeTruthy();
-    expect(notifyBtn?.textContent).toContain('Notificar Alumnos');
-    expect(notifyBtn?.disabled).toBe(false);
-  });
-
-  it('emits notify event when clicking [ Notificar Alumnos ] button', () => {
-    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
-    fixture.detectChanges();
-
-    let notifiedAlert: Alert | undefined;
-    component.notify.subscribe((al: Alert) => {
-      notifiedAlert = al;
+      const notifyBtn = root().querySelector<HTMLButtonElement>('.notify-button button');
+      expect(notifyBtn?.textContent).toContain('Notificar Alumnos');
+      expect(notifyBtn?.disabled).toBe(false);
     });
 
-    const root = fixture.nativeElement as HTMLElement;
-    const notifyBtn = root.querySelector<HTMLButtonElement>('.notify-button button');
-    notifyBtn?.click();
+    it('emits notify event when clicking [ Notificar Alumnos ] button', () => {
+      render([mockAlerts[0]]);
+      let notifiedAlert: Alert | undefined;
+      component.notify.subscribe((al: Alert) => {
+        notifiedAlert = al;
+      });
 
-    expect(notifiedAlert).toEqual(mockAlerts[0]);
+      root().querySelector<HTMLButtonElement>('.notify-button button')?.click();
+
+      expect(notifiedAlert).toEqual(mockAlerts[0]);
+    });
+
+    it('notifyButton_activeGlobalAlert_isNotOfferedAndSaysWhy', () => {
+      // GIVEN an active alert of the whole platform: the backend answers 400 to notify it
+      const globalAlert: Alert = { ...mockAlerts[0], id: 'al-g', courseId: null };
+
+      // WHEN
+      render([globalAlert]);
+
+      // THEN
+      expect(root().querySelector('.notify-button')).toBeNull();
+      expect(root().querySelector('.global-note')?.textContent).toContain(
+        'Las alertas globales no se notifican a alumnos.',
+      );
+    });
+
+    it('notifyButton_inactiveAlert_isNotOffered', () => {
+      render([{ ...mockAlerts[0], status: 'RESOLVED' }]);
+
+      expect(root().querySelector('.notify-button')).toBeNull();
+      expect(root().querySelector('.global-note')).toBeNull();
+    });
+
+    it('renders disabled button with "Notificación enviada el dd/MM/yyyy a las HH:mm" when notifiedAt is present (BDD Escenario 1 & 2)', () => {
+      render([{ ...mockAlerts[0], notifiedAt: '2026-10-17T14:30:00Z', notifiedBy: 'prof-1' }]);
+
+      const notifiedBtn = root().querySelector<HTMLButtonElement>('.notified-button button');
+      expect(notifiedBtn?.disabled).toBe(true);
+      // 14:30 UTC is 11:30 in Córdoba (SYS-02).
+      expect(notifiedBtn?.textContent?.trim()).toBe(
+        'Notificación enviada el 17/10/2026 a las 11:30',
+      );
+      expect(root().querySelector('.notify-button')).toBeNull();
+    });
+
+    it('preserves disabled state after reload when alert is already notified (BDD Escenario 2)', () => {
+      render([{ ...mockAlerts[0], notifiedAt: '2026-10-16T18:00:00Z' }]);
+
+      expect(root().querySelector<HTMLButtonElement>('.notified-button button')?.disabled).toBe(
+        true,
+      );
+      expect(root().querySelector('.notify-button button')).toBeNull();
+    });
   });
 
-  it('renders disabled button with "Notificación enviada el dd/MM/yyyy a las HH:mm" when notifiedAt is present (BDD Escenario 1 & 2)', () => {
-    const notifiedAlert: Alert = {
-      ...mockAlerts[0],
-      notifiedAt: '2026-10-17T14:30:00Z',
-      notifiedBy: 'prof-1',
-    };
+  describe('cards or table', () => {
+    it('mode_noSavedChoice_startsWithCards', () => {
+      render(mockAlerts);
 
-    fixture.componentRef.setInput('alerts', [notifiedAlert]);
-    fixture.detectChanges();
+      expect(component.mode()).toBe('cards');
+      expect(root().querySelector('generic-view-toggle')).not.toBeNull();
+      expect(root().querySelector('generic-table')).toBeNull();
+    });
 
-    const root = fixture.nativeElement as HTMLElement;
-    const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
+    it('setMode_list_showsTheSameAlertsInATableAndRemembersIt', () => {
+      // GIVEN
+      render(mockAlerts);
 
-    expect(notifiedBtn).toBeTruthy();
-    expect(notifiedBtn?.disabled).toBe(true);
-    expect(notifiedBtn?.textContent).toContain('Notificación enviada el');
-    expect(notifiedBtn?.textContent).toContain('a las');
-    // Ensure the enabled "Notificar Alumnos" button is NOT rendered
-    expect(root.querySelector('.notify-button')).toBeNull();
+      // WHEN
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // THEN
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelectorAll('.alert-card').length).toBe(0);
+      expect(component.rows().map(row => [row['indicator'], row['course'], row['status']])).toEqual(
+        [
+          ['Tasa de reprobación', 'Programación IV', 'Activa'],
+          ['Días de inactividad', 'Global', 'Inactiva'],
+        ],
+      );
+      expect(localStorage.getItem(ALERTS_VIEW_KEY)).toBe('list');
+    });
+
+    it('table_activeCourseAlert_offersNotifyInItsRow', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      let notified: Alert | undefined;
+      component.notify.subscribe((alert: Alert) => (notified = alert));
+
+      // WHEN
+      root().querySelector<HTMLButtonElement>('generic-table .notify-button button')?.click();
+
+      // THEN
+      expect(notified?.id).toBe('al-1');
+    });
+
+    it('mode_savedList_opensInTheTable', () => {
+      // GIVEN
+      localStorage.setItem(ALERTS_VIEW_KEY, 'list');
+
+      // WHEN
+      const again = TestBed.createComponent(ActiveAlertsListComponent);
+
+      // THEN
+      expect(again.componentInstance.mode()).toBe('list');
+    });
+
+    it('mode_storageUnavailable_fallsBackToCards', () => {
+      // GIVEN
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+
+      // WHEN
+      const again = TestBed.createComponent(ActiveAlertsListComponent);
+      again.componentInstance.setMode('list');
+
+      // THEN
+      expect(again.componentInstance.mode()).toBe('list');
+      vi.restoreAllMocks();
+      expect(TestBed.createComponent(ActiveAlertsListComponent).componentInstance.mode()).toBe(
+        'cards',
+      );
+    });
   });
 
-  it('preserves disabled state after reload when alert is already notified (BDD Escenario 2)', () => {
-    // Initial render before reload: already notified alert
-    const reloadedAlert: Alert = {
-      ...mockAlerts[0],
-      notifiedAt: '2026-10-16T18:00:00Z',
-    };
+  describe('pagination', () => {
+    it('page_moreAlertsThanACardPage_showsThePagerAndTheSecondPage', () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
 
-    fixture.componentRef.setInput('alerts', [reloadedAlert]);
-    fixture.detectChanges();
+      // WHEN
+      component.page.set(1);
+      fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
+      // THEN
+      expect(root().querySelector('generic-pagination')).not.toBeNull();
+      expect(component.visible().map(alert => alert.id)).toEqual(['al-6', 'al-7']);
+      expect(component.rangeLabel()).toBe('Mostrando 7–8 de 8 alertas');
+    });
 
-    expect(notifiedBtn?.disabled).toBe(true);
-    expect(root.querySelector('.notify-button button')).toBeNull();
+    it('rangeLabel_languageChanges_isTranslatedAgain', async () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+      const i18n = TestBed.inject(I18nPort);
+      expect(component.rangeLabel()).toBe('Mostrando 1–6 de 8 alertas');
+      const translate = vi.spyOn(i18n, 't');
+
+      // WHEN
+      await i18n.setLang('en');
+      component.rangeLabel();
+
+      // THEN: the announced range follows the language, it does not stay in the one it was built in
+      expect(translate.mock.calls.map(([key]) => key)).toContain('admin.alerts.list.range');
+    });
+
+    it('page_allAlertsFitInOnePage_hidesThePager', () => {
+      render(mockAlerts);
+
+      expect(root().querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('page_listRefreshedWithTheSameAlerts_staysOnThePageBeingRead', () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+      component.page.set(1);
+
+      // WHEN: the page reads the alerts again every few seconds
+      render(manyAlerts(CARDS_PAGE_SIZE + 3));
+
+      // THEN
+      expect(component.page()).toBe(1);
+    });
+
+    it('page_newFilter_goesBackToTheFirstPage', () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+      component.page.set(1);
+
+      // WHEN
+      component.searchName.set('reprobación');
+
+      // THEN
+      expect(component.page()).toBe(0);
+    });
+
+    it('page_fewerAlertsAfterARefresh_isClampedToTheLastPage', () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+      component.page.set(1);
+
+      // WHEN
+      render(manyAlerts(3));
+
+      // THEN
+      expect(component.page()).toBe(0);
+    });
   });
 });

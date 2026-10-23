@@ -1,10 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { I18nPort } from '../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AcceptTermsRequest,
   DismissCancelledTermsNoticeRequest,
@@ -13,6 +14,10 @@ import {
   TermsHistoryPageResponse,
   TermsOfServiceDocument,
 } from '../../../core/models/auth.model';
+import { PAGE_SIZE } from '../../../core/pagination';
+
+/** How many entries of the caller's own log are read to know whether it accepted another version. */
+const HISTORY_LOOKUP = 100;
 
 /** Data access for the versionable terms of service (DEC-T01..T16). */
 @Injectable({ providedIn: 'root' })
@@ -70,7 +75,7 @@ export class TermsService {
   /** Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). */
   historyResource(
     page: () => number,
-    pageSize = 10,
+    pageSize: number = PAGE_SIZE.list,
   ): HttpResourceRef<TermsHistoryPageResponse | undefined> {
     return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
@@ -81,12 +86,34 @@ export class TermsService {
   /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13). */
   myHistoryResource(
     page: () => number,
-    pageSize = 10,
+    pageSize: number = PAGE_SIZE.list,
   ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
     return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,
       params: { page: page(), size: pageSize },
     }));
+  }
+
+  /**
+   * Whether the account accepted some version other than `versionCode` (the one it is being asked
+   * to accept now), read from its own log. Withdrawing an acceptance clears the accepted version in
+   * the account, so that field cannot tell; the log can. Only the first ${HISTORY_LOOKUP} entries
+   * are read: far more than a person has, and a miss only drops a label. A background read, so it
+   * neither shows an error toast nor needs the account to be past the terms gate.
+   */
+  hasAcceptedAnotherThan(versionCode: string): Observable<boolean> {
+    return this.http
+      .get<MyTermsHistoryPageResponse>(API.myTermsHistory, {
+        params: { page: 0, size: HISTORY_LOOKUP },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        map(history =>
+          history.content.some(
+            event => event.eventType === 'ACCEPTED' && event.versionCode !== versionCode,
+          ),
+        ),
+      );
   }
 
   acceptTerms(termsVersion: string): Observable<void> {
@@ -109,6 +136,18 @@ export class TermsService {
     return this.http.post<void, DismissCancelledTermsNoticeRequest>(
       API.dismissCancelledTermsNotice,
       { versionCode },
+    );
+  }
+
+  /**
+   * Leaves the trace of declining the terms at the gate, so admins can tell who said no. A
+   * background call: declining is ending the session, which must go ahead whatever this answers.
+   */
+  rejectTerms(): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      API.rejectTerms,
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

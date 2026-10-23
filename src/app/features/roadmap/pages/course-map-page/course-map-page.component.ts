@@ -49,8 +49,9 @@ import {
   GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -205,8 +206,9 @@ function linesFor(s: string, untitled: string): string[] {
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
-    GenericSpinner,
+    GenericPageLoading,
     OverlayFocusDirective,
     TPipe,
   ],

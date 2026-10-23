@@ -2,10 +2,17 @@
   <generic-empty-state
     [title]="'No hay umbrales configurados'"
     description="Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema."
-  />
+  >
+    <div action>
+      <generic-button variant="primary" size="sm" (click)="create.emit()">
+        {{ 'admin.alerts.createThreshold' | t }}
+      </generic-button>
+    </div>
+  </generic-empty-state>
 } @else {
   <generic-table
     class="thresholds-table"
+    rowKey="id"
     [columns]="columns"
     [rows]="rows()"
     [searchable]="false"
@@ -16,7 +23,7 @@
     actionsMode="menu"
     actionsLabelKey="name"
     [actions]="rowActions"
-    (actionClick)="onAction($event.row['index'], $event.action)"
+    (actionClick)="onAction($event.row, $event.action)"
   >
     <ng-template genericTableCell="indicator" let-row>
       <span class="indicator-name">{{ row.name }}</span>

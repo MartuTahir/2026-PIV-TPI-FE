@@ -6,9 +6,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
@@ -123,6 +124,7 @@ describe('AdminAuditPageComponent', () => {
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
       ],
     })
       // The lookup is provided by the page itself: swap it for a stub that records the ids asked.
@@ -161,6 +163,145 @@ describe('AdminAuditPageComponent', () => {
     expect(capturedQuery?.()).toEqual({ filters: EMPTY_AUDIT_FILTERS, offset: 0 });
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('init_showsOneVisibleLevelOneTitle', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Auditoría');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
+  });
+
+  it('init_explainsTheScreenBesideItsTitleNotInsideIt', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(triggers.length).toBe(1);
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual(['Ayuda: Auditoría']);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(element().textContent).not.toContain('Historial de acciones administrativas.');
+  });
+
+  it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the skeleton has the four columns of the loaded table, with no native table
+    const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
+      cell.textContent?.trim(),
+    );
+    expect(headers).toEqual(['Cuándo', 'Usuario', 'Evento', 'Recurso y detalle']);
+    expect(element().querySelector('table')).toBeNull();
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Cargando el historial de auditoría…',
+    );
+  });
+
+  describe('before/after drawer (S3-15)', () => {
+    const change: AuditEntry = {
+      ...entry,
+      entityKey: 'PAR-13',
+      summaryLabel: 'Intentos por desafío',
+      oldValue: 3,
+      newValue: 5,
+    };
+
+    it('showChange_entryOfThePage_opensTheDrawerWithItsNameAndMoment', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+
+      // WHEN
+      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const page = fixture.componentInstance;
+      expect(page.openChange()?.eventId).toBe('evt-1');
+      expect(page.openChangeTitle()).toBe('Intentos por desafío');
+      // The key goes first: the title is the name, and the filter and the CSV use the key.
+      expect(page.openChangeSubtitle()).toBe('PAR-13 · Cambio de parámetro · 26/09/2026 12:00');
+      expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
+    });
+
+    it('showChange_entryWithoutNameOrKey_titlesTheDrawerByItsEvent', async () => {
+      // GIVEN an entry that opens only for its trace: no current name and no key
+      const traced: AuditEntry = { ...entry, correlationId: 'req-9f2c' };
+      await createFixture({ value: { items: [traced], total: 1, nextOffset: null } });
+
+      // WHEN
+      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Cambio de parámetro');
+      expect(document.body.querySelector('.trace-id')?.textContent?.trim()).toBe('req-9f2c');
+    });
+
+    it('closeChange_openDrawer_closesIt', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.closeChange();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChange()).toBeNull();
+    });
+
+    it('openChange_pageWithoutTheEntry_closesTheDrawer', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      fixture.componentInstance.showChange('evt-1');
+
+      // WHEN
+      resource.setValue({ items: [{ ...change, eventId: 'evt-2' }], total: 1, nextOffset: null });
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChange()).toBeNull();
+    });
+
+    it('goToPage_withAnOpenChange_doesNotReopenItWhenComingBack', async () => {
+      // GIVEN the comparison of evt-1 is open on the first page
+      await createFixture({ value: { items: [change], total: 30, nextOffset: 10 } });
+      const page = fixture.componentInstance;
+      page.showChange('evt-1');
+
+      // WHEN the ADMIN goes to the second page and back
+      page.goToPage(1);
+      page.goToPage(0);
+      resource.setValue({ items: [change], total: 30, nextOffset: 10 });
+      fixture.detectChanges();
+
+      // THEN
+      expect(page.openChangeId()).toBeNull();
+      expect(page.openChange()).toBeNull();
+    });
+
+    it('applyFilters_withAnOpenChange_forgetsIt', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      const page = fixture.componentInstance;
+      page.showChange('evt-1');
+
+      // WHEN
+      page.applyFilters({ ...page.appliedFilters() });
+
+      // THEN
+      expect(page.openChangeId()).toBeNull();
+    });
   });
 
   it('init_pageLoaded_rendersTableAndRange', async () => {
@@ -350,6 +491,16 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.pageIndex()).toBe(1);
   });
 
+  it('pager_shown_rangeIsStillAnnouncedInALiveRegion', async () => {
+    // GIVEN / WHEN: more records than one page, so the kit pager is on screen
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+
+    // THEN: the kit summary has no live region, so the hidden line keeps announcing the range
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+    const live = element().querySelector('p.tpi-sr-only[aria-live="polite"]');
+    expect(live?.textContent?.trim()).toBe(fixture.componentInstance.rangeLabel());
+  });
+
   it('goToPage_negativeIndex_neverGoesBelowZero', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -412,7 +563,7 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exporting()).toBe(false);
   });
 
-  it('exportHistory_csv_downloadsTheTableColumnsWithThePayload', async () => {
+  it('exportHistory_csv_downloadsTheTableColumnsWithThePayloadAtTheSys02Hour', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
@@ -421,7 +572,8 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(exportService.exportToCsv).toHaveBeenCalledWith(
-      [toAuditExportRow(entry, 'en-US')],
+      // 15:00 UTC is 12:00 in the SYS-02 zone (Córdoba), the hour the table shows.
+      [{ ...toAuditExportRow(entry, 'en-US'), occurredAt: '2026-09-26 12:00:00' }],
       auditExportFileName(),
       AUDIT_CSV_COLUMNS,
     );

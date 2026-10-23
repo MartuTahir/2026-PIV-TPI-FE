@@ -1,0 +1,1312 @@
+import '@angular/compiler';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import { PostDetail, ThreadAnswer } from '../../data-access/community.models';
+import { CommunityService } from '../../data-access/community.service';
+import { CommunityStore } from '../../data-access/community.store';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
+import { ThreadPageComponent } from './thread-page.component';
+
+describe('ThreadPageComponent', () => {
+  let component: ThreadPageComponent;
+  let fixture: ComponentFixture<ThreadPageComponent>;
+  let store: CommunityStore;
+  let communityService: {
+    getPostThread: ReturnType<typeof vi.fn>;
+    createAnswer: ReturnType<typeof vi.fn>;
+    acceptAnswer: ReturnType<typeof vi.fn>;
+    votePost: ReturnType<typeof vi.fn>;
+    voteAnswer: ReturnType<typeof vi.fn>;
+    getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
+    deleteAttachment: ReturnType<typeof vi.fn>;
+    uploadAttachment: ReturnType<typeof vi.fn>;
+    updatePost: ReturnType<typeof vi.fn>;
+    deletePost: ReturnType<typeof vi.fn>;
+    updateAnswer: ReturnType<typeof vi.fn>;
+    deleteAnswer: ReturnType<typeof vi.fn>;
+  };
+  let toastService: {
+    error: ReturnType<typeof vi.fn>;
+    success: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
+  };
+
+  const fakeDictionary = {
+    'community.thread.back': 'Volver a la comunidad',
+    'community.thread.answersCount': 'Respuestas ({{ count }})',
+    'community.thread.viewsCount': '{{ count }} vistas',
+    'community.thread.answersTitle': 'Respuestas',
+    'community.thread.yourAnswerTitle': 'Tu respuesta',
+    'community.thread.answerPlaceholder': 'Escribe tu respuesta...',
+    'community.thread.submitAnswer': 'Publicar respuesta',
+    'community.thread.submitting': 'Publicando...',
+    'community.thread.answerRequired': 'La respuesta no puede estar vacía',
+    'community.thread.noAnswers': 'Todavía no hay respuestas.',
+    'community.thread.acceptedBadge': 'Respuesta aceptada',
+    'community.thread.teacherValidatedBadge': 'Validada por el docente',
+    'community.thread.acceptAsSolution': 'Aceptar respuesta',
+    'community.thread.unacceptSolution': 'Quitar aceptación',
+    'community.thread.lockedNotice': 'Esta publicación está cerrada.',
+    'community.thread.readOnlyNotice': 'La comunidad está en solo lectura.',
+    'community.thread.deletedPost': 'Publicación eliminada.',
+    'community.thread.deletedAnswer': 'Respuesta eliminada.',
+    'community.thread.badgeFeatured': 'Destacada',
+    'community.thread.loadMore': 'Cargar más respuestas',
+    'community.thread.loadingMore': 'Cargando más respuestas...',
+    'community.thread.report': 'Reportar',
+    'community.thread.reportSent': 'Reporte enviado para moderación.',
+    'community.thread.status.OPEN': 'Abierta',
+    'community.thread.status.ANSWERED': 'Respondida',
+    'community.thread.status.SOLVED': 'Resuelta',
+    'community.thread.status.LOCKED': 'Cerrada',
+    'community.thread.status.DUPLICATE': 'Duplicada',
+    'community.thread.attachments.title': 'Archivos adjuntos',
+    'community.thread.attachments.download': 'Descargar',
+    'community.thread.attachments.downloadAria': 'Descargar {{ filename }}',
+    'community.thread.attachments.delete': 'Eliminar',
+    'community.thread.attachments.deleteAria': 'Eliminar archivo adjunto {{ filename }}',
+    'community.thread.attachments.deleteConfirmTitle': 'Eliminar archivo adjunto',
+    'community.thread.attachments.deleteConfirmMessage':
+      '¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.',
+    'community.thread.attachments.deleteConfirm': 'Eliminar',
+    'community.thread.attachments.deleteCancel': 'Cancelar',
+    'community.thread.attachments.deleteSuccess': 'Archivo adjunto eliminado correctamente.',
+    'community.thread.attachments.deleteError': 'No se pudo eliminar el archivo adjunto.',
+    'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
+    'community.attachments.title': 'Archivos adjuntos',
+    'community.attachments.description': 'Te quedan {{ remaining }} lugares.',
+    'community.attachments.chooseFiles': 'Elegir archivos',
+    'community.attachments.queueLabel': 'Archivos seleccionados',
+    'community.attachments.pickerTitle': 'Adjuntar archivos',
+    'community.attachments.pickerDescription': 'Hasta 10 archivos de 5 MB.',
+    'community.attachments.dropzoneLabel': 'Soltá los archivos acá',
+    'community.attachments.dropzoneHint': 'o elegilos desde tu dispositivo',
+    'community.attachments.maxSizeHint': 'Hasta {{ maxSizeMb }} MB',
+    'community.attachments.cancel': 'Cancelar',
+    'community.attachments.addSelected': 'Agregar seleccionados',
+    'community.attachments.upload': 'Subir archivos',
+    'community.attachments.retry': 'Reintentar',
+    'community.attachments.remove': 'Quitar archivo',
+    'community.attachments.removeAria': 'Quitar {{ filename }}',
+    'community.attachments.status.queued': 'En espera',
+    'community.attachments.status.uploading': 'Subiendo',
+    'community.attachments.status.confirming': 'Confirmando',
+    'community.attachments.status.failed': 'No se pudo subir',
+    'community.attachments.status.invalid': 'Revisá este archivo',
+    'community.attachments.status.percent': '{{ percent }} por ciento transferido',
+    'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
+    'community.attachments.success': 'Archivos adjuntos cargados.',
+    'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
+    'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
+    'community.thread.errors.locked': 'Esta publicación está cerrada.',
+    'community.thread.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
+    'community.thread.errors.accessDenied': 'No tenés permisos para realizar esta acción.',
+    'community.votes.upvote': 'Votar a favor',
+    'community.votes.downvote': 'Votar en contra',
+    'community.votes.score': 'Puntuación: {{ score }}',
+    'community.votes.errors.selfVote': 'No podés votar tu propio contenido.',
+    'community.votes.errors.conflict': 'Esta publicación se encuentra cerrada.',
+    'community.votes.errors.forbidden': 'No tenés permiso para votar en esta cohorte.',
+    'community.votes.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
+    'community.votes.errors.generic': 'No se pudo registrar tu voto.',
+    'community.errorState.title': 'Error',
+    'community.errorState.description': 'No se pudo cargar',
+    'community.errorState.retry': 'Reintentar',
+    'community.thread.actions.postLabel': 'Acciones de la publicación',
+    'community.thread.actions.answerLabel': 'Acciones de la respuesta',
+    'community.thread.actions.edit': 'Editar',
+    'community.thread.actions.delete': 'Eliminar',
+    'community.thread.edit.title': 'Editar publicación',
+    'community.thread.edit.answerTitle': 'Editar respuesta',
+    'community.thread.edit.titleLabel': 'Título',
+    'community.thread.edit.titleHint': 'Entre 10 y 255 caracteres.',
+    'community.thread.edit.tagsLabel': 'Etiquetas',
+    'community.thread.edit.tagsHint': 'Entre 1 y 5, separadas por coma.',
+    'community.thread.edit.contentLabel': 'Contenido',
+    'community.thread.edit.reasonLabel': 'Motivo de la edición',
+    'community.thread.edit.reasonHint': 'Obligatorio al editar contenido ajeno.',
+    'community.thread.edit.save': 'Guardar cambios',
+    'community.thread.edit.saving': 'Guardando...',
+    'community.thread.edit.cancel': 'Cancelar',
+    'community.thread.edit.errors.titleRequired': 'El título no puede estar vacío.',
+    'community.thread.edit.errors.titleLength': 'El título debe tener entre 10 y 255 caracteres.',
+    'community.thread.edit.errors.tagsCount': 'Debe incluir entre 1 y 5 etiquetas.',
+    'community.thread.edit.errors.contentRequired': 'El contenido no puede estar vacío.',
+    'community.thread.edit.errors.contentLength':
+      'El contenido no puede superar los 30.000 caracteres.',
+    'community.thread.edit.errors.reasonRequired':
+      'El motivo es obligatorio al editar contenido ajeno.',
+    'community.thread.edit.errors.reasonLength': 'El motivo no puede superar los 500 caracteres.',
+    'community.thread.edit.errors.validationFailed': 'Revisá los datos ingresados en la edición.',
+    'community.thread.edit.summary.title': 'Revisa los siguientes campos:',
+    'community.thread.edit.unsavedWarning':
+      'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
+    'community.thread.edit.successPost': 'Publicación actualizada correctamente.',
+    'community.thread.edit.successAnswer': 'Respuesta actualizada correctamente.',
+    'community.thread.edit.error':
+      'No se pudieron guardar los cambios. Intenta de nuevo más tarde.',
+    'community.thread.deleteConfirm.postTitle': '¿Eliminar publicación?',
+    'community.thread.deleteConfirm.postMessage':
+      '¿Estás seguro de que deseas eliminar esta publicación?',
+    'community.thread.deleteConfirm.answerTitle': '¿Eliminar respuesta?',
+    'community.thread.deleteConfirm.answerMessage':
+      '¿Estás seguro de que deseas eliminar esta respuesta?',
+    'community.thread.deleteConfirm.confirm': 'Eliminar',
+    'community.thread.deleteConfirm.cancel': 'Cancelar',
+    'community.thread.deleteConfirm.successPost': 'Publicación eliminada correctamente.',
+    'community.thread.deleteConfirm.successAnswer': 'Respuesta eliminada correctamente.',
+    'community.thread.deleteConfirm.error':
+      'No se pudo eliminar el contenido. Intenta de nuevo más tarde.',
+    'community.thread.deletedContent': 'Contenido eliminado',
+  };
+
+  const mockPost: PostDetail = {
+    id: 'post-1',
+    cohortId: 'c-100',
+    forumId: 'f-1',
+    authorUserId: 'user-author',
+    author: {
+      userId: 'user-author',
+      displayName: 'Ada Lovelace',
+      avatarUrl: null,
+    },
+    postType: 'QUESTION',
+    challengeId: null,
+    title: '¿Cómo funciona la recursión?',
+    contentMarkdown: 'Tengo dudas sobre cómo definir el caso base.',
+    status: 'OPEN',
+    canonicalPostId: null,
+    score: 10,
+    upvotesCount: 12,
+    downvotesCount: 2,
+    myVote: 0,
+    answersCount: 1,
+    viewsCount: 45,
+    isFeatured: true,
+    isTeacherValidated: false,
+    isDeleted: false,
+    createdAt: '2026-10-19T10:00:00Z',
+    updatedAt: '2026-10-19T10:00:00Z',
+    tags: [
+      { id: 1, name: 'Recursión', slug: 'recursion' },
+      { id: 2, name: 'Algoritmos', slug: 'algoritmos' },
+    ],
+    attachments: [
+      {
+        id: 'att-1',
+        postId: 'post-1',
+        filename: 'manual.pdf',
+        fileSize: 1024,
+        contentType: 'application/pdf',
+        uploadedByUserId: 'user-author',
+      },
+      {
+        id: 'att-2',
+        postId: 'post-1',
+        filename: 'diagram.png',
+        fileSize: 2048,
+        contentType: 'image/png',
+        uploadedByUserId: 'user-other',
+      },
+    ],
+    comments: [],
+    answers: [
+      {
+        id: 'answer-1',
+        postId: 'post-1',
+        authorUserId: 'user-other',
+        author: {
+          userId: 'user-other',
+          displayName: 'Alan Turing',
+          avatarUrl: null,
+        },
+        contentMarkdown: 'El caso base detiene la recursión retornando un valor constante.',
+        score: 5,
+        upvotesCount: 5,
+        downvotesCount: 0,
+        myVote: 0,
+        isAccepted: false,
+        isTeacherValidated: true,
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-19T11:00:00Z',
+        updatedAt: '2026-10-19T11:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 50,
+    totalAnswers: 1,
+    totalPages: 1,
+  };
+
+  beforeEach(async () => {
+    communityService = {
+      getPostThread: vi.fn().mockReturnValue(of(mockPost)),
+      createAnswer: vi.fn(),
+      acceptAnswer: vi.fn(),
+      votePost: vi
+        .fn()
+        .mockReturnValue(of({ score: 11, upvotesCount: 13, downvotesCount: 2, myVote: 1 })),
+      voteAnswer: vi
+        .fn()
+        .mockReturnValue(of({ score: 6, upvotesCount: 6, downvotesCount: 0, myVote: 1 })),
+      getAttachmentDownloadUrl: vi.fn().mockReturnValue(
+        of({
+          url: 'https://garage.example.com/file?signed=true',
+          expiresAt: '2026-10-21T18:00:00Z',
+        }),
+      ),
+      deleteAttachment: vi.fn().mockReturnValue(of(void 0)),
+      uploadAttachment: vi.fn().mockReturnValue(
+        of({
+          id: 'attachment-uploaded',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      ),
+      updatePost: vi.fn().mockReturnValue(of(mockPost)),
+      deletePost: vi.fn().mockReturnValue(of(void 0)),
+      updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
+      deleteAnswer: vi.fn().mockReturnValue(of(void 0)),
+    };
+
+    toastService = {
+      error: vi.fn(),
+      success: vi.fn(),
+      info: vi.fn(),
+      dismiss: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ThreadPageComponent],
+      providers: [
+        CommunityStore,
+        provideFakeI18n(fakeDictionary),
+        provideRouter([]),
+        { provide: CommunityService, useValue: communityService },
+        { provide: ToastService, useValue: toastService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({
+              get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
+            }),
+            snapshot: {
+              paramMap: {
+                get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
+              },
+            },
+            parent: {
+              paramMap: of({
+                get: (key: string): string | null => (key === 'cohortId' ? 'c-100' : null),
+              }),
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null => (key === 'cohortId' ? 'c-100' : null),
+                },
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    store = TestBed.inject(CommunityStore);
+    store.setMe({
+      userId: 'user-author',
+      cohortId: 'c-100',
+      cohortRole: 'STUDENT',
+      isCohortModerator: false,
+      isReadOnly: false,
+      permissions: {
+        canCreatePosts: true,
+        canReply: true,
+        canVote: true,
+        canEditTagsAndTitles: false,
+        canCloseQuestions: false,
+        canMarkDuplicates: false,
+        canHideContent: false,
+        canManageReports: false,
+        canValidateOfficially: false,
+        canLockPosts: false,
+        canFeaturePosts: false,
+        canAssignModerators: false,
+        canViewAudit: false,
+        canCreateForums: false,
+      },
+    });
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('renders question details, tags, author, and answers count', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const title = compiled.querySelector('.thread-title');
+    expect(title?.textContent?.trim()).toBe('¿Cómo funciona la recursión?');
+
+    const author = compiled.querySelector('.author-name');
+    expect(author?.textContent?.trim()).toBe('Ada Lovelace');
+
+    const body = compiled.querySelector('.markdown-content');
+    expect(body?.textContent).toContain('Tengo dudas sobre cómo definir el caso base.');
+
+    const tags = compiled.querySelectorAll('.tags-row generic-badge');
+    expect(tags.length).toBe(2);
+
+    const answersHeading = compiled.querySelector('#answers-heading');
+    expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it('shows the upload zone to the author and hides it from another viewer', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeTruthy();
+
+    store.setMe({
+      ...store.me()!,
+      userId: 'user-other',
+    });
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeNull();
+  });
+
+  it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file = new File(['code'], 'Main.java');
+    component.onAttachmentFilesSelected([file]);
+    component.onUploadAttachments();
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      file,
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-uploaded')).toBe(
+      true,
+    );
+    expect(component.attachmentUploads()).toEqual([]);
+  });
+
+  it('keeps a failed thread upload retryable and does not add it before confirmation', async () => {
+    communityService.uploadAttachment
+      .mockReturnValueOnce(throwError(() => new Error('Garage unavailable')))
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-retried',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(
+      false,
+    );
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.attachmentUploads()).toEqual([]);
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(true);
+  });
+
+  it('disables attachment uploads and replies when the post is HIDDEN', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canUploadAttachments()).toBe(true);
+    component.post.update(p => (p ? { ...p, status: 'HIDDEN' } : p));
+    expect(component.canUploadAttachments()).toBe(false);
+    expect(component.canReply()).toBe(false);
+    expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
+  });
+
+  it('ignores retrying non-retryable failed uploads in thread', async () => {
+    communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays answers list with teacher validated badge', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const answerCard = compiled.querySelector('.answer-card');
+    expect(answerCard).not.toBeNull();
+    expect(answerCard?.textContent).toContain('Alan Turing');
+    expect(answerCard?.textContent).toContain('Validada por el docente');
+  });
+
+  it('allows post author to toggle answer acceptance', async () => {
+    const updatedPost = {
+      ...mockPost,
+      status: 'SOLVED' as const,
+      answers: [
+        {
+          ...mockPost.answers[0],
+          isAccepted: true,
+        },
+      ],
+    };
+    communityService.acceptAnswer.mockReturnValue(of(updatedPost));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const acceptBtn = compiled.querySelector<HTMLButtonElement>('.actions-right button');
+    expect(acceptBtn).not.toBeNull();
+
+    acceptBtn!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(communityService.acceptAnswer).toHaveBeenCalledWith('answer-1');
+    expect(component.post()?.status).toBe('SOLVED');
+    expect(component.answers()[0].isAccepted).toBe(true);
+  });
+
+  it('guards against double-click while accepting an answer', async () => {
+    communityService.acceptAnswer.mockReturnValue(of(mockPost));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.isAcceptingAnswer.set(true);
+    component.onToggleAccept(mockPost.answers[0]);
+
+    expect(communityService.acceptAnswer).not.toHaveBeenCalled();
+  });
+
+  it('shows translated error toast when acceptAnswer fails', async () => {
+    communityService.acceptAnswer.mockReturnValue(throwError(() => new Error('Server error')));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const acceptBtn = compiled.querySelector<HTMLButtonElement>('.actions-right button');
+    acceptBtn!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo actualizar la solución.');
+  });
+
+  it('submits a new answer, appends to list, clears input, and updates totalAnswers', async () => {
+    const createdAnswer: ThreadAnswer = {
+      id: 'answer-new',
+      postId: 'post-1',
+      authorUserId: 'user-author',
+      author: {
+        userId: 'user-author',
+        displayName: 'Ada Lovelace',
+        avatarUrl: null,
+      },
+      contentMarkdown: '¡Gracias a todos por las respuestas!',
+      score: 0,
+      upvotesCount: 0,
+      downvotesCount: 0,
+      myVote: 0,
+      isAccepted: false,
+      isTeacherValidated: false,
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-19T12:00:00Z',
+      updatedAt: '2026-10-19T12:00:00Z',
+    };
+    communityService.createAnswer.mockReturnValue(of(createdAnswer));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.answerText.set('¡Gracias a todos por las respuestas!');
+    component.onSubmitAnswer();
+
+    expect(communityService.createAnswer).toHaveBeenCalledWith(
+      'post-1',
+      '¡Gracias a todos por las respuestas!',
+    );
+    expect(component.answers().length).toBe(2);
+    expect(component.answerText()).toBe('');
+    expect(component.post()?.totalAnswers).toBe(2);
+  });
+
+  it('shows translated error toast when submitAnswer fails', async () => {
+    communityService.createAnswer.mockReturnValue(throwError(() => new Error('Server failure')));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.answerText.set('Una respuesta cualquiera');
+    component.onSubmitAnswer();
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo publicar la respuesta.');
+    expect(component.isSubmitting()).toBe(false);
+  });
+
+  it('validates that empty answer text cannot be submitted', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.answerText.set('   ');
+    component.onSubmitAnswer();
+
+    expect(communityService.createAnswer).not.toHaveBeenCalled();
+    expect(component.answerError()).toBe('community.thread.answerRequired');
+  });
+
+  it('optimistically updates post score and vote, and confirms on server response', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.votePost.mockReturnValue(
+      of({ score: 11, upvotesCount: 13, downvotesCount: 2, myVote: 1 }),
+    );
+
+    component.onVotePost(1);
+
+    expect(component.post()?.score).toBe(11);
+    expect(component.post()?.myVote).toBe(1);
+    expect(communityService.votePost).toHaveBeenCalledWith('post-1', 1);
+  });
+
+  it('disables vote capability when user lacks canVote permission', async () => {
+    store.setMe({
+      ...store.me()!,
+      permissions: {
+        ...store.me()!.permissions,
+        canVote: false,
+      },
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canVote()).toBe(false);
+
+    component.onVotePost(1);
+    expect(communityService.votePost).not.toHaveBeenCalled();
+  });
+
+  it('rolls back post vote and score on failure and shows error toast', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const apiError = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/self-vote',
+        title: 'Self vote',
+        status: 422,
+        detail: 'Cannot vote own post',
+        instance: '/api/community/posts/post-1/vote',
+        requestId: 'req-1',
+      },
+      null,
+    );
+    communityService.votePost.mockReturnValue(throwError(() => apiError));
+
+    component.onVotePost(1);
+
+    expect(component.post()?.score).toBe(10);
+    expect(component.post()?.myVote).toBe(0);
+    expect(toastService.error).toHaveBeenCalledWith('No podés votar tu propio contenido.');
+  });
+
+  it('optimistically updates answer vote and rolls back on failure', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.voteAnswer.mockReturnValue(throwError(() => new Error('Vote network error')));
+
+    component.onVoteAnswer('answer-1', 1);
+
+    expect(component.answers()[0].score).toBe(5);
+    expect(component.answers()[0].myVote).toBe(0);
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo registrar tu voto.');
+  });
+
+  it('paginates additional answers when hasMoreAnswers is true', async () => {
+    const postWithMore: PostDetail = {
+      ...mockPost,
+      totalAnswers: 55,
+      answers: [mockPost.answers[0]],
+    };
+    communityService.getPostThread.mockReturnValue(of(postWithMore));
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.hasMoreAnswers()).toBe(true);
+
+    const pageTwoAnswer: ThreadAnswer = {
+      ...mockPost.answers[0],
+      id: 'answer-2',
+      contentMarkdown: 'Segunda respuesta',
+    };
+    const nextPagePost: PostDetail = {
+      ...postWithMore,
+      page: 1,
+      answers: [pageTwoAnswer],
+    };
+    communityService.getPostThread.mockReturnValue(of(nextPagePost));
+
+    component.onLoadMoreAnswers();
+
+    expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 50);
+    expect(component.answers().length).toBe(2);
+    expect(component.isLoadingMore()).toBe(false);
+  });
+
+  it('handles attachment download request and creates download link', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const downloadSpy = vi
+      .spyOn(component, 'triggerBrowserDownload')
+      .mockImplementation(() => undefined);
+
+    component.onDownloadAttachment(mockPost.attachments[0]);
+
+    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-1');
+    expect(downloadSpy).toHaveBeenCalledWith(
+      'https://garage.example.com/file?signed=true',
+      'manual.pdf',
+    );
+  });
+
+  it('shows error toast when attachment download fails', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.getAttachmentDownloadUrl.mockReturnValue(
+      throwError(() => new Error('Forbidden')),
+    );
+
+    component.onDownloadAttachment(mockPost.attachments[0]);
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo obtener el enlace de descarga.');
+  });
+
+  it('handles attachment deletion, updates post state and announces success toast', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.post()?.attachments.length).toBe(2);
+
+    component.onDeleteAttachment(mockPost.attachments[0]);
+
+    expect(communityService.deleteAttachment).toHaveBeenCalledWith('att-1');
+    expect(component.post()?.attachments.length).toBe(1);
+    expect(component.post()?.attachments[0].id).toBe('att-2');
+    expect(toastService.success).toHaveBeenCalledWith('Archivo adjunto eliminado correctamente.');
+  });
+
+  it('shows error toast when attachment deletion fails', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.deleteAttachment.mockReturnValue(throwError(() => new Error('Server error')));
+
+    component.onDeleteAttachment(mockPost.attachments[0]);
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo eliminar el archivo adjunto.');
+  });
+
+  it('renders locked callout and hides answer form when post is LOCKED', async () => {
+    const lockedPost = { ...mockPost, status: 'LOCKED' as const };
+    communityService.getPostThread.mockReturnValue(of(lockedPost));
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Esta publicación está cerrada.');
+    expect(compiled.querySelector('.your-answer-section')).toBeNull();
+  });
+
+  it('renders danger callout when thread loading fails and allows retry', async () => {
+    communityService.getPostThread.mockReturnValue(throwError(() => new Error('Network error')));
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+
+    // Now restore mock and click retry
+    communityService.getPostThread.mockReturnValue(of(mockPost));
+    component.loadThread();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.post()).toEqual(mockPost);
+    expect(compiled.querySelector('.thread-title')).not.toBeNull();
+  });
+
+  describe('HU-C2.6-T3: permissions and actions menu', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('allows author to edit and delete their own open post', () => {
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(true);
+
+      const items = component.getPostMenuItems(mockPost);
+      expect(items.map(i => i.id)).toEqual(['edit', 'delete']);
+    });
+
+    it('forbids author to edit post when LOCKED but allows delete', () => {
+      const lockedPost = { ...mockPost, status: 'LOCKED' as const };
+      expect(component.canEditPost(lockedPost)).toBe(false);
+      expect(component.canDeletePost(lockedPost)).toBe(true);
+    });
+
+    it('forbids all edits and deletes when post isDeleted or community is readOnly', () => {
+      const deletedPost = { ...mockPost, isDeleted: true };
+      expect(component.canEditPost(deletedPost)).toBe(false);
+      expect(component.canDeletePost(deletedPost)).toBe(false);
+
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      expect(component.canEditPost(mockPost)).toBe(false);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+    });
+
+    it('allows staff to edit and delete third-party posts', () => {
+      store.setMe({
+        userId: 'prof-1',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: true,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(true);
+    });
+
+    it('allows student moderator to edit tags and title of third-party post but not delete', () => {
+      store.setMe({
+        userId: 'student-mod',
+        cohortId: 'c-100',
+        cohortRole: 'STUDENT',
+        isCohortModerator: true,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: false,
+          canMarkDuplicates: false,
+          canHideContent: false,
+          canManageReports: false,
+          canValidateOfficially: false,
+          canLockPosts: false,
+          canFeaturePosts: false,
+          canAssignModerators: false,
+          canViewAudit: false,
+          canCreateForums: false,
+        },
+      });
+
+      expect(component.canEditPost(mockPost)).toBe(true);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+      expect(component.getPostMenuItems(mockPost).map(i => i.id)).toEqual(['edit']);
+    });
+
+    it('manages answer permissions according to author and staff roles', () => {
+      const answer = mockPost.answers[0]; // author is 'user-other'
+      // Current user is 'user-author'
+      expect(component.canEditAnswer(answer)).toBe(false);
+      expect(component.canDeleteAnswer(answer)).toBe(false);
+
+      // Now set current user to answer author
+      store.setMe({
+        userId: answer.authorUserId,
+        cohortId: 'c-100',
+        cohortRole: 'STUDENT',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: false,
+          canCloseQuestions: false,
+          canMarkDuplicates: false,
+          canHideContent: false,
+          canManageReports: false,
+          canValidateOfficially: false,
+          canLockPosts: false,
+          canFeaturePosts: false,
+          canAssignModerators: false,
+          canViewAudit: false,
+          canCreateForums: false,
+        },
+      });
+      expect(component.canEditAnswer(answer)).toBe(true);
+      expect(component.canDeleteAnswer(answer)).toBe(true);
+    });
+  });
+
+  describe('HU-C2.6-T3: inline editing', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('starts and cancels post inline editing', () => {
+      component.startEditPost();
+      expect(component.isEditingPost()).toBe(true);
+      expect(component.editPostTitle()).toBe(mockPost.title);
+      expect(component.editPostContent()).toBe(mockPost.contentMarkdown);
+
+      component.cancelEditPost();
+      expect(component.isEditingPost()).toBe(false);
+    });
+
+    it('validates post edit fields and blocks submission when invalid', () => {
+      component.startEditPost();
+      component.editPostTitle.set('corta'); // < 10 chars
+      component.editPostTags.set(''); // 0 tags
+
+      component.submitEditPost();
+      expect(component.editPostSubmitted()).toBe(true);
+      expect(component.editPostIssues().title).toBe('community.thread.edit.errors.titleLength');
+      expect(component.editPostIssues().tags).toBe('community.thread.edit.errors.tagsCount');
+      expect(component.editPostSummary().length).toBeGreaterThan(0);
+      expect(communityService.updatePost).not.toHaveBeenCalled();
+    });
+
+    it('submits valid post edit and updates post state', () => {
+      const updatedPost: PostDetail = {
+        ...mockPost,
+        title: 'Título actualizado correctamente',
+        contentMarkdown: 'Nuevo contenido extendido',
+      };
+      communityService.updatePost.mockReturnValue(of(updatedPost));
+
+      component.startEditPost();
+      component.editPostTitle.set('Título actualizado correctamente');
+      component.editPostContent.set('Nuevo contenido extendido');
+      component.editPostTags.set('angular, signals');
+
+      component.submitEditPost();
+
+      expect(communityService.updatePost).toHaveBeenCalledWith('post-1', {
+        title: 'Título actualizado correctamente',
+        tags: ['angular', 'signals'],
+        contentMarkdown: 'Nuevo contenido extendido',
+      });
+      expect(component.isEditingPost()).toBe(false);
+      expect(component.post()?.title).toBe('Título actualizado correctamente');
+      expect(toastService.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+    });
+
+    it('starts, validates and submits answer inline editing', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      expect(component.editingAnswerId()).toBe('answer-1');
+      expect(component.editAnswerContent()).toBe(answer.contentMarkdown);
+
+      // Validate empty content and missing reason (since answer is third-party)
+      component.editAnswerContent.set('');
+      component.editAnswerReason.set('');
+      component.submitEditAnswer();
+      expect(component.editAnswerSubmitted()).toBe(true);
+      expect(component.editAnswerIssues().content).toBe(
+        'community.thread.edit.errors.contentRequired',
+      );
+      expect(component.editAnswerIssues().reason).toBe(
+        'community.thread.edit.errors.reasonRequired',
+      );
+      expect(communityService.updateAnswer).not.toHaveBeenCalled();
+
+      // Fix content and set reason, then submit
+      const updatedAnswer: ThreadAnswer = {
+        ...answer,
+        contentMarkdown: 'Respuesta editada y clara',
+      };
+      communityService.updateAnswer.mockReturnValue(of(updatedAnswer));
+      component.editAnswerContent.set('Respuesta editada y clara');
+      component.editAnswerReason.set('Corrección de estilo y claridad');
+
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: 'Respuesta editada y clara',
+        reason: 'Corrección de estilo y claridad',
+      });
+      expect(component.editingAnswerId()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
+    });
+
+    it('submits answer edit without reason when current user is answer author', () => {
+      const answer = mockPost.answers[0];
+      store.setMe({
+        ...store.me()!,
+        userId: answer.authorUserId,
+      });
+
+      const updatedAnswer: ThreadAnswer = {
+        ...answer,
+        contentMarkdown: 'Mi propia respuesta editada',
+      };
+      communityService.updateAnswer.mockReturnValue(of(updatedAnswer));
+
+      component.startEditAnswer(answer);
+      expect(component.isAnswerReasonRequired()).toBe(false);
+
+      component.editAnswerContent.set('Mi propia respuesta editada');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: 'Mi propia respuesta editada',
+      });
+      expect(component.editingAnswerId()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
+    });
+
+    it('handles server errors when editing post', () => {
+      communityService.updatePost.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/conflict',
+                title: 'Conflict',
+                status: 409,
+                detail: 'Post is locked',
+                instance: '/posts/post-1',
+                requestId: 'req-conflict',
+              },
+              'conflict',
+            ),
+        ),
+      );
+
+      component.startEditPost();
+      component.editPostTitle.set('Nuevo título válido de más de diez letras');
+      component.editPostTags.set('tag1');
+      component.submitEditPost();
+
+      expect(component.isUpdatingPost()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
+    });
+
+    it('handles 422 validation server error when editing post', () => {
+      communityService.updatePost.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/validation',
+                title: 'Validation Failed',
+                status: 422,
+                detail: 'Invalid content format',
+                instance: '/posts/post-1',
+                requestId: 'req-val-1',
+              },
+              'validation',
+            ),
+        ),
+      );
+
+      component.startEditPost();
+      component.editPostTitle.set('Nuevo título válido de más de diez letras');
+      component.editPostTags.set('tag1');
+      component.submitEditPost();
+
+      expect(component.isUpdatingPost()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
+    });
+
+    it('handles server errors when editing answer', () => {
+      communityService.updateAnswer.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/access-denied',
+                title: 'Forbidden',
+                status: 403,
+                detail: 'Not allowed',
+                instance: '/answers/answer-1',
+                requestId: 'req-access-denied',
+              },
+              'access-denied',
+            ),
+        ),
+      );
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Contenido válido y suficiente');
+      component.editAnswerReason.set('Motivo para editar respuesta ajena');
+      component.submitEditAnswer();
+
+      expect(component.isUpdatingAnswer()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith(
+        'No tenés permisos para realizar esta acción.',
+      );
+    });
+
+    it('handles 422 validation server error when editing answer', () => {
+      communityService.updateAnswer.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://api.example.com/errors/validation',
+                title: 'Validation Failed',
+                status: 422,
+                detail: 'Invalid content format',
+                instance: '/answers/answer-1',
+                requestId: 'req-val-ans-1',
+              },
+              'validation',
+            ),
+        ),
+      );
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Contenido válido y suficiente');
+      component.editAnswerReason.set('Motivo válido');
+      component.submitEditAnswer();
+
+      expect(component.isUpdatingAnswer()).toBe(false);
+      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
+    });
+
+    it('warns and does not start answer edit when post edit has unsaved changes', () => {
+      component.startEditPost();
+      component.editPostTitle.set('Título modificado pero sin guardar');
+
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
+      );
+      expect(component.editingAnswerId()).toBeNull();
+      expect(component.isEditingPost()).toBe(true);
+    });
+
+    it('warns and does not start post edit when answer edit has unsaved changes', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      component.editAnswerContent.set('Respuesta modificada pero sin guardar');
+
+      component.startEditPost();
+
+      expect(toastService.info).toHaveBeenCalledWith(
+        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
+      );
+      expect(component.isEditingPost()).toBe(false);
+      expect(component.editingAnswerId()).toBe('answer-1');
+    });
+  });
+
+  describe('HU-C2.6-T3: in-page delete confirmation', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('opens confirm modal for post and soft deletes on confirm', () => {
+      component.requestDeletePost(mockPost);
+      expect(component.isDeleteConfirmOpen()).toBe(true);
+      expect(component.deleteTarget()).toEqual({ type: 'post', id: 'post-1' });
+
+      component.confirmDelete();
+
+      expect(communityService.deletePost).toHaveBeenCalledWith('post-1');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.post()?.isDeleted).toBe(true);
+      expect(toastService.success).toHaveBeenCalledWith('Publicación eliminada correctamente.');
+    });
+
+    it('cancels delete modal without calling service', () => {
+      component.requestDeletePost(mockPost);
+      component.cancelDelete();
+
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.deleteTarget()).toBeNull();
+      expect(communityService.deletePost).not.toHaveBeenCalled();
+    });
+
+    it('opens confirm modal for answer and soft deletes on confirm', () => {
+      const answer = mockPost.answers[0];
+      component.requestDeleteAnswer(answer);
+      expect(component.isDeleteConfirmOpen()).toBe(true);
+      expect(component.deleteTarget()).toEqual({ type: 'answer', id: 'answer-1' });
+
+      component.confirmDelete();
+
+      expect(communityService.deleteAnswer).toHaveBeenCalledWith('answer-1');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.answers()[0].isDeleted).toBe(true);
+      expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
+  });
+
+  describe('HU-C6.1-T2: report action', () => {
+    const reportButtons = (): ReportButtonComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent);
+
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('offers the report action on third-party content only', async () => {
+      // The viewer wrote the question, Alan Turing wrote the answer.
+      await render();
+
+      const buttons = reportButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].targetType()).toBe('ANSWER');
+      expect(buttons[0].targetId()).toBe('answer-1');
+      expect(buttons[0].cohortId()).toBe('c-100');
+      expect(buttons[0].author()).toBe('Alan Turing');
+    });
+
+    it('offers the report action on the question when someone else wrote it', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      await render();
+
+      const post = reportButtons().find(button => button.targetType() === 'POST');
+      expect(post?.targetId()).toBe('post-1');
+      expect(post?.author()).toBe('Ada Lovelace');
+      expect(reportButtons()).toHaveLength(2);
+    });
+
+    it('hides the report action on deleted content', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          isDeleted: true,
+          answers: [{ ...mockPost.answers[0], isDeleted: true }],
+        }),
+      );
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('hides the report action when the community is read-only', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('keeps the report action next to the answer actions menu', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+      await render();
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector(
+        '#answer-answer-1 .answer-header-actions',
+      );
+      expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
+    });
+  });
+});

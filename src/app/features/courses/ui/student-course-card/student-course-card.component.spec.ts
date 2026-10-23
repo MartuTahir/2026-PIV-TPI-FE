@@ -1,13 +1,5 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
-
-import { AppearanceService } from '@2026-p4-fe/ui';
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from './student-course-card.component';
 
@@ -17,9 +9,12 @@ describe('StudentCourseCardComponent', () => {
   const course: StudentCourse = {
     id: 'cohort-1',
     name: 'Metodología de Sistemas II',
+    description: 'A long course description that should not be shown on the simplified card.',
     period: '1/3/2026 – 30/6/2026',
     active: true,
     status: 'ACTIVE',
+    professors: [{ name: 'Gestor del curso' }],
+    tags: ['Angular'],
   };
 
   function element(): HTMLElement {
@@ -29,16 +24,10 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
     }).compileComponents();
-    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
-    fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
     fixture.detectChanges();
   });
 
@@ -49,63 +38,56 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
-  it('renders the compact row in list view with the course actions', () => {
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-
-    expect(element().querySelector('.row-card')).not.toBeNull();
-    expect(element().querySelector('.grid-card')).toBeNull();
-    expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('.row-action generic-button').length).toBe(1);
+  it('omits course metadata, staff information, and action buttons', () => {
+    expect(element().textContent).not.toContain(course.description);
+    expect(element().textContent).not.toContain(course.period);
+    expect(element().textContent).not.toContain('Gestor del curso');
+    expect(element().textContent).not.toContain('Angular');
+    expect(element().querySelector('button')).toBeNull();
+    expect(element().querySelector('generic-button')).toBeNull();
   });
 
-  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
-    // Grid view (default)
-    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
-    expect(gridLink).not.toBeNull();
-    expect(gridLink?.getAttribute('aria-label')).toBe(
-      'Ver el ranking de Metodología de Sistemas II',
-    );
-    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+  it('links to the course and emits its id for an ordinary click', () => {
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    // List view
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
-    expect(rowLink).not.toBeNull();
-    expect(rowLink?.getAttribute('aria-label')).toBe(
-      'Ver el ranking de Metodología de Sistemas II',
-    );
-    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+    const link = element().querySelector<HTMLAnchorElement>('a.course-link');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1');
+
+    link?.click();
+
+    expect(opened).toEqual(['cohort-1']);
   });
 
-  for (const appearance of ['arcade', 'sober'] as const) {
-    describe(`in the ${appearance} appearance`, () => {
-      beforeEach(() => {
-        TestBed.inject(AppearanceService).set(appearance);
-        fixture.componentRef.setInput('course', { ...course, color: '#3b82f6' });
-        fixture.detectChanges();
-      });
+  it('links to Adventure Mode and emits openRoadmap when the student chose it', () => {
+    const opened: string[] = [];
+    const roadmap: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
+    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+    fixture.componentRef.setInput('opensAdventure', true);
+    fixture.detectChanges();
 
-      afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
+    const link = element().querySelector<HTMLAnchorElement>('a.course-link');
+    expect(link?.getAttribute('href')).toBe('/roadmap/play/cohort-1');
 
-      it('frames the card and the row the same way, with the color only as an accent', () => {
-        const card = element().querySelector<HTMLElement>('.grid-card');
-        expect(card?.classList).toContain('tile-card');
-        expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+    link?.click();
 
-        fixture.componentRef.setInput('view', 'list');
-        fixture.detectChanges();
-        const row = element().querySelector('.row-card');
-        expect(row?.classList).toContain('tile-card');
-        expect(row?.classList).toContain('tpi-card');
-        fixture.componentRef.setInput('opensAdventure', true);
-        fixture.detectChanges();
-        expect(element().querySelector('.row-action .arrow-icon')).not.toBeNull();
-      });
+    expect(roadmap).toEqual(['cohort-1']);
+    expect(opened).toEqual([]);
+  });
+
+  it('leaves modified clicks to the browser for opening the link in another tab', () => {
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
+
+    const link = element().querySelector<HTMLAnchorElement>('a.course-link')!;
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      button: 0,
     });
-  }
+    const wasNotPrevented = link.dispatchEvent(click);
 
   describe('card mode and click behaviors', () => {
     for (const view of ['cards', 'list'] as const) {
@@ -227,16 +209,3 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('app-external-groups-panel')).toBeNull();
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}

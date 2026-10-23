@@ -4,6 +4,7 @@ import { Observable, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageBlockedFeedback, SendStompChatMessagePayload } from './chat.models';
+import type { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatChannelStateService, CHAT_FEEDBACK_DESTINATION } from './chat-channel-state.service';
 import { ChatStompService } from './chat-stomp.service';
 
@@ -644,9 +645,90 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(blocked.displayMessage).toBe('El mensaje no fue enviado porque incumple las normas.');
       expect(service.pendingReviewCount()).toBe(0);
     });
+
+    it('mutates delivered message to BLOCKED upon receiving MESSAGE_MODERATED on channel topic', () => {
+      service.initializeChannel('channel-101');
+
+      // Seed a delivered message from another user in the room
+      service.seedDelivered(
+        [
+          {
+            id: 'msg-reported-123',
+            authorId: 'user-offender',
+            authorRole: 'STUDENT',
+            content: 'Mensaje que bypasseó el filtro',
+            createdAt: '2026-10-19T14:00:00Z',
+          },
+        ],
+        'viewer-1',
+      );
+
+      expect(service.messages()[0].status).toBe('DELIVERED');
+
+      // Real-time moderation broadcast arrives on /topic/channels/channel-101
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        eventType: 'MESSAGE_MODERATED',
+        messageId: 'msg-reported-123',
+        channelId: 'channel-101',
+        deliveryStatus: 'BLOCKED',
+        moderationStatus: 'BLOCKED',
+        displayMessage: 'Este mensaje fue eliminado por moderación.',
+        timestamp: '2026-10-19T14:30:00Z',
+      });
+
+      const updated = service.messages()[0];
+      expect(updated.status).toBe('BLOCKED');
+      expect(updated.moderationStatus).toBe('BLOCKED');
+      expect(updated.displayMessage).toBe('Este mensaje fue eliminado por moderación.');
+      expect(updated.blockedAt).toBe('2026-10-19T14:30:00Z');
+    });
+
+    it('returns false without mutating messages when handleMessageModeratedEvent receives null or non-existent messageId', () => {
+      service.initializeChannel('channel-101');
+      service.seedDelivered(
+        [
+          {
+            id: 'msg-existing-1',
+            authorId: 'user-1',
+            authorRole: 'STUDENT',
+            content: 'Mensaje normal',
+            createdAt: '2026-10-19T14:00:00Z',
+          },
+        ],
+        'viewer-1',
+      );
+
+      const initialMessages = service.messages();
+
+      // Null event
+      expect(service.handleMessageModeratedEvent(null)).toBe(false);
+      expect(service.messages()).toBe(initialMessages);
+
+      // Event with missing messageId
+      expect(
+        service.handleMessageModeratedEvent({
+          messageId: '',
+        } as unknown as ChatMessageModeratedEvent),
+      ).toBe(false);
+      expect(service.messages()).toBe(initialMessages);
+
+      // Event with non-existent messageId
+      const nonExistentResult = service.handleMessageModeratedEvent({
+        eventType: 'MESSAGE_MODERATED',
+        messageId: 'msg-non-existent-999',
+        channelId: 'channel-101',
+        deliveryStatus: 'BLOCKED',
+        moderationStatus: 'BLOCKED',
+        displayMessage: 'Blocked',
+        timestamp: '2026-10-19T14:35:00Z',
+      });
+      expect(nonExistentResult).toBe(false);
+      expect(service.messages()).toBe(initialMessages);
+      expect(service.messages()[0].status).toBe('DELIVERED');
+    });
   });
 
-  describe('Publishing a blocked message after an appeal', () => {
+  describe('Publishing a blocked message after moderation releases it', () => {
     function blockMessage(): void {
       service.initializeChannel('channel-101');
       const correlationId = service.sendMessage('user-99', 'Texto bloqueado');

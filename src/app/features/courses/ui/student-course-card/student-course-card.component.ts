@@ -1,13 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericCard } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -51,11 +44,13 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opensAdventure = input(false);
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
-  private readonly i18n = inject(I18nPort);
+  /** Real destination, so a new tab or a copied link opens the same mode. */
+  protected readonly courseHref = computed(() =>
+    this.opensAdventure() ? `/roadmap/play/${this.course().id}` : `/courses/${this.course().id}`,
+  );
 
   /** The whole card opens the chosen mode, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {
@@ -63,6 +58,8 @@ export class StudentCourseCardComponent {
     if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
       return;
     }
+
+    event.preventDefault();
     const id = this.course().id;
     if (this.opensAdventure()) {
       this.openRoadmap.emit(id);

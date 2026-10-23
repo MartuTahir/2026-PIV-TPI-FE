@@ -12,6 +12,8 @@ interface NavTab {
   path: string;
   icon: GenericIconName;
   isGroupIcon?: boolean;
+  /** Drawn inline because the kit has no such icon. */
+  isGearIcon?: boolean;
   exact?: boolean;
 }
 
@@ -40,6 +42,7 @@ interface NavTab {
                 role="menuitem"
                 [routerLink]="['/courses', cohortId(), tab.path]"
                 routerLinkActive="active"
+                ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
                 [attr.aria-label]="tab.label | t"
               >
@@ -48,6 +51,25 @@ interface NavTab {
                     <generic-icon name="user" [size]="15" label="" />
                     <generic-icon name="user" [size]="12" label="" />
                   </span>
+                } @else if (tab.isGearIcon) {
+                  <svg
+                    class="gear-icon"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                    />
+                  </svg>
                 } @else {
                   <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label | t" />
                 }
@@ -153,9 +175,10 @@ interface NavTab {
       align-items: center;
       gap: 0.5rem;
       padding: 0.85rem 1rem;
-      color: var(--tpi-text-secondary);
+      /* Inactive tabs stay readable on the dark bar; only the active one takes the accent. */
+      color: color-mix(in srgb, var(--tpi-text) 78%, transparent);
       text-decoration: none;
-      font-size: var(--fs-ui);
+      font-size: var(--fs-body);
       font-weight: 500;
       border-bottom: 3px solid transparent;
       margin-bottom: -2px;
@@ -165,9 +188,10 @@ interface NavTab {
       white-space: nowrap;
     }
 
+    /* A neutral underline on hover, so a hovered tab never looks like the active one. */
     .nav-link:hover {
       color: var(--tpi-text);
-      border-bottom-color: var(--tpi-primary);
+      border-bottom-color: var(--tpi-border);
     }
 
     .nav-link:focus-visible {
@@ -180,6 +204,10 @@ interface NavTab {
       color: var(--tpi-primary);
       border-bottom-color: var(--tpi-primary);
       font-weight: 600;
+    }
+
+    .gear-icon {
+      flex: none;
     }
 
     .nav-label {
@@ -223,7 +251,19 @@ export class CohortProfessorNavComponent {
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
     // HU111: the professor's question bank of this course.
     { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
-    { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
+    {
+      id: 'settings',
+      label: 'courses.nav.settings',
+      path: 'settings',
+      icon: 'sliders',
+      isGearIcon: true,
+    },
+    {
+      id: 'parameters',
+      label: 'courses.nav.parameters',
+      path: 'parameters',
+      icon: 'sliders',
+    },
   ];
 
   /** Tabs a student sees: course content, their attempts and their attendance. */

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
+import { RichContentComponent } from '../rich-content/rich-content.component';
 
 import {
   SectionResponse,

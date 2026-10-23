@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
-export type CommunityAction = 'hide' | 'dismiss' | 'restore' | 'load';
+export type CommunityAction =
+  'report' | 'hide' | 'dismiss' | 'restore' | 'load' | 'publish' | 'assign' | 'revoke';
 
 /**
  * Why a community call failed, from the reader's side. Every action has its own message for
@@ -22,6 +23,9 @@ export type CommunityFailureCause =
   | 'server'
   | 'contract'
   | 'unexpected';
+
+/** Key of the message shown when the reader already reported the content (409 on `report`). */
+export const REPORT_DUPLICATE_KEY = 'community.errors.report.conflict';
 
 /**
  * Problem slugs the community endpoints and the gateway answer, by cause. They are plain
@@ -52,10 +56,21 @@ const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
 };
 
 /**
+ * Specific slugs for post publishing that translate directly into tailored publish messages.
+ */
+const PUBLISH_SLUG_MAP: Readonly<Record<string, string>> = {
+  'resolution-not-allowed-yet': 'resolutionNotAllowed',
+  'challenge-not-found': 'challengeNotFound',
+  'challenge-not-published': 'challengeNotPublished',
+  'forum-archived': 'conflict',
+};
+
+/**
  * Field of a 422 the reader can fix, by the name the backend reports (snake_case on the
  * wire, camelCase when the body went through the case converter).
  */
 const FIELD_BY_NAME: Readonly<Record<string, string>> = {
+  description: 'description',
   resolution_notes: 'resolutionNotes',
   resolutionNotes: 'resolutionNotes',
   report_id: 'reportId',
@@ -69,6 +84,22 @@ const FIELD_BY_NAME: Readonly<Record<string, string>> = {
   page: 'page',
   size: 'page',
   search: 'search',
+  challenge_id: 'challengeId',
+  challengeId: 'challengeId',
+  title: 'postTitle',
+  content_markdown: 'content',
+  contentMarkdown: 'content',
+  tags: 'tags',
+  post_type: 'postType',
+  postType: 'postType',
+  forum_id: 'forumId',
+  forumId: 'forumId',
+  student_user_id: 'student',
+  studentUserId: 'student',
+  expires_at: 'expiresAt',
+  expiresAt: 'expiresAt',
+  revocation_reason: 'revocationReason',
+  revocationReason: 'revocationReason',
 };
 
 /** One entry of the `errors` member a 422 carries. */
@@ -119,13 +150,13 @@ export function communityFailureCause(error: unknown): CommunityFailureCause {
 }
 
 /** Field of a 422 the reader can fix, as an i18n key suffix, or `null` when none applies. */
-function invalidField(error: unknown): string | null {
+function invalidField(error: unknown, action: CommunityAction): string | null {
   if (!(error instanceof ApiError)) return null;
   const errors = (error.problem as unknown as { errors?: unknown }).errors;
   if (!Array.isArray(errors)) return null;
   for (const entry of errors as FieldError[]) {
     const name = typeof entry?.field === 'string' ? entry.field : '';
-    if (name === 'reason') return 'moderationReason';
+    if (name === 'reason') return action === 'report' ? 'reportReason' : 'moderationReason';
     if (name in FIELD_BY_NAME) return FIELD_BY_NAME[name];
   }
   return null;
@@ -140,9 +171,15 @@ function invalidField(error: unknown): string | null {
  * @returns Key under `community.errors.*` holding the user-facing message.
  */
 export function describeCommunityFailure(error: unknown, action: CommunityAction): string {
+  if (action === 'publish') {
+    const slug = wireSlug(error);
+    if (slug && slug in PUBLISH_SLUG_MAP) {
+      return `community.errors.publish.${PUBLISH_SLUG_MAP[slug]}`;
+    }
+  }
   const cause = communityFailureCause(error);
   if (cause === 'invalid') {
-    const field = invalidField(error);
+    const field = invalidField(error, action);
     if (field) return `community.errors.field.${field}`;
   }
   return `community.errors.${action}.${cause}`;

@@ -43,6 +43,7 @@ import type {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives'] as const;
@@ -68,6 +69,7 @@ interface DayView extends MovementDayGroup {
 @Component({
   selector: 'app-wallet-movements',
   imports: [
+    AnnouncePaginationDirective,
     TPipe,
     GenericButton,
     GenericButtonStyle,

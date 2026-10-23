@@ -4,6 +4,7 @@ import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AUDIT_EXPORT_PAGE_SIZE,
@@ -15,6 +16,7 @@ import {
   AuditQuery,
   MAX_EXPORT_ROWS,
 } from './admin-audit.models';
+import { toAuditPage } from './audit-wire';
 
 /**
  * Backoffice endpoint of the administrative audit history (PR BE #37).
@@ -36,9 +38,23 @@ interface ExportProgress {
 /**
  * Data-access service of the administrative audit screen (S2, HU03).
  *
- * The endpoint returns `{ items, total, nextOffset }` without an `ApiResponse`
+ * The endpoint returns `{ items, total, next_offset }` without an `ApiResponse`
  * envelope. The resource must be created from an injection context, e.g. a
  * component field initializer.
+ *
+ * Why `skipCaseConversion()` stays here: the endpoint IS snake_case-native, so
+ * this is not the camelCase-native opt-out that `snake-case-wire-angular` asks
+ * to remove. It is the other case that skill keeps: `payload`, `old_value` and
+ * `new_value` are stored data (`max_lives`, `initialLives`, `param_key`), and
+ * an audit trail must show their keys as they were stored (S3-17). The global
+ * interceptor would camelize them, and its `preserveChildKeysFor` keeps only
+ * the direct children of an object, not nested JSON. So both reads opt out,
+ * visibly and per call, and `toAuditPage` maps the structural wire names
+ * (`event_id`, `next_offset`, `entity_type`…) one by one.
+ *
+ * Skipping the converter also leaves the error body in snake_case: today
+ * `describeAuditError` reads only `status` and `message`, but a compound field
+ * of the error (e.g. `retry_after`) has to be read by its wire name.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminAuditService {
@@ -46,8 +62,9 @@ export class AdminAuditService {
 
   /** Reactive query of one page; re-fetches whenever the filters or the offset change. */
   auditResource(query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> {
-    return this.httpService.resource<AuditPage>((): HttpResourceRequest =>
-      buildAuditRequest(query()),
+    return this.httpService.resource<AuditPage>(
+      (): HttpResourceRequest => buildAuditRequest(query()),
+      { parse: toAuditPage },
     );
   }
 
@@ -82,10 +99,12 @@ export class AdminAuditService {
   ): Observable<ExportProgress> {
     const offset = progress.nextOffset ?? 0;
     return this.httpService
-      .get<AuditPage>(AUDIT_URL, {
+      .get<unknown>(AUDIT_URL, {
         params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
+        context: skipCaseConversion(),
       })
       .pipe(
+        map(toAuditPage),
         map(page => {
           const next = page.nextOffset ?? null;
           return {
@@ -103,7 +122,11 @@ export class AdminAuditService {
  * and local dates are sent as ISO-8601 instants in UTC, as the backend expects.
  */
 export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
-  return { url: AUDIT_URL, params: buildAuditParams(query, AUDIT_PAGE_SIZE) };
+  return {
+    url: AUDIT_URL,
+    params: buildAuditParams(query, AUDIT_PAGE_SIZE),
+    context: skipCaseConversion(),
+  };
 }
 
 /**

@@ -20,4 +20,10 @@ export abstract class BadgesDataPort {
    * the course: the backend answers 403 for a system badge (DEC-006). Full replacement.
    */
   abstract update(courseCohortId: string, badgeId: string, dto: NewBadge): Observable<BadgeCatalog>;
+  /**
+   * DELETE /api/roadmap/courses/{courseId}/badges/{id} — PROFESOR / ADMIN only, and only the badges of
+   * the course: the backend answers 403 for a system badge (DEC-006). Soft-delete (DEC-005): the badge
+   * leaves the catalog and stops being awarded, but the badges already earned are kept.
+   */
+  abstract remove(courseCohortId: string, badgeId: string): Observable<void>;
 }

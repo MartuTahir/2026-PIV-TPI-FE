@@ -14,10 +14,10 @@ import {
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
+  GenericPageLoading,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -63,9 +63,9 @@ interface ProgressLine {
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
+    GenericPageLoading,
     GenericProgress,
     GenericSelect,
-    GenericSpinner,
     GenericTable,
     GenericTableCell,
     GroupComparisonTableComponent,
@@ -80,9 +80,10 @@ interface ProgressLine {
       </header>
 
       @if (groups.isLoading()) {
-        <generic-spinner [label]="'groupProgress.loadingGroups' | t" />
+        <generic-page-loading [title]="'groupProgress.loadingGroups' | t" [level]="2" />
       } @else if (groups.error()) {
         <generic-empty-state
+          role="status"
           [title]="'groupProgress.groupsErrorTitle' | t"
           [description]="'groupProgress.retryHint' | t"
         >
@@ -117,9 +118,10 @@ interface ProgressLine {
           @if (!groupId()) {
             <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
           } @else if (progress.isLoading()) {
-            <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
+            <generic-page-loading [title]="'groupProgress.loadingProgress' | t" [level]="2" />
           } @else if (progress.error()) {
             <generic-empty-state
+              role="status"
               [title]="'groupProgress.progressErrorTitle' | t"
               [description]="'groupProgress.retryHint' | t"
             >
@@ -184,51 +186,7 @@ interface ProgressLine {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      color: var(--tpi-text);
-    }
-    .group-progress {
-      display: grid;
-      gap: var(--page-gap);
-    }
-    .page-head p {
-      margin-top: 0.25rem;
-      color: var(--tpi-text-secondary);
-    }
-    .picker {
-      max-width: 20rem;
-    }
-    .detail-container {
-      display: grid;
-      gap: 1.25rem;
-    }
-    .detail-container:focus {
-      outline: none;
-    }
-    .detail-container:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .hint,
-    .summary {
-      color: var(--tpi-text-secondary);
-    }
-    .nodes {
-      font-size: 0.8125rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text-secondary);
-      white-space: nowrap;
-    }
-    .note {
-      margin: 0 0 0.5rem;
-    }
-    .note-link {
-      color: var(--tpi-primary);
-      text-decoration: underline;
-    }
-  `,
+  styleUrl: './group-progress-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupProgressPageComponent {

@@ -42,6 +42,7 @@ import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.comp
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 6;
@@ -73,6 +74,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
   selector: 'app-catalog-manage-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -235,6 +237,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
 
           @if (displayedOffers().length > pageSize) {
             <generic-pagination
+              appAnnouncePagination
               [noun]="'marketplace.manage.noun' | t"
               [total]="displayedOffers().length"
               [pageSize]="pageSize"

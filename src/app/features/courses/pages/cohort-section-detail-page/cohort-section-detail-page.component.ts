@@ -20,7 +20,7 @@ import {
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -32,7 +32,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
-import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
@@ -58,7 +58,7 @@ import {
     GenericDisclosure,
     GenericDropdown,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     RichContentComponent,
     SectionFormModalComponent,
     SectionResourcesContainerComponent,
@@ -82,15 +82,15 @@ import {
         }
       </nav>
 
+      <generic-page-loading
+        [title]="'courses.sectionDetail.loading' | t"
+        [level]="2"
+        [loading]="isLoading()"
+      />
+
       <main class="detail-body" aria-live="polite">
         @if (isLoading()) {
-          <div
-            class="state-container"
-            [attr.aria-label]="'courses.sectionDetail.loadingAria' | t"
-            aria-busy="true"
-          >
-            <generic-spinner [label]="'courses.sectionDetail.loading' | t" />
-          </div>
+          <!-- The page loading above keeps its live region mounted and shows the state. -->
         } @else if (error()) {
           <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
             <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
@@ -232,13 +232,6 @@ import {
 
     .detail-body {
       min-height: 12rem;
-    }
-
-    .state-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 1rem;
     }
 
     .retry-action {

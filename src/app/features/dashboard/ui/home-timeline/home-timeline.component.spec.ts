@@ -119,6 +119,32 @@ describe('HomeTimelineComponent', () => {
     expect(element().querySelector('.timeline-list')).toBeNull();
   });
 
+  it('offers "Limpiar filtros" when nothing matches and gives every activity back', () => {
+    fixture.componentInstance.onFilterChange('overdue');
+    fixture.componentInstance.search.set('inexistente');
+    fixture.detectChanges();
+
+    const clear = element().querySelector<HTMLElement>('generic-empty-state [action]');
+    expect(clear?.textContent).toContain('Limpiar filtros');
+
+    clear?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.filter()).toBe('');
+    expect(fixture.componentInstance.search()).toBe('');
+    expect(visibleTitles().length).toBe(4);
+  });
+
+  it('shows "all" as the empty-valued option of the filter and puts the search first', () => {
+    const toolbar = element().querySelector('.timeline-toolbar');
+    const first = toolbar?.firstElementChild;
+    expect(first?.tagName.toLowerCase()).toBe('generic-search-field');
+
+    const options = [...(toolbar?.querySelectorAll('select option') ?? [])] as HTMLOptionElement[];
+    expect(options[0].value).toBe('');
+    expect(options[0].textContent?.trim()).toBe('Todos los plazos');
+  });
+
   it('ignores unknown select values', () => {
     fixture.componentInstance.onFilterChange('unknown');
     fixture.componentInstance.onSortChange('unknown');
