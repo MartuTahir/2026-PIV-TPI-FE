@@ -341,7 +341,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
 
   it.each([
     ['/marketplace/manage/c-1', ['Mercado', 'Gestión', 'Catálogo']],
-    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar oferta']],
+    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar ítem']],
     ['/marketplace/manage/c-1/goals', ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',

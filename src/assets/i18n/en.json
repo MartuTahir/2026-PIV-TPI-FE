@@ -4690,7 +4690,7 @@
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
       "cohortFallback": "the cohort",
-      "publishTitle": "Publish offer",
+      "publishTitle": "Publish item",
       "publishSubtitle": "Add a new offer to the storefront of {{ name }}.",
       "publishFailedTitle": "We could not publish the offer",
       "readOnlyTitle": "Read-only",
@@ -5502,6 +5502,29 @@
         "analysis": "Analysis",
         "filters": "Filters",
         "results": "Results"
+      },
+      "filterOption": "{{ label }} ({{ count }})",
+      "store": {
+        "typeLabel": "Type",
+        "statusLabel": "Status",
+        "sortLabel": "Sort offers",
+        "publish": "Publish item",
+        "noMatchHint": "Try another type or status, or clear the filters.",
+        "backToSection": "Back to Store",
+        "type": {
+          "all": "All",
+          "SHIELD": "Shields",
+          "BOOST_XP": "XP",
+          "BOOST_COINS": "Coins",
+          "LIFE": "Lives"
+        },
+        "sort": {
+          "recent": "Newest",
+          "sold": "Best selling",
+          "priceAsc": "Lowest price",
+          "priceDesc": "Highest price",
+          "name": "Name"
+        }
       }
     }
   },

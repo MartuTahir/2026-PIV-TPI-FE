@@ -4690,7 +4690,7 @@
       "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
       "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
       "cohortFallback": "tu curso",
-      "publishTitle": "Publicar oferta",
+      "publishTitle": "Publicar ítem",
       "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
       "publishFailedTitle": "No pudimos publicar la oferta",
       "readOnlyTitle": "Solo lectura",
@@ -5502,6 +5502,29 @@
         "analysis": "Análisis",
         "filters": "Filtros",
         "results": "Resultados"
+      },
+      "filterOption": "{{ label }} ({{ count }})",
+      "store": {
+        "typeLabel": "Tipo",
+        "statusLabel": "Estado",
+        "sortLabel": "Ordenar ofertas",
+        "publish": "Publicar ítem",
+        "noMatchHint": "Probá con otro tipo o estado, o limpiá los filtros.",
+        "backToSection": "Volver a Tienda",
+        "type": {
+          "all": "Todo",
+          "SHIELD": "Escudos",
+          "BOOST_XP": "XP",
+          "BOOST_COINS": "Monedas",
+          "LIFE": "Vidas"
+        },
+        "sort": {
+          "recent": "Recientes",
+          "sold": "Más vendidas",
+          "priceAsc": "Menor precio",
+          "priceDesc": "Mayor precio",
+          "name": "Nombre"
+        }
       }
     }
   },
