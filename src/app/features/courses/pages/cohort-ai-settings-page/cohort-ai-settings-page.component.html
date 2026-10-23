@@ -1,6 +1,19 @@
 <section class="page" aria-labelledby="course-ai-title">
   <header class="header">
-    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
+    <div class="title-row">
+      <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
+      @if (!isAdmin()) {
+        <a
+          class="keys-link"
+          genericButton
+          variant="primary"
+          size="sm"
+          routerLink="/profile/ai-keys"
+        >
+          {{ 'navbar.account.aiKeys' | t }}
+        </a>
+      }
+    </div>
     <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
   </header>
 
@@ -10,13 +23,6 @@
     } @else if (courseScope.kind === 'course') {
       <app-course-agent-panel [courseId]="courseScope.courseId" />
       <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
-      <generic-disclosure [title]="'admin.llm.providers.mineTitle' | t">
-        <app-llm-providers-panel
-          [scope]="mine"
-          (goToModels)="focusFunctions()"
-          (changed)="reloadPersonal()"
-        />
-      </generic-disclosure>
       <app-course-ai-functions-summary
         [assignments]="assignments.value()"
         [deployments]="deployments.value()"

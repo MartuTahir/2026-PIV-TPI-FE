@@ -7774,25 +7774,20 @@
       },
       "chatModeration": {
         "name": "Moderador del chat",
-        "readOnly": "Solo lectura",
-        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
-        "loading": "Cargando los proveedores de moderación",
-        "loadError": "No se pudieron cargar los proveedores de moderación",
-        "empty": "No hay proveedores de moderación configurados.",
-        "mode": {
-          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
-          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        "description": "Revisa los mensajes del chat entre personas. Elegí qué clasificador decide y cuál responde si ese falla.",
+        "principal": "Principal (decide)",
+        "backup": "Respaldo (opcional)",
+        "noBackup": "Sin respaldo",
+        "sameModel": "El principal y el respaldo tienen que ser modelos distintos.",
+        "noClassifiersTitle": "Sin clasificadores para elegir",
+        "noClassifiers": "Cargá una key de Groq u OpenAI y probá la conexión: ofrecen los clasificadores de moderación.",
+        "toast": {
+          "saved": "Moderador del chat guardado",
+          "savedBody": "Rige desde la próxima revisión; cada instancia lo toma en menos de 30 segundos."
         },
-        "deciding": "Decide",
-        "fallback": "Respaldo",
-        "notRegistered": "Sin clave",
-        "breaker": {
-          "CLOSED": "Disponible",
-          "HALF_OPEN": "Recuperándose",
-          "OPEN": "Cortado"
-        },
-        "timeout": "Límite de {{ ms }} ms",
-        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+        "loadError": "No se pudo cargar el moderador del chat",
+        "loading": "Cargando el moderador del chat",
+        "hint": "Sin una asignación, rige la configuración de llm-service."
       },
       "functions": {
         "title": "Modelos por función",
@@ -7816,9 +7811,17 @@
           "name": "Evaluador",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
+        "PRACTICAL_GRADER": {
+          "name": "Corrector prácticos",
+          "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
+        },
         "GENERATOR": {
-          "name": "Generador",
-          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
+          "name": "Generador teóricos",
+          "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
+        },
+        "AUTHORING": {
+          "name": "Generador prácticos",
+          "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -7836,6 +7839,7 @@
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
         "limitReached": "(límite de 3 del proveedor)",
+        "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
@@ -7866,7 +7870,6 @@
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
         "save": "Guardar",
-        "saveCandidate": "Guardar como candidato",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",
         "toast": {
@@ -12299,7 +12302,7 @@
       "loading": "Cargando el curso…",
       "personal": {
         "title": "Tu key en este curso",
-        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El chat del material y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
         "manage": "Administrar mis keys",
         "add": "Cargar una key",
         "noKeysTitle": "Todavía no cargaste una key personal",
@@ -12337,8 +12340,8 @@
         "loadError": "No se pudo cargar tu key en este curso."
       },
       "functions": {
-        "title": "Lo que usan tus alumnos",
-        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "title": "Modelos del curso",
+        "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
         "platform": "Plataforma",
         "course": "Elegido para este curso",
         "pending": "Espera la calibración del curso",
