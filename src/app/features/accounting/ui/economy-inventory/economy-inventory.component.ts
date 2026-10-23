@@ -1,7 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -74,8 +76,20 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** Available items shown at once; the pager below the list shows the rest. */
+/**
+ * Available items shown at once when the list cannot measure the room it has (a test, a phone with
+ * the panels stacked); otherwise a page is as many tiles as fit the card. The pager shows the rest.
+ */
 export const POOL_PAGE_SIZE = 20;
+
+/** Panels stacked one under the other: the list has no height of its own to fill. */
+const STACKED_LAYOUT = '(width < 900px)';
+
+/** Rows of tiles a page keeps at least, however short the card is. */
+const MIN_POOL_ROWS = 2;
+
+/** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
+const TILE_HEIGHT = 65;
 
 /** The page size is fixed, so the pager offers no size select. */
 const NO_PAGE_SIZE_CHOICES: number[] = [];
@@ -167,6 +181,11 @@ export class EconomyInventoryComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    afterNextRender(() => this.fitPageToList());
+  }
 
   /** A computed so the resets below only follow the id, not every refresh of the course. */
   private readonly courseId = computed(() => this.course().courseId);
@@ -214,7 +233,8 @@ export class EconomyInventoryComponent {
   /** List of available items, focused after a page change so the reader starts on it. */
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
-  protected readonly pageSize = POOL_PAGE_SIZE;
+  /** Tiles per page: as many as fit the list, measured as it resizes. */
+  protected readonly pageSize = signal(POOL_PAGE_SIZE);
   protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
   protected readonly backpackLabel = computed(() => {
@@ -300,13 +320,14 @@ export class EconomyInventoryComponent {
 
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.shown().length / POOL_PAGE_SIZE) - 1);
+    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
     return Math.min(this.requestedPage(), lastPage);
   });
 
   protected readonly pageEntries = computed(() => {
-    const start = this.page() * POOL_PAGE_SIZE;
-    return this.shown().slice(start, start + POOL_PAGE_SIZE);
+    const size = this.pageSize();
+    const start = this.page() * size;
+    return this.shown().slice(start, start + size);
   });
 
   protected readonly hasFilters = computed(() => hasInventoryFilters(this.filters()));
@@ -528,6 +549,11 @@ export class EconomyInventoryComponent {
     if (picked?.from === 'pool') this.equipInto(picked.itemId, { row, index });
   }
 
+  /** Double click on an equipped unit: it leaves its slot and goes back to the list. */
+  protected quickRemove(instanceId: string): void {
+    if (!this.saving()) this.remove(instanceId);
+  }
+
   /** "Quitar" of the picked unit. */
   protected removePicked(): void {
     const picked = this.picked();
@@ -655,6 +681,34 @@ export class EconomyInventoryComponent {
         : 'accounting.inventory.emptySlot',
       { scope },
     );
+  }
+
+  /**
+   * Keeps a page as large as the list: the columns its grid draws times the rows of tiles that fit
+   * its height. Stacked on a small screen the list grows with its page, so the page stays fixed.
+   */
+  private fitPageToList(): void {
+    const list = this.results()?.nativeElement;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const fit = (): void => {
+      if (window.matchMedia(STACKED_LAYOUT).matches) {
+        this.pageSize.set(POOL_PAGE_SIZE);
+        return;
+      }
+      const style = getComputedStyle(list);
+      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      const gap = parseFloat(style.rowGap) || 0;
+      const room =
+        list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const drawn = list.querySelector('.drag')?.getBoundingClientRect().height ?? 0;
+      const tile = drawn > 0 ? drawn : TILE_HEIGHT;
+      const rows = Math.max(MIN_POOL_ROWS, Math.floor((room + gap) / (tile + gap)));
+      this.pageSize.set(columns * rows);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(list);
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   /** Where an item of `scope` goes now: the chosen slot (or the next free one of its row) when

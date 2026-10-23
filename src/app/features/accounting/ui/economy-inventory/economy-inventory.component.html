@@ -74,6 +74,7 @@
                           [item]="cell.item"
                           [selected]="isPicked({ from: 'slot', instanceId: cell.id })"
                           (picked)="pickFromSlot(cell.id)"
+                          (dblclick)="quickRemove(cell.id)"
                         />
                       </div>
                     </div>
@@ -234,13 +235,13 @@
       }
     </div>
 
-    @if (shown().length > pageSize) {
+    @if (shown().length > pageSize()) {
       <div class="pagination">
         <generic-pagination
           appAnnouncePagination
           [noun]="'accounting.inventory.filters.noun' | t"
           [total]="shown().length"
-          [pageSize]="pageSize"
+          [pageSize]="pageSize()"
           [pageSizeOptions]="noPageSizeChoices"
           [page]="page()"
           [showingLabel]="'common.pagination.showing' | t"

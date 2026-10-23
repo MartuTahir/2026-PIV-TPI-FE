@@ -234,6 +234,24 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(1)')).toEqual(['General']);
   });
 
+  it('takes an equipped item back to the list with a double click, but not while saving', () => {
+    const reloj = (): HTMLElement | null =>
+      host.querySelector<HTMLElement>('.compartment:nth-child(2) generic-item-tile button');
+
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    doubleClick(reloj());
+    expect(selection).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    doubleClick(reloj());
+
+    expect(titles('.compartment:nth-child(2)')).toEqual([]);
+    expect(poolTile('Reloj de prórroga')).not.toBeNull();
+    expect(selection).toHaveBeenCalledTimes(1);
+  });
+
   it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 

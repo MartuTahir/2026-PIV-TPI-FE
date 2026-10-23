@@ -174,15 +174,12 @@
   outline-offset: 2px;
 }
 
+/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
 .target {
-  min-height: 1lh;
+  min-height: 2lh;
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.target:empty {
-  display: none;
 }
 
 .hint {
@@ -377,8 +374,10 @@
   color: var(--urgent);
 }
 
-/* Side by side, the three panels are as tall as the tallest one. */
-@media (width >= 1400px) {
+/* Side by side (three columns, or two with the picked item over the list), the panels are as
+   tall as the suitcase and the list fills what its card leaves: a page is as many tiles as fit
+   there (EconomyInventoryComponent measures it), so the list pages instead of growing the card. */
+@media (width >= 900px) {
   .inventory {
     align-items: stretch;
   }
@@ -414,15 +413,29 @@
   :is(.catalog, .detail) ::ng-deep .tpi-card {
     flex: 1;
   }
+
+  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
+  .catalog ::ng-deep .tpi-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Its own content does not size it, so a long list never stretches the row. */
+  .pool {
+    flex: 1 1 0;
+    min-height: 10rem;
+    contain: size;
+    overflow: hidden;
+  }
 }
 
-/* No room for three columns: the picked item goes under the list. */
+/* No room for three columns: the picked item goes over the list, so it stays next to it. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-areas:
-      'bag items'
-      'bag detail';
-    grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+    grid-template:
+      'bag detail' auto
+      'bag items' minmax(0, 1fr)
+      / minmax(0, 27.5rem) minmax(0, 1fr);
   }
 
   .detail {
@@ -430,13 +443,14 @@
   }
 }
 
+/* Stacked: the picked item still sits right over the list, not after every item. */
 @media (width < 900px) {
   .inventory {
-    grid-template-areas:
+    grid-template:
       'bag'
+      'detail'
       'items'
-      'detail';
-    grid-template-columns: minmax(0, 1fr);
+      / minmax(0, 1fr);
   }
 
   .suitcase {

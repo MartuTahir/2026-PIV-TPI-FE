@@ -9360,7 +9360,7 @@
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí. Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",

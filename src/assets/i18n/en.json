@@ -9360,7 +9360,7 @@
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
-      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. You can also pick a free slot and double-click an item to equip it there. To take it out, drag it back to the item list or use Remove.",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. You can also pick a free slot and double-click an item to equip it there. To take it out, double-click it, drag it back to the item list or use Remove.",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
