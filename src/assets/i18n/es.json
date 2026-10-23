@@ -2756,7 +2756,8 @@
         "tooManyAttempts": "Demasiados intentos. Probá de nuevo en un rato.",
         "retryIn": "Reintentá en {{ seconds }} segundos.",
         "validation": "Revisá el mail y la contraseña que ingresaste.",
-        "network": "No pudimos conectar con el servidor. Probá de nuevo."
+        "network": "No pudimos conectar con el servidor. Probá de nuevo.",
+        "generic": "No pudimos iniciar sesión. Probá de nuevo."
       },
       "reasons": {
         "sessionSuperseded": "Iniciaste sesión desde otro dispositivo, así que cerramos esta sesión acá.",
@@ -2786,6 +2787,7 @@
         "invalid": "Ese código no es el que te mandamos, o ya venció.",
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
         "network": "No pudimos verificar el código. Probá de nuevo.",
+        "resendFailed": "No pudimos reenviar el código. Probá de nuevo.",
         "secondaryNotVerified": "No hay un correo secundario verificado"
       },
       "done": {

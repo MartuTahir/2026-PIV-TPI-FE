@@ -250,7 +250,7 @@ describe('authInterceptor', () => {
   });
 
   describe('toast messages', () => {
-    it('shows the backend detail for a type outside the agreed list', () => {
+    it('shows a generic message, not the backend detail, for a type with neither a code nor an agreed text', () => {
       httpClient.get('/api/data').subscribe({ error: () => undefined });
 
       httpTestingController.expectOne('/api/data').flush(
@@ -263,7 +263,10 @@ describe('authInterceptor', () => {
         { status: 500, statusText: 'Server Error' },
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('Something odd happened');
+      expect(toastSpy.error).toHaveBeenCalledWith(
+        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      );
+      expect(toastSpy.error).not.toHaveBeenCalledWith('Something odd happened');
     });
 
     it('does not toast types the component shows inline', () => {

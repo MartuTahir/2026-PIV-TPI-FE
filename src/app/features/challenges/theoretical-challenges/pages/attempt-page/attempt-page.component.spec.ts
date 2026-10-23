@@ -629,7 +629,7 @@ describe('AttemptPageComponent', () => {
       expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
     });
 
-    it('keeps the detail of any other save error', () => {
+    it('shows its own text, not the backend detail, for any other save error', () => {
       service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
       const page = render();
 
@@ -637,7 +637,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('El intento ya se entregó');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
