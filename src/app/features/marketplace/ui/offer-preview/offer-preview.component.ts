@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCard,
+  GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericOfferCard,
@@ -31,6 +32,7 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
     GenericButton,
     GenericButtonStyle,
     GenericCard,
+    GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
     GenericOfferCard,
@@ -152,10 +154,9 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
             }
           }
         } @else {
-          <div class="tpi-empty">
-            <generic-icon name="bag" [size]="28" />
-            <p>{{ 'marketplace.shop.previewEmpty' | t }}</p>
-          </div>
+          <generic-empty-state [description]="'marketplace.shop.previewEmpty' | t">
+            <generic-icon icon name="bag" [size]="28" />
+          </generic-empty-state>
         }
         <ng-content />
       </div>

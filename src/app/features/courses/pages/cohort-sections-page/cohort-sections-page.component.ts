@@ -102,7 +102,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       </header>
 
       @if (actionError()) {
-        <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
@@ -114,7 +114,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           <div class="reorder-panel">
             <p class="reorder-hint">{{ 'courses.sectionsPage.reorderHint' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+              <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
@@ -127,11 +127,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 <generic-spinner [label]="'courses.sectionsPage.loadingAll' | t" />
               </div>
             } @else if (orderLoadError()) {
-              <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
+              <generic-callout tone="danger" [title]="'courses.sectionsPage.loadErrorTitle' | t">
                 <p>{{ orderLoadError() }}</p>
                 <div class="retry-action">
                   <generic-button variant="ghost" size="sm" (click)="enterReorder()">
-                    {{ 'courses.common.retry' | t }}
+                    {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
@@ -152,11 +152,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             <generic-spinner [label]="'courses.sectionsPage.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionsPage.loadErrorTitle' | t">
             <p>{{ 'courses.sectionsPage.loadErrorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>

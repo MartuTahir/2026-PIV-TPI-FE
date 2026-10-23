@@ -1,0 +1,165 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { describe, expect, it } from 'vitest';
+
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type { BackendCoinsMovement } from './accounting-http/backend-accounting.dto';
+import { toWalletMovements } from './accounting-movements';
+import { translateEs } from './accounting.fixtures';
+import { MovementItemService, matchPurchaseOrders, toMovementItem } from './movement-item';
+import type { BackendMarketOrder } from './movement-item';
+
+const purchase = (
+  id: string,
+  amount: number,
+  at: string,
+  type: BackendCoinsMovement['movementType'] = 'DIRECT_PURCHASE_DEBIT',
+): BackendCoinsMovement => ({
+  id,
+  amount,
+  balanceAfter: 0,
+  movementType: type,
+  sourceReferenceId: `uuid-${id}`,
+  description: null,
+  createdDatetime: at,
+  reversionOfId: null,
+  reversedByEntryId: null,
+});
+
+const order = (
+  orderId: number,
+  coinPrice: number,
+  createdAt: string,
+  status = 'CONFIRMED',
+): BackendMarketOrder => ({
+  orderId,
+  coinPrice,
+  status,
+  createdAt,
+  customName: `Item ${orderId}`,
+  itemType: 'SHIELD',
+});
+
+/** Order id paired with each movement id, `-` when it got none. */
+const pairsOf = (coins: BackendCoinsMovement[], orders: BackendMarketOrder[]): string => {
+  const movements = toWalletMovements(coins, [], translateEs);
+  const paired = matchPurchaseOrders(movements, orders);
+  return movements
+    .map(movement => `${movement.id}:${paired.get(movement.id)?.orderId ?? '-'}`)
+    .reverse()
+    .join(' ');
+};
+
+describe('toMovementItem', () => {
+  it('takes the name of the order and the sprite of its item type', () => {
+    expect(toMovementItem(order(1, 350, '2026-10-19T20:53:17'))).toEqual({
+      name: 'Item 1',
+      kind: 'shield',
+    });
+  });
+
+  it('leaves the name out when Mercado sends none, and draws a chest for an unknown type', () => {
+    expect(
+      toMovementItem({ ...order(1, 350, '2026-10-19T20:53:17'), customName: ' ', itemType: null }),
+    ).toEqual({ name: null, kind: 'chest' });
+  });
+});
+
+describe('matchPurchaseOrders', () => {
+  it('pairs a purchase with the confirmed order of its price created just before it', () => {
+    // Mercado sends its dates without a zone, in UTC.
+    expect(
+      pairsOf(
+        [purchase('p', -350, '2026-10-19T20:53:21Z')],
+        [order(81, 350, '2026-10-19T20:53:17.271'), order(80, 1, '2026-10-19T20:53:18')],
+      ),
+    ).toBe('coins-p:81');
+  });
+
+  it('gives each order to one purchase only, oldest first', () => {
+    expect(
+      pairsOf(
+        [purchase('a', -350, '2026-10-19T20:00:10Z'), purchase('b', -350, '2026-10-19T20:00:25Z')],
+        [order(2, 350, '2026-10-19T20:00:15'), order(1, 350, '2026-10-19T20:00:01')],
+      ),
+    ).toBe('coins-a:1 coins-b:2');
+  });
+
+  it('skips orders that charged nothing, came after the debit or long before it', () => {
+    expect(
+      pairsOf(
+        [purchase('p', -350, '2026-10-19T20:10:00Z')],
+        [
+          order(1, 350, '2026-10-19T20:09:50', 'CANCELLED'),
+          order(2, 350, '2026-10-19T20:10:05'),
+          order(3, 350, '2026-10-19T20:05:00'),
+        ],
+      ),
+    ).toBe('coins-p:-');
+  });
+
+  it('pairs a purchase with the order whose orderRef is its reference, whatever its time', () => {
+    expect(
+      pairsOf(
+        [purchase('p', -350, '2026-10-21T20:00:00Z')],
+        [
+          // Same price and just before: the fallback would take it, but it has its own debit.
+          { ...order(2, 350, '2026-10-21T19:59:55Z'), orderRef: 'uuid-other' },
+          { ...order(1, 350, '2026-10-01T10:00:00Z'), orderRef: 'UUID-P' },
+        ],
+      ),
+    ).toBe('coins-p:1');
+  });
+
+  it('pairs by price and time only the purchases left when Mercado sends no orderRef', () => {
+    expect(
+      pairsOf(
+        [purchase('a', -350, '2026-10-21T20:00:10Z'), purchase('b', -350, '2026-10-21T20:00:30Z')],
+        [
+          { ...order(1, 350, '2026-10-21T20:00:05Z'), orderRef: 'uuid-b' },
+          order(2, 350, '2026-10-21T20:00:02'),
+        ],
+      ),
+    ).toBe('coins-a:2 coins-b:1');
+  });
+
+  it('pairs won auctions too, and nothing else', () => {
+    const coins = [
+      purchase('w', -90, '2026-10-19T20:00:10Z', 'AUCTION_WIN_DEBIT'),
+      { ...purchase('c', 90, '2026-10-19T20:00:20Z'), movementType: 'CHALLENGE_CREDIT' as const },
+    ];
+
+    expect(pairsOf(coins, [order(7, 90, '2026-10-19T20:00:05')])).toBe('coins-w:7 coins-c:-');
+  });
+});
+
+describe('MovementItemService', () => {
+  it('reads the latest orders of the course only once asked, without the error toast', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const courseId = signal<string | undefined>(undefined);
+    const orders = TestBed.runInInjectionContext(() =>
+      TestBed.inject(MovementItemService).ordersResource(() => courseId()),
+    );
+
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    courseId.set('c-1');
+    TestBed.tick();
+    const request = http.expectOne(r => r.url.endsWith('/market/orders'));
+
+    expect(request.request.params.get('courseId')).toBe('c-1');
+    expect(request.request.params.get('size')).toBe('100');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ content: [order(1, 350, '2026-10-19T20:53:17')] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(orders.value()?.content).toHaveLength(1);
+    http.verify();
+  });
+});

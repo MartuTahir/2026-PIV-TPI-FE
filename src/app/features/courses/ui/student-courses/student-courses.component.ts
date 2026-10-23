@@ -80,9 +80,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort">
+        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
           <generic-select
-            [ariaLabel]="'courses.list.sortAria' | t"
             [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"
@@ -115,8 +114,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
+            [view]="view()"
+            [enterLabel]="enterLabel()"
             [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
           />
         }
@@ -126,8 +128,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
+            [view]="view()"
+            [enterLabel]="enterLabel()"
             [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
           />
         }
@@ -209,7 +214,9 @@ export class StudentCoursesComponent {
   private readonly router = inject(Router);
 
   readonly courses = input.required<readonly StudentCourse[]>();
+  readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
   /** The student opens a course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 

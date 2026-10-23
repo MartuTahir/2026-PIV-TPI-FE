@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -14,8 +14,10 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
+import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card.component';
 import { DashboardService } from '../../data-access/dashboard.service';
 
 /** GESTOR's existing Backoffice home, now with the operational reads that role may access. */
@@ -33,6 +35,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
     GenericSkeleton,
     GenericStat,
     GenericTitle,
+    CohortCardComponent,
     TPipe,
   ],
   template: `
@@ -153,16 +156,27 @@ import { DashboardService } from '../../data-access/dashboard.service';
             } @else if (activeCourses().length === 0) {
               <generic-empty-state [description]="'homeSummary.manager.noCourses' | t" />
             } @else {
-              <ul class="rows">
+              <div class="course-cards">
                 @for (course of activeCourses().slice(0, 2); track course.id) {
-                  <li>
-                    <generic-list-item
-                      [title]="course.courseBaseName"
-                      [link]="['/courses', course.id, 'general']"
-                    />
-                  </li>
+                  <app-cohort-card
+                    [cohort]="course"
+                    [currentUser]="currentUser()"
+                    view="summary"
+                    (viewCohort)="openCourse($event.id)"
+                  >
+                    <div dashboard-actions class="summary-actions">
+                      <a
+                        genericButton
+                        variant="primary"
+                        size="sm"
+                        [routerLink]="['/courses', course.id, 'general']"
+                      >
+                        {{ 'homeSummary.openCourse' | t }}
+                      </a>
+                    </div>
+                  </app-cohort-card>
                 }
-              </ul>
+              </div>
             }
           </section>
         </generic-card>
@@ -174,6 +188,8 @@ import { DashboardService } from '../../data-access/dashboard.service';
 })
 export class ManagerHomeComponent {
   private readonly admin = inject(AdminUsersService);
+  private readonly router = inject(Router);
+  protected readonly currentUser = inject(AuthService).currentUser;
   protected readonly users = rxResource({ stream: () => this.admin.listUsers() });
   protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
@@ -196,4 +212,8 @@ export class ManagerHomeComponent {
   protected readonly activeCourses = computed(() =>
     this.cohorts.hasValue() ? this.cohorts.value().content : [],
   );
+
+  protected openCourse(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId]);
+  }
 }

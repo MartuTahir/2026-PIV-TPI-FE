@@ -14,7 +14,6 @@ export const PROFILE_HELP_TOPICS: Readonly<
     | 'sessions'
     | 'colorblind'
     | 'dyslexia'
-    | 'notifications'
     | 'signOut'
     | 'trustedDevices',
     HelpTopic
@@ -57,11 +56,6 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'dyslexia',
     titleKey: 'profile.help.dyslexia.title',
     stepKeys: ['profile.help.dyslexia.step1'],
-  },
-  notifications: {
-    id: 'notifications',
-    titleKey: 'profile.help.notifications.title',
-    stepKeys: ['profile.help.notifications.step1'],
   },
   trustedDevices: {
     id: 'trustedDevices',

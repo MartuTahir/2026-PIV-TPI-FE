@@ -9,12 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from './admin-course-catalog.service';
-import {
-  COURSE_ID_VISIBLE,
-  CourseLookupService,
-  courseCohortEndpoint,
-  shortCourseId,
-} from './course-lookup.service';
+import { CourseLookupService, courseCohortEndpoint } from './course-lookup.service';
 
 const COURSE_ID = '0776184b-80eb-4727-b626-ad50de2c057b';
 const OTHER_ID = 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9';
@@ -84,7 +79,7 @@ describe('CourseLookupService', () => {
 
     controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: null });
     expect(service.label(COURSE_ID)).toBe(UNNAMED);
-    expect(service.label(COURSE_ID)).not.toContain(COURSE_ID.slice(0, COURSE_ID_VISIBLE));
+    expect(service.label(COURSE_ID)).not.toContain(COURSE_ID.slice(0, 8));
   });
 
   it('names a course with the catalog even when T02 refuses to read it by id', () => {
@@ -208,15 +203,5 @@ describe('CourseLookupService', () => {
 
     expect(service.label(`  ${COURSE_ID}  `)).toBe('Programación IV');
     expect(service.label(COURSE_ID)).toBe('Programación IV');
-  });
-});
-
-describe('shortCourseId', () => {
-  it('keeps the start of a long id and marks the cut', () => {
-    expect(shortCourseId(COURSE_ID)).toBe(`${COURSE_ID.slice(0, COURSE_ID_VISIBLE)}…`);
-  });
-
-  it('returns a short id as it is', () => {
-    expect(shortCourseId('abc')).toBe('abc');
   });
 });

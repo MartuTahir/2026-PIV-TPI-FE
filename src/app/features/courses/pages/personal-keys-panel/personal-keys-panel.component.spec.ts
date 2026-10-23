@@ -91,6 +91,69 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.textContent).toContain('Usa la IA de la plataforma.');
   });
 
+  it('leavesTheLocalOnnxKeyOutOfTheSelectors_evenWithAModelItCallsChat', () => {
+    const onnx: ProviderCard = {
+      ...GROQ_CARD,
+      id: 'k2',
+      providerKey: 'onnx-local',
+      displayName: 'Local ONNX',
+      configuration: {},
+      models: [{ id: 'o1', modelId: 'onnx-chat', kind: 'chat' }],
+    };
+    render([MY_KEY, onnx]);
+
+    expect(panel.options().map(option => option.label)).not.toContain('Local ONNX · onnx-chat');
+    const tested = providers['testExisting'].mock.calls.map((call): unknown => call[1] as unknown);
+    expect(tested).not.toContain('k2');
+  });
+
+  it('putsTheModelsRecommendedForEachUseFirst_withABadge', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+
+    const { generator, tutor } = panel.optionsByUse();
+
+    expect(tutor.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.1-8b-instant',
+      'Mi Groq · llama-3.3-70b-versatile',
+    ]);
+    expect(tutor[0].badge?.ariaLabel).toBe('Recomendado');
+    expect(tutor[1].badge).toBeUndefined();
+    expect(generator.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.3-70b-versatile',
+      'Mi Groq · llama-3.1-8b-instant',
+    ]);
+    expect(generator.every(option => option.badge === undefined)).toBe(true);
+  });
+
+  it('dropsTheBadgeOfThePickedModel_soTheCheckKeepsTheListAligned', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+    panel.pick('tutor', 'k1|llama-3.1-8b-instant');
+
+    const { tutor } = panel.optionsByUse();
+
+    expect(tutor.find(option => option.value === 'k1|llama-3.1-8b-instant')?.badge).toBeUndefined();
+  });
+
   it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
     render();
     let changed = 0;

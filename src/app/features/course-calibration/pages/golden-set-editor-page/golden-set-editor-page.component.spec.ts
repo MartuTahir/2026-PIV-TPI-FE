@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -243,6 +246,27 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(host).toBeTruthy();
   });
 
+  it('removes the case when the confirm modal is confirmed, not when it is cancelled', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
+    const modal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    page.askRemove(goldenCase(1));
+    fixture.detectChanges();
+    modal().cancel();
+    fixture.detectChanges();
+    expect(goldenSets.deleteCase).not.toHaveBeenCalled();
+    expect(page.removeOpen()).toBe(false);
+
+    page.askRemove(goldenCase(1));
+    fixture.detectChanges();
+    modal().confirm();
+
+    // Closing the modal must not clear the case that confirming removes.
+    expect(goldenSets.deleteCase).toHaveBeenCalledWith('c1', 'gs1', 'case-1');
+  });
+
   it('cancelling the removal keeps the case', () => {
     render(detail('DRAFT', [goldenCase(0)]));
 
@@ -251,6 +275,52 @@ describe('GoldenSetEditorPageComponent', () => {
 
     expect(page.removeOpen()).toBe(false);
     expect(goldenSets.deleteCase).not.toHaveBeenCalled();
+  });
+
+  it('allows retrying when publish fails with a server error', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    page.publish();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.generic');
+    expect(page.canRetry()).toBe(true);
+
+    goldenSets.publish.mockReturnValue(of(detail('PUBLISHED', [goldenCase(0)])));
+    page.retryLastAction();
+
+    expect(goldenSets.publish).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed removal on the same case', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
+    goldenSets.deleteCase.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    page.askRemove(goldenCase(1));
+    page.confirmRemove();
+
+    expect(page.canRetry()).toBe(true);
+    expect(page.removing()).toBeNull();
+
+    goldenSets.deleteCase.mockReturnValue(of(undefined));
+    page.retryLastAction();
+
+    expect(goldenSets.deleteCase).toHaveBeenCalledTimes(2);
+    expect(goldenSets.deleteCase).toHaveBeenLastCalledWith('c1', 'gs1', 'case-1');
+  });
+
+  it('ignores a second removal or publish while one is in flight', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.deleteCase.mockReturnValue(NEVER);
+    goldenSets.publish.mockReturnValue(NEVER);
+
+    page.askRemove(goldenCase(1));
+    page.confirmRemove();
+    page.confirmRemove(goldenCase(2));
+    page.publish();
+
+    expect(goldenSets.deleteCase).toHaveBeenCalledTimes(1);
+    expect(goldenSets.publish).not.toHaveBeenCalled();
   });
 
   it('no more cases can be added at 5', () => {
