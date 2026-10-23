@@ -623,6 +623,21 @@ th {
   transition: color 0.15s ease;
 }
 
+/*
+ * A student's headers do not sort: the look of the staff ones, as plain text. The border is the
+ * one of the kit ghost button the staff headers are, which draws the lines between the columns.
+ */
+.th-label {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tpi-text-secondary);
+}
+
 .th-sort-btn:hover {
   color: var(--tpi-text);
 }

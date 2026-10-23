@@ -799,15 +799,28 @@
                     }
                   </tr>
                 } @else {
+                  <!-- Same look as the staff headers, as plain text: these do not sort. -->
                   <tr>
-                    <th scope="col" class="center">#</th>
-                    <th scope="col">{{ 'ranking.page.col.student' | t }}</th>
-                    <th scope="col" class="num">{{ 'ranking.page.col.level' | t }}</th>
-                    <th scope="col" class="num">{{ 'ranking.page.col.xp' | t }}</th>
-                    <th scope="col" class="num">{{ 'ranking.page.col.badges' | t }}</th>
+                    <th scope="col" class="center"><span class="th-label">#</span></th>
+                    <th scope="col">
+                      <span class="th-label">{{ 'ranking.page.col.student' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.level' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.xp' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.badges' | t }}</span>
+                    </th>
                     @if (zonesActive()) {
-                      <th scope="col" class="num">{{ 'ranking.page.col.percentile' | t }}</th>
-                      <th scope="col" class="center">{{ 'ranking.page.col.state' | t }}</th>
+                      <th scope="col" class="num">
+                        <span class="th-label">{{ 'ranking.page.col.percentile' | t }}</span>
+                      </th>
+                      <th scope="col" class="center">
+                        <span class="th-label">{{ 'ranking.page.col.state' | t }}</span>
+                      </th>
                     }
                   </tr>
                 }
