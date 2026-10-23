@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="packs-title">
+  <span class="tpi-sr-only" role="status">
+    @if (list.isLoading() && !list.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.history.back' | t" />
     <h2 id="packs-title">{{ 'courses.calibration.packs.title' | t }}</h2>

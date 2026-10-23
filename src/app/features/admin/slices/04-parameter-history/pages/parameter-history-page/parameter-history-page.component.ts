@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
 import {
@@ -69,24 +68,29 @@ export class ParameterHistoryPageComponent {
   });
 
   /** Newest version first with its author resolved; the first one is the value in force. */
-  readonly versions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly versions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
-    const error = this.historyResource.error();
-    if (!error) {
+    if (!this.historyResource.error()) {
       return null;
     }
-    const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
-    return typeof body?.message === 'string' && body.message
-      ? body.message
-      : this.i18n.t('admin.backoffice.parameters.history.loadError');
+    // Never the backend message: it is written for developers and can carry ids.
+    return this.i18n.t('admin.backoffice.parameters.history.loadError');
   });
 
   /**

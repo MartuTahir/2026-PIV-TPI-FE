@@ -144,11 +144,10 @@ export class ExternalGroupsPanelComponent {
         this.toast.show('success', this.i18n.t('notifications.externalGroups.closeSuccess'));
         this.groupsResource.reload();
       },
-      error: (err: unknown) => {
+      error: (_err: unknown) => {
         this.closingCampaign.set(false);
         this.confirmCloseOpen.set(false);
-        const detail = (err as { error?: { detail?: string } })?.error?.detail;
-        this.toast.show('error', detail ?? this.i18n.t('notifications.externalGroups.closeError'));
+        this.toast.show('error', this.i18n.t('notifications.externalGroups.closeError'));
       },
     });
   }

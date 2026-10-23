@@ -43,10 +43,7 @@
                   </h4>
                   @if (isTelegramLinked()) {
                     <generic-badge tone="success" size="sm">
-                      {{
-                        'notifications.personalPreferences.telegram.linked'
-                          | t: { chatId: telegramChatIdMasked() ?? '' }
-                      }}
+                      {{ 'notifications.personalPreferences.telegram.linked' | t }}
                     </generic-badge>
                   } @else {
                     <generic-badge tone="neutral" size="sm">

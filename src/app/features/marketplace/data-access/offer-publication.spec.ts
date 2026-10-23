@@ -85,7 +85,7 @@ describe('publicationStatusView', () => {
     expect(publicationStatusView(i18n, { active: true }, NOW)).toEqual({
       state: 'ACTIVE',
       label: 'Activa',
-      tone: 'green',
+      tone: 'success',
     });
     expect(publicationStatusView(i18n, { active: false }, NOW).label).toBe('Inactiva');
     expect(

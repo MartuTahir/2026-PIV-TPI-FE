@@ -73,27 +73,28 @@
               </span>
               <div class="icon-options">
                 @for (code of genericIcons; track code) {
-                  <button
-                    type="button"
-                    genericButton
-                    class="icon-option"
-                    [variant]="iconSel() === code ? 'secondary' : 'ghost'"
-                    [attr.aria-pressed]="iconSel() === code"
-                    [attr.aria-label]="code"
-                    [attr.title]="code"
-                    (click)="iconSel.set(code)"
-                  >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
-                    @if (genericIcon(code).needsRework) {
-                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        {{ 'badges.catalog.iconPending' | t }}
-                      </generic-badge>
-                    }
-                  </button>
+                  <generic-tooltip [text]="code">
+                    <button
+                      type="button"
+                      genericButton
+                      class="icon-option"
+                      [variant]="iconSel() === code ? 'secondary' : 'ghost'"
+                      [attr.aria-pressed]="iconSel() === code"
+                      [attr.aria-label]="code"
+                      (click)="iconSel.set(code)"
+                    >
+                      <app-pixel-icon
+                        [grid]="genericIcon(code).grid"
+                        [colors]="genericIcon(code).colors"
+                        [size]="32"
+                      />
+                      @if (genericIcon(code).needsRework) {
+                        <generic-badge class="icon-option-flag" tone="gold" size="sm">
+                          {{ 'badges.catalog.iconPending' | t }}
+                        </generic-badge>
+                      }
+                    </button>
+                  </generic-tooltip>
                 }
               </div>
             </div>
