@@ -17,11 +17,10 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericModal,
+  GenericConfirmModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -64,11 +63,10 @@ const EXCERPT_LENGTH = 120;
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericSkeleton,
     GoldenSetImportModalComponent,
     GoldenSetRunsPanelComponent,
-    OverlayFocusDirective,
     PublishConfirmComponent,
     RouterLink,
     TPipe,
@@ -99,11 +97,15 @@ export class GoldenSetEditorPageComponent {
   readonly active = this.runs.activeResource(() => this.courseId());
 
   readonly removing = signal<GoldenSetCase | null>(null);
+  /** The case whose removal is in flight: `removing` is already cleared by then. */
+  readonly removingId = signal<string | null>(null);
   readonly busy = signal(false);
   readonly confirmOpen = signal(false);
   readonly importOpen = signal(false);
   /** Why the last action failed, already readable; null when nothing failed. */
   readonly problem = signal<string | null>(null);
+  readonly canRetry = signal(false);
+  private retryFn: (() => void) | null = null;
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
   private readonly publishKeys = new IdempotencyKeys();
   /** Creating the next version keeps its key too, for the same reason. */
@@ -170,6 +172,8 @@ export class GoldenSetEditorPageComponent {
 
   askRemove(item: GoldenSetCase): void {
     this.problem.set(null);
+    this.canRetry.set(false);
+    this.retryFn = null;
     this.removing.set(item);
   }
 
@@ -183,13 +187,14 @@ export class GoldenSetEditorPageComponent {
     }
   }
 
-  confirmRemove(): void {
+  /** @param target the case to remove; the one the dialog asked about unless a retry brings it */
+  confirmRemove(target: GoldenSetCase | null = this.removing()): void {
     const courseId = this.courseId();
-    const target = this.removing();
-    if (!courseId || !target) {
+    if (!courseId || !target || this.busy()) {
       return;
     }
     this.busy.set(true);
+    this.removingId.set(target.id);
     this.goldenSets
       .deleteCase(courseId, this.versionId(), target.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -197,6 +202,7 @@ export class GoldenSetEditorPageComponent {
         next: () => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.toast.success(
             this.i18n.t('courses.calibration.goldenSetEditor.toast.removed', {
               order: target.order + 1,
@@ -207,7 +213,13 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.problem.set(this.describe(failure, 'remove'));
+          // `removing` was cleared above, so the retry carries the case itself.
+          this.retryFn = (): void => {
+            this.confirmRemove(target);
+          };
+          this.canRetry.set(true);
         },
       });
   }
@@ -218,6 +230,8 @@ export class GoldenSetEditorPageComponent {
       return;
     }
     this.problem.set(null);
+    this.canRetry.set(false);
+    this.retryFn = null;
     if (!this.canPublish()) {
       this.problem.set(
         this.i18n.t(
@@ -238,7 +252,7 @@ export class GoldenSetEditorPageComponent {
 
   publish(): void {
     const courseId = this.courseId();
-    if (!courseId) {
+    if (!courseId || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -257,8 +271,22 @@ export class GoldenSetEditorPageComponent {
           this.busy.set(false);
           this.confirmOpen.set(false);
           this.problem.set(this.describe(failure, 'publish'));
+          this.retryFn = (): void => {
+            this.publish();
+          };
+          this.canRetry.set(true);
         },
       });
+  }
+
+  retryLastAction(): void {
+    if (this.retryFn) {
+      const fn = this.retryFn;
+      this.problem.set(null);
+      this.canRetry.set(false);
+      this.retryFn = null;
+      fn();
+    }
   }
 
   createNextVersion(): void {
@@ -288,6 +316,10 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.problem.set(this.describe(failure, 'next'));
+          this.retryFn = (): void => {
+            this.createNextVersion();
+          };
+          this.canRetry.set(true);
         },
       });
   }

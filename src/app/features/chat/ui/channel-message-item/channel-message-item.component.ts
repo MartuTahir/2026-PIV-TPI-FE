@@ -21,6 +21,8 @@ import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
+import { AgentCitation } from '../../../../shared/agent/agent.models';
+import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
@@ -57,6 +59,10 @@ export interface CourseChannelMessage {
   readonly highlighted?: boolean;
   /** The message this one answers, already with the author named (HU3/22). */
   readonly replyTo?: ReplyQuote;
+  /** Written by the course @agente: it gets its badge and its sources. */
+  readonly agent?: boolean;
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
 }
 
 /**
@@ -77,6 +83,7 @@ export interface CourseChannelMessage {
     GenericIcon,
     GenericPopover,
     InstitutionalMessageBadgeComponent,
+    AgentSourcesComponent,
     ResolvedPersonNameComponent,
     VisionColorPipe,
     UserMiniProfileComponent,
@@ -112,6 +119,11 @@ export interface CourseChannelMessage {
         }
         @if (showInstitutional()) {
           <app-institutional-message-badge />
+        }
+        @if (message().agent) {
+          <generic-badge tone="secondary" appearance="soft" size="sm">
+            {{ 'agent.badge' | t }}
+          </generic-badge>
         }
         @if (message().highlighted) {
           <generic-badge tone="gold" appearance="soft" size="sm">
@@ -150,6 +162,9 @@ export interface CourseChannelMessage {
             }
           }
         </p>
+        @if (message().agent) {
+          <app-agent-sources [citations]="message().citations ?? []" />
+        }
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
         } @else if (isPending()) {
@@ -488,7 +503,7 @@ export class ChannelMessageItemComponent {
 
   /** Author whose card the name opens: someone else's, never the viewer's own line. */
   readonly miniProfileUserId = computed(() =>
-    this.message().from === 'me' ? null : (this.message().authorId ?? null),
+    this.message().from === 'me' || this.message().agent ? null : (this.message().authorId ?? null),
   );
 
   readonly isBlocked = computed(
@@ -503,6 +518,7 @@ export class ChannelMessageItemComponent {
   /** A delivered message from someone else that the server stored can be reported. */
   readonly canReport = computed(
     () =>
+      !this.message().agent &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),

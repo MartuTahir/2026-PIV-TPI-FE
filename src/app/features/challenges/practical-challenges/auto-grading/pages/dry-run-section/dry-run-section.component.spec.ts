@@ -256,6 +256,48 @@ describe('DryRunSectionComponent', () => {
     expect(host.textContent).toContain('Hay una prueba en curso. Podés volver a probar en 12 s.');
   });
 
+  it('clearsCooldownAndEnablesStartWhenCountdownReachesZero', () => {
+    disabledReason.set('rateLimited');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_RATE_LIMITED',
+        retryAfterSeconds: 1,
+        remainingSeconds: 1,
+        expiresAt: Date.now() + 1000,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Límite de pruebas alcanzado');
+
+    // Countdown hits zero, store removes cooldown
+    disabledReason.set(null);
+    dryRun.set({ ...IDLE, cooldown: null });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(false);
+    expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+  });
+
+  it('handlesBoundaryRemainingSecondsOfOneSecondInSingularForm', () => {
+    disabledReason.set('rateLimited');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_RATE_LIMITED',
+        retryAfterSeconds: 1,
+        remainingSeconds: 1,
+        expiresAt: Date.now() + 1000,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Podés volver a probar en 1 s.');
+  });
+
   it('forwardsThePublishRequestAndTheStateOfThePublish', () => {
     let emitted = 0;
     fixture.componentInstance.publish.subscribe(() => emitted++);

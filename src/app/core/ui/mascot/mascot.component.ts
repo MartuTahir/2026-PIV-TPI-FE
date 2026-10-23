@@ -3,13 +3,17 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  booleanAttribute,
   inject,
   input,
   viewChild,
 } from '@angular/core';
 
-/** Mood of the mascot: idle, covering its eyes, happy or startled by an error. */
-export type MascotMood = 'idle' | 'shy' | 'happy' | 'oops';
+/**
+ * Mood of the mascot: idle, covering its eyes, happy or startled by an error. `thinking` (waiting
+ * for an LLM answer) and `offline` (AI turned off) are the two LLM moods.
+ */
+export type MascotMood = 'idle' | 'shy' | 'happy' | 'oops' | 'thinking' | 'offline';
 
 /** Distance (px) at which the mascot looks fully towards the pointer. */
 const FULL_LOOK_DISTANCE = 260;
@@ -35,6 +39,11 @@ export class MascotComponent {
   readonly mood = input<MascotMood>('idle');
   /** Shows the arms gripping the card edge while the card spins. */
   readonly hanging = input(false);
+  /**
+   * Shown on its own in a layout, not peeking over a card that hides its lower edge: the resting
+   * hands, which sit below the robot, stay hidden so they do not cover the content underneath.
+   */
+  readonly inline = input(false, { transform: booleanAttribute });
 
   private readonly head = viewChild.required<ElementRef<SVGGElement>>('head');
   private readonly look = viewChild.required<ElementRef<SVGGElement>>('look');
@@ -66,7 +75,8 @@ export class MascotComponent {
   }
 
   private aimAt(x: number, y: number): void {
-    if (this.reducedMotion?.matches) return;
+    // Switched off (`offline`): it keeps its eyes closed and stops following the pointer.
+    if (this.reducedMotion?.matches || this.mood() === 'offline') return;
     const rect = this.body().nativeElement.getBoundingClientRect();
     const dx = x - (rect.left + rect.width / 2);
     const dy = y - (rect.top + rect.height / 2);
