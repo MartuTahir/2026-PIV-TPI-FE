@@ -76,6 +76,8 @@ export class PracticalAuthoringPoller {
   private nextDelayMs = PRACTICAL_AUTHORING_POLL_INITIAL_MS;
   private settledVersion = -1;
   private sawLoading = false;
+  private readInFlight = false;
+  private resumeOnVisible = false;
   private stopped = true;
   private destroyed = false;
 
@@ -101,11 +103,13 @@ export class PracticalAuthoringPoller {
       if (!this.sawLoading || this.settledVersion === version) return;
       this.settledVersion = version;
       this.sawLoading = false;
+      this.readInFlight = false;
       if (status === 'resolved') {
         this.applyOperation();
-        return;
+      } else if (status === 'error') {
+        this.applyFailure();
       }
-      if (status === 'error') this.applyFailure();
+      this.resumeAfterSettle();
     });
   }
 
@@ -158,6 +162,8 @@ export class PracticalAuthoringPoller {
     this.requestVersion.set(0);
     this.settledVersion = -1;
     this.sawLoading = false;
+    this.readInFlight = false;
+    this.resumeOnVisible = false;
   }
 
   private applyOperation(): void {
@@ -245,7 +251,9 @@ export class PracticalAuthoringPoller {
       this.finish();
       return;
     }
+    this.clearTimer();
     this.sawLoading = false;
+    this.readInFlight = true;
     this.requestVersion.update(version => version + 1);
   }
 
@@ -256,6 +264,16 @@ export class PracticalAuthoringPoller {
     this.abortRead();
     this.target.set(undefined);
     this.requestVersion.set(0);
+    this.readInFlight = false;
+    this.resumeOnVisible = false;
+  }
+
+  /** Issues the read that was held back while a visible event arrived during an in-flight read. */
+  private resumeAfterSettle(): void {
+    if (!this.resumeOnVisible) return;
+    this.resumeOnVisible = false;
+    if (this.stopped || this.destroyed || this.isHidden()) return;
+    this.pollNow();
   }
 
   private abortRead(): void {
@@ -294,6 +312,11 @@ export class PracticalAuthoringPoller {
     if (this.stopped || this.destroyed) return;
     if (this.isHidden()) {
       this.clearTimer();
+      return;
+    }
+    if (this.readInFlight) {
+      this.clearTimer();
+      this.resumeOnVisible = true;
       return;
     }
     this.clearTimer();

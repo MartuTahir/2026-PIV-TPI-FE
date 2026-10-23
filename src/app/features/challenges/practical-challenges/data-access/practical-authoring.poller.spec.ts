@@ -225,7 +225,8 @@ describe('PracticalAuthoringPoller', () => {
   });
 
   it('never overlaps two reads while one is in flight', async () => {
-    poller.observe(operation('GENERATING'));
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
     TestBed.tick();
     vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
     TestBed.tick();
@@ -409,6 +410,29 @@ describe('PracticalAuthoringPoller', () => {
     await settled();
 
     expect(poller.operation()?.status).toBe('READY');
+  });
+
+  it('neither cancels nor duplicates an in-flight read when visible arrives twice', async () => {
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
+    TestBed.tick();
+    vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
+    TestBed.tick();
+    const inFlight = http.expectOne(OPERATION_URL);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settled();
+    expect(inFlight.cancelled).toBe(false);
+
+    inFlight.flush(operationWire('GENERATING', { expires_at: expiresAt }));
+    await settled();
+    TestBed.tick();
+    http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
+    await settled();
+
+    expect(poller.operation()?.status).toBe('READY');
+    http.expectNone(() => true);
   });
 
   it('stops an already expired operation without a read', async () => {
