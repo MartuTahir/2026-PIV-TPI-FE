@@ -98,6 +98,8 @@ export class RoadmapApiError extends Error {
   readonly detail?: string;
   /** `code` member of the problem+json (e.g. `VALIDATION_ERROR`, `ROADMAP_NODE_NOT_FOUND`). */
   readonly backendCode?: string;
+  /** Contract values used by the central error dictionary. */
+  readonly params: Record<string, unknown>;
   /** `errors[]` of a validation problem: which field failed and why. */
   readonly fieldErrors: readonly RoadmapFieldError[];
   /** `trace_id` the backend stamps on the problem, to correlate a failure with its logs. */
@@ -113,6 +115,7 @@ export class RoadmapApiError extends Error {
     extra: {
       detail?: string;
       backendCode?: string;
+      params?: Record<string, unknown>;
       fieldErrors?: RoadmapFieldError[];
       traceId?: string;
       availableGroups?: GroupOption[];
@@ -124,6 +127,7 @@ export class RoadmapApiError extends Error {
     this.code = code;
     this.detail = extra.detail;
     this.backendCode = extra.backendCode;
+    this.params = extra.params ?? {};
     this.fieldErrors = extra.fieldErrors ?? [];
     this.traceId = extra.traceId;
     this.availableGroups = extra.availableGroups;
@@ -201,7 +205,7 @@ function errorCode(rawType: string, bodyCode: unknown): string {
   return rawType || 'unknown';
 }
 
-/** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
+/** `forcedCode` marks a partial failure; the original code remains available for recovery copy. */
 export function toRoadmapApiError(
   operation: string,
   error: unknown,
@@ -216,15 +220,24 @@ export function toRoadmapApiError(
         : 0;
   const rawType = typeof body?.type === 'string' ? body.type : '';
   const code = forcedCode ?? errorCode(rawType, body?.code);
-  const detail = typeof body?.detail === 'string' ? body.detail : undefined;
-  const title = typeof body?.title === 'string' ? body.title : undefined;
   // The interceptor camelCases every response and error body, so the service's `trace_id`
   // reaches this adapter as `traceId`.
   const traceId = typeof body?.traceId === 'string' ? body.traceId : undefined;
-  const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
+  const message = 'The roadmap request could not be completed';
   return new RoadmapApiError(operation, status, code, message, {
-    detail,
-    backendCode: typeof body?.code === 'string' ? body.code : undefined,
+    // Keep structured diagnostics, never arbitrary transport or server text.
+    backendCode:
+      typeof body?.code === 'string'
+        ? body.code
+        : forcedCode
+          ? errorCode(rawType, undefined)
+          : undefined,
+    params:
+      typeof body?.['params'] === 'object' &&
+      body['params'] !== null &&
+      !Array.isArray(body['params'])
+        ? (body['params'] as Record<string, unknown>)
+        : {},
     fieldErrors: fieldErrorsOf(body?.errors),
     traceId,
     availableGroups: availableGroupsOf(body),
@@ -950,6 +963,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .get<ApiResponse<BackendStudentLevel>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/me/level`,
+        groupRequestOptions(undefined, true),
       )
       .pipe(
         map((response: ApiResponse<BackendStudentLevel>) =>

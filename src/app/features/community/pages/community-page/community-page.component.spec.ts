@@ -557,6 +557,7 @@ describe('CommunityPageComponent', () => {
       expect(navSpy.mock.calls[0]?.[1]?.queryParams).toEqual({
         tipo: 'CHALLENGE_RESOLUTION',
         foro: 'f-1',
+        tab: null,
       });
     });
 
