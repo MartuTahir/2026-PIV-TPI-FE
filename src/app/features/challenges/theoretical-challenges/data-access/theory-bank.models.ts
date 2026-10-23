@@ -3,6 +3,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
 import { ItemCategorySummary } from './item-category.models';
+import { TheoryTranslate } from './theory-translate';
 
 /**
  * Question types of the theory bank, as the theoretical-challenge service
@@ -707,11 +708,40 @@ export const ERROR_CODES: readonly string[] = [
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
 
 /**
- * Text of a backend problem in the active language: the dictionary text when the message is one
- * of the known keys, the message itself otherwise.
+ * Text of a backend problem in the active language (UUID-013): the dictionary text when the
+ * message is one of the known keys, and a generic localized message otherwise — arbitrary server
+ * strings are never handed to the UI. With no translation port the message comes back untouched:
+ * that is the detection channel (`hasBackendProblem` and the screens that compare against
+ * {@link FORWARD_ONLY_KEY}, {@link WIZARD_ARCADE_KEY} or a `content.points.*` key rely on it).
  */
-const translateProblem = (i18n: I18nPort | null, message: string): string =>
-  i18n && ERROR_CODE_SET.has(message) ? i18n.t(`theoryBank.errors.${message}`) : message;
+const translateProblem = (i18n: I18nPort | null, message: string): string => {
+  if (!i18n) {
+    return message;
+  }
+  return ERROR_CODE_SET.has(message)
+    ? i18n.t(`theoryBank.errors.${message}`)
+    : i18n.t('theoryBank.unexpected');
+};
+
+/**
+ * Translates the known rejection codes of a backend message (UUID-015). The bank answers with
+ * `field: code; field: code`; each code the catalog covers becomes its dictionary text, and codes
+ * outside the catalog are dropped — the raw server string never reaches the user.
+ * @param t translation function, read in the active language
+ * @param message the raw `message` the backend answered with
+ * @returns the translated reasons joined with `; `, or null when no part names a known code
+ */
+export function translateProblemCodes(t: TheoryTranslate, message: string): string | null {
+  const translated: string[] = [];
+  for (const part of message.split(';')) {
+    const colonIndex = part.indexOf(':');
+    const code = (colonIndex > 0 ? part.slice(colonIndex + 1) : part).trim();
+    if (code !== '' && ERROR_CODE_SET.has(code)) {
+      translated.push(t(`theoryBank.errors.${code}`));
+    }
+  }
+  return translated.length > 0 ? translated.join('; ') : null;
+}
 
 /**
  * The 409 of `FORWARD_ONLY` (HU74): the draft changes or drops an answer already saved. It
@@ -823,4 +853,18 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
   return parseProblems(null, error).fieldErrors[field] === key;
+}
+
+/**
+ * Raw value the backend sent for one `field: value` problem, without translation (UUID-013).
+ *
+ * Some problems carry data the screen computes with — e.g. `sum: 90.00` next to the
+ * `content.points.total_mismatch` key. That value must stay untouched: the translated
+ * view would replace it with generic copy.
+ * @param error the error of the call
+ * @param field the field the problem names, in snake_case as it travels
+ * @returns the raw value, or undefined when the backend did not name that field
+ */
+export function backendProblemValue(error: unknown, field: string): string | undefined {
+  return parseProblems(null, error).fieldErrors[field];
 }

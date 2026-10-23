@@ -289,7 +289,9 @@
 
   <ng-template #codeContent>
     <section class="block">
-      @if (deliveredAt() || elapsed() || shortSha()) {
+      <!-- UUID-017: the commit short sha is audit data, so only the teacher view renders it;
+           the student keeps the delivery date and the elapsed time. -->
+      @if (deliveredAt() || elapsed() || (isTeacher && shortSha())) {
         <dl class="delivery">
           @if (deliveredAt(); as when) {
             <div>
@@ -303,7 +305,7 @@
               <dd>{{ span }}</dd>
             </div>
           }
-          @if (shortSha(); as sha) {
+          @if (isTeacher && shortSha(); as sha) {
             <div>
               <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
               <dd class="mono">{{ sha }}</dd>

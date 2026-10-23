@@ -587,7 +587,7 @@ describe('AttemptPageComponent', () => {
     expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
   });
 
-  it('keeps the message of any other save error (HU74)', () => {
+  it('answers a save failure with the localized fallback, never the backend message (UUID-011)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
         () =>
@@ -599,7 +599,8 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: true });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-    expect(page.saveError()).toBe('El intento ya se entregó');
+    // The fake i18n answers with the key: the raw text of the backend is not shown.
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -2564,7 +2565,7 @@ describe('AttemptPageComponent', () => {
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     });
 
-    it('in FORWARD_ONLY shows the error the back gives when it refuses a save', () => {
+    it('in FORWARD_ONLY answers with the localized fallback, not the message the back gives (UUID-011)', () => {
       service.view.mockReturnValue(of(forwardView));
       service.saveDraft.mockReturnValue(
         throwError(
@@ -2582,8 +2583,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('La respuesta ya estaba fijada.');
-      expect(pageText()).toContain('La respuesta ya estaba fijada.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(pageText()).toContain('theoretical.attempt.errors.save');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {
