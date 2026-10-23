@@ -2690,9 +2690,9 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Wallet",
-      "community": "Community",
-      "wallet": "Wallet"
+      "economy": "Inventory",
+      "wallet": "Inventory",
+      "community": "Community"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -2713,6 +2713,7 @@
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
+      "equipment": "Equipment",
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
@@ -9569,15 +9570,15 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Wallet",
-      "inventory": "Inventory"
+      "wallet": "Inventory",
+      "inventory": "Equipment"
     },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
-      "wallet": "Wallet",
-      "inventory": "Inventory",
+      "wallet": "Inventory",
+      "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
@@ -9586,7 +9587,7 @@
       "auctions": "Auctions",
       "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
       "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
-      "backToWallet": "Back to the wallet"
+      "backToWallet": "Back to the inventory"
     },
     "recent": {
       "movementsTitle": "Latest movements",
@@ -9694,7 +9695,6 @@
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
-      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to the item list or use Remove.",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
@@ -9716,7 +9716,6 @@
         "kinds": "Filter by type",
         "fitsNow": "Only what fits the backpack now",
         "fitsNowHint": "Hides the items with no free slot in their row.",
-        "sortTrigger": "Sort: {{ sort }}",
         "sort": {
           "name": "Name",
           "units": "Most units",
@@ -9726,7 +9725,15 @@
         "clear": "Clear filters",
         "noMatchTitle": "No item matches your filters",
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
-        "noun": "items"
+        "noun": "items",
+        "anyScope": "All scopes",
+        "anyKind": "All types",
+        "option": "{{ label }} ({{ count }})",
+        "menu": "Filters and order",
+        "summary": "{{ filters }} · {{ sort }}",
+        "none": "No filters",
+        "active": "{{ count }} filters",
+        "sortLabel": "Sort by"
       },
       "detailTitle": "Selected item",
       "kindDescriptions": {
@@ -9743,7 +9750,10 @@
         "STREAK_FREEZE": "Streaks",
         "LOOT_CHEST": "Chests",
         "OTHER": "Other"
-      }
+      },
+      "chosenSlot": "Chosen {{ scope }} slot",
+      "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
+      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose."
     },
     "slot": {
       "units": "units",
@@ -9765,7 +9775,7 @@
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
       "owned": "You own {{ count }}",
       "market": "Market",
-      "viewInventory": "View inventory"
+      "viewInventory": "View equipment"
     },
     "movements": {
       "title": "Movements",
@@ -9875,6 +9885,12 @@
         "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
         "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
         "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+      },
+      "equip": {
+        "title": "How to equip",
+        "step1": "Drag an item to a free slot of its row, or tap it and use Equip.",
+        "step2": "You can also pick a free slot and double-click an item to equip it there.",
+        "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
       }
     },
     "carousel": {}

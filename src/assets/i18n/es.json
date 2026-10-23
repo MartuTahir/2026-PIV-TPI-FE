@@ -2690,9 +2690,9 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Billetera",
-      "community": "Comunidad",
-      "wallet": "Billetera"
+      "economy": "Inventario",
+      "wallet": "Inventario",
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -2713,6 +2713,7 @@
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
+      "equipment": "Equipamiento",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
@@ -9569,15 +9570,15 @@
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Billetera",
-      "inventory": "Inventario"
+      "wallet": "Inventario",
+      "inventory": "Equipamiento"
     },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
-      "wallet": "Billetera",
-      "inventory": "Inventario",
+      "wallet": "Inventario",
+      "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -9586,7 +9587,7 @@
       "auctions": "Subastas",
       "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
       "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
-      "backToWallet": "Volver a la billetera"
+      "backToWallet": "Volver al inventario"
     },
     "recent": {
       "movementsTitle": "Últimos movimientos",
@@ -9694,7 +9695,6 @@
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -9716,7 +9716,6 @@
         "kinds": "Filtrar por tipo",
         "fitsNow": "Solo los que entran en la mochila ahora",
         "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
-        "sortTrigger": "Ordenar: {{ sort }}",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
@@ -9726,7 +9725,15 @@
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
-        "noun": "ítems"
+        "noun": "ítems",
+        "anyScope": "Todos los alcances",
+        "anyKind": "Todos los tipos",
+        "option": "{{ label }} ({{ count }})",
+        "menu": "Filtros y orden",
+        "summary": "{{ filters }} · {{ sort }}",
+        "none": "Sin filtros",
+        "active": "{{ count }} filtros",
+        "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
       "kindDescriptions": {
@@ -9743,7 +9750,10 @@
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"
-      }
+      },
+      "chosenSlot": "Ranura elegida de {{ scope }}",
+      "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
     },
     "slot": {
       "units": "unidades",
@@ -9765,7 +9775,7 @@
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
       "owned": "Tenés {{ count }}",
       "market": "Mercado",
-      "viewInventory": "Ver inventario"
+      "viewInventory": "Ver equipamiento"
     },
     "movements": {
       "title": "Movimientos",
@@ -9875,6 +9885,12 @@
         "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
         "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "equip": {
+        "title": "Cómo equipar",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
+        "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       }
     },
     "carousel": {}
