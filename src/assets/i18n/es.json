@@ -2948,6 +2948,14 @@
       }
     },
     "linkedProviders": {
+      "title": "Proveedores vinculados",
+      "empty": "No hay nada vinculado.",
+      "link": "Vincular",
+      "fallbackProvider": "el proveedor",
+      "unavailable": "{{ provider }} no está disponible ahora.",
+      "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
+      "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
+      "genericError": "No pudimos completar la acción. Probá de nuevo.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"

@@ -6,16 +6,12 @@ import { GenericButton, GenericCard, GenericConfirmModal, GenericSpinner } from 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
-  providerAccountTakenMessage,
-  providerAlreadyLinkedMessage,
-} from '../../../onboarding/data-access/git-link-errors';
-import {
   GitLinkProvider,
   GitLinkReturn,
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -51,6 +47,7 @@ const PROVIDERS: ProviderRow[] = [
 export class LinkedProvidersComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Where the OAuth callback should come back. */
   readonly returnTo = input<GitLinkReturn>('profile');
@@ -126,7 +123,10 @@ export class LinkedProvidersComponent {
   }
 
   protected confirmLabel(): string {
-    return PROVIDERS.find(row => row.id === this.confirmProvider())?.label ?? 'el proveedor';
+    return (
+      PROVIDERS.find(row => row.id === this.confirmProvider())?.label ??
+      this.i18n.t('profile.linkedProviders.fallbackProvider')
+    );
   }
 
   protected unlink(provider: GitLinkProvider): void {
@@ -165,10 +165,14 @@ export class LinkedProvidersComponent {
 
   private messageFor(provider: GitLinkProvider, error: unknown): string {
     const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
-    if (!(error instanceof ApiError)) return 'No pudimos completar la acción. Probá de nuevo.';
-    if (error.slug === 'provider-not-supported') return `${label} no está disponible ahora.`;
-    if (error.slug === 'provider-already-linked') return providerAlreadyLinkedMessage(label);
-    if (error.slug === 'provider-account-taken') return providerAccountTakenMessage(label);
-    return 'No pudimos completar la acción. Probá de nuevo.';
+    const keys: Partial<Record<string, string>> = {
+      'provider-not-supported': 'profile.linkedProviders.unavailable',
+      'provider-already-linked': 'profile.linkedProviders.alreadyLinked',
+      'provider-account-taken': 'profile.linkedProviders.accountTaken',
+    };
+    const key = error instanceof ApiError && error.slug ? keys[error.slug] : undefined;
+    return key
+      ? this.i18n.t(key, { provider: label })
+      : this.i18n.t('profile.linkedProviders.genericError');
   }
 }
