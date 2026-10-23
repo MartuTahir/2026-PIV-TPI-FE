@@ -17168,6 +17168,8 @@
     },
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
+    "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
+    "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
     "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
     "newFile": "Crear archivo",

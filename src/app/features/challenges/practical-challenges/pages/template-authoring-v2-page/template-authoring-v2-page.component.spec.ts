@@ -51,6 +51,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
+import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -1883,7 +1884,115 @@ describe('TemplateAuthoringV2PageComponent', () => {
       beforeEach(() => {
         toast.success.mockClear();
         toast.error.mockClear();
+        toast.warning.mockClear();
         api.syncTemplate.mockClear();
+      });
+      /** Puts the rubric in the state a 422 of the dry run leaves it in: dirty and unsavable. */
+      const blockRubric = (): void => {
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        tab.validation.set({
+          status: 'invalid',
+          document: editor().builtDocument()!,
+          result: null,
+          issues: [{ field: 'criteria.items[0]', code: 'RUBRIC_OUT_OF_RANGE' }],
+        });
+        fixture.detectChanges();
+      };
+
+      it('explains why Save does nothing when only the rubric is dirty and invalid', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+          'Corregí los problemas de la rúbrica',
+        );
+
+        save.click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        expect(host.querySelector('.sr-status')?.textContent).toContain(
+          'Corregí los problemas de la rúbrica',
+        );
+      });
+
+      it('saves the files and says the invalid rubric is still pending', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledTimes(1);
+        expect(toast.warning).toHaveBeenCalledWith(
+          'Se guardaron los archivos. La rúbrica sigue con cambios pendientes.',
+        );
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.rubricDirty()).toBe(true);
+      });
+
+      it('reports the partial save when the rubric stops being savable during the files save', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        api.syncTemplate.mockImplementationOnce(() => {
+          blockRubric();
+          return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+        });
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledTimes(1);
+        expect(toast.success).not.toHaveBeenCalled();
+      });
+
+      it('keeps the repository hint and saves only the rubric while the repository is provisioning', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+          'Podés guardar cuando termine de crearse el repositorio.',
+        );
+
+        save.click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      });
+
+      it('disables the header and keeps the hint while provisioning with nothing but files dirty', () => {
+        const host = openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).not.toBeNull();
+        save.click();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
       });
 
       it('enables the header on the rubric tab when only the files are dirty', () => {

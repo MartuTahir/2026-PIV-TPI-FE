@@ -333,6 +333,9 @@ export class RubricAuthoringTabComponent {
   private readonly editor = viewChild(RubricEditorComponent);
   private readonly llmTab = viewChild(LlmGradingRubricTabComponent);
 
+  /** Whether a save is in flight, whichever evaluator editor started it. */
+  readonly isSaving = computed(() => this.saving() || (this.llmTab()?.saving() ?? false));
+
   /** How many things differ from the saved rubric; the page shows it in its header. */
   readonly pendingChanges = computed(() =>
     this.showLlm()
@@ -382,7 +385,10 @@ export class RubricAuthoringTabComponent {
 
   /** Saves from outside the editor (the bottom button, the page header) down the same path. */
   saveChanges(options?: RubricSaveOptions): void {
-    if (!this.canSaveChanges()) return;
+    if (!this.canSaveChanges()) {
+      options?.onSettled?.(false);
+      return;
+    }
     if (this.showLlm()) {
       this.llmTab()?.save(undefined, options);
       return;
