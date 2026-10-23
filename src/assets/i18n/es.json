@@ -2457,6 +2457,7 @@
     },
     "mine": {
       "earned": "Insignias obtenidas",
+      "loading": "Cargando tus insignias...",
       "pending": "Insignias pendientes",
       "earnedOn": "Obtenida el {{ date }}",
       "emptyTitle": "Todavía no hay insignias obtenidas en este curso",

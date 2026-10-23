@@ -55,6 +55,8 @@
 }
 
 .hud-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
 }
 
@@ -166,7 +168,10 @@
   top: 4rem;
   right: 0.5rem;
   width: 18rem;
+  max-height: calc(100% - 5rem);
   padding: var(--space-4);
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
   border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
   border-radius: 0.75rem;
   background: var(--tpi-surface);
@@ -346,9 +351,12 @@
 
 .hex-loading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
   width: min(80%, 28rem);
+  padding: var(--space-6);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
 }
 
 .hud-btn {

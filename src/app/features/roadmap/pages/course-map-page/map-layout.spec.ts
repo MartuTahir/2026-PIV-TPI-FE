@@ -12,7 +12,6 @@ import {
   nodeRuleSummary,
   parallelLanes,
   parallelOffset,
-  ruleSummaryLines,
   unitRadiusOf,
   visibleEdgeLabels,
   type EdgeLabelCandidate,
@@ -219,19 +218,6 @@ describe('map-layout', () => {
 
     it('says nothing when the node has no rule', () => {
       expect(nodeRuleSummary(undefined, nameOf, WORDS)).toBeUndefined();
-    });
-  });
-
-  describe('ruleSummaryLines', () => {
-    it('breaks a long summary into the two lines that fit in the circle', () => {
-      const lines = ruleSummaryLines('A y (B o C) · 200 XP', 12);
-
-      expect(lines).toHaveLength(2);
-      expect(lines.join(' ')).toContain('A');
-    });
-
-    it('leaves a short summary on one line', () => {
-      expect(ruleSummaryLines('A y B', 20)).toEqual(['A y B']);
     });
   });
 });
