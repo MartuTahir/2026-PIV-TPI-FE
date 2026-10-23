@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 
@@ -137,6 +138,20 @@ describe('AttendanceService', () => {
       'POST /course/attendance/classes/class-1/reopen',
       'GET /course/attendance/classes/class-1/qr',
     ]);
+  });
+
+  it('closes a class on exit with a request that outlives the page', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+
+    service.closeClassOnExit('class-1');
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url.endsWith('/course/attendance/classes/class-1/close')).toBe(true);
+    expect(init.method).toBe('POST');
+    expect(init.keepalive).toBe(true);
+    expect(init.credentials).toBe('include');
+    fetchSpy.mockRestore();
   });
 
   it('reads the live state with the optional filters', () => {

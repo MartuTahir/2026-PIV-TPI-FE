@@ -93,7 +93,7 @@
               genericButton
               variant="secondary"
               size="sm"
-              [routerLink]="['/profile/public', card.id]"
+              [routerLink]="['/profile/public', card.publicRef ?? card.id]"
             >
               {{ 'userMiniProfile.viewProfile' | t }}
             </a>

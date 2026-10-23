@@ -1,9 +1,8 @@
 <section class="page golden-set-runs-page">
   <header class="head">
-    <div class="intro">
+    <div class="title-row">
       <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
-      <p class="lede">{{ 'admin.calibration.runs.lede' | t }}</p>
-      <p class="hint">{{ 'admin.calibration.runs.startHint' | t }}</p>
+      <app-help-hint [topic]="help.calibrationRuns" />
     </div>
     <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
       {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
@@ -21,13 +20,6 @@
       <p>{{ message }}</p>
     </generic-callout>
   }
-
-  <generic-disclosure
-    [title]="'admin.calibration.runs.help.title' | t"
-    [summary]="'admin.calibration.runs.help.summary' | t"
-  >
-    <generic-data-list class="legend" [items]="legendItems()" [columns]="1" />
-  </generic-disclosure>
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
     <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
@@ -97,7 +89,7 @@
       </div>
 
       @if (failureOf(run); as failure) {
-        <generic-callout tone="danger" [title]="'admin.calibration.runs.failureTitle' | t">
+        <generic-callout tone="danger" [title]="failureTitleKey(run) | t">
           <p>{{ failure }}</p>
         </generic-callout>
       }

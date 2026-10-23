@@ -48,13 +48,7 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     levelXp: 500,
     lives: 5,
     maxLives: 5,
-    livesHearts: [
-      { filled: true },
-      { filled: true },
-      { filled: true },
-      { filled: true },
-      { filled: true },
-    ],
+    livesSource: 'COHORT',
     coins: 100,
     actions: [
       {
@@ -243,7 +237,6 @@ describe('TeacherPanelStudentComparatorComponent', () => {
       'admin.teacherPanel.comparator.noRecentActions': 'No recent actions.',
       'admin.teacherPanel.comparator.attempts': 'attempts',
       'admin.teacherPanel.comparator.livesExhaustedPrefix': 'Exhausted lives: ',
-      'admin.teacherPanel.detail.livesSuffix': 'lives',
     });
     TestBed.configureTestingModule({
       imports: [TeacherPanelStudentComparatorComponent],

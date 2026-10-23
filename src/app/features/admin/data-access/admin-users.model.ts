@@ -2,6 +2,8 @@ import { AccountStatus, Role } from '../../../core/models/auth.model';
 
 export interface AdminUser {
   id: string;
+  /** Opaque reference for public URLs, so that they do not carry the internal id. */
+  publicRef?: string | null;
   firstNames: string;
   lastNames: string;
   email: string;

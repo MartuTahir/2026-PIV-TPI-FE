@@ -2,13 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
-import {
-  GenericDropdown,
-  GenericFilterChips,
-  GenericPagination,
-  GenericSearchField,
-  GenericSwitch,
-} from '@2026-p4-fe/ui';
+import { GenericPagination, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
@@ -54,10 +48,29 @@ describe('EconomyInventoryComponent', () => {
     Array.from(host.querySelectorAll('.pool generic-item-tile button')).map(
       tile => (tile.getAttribute('title') ?? '').split(':')[0].split(' · ')[0],
     );
-  const chips = (index: number): string[] =>
-    Array.from(host.querySelectorAll('generic-filter-chips')[index].querySelectorAll('button')).map(
-      chip => (chip.textContent ?? '').replace(/\s+/g, ' ').trim(),
+  const trigger = (): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>('.toolbar .tpi-popover-trigger');
+  /** Opens the filters menu, if closed, and returns the checkboxes of its nth group. */
+  const openMenu = (group: number): string[] => {
+    if (trigger()?.getAttribute('aria-expanded') !== 'true') click(trigger());
+    const groups = document.querySelectorAll('.filter-panel .filter-options');
+    return Array.from(groups[group]?.querySelectorAll('generic-checkbox') ?? []).map(box =>
+      (box.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
+  };
+  /** Ticks or unticks the checkbox of the open filter menu that starts with `label`. */
+  const check = (label: string): void => {
+    const box = Array.from(document.querySelectorAll('.filter-options generic-checkbox')).find(
+      element => (element.textContent ?? '').trim().startsWith(label),
+    );
+    click(box?.querySelector<HTMLInputElement>('input'));
+  };
+  const freeSlots = (row: number): HTMLButtonElement[] =>
+    Array.from(rows()[row].querySelectorAll<HTMLButtonElement>('generic-item-slot button'));
+  const doubleClick = (element: HTMLElement | null): void => {
+    element?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+  };
   const item = (id: string, extra: Partial<AccountingItem> = {}): AccountingItem => ({
     id,
     name: id,
@@ -80,29 +93,28 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
-  it('explains the item statuses from a help button beside the backpack title', () => {
-    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+  it('explains how to equip by the backpack and the item statuses by the list title', () => {
+    const help = (selector: string): string | null =>
+      host
+        .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
+        ?.getAttribute('aria-label') ?? null;
 
-    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
-    expect(host.querySelector('.title-row h2.title')).not.toBeNull();
-    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+    expect(help('.suitcase .pack-head')).toBe('Ayuda: Cómo equipar');
+    expect(
+      host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
+    ).toBe('Ayuda: Ítems');
   });
 
-  it('has the mascot peek over the suitcase, happy with a picked item and startled by an error', () => {
-    const mood = (): string | null =>
-      host.querySelector('.suitcase app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
-    expect(mood()).toBe('idle');
-
-    click(poolTile('Libro de Signals'));
-    expect(mood()).toBe('happy');
-
-    fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
-    fixture.detectChanges();
-    expect(mood()).toBe('oops');
+  it('shows the backpack in 3D with no robot and no visible title, named after the course', () => {
+    expect(host.querySelector('.suitcase app-mascot')).toBeNull();
+    expect(host.querySelector('.suitcase h2')).toBeNull();
+    expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
+    expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(
+      'Maleta de Angular Avanzado',
+    );
   });
 
-  it('names the backpack after the course and counts the slots in use', () => {
-    expect(text()).toContain('Maleta de Angular Avanzado');
+  it('counts the slots in use', () => {
     expect(text()).toContain('3 de 9 ranuras ocupadas');
   });
 
@@ -156,6 +168,86 @@ describe('EconomyInventoryComponent', () => {
     expect(
       titles('.compartment:nth-child(2)').some(title => title.startsWith('Libro de Signals')),
     ).toBe(true);
+    expect(selection).toHaveBeenCalledTimes(1);
+  });
+
+  it('equips the double-clicked item in the slot the student chose, then the next free one', () => {
+    show({
+      ...course,
+      equippedItems: [],
+      unlockedItems: [
+        item('General', { quantity: 2 }),
+        item('Signals', { scope: 'THEORETICAL_ONLY' }),
+      ],
+    });
+    click(freeSlots(1)[1]);
+
+    expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
+    expect(freeSlots(1)[1].getAttribute('aria-label')).toBe('Ranura elegida de Teóricos');
+    expect(text()).toContain('Ranura de Teóricos elegida');
+
+    doubleClick(poolTile('General'));
+
+    expect(titles('.compartment:nth-child(2)')).toEqual(['General']);
+    expect(freeSlots(1).map(slot => slot.classList.contains('tpi-ready'))).toEqual([false, true]);
+
+    doubleClick(poolTile('Signals'));
+
+    expect(titles('.compartment:nth-child(2)').map(title => title.split(':')[0])).toEqual([
+      'General',
+      'Signals',
+    ]);
+    expect(titles('.compartment:nth-child(1)')).toEqual([]);
+    expect(selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves an item that does not fit the chosen row in the list and says why', () => {
+    show({
+      ...course,
+      equippedItems: [],
+      unlockedItems: [item('Práctico', { scope: 'PRACTICAL_ONLY' })],
+    });
+    click(freeSlots(1)[0]);
+
+    doubleClick(poolTile('Práctico'));
+
+    expect(titles('.catalog')).toEqual(['Práctico']);
+    expect(host.querySelector('.target')?.textContent).toContain(
+      'Práctico no entra en la fila de Teóricos que elegiste.',
+    );
+    expect(selection).not.toHaveBeenCalled();
+
+    click(poolTile('Práctico'));
+    expect(host.querySelector('.detail')?.textContent).toContain('no entra en la fila de Teóricos');
+  });
+
+  it('releases the chosen slot when pressed again, and double click then uses the first free slot', () => {
+    show({ ...course, equippedItems: [], unlockedItems: [item('General')] });
+    click(freeSlots(2)[2]);
+    click(freeSlots(2)[2]);
+
+    expect(host.querySelector('.drop.chosen')).toBeNull();
+
+    doubleClick(poolTile('General'));
+
+    expect(titles('.compartment:nth-child(1)')).toEqual(['General']);
+  });
+
+  it('takes an equipped item back to the list with a double click, but not while saving', () => {
+    const reloj = (): HTMLElement | null =>
+      host.querySelector<HTMLElement>('.compartment:nth-child(2) generic-item-tile button');
+
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    doubleClick(reloj());
+    expect(selection).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    doubleClick(reloj());
+
+    expect(titles('.compartment:nth-child(2)')).toEqual([]);
+    expect(poolTile('Reloj de prórroga')).not.toBeNull();
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
@@ -275,6 +367,22 @@ describe('EconomyInventoryComponent', () => {
     expect(document.activeElement).toBe(host.querySelector('.pool'));
   });
 
+  it('clears every filter from the end of the menu, the search beside it included', () => {
+    emit(GenericSearchField, 'valueChange', 'Caja');
+    openMenu(0);
+    check('Prácticos');
+    expect(poolNames()).toEqual(['Caja de herramientas']);
+
+    click(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.filter-panel generic-button button'),
+      ).find(button => button.textContent?.includes('Limpiar filtros')),
+    );
+
+    expect(poolNames().length).toBe(5);
+    expect(trigger()?.textContent).toContain('Sin filtros');
+  });
+
   it('narrows the list by name and offers to clear the filters when nothing matches', () => {
     emit(GenericSearchField, 'valueChange', 'zzz');
 
@@ -289,13 +397,48 @@ describe('EconomyInventoryComponent', () => {
     expect(poolNames().length).toBe(5);
   });
 
-  it('filters by scope with chips that count the free units of each one, without Accesorios', () => {
-    expect(chips(0)).toEqual(['Todos los desafíos (2)', 'Prácticos (3)', 'Teóricos (1)']);
+  it('filters by scope from a menu of checkboxes that count the free units, without Accesorios', () => {
+    expect(trigger()?.textContent).toContain('Sin filtros · Nombre');
+    const scopes = openMenu(0);
+    expect(scopes.slice(0, 4)).toEqual([
+      'Todos los alcances',
+      'Todos los desafíos (2)',
+      'Prácticos (3)',
+      'Teóricos (1)',
+    ]);
+    expect(scopes[4]).toContain('Solo los que entran en la mochila ahora');
     expect(poolNames()).toContain('Cofre sorpresa');
 
-    emit(GenericFilterChips, 'valueChange', ['PRACTICAL_ONLY', 'THEORETICAL_ONLY']);
+    check('Prácticos');
+    check('Teóricos');
 
     expect(poolNames()).toEqual(['Caja de herramientas', 'Checklist', 'Libro de Signals']);
+    expect(trigger()?.textContent).toContain('2 filtros · Nombre');
+
+    check('Todos los alcances');
+
+    expect(poolNames().length).toBe(5);
+  });
+
+  it('adds another scope to "Todos los desafíos" instead of locking the rest out', () => {
+    show({
+      ...course,
+      equippedItems: [item('full', { scope: 'THEORETICAL_ONLY', quantity: 3 })],
+      unlockedItems: [item('General'), item('Práctico', { scope: 'PRACTICAL_ONLY' })],
+    });
+    openMenu(0);
+
+    check('Todos los desafíos');
+    expect(poolNames()).toEqual(['General']);
+    expect(trigger()?.textContent).toContain('1 filtros');
+
+    check('Prácticos');
+    expect(poolNames()).toEqual(['General', 'Práctico']);
+
+    const theory = Array.from(
+      document.querySelectorAll<HTMLInputElement>('.filter-options generic-checkbox input'),
+    )[3];
+    expect(theory.disabled).toBe(false);
   });
 
   it('filters by item type, naming only the types the student has', () => {
@@ -309,9 +452,10 @@ describe('EconomyInventoryComponent', () => {
       ],
     });
 
-    expect(chips(1)).toEqual(['Escudos (1)', 'Vidas (2)', 'Otros (1)']);
+    expect(openMenu(1)).toEqual(['Todos los tipos', 'Escudos (1)', 'Vidas (2)', 'Otros (1)']);
 
-    emit(GenericFilterChips, 'valueChange', ['SHIELD', 'OTHER'], 1);
+    check('Escudos');
+    check('Otros');
 
     expect(poolNames()).toEqual(['Escudo', 'Raro']);
   });
@@ -326,20 +470,27 @@ describe('EconomyInventoryComponent', () => {
       ],
     });
 
-    emit(GenericSwitch, 'checkedChange', true);
+    openMenu(0);
+    check('Solo los que entran');
 
     expect(poolNames()).toEqual(['Teórico']);
   });
 
   it('orders the list as the student picks', () => {
-    emit(GenericDropdown, 'itemSelect', { id: 'units', label: 'Más unidades' });
+    openMenu(0);
+    click(
+      Array.from(document.querySelectorAll<HTMLInputElement>('.filter-sort input')).find(
+        radio => radio.value === 'units',
+      ),
+    );
 
-    expect(host.querySelector('generic-dropdown')?.textContent).toContain('Ordenar: Más unidades');
+    expect(trigger()?.textContent).toContain('Sin filtros · Más unidades');
     expect(poolNames().slice(0, 2)).toEqual(['Caja de herramientas', 'Estrella de bonus']);
   });
 
-  it('only offers a chip for the unknown scope when some item has it', () => {
-    expect(chips(0).join()).not.toContain('Otro alcance');
+  it('only offers a checkbox for the unknown scope when some item has it', () => {
+    expect(openMenu(0).join()).not.toContain('Otro alcance');
+    click(trigger());
 
     show({
       ...course,
@@ -348,7 +499,7 @@ describe('EconomyInventoryComponent', () => {
       ],
     });
 
-    expect(chips(0).join()).toContain('Otro alcance (1)');
+    expect(openMenu(0).join()).toContain('Otro alcance (1)');
     click(poolTile('Misterio'));
     expect(text()).toContain('todavía no tiene una fila');
   });

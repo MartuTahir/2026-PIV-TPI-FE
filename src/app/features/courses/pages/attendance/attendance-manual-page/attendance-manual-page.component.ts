@@ -120,6 +120,23 @@ function todayIso(): string {
         <header class="toolbar">
           <div class="title-row">
             <h2>{{ classTitle() }}</h2>
+          </div>
+        </header>
+
+        <div class="method-row">
+          <div class="legend-group">
+            <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+              @for (status of legend(); track status.id) {
+                <li>
+                  <app-attendance-status-chip
+                    [letter]="status.letter"
+                    [color]="status.color"
+                    [name]="status.name"
+                  />
+                  <span class="count">{{ countOf(status.id) }}</span>
+                </li>
+              }
+            </ul>
             <app-attendance-help
               [text]="
                 (entryMode() === 'KEYS'
@@ -130,21 +147,6 @@ function todayIso(): string {
               [label]="'courses.attendance.manual.helpLabel' | t"
             />
           </div>
-        </header>
-
-        <div class="method-row">
-          <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-            @for (status of legend(); track status.id) {
-              <li>
-                <app-attendance-status-chip
-                  [letter]="status.letter"
-                  [color]="status.color"
-                  [name]="status.name"
-                />
-                <span class="count">{{ countOf(status.id) }}</span>
-              </li>
-            }
-          </ul>
           <generic-segmented
             [label]="'courses.attendance.manual.modeLabel' | t"
             [options]="modeOptions()"
@@ -259,6 +261,12 @@ function todayIso(): string {
       display: flex;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .legend {
