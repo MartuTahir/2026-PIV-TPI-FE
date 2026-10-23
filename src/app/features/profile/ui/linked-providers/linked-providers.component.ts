@@ -24,6 +24,13 @@ const PROVIDERS: ProviderRow[] = [
   { id: 'GITLAB', label: 'GitLab' },
 ];
 
+/** The message of each error the link endpoints answer; any other slug gets the generic one. */
+const ERROR_KEYS: ReadonlyMap<string, string> = new Map([
+  ['provider-not-supported', 'profile.linkedProviders.unavailable'],
+  ['provider-already-linked', 'profile.linkedProviders.alreadyLinked'],
+  ['provider-account-taken', 'profile.linkedProviders.accountTaken'],
+]);
+
 /**
  * GitHub, Bitbucket and GitLab rows for the profile and the onboarding step.
  * All providers are always shown, in that order (DEC-BB-10).
@@ -165,14 +172,7 @@ export class LinkedProvidersComponent {
 
   private messageFor(provider: GitLinkProvider, error: unknown): string {
     const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
-    const keys: Partial<Record<string, string>> = {
-      'provider-not-supported': 'profile.linkedProviders.unavailable',
-      'provider-already-linked': 'profile.linkedProviders.alreadyLinked',
-      'provider-account-taken': 'profile.linkedProviders.accountTaken',
-    };
-    const key = error instanceof ApiError && error.slug ? keys[error.slug] : undefined;
-    return key
-      ? this.i18n.t(key, { provider: label })
-      : this.i18n.t('profile.linkedProviders.genericError');
+    const key = error instanceof ApiError && error.slug ? ERROR_KEYS.get(error.slug) : undefined;
+    return this.i18n.t(key ?? 'profile.linkedProviders.genericError', { provider: label });
   }
 }

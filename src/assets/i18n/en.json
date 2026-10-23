@@ -2655,6 +2655,10 @@
     "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
+      "arcade": "Arcade",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
       "themeLightShort": "Light theme",
       "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
@@ -3331,7 +3335,6 @@
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
       },
-      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards.",
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
     },
@@ -3628,10 +3631,6 @@
       "dyslexia": {
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
-      },
-      "notifications": {
-        "title": "Access request notifications",
-        "step1": "Choose which request updates you want to receive."
       },
       "signOut": {
         "title": "Sign out",

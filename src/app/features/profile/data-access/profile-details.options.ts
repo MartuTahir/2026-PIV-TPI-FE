@@ -318,7 +318,6 @@ const ARGENTINE_CITIES: readonly string[] = [
   'Río Gallegos',
   'Rosario',
   'Salta',
-  'San Fernando del Valle de Catamarca',
   'San Juan',
   'San Luis',
   'San Miguel de Tucumán',
@@ -336,7 +335,7 @@ const ARGENTINE_CITIES: readonly string[] = [
   'Villa Carlos Paz',
   'Villa María',
   'Zárate',
-];
+].sort((a, b) => a.localeCompare(b, 'es'));
 
 /**
  * The city list for a country, or null when that country's cities are typed by hand. A city
@@ -349,11 +348,6 @@ export function cityOptions(country: string, current: string): GenericSelectOpti
       ? ARGENTINE_CITIES
       : [current, ...ARGENTINE_CITIES];
   return names.map(name => ({ value: name, label: name }));
-}
-
-/** Whether a city belongs to the list offered for the country. */
-export function isListedCity(country: string, city: string): boolean {
-  return country === CITY_LIST_COUNTRY && ARGENTINE_CITIES.includes(city);
 }
 
 /**

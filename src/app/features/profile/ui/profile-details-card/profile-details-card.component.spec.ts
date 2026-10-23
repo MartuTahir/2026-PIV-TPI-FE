@@ -416,6 +416,22 @@ describe('ProfileDetailsCardComponent', () => {
         expect(names).toContain('Ushuaia');
       });
 
+      it('lists the cities A to Z, with each city once', () => {
+        const root = setUp(FILLED, true);
+        const city = kitSelect(root, 1);
+        city.querySelector<HTMLElement>('button')?.click();
+        fixture.detectChanges();
+
+        const names = Array.from(city.querySelectorAll('[role="option"]'))
+          .map(option => option.textContent?.trim() ?? '')
+          .filter(name => name && !name.startsWith('Elegí'));
+
+        expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'es')));
+        expect(new Set(names).size).toBe(names.length);
+        expect(names).toContain('Catamarca');
+        expect(names).not.toContain('San Fernando del Valle de Catamarca');
+      });
+
       it('saves the city picked from the list', () => {
         const root = setUp(FILLED, true);
         const emitted: UpdateProfileDetailsRequest[] = [];
@@ -433,7 +449,7 @@ describe('ProfileDetailsCardComponent', () => {
         expect(kitSelect(root, 1).querySelector('button')?.textContent).toContain('Cosquín');
       });
 
-      it('asks for a typed city again when the country changes to any other one', () => {
+      it('clears the city when the country changes to any other one, so it is typed again', () => {
         const root = setUp(FILLED, true);
         const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
@@ -441,7 +457,7 @@ describe('ProfileDetailsCardComponent', () => {
 
         const input = root.querySelector<HTMLInputElement>('#profile-city');
         expect(input?.tagName).toBe('INPUT');
-        expect(form.controls.city.value).toBe('Córdoba');
+        expect(form.controls.city.value).toBe('');
       });
 
       it('clears a typed city when the country changes to Argentina, which needs a pick', () => {
@@ -464,7 +480,8 @@ describe('ProfileDetailsCardComponent', () => {
       pick(root, 0, 'Uruguay');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
-      expect(emitted).toEqual([{ country: 'UY' }]);
+      // The city belonged to the old country, so it is cleared with it.
+      expect(emitted).toEqual([{ country: 'UY', city: '' }]);
     });
 
     it('blocks the submit and explains when the address is not an allowed network', () => {

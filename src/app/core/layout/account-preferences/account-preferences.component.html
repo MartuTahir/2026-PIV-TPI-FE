@@ -8,10 +8,10 @@
       [value]="appearance()"
       (valueChange)="setAppearance($event)"
     />
-    <span class="pref-label" aria-hidden="true">{{ 'auth.stage.theme' | t }}</span>
+    <span class="pref-label" aria-hidden="true">{{ 'navbar.account.theme' | t }}</span>
     <generic-segmented
       size="sm"
-      [label]="'auth.stage.theme' | t"
+      [label]="'navbar.account.theme' | t"
       [options]="themeOptions()"
       [value]="theme()"
       (valueChange)="setTheme($event)"

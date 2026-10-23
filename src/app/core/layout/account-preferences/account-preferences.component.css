@@ -9,13 +9,6 @@
   background: var(--bg-surface-alt);
 }
 
-.pref-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 /* Style, theme and language share one column, so the three controls are the same width. */
 .pref-switches {
   display: grid;

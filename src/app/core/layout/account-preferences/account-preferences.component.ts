@@ -39,7 +39,7 @@ export class AccountPreferencesComponent {
   protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
+      { value: 'arcade', label: this.i18n.t('navbar.account.arcade') },
       { value: 'sober', label: this.i18n.t('navbar.account.sober') },
     ];
   });
@@ -48,8 +48,8 @@ export class AccountPreferencesComponent {
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'dark', label: this.i18n.t('auth.stage.dark') },
-      { value: 'light', label: this.i18n.t('auth.stage.light') },
+      { value: 'dark', label: this.i18n.t('navbar.account.dark') },
+      { value: 'light', label: this.i18n.t('navbar.account.light') },
     ];
   });
 

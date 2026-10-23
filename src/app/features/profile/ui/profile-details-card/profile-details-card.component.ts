@@ -43,7 +43,6 @@ import {
   countryLabel,
   cityOptions,
   countryOptions,
-  isListedCity,
   timeZoneLabel,
   timeZoneOptions,
 } from '../../data-access/profile-details.options';
@@ -242,10 +241,8 @@ export class ProfileDetailsCardComponent {
     if (control.value !== value) {
       control.setValue(value);
       control.markAsDirty();
-      // A typed city is not one of the list: moving to a country with a list asks for a new pick.
-      if (name === 'country' && !isListedCity(value, this.form.controls.city.value)) {
-        if (cityOptions(value, '')) this.form.controls.city.setValue('');
-      }
+      // The city belonged to the old country: it is picked or typed again for the new one.
+      if (name === 'country') this.form.controls.city.setValue('');
     }
     control.markAsTouched();
   }

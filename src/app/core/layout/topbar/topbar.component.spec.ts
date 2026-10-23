@@ -9,7 +9,7 @@ import { provideSystemSettingsTesting } from '../../config/system-settings/syste
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
-import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
@@ -125,8 +125,12 @@ describe('TopbarComponent', () => {
       button.textContent?.trim(),
     );
 
-    expect(labels).toContain('auth.stage.dark');
-    expect(labels).toContain('auth.stage.light');
+    expect(labels).toContain('navbar.account.dark');
+    expect(labels).toContain('navbar.account.light');
+    // This spec's fake port echoes keys, so check the keys exist in the real dictionary too.
+    const spanish = spanishI18n();
+    expect(spanish.t('navbar.account.dark')).toBe('Oscuro');
+    expect(spanish.t('navbar.account.light')).toBe('Claro');
     expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
