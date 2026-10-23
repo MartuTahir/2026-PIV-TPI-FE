@@ -9,10 +9,14 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { historyAuthorIds, withHistoryAuthors } from '../../data-access/parameter-history.view';
+import { PARAMETER_HISTORY_HELP_TOPICS } from '../../help-topics';
 import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/parameter-history-list.component';
 
 /**
@@ -29,7 +33,9 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     ParameterHistoryListComponent,
+    TPipe,
   ],
   providers: [UserLookupService],
   templateUrl: './parameter-history-page.component.html',
@@ -39,6 +45,10 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
 export class ParameterHistoryPageComponent {
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly i18n = inject(I18nPort);
+
+  /** Help beside the page heading (HC-06); it replaces the line that described the screen. */
+  protected readonly help = PARAMETER_HISTORY_HELP_TOPICS;
 
   /** Parameter key from the `parameters/:key/history` route. */
   readonly key = input('');
@@ -59,20 +69,24 @@ export class ParameterHistoryPageComponent {
   });
 
   /** Newest version first with its author resolved; the first one is the value in force. */
-  readonly versions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
-
-  readonly subtitle = computed(() => {
-    const count = this.historyEntries().length;
-    return `${count} ${count === 1 ? 'versión' : 'versiones'}. Quién cargó cada una y por qué; el historial no se puede editar.`;
+  readonly versions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
   });
 
   readonly errorMessage = computed(() => {
+    this.i18n.lang();
     const error = this.historyResource.error();
     if (!error) {
       return null;
@@ -80,7 +94,7 @@ export class ParameterHistoryPageComponent {
     const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
     return typeof body?.message === 'string' && body.message
       ? body.message
-      : 'No se pudo cargar el historial del parámetro.';
+      : this.i18n.t('admin.backoffice.parameters.history.loadError');
   });
 
   /**

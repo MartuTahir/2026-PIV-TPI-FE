@@ -4,6 +4,11 @@
   height: 100%;
 }
 
+app-cohort-card {
+  display: block;
+  height: 100%;
+}
+
 .dashboard-summary {
   display: grid;
   gap: var(--space-2);
@@ -23,8 +28,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  width: 100%;
 }
 
 .summary-actions a {
-  flex: 1 1 9rem;
+  flex: 1 1 8rem;
 }

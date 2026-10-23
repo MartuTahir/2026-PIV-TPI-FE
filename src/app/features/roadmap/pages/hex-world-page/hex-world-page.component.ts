@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -27,9 +27,11 @@ import {
   defaultIconKeyOf,
   prerequisiteModeOf,
   type Activity,
+  type Connection,
   type IconKey,
   type NodeDetail,
   type Roadmap,
+  type Section,
   type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
@@ -39,9 +41,14 @@ import {
   saveReturnPosition,
 } from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
-import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
+import {
+  worldUnlockOf,
+  worldUnlockWithProgress,
+  prerequisiteRuleMetOf,
+} from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import {
   prerequisitesOf,
   sectionLockState,
@@ -107,8 +114,8 @@ import { MaterialAccessComponent } from '../../ui/material-access/material-acces
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
-import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
   loadUnitContent,
@@ -123,10 +130,14 @@ import {
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   type GenericMenuItem,
   GenericPopover,
+  GenericProgress,
   GenericSkeleton,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 /** How long the controls line stays on screen after entering the unit. */
@@ -159,11 +170,15 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericButton,
     GenericButtonStyle,
     GenericDropdown,
+    GenericIconButton,
     GenericPopover,
+    GenericProgress,
     GenericSkeleton,
     GenericTitle,
+    GenericTooltip,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
@@ -591,6 +606,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly visibleNodeNames = computed(() =>
     visibleNodeNamesOf(this.store.sections(), this.store.progress()),
   );
+  /** Node highlighted by the unit list; null when pointer and focus leave it. */
+  protected readonly hoveredNode = signal<string | null>(null);
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
@@ -637,31 +654,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
-  protected readonly readingProgress = rxResource({
-    params: () => {
-      const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
-        : undefined;
-    },
-    stream: ({ params }) => {
-      if (!params.studentId) {
-        this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
-        return of(undefined);
-      }
-      return this.port
-        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
-        .pipe(catchError(() => of(undefined)));
-    },
+  /** Unit completion includes every read content and completed challenge. */
+  protected readonly unitProgress = computed(() => {
+    const entries = this.unitEntries();
+    return { done: entries.filter(isDone).length, total: entries.length };
   });
 
-  protected readonly readingProgressLabel = computed(() => {
+  /** Accessible progress label kept in sync with the current language. */
+  protected readonly unitProgressText = computed(() => {
     this.i18n.lang();
-    const p = this.readingProgress.value();
-    if (!p) return null;
-    return p.mandatoryTotal === 0
-      ? this.i18n.t('hexWorld.noMandatory')
-      : this.i18n.t('hexWorld.readCount', { read: p.readCount, total: p.mandatoryTotal });
+    return this.i18n.t('unitNodeList.summary', this.unitProgress());
   });
 
   readonly challenge = signal<ModulePlaced | null>(null);
@@ -779,7 +781,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (document.visibilityState !== 'visible' || !this.aid()) return;
     this.store.reload();
     this.unitContent.reload();
-    this.readingProgress.reload();
   };
 
   constructor() {
@@ -807,8 +808,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
     effect(() => {
-      const obj = this.nextObjective();
-      this.world3d.setGuideNode?.(obj?.nodeId ?? null, obj?.status ?? 'ready');
+      const hovered = this.hoveredNode();
+      const objective = this.nextObjective();
+      this.world3d.setGuideNode?.(
+        hovered ?? objective?.nodeId ?? null,
+        hovered ? 'ready' : (objective?.status ?? 'ready'),
+      );
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -948,10 +953,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
-          onHitFogBarrier: () => this.showToast(this.i18n.t('hexWorld.toast.hitFog')),
           onNearNpc: near => this.nearNpc.set(near),
-          isOpenGroup: key => this.isOpenGroup(key),
-          frontierTowerId: () => this.frontierTowerId(),
+          isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
       )
@@ -1236,7 +1239,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
 
     const unreadOpen = attachments.find(
-      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+      a => this.isOpenNode(a.attachmentId) && !visited.has(a.attachmentId),
     );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
@@ -1257,7 +1260,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const derived = worldUnlockOf({
       towerIds,
       connections: this.store.connections(),
-      completed: new Set([...this.visitedIds(), ...this.passedIds()]),
+      completed: this.completedNodeIds(),
       stretchOf: (nodeId: string): string | undefined => {
         const chest = attachments.find(a => a.attachmentId === nodeId);
         if (chest) return chest.moduleId;
@@ -1277,21 +1280,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   /**
-   * Name of the first node the fogged stretch still waits for, outside the stretch itself; undefined
-   * when there is none to name (the generic "previous challenge" message is shown then).
+   * Name of the node the fogged target still waits for; undefined when there is none to name (the
+   * generic "previous challenge" message is shown then). It reads the target's own rule
+   * (`Roadmap.connections`), so a chest with its own prerequisite names that prerequisite and a
+   * tower names whatever outside its own stretch still blocks it.
    */
-  private fogBlockerTitle(frontier: string | null): string | undefined {
-    if (!frontier) return undefined;
-    const attachments = this.layout?.attachments ?? [];
-    const own = new Set([
-      frontier,
-      ...attachments.filter(a => a.moduleId === frontier).map(a => a.attachmentId),
-    ]);
-    const done = new Set([...this.visitedIds(), ...this.passedIds()]);
-    const pending = prerequisitesOf(this.store.connections(), frontier).find(
-      id => !own.has(id) && !done.has(id),
-    );
+  private fogBlockerTitle(nodeId: string): string | undefined {
+    const done = this.completedNodeIds();
+    const pending = prerequisitesOf(this.store.connections(), nodeId).find(id => !done.has(id));
     return pending ? this.activityOf(pending)?.name : undefined;
+  }
+
+  /**
+   * Nodes the student completed: the local visits and passes of this island plus the backend
+   * progress, so a prerequisite completed in another unit also reveals the node that waits for it.
+   */
+  private completedNodeIds(): Set<string> {
+    const backend = (this.store.progress()?.nodes ?? [])
+      .filter(node => node.status === 'completed')
+      .map(node => node.nodeId);
+    return new Set([...this.visitedIds(), ...this.passedIds(), ...backend]);
   }
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
@@ -1299,17 +1307,29 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.worldUnlock().open.size;
   }
 
-  /** First stretch still under the fog, for the engine to anchor the wall; null = none hidden. */
-  frontierTowerId(): string | null {
-    return this.worldUnlock().frontier;
-  }
-
-  isOpenGroup(key: string): boolean {
-    if (key === '__start') return true;
-    if (key === '__end') return this.allComplete();
-    // Start stretch and the chests of a unit without challenges: nothing to unlock them.
-    if (key.startsWith('__')) return true;
-    return this.worldUnlock().open.has(key);
+  /**
+   * Whether a node's fog is revealed. A tower follows the graph-aware `worldUnlock` (backend status
+   * included); a chest with its own rule follows that rule alone, and a chest without one follows
+   * its tower, so the map never hides a reachable node behind a blocked one. Presentation only: the
+   * backend status remains the authority over what can be read or attempted.
+   */
+  isOpenNode(nodeId: string): boolean {
+    if (nodeId === '__end') return this.allComplete();
+    if (nodeId.startsWith('__')) return true;
+    if (!this.isStudentSession()) return true;
+    const layout = this.currentLayout() ?? this.layout;
+    const chest = layout?.attachments.find(a => a.attachmentId === nodeId);
+    if (!chest) return this.worldUnlock().open.has(nodeId);
+    const fogNode = fogNodeOf(chest, chest.moduleId);
+    if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
+    return prerequisiteRuleMetOf(nodeId, {
+      connections: this.store.connections(),
+      completed: this.completedNodeIds(),
+      modeOf: id => {
+        const activity = this.activityOf(id);
+        return activity ? prerequisiteModeOf(activity) : 'AND';
+      },
+    });
   }
 
   /**
@@ -1325,9 +1345,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
     if (trip === 'fogged') {
-      // The wall sits in front of the first stretch whose prerequisites are still pending; the
-      // message names what to complete first, outside that stretch, not the fogged stretch itself.
-      const title = this.fogBlockerTitle(this.worldUnlock().frontier);
+      // The fog marks the blocked nodes on a road that is still walkable; the message names what
+      // this node waits for, outside itself.
+      const title = this.fogBlockerTitle(nodeId);
       this.showToast(
         title
           ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
@@ -1395,7 +1415,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // raced the write and could still read back the pre-read state (T-19.3).
       this.store.markContentRead(m.attachmentId, () => {
         this.unitContent.reload();
-        this.readingProgress.reload();
       });
       this.audio.playUnlock();
       // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
@@ -1668,7 +1687,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     if (exact) {
       const section = exact.sections.find(s => s.id === sectionId)!;
-      return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
+      return {
+        courseCohortId: exact.courseCohortId,
+        section: this.worldUnitOf(section, exact.connections),
+      };
     }
     const fallback = roadmaps.find(r => r.sections.length > 0);
     if (!fallback) return null;
@@ -1679,7 +1701,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         ? sections[num - 1]
         : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
           sections[0]);
-    return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
+    return {
+      courseCohortId: fallback.courseCohortId,
+      section: this.worldUnitOf(section, fallback.connections),
+    };
+  }
+
+  /** The unit as the world draws it, ordered and grouped by the roadmap's own prerequisite graph. */
+  private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
+    return worldSectionOf(section, { connections });
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */

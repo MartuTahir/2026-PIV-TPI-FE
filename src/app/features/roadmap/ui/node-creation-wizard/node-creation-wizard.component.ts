@@ -533,66 +533,7 @@ const NODE_NAME_MIN = 2;
       }
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .pane {
-      display: grid;
-      gap: var(--space-3);
-      margin-top: var(--space-4);
-    }
-    .pane h3 {
-      margin: 0;
-      font-size: var(--fs-lead);
-    }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
-    }
-    .spacer {
-      flex: 1;
-    }
-    .rules-field {
-      display: grid;
-      gap: var(--space-2);
-      margin: 0;
-      padding: var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-    }
-    .rules-field legend {
-      padding: 0 var(--space-1);
-      font-size: var(--fs-small);
-      font-weight: 600;
-    }
-    .field-hint {
-      margin: 0;
-      font-size: var(--fs-micro);
-      color: var(--tpi-text-secondary);
-    }
-    .review {
-      display: grid;
-      gap: 0.375rem;
-      margin: 0;
-    }
-    .review div {
-      display: flex;
-      gap: var(--space-2);
-      font-size: var(--fs-small);
-    }
-    .review dt {
-      min-width: 7rem;
-      opacity: 0.7;
-    }
-    .review dd {
-      margin: 0;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-  `,
+  styleUrl: './node-creation-wizard.component.css',
 })
 export class NodeCreationWizardComponent implements OnInit {
   private readonly i18n = inject(I18nPort);

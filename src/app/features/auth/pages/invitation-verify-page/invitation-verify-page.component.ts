@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -32,7 +32,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
 @Component({
   selector: 'app-invitation-verify-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericInput, TPipe],
+  imports: [AuthShell, GenericButton, GenericCallout, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell [title]="'invitation.verify.title' | t" [subtitle]="subtitle()">
@@ -50,7 +50,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
       }
 
       @if (errorMessage()) {
-        <div class="alert" role="alert">{{ errorMessage() }}</div>
+        <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
       }
 
       <div class="actions">

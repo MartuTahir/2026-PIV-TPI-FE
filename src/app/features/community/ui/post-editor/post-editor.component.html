@@ -1,0 +1,249 @@
+<generic-card padding="md" class="editor-card">
+  <div class="form-header">
+    <generic-title [level]="1">
+      {{
+        (isResolution()
+          ? 'community.postEditor.titleResolution'
+          : 'community.postEditor.titleQuestion'
+        ) | t
+      }}
+    </generic-title>
+    <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
+  </div>
+
+  @if (hasAttemptedSubmit() && errorsList().length > 0) {
+    <div
+      #errorSummaryRef
+      tabindex="-1"
+      class="error-summary-wrapper"
+      role="region"
+      [attr.aria-label]="'community.postEditor.validationSummary' | t"
+    >
+      <generic-callout tone="danger">
+        <strong>{{ 'community.postEditor.validationSummary' | t }}</strong>
+        <ul class="error-summary-list">
+          @for (err of errorsList(); track err) {
+            <li>{{ err }}</li>
+          }
+        </ul>
+      </generic-callout>
+    </div>
+  }
+
+  @if (serverError()) {
+    <generic-callout tone="danger">
+      {{ serverError() }}
+    </generic-callout>
+  }
+  @if (postAlreadyCreated()) {
+    <generic-callout tone="info" role="status">
+      {{ 'community.postEditor.attachmentsPendingNotice' | t }}
+    </generic-callout>
+  }
+
+  <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
+    <!-- Post Type Selector (generic-segmented) -->
+    <div class="field-group">
+      <generic-segmented
+        [label]="'community.postEditor.typeLabel' | t"
+        [options]="typeOptions()"
+        [value]="selectedType()"
+        (valueChange)="onTypeChange($event)"
+      />
+    </div>
+
+    <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
+    @if (isResolution()) {
+      <div class="field-group">
+        @if (hasChallengeOptions() && !manualChallengeInput()) {
+          <generic-select
+            [label]="'community.postEditor.challengeSelectLabel' | t"
+            [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
+            [options]="challengeOptions()"
+            [value]="challengeId()"
+            (valueChange)="challengeId.set($event)"
+            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+            [required]="true"
+            [disabled]="isFormDisabled()"
+          />
+          <div class="challenge-mode-toggle">
+            <button
+              genericButton
+              type="button"
+              variant="link"
+              size="sm"
+              [disabled]="isFormDisabled()"
+              (click)="manualChallengeInput.set(true)"
+            >
+              {{ 'community.postEditor.challengeManualToggle' | t }}
+            </button>
+          </div>
+        } @else {
+          <generic-input
+            [label]="'community.postEditor.challengeLabel' | t"
+            [placeholder]="'community.postEditor.challengePlaceholder' | t"
+            [hint]="'community.postEditor.challengeHint' | t"
+            [value]="challengeId()"
+            (valueChange)="challengeId.set($event)"
+            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+            [required]="true"
+            [disabled]="isFormDisabled()"
+          />
+          @if (hasChallengeOptions()) {
+            <div class="challenge-mode-toggle">
+              <button
+                genericButton
+                type="button"
+                variant="link"
+                size="sm"
+                [disabled]="isFormDisabled()"
+                (click)="manualChallengeInput.set(false)"
+              >
+                {{ 'community.postEditor.challengeListToggle' | t }}
+              </button>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- Target Forum Selector -->
+    <div class="field-group">
+      <generic-select
+        [label]="'community.postEditor.forumLabel' | t"
+        [placeholder]="'community.postEditor.forumPlaceholder' | t"
+        [options]="forumOptions()"
+        [value]="forumId()"
+        (valueChange)="forumId.set($event)"
+        [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
+        [required]="true"
+        [disabled]="isFormDisabled()"
+      />
+    </div>
+
+    <!-- Title Input -->
+    <div class="field-group">
+      <generic-input
+        [label]="'community.postEditor.titleInputLabel' | t"
+        [placeholder]="'community.postEditor.titleInputPlaceholder' | t"
+        [hint]="'community.postEditor.titleHint' | t"
+        [value]="title()"
+        (valueChange)="title.set($event)"
+        [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
+        [required]="true"
+        [disabled]="isFormDisabled()"
+      />
+    </div>
+
+    <!-- Markdown Content Editor with Write / Preview Tabs -->
+    <div class="field-group markdown-editor-group">
+      <generic-tabs
+        #editorTabsRef
+        idPrefix="post-editor"
+        [tabs]="editorTabs()"
+        [activeId]="activeTab()"
+        (activeIdChange)="activeTab.set($event)"
+        [ariaLabel]="'community.postEditor.tabsAriaLabel' | t"
+      />
+
+      <div
+        role="tabpanel"
+        [id]="editorTabsRef.panelId(activeTab())"
+        [attr.aria-labelledby]="editorTabsRef.tabId(activeTab())"
+        class="tabpanel-content"
+      >
+        @if (activeTab() === 'write') {
+          <generic-textarea
+            [label]="'community.postEditor.contentLabel' | t"
+            [placeholder]="'community.postEditor.contentPlaceholder' | t"
+            [value]="content()"
+            (valueChange)="content.set($event)"
+            [error]="hasAttemptedSubmit() ? (contentError() ?? '') : ''"
+            [maxLength]="30000"
+            [showCount]="true"
+            [required]="true"
+            [disabled]="isFormDisabled()"
+          />
+          @if (!isResolution()) {
+            <div class="agent-mention">
+              <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="insertAgentMention()"
+              >
+                {{ 'community.agentNote.mention' | t }}
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="markdown-preview">
+            @if (content().trim(); as text) {
+              <app-community-markdown [source]="text" />
+            } @else {
+              <p class="preview-empty">{{ 'community.postEditor.previewEmpty' | t }}</p>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- The question must exist before the page can request a signed attachment URL. -->
+    <app-post-attachment-upload
+      [items]="attachmentUploads()"
+      [disabled]="loading()"
+      (filesSelected)="attachmentFilesSelected.emit($event)"
+      (removeRequested)="attachmentUploadRemoved.emit($event)"
+    />
+
+    <!-- Tags Input with Badges -->
+    <div class="field-group tags-field-wrapper">
+      <generic-input
+        [label]="'community.postEditor.tagsLabel' | t"
+        [placeholder]="'community.postEditor.tagsPlaceholder' | t"
+        [hint]="'community.postEditor.tagsHint' | t"
+        [value]="tagsInput()"
+        (valueChange)="tagsInput.set($event)"
+        [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
+        [required]="true"
+        [disabled]="isFormDisabled()"
+      />
+      @if (parsedTags().length > 0) {
+        <div class="tag-badges" aria-live="polite">
+          @for (tag of parsedTags(); track tag) {
+            <generic-badge tone="neutral">{{ tag }}</generic-badge>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Form Actions -->
+    <div class="form-actions">
+      <button
+        genericButton
+        type="button"
+        variant="ghost"
+        size="lg"
+        [disabled]="loading()"
+        (click)="onCancel()"
+      >
+        {{ 'community.postEditor.cancel' | t }}
+      </button>
+
+      <button genericButton type="submit" variant="primary" size="lg" [disabled]="loading()">
+        {{
+          (loading()
+            ? 'community.postEditor.submitting'
+            : postAlreadyCreated()
+              ? 'community.postEditor.retryAttachments'
+              : isResolution()
+                ? 'community.postEditor.submitResolution'
+                : 'community.postEditor.submitQuestion'
+          ) | t
+        }}
+      </button>
+    </div>
+  </form>
+</generic-card>

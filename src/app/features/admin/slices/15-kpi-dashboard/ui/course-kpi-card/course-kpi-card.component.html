@@ -21,13 +21,11 @@
     </dl>
 
     <div class="card-actions">
-      <app-course-csv-button
+      <app-kpi-export-menu
         [courseId]="kpi().courseId"
-        [from]="from()"
-        [to]="to()"
-        [disabled]="downloadBlocked()"
+        [disabled]="disabled()"
         [downloading]="downloading()"
-        (download)="download.emit($event)"
+        (exportRequested)="download.emit($event)"
       />
     </div>
   </div>

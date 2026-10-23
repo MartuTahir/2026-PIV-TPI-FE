@@ -8,12 +8,10 @@
   color: var(--tpi-text-secondary);
 }
 
-.alert {
+/* Keeps the error callout apart from the field above and the button below. */
+generic-callout {
+  display: block;
   margin: var(--space-4) 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
-  color: var(--tpi-danger);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
 }
 
 .submit {
