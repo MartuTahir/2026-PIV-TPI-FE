@@ -37,6 +37,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -97,6 +98,7 @@ const DUPLICATE_ITEM_ID = 'duplicate';
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackLinkComponent,
     DatePipe,
     RouterLink,
     TPipe,

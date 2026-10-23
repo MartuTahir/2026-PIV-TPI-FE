@@ -2,14 +2,10 @@
   <!-- One live region for the agent, always mounted so every change is announced. -->
   <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
   <div class="thread-top-nav">
-    <a
-      [routerLink]="['/courses', cohortId(), 'community']"
-      class="back-link"
-      [attr.aria-label]="'community.thread.back' | t"
-    >
-      <generic-icon name="arrow-left" [size]="16" />
-      <span>{{ 'community.thread.back' | t }}</span>
-    </a>
+    <app-back-link
+      [to]="['/courses', cohortId(), 'community']"
+      [label]="'community.thread.back' | t"
+    />
   </div>
 
   @if (isLoading()) {
