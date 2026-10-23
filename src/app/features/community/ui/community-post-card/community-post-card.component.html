@@ -4,21 +4,22 @@
   [style.--cohort-color]="accentColor() | visionColor"
   [attr.aria-labelledby]="titleId()"
 >
-  <div class="marks">
-    <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
-    @if (card().isFeatured) {
-      <span class="featured">
-        <generic-icon name="star" [size]="16" [label]="'community.feed.card.featured' | t" />
-      </span>
-    }
-    @if (card().isHidden) {
-      <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
-    }
+  <div class="head">
+    <h3 class="title" [id]="titleId()">
+      <a class="title-link" [routerLink]="threadLink()">{{ card().title }}</a>
+    </h3>
+    <div class="detail">
+      <generic-badge [tone]="statusTone()" size="md">{{ statusKey() | t }}</generic-badge>
+      @if (card().isFeatured) {
+        <span class="featured">
+          <generic-icon name="star" [size]="16" [label]="'community.feed.card.featured' | t" />
+        </span>
+      }
+      @if (card().isHidden) {
+        <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
+      }
+    </div>
   </div>
-
-  <h3 class="title" [id]="titleId()">
-    <a class="title-link" [routerLink]="threadLink()">{{ card().title }}</a>
-  </h3>
 
   @if (card().tags.length > 0) {
     <ul class="tags" [attr.aria-label]="'community.feed.card.tags' | t">

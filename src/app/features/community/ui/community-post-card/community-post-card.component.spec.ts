@@ -74,6 +74,18 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, 'generic-badge')).toBe(key);
   });
 
+  it('puts the status badge, a size bigger, in a column on the right of the title', () => {
+    const host = render(card({ status: 'answered', isFeatured: true }));
+    const head = host.querySelector('.head');
+    const detail = head?.querySelector(':scope > .detail');
+    const badge = fixture.debugElement.query(By.css('.detail generic-badge'));
+
+    expect(head?.firstElementChild?.matches('h3.title')).toBe(true);
+    expect(head?.lastElementChild).toBe(detail);
+    expect((badge.componentInstance as GenericBadge).size()).toBe('md');
+    expect(detail?.querySelector('.featured')).not.toBeNull();
+  });
+
   it('marks a featured post with a star that has accessible text', () => {
     const featured = render(card({ isFeatured: true }));
     expect(featured.querySelector('.featured [role="img"]')?.getAttribute('aria-label')).toBe(

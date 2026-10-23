@@ -38,8 +38,20 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.marks {
+/*
+ * Title on the left, status on the right (the mock's "main" and "detail" columns). When the card is
+ * too narrow for both, the status wraps below the title instead of squeezing it.
+ */
+.head {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+}
+
+.detail {
+  display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
@@ -56,6 +68,8 @@
 }
 
 .title {
+  flex: 1 1 12rem;
+  min-width: 0;
   margin: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-title-3);

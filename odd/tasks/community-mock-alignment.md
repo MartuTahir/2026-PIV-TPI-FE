@@ -27,8 +27,11 @@ the front (see "Decisions").
 - The thread actions bar (votes, comments, answers, views in the footer) stays as it is: the front is right
   and the mock is wrong (user, 2026-10-23).
 - In the thread, the meta row goes above the title, not below it as the mock shows (user, 2026-10-23).
-- Pending user answer: tags in the feed card (#5) — the user asked for bigger tags on the right, but the mock
-  has them the same size (`tpi-sm`) at the bottom left, with the status badge on the right.
+- Feed card (#5, resolved 2026-10-23): it is the status badge, not the tags, that goes on the right and a bit
+  bigger (`size="md"`, the only larger kit size). Tags keep their place.
+- Round 2 (user, 2026-10-23): author avatar in the feed card; the whole card opens the thread (F-20); «Hacer una
+  pregunta» opens in a right `generic-drawer` like «Nuevo foro». The `/new` route stays for deep links (F-10
+  publishes resolutions from the challenge screen through it).
 
 ## Constraints
 
@@ -45,6 +48,10 @@ the front (see "Decisions").
 - [x] T1 — Forum select in the feed toolbar (route: delegated writer; trigger: 3+ non-trivial files)
 - [x] T2 — Thread meta row above the title (route: delegated writer, same run)
 - [x] T3 — Wider feed, thread and editor pages (route: delegated writer for feed/thread; editor inline, mechanical CSS)
+- [x] T4 — Feed card: status badge on the right, size md (route: delegated writer)
+- [ ] T5 — Feed card: author avatar (route: delegated writer)
+- [ ] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
+- [ ] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
 
 ## Acceptance criteria
 
@@ -53,6 +60,11 @@ the front (see "Decisions").
   keyboard and screen reader can change forum.
 - T2: in the thread header the author/time row and the status badges render before the `h1`.
 - T3: the three page containers no longer cap their width below the layout width.
+- T4: the status badge renders in a right column of the card with `size="md"`.
+- T5: the card byline shows the author avatar left of the name.
+- T6: a click anywhere on the card opens the thread; tags stay separately clickable; one link per card.
+- T7: «Hacer una pregunta» opens the editor in a right drawer on the feed; publishing closes it and shows the new
+  post; closing with unsaved changes asks for confirmation; `/new` still works.
 
 ## Checks
 
@@ -92,7 +104,13 @@ margin: auto }`), outside the authorized surface; removing only the page's `.edi
   margin now `var(--space-4, 1rem) 0`) and from the page's `.editor-top-nav`, so the back link and the form
   share the layout width. Same TDD exception (no layout in jsdom); checked with `check:fast`.
 
+- T4 done. In `community-post-card` the title and the status marks share a `.head` flex row: `h3.title` first
+  (`flex: 1 1 12rem`), then `.detail` (status badge, now `size="md"`, plus the featured star and the hidden
+  mark) on the right. It wraps below the title when the card is too narrow, with no breakpoint needed. The
+  `ui-standardization` status-badge size (`sm`) is overridden by the user's decision (#5). RED: "puts the status
+  badge, a size bigger, in a column on the right of the title": `expected undefined to be true`. GREEN: card
+  spec 23/23. Commit: see `git log` (`fix(community): show the post status on the right of the feed card`).
+
 ## Next step
 
-Pending user decision on the feed card tags (#5). Then visual check in the browser, rebase on `origin/develop`
-and PR (user's decision).
+T4–T7 (round 2).
