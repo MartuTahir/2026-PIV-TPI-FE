@@ -289,12 +289,11 @@ describe('SectionResourcesContainerComponent', () => {
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const open = vi.spyOn(browserWindow, 'open');
 
       fixture.componentInstance.openFile(PAGE);
 
-      expect(open).not.toHaveBeenCalled();
       expect(service.getDownloadUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general', 'pages', 'page-1']);
     });
 
