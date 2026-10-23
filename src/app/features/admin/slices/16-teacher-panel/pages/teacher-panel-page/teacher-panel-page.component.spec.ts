@@ -3094,7 +3094,10 @@ describe('TeacherPanelPageComponent', () => {
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
       // THEN
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      // The notice says why it failed and what to do (ERR-099); this spec translates keys to keys.
+      expect(toastErrorSpy).toHaveBeenCalledWith(
+        'admin.teacherPanel.notice.failed admin.backoffice.errors.messages.server',
+      );
       expect(comp.remindSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
 

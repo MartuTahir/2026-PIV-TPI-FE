@@ -65,11 +65,10 @@ describe('AccountingLoadErrorComponent', () => {
     expect(retryButton()).toBeUndefined();
   });
 
-  it('asks to report a front error with its reference, without a retry', () => {
-    show({ kind: 'client-error', status: 400, requestId: 'req-7' });
+  it('asks to report a front error, without a retry', () => {
+    show({ kind: 'client-error', status: 400 });
 
-    expect(host.textContent).toContain('reportalo con el código de referencia');
-    expect(host.querySelector('.reference')?.textContent).toContain('req-7');
+    expect(host.textContent).toContain('avisale a tu docente');
     expect(retryButton()).toBeUndefined();
   });
 
@@ -88,16 +87,12 @@ describe('AccountingLoadErrorComponent', () => {
     expect(retryButton()).toBeDefined();
   });
 
-  it('shows the request id when the backend sent one', () => {
-    show({ kind: 'unavailable', status: 503, requestId: 'req-42' });
+  it('never shows the request id, even when the backend sent one', () => {
+    const requestId = '3f2b9c1e-8a4d-4e7f-b0c2-9d1a6e5f7b33';
+    show({ kind: 'unknown', status: 500, requestId });
 
-    expect(host.querySelector('.reference')?.textContent).toContain('req-42');
-  });
-
-  it('shows no reference line without a request id', () => {
-    show({ kind: 'unknown', status: 500 });
-
-    expect(host.querySelector('.reference')).toBeNull();
+    expect(host.textContent).toContain('Ocurrió un error inesperado');
+    expect(host.textContent).not.toContain(requestId);
   });
 
   it('emits retry when the student retries', () => {
