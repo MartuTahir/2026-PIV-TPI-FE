@@ -8,6 +8,13 @@
   gap: var(--page-gap);
 }
 
+/* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
+generic-page-loading {
+  display: grid;
+  align-content: center;
+  min-block-size: 50vh;
+}
+
 .page-header {
   display: flex;
   flex-direction: column;
@@ -125,7 +132,8 @@
 }
 
 /* ui-kit#208: a card holding an empty recent list stacks its content, so the empty block below
-   fills the height left under the header and centres its text both ways. */
+   fills the height left under the header and centres its text both ways.
+   ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#208. */
 .wallet ::ng-deep .tpi-card:has(> .recent-empty) {
   display: flex;
   flex-direction: column;

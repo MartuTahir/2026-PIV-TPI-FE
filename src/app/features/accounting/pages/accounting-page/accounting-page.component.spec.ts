@@ -608,10 +608,12 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).not.toHaveBeenCalled();
     });
 
-    it('shows a spinner while the courses load', async () => {
+    it('shows the kit page loading, with its text, while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
-      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+        'Cargando tus cursos...',
+      );
       expect(host.querySelector('app-economy-nav')).toBeNull();
     });
 
@@ -631,7 +633,9 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
       expect(host.querySelector('app-course-switcher')).not.toBeNull();
-      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+        'Cargando tu economía...',
+      );
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
 
