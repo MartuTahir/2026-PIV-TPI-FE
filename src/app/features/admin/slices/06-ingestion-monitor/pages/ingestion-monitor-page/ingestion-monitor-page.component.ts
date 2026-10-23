@@ -65,13 +65,11 @@ function readFine(resource: {
   template: `
     <section class="ingestion-monitor-page">
       <header class="page-head">
-        <div>
+        <div class="title-row">
           <generic-title [level]="1">
             {{ 'admin.backoffice.ingestion.pageTitle' | t }}
           </generic-title>
-          <p class="page-description">
-            {{ 'admin.backoffice.ingestion.pageDescription' | t }}
-          </p>
+          <app-help-hint [topic]="help.dataMonitor" />
         </div>
       </header>
 
@@ -92,11 +90,7 @@ function readFine(resource: {
             [to]="['/admin/ingestion']"
             [label]="'admin.backoffice.ingestion.topics' | t"
           />
-          <!-- The help sits beside the heading, never inside it, so the heading keeps its name. -->
-          <div class="title-row">
-            <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
-            <app-help-hint [topic]="help.events" />
-          </div>
+          <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
@@ -134,10 +128,9 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <!-- The help explains the sources, so it takes the place of a description (HU27). -->
           <div class="title-row">
             <generic-title [level]="2">{{ 'admin.backoffice.ingestion.topics' | t }}</generic-title>
-            <app-help-hint [topic]="help.sources" />
+            <app-help-hint [topic]="help.sourceStates" />
           </div>
         </div>
 
@@ -261,9 +254,7 @@ export class IngestionMonitorPageComponent {
     }
   });
 
-  /** Help of the overview and of the events of a team, beside their headings. */
   protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
-
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent, this.i18n);

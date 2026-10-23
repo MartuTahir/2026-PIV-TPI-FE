@@ -137,7 +137,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -273,7 +273,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  {{ 'courses.common.retry' | t }}
+                  {{ 'common.actions.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>

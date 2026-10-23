@@ -20,7 +20,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SokobanGameStore } from '../../data-access/sokoban-game.store';
 import { SokobanDirection } from '../../data-access/sokoban.models';
 import { SokobanBoardComponent } from '../../ui/sokoban-board/sokoban-board.component';
-import { SokobanConfettiComponent } from '../../ui/sokoban-confetti/sokoban-confetti.component';
+import { ConfettiComponent } from '../../../../../shared/ui/confetti/confetti.component';
 import { SokobanGateDialogComponent } from '../../ui/sokoban-gate-dialog/sokoban-gate-dialog.component';
 import { SokobanSidePanelComponent } from '../../ui/sokoban-side-panel/sokoban-side-panel.component';
 import { SokobanVictoryComponent } from '../../ui/sokoban-victory/sokoban-victory.component';
@@ -62,7 +62,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
     GenericEmptyState,
     GenericPageLoading,
     SokobanBoardComponent,
-    SokobanConfettiComponent,
+    ConfettiComponent,
     SokobanGateDialogComponent,
     SokobanSidePanelComponent,
     SokobanVictoryComponent,

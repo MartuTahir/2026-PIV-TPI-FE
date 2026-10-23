@@ -370,9 +370,7 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigateByUrl(
-        this.scopedPath(`/profile/public/${encodeURIComponent(user.id)}`),
-      );
+      void this.router.navigateByUrl(this.profilePath(user.publicRef ?? user.id));
     } else if (item.id === 'access') {
       if (!this.perms.can('readOrganizationAccess')) return;
       void this.router.navigateByUrl(

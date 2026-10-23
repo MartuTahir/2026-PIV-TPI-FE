@@ -17,12 +17,12 @@
 
   <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
   <p class="tpi-sr-only" role="status">
-    @if (auditResource.isLoading()) {
+    @if (loading()) {
       {{ 'admin.backoffice.audit.table.loading' | t }}
     }
   </p>
 
-  @if (auditResource.isLoading()) {
+  @if (loading()) {
     <div class="table-card tpi-table-wrap" aria-busy="true">
       <div aria-hidden="true">
         <div class="skeleton-row skeleton-head">

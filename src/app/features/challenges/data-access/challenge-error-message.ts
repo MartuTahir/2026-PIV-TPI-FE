@@ -33,11 +33,17 @@ function serverDetail(error: unknown): string {
  * Detail to show inline for a failed challenge request.
  *
  * The HTTP interceptor replaces problem responses with `ApiError`, so its
- * slug-based message wins; a raw response body is still read for failures that
- * never reached the interceptor.
+ * slug-based message wins, unless it stands in for a backend text that was left
+ * out (then the fallback is used); a raw response body is still read for failures
+ * that never reached the interceptor.
  */
 export function challengeErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message && !GENERIC_DETAILS.has(error.message)) {
+  if (
+    error instanceof ApiError &&
+    !error.hidesServerDetail &&
+    error.message &&
+    !GENERIC_DETAILS.has(error.message)
+  ) {
     return error.message;
   }
   return serverDetail(error) || fallback;

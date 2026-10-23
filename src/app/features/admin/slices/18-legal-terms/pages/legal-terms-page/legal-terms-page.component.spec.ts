@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import {
   AdminTermsVersion,
@@ -1490,6 +1491,50 @@ describe('LegalTermsPageComponent', () => {
     // A stray second confirm can't resubmit the stale dates.
     instance.confirmScheduleNotify();
     expect(service.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('never shows the backend wording when the failure carries no contract code', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    const problem = (code?: string): ProblemDetails =>
+      ({ type: 'urn:x', title: 'T', status: 409, detail: 'raw backend detail', code }) as never;
+
+    (service.schedule as ReturnType<typeof vi.fn>).mockReturnValue(
+      throwError(() => new ApiError(problem(), null)),
+    );
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
+    expect(instance.scheduleError()).toBe('admin.legalTerms.errors.scheduleFailed');
+
+    (service.schedule as ReturnType<typeof vi.fn>).mockReturnValue(
+      throwError(() => new ApiError(problem('USERS_TERMS_VERSION_NOT_DRAFT'), null, 'resolved')),
+    );
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
+    expect(instance.scheduleError()).toBe('resolved');
+  });
+
+  it('names a version without a code by its draft label, never by its id', async () => {
+    const { fixture } = await createFixture([CODELESS, ACTIVE]);
+    const instance = fixture.componentInstance as unknown as {
+      openReading: (version: AdminTermsVersion) => void;
+      rowMenuLabel: (version: AdminTermsVersion) => string;
+    };
+    instance.openReading(CODELESS);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const root = elementOf(fixture);
+    const everything = [
+      root.textContent ?? '',
+      ...Array.from(root.querySelectorAll('*')).flatMap(node =>
+        Array.from(node.attributes).map(attribute => attribute.value),
+      ),
+      instance.rowMenuLabel(CODELESS),
+    ].join('\n');
+    expect(everything).not.toContain('d9');
   });
 
   it('bounds effectiveFrom to tomorrow-30 days when there is no ACTIVE version yet', async () => {

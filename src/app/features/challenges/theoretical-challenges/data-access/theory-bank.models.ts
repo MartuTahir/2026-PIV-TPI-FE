@@ -286,6 +286,33 @@ export const countClozeBlanks = (text: string): number => text.split(CLOZE_BLANK
  */
 export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK);
 
+/**
+ * A blank as the professor types it: a run of three or more underscores anywhere (the
+ * marker as it always was), or one or two underscores standing alone, with no letter,
+ * digit or underscore touching them. So `_`, `__` and `___` are all one blank, while
+ * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
+ * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
+ */
+const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Number of blanks in a text as the professor typed it: each run of underscores
+ * that {@link TYPED_BLANK_PATTERN} takes for a blank.
+ * @param text the text in the editor
+ * @returns how many blanks it has
+ */
+export const countTypedBlanks = (text: string): number =>
+  (text.match(TYPED_BLANK_PATTERN) ?? []).length;
+
+/**
+ * Rewrites every blank the professor typed to the canonical {@link CLOZE_BLANK}, which is
+ * the only marker the service and the student's view understand.
+ * @param text the text in the editor
+ * @returns the text to send, with one `___` per blank
+ */
+export const normalizeTypedBlanks = (text: string): string =>
+  text.replace(TYPED_BLANK_PATTERN, CLOZE_BLANK);
+
 /** Most variables a calculated question declares (`CalculatedDefinitionRules`). */
 export const CALCULATED_MAX_VARIABLES = 10;
 

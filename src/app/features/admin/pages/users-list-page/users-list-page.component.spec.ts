@@ -17,6 +17,7 @@ import { SEARCH_DEBOUNCE_MS, UsersListPageComponent } from './users-list-page.co
 function buildUsers(count: number): AdminUser[] {
   return Array.from({ length: count }, (_, i): AdminUser => ({
     id: `u-${i}`,
+    publicRef: `ref-${i}`,
     firstNames: `Nombre${i}`,
     lastNames: 'Apellido',
     email: `user${i}@example.com`,
@@ -199,7 +200,7 @@ describe('UsersListPageComponent', () => {
   it('links the name of each user to their profile', async () => {
     await load(buildUsers(25));
     const link = rows()[0].querySelector<HTMLAnchorElement>('a.user-link');
-    expect(link?.getAttribute('href')).toBe('/profile/public/u-24');
+    expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
   });
 
   it('opens account access inside the active organization from the user list', async () => {

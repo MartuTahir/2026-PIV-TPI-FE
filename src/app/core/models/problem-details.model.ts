@@ -1,3 +1,4 @@
+import type { I18nParams } from '../i18n/i18n.models';
 import type { I18nPort } from '../i18n/i18n.port';
 
 /** One invalid field of a validation error (`errors[]` of the common error contract). */
@@ -313,12 +314,92 @@ export function translatedAgreedMessage(
   return i18n.has(key) ? i18n.t(key) : undefined;
 }
 
+/** i18n key holding the user-facing text of a contract `code`. */
+export function errorCodeMessageKey(code: string): string {
+  return `errors.byCode.${code}`;
+}
+
+/** i18n key holding the text for an HTTP status that has no text of its own (`5xx` for 500+). */
+export function errorStatusMessageKey(status: number): string {
+  return `errors.byStatus.${status >= 500 ? '5xx' : status}`;
+}
+
+/** Keeps the `params` of the contract that a translation can interpolate (strings and numbers). */
+function interpolableParams(params: ProblemDetails['params']): I18nParams {
+  const result: I18nParams = {};
+  for (const [name, value] of Object.entries(params ?? {})) {
+    if (typeof value === 'string' || typeof value === 'number') result[name] = value;
+  }
+  return result;
+}
+
+/**
+ * Whether the `detail` of this error is meant to reach the user: field validation names the
+ * offending field, which a generic text would lose.
+ */
+function keepsServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return slug === 'validation' || (problem.code?.startsWith('VALIDATION_') ?? false);
+}
+
+/**
+ * The user-facing text of an error, in the language the user picked, without ever showing the
+ * backend's own `detail` (it is not translated and may name internals) once the service sends a
+ * `code`. Order:
+ * 1. `errors.byCode.<code>` — one entry per code, interpolating the contract `params`;
+ * 2. `errors.byType.<slug>` — the agreed text of a legacy type;
+ * 3. `errors.byStatus.<status>` — a text for the HTTP status;
+ * 4. `errors.unexpected`.
+ *
+ * A body without `code` (a service that has not migrated) and without an agreed type gets the
+ * same text by status: its `detail` is just as untranslated and may name internals.
+ *
+ * Returns `undefined` when the i18n layer is missing or loading, and for the errors that keep the
+ * server detail (field validation) — `ApiError` then decides the text.
+ */
+export function resolveErrorMessage(
+  i18n: I18nPort | null,
+  problem: ProblemDetails,
+  slug: ErrorTypeSlug | null,
+): string | undefined {
+  if (!i18n) return undefined;
+  const code = problem.code ?? null;
+  if (code) {
+    const key = errorCodeMessageKey(code);
+    if (i18n.has(key)) return i18n.t(key, interpolableParams(problem.params));
+  }
+  const agreed = translatedAgreedMessage(i18n, slug);
+  if (agreed) return agreed;
+  if (keepsServerDetail(problem, slug)) return undefined;
+  // Dictionary still loading: keep the previous behaviour rather than showing a raw key.
+  if (!i18n.has('errors.unexpected')) return undefined;
+  const statusKey = errorStatusMessageKey(problem.status);
+  return i18n.has(statusKey) ? i18n.t(statusKey) : i18n.t('errors.unexpected');
+}
+
+/**
+ * Used when nothing can tell the person more and no dictionary is loaded yet: the backend text of an
+ * unmigrated error is not shown. It mirrors `errors.unexpected` of `es.json`, like `ERROR_MESSAGES`
+ * mirrors `errors.byType`; the spec keeps both equal.
+ */
+export const GENERIC_ERROR_MESSAGE =
+  'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.';
+
+/**
+ * Whether the backend's own text must stay out of the message: an error with neither a `code` nor
+ * an agreed type has an untranslated `detail` that may name internals. Field validation keeps it.
+ */
+function hidesServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return !problem.code && !hasAgreedMessage(slug) && !keepsServerDetail(problem, slug);
+}
+
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
   /** The contract `code`, or `null` while the service has not migrated. Use it to pick texts. */
   public readonly code: string | null;
   public readonly params: Readonly<Record<string, unknown>>;
   public readonly errors: readonly ProblemFieldError[];
+  /** True when `message` stands in for a backend text that was left out: callers may use their own. */
+  public readonly hidesServerDetail: boolean;
 
   /** `message`: the agreed message already translated; the Spanish one when left out. */
   constructor(
@@ -327,8 +408,13 @@ export class ApiError extends Error {
     message?: string,
   ) {
     super(
-      message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
+      message ??
+        (slug ? ERROR_MESSAGES[slug] : undefined) ??
+        (hidesServerDetail(problem, slug)
+          ? GENERIC_ERROR_MESSAGE
+          : problem.detail || problem.title),
     );
+    this.hidesServerDetail = hidesServerDetail(problem, slug);
     this.code = problem.code ?? null;
     this.params = problem.params ?? {};
     this.errors = problem.errors ?? [];

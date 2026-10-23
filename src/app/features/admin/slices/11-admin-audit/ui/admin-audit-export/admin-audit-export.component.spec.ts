@@ -48,7 +48,7 @@ describe('AdminAuditExportComponent', () => {
     // THEN
     expect(host().querySelector('generic-dropdown')?.textContent).toContain('Exportar');
     expect(host().querySelector('[role=group]')?.getAttribute('aria-label')).toContain(
-      `hasta ${MAX_EXPORT_ROWS} registros`,
+      `JSON y CSV hasta ${MAX_EXPORT_ROWS} registros`,
     );
   });
 
@@ -59,9 +59,10 @@ describe('AdminAuditExportComponent', () => {
     // WHEN
     pickFormat('CSV');
     pickFormat('JSON');
+    pickFormat('PDF');
 
     // THEN
-    expect(requested).toEqual(['csv', 'json']);
+    expect(requested).toEqual(['csv', 'json', 'pdf']);
   });
 
   it('render_disabled_showsADisabledButtonInsteadOfTheMenu', () => {

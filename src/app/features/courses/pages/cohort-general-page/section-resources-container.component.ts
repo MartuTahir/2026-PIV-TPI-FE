@@ -96,6 +96,18 @@ export class SectionResourcesContainerComponent {
     ),
   );
 
+  /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
+  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+
+  isCompleted(node: Activity): boolean {
+    return this.completedNodeIds().has(node.id);
+  }
+
+  /** Opens the student's attempt history without starting or resuming an attempt. */
+  viewAttempts(): void {
+    void this.router.navigate(['/attempts']);
+  }
+
   /**
    * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
    * attempt screen can offer a way back to that unit in the roadmap.

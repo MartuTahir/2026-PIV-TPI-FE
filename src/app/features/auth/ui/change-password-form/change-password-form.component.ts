@@ -113,7 +113,7 @@ export class ChangePasswordFormComponent {
           } else if (error.slug === 'validation') {
             this.errorMessage.set(this.i18n.t('auth.changePassword.errors.policy'));
           } else {
-            this.errorMessage.set(error.message);
+            this.errorMessage.set(this.i18n.t('auth.changePassword.errors.generic'));
           }
         } else {
           this.errorMessage.set(this.i18n.t('auth.changePassword.errors.generic'));

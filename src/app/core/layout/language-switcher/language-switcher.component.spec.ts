@@ -19,8 +19,8 @@ describe('LanguageSwitcherComponent', () => {
       providers: [
         provideFakeI18n({
           'navbar.language': 'Idioma',
-          'navbar.languages.es': 'ESPAÑOL',
-          'navbar.languages.en': 'INGLÉS',
+          'navbar.languages.es': 'Español',
+          'navbar.languages.en': 'Inglés',
         }),
       ],
     });
@@ -36,7 +36,7 @@ describe('LanguageSwitcherComponent', () => {
   it('names each language in full, in the active language, with the active one selected', () => {
     const labels = Array.from(getSelect().options).map(option => option.textContent?.trim());
 
-    expect(labels).toEqual(['ESPAÑOL', 'INGLÉS']);
+    expect(labels).toEqual(['Español', 'Inglés']);
     expect(getSelect().value).toBe('es');
   });
 

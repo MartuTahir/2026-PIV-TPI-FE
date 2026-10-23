@@ -288,6 +288,8 @@ export interface MeResponse {
  */
 export interface PublicProfile {
   id: string;
+  /** Opaque reference for public URLs, so that they do not carry the internal id. */
+  publicRef?: string | null;
   firstNames: string;
   lastNames: string;
   githubUsername?: string;

@@ -34,7 +34,12 @@ import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
+import {
+  errorCode,
+  errorDetail,
+  errorStatus,
+  nameConflictOf,
+} from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -91,8 +96,21 @@ function activationErrorKey(error: HttpErrorResponse): string {
   return 'courses.settings.activationErrors.generic';
 }
 
-/** Maps a failed configuration update to the i18n key of a message the user can act on. */
+/** Configuration rules the backend reports with a specific `code`. */
+const CONFIGURATION_CODE_KEYS: Readonly<Record<string, string>> = {
+  COURSE_ENROLLMENT_PERIOD_INVALID: 'courses.settings.configErrors.enrollmentPeriod',
+  COURSE_MAX_STUDENTS_BELOW_ENROLLED: 'courses.settings.configErrors.maxStudents',
+  COURSE_COHORT_NAME_TAKEN: 'courses.settings.configErrors.duplicateName',
+};
+
+/**
+ * Maps a failed configuration update to the i18n key of a message the user can act on. The
+ * `code` decides; the backend detail is only matched (never shown) for deployments that do not
+ * send the code yet.
+ */
 function configurationErrorKey(error: unknown): string {
+  const byCode = CONFIGURATION_CODE_KEYS[errorCode(error) ?? ''];
+  if (byCode) return byCode;
   const detail = errorDetail(error, '');
   switch (errorStatus(error)) {
     case 400:
@@ -215,7 +233,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (cloneError()) {
-        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
           <p>{{ cloneError() }}</p>
         </generic-callout>
       }
@@ -227,7 +245,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
@@ -245,13 +263,13 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }

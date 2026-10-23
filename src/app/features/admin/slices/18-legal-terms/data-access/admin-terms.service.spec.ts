@@ -51,6 +51,21 @@ describe('AdminTermsService', () => {
     expect(created).toEqual({ id: 'new1' });
   });
 
+  it('omits version_code when the draft has none yet (blank), instead of sending ""', () => {
+    service
+      .create({
+        versionCode: '',
+        sections: { STUDENT: { es: 'texto' }, PROFESSOR: {}, GESTOR: {}, ADMIN: {} },
+        changeSummary: { es: 'resumen' },
+      })
+      .subscribe();
+    const req = http.expectOne('/api/users/admin/legal/terms-versions');
+    // Regression: `""` made the backend answer 400 VALIDATION_REQUIRED on version_code, which the
+    // page showed as the misleading "falta algo en el idioma de resguardo".
+    expect(req.request.body).not.toHaveProperty('version_code');
+    req.flush({ id: 'new1' }, { status: 201, statusText: 'Created' });
+  });
+
   it('updates a draft with PATCH /admin/legal/terms-versions/{id}, without version_code', () => {
     let completed = false;
     let errored: unknown;

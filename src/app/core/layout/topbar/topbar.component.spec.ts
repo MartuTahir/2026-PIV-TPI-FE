@@ -5,12 +5,11 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VisionService } from '../../a11y/vision.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
-import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { meWithRole } from '../../../testing/me-with-role.testing';
 import { TokenStoreService } from '../../services/token-store.service';
 import { TopbarComponent } from './topbar.component';
@@ -173,24 +172,20 @@ describe('TopbarComponent', () => {
     });
   });
 
-  it('turns the color blind mode on and off from the account menu', () => {
-    localStorage.removeItem('tpi-vision');
-    const vision = TestBed.inject(VisionService);
-    vision.set('default');
+  it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
-    const toggle = menu()!.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+    const labels = Array.from(menu()!.querySelectorAll('generic-segmented button')).map(button =>
+      button.textContent?.trim(),
+    );
 
-    expect(toggle.checked).toBe(false);
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('colorblind');
-    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
-
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('default');
-    expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
+    expect(labels).toContain('navbar.account.dark');
+    expect(labels).toContain('navbar.account.light');
+    // This spec's fake port echoes keys, so check the keys exist in the real dictionary too.
+    const spanish = spanishI18n();
+    expect(spanish.t('navbar.account.dark')).toBe('Oscuro');
+    expect(spanish.t('navbar.account.light')).toBe('Claro');
+    expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
   it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {

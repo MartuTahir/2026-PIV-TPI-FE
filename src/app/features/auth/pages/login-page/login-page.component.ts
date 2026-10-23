@@ -76,9 +76,8 @@ export class LoginPageComponent {
   });
 
   protected readonly loading = signal(false);
-  /** i18n key of the error to show, or `detail` to show the backend's own message. */
+  /** i18n key of the error to show. */
   protected readonly errorKey = signal<string | null>(null);
-  protected readonly errorDetail = signal('');
   protected readonly retryAfter = signal<number | null>(null);
   protected readonly showPlatformOrganizationHelp = isPlatformNamespace(this.router);
   protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
@@ -177,8 +176,7 @@ export class LoginPageComponent {
               this.errorKey.set('auth.login.errors.validation');
               break;
             default:
-              this.errorDetail.set(error.message);
-              this.errorKey.set('detail');
+              this.errorKey.set('auth.login.errors.generic');
           }
         },
       });

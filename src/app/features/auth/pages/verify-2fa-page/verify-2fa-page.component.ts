@@ -159,7 +159,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
       );
       return;
     }
-    this.errorMessage.set(error.message);
+    this.errorMessage.set(this.i18n.t('auth.verify.errors.resendFailed'));
   }
 
   ngOnDestroy(): void {
@@ -301,7 +301,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
                 }),
               );
             } else {
-              this.errorMessage.set(error.message);
+              this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
             }
           } else {
             this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));

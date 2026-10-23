@@ -386,12 +386,75 @@ describe('KpiDashboardPageComponent', () => {
       expect(host().querySelectorAll('.star-row').length).toBe(0);
     });
 
-    it('does not mistake it for an insufficient sample or a survey that is still open', () => {
-      kpi.set(NO_DATA_KPI);
+    it.each([
+      ['insufficient sample', { insufficientSample: true }],
+      ['survey still open', { availableAfterCourseClose: true }],
+    ])('does not mistake it for a %s even when a flag says so', (_name, flag) => {
+      // GIVEN the status says there is no data and a flag contradicts it
+      kpi.set({ ...NO_DATA_KPI, ...flag });
+
+      // WHEN
       fixture.detectChanges();
 
+      // THEN the status wins: the empty state shows and no notice does
+      expect(host().textContent).toContain('Sin datos todavía');
       expect(host().textContent).not.toContain('Muestra insuficiente');
       expect(host().textContent).not.toContain('Disponible al cierre del curso');
+    });
+
+    it('takes the insufficient-sample notice from the status, not from the flag', () => {
+      kpi.set({ ...NO_DATA_KPI, responses: 3, status: 'INSUFFICIENT_SAMPLE' });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Muestra insuficiente');
+      expect(host().textContent).not.toContain('Sin datos todavía');
+      expect(host().querySelector('.kpi-distribution')).toBeNull();
+    });
+
+    it('takes the survey-still-open notice from the status, not from the flag', () => {
+      kpi.set({ ...NO_DATA_KPI, responses: 20, status: 'AVAILABLE_AFTER_COURSE_CLOSE' });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Disponible al cierre del curso');
+      expect(host().textContent).not.toContain('Sin datos todavía');
+      expect(host().querySelector('.kpi-distribution')).toBeNull();
+    });
+
+    describe('as the backend answers it: no course has KPIs either', () => {
+      beforeEach(() => {
+        kpi.set(NO_DATA_KPI);
+        courseKpis.set([]);
+        fixture.detectChanges();
+      });
+
+      it('shows the empty state and no date toolbar, course picker or download menu', () => {
+        expect(host().textContent).toContain('Sin datos todavía');
+        expect(host().querySelector('.export-toolbar')).toBeNull();
+        expect(host().querySelector('app-course-picker')).toBeNull();
+        expect(host().querySelector('app-kpi-export-menu')).toBeNull();
+      });
+
+      it('tells in Cursos that no course has KPIs', () => {
+        const coursesTab = Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+          tab => tab.textContent?.trim() === 'Cursos',
+        );
+        expect(coursesTab, 'the "Cursos" tab').toBeDefined();
+
+        coursesTab?.click();
+        fixture.detectChanges();
+
+        expect(host().textContent).toContain('Sin cursos con KPIs');
+        expect(host().querySelectorAll('app-course-kpi-card').length).toBe(0);
+      });
+    });
+
+    it('shows the error and not the empty state when the load failed', () => {
+      kpi.set(NO_DATA_KPI);
+      loadError.set(new Error('boom'));
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Error al cargar KPIs');
+      expect(host().textContent).not.toContain('Sin datos todavía');
     });
 
     it('reads it from the KPI alone while the backend sends no status yet', () => {

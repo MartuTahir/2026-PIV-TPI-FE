@@ -16,7 +16,7 @@ import {
   ErrorTypeSlug,
   problemSlug,
   toProblemDetails,
-  translatedAgreedMessage,
+  resolveErrorMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -162,7 +162,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => error);
     }
     const slug = problemSlug(problem);
-    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
+    const apiError = new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug));
 
     switch (slug) {
       case 'session-closed':

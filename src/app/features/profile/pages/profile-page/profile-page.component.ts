@@ -65,10 +65,6 @@ import {
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
-import {
-  defaultNotificationPreferences,
-  NotificationPreferenceKey,
-} from '../../data-access/notification-preferences.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
@@ -94,7 +90,6 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
-import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -162,7 +157,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
-    PersonalNotificationPreferencesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -195,10 +189,6 @@ export class ProfilePageComponent {
   protected readonly enrollmentsLoading = signal(false);
   /** Pending whitelist requests for admins; `null` while unknown. */
   protected readonly pendingRequests = signal<number | null>(null);
-  protected readonly notificationPreferences = signal(defaultNotificationPreferences());
-  protected readonly notificationPreferencesLoading = signal(true);
-  protected readonly notificationPreferenceSaving = signal<NotificationPreferenceKey | null>(null);
-  protected readonly notificationPreferencesError = signal('');
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -387,8 +377,6 @@ export class ProfilePageComponent {
       this.activeTab.set(requestedTab);
     }
 
-    this.loadNotificationPreferences();
-
     // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
     // tab points to a visually hidden sentence for as long as there is news.
     afterRenderEffect(() => {
@@ -457,59 +445,6 @@ export class ProfilePageComponent {
           ),
         );
     }
-  }
-
-  protected changeNotificationPreference(key: NotificationPreferenceKey, enabled: boolean): void {
-    if (this.notificationPreferenceSaving()) return;
-    const previous = this.notificationPreferences()[key];
-    this.notificationPreferences.update(current => ({ ...current, [key]: enabled }));
-    this.notificationPreferencesError.set('');
-    this.notificationPreferenceSaving.set(key);
-    this.profileService.updateNotificationPreference(key, enabled).subscribe({
-      next: response => {
-        this.notificationPreferences.update(current => {
-          const next = { ...current };
-          for (const preference of response.preferences) {
-            next[preference.key] = preference.enabled;
-          }
-          return next;
-        });
-        this.notificationPreferenceSaving.set(null);
-      },
-      error: (error: unknown) => {
-        this.notificationPreferences.update(current => ({ ...current, [key]: previous }));
-        this.notificationPreferenceSaving.set(null);
-        this.notificationPreferencesError.set(this.notificationPreferenceError(error, false));
-      },
-    });
-  }
-
-  private loadNotificationPreferences(): void {
-    this.profileService.notificationPreferences().subscribe({
-      next: response => {
-        const preferences = { ...defaultNotificationPreferences() };
-        for (const preference of response.preferences) {
-          preferences[preference.key] = preference.enabled;
-        }
-        this.notificationPreferences.set(preferences);
-        this.notificationPreferencesLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.notificationPreferencesLoading.set(false);
-        this.notificationPreferencesError.set(this.notificationPreferenceError(error, true));
-      },
-    });
-  }
-
-  private notificationPreferenceError(error: unknown, isLoad: boolean): string {
-    if (error instanceof ApiError && error.slug === 'validation') {
-      return this.i18n.t('profile.notificationPreferences.errors.invalid');
-    }
-    return this.i18n.t(
-      isLoad
-        ? 'profile.notificationPreferences.errors.load'
-        : 'profile.notificationPreferences.errors.save',
-    );
   }
 
   protected setTheme(theme: string): void {
