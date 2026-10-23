@@ -2793,7 +2793,11 @@
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
-      "httpError": "No pudimos enviar el enlace",
+      "httpError": "No pudimos enviar el enlace al correo secundario. Probá de nuevo en unos minutos.",
+      "errors": {
+        "tooManyAttempts": "Pediste el enlace varias veces seguidas. Esperá {{ minutes }} min y probá de nuevo.",
+        "generic": "Revisá que el correo esté bien escrito y probá de nuevo en unos minutos."
+      },
       "title": "Recuperar contraseña",
       "subtitle": "Te enviamos un enlace para restablecerla",
       "emailValid": "Ingresá un email válido.",

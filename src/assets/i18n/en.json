@@ -2793,7 +2793,11 @@
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
-      "httpError": "We couldn't send the link",
+      "httpError": "We couldn't send the link to your backup email. Try again in a few minutes.",
+      "errors": {
+        "tooManyAttempts": "You requested the link several times in a row. Wait {{ minutes }} min and try again.",
+        "generic": "Check that the email is spelled correctly and try again in a few minutes."
+      },
       "title": "Reset password",
       "subtitle": "We will send you a link to reset it",
       "emailValid": "Enter a valid email address.",
