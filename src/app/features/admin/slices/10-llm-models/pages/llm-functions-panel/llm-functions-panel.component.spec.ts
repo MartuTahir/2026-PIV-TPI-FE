@@ -491,6 +491,26 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.busy().MODERATOR).toBe(false);
   });
 
+  it('aProviderDetailIsSuppressedAndTheAssignmentFailureIsLocalized', () => {
+    render();
+    providers['registerModel'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { detail: 'Model 3fa85f64-5717-4562-b3fc-2c963f66afa6 is not served' },
+          }),
+      ),
+    );
+
+    panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+    );
+  });
+
   it('testingAModelRunsItsProviderTest', () => {
     render();
 

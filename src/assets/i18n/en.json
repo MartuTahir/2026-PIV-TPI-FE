@@ -584,6 +584,58 @@
           "description": "Activity recorded during the attempt, shown with the same evidence panel used in the tracking."
         }
       }
+    },
+    "gradingFeedback": {
+      "title": "Automatic feedback",
+      "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
+      "grade": "Evaluator grade: {{ grade }}",
+      "teacherModified": "Reviewed by the course staff",
+      "publishedAt": "Published on {{ date }}",
+      "draftBadge": "Unpublished draft",
+      "draftNotice": "The student still sees the last publication. The changes appear when you publish the draft.",
+      "openDraft": "Open draft",
+      "openDraftHint": "You can adjust the texts and comments of the automatic feedback. The student never sees the draft.",
+      "emptyTitle": "No automatic feedback has been published yet",
+      "emptyBody": "When the evaluator finishes, the feedback appears here with its grade, criteria and comments.",
+      "summaryTitle": "Summary",
+      "criteriaTitle": "By criterion",
+      "commentsTitle": "Code comments",
+      "editorTitle": "Edit the feedback",
+      "summaryLabel": "General summary",
+      "summaryHint": "A message that frames the whole feedback.",
+      "commentBodyLabel": "Comment",
+      "removeComment": "Remove comment",
+      "willRemove": "It is removed when published.",
+      "undoRemove": "Keep it",
+      "addCommentTitle": "Add a comment",
+      "addCommentHint": "The file and lines are validated against the saved submission.",
+      "noCriterion": "General observation",
+      "criterionField": "Criterion",
+      "pathField": "File",
+      "pathPlaceholder": "src/Calculator.java",
+      "startLine": "Start line",
+      "endLine": "End line",
+      "addComment": "Add comment",
+      "save": "Save changes",
+      "publish": "Publish",
+      "discard": "Discard draft",
+      "cancel": "Cancel",
+      "discardTitle": "Discard the draft",
+      "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
+      "errors": {
+        "validation": "Check the file, the lines and the comment.",
+        "forbidden": "You do not have permission to review this submission.",
+        "notFound": "We could not find the submission or the feedback. Reload the page.",
+        "conflictSave": "The draft could not be saved because it changed while you were editing it. Reload the page.",
+        "conflictPublish": "It could not be published: the draft needs at least one comment or changed while you were editing it.",
+        "serviceDown": "The evaluation service is not responding. Try again in a moment.",
+        "failed": "The action could not be completed. Try again.",
+        "pathRequired": "Name the file of the comment.",
+        "bodyRequired": "Write the comment before adding it.",
+        "startLine": "The start line must be a number greater than or equal to 1.",
+        "endLine": "The end line must be greater than or equal to the start line."
+      },
+      "requiredText": "This text cannot be left empty."
     }
   },
   "challengeForm": {
@@ -6198,6 +6250,9 @@
         "saveFailed": "We couldn't save the report template. Try again.",
         "runErrorPrefix": "The report could not be generated:",
         "runFailed": "We couldn't generate the report. Try again.",
+        "connectionFailed": "We couldn't connect to the server. Check your connection and try again.",
+        "permissionDenied": "You don't have permission to perform this action.",
+        "notFound": "We couldn't find what you were looking for.",
         "running": "Generating the report…"
       },
       "results": {
@@ -7171,7 +7226,6 @@
         "pageTitle": "Data monitor",
         "pageDescription": "Real-time monitoring of event freshness and ingestion across different topics and services.",
         "topics": "Topics",
-        "topicsDescription": "Event producer sources and services monitored by the administrator.",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
         "eventsFailed": "Could not update events; displaying the latest received.",
@@ -7619,6 +7673,7 @@
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason:",
+          "support": "Technical details (support)",
           "trace": "Trace",
           "noTrace": "No trace recorded",
           "copyTrace": "Copy trace",
@@ -8037,12 +8092,14 @@
         "help": {
           "title": "How to read a run",
           "summary": "A lower MAE is better",
-          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
-          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
-          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
-          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
-          "RUNNING": "Running: the calibration is still executing.",
-          "QUEUED": "Queued: waiting for its turn to run."
+          "mae": "Average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "The model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "The model strays too far from the reference grades. Try another model.",
+          "ERROR": "The run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "The calibration is still executing.",
+          "QUEUED": "Waiting for its turn to run.",
+          "CANCELLED": "The run stopped before finishing and has no verdict.",
+          "EXPIRED": "It had passed, but its evidence is out of date: there is a new rubric or golden set, or its term ran out. It does not mean the model got worse."
         },
         "close": "Close",
         "failureTitle": "Why it did not finish",
@@ -8062,7 +8119,8 @@
           "error": "Failed",
           "inProgress": "In progress",
           "queued": "Queued",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "expired": "Expired"
         }
       },
       "verdict": {
@@ -8144,6 +8202,14 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "help": {
+        "teacherPanel": {
+          "title": "Teacher panel",
+          "step1": "The panel lists the students of the course with their academic risk level, to know who to support first.",
+          "step2": "Risk rises with days without activity (from 5, medium; over 10, high) and failed challenges (from 40%, medium; over 60%, high).",
+          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
+        }
+      },
       "actions": {
         "passedSingle": "Passed 1 challenge",
         "passedPlural": "Passed {{ count }} challenges",
@@ -8670,6 +8736,28 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      }
+    },
+    "ingestion": {
+      "help": {
+        "sources": {
+          "title": "Topics",
+          "step1": "Each card, or row in the table view, is a topic that sends events to the Backoffice; the ones that need attention come first.",
+          "step2": "“Processed” are the accepted events; “Duplicates”, the discarded redeliveries; “with error” (“Errors” in the table), the ones that could not be processed.",
+          "step3": "“in the last hour” counts the processed events of the last 60 minutes; the error rate (“Error ratio” in the table) is all-time and leaves duplicates out."
+        },
+        "health": {
+          "title": "Topic states",
+          "step1": "The state tells whether a topic sends events on time and without failures: “Al día”, “Atrasado”, “Sin eventos” or “Con errores”.",
+          "step2": "“Atrasado” means more minutes than the threshold (PAR-23, 15 by default) without receiving events; “Sin eventos”, that no valid one has arrived yet.",
+          "step3": "“Con errores” means on time but with more than 5 % of its events failed; if it is also late, “Atrasado” is shown."
+        },
+        "events": {
+          "title": "Topic events",
+          "step1": "These are the latest events the Backoffice accepted from this topic, up to 50.",
+          "step2": "“Registration Date” is the date and time each event reached the Backoffice; “Event” says what happened, with a readable name.",
+          "step3": "Duplicates and failed events are not listed: they only add to the topic's counters, on its card or in the table."
+        }
       }
     }
   },
@@ -15409,7 +15497,11 @@
     "legendMandatory": "Mandatory",
     "legendRecommended": "Recommended",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsections of the unit",
+    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
+    "newNodeInSubsection": "+ Challenge",
+    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -16274,6 +16366,54 @@
     },
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
+  },
+  "integrityContactUi": {
+    "title": "Contact the student",
+    "help": "Write to the student about this alert. They get a notification if notices are on.",
+    "messageLabel": "Message for the student",
+    "messageHint": "What you want to clarify with the student. Leave out anything they should not see.",
+    "send": "Send message",
+    "cancel": "Cancel",
+    "sentTitle": "Notification sent",
+    "sent": "The student received the notification with your message.",
+    "recordedTitle": "Contact recorded",
+    "recorded": "The contact was saved, but the notification did not go out. The student did not receive it.",
+    "resolvedTitle": "Alert closed",
+    "resolved": "This alert was already dismissed or confirmed, so it takes no more contacts.",
+    "failedTitle": "The student could not be contacted",
+    "failed": "Check your connection and try again. Your message is still written.",
+    "historyTitle": "Contacts saved for this alert",
+    "invalid": "The message is not valid. Write between 1 and 500 characters."
+  },
+  "integrityResolution": {
+    "actionsLabel": "Resolve the integrity alert",
+    "dismiss": "Dismiss",
+    "annulItem": "Void question",
+    "annulAttempt": "Void attempt",
+    "alreadyResolved": "This alert has already been resolved.",
+    "dialog": {
+      "dismissTitle": "Dismiss this alert?",
+      "dismissMessage": "The grade does not change. The alert is dismissed.",
+      "annulItemTitle": "Void this question?",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptTitle": "Void this attempt?",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "reason": {
+      "label": "Reason",
+      "requiredHint": "Required to void: between 10 and 500 characters.",
+      "optionalHint": "Optional.",
+      "requiredError": "To void, write a reason of at least 10 characters."
+    },
+    "errors": {
+      "invalid": "The reason is not valid. Check it and try again.",
+      "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
+      "forbidden": "You are not allowed to resolve this alert.",
+      "notFound": "We could not find the alert. It may no longer exist.",
+      "generic": "The alert could not be resolved. Try again."
+    }
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -19622,10 +19762,103 @@
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
   },
+  "llmGradingRubric": {
+    "title": "LLM evaluator rubric",
+    "intro": "Define the public criteria with their weight and the private instructions that guide the evaluator. Weights add up to exactly 100, and the criteria are pinned to each attempt when it starts.",
+    "version": "Version {{ version }}",
+    "templateVersion": "Prompt template: {{ version }}",
+    "saved": "LLM evaluator rubric saved. It applies to new attempts.",
+    "pendingChanges": "{{ count }} unsaved changes.",
+    "noChanges": "No changes.",
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "notConfiguredTitle": "This challenge has no LLM rubric yet",
+    "notConfiguredBody": "The editable system template is loaded below. Review it and save it to create the first version.",
+    "evaluator": {
+      "label": "Challenge evaluator",
+      "internal": "Internal engine",
+      "llm": "LLM",
+      "hint": "The internal engine uses the rubric as before. The LLM evaluator uses the criteria and instructions of this tab.",
+      "loading": "Reading the challenge evaluator…",
+      "readError": "We could not read the evaluator",
+      "saveError": "The evaluator could not be changed. Try again.",
+      "changeError": "The evaluator could not be changed",
+      "changeErrorBody": "The evaluator did not change. Try again.",
+      "backendReason": "Backend reason:",
+      "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
+      "preparingTitle": "Review the LLM rubric before turning it on",
+      "preparingBody": "The evaluator stays on the internal engine. Adjust the criteria and save the rubric: saving it turns the LLM evaluator on for new attempts.",
+      "activated": "LLM evaluator enabled for new attempts.",
+      "deactivated": "The challenge is back on the internal engine.",
+      "unsavedTitle": "Save or discard the rubric changes first",
+      "unsavedBody": "Changing the evaluator swaps the rubric editor, so its unsaved changes would be lost.",
+      "costTitle": "Enable the LLM evaluator",
+      "costBody": "The LLM evaluator analyses every delivery with an external model. New attempts are graded by the LLM; existing ones keep the evaluator they started with.",
+      "costPointOne": "Every new delivery consumes one inference from the AI provider.",
+      "costPointTwo": "The course pays for it according to the configured provider quota.",
+      "costPointThree": "You can switch back to the internal engine at any time; attempts already graded are not recalculated.",
+      "activate": "Enable LLM",
+      "cancel": "Cancel",
+      "readErrorBody": "We could not confirm the challenge evaluator. The internal engine is shown; retry to see the LLM configuration."
+    },
+    "criteria": {
+      "title": "Public criteria",
+      "hint": "Students see the name, description and weight of each criterion. The identifier is not shown.",
+      "label": "Criterion name",
+      "labelPlaceholder": "For example: Functional correctness",
+      "description": "What is expected",
+      "descriptionHint": "One concrete sentence a student can understand without the private instructions.",
+      "descriptionPlaceholder": "For example: The solution passes the tests without changing the cases.",
+      "weight": "Weight (%)",
+      "weightHint": "Between 0.01 and 100. All criteria must add up to exactly 100.",
+      "id": "Identifier: {{ id }}",
+      "add": "Add criterion",
+      "remove": "Remove criterion",
+      "empty": "There are no criteria yet. Add at least one."
+    },
+    "weights": {
+      "total": "Total weight: {{ total }}% of {{ expected }}%"
+    },
+    "sections": {
+      "title": "Private instructions",
+      "hint": "They guide the evaluator and are never shown to students, not even in the published feedback.",
+      "private": "Course staff only",
+      "titleLabel": "Section title",
+      "titlePlaceholder": "For example: How to detail the score",
+      "content": "Instructions",
+      "contentPlaceholder": "Write the guidance the evaluator must follow.",
+      "id": "Identifier: {{ id }}",
+      "add": "Add section",
+      "remove": "Remove section",
+      "empty": "No private instructions. You can save without any."
+    },
+    "validation": {
+      "noCriteria": "Add at least one criterion.",
+      "labelRequired": "Every criterion needs a name.",
+      "descriptionRequired": "Every criterion needs a description.",
+      "duplicateCriterion": "The identifier {{ criterion }} is repeated.",
+      "invalidCriterionId": "The identifier {{ criterion }} is not valid: use lowercase letters, numbers and underscores, starting with a letter.",
+      "weightRange": "The weight must be between {{ min }} and {{ max }}.",
+      "weightTotal": "Weights add up to {{ total }}%. Adjust them to 100% to save.",
+      "sectionTitleRequired": "Every private section needs a title.",
+      "sectionContentRequired": "Every private section needs instructions.",
+      "duplicateSection": "The identifier {{ section }} is repeated.",
+      "invalidSectionId": "The identifier {{ section }} is not valid: use lowercase letters, numbers and underscores, starting with a letter."
+    },
+    "errors": {
+      "load": "We could not load the LLM rubric",
+      "loadBody": "A temporary problem occurred. The internal engine rubric is not affected.",
+      "retry": "Retry",
+      "save": "The LLM rubric could not be saved. Check the data and try again.",
+      "forbidden": "Only the professor who created the challenge can edit this rubric."
+    }
+  },
   "aiTutor": {
     "chatPage": {
       "title": "Chat with the AI Tutor",
-      "sampleData": "Sample data. Replace it once the real API contract exists."
+      "sampleData": "Sample data. Replace it once the real API contract exists.",
+      "challengeContext": "You are asking the tutor about one specific challenge."
     }
   }
 }

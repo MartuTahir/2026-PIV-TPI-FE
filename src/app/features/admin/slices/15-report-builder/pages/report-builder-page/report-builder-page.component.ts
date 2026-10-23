@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -41,6 +43,12 @@ import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
+
+const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
+  0: 'admin.reportBuilder.page.connectionFailed',
+  403: 'admin.reportBuilder.page.permissionDenied',
+  404: 'admin.reportBuilder.page.notFound',
+};
 
 /**
  * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
@@ -126,7 +134,8 @@ export class ReportBuilderPageComponent {
 
   /** Safe localized message of the last failed run. */
   readonly runError = computed(() => {
-    return this.runResource.error() ? this.i18n.t('admin.reportBuilder.page.runFailed') : null;
+    const error = this.runResource.error();
+    return error ? this.failureMessage(error, 'admin.reportBuilder.page.runFailed') : null;
   });
 
   readonly templatesResource = this.reportBuilder.templatesResource();
@@ -190,10 +199,26 @@ export class ReportBuilderPageComponent {
           this.saveMessage.set(`Plantilla «${saved.name}» guardada.`);
           this.templatesResource.reload();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.saving.set(false);
-          this.saveError.set(this.i18n.t('admin.reportBuilder.page.saveFailed'));
+          this.saveError.set(this.failureMessage(error, 'admin.reportBuilder.page.saveFailed'));
         },
       });
   }
+
+  private failureMessage(error: unknown, fallbackKey: string): string {
+    const status = statusOf(error);
+    const messageKey = status === null ? undefined : SAFE_STATUS_MESSAGE_KEYS[status];
+    return this.i18n.t(messageKey ?? fallbackKey);
+  }
+}
+
+function statusOf(error: unknown): number | null {
+  if (error instanceof HttpErrorResponse) {
+    return error.status;
+  }
+  if (error instanceof ApiError) {
+    return error.problem.status;
+  }
+  return null;
 }

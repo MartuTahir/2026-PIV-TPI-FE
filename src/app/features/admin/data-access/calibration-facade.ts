@@ -68,7 +68,7 @@ export interface CalibrationNotice {
   /** Short text that says what happened. */
   message: string;
 
-  /** Text llm-service sent with the failure, when it adds something; null otherwise. */
+  /** Safe additional context, when available; null when there is no safe detail to show. */
   detail: string | null;
 
   /**
@@ -80,9 +80,8 @@ export interface CalibrationNotice {
 }
 
 /**
- * Turns a failure of the calibration calls into the text the screens show, so the profile
- * and the runs say the same thing. llm-service answers RFC 7807 problems: their `detail`
- * is shown when it adds something.
+ * Turns a failure of the calibration calls into safe localized text shared by the profile and
+ * runs screens. Backend problem details and exception messages are never shown directly.
  *
  * @param error the thrown value of the request.
  * @param i18n translation port.

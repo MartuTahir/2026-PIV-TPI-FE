@@ -18,51 +18,52 @@ describe('CalibrationVerdictBadgeComponent', () => {
     // `verdict` is a required input: detectChanges() must wait until a test sets it.
   });
 
-  it('maps APPROVED to the success tone', () => {
-    fixture.componentRef.setInput('verdict', 'APPROVED');
+  function render(verdict: string): string {
+    fixture.componentRef.setInput('verdict', verdict);
     fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent?.trim() ?? '';
+  }
 
-    expect(component.tone()).toBe('success');
-    expect(component.label()).toBe('Aprobado');
-  });
+  const cases: readonly [string, string, string][] = [
+    ['APPROVED', 'success', 'Aprobado'],
+    ['PASSED', 'success', 'Aprobado'],
+    ['DISAPPROVE', 'danger', 'Desaprobado'],
+    ['FAILED', 'danger', 'Desaprobado'],
+    ['ERROR', 'danger', 'Con error'],
+    ['PENDING', 'gold', 'En proceso'],
+    ['RUNNING', 'gold', 'En proceso'],
+    ['QUEUED', 'gold', 'En cola'],
+    ['CANCELLED', 'neutral', 'Cancelada'],
+    ['EXPIRED', 'neutral', 'Vencida'],
+  ];
 
-  it('maps DISAPPROVE to the danger tone', () => {
-    fixture.componentRef.setInput('verdict', 'DISAPPROVE');
-    fixture.detectChanges();
+  for (const [verdict, tone, label] of cases) {
+    it(`renders ${verdict} as "${label}" with the ${tone} tone`, () => {
+      // GIVEN / WHEN
+      const text = render(verdict);
 
-    expect(component.tone()).toBe('danger');
-    expect(component.label()).toBe('Desaprobado');
-  });
-
-  it('maps PENDING to the gold tone', () => {
-    fixture.componentRef.setInput('verdict', 'PENDING');
-    fixture.detectChanges();
-
-    expect(component.tone()).toBe('gold');
-    expect(component.label()).toBe('En proceso');
-  });
-
-  it('maps the T07 PASSED verdict to the success tone', () => {
-    fixture.componentRef.setInput('verdict', 'PASSED');
-    fixture.detectChanges();
-
-    expect(component.tone()).toBe('success');
-    expect(component.label()).toBe('Aprobado');
-  });
-
-  it('maps the T07 FAILED verdict to the danger tone', () => {
-    fixture.componentRef.setInput('verdict', 'FAILED');
-    fixture.detectChanges();
-
-    expect(component.tone()).toBe('danger');
-    expect(component.label()).toBe('Desaprobado');
-  });
+      // THEN
+      expect(component.tone()).toBe(tone);
+      expect(text).toBe(label);
+    });
+  }
 
   it('falls back to the raw value with a neutral tone for an unknown verdict', () => {
-    fixture.componentRef.setInput('verdict', 'SOMETHING_ELSE');
-    fixture.detectChanges();
+    // GIVEN / WHEN
+    const text = render('SOMETHING_ELSE');
 
+    // THEN
     expect(component.tone()).toBe('neutral');
     expect(component.label()).toBe('SOMETHING_ELSE');
+    expect(text).toBe('SOMETHING_ELSE');
+  });
+
+  it('does not read a property of the prototype as a known verdict', () => {
+    // GIVEN / WHEN
+    const text = render('toString');
+
+    // THEN
+    expect(component.tone()).toBe('neutral');
+    expect(text).toBe('toString');
   });
 });

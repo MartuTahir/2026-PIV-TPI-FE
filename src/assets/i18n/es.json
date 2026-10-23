@@ -584,6 +584,58 @@
           "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
         }
       }
+    },
+    "gradingFeedback": {
+      "title": "Devolución automática",
+      "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
+      "grade": "Nota del evaluador: {{ grade }}",
+      "teacherModified": "Revisada por la cátedra",
+      "publishedAt": "Publicada el {{ date }}",
+      "draftBadge": "Borrador sin publicar",
+      "draftNotice": "El alumno sigue viendo la última publicación. Los cambios aparecen cuando publiques el borrador.",
+      "openDraft": "Abrir borrador",
+      "openDraftHint": "Podés ajustar los textos y los comentarios de la devolución automática. El alumno no ve el borrador.",
+      "emptyTitle": "Todavía no hay una devolución automática publicada",
+      "emptyBody": "Cuando el evaluador termine, la devolución aparece acá con su nota, sus criterios y sus comentarios.",
+      "summaryTitle": "Resumen",
+      "criteriaTitle": "Por criterio",
+      "commentsTitle": "Comentarios sobre el código",
+      "editorTitle": "Editar la devolución",
+      "summaryLabel": "Resumen general",
+      "summaryHint": "Un mensaje que enmarca toda la devolución.",
+      "commentBodyLabel": "Comentario",
+      "removeComment": "Quitar comentario",
+      "willRemove": "Se quita al publicar.",
+      "undoRemove": "Mantenerlo",
+      "addCommentTitle": "Agregar un comentario",
+      "addCommentHint": "El archivo y las líneas se validan contra la entrega guardada.",
+      "noCriterion": "Observación general",
+      "criterionField": "Criterio",
+      "pathField": "Archivo",
+      "pathPlaceholder": "src/Calculator.java",
+      "startLine": "Línea inicial",
+      "endLine": "Línea final",
+      "addComment": "Agregar comentario",
+      "save": "Guardar cambios",
+      "publish": "Publicar",
+      "discard": "Descartar borrador",
+      "cancel": "Cancelar",
+      "discardTitle": "Descartar el borrador",
+      "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
+      "errors": {
+        "validation": "Revisá el archivo, las líneas y el comentario.",
+        "forbidden": "No tenés permiso para revisar esta entrega.",
+        "notFound": "No encontramos la entrega o la devolución. Recargá la página.",
+        "conflictSave": "No se pudo guardar el borrador porque cambió mientras lo editabas. Recargá la página.",
+        "conflictPublish": "No se pudo publicar: el borrador necesita al menos un comentario o cambió mientras lo editabas.",
+        "serviceDown": "El servicio de evaluación no responde. Probá de nuevo en unos instantes.",
+        "failed": "No se pudo completar la acción. Probá de nuevo.",
+        "pathRequired": "Indicá el archivo del comentario.",
+        "bodyRequired": "Escribí el comentario antes de agregarlo.",
+        "startLine": "La línea inicial debe ser un número mayor o igual a 1.",
+        "endLine": "La línea final debe ser mayor o igual a la inicial."
+      },
+      "requiredText": "Este texto no puede quedar vacío."
     }
   },
   "challengeForm": {
@@ -6198,6 +6250,9 @@
         "saveFailed": "No pudimos guardar la plantilla de reporte. Intentá de nuevo.",
         "runErrorPrefix": "No se pudo generar el reporte:",
         "runFailed": "No pudimos generar el reporte. Intentá de nuevo.",
+        "connectionFailed": "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.",
+        "permissionDenied": "No tenés permisos para realizar esta acción.",
+        "notFound": "No encontramos lo que buscabas.",
         "running": "Generando el reporte…"
       },
       "results": {
@@ -7171,7 +7226,6 @@
         "pageTitle": "Monitor de datos",
         "pageDescription": "Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y servicios.",
         "topics": "Temas",
-        "topicsDescription": "Fuentes y servicios productores de eventos monitoreados por el administrador.",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
         "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
@@ -7619,6 +7673,7 @@
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo:",
+          "support": "Datos técnicos (soporte)",
           "trace": "Traza",
           "noTrace": "Sin traza registrada",
           "copyTrace": "Copiar traza",
@@ -8037,12 +8092,14 @@
         "help": {
           "title": "¿Cómo leer una corrida?",
           "summary": "MAE más bajo es mejor",
-          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
-          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
-          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
-          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
-          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
-          "QUEUED": "En cola: espera su turno para ejecutarse."
+          "mae": "Diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "El modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "El modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "La corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "La calibración todavía se está ejecutando.",
+          "QUEUED": "Espera su turno para ejecutarse.",
+          "CANCELLED": "La corrida se detuvo antes de terminar y no tiene veredicto.",
+          "EXPIRED": "Había aprobado, pero su evidencia quedó vieja: hay una rúbrica o un golden set nuevos, o venció su plazo. No dice que el modelo haya empeorado."
         },
         "close": "Cerrar",
         "failureTitle": "Por qué no terminó",
@@ -8062,7 +8119,8 @@
           "error": "Con error",
           "inProgress": "En proceso",
           "queued": "En cola",
-          "cancelled": "Cancelada"
+          "cancelled": "Cancelada",
+          "expired": "Vencida"
         }
       },
       "verdict": {
@@ -8144,6 +8202,14 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "help": {
+        "teacherPanel": {
+          "title": "Panel docente",
+          "step1": "El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.",
+          "step2": "El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).",
+          "step3": "Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice \"Primera medición\"."
+        }
+      },
       "actions": {
         "passedSingle": "Aprobó 1 desafío",
         "passedPlural": "Aprobó {{ count }} desafíos",
@@ -8670,6 +8736,28 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      }
+    },
+    "ingestion": {
+      "help": {
+        "sources": {
+          "title": "Temas",
+          "step1": "Cada tarjeta, o fila en la vista de tabla, es un tema que le envía eventos al Backoffice; primero aparecen los que necesitan atención.",
+          "step2": "Procesados son los eventos aceptados; Duplicados, los reenvíos descartados; con error (Errores en la tabla), los que no se pudieron procesar.",
+          "step3": "La última hora cuenta los procesados de los últimos 60 minutos; el % de errores (Tasa de error en la tabla) es histórico y no cuenta los duplicados."
+        },
+        "health": {
+          "title": "Estados de los temas",
+          "step1": "El estado dice si un tema envía eventos a tiempo y sin fallas: Al día, Atrasado, Sin eventos o Con errores.",
+          "step2": "Atrasado es pasar más minutos que el umbral (PAR-23, 15 por defecto) sin recibir eventos; Sin eventos, que todavía no llegó ninguno válido.",
+          "step3": "Con errores es estar al día con más del 5 % de los eventos fallados; si además está atrasado, se muestra Atrasado."
+        },
+        "events": {
+          "title": "Eventos del tema",
+          "step1": "Son los últimos eventos que el Backoffice aceptó de este tema, hasta 50.",
+          "step2": "Fecha de Registro es la fecha y hora en que llegó cada evento al Backoffice; Evento dice qué pasó, con un nombre legible.",
+          "step3": "Los duplicados y los eventos con error no aparecen en la lista: solo suman en los contadores del tema, en la tarjeta o en la tabla."
+        }
       }
     }
   },
@@ -15409,7 +15497,11 @@
     "legendMandatory": "Obligatoria",
     "legendRecommended": "Recomendada",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -16274,6 +16366,54 @@
     },
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
+  },
+  "integrityContactUi": {
+    "title": "Contactar al alumno",
+    "help": "Escribile al alumno sobre esta alerta. Le llega como notificación, si el aviso está activo.",
+    "messageLabel": "Mensaje para el alumno",
+    "messageHint": "Qué querés aclarar con el alumno. No incluyas datos que no quieras que vea.",
+    "send": "Enviar mensaje",
+    "cancel": "Cancelar",
+    "sentTitle": "Notificación enviada",
+    "sent": "El alumno recibió la notificación con tu mensaje.",
+    "recordedTitle": "Contacto registrado",
+    "recorded": "El contacto quedó guardado, pero la notificación no salió. El alumno no la recibió.",
+    "resolvedTitle": "Alerta cerrada",
+    "resolved": "Esta alerta ya fue descartada o confirmada, así que no admite más contactos.",
+    "failedTitle": "No se pudo contactar al alumno",
+    "failed": "Revisá tu conexión e intentá de nuevo. Tu mensaje sigue escrito.",
+    "historyTitle": "Contactos guardados de esta alerta",
+    "invalid": "El mensaje no es válido. Escribí entre 1 y 500 caracteres."
+  },
+  "integrityResolution": {
+    "actionsLabel": "Resolver la alerta de integridad",
+    "dismiss": "Descartar",
+    "annulItem": "Anular pregunta",
+    "annulAttempt": "Anular intento",
+    "alreadyResolved": "Esta alerta ya fue resuelta.",
+    "dialog": {
+      "dismissTitle": "¿Descartar esta alerta?",
+      "dismissMessage": "La nota no cambia. La alerta queda descartada.",
+      "annulItemTitle": "¿Anular la pregunta?",
+      "annulItemMessage": "El puntaje de la pregunta pasa a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "annulAttemptTitle": "¿Anular el intento?",
+      "annulAttemptMessage": "Todas las preguntas del intento pasan a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "reason": {
+      "label": "Motivo",
+      "requiredHint": "Obligatorio para anular: entre 10 y 500 caracteres.",
+      "optionalHint": "Opcional.",
+      "requiredError": "Para anular, escribí un motivo de al menos 10 caracteres."
+    },
+    "errors": {
+      "invalid": "El motivo no es válido. Revisalo y probá de nuevo.",
+      "conflict": "La alerta no se puede resolver en este estado. Actualizá la página y revisá si la pregunta ya fue corregida.",
+      "forbidden": "No tenés permiso para resolver esta alerta.",
+      "notFound": "No encontramos la alerta. Puede que ya no exista.",
+      "generic": "No se pudo resolver la alerta. Probá de nuevo."
+    }
   },
   "theoryBankUi": {
     "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
@@ -19622,10 +19762,103 @@
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
   },
+  "llmGradingRubric": {
+    "title": "Rúbrica del evaluador LLM",
+    "intro": "Definí los criterios públicos con su peso y las instrucciones privadas que guían al evaluador. Los pesos suman exactamente 100 y los criterios quedan fijados a cada intento cuando empieza.",
+    "version": "Versión {{ version }}",
+    "templateVersion": "Plantilla de prompt: {{ version }}",
+    "saved": "Rúbrica del evaluador LLM guardada. Aplica a los intentos nuevos.",
+    "pendingChanges": "{{ count }} cambios sin guardar.",
+    "noChanges": "Sin cambios.",
+    "save": "Guardar rúbrica",
+    "saving": "Guardando…",
+    "discard": "Descartar cambios",
+    "notConfiguredTitle": "Este desafío todavía no tiene rúbrica LLM",
+    "notConfiguredBody": "Partimos de la plantilla editable del sistema. Revisala y guardala para crear la primera versión.",
+    "evaluator": {
+      "label": "Evaluador del desafío",
+      "internal": "Motor interno",
+      "llm": "LLM",
+      "hint": "El motor interno usa la rúbrica de siempre. El evaluador LLM usa los criterios y las instrucciones de esta pestaña.",
+      "loading": "Consultando el evaluador del desafío…",
+      "readError": "No pudimos consultar el evaluador",
+      "saveError": "No se pudo cambiar el evaluador. Probá de nuevo.",
+      "changeError": "No se pudo cambiar el evaluador",
+      "changeErrorBody": "El evaluador no cambió. Probá de nuevo.",
+      "backendReason": "Motivo del backend:",
+      "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
+      "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "activated": "Evaluador LLM activado para los intentos nuevos.",
+      "deactivated": "El desafío vuelve al motor interno.",
+      "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
+      "unsavedBody": "Cambiar el evaluador reemplaza el editor de la rúbrica, así que se perderían los cambios sin guardar.",
+      "costTitle": "Activar el evaluador LLM",
+      "costBody": "El evaluador LLM analiza cada entrega con un modelo externo. Los intentos nuevos se corrigen con el LLM; los que ya existen conservan el evaluador con el que empezaron.",
+      "costPointOne": "Cada entrega nueva consume una inferencia del proveedor de IA.",
+      "costPointTwo": "El costo lo asume la cátedra según la cuota del proveedor configurado.",
+      "costPointThree": "Podés volver al motor interno cuando quieras; los intentos ya corregidos no se recalculan.",
+      "activate": "Activar LLM",
+      "cancel": "Cancelar",
+      "readErrorBody": "No pudimos confirmar el evaluador del desafío. Se muestra el motor interno; reintentá para ver la configuración LLM."
+    },
+    "criteria": {
+      "title": "Criterios públicos",
+      "hint": "El alumno ve el nombre, la descripción y el peso de cada criterio. El identificador no se muestra.",
+      "label": "Nombre del criterio",
+      "labelPlaceholder": "Por ejemplo: Corrección funcional",
+      "description": "Qué se espera",
+      "descriptionHint": "Una frase concreta que el alumno pueda entender sin ver las instrucciones privadas.",
+      "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
+      "weight": "Peso (%)",
+      "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar criterio",
+      "remove": "Quitar criterio",
+      "empty": "Todavía no hay criterios. Agregá al menos uno."
+    },
+    "weights": {
+      "total": "Peso total: {{ total }} % de {{ expected }} %"
+    },
+    "sections": {
+      "title": "Instrucciones privadas",
+      "hint": "Guían al evaluador y nunca se muestran al alumno, ni siquiera al revisar la devolución.",
+      "private": "Solo las ve la cátedra",
+      "titleLabel": "Título de la sección",
+      "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
+      "content": "Instrucciones",
+      "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar sección",
+      "remove": "Quitar sección",
+      "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
+    },
+    "validation": {
+      "noCriteria": "Agregá al menos un criterio.",
+      "labelRequired": "Cada criterio necesita un nombre.",
+      "descriptionRequired": "Cada criterio necesita una descripción.",
+      "duplicateCriterion": "El identificador {{ criterion }} está repetido.",
+      "invalidCriterionId": "El identificador {{ criterion }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra.",
+      "weightRange": "El peso debe estar entre {{ min }} y {{ max }}.",
+      "weightTotal": "Los pesos suman {{ total }} %. Ajustalos hasta llegar a 100 % para poder guardar.",
+      "sectionTitleRequired": "Cada sección privada necesita un título.",
+      "sectionContentRequired": "Cada sección privada necesita instrucciones.",
+      "duplicateSection": "El identificador {{ section }} está repetido.",
+      "invalidSectionId": "El identificador {{ section }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra."
+    },
+    "errors": {
+      "load": "No pudimos cargar la rúbrica LLM",
+      "loadBody": "Ocurrió un problema temporal. La rúbrica del motor interno no se ve afectada.",
+      "retry": "Reintentar",
+      "save": "No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.",
+      "forbidden": "Solo el profesor creador del desafío puede editar esta rúbrica."
+    }
+  },
   "aiTutor": {
     "chatPage": {
       "title": "Chat con el Tutor IA",
-      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API."
+      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.",
+      "challengeContext": "Estás consultando al tutor sobre un desafío puntual."
     }
   }
 }

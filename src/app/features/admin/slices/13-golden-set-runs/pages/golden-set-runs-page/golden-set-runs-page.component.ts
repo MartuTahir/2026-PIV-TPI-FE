@@ -42,13 +42,30 @@ import {
   toCalibrationRuns,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
-import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
+import {
+  CalibrationVerdictBadgeComponent,
+  verdictLabelKey,
+} from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
 
 /** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
 const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 
 /** Score format: one to two decimals. */
 const SCORE_FORMAT = '1.0-2';
+
+/**
+ * States explained in the legend, in the order a run goes through them. `ERROR` is the
+ * page's name for a FAILED run that did not get judged (see `verdictOf`).
+ */
+const LEGEND_STATES = [
+  'QUEUED',
+  'RUNNING',
+  'PASSED',
+  'FAILED',
+  'ERROR',
+  'CANCELLED',
+  'EXPIRED',
+] as const;
 
 /**
  * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
@@ -98,6 +115,18 @@ export class GoldenSetRunsPageComponent {
     // ui-review: UI-044; one action is a ghost sm button in its cell (standards.md §2), named per run.
     { key: 'actions', header: this.column('actions'), align: 'right' },
   ]);
+
+  /** Legend of the screen: what the MAE is and what each state means, each told in words. */
+  readonly legendItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { label: this.fact('mae'), value: this.i18n.t('admin.calibration.runs.help.mae') },
+      ...LEGEND_STATES.map(state => ({
+        label: this.i18n.t(verdictLabelKey(state) ?? state),
+        value: this.i18n.t(`admin.calibration.runs.help.${state}`),
+      })),
+    ];
+  });
 
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));

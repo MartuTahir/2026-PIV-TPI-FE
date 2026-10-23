@@ -369,7 +369,7 @@ describe('ReportBuilderPageComponent', () => {
     expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
   });
 
-  it('runError_withoutErrorApiBody_usesTheGenericMessage', async () => {
+  it('runError_withoutErrorApiBody_usesTheLocalizedNetworkMessage', async () => {
     // GIVEN
     await render(true);
 
@@ -377,7 +377,23 @@ describe('ReportBuilderPageComponent', () => {
     service.run.error.set(new HttpErrorResponse({ status: 0 }));
 
     // THEN
-    expect(component.runError()).toBe('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(component.runError()).toBe(
+      'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
+    );
+  });
+
+  it('runError_withoutErrorApiBody_usesTheEnglishNetworkMessage', async () => {
+    // GIVEN
+    await render(true);
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // WHEN
+    service.run.error.set(new HttpErrorResponse({ status: 0 }));
+
+    // THEN
+    expect(component.runError()).toBe(
+      "We couldn't connect to the server. Check your connection and try again.",
+    );
   });
 
   it('runError_backendErrorApi_usesTheEnglishSafeFallback', async () => {
@@ -506,7 +522,7 @@ describe('ReportBuilderPageComponent', () => {
     expect(service.templates.reloads).toBe(0);
   });
 
-  it('onTemplateSaveRequested_networkFailure_usesTheGenericMessage', async () => {
+  it('onTemplateSaveRequested_networkFailure_usesTheLocalizedNetworkMessage', async () => {
     // GIVEN
     await render(true);
 
@@ -516,7 +532,7 @@ describe('ReportBuilderPageComponent', () => {
 
     // THEN
     expect(component.saveError()).toBe(
-      'No pudimos guardar la plantilla de reporte. Intentá de nuevo.',
+      'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
     );
   });
 
@@ -630,7 +646,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
       TestBed.tick();
       fixture.detectChanges();
     }).not.toThrow();
-    expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(text()).toContain('No tenés permisos para realizar esta acción.');
     expect(text()).not.toContain('Access denied: insufficient permissions');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
     expect(
@@ -770,7 +786,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     await settle();
 
     // THEN
-    expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(text()).toContain('No encontramos lo que buscabas.');
     expect(text()).not.toContain('Course CURS-2W2 not found');
     expect(element().querySelector('app-report-results')).toBeNull();
   });
@@ -898,7 +914,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN: the error is visible and the list is not asked for again
     expect(component.saving()).toBe(false);
-    expect(text()).toContain('No pudimos guardar la plantilla de reporte. Intentá de nuevo.');
+    expect(text()).toContain('No tenés permisos para realizar esta acción.');
     expect(text()).not.toContain('Access denied: insufficient permissions');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);

@@ -12,7 +12,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { environment } from '../../../../../../environments/environment';
@@ -43,6 +43,7 @@ import {
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import {
   ChallengeCalibrationService,
@@ -234,6 +235,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     runResource: vi.fn(() => resource()),
     draftResource: vi.fn(() => resource()),
   };
+  /** The LLM rubric tab reads the evaluator; the spec only checks the internal rubric flow. */
+  const llmRubricApi = {
+    templateResource: vi.fn(() => resource()),
+    rubric: vi.fn(() => resource()),
+    evaluator: vi.fn(() => resource()),
+    attemptCriteria: vi.fn(() => resource()),
+    save: vi.fn((): Observable<unknown> => of(undefined)),
+    selectEvaluator: vi.fn((): Observable<unknown> => of(undefined)),
+  };
   /** The teacher's membership and the course, read by the calibration tab for its permission. */
   const memberships = {
     getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
@@ -333,6 +343,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
         { provide: CohortMembershipService, useValue: memberships },
         { provide: CoursesService, useValue: coursesApi },
@@ -2115,6 +2126,55 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(instance.courseId()).toBe(COHORT_ID);
     expect(instance.challengeId()).toBe('challenge-1');
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
+  });
+
+  describe('LLM evaluator permission of the rubric tab', () => {
+    const openRubric = (): void => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+
+    it('offers it only when the course says AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('does not know yet while the course is being read, so no editor can be edited and lost', () => {
+      coursesApi.getCohortById.mockReturnValue(NEVER);
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBeUndefined();
+    });
+
+    it('reads the course once and keeps the answer for the next visits', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+      const reads = coursesApi.getCohortById.mock.calls.length;
+
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(coursesApi.getCohortById.mock.calls.length).toBe(reads);
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('keeps the institutional editor when the course does not say AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    });
   });
 
   describe('calibration write permission', () => {
