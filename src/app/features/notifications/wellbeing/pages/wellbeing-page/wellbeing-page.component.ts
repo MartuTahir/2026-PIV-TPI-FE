@@ -15,10 +15,12 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { DEFAULT_PET } from '../../../../challenges/theoretical-challenges/data-access/student-pet';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 import type { WellbeingComponent } from '../../data-access/wellbeing.models';
 import { WELLBEING_NO_DATA_REASON } from '../../data-access/wellbeing.models';
+import { WellbeingPetService } from '../../data-access/wellbeing-pet.service';
 import { WellbeingService } from '../../data-access/wellbeing.service';
 import { componentIsWeak, feedbackView, localeOf } from '../../data-access/wellbeing.view';
 import { WellbeingFeedbackCardComponent } from '../../ui/wellbeing-feedback-card/wellbeing-feedback-card.component';
@@ -125,7 +127,7 @@ function httpStatus(error: unknown): number | null {
         />
       } @else if (data(); as wellbeing) {
         <div class="dashboard">
-          <app-wellbeing-hero [data]="wellbeing" />
+          <app-wellbeing-hero [data]="wellbeing" [pet]="pet()" />
 
           <div class="dashboard__row">
             <app-wellbeing-trend [evolution]="wellbeing.evolution" />
@@ -351,10 +353,15 @@ export class WellbeingPageComponent {
   readonly cohortId = input.required<string>();
 
   private readonly service = inject(WellbeingService);
+  private readonly petService = inject(WellbeingPetService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
   readonly resource = this.service.getMyWellbeing(() => this.cohortId());
+  readonly petResource = this.petService.getMyPet();
+  readonly pet = computed(() =>
+    this.petResource.hasValue() ? (this.petResource.value() ?? DEFAULT_PET) : DEFAULT_PET,
+  );
   readonly isArchived = this.cohortContext.isArchived;
   readonly locale = computed(() => localeOf(this.i18n.lang()));
   readonly isRefreshing = computed(() => this.resource.isLoading());
@@ -390,6 +397,7 @@ export class WellbeingPageComponent {
 
   refresh(): void {
     this.resource.reload();
+    this.petResource.reload();
   }
 
   isWeak(component: WellbeingComponent, weakest: string | null): boolean {

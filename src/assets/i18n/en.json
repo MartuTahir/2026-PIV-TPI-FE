@@ -19256,6 +19256,9 @@
       "emptyImprove": "No suggestions for now.",
       "comparison": "{{ value }}% above average"
     },
+    "pet": {
+      "aria": "Pet: {{ pet }}"
+    },
     "metric": {
       "avance": "Progress",
       "xp": "Experience",

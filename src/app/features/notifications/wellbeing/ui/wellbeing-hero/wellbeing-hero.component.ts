@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import type { StudentPet } from '../../../../challenges/theoretical-challenges/data-access/student-pet';
 
 import type { Wellbeing } from '../../data-access/wellbeing.models';
 import {
@@ -14,13 +15,13 @@ import {
   scorePercent,
   stateView,
 } from '../../data-access/wellbeing.view';
-import { WellbeingRobotComponent } from '../wellbeing-robot/wellbeing-robot.component';
+import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component';
 
 /** Hero of the wellbeing screen: score, state, score scale and weekly summary. */
 @Component({
   selector: 'app-wellbeing-hero',
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericTitle, TPipe, WellbeingRobotComponent],
+  imports: [GenericBadge, GenericCard, GenericTitle, TPipe, WellbeingPetComponent],
   template: `
     <generic-card padding="none">
       <div class="hero">
@@ -56,7 +57,7 @@ import { WellbeingRobotComponent } from '../wellbeing-robot/wellbeing-robot.comp
         </section>
 
         <div class="hero__figure">
-          <app-wellbeing-robot />
+          <app-wellbeing-pet [pet]="pet()" />
           @if (stateBadge(); as state) {
             <generic-badge [tone]="state.tone" appearance="soft" size="md">
               {{ state.descriptorKey | t }} · {{ state.labelKey | t }}
@@ -306,10 +307,6 @@ import { WellbeingRobotComponent } from '../wellbeing-robot/wellbeing-robot.comp
         order: -1;
       }
 
-      .hero__figure app-wellbeing-robot {
-        display: none;
-      }
-
       .hero__figure generic-badge {
         justify-self: start;
       }
@@ -323,6 +320,7 @@ import { WellbeingRobotComponent } from '../wellbeing-robot/wellbeing-robot.comp
 })
 export class WellbeingHeroComponent {
   readonly data = input.required<Wellbeing>();
+  readonly pet = input.required<StudentPet>();
 
   private readonly i18n = inject(I18nPort);
 
