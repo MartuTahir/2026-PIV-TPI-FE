@@ -211,7 +211,11 @@ li.empty {
   text-decoration: none;
 }
 
-/* The title opens on click, but it keeps the look of any other row: no underline, no color change. */
+/*
+ * The title opens on click, but it keeps the look of any other row: no underline, no color change.
+ * The buttons use `<button genericButton>`, so this class lands on the element itself and wins over
+ * the kit's `.tpi-linkbtn` without `::ng-deep`.
+ */
 .node-title-link,
 .node-title-link:hover,
 .node-title-link:active,

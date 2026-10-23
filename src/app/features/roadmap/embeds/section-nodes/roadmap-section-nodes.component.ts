@@ -27,6 +27,7 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -213,6 +214,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericIcon,
     GenericModal,
