@@ -32,6 +32,83 @@ export interface CodeReviewList {
   /** Newest first. */
   readonly published: readonly CodeReview[];
   readonly draft: CodeReview | null;
+  /**
+   * Stable automatic feedback of the attempt (Tema 05). A teacher reads the effective publication
+   * and their own private draft; a student only ever receives the publication.
+   */
+  readonly gradingFeedback?: GradingFeedbackView | null;
+}
+
+/** One published criterion explanation of the automatic feedback. */
+export interface GradingFeedbackCriterion {
+  readonly criterionId: string;
+  readonly feedback: string;
+}
+
+/** One published observation of the automatic feedback, anchored to a file range. */
+export interface GradingFeedbackComment {
+  readonly commentId: string;
+  /** Supplied criterion it belongs to; absent in older publications. */
+  readonly criterionId?: string | null;
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly body: string;
+}
+
+/** Public guidance of the automatic feedback: no private instructions, ever. */
+export interface GradingFeedbackContent {
+  readonly summary: string | null;
+  readonly criteria: readonly GradingFeedbackCriterion[];
+  readonly comments: readonly GradingFeedbackComment[];
+}
+
+/** Effective published automatic feedback of an attempt. */
+export interface GradingFeedback {
+  readonly feedbackId?: string | null;
+  /** Grade of the evaluator, already reflecting the manual precedence. */
+  readonly grade?: number | string | null;
+  readonly origin?: string | null;
+  /** Whether a teacher published any amendment. */
+  readonly teacherModified?: boolean;
+  readonly revision?: number | null;
+  readonly publishedAt?: string | null;
+  readonly content: GradingFeedbackContent;
+}
+
+/** A teacher's private working copy of the automatic feedback. */
+export interface GradingFeedbackDraft {
+  readonly feedbackId?: string | null;
+  /** Published revision the draft was copied from. */
+  readonly baseRevision?: number | null;
+  readonly content: GradingFeedbackContent;
+}
+
+/** Automatic feedback as the code-review read returns it: effective plus the caller's draft. */
+export interface GradingFeedbackView {
+  readonly published?: GradingFeedback | null;
+  readonly draft?: GradingFeedbackDraft | null;
+}
+
+/** Textual edit of the teacher's draft; omitted fields keep the current value. */
+export interface GradingFeedbackEdit {
+  readonly summary?: string | null;
+  /** Replacement text by criterion id. */
+  readonly criterionFeedback?: Readonly<Record<string, string>>;
+  /** Replacement body by comment id. */
+  readonly commentBodies?: Readonly<Record<string, string>>;
+  /** Comment ids dropped from the publication. */
+  readonly removedComments?: readonly string[];
+}
+
+/** Body of a new observation on the teacher's draft. */
+export interface GradingFeedbackCommentInput {
+  /** Criterion it explains; null when it is a general observation. */
+  readonly criterionId: string | null;
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly body: string;
 }
 
 /** A published comment as the student reads it: no timestamps, the round is what dates it. */
@@ -64,6 +141,36 @@ export interface CodeReviewView {
   readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;
 }
 
+/** Where a re-correction is. A new status never breaks the screen, so the wire stays a string. */
+export const REGRADE_STATUSES = ['PENDING', 'COMPLETED', 'NO_COMPILE', 'ERROR'] as const;
+
+/**
+ * The teacher's "what if" run of a published review: its suggestions applied to a copy of the
+ * submission and graded again. It never changes the attempt, its grade or what the student sees.
+ */
+export interface Regrade {
+  readonly regradeId: string;
+  readonly attemptId: string;
+  readonly codeReviewId: string;
+  readonly baseCorrectionId: string;
+  readonly submittedSha: string;
+  readonly appliedCommentIds: readonly string[];
+  /** Platform commit the copy ran from; null when it ran locally. */
+  readonly regradeSnapshotSha: string | null;
+  readonly status: string;
+  /** 0-100; the back may send it as a number or as a decimal string. Null until graded. */
+  readonly quality: number | string | null;
+  readonly verdict: string | null;
+  readonly errorReason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/** Re-corrections of an attempt, newest first. */
+export interface RegradeList {
+  readonly regrades: readonly Regrade[];
+}
+
 /** Body of a new draft comment. */
 export interface CodeCommentInput {
   readonly path: string;
@@ -82,7 +189,15 @@ export interface CodeCommentDraft extends CodeCommentInput {
 }
 
 /** The action a failed review request belonged to. */
-export type ReviewAction = 'save' | 'publish' | 'delete';
+export type ReviewAction =
+  | 'save'
+  | 'publish'
+  | 'delete'
+  | 'regrade'
+  | 'feedbackSave'
+  | 'feedbackPublish'
+  | 'feedbackDiscard'
+  | 'feedbackComment';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =

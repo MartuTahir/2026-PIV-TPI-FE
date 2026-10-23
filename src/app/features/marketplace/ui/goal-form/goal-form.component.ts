@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDateTimeField,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -81,6 +82,7 @@ function parseAmount(raw: string): number | undefined {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDateTimeField,
     GenericInput,
     GenericRadioGroup,
     GenericSegmented,
@@ -186,12 +188,8 @@ function parseAmount(raw: string): number | undefined {
                   [label]="'marketplace.goals.manage.form.rewardItemSource' | t"
                   [options]="rewardSourceOptions()"
                   [(value)]="rewardItemSource"
+                  [error]="fieldError('rewardItem')"
                 />
-                @if (fieldError('rewardItem')) {
-                  <p class="field-error" role="alert" [id]="errorId('rewardItem')">
-                    {{ fieldError('rewardItem') }}
-                  </p>
-                }
                 @if (hasContributions()) {
                   <p class="help-text" [id]="helpId('rewardItem')">
                     {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
@@ -461,12 +459,8 @@ function parseAmount(raw: string): number | undefined {
               [label]="'marketplace.goals.manage.form.onFailure' | t"
               [options]="onFailureOptions()"
               [(value)]="onFailure"
+              [error]="fieldError('onFailure')"
             />
-            @if (fieldError('onFailure')) {
-              <p class="field-error" role="alert" [id]="errorId('onFailure')">
-                {{ fieldError('onFailure') }}
-              </p>
-            }
             @if (hasContributions()) {
               <p class="help-text" [id]="helpId('onFailure')">
                 {{ 'marketplace.goals.manage.form.studentFavorHelp' | t }}
@@ -484,8 +478,7 @@ function parseAmount(raw: string): number | undefined {
 
           <div class="divider"></div>
 
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'marketplace.goals.manage.form.closesAt' | t"
             [error]="fieldError('closesAt')"
             [hint]="
@@ -495,6 +488,7 @@ function parseAmount(raw: string): number | undefined {
             "
             [disabled]="submitting() || hasContributions()"
             [max]="maxClosesAtValue()"
+            [attr.max]="maxClosesAtValue()"
             [(value)]="closesAt"
           />
         </fieldset>
@@ -512,11 +506,21 @@ function parseAmount(raw: string): number | undefined {
             [disabled]="submitting()"
             (click)="submitCreate(false)"
           >
-            {{ 'marketplace.goals.manage.form.saveDraft' | t }}
+            {{
+              (isSubmitting('draft')
+                ? 'marketplace.goals.manage.form.savingDraft'
+                : 'marketplace.goals.manage.form.saveDraft'
+              ) | t
+            }}
           </generic-button>
 
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitCreate(true)">
-            {{ 'marketplace.goals.manage.form.publishGoal' | t }}
+            {{
+              (isSubmitting('publish')
+                ? 'marketplace.goals.manage.form.publishingGoal'
+                : 'marketplace.goals.manage.form.publishGoal'
+              ) | t
+            }}
           </generic-button>
         } @else {
           @if (isDraft()) {
@@ -530,7 +534,12 @@ function parseAmount(raw: string): number | undefined {
           }
 
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
-            {{ 'marketplace.goals.manage.form.saveChanges' | t }}
+            {{
+              (isSubmitting('update')
+                ? 'marketplace.goals.manage.form.savingChanges'
+                : 'marketplace.goals.manage.form.saveChanges'
+              ) | t
+            }}
           </generic-button>
         }
       </div>
@@ -547,6 +556,9 @@ export class GoalFormComponent {
   readonly templates = input<BaseTemplate[]>([]);
   readonly courseOffers = input<CourseCatalogManageOffer[]>([]);
   readonly submitting = input(false);
+
+  /** Submit button last pressed: while `submitting`, that button shows the busy text. */
+  private readonly submitKind = signal<'draft' | 'publish' | 'update'>('draft');
   readonly serverFieldErrors = input<GoalApiFieldErrors>({});
 
   readonly saveDraft = output<GoalCreateRequest>();
@@ -1281,7 +1293,16 @@ export class GoalFormComponent {
     });
   }
 
+  /**
+   * @param kind a submit button of the form
+   * @returns whether the form is submitting from that button
+   */
+  isSubmitting(kind: 'draft' | 'publish' | 'update'): boolean {
+    return this.submitting() && this.submitKind() === kind;
+  }
+
   submitCreate(publish: boolean): void {
+    this.submitKind.set(publish ? 'publish' : 'draft');
     this.touched.set(true);
     const payload = this.currentCreatePayload();
     const errors = validateGoalCreate(payload);
@@ -1314,12 +1335,14 @@ export class GoalFormComponent {
   }
 
   submitUpdate(): void {
+    this.submitKind.set('update');
     const patch = this.validUpdatePatch();
     if (patch) this.saveChanges.emit(patch);
   }
 
   submitSaveAndPublish(): void {
     if (!this.isDraft()) return;
+    this.submitKind.set('update');
     const patch = this.validUpdatePatch();
     if (patch) this.saveAndPublish.emit(patch);
   }

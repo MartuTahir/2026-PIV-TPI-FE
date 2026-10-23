@@ -48,6 +48,30 @@ describe('MascotComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('exposes the LLM moods as attributes', () => {
+    create();
+    for (const mood of ['thinking', 'offline'] as const) {
+      fixture.componentRef.setInput('mood', mood);
+      fixture.detectChanges();
+      expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe(mood);
+    }
+  });
+
+  it('starts in the idle mood and has the three thinking dots ready', () => {
+    create();
+    expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');
+    expect(host.querySelectorAll('.m-dots circle')).toHaveLength(3);
+  });
+
+  it('goes back to idle after an LLM mood', () => {
+    create();
+    for (const mood of ['thinking', 'offline', 'idle'] as const) {
+      fixture.componentRef.setInput('mood', mood);
+      fixture.detectChanges();
+    }
+    expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');
+  });
+
   it('exposes its mood and the hanging pose as attributes', () => {
     create();
     expect(host.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('idle');
@@ -93,6 +117,27 @@ describe('MascotComponent', () => {
 
     // 22 characters reach the right edge of the field: far to the right of the mascot.
     expect(offsetX(pupils())).toBeGreaterThan(5);
+  });
+
+  it('marks itself inline so its resting hands do not cover the content below', () => {
+    create();
+    expect(host.querySelector('[data-inline]')).toBeNull();
+
+    fixture.componentRef.setInput('inline', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('svg')?.hasAttribute('data-inline')).toBe(true);
+  });
+
+  it('stops following the pointer while it is switched off', () => {
+    create();
+    fixture.componentRef.setInput('mood', 'offline');
+    fixture.detectChanges();
+
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 0 }));
+    vi.advanceTimersByTime(2000);
+
+    expect(pupils().style.transform).toBe('');
   });
 
   it('does not move when the user prefers reduced motion', () => {

@@ -17,23 +17,13 @@
   gap: var(--space-4) var(--space-5);
 }
 
+/* The page heading and its help, side by side: the button is beside the heading, never in it. */
 .title-row {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.header-titles {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.page-description {
-  margin: 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
 }
 
 .header-actions {

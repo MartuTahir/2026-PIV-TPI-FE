@@ -1,13 +1,23 @@
-<fieldset class="form-section">
-  <legend class="section-legend">{{ 'theoryForm.clozeTitle' | t }}</legend>
-  <p class="section-desc">
-    {{ 'theoryForm.clozeHelp' | t: { total: totalPoints() } }}
-  </p>
+<fieldset class="form-section" aria-labelledby="theory-cloze-title">
+  <legend class="section-legend">
+    <span id="theory-cloze-title">{{ 'theoryForm.clozeTitle' | t }}</span>
+    <app-help-hint
+      [iconSize]="20"
+      [title]="'theoryForm.clozeTitle' | t"
+      [steps]="['theoryForm.clozeHelp' | t: { total: totalPoints() }]"
+    />
+  </legend>
   @if (error('payload.text') || error('payload')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">
       <p>{{ error('payload.text') || error('payload') }}</p>
     </generic-callout>
   }
+  <!-- Like the missing word: each marker becomes one more gap below. -->
+  <div class="cloze-toolbar">
+    <generic-button variant="secondary" size="sm" (click)="insertMarker()">
+      {{ 'theoryForm.insertMarker' | t }}
+    </generic-button>
+  </div>
   <generic-textarea
     [placeholder]="'theoryForm.clozePlaceholder' | t"
     [rows]="3"

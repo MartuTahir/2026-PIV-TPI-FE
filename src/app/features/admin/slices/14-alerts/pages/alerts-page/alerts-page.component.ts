@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -42,6 +43,20 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+
+/** Tabs of the page: the configured thresholds, the alerts they trigger and the manual alerts. */
+export type AlertsTab = 'thresholds' | 'alerts' | 'manual';
+
+/**
+ * Help beside the page heading for each tab. Every tab is listed on purpose, so a new tab does not
+ * compile until someone decides its help. The manual alerts have no approved topic yet: `null`
+ * shows no help button on that tab.
+ */
+const HELP_BY_TAB: Readonly<Record<AlertsTab, HelpTopic | null>> = {
+  thresholds: ALERTS_HELP_TOPICS.thresholds,
+  alerts: ALERTS_HELP_TOPICS.alerts,
+  manual: null,
+};
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -79,10 +94,12 @@ export class AlertsPageComponent {
 
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
-  protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
+  readonly activeTab = signal<AlertsTab>('thresholds');
+
+  /** Help beside the page heading: it explains the tab that is open, or none if it has no topic. */
+  protected readonly help = computed<HelpTopic | null>(() => HELP_BY_TAB[this.activeTab()]);
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called

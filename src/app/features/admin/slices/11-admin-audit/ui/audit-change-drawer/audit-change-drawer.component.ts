@@ -13,6 +13,7 @@ import {
   GenericDataItem,
   GenericDataList,
   GenericDataValue,
+  GenericDisclosure,
   GenericDrawer,
   GenericIcon,
   GenericIconButton,
@@ -46,6 +47,7 @@ export const COPIED_FEEDBACK_MS = 2000;
   imports: [
     GenericDataList,
     GenericDataValue,
+    GenericDisclosure,
     GenericDrawer,
     GenericIcon,
     GenericIconButton,
@@ -90,44 +92,51 @@ export const COPIED_FEEDBACK_MS = 2000;
             {{ text }}
           </p>
         }
-        <generic-data-list
-          class="meta"
-          [items]="meta()"
-          [columns]="1"
-          [emptyText]="'admin.backoffice.audit.diff.noTrace' | t"
+        <!-- The trace is for support, not for the person reading the history: it stays folded. -->
+        <generic-disclosure
+          class="support"
+          flush
+          [title]="'admin.backoffice.audit.diff.support' | t"
         >
-          <ng-template genericDataValue="trace" let-item>
-            <span class="trace">
-              <code class="trace-id">{{ item.value }}</code>
-              <button
-                genericIconButton
-                type="button"
-                size="sm"
-                [attr.aria-label]="'admin.backoffice.audit.diff.copyTrace' | t"
-                (click)="copyTrace(item.value)"
-              >
-                @if (copied() === item.value) {
-                  <generic-icon name="check" [size]="16" />
-                } @else {
-                  <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
-                  <svg
-                    class="tpi-icon"
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
-                }
-              </button>
-            </span>
-          </ng-template>
-        </generic-data-list>
+          <generic-data-list
+            class="meta"
+            [items]="meta()"
+            [columns]="1"
+            [emptyText]="'admin.backoffice.audit.diff.noTrace' | t"
+          >
+            <ng-template genericDataValue="trace" let-item>
+              <span class="trace">
+                <code class="trace-id">{{ item.value }}</code>
+                <button
+                  genericIconButton
+                  type="button"
+                  size="sm"
+                  [attr.aria-label]="'admin.backoffice.audit.diff.copyTrace' | t"
+                  (click)="copyTrace(item.value)"
+                >
+                  @if (copied() === item.value) {
+                    <generic-icon name="check" [size]="16" />
+                  } @else {
+                    <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
+                    <svg
+                      class="tpi-icon"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  }
+                </button>
+              </span>
+            </ng-template>
+          </generic-data-list>
+        </generic-disclosure>
         <p class="tpi-sr-only" aria-live="polite">
           @if (copied() !== null) {
             {{ 'admin.backoffice.audit.diff.traceCopied' | t }}

@@ -13,6 +13,7 @@ import {
   IaGovernanceAlertsResponse,
 } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
+import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceAlertsPageComponent } from './governance-alerts-page.component';
 
 function alert(overrides: Partial<IaGovernanceAlert> = {}): IaGovernanceAlert {
@@ -73,15 +74,29 @@ class IaGovernanceServiceStub {
   }
 }
 
+class CourseLookupStub {
+  readonly requested: string[] = [];
+
+  request(ids: Iterable<string>): void {
+    this.requested.push(...ids);
+  }
+
+  label(id: string): string {
+    return id === 'course-1' ? 'Programación IV - 2026' : 'Curso sin nombre';
+  }
+}
+
 describe('GovernanceAlertsPageComponent', () => {
   let fixture: ComponentFixture<GovernanceAlertsPageComponent>;
   let serviceStub: IaGovernanceServiceStub;
   let navigatedTo: string;
+  let courseLookup: CourseLookupStub;
   const isAdmin = signal(false);
 
   beforeEach(async () => {
     serviceStub = new IaGovernanceServiceStub();
     navigatedTo = '';
+    courseLookup = new CourseLookupStub();
     isAdmin.set(false);
 
     await TestBed.configureTestingModule({
@@ -100,7 +115,11 @@ describe('GovernanceAlertsPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(GovernanceAlertsPageComponent, {
+        set: { providers: [{ provide: CourseLookupService, useValue: courseLookup }] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(GovernanceAlertsPageComponent);
     fixture.detectChanges();
@@ -108,6 +127,21 @@ describe('GovernanceAlertsPageComponent', () => {
 
   it('asks the backend for the first page without a course filter', () => {
     expect(serviceStub.lastQuery).toEqual({ page: 0, size: 10, courseId: null });
+  });
+
+  it('names the course of each alert instead of showing its id', () => {
+    expect(courseLookup.requested).toContain('course-1');
+    expect(textOf(fixture)).toContain('Programación IV - 2026');
+    expect(textOf(fixture)).not.toContain('course-1');
+  });
+
+  it('names the course in the accessible labels of the actions', () => {
+    const labels = Array.from(elementOf(fixture).querySelectorAll('generic-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+
+    expect(labels.some(label => label.includes('Programación IV - 2026'))).toBe(true);
+    expect(labels.some(label => label.includes('course-1'))).toBe(false);
   });
 
   it('renders the governance condition of each alert', () => {
