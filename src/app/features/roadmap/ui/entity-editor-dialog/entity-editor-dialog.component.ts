@@ -12,10 +12,12 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
   GenericIcon,
+  GenericTooltip,
   GenericInput,
   type GenericOptionCard,
   GenericOptionCards,
@@ -36,6 +38,7 @@ import {
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
+  ICON_KEYS,
   XP_BY_DIFFICULTY,
   type Difficulty,
   type IconKey,
@@ -53,18 +56,6 @@ import {
   NODE_TYPE_LABEL,
 } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-
-/** Catalog of challenge icons (HU-43, P-15) — same keys IconKey allows. */
-const ICON_KEYS: readonly IconKey[] = [
-  'generic_star',
-  'generic_gem',
-  'generic_sword',
-  'generic_book',
-  'generic_lightning',
-  'generic_medal',
-  'generic_key',
-  'generic_skull',
-];
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -143,10 +134,12 @@ type MaterialSource = 'unit' | 'new';
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
     GenericIcon,
+    GenericTooltip,
     GenericInput,
     GenericOptionCards,
     GenericSearchField,
@@ -170,6 +163,8 @@ export class EntityEditorDialogComponent {
   readonly initialUrl = input('');
   readonly initialNodeType = input<NodeType>('theory');
   readonly initialChallengeId = input('');
+  /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
+  readonly initialChallengeTitle = input('');
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
@@ -186,6 +181,8 @@ export class EntityEditorDialogComponent {
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
+  /** Whether the current role can complete the authoring flow this button starts. */
+  readonly canCreateChallenge = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
 
@@ -222,6 +219,11 @@ export class EntityEditorDialogComponent {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
+  /**
+   * The teacher asks to author a new challenge for this node, starting from what the dialog
+   * already holds (title, description and node type); the entry URL locks that modality.
+   */
+  readonly createChallenge = output<EditorResult>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -459,11 +461,9 @@ export class EntityEditorDialogComponent {
     ) {
       options.unshift({
         value: current,
-        label: this.i18n.t(
-          this.challengeUnavailable()
-            ? 'challengePool.currentArchived'
-            : 'challengePool.currentMissing',
-        ),
+        label: this.challengeUnavailable()
+          ? this.i18n.t('challengePool.currentArchived')
+          : this.initialChallengeTitle().trim() || this.i18n.t('challengePool.currentMissing'),
       });
     }
     return options;
@@ -498,6 +498,24 @@ export class EntityEditorDialogComponent {
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
       this.initialized.set(true);
+    });
+    // The parent can select a challenge authored elsewhere on a dialog that is already open
+    // (hand-back from the authoring flow). The initial inputs are copied only once above, so
+    // mirror the fields that may change while the dialog stays open.
+    effect(() => {
+      const challengeId = this.initialChallengeId();
+      const nodeType = this.initialNodeType();
+      const available = this.initialAvailable();
+      const difficulty = this.initialDifficulty();
+      if (!this.initialized()) return;
+      untracked(() => {
+        if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
+        if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
+        if (this.available() !== available) this.available.set(available);
+        if (difficulty !== undefined && this.difficulty() !== difficulty) {
+          this.difficulty.set(difficulty);
+        }
+      });
     });
     // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
     // arrives); a challenge out of the catalog keeps the one the node was saved with.
@@ -766,6 +784,12 @@ export class EntityEditorDialogComponent {
 
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
+  /** Hands the current choices to the challenge creation form; nothing is saved here. */
+  requestNewChallenge(): void {
+    if (!this.isChallengeType() || !this.canCreateChallenge()) return;
+    this.createChallenge.emit(this.snapshot());
+  }
 
   save(): void {
     if (!this.canSave()) return;

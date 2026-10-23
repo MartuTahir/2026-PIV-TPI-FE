@@ -728,7 +728,7 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
-  describe('Publishing a blocked message after an appeal', () => {
+  describe('Publishing a blocked message after moderation releases it', () => {
     function blockMessage(): void {
       service.initializeChannel('channel-101');
       const correlationId = service.sendMessage('user-99', 'Texto bloqueado');

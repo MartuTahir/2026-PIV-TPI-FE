@@ -5,8 +5,6 @@ import { Observable, map } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import {
   ChannelMuteState,
-  ChatAppealSubmissionRequest,
-  ChatAppealSubmissionResponse,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
@@ -149,15 +147,6 @@ export class ChatService {
     return this.http.put<ChannelMuteState, { muted: boolean }>(
       `${CHAT_API}/channels/${channelId}/mute`,
       { muted },
-    );
-  }
-
-  /** Submits a student appeal for a persisted blocked message. */
-  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
-    const payload: ChatAppealSubmissionRequest = { appealReason };
-    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
-      `${CHAT_API}/messages/${messageId}/appeals`,
-      payload,
     );
   }
 

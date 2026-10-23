@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -31,6 +32,11 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
+import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
+import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
+import { ResolutionMode } from '../../../practical-challenges/data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -52,7 +58,12 @@ import {
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
-import { CodeCommentDraft, ReviewError } from '../../data-access/code-review.models';
+import {
+  CodeCommentDraft,
+  CodeReviewView,
+  RegradeList,
+  ReviewError,
+} from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
@@ -69,6 +80,9 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+
+/** How often a pending re-correction is asked again. */
+const REGRADE_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -178,6 +192,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
+    InlineResultComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -381,6 +396,43 @@ export class PracticalReviewPageComponent {
 
   // ---- Practical: correction, submission and code ----
   readonly correction = this.service.correction(this.technicalId);
+
+  // ---- Inline attempts (bug hunting, completion, SQL) ----
+  // They have no engine correction: the read above answers 404 and their result is inline/result.
+  // Only then is the attempt asked how it was solved, so an attempt solved on the desktop reads
+  // exactly what it always did.
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly inlineApi = inject(InlineAttemptService);
+  private readonly attemptContext = this.challenges.attemptContextResource(() =>
+    !this.isTeacher && this.correctionFailure() === 'unavailable'
+      ? (this.attemptId() ?? undefined)
+      : undefined,
+  );
+  /** Whether the student reviews an attempt that was solved in the browser. */
+  readonly isInline = computed(() => {
+    const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
+    return detail?.id === this.attemptId() && detail?.resolutionMode === ResolutionMode.Inline;
+  });
+  private readonly inlineResultResource = this.inlineApi.resultResource(() =>
+    this.isInline() ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The grade of an inline attempt, with the verdict of each item. */
+  readonly inlineResult = computed(() => {
+    const wire = this.inlineResultResource.hasValue()
+      ? this.inlineResultResource.value()
+      : undefined;
+    return wire?.attempt_id === this.attemptId() && wire?.status === 'GRADED'
+      ? toInlineResult(wire)
+      : undefined;
+  });
+  /** Whether it is still being found out if the missing correction is an inline attempt. */
+  readonly inlinePending = computed(
+    () =>
+      this.correctionFailure() === 'unavailable' &&
+      !this.inlineResult() &&
+      (this.attemptContext.isLoading() ||
+        (this.isInline() && this.inlineResultResource.isLoading())),
+  );
   readonly submission = this.service.submission(this.technicalId);
   readonly detailsOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,
@@ -440,7 +492,65 @@ export class PracticalReviewPageComponent {
   readonly codeReviews = this.reviews.review(() =>
     this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
   );
-  readonly reviewList = computed(() => this.codeReviews.value() ?? null);
+  // ---- student only: the published rounds of the attempt, read only ----
+  /** Read only while the student has the code open; a teacher uses the full review above. */
+  readonly studentReviews = this.reviews.studentReview(() =>
+    !this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** `hasValue` first: reading the value of a resource in error state throws. */
+  readonly reviewList = computed<CodeReviewView | null>(() => {
+    if (this.isTeacher) return this.codeReviews.value() ?? null;
+    return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
+  // ---- teacher only: "what if" re-grades of the last published round ----
+  /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
+  readonly regrades = this.reviews.regrades(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
+  readonly regradeRound = computed(() => {
+    const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
+    return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
+  });
+  /**
+   * The last list read. A failed poll leaves the resource in error, where `hasValue()` is false,
+   * so the last known list is kept: a pending re-correction must survive a transient failure.
+   */
+  private readonly knownRegrades = linkedSignal<RegradeList | undefined, RegradeList | null>({
+    source: () => (this.regrades.hasValue() ? this.regrades.value() : undefined),
+    computation: (list, previous) => list ?? previous?.value ?? null,
+  });
+  /** The newest re-correction of that round; an older round's result is not shown. */
+  readonly latestRegrade = computed(() => {
+    const round = this.regradeRound();
+    if (!round) return null;
+    return (
+      this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
+    );
+  });
+  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
+  readonly regradeHidden = computed(() => {
+    const error = this.regrades.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  /** Offered only after one successful read says the feature answers; never while it is unknown. */
+  readonly regradeOffered = computed(
+    () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),
+  );
+  /**
+   * Asks again only while the last known state is pending (the back gives it up after 30 minutes);
+   * the timer exists only then, and a failed read does not stop it.
+   */
+  private readonly regradePoll = effect(onCleanup => {
+    if (this.latestRegrade()?.status !== 'PENDING') return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.regrades.isLoading()) {
+        this.regrades.reload();
+      }
+    }, REGRADE_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
+
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
@@ -463,6 +573,32 @@ export class PracticalReviewPageComponent {
   publishReview(summary: string | null): void {
     const attemptId = this.attemptId();
     if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+  }
+
+  requestRegrade(): void {
+    const attemptId = this.attemptId();
+    const round = this.regradeRound();
+    if (!attemptId || !round) return;
+    this.reviewError.set(null);
+    this.reviewBusy.set(true);
+    this.reviews.requestRegrade(attemptId, round.reviewId).subscribe({
+      next: regrade => {
+        // The answer is kept at once: if the read after it fails, the result is not lost.
+        this.knownRegrades.update(list => ({
+          ...list,
+          regrades: [
+            regrade,
+            ...(list?.regrades ?? []).filter(item => item.regradeId !== regrade.regradeId),
+          ],
+        }));
+        this.reviewBusy.set(false);
+        this.regrades.reload();
+      },
+      error: (error: unknown) => {
+        this.reviewBusy.set(false);
+        this.reviewError.set(error as ReviewError);
+      },
+    });
   }
 
   /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */

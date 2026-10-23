@@ -44,7 +44,7 @@ describe('TestCardsSectionComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(spanishSubset('autoGrading', 'grading')),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
       ],
     });
     store = TestBed.inject(AutoGradingStore);
@@ -136,6 +136,16 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     expect(store.allTouched()).toBe(true);
+  });
+
+  it('puts the tests help beside the section heading, not inside it', () => {
+    fixture.detectChanges();
+
+    const trigger = host.querySelector<HTMLButtonElement>(
+      '.test-cards-section > .title-row app-help-hint button',
+    );
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Pruebas');
+    expect(trigger?.closest('h1, h2, h3, h4, h5, h6, generic-title')).toBeNull();
   });
 
   it('labels each section instance with its own title id', () => {
@@ -339,6 +349,43 @@ describe('TestCardsSectionComponent', () => {
       expect(general?.textContent).toContain('Este campo es obligatorio.');
       expect(general?.textContent).toContain('Hay 2 errores más que el Sandbox no detalló.');
       expect(host.textContent).not.toContain('server detail');
+    });
+
+    it('shows a visibility error under the control and stores the new choice, clearing it', async () => {
+      await loadProfiles();
+      store.addCard('class', 'Uno');
+      store.updateCard(store.cards()[0].uid, { className: 'ar.edu.utn.FooTest', points: 100 });
+      store.resetValidation('yaml-1');
+      fixture.detectChanges();
+      host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+      http
+        .expectOne(request => request.url.endsWith('/grading/config/validate'))
+        .flush(
+          {
+            code: 'SANDBOX_INVALID_GRADING_CONFIG',
+            params: { errorCount: 1 },
+            errors: [
+              {
+                field: 'suites[0].visibility',
+                code: 'VALIDATION_INVALID_VALUE',
+                params: { rule: 'UNKNOWN_VISIBILITY', allowed: ['tests', 'status', 'score'] },
+              },
+            ],
+          },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      fixture.detectChanges();
+
+      const selector = (): Element | null => cards()[0].querySelector('app-visibility-selector');
+      expect(selector()?.querySelector('.tpi-err')?.textContent).toContain(
+        'Visibilidad no válida. Opciones: tests, status, score.',
+      );
+
+      selector()?.querySelector<HTMLInputElement>('input[type="radio"][value="score"]')?.click();
+      fixture.detectChanges();
+
+      expect(store.cards()[0].visibility).toBe('score');
+      expect(selector()?.querySelector('.tpi-err')).toBeNull();
     });
 
     it('clears the overlap of a card when its class is edited', async () => {

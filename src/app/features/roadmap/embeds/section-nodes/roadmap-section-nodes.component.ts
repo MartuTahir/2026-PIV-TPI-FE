@@ -35,24 +35,19 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import type { Challenge } from '../../../challenges/types/challenge-response';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
-import {
-  type ChallengePoolCatalog,
-  type ChallengePoolChoices,
-  type ChallengePoolItem,
-  emptyChallengePoolCatalog,
-} from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
@@ -124,6 +119,8 @@ interface Editing {
   nodeType: NodeType;
   url: string;
   challengeId?: string;
+  /** Motor title of a just-created challenge, until the pool lists it. */
+  challengeTitle?: string;
   isMandatory?: boolean;
   livesPolicy?: LivesPolicy;
   available?: boolean;
@@ -221,6 +218,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericModal,
     GenericSelect,
     GenericTitle,
+    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -238,6 +236,7 @@ export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
+  private readonly permissions = inject(PermissionsService);
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
@@ -253,11 +252,11 @@ export class RoadmapSectionNodesComponent {
   readonly courseSectionId = input('');
   /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
   readonly addResource = output<void>();
-  /** The teacher's own published challenges, listed by the node dialog. */
-  readonly ownChallenges = signal<ChallengePoolCatalog>(emptyChallengePoolCatalog());
 
   /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
   readonly canWrite = input(true);
+  /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 
@@ -362,15 +361,15 @@ export class RoadmapSectionNodesComponent {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
     });
-    // The challenge creation opened from this unit comes back here: a created challenge becomes
-    // its node.
+    // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
+    // again with the state it had, and a created challenge arrives selected.
     effect(() => {
       const unit = this.unit();
-      if (unit) {
-        untracked(() => {
-          this.assignCreatedChallenge(unit.id);
-        });
-      }
+      if (!unit) return;
+      untracked(() => {
+        this.resumeDraft(unit.id);
+        this.assignCreatedChallenge(unit.id);
+      });
     });
     effect(() => {
       this.rows();
@@ -394,13 +393,6 @@ export class RoadmapSectionNodesComponent {
       this.dialogOutlet?.dispose();
       this.resizeObserver?.disconnect();
       clearTimeout(this.focusClearTimer);
-    });
-    // Back from uploading the resource of a new reading of this unit: the
-    // dialog opens again with what was typed. Taking the draft forgets it, so it opens only once.
-    effect(() => {
-      const unit = this.unit();
-      if (!unit || !this.canLeaveToCreate()) return;
-      untracked(() => this.resumeDraft(unit.id));
     });
   }
 
@@ -1137,7 +1129,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Agregar desafío» of the section: the node dialog, with everything it
+   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it
    * offers, for a new node of the unit (a theoretical challenge to start with).
    */
   addChallenge(): void {
@@ -1147,21 +1139,53 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Crear desafío» of the section: takes the teacher to the challenge authoring
-   * form. On the way back, the created challenge becomes a node of this unit.
+   * Opens the challenge creation form filled with what the node editor holds. The dialog state is
+   * kept in a draft, so the form comes back to this page with it and the created challenge
+   * selected; the node is only created when the teacher saves.
    */
-  createChallenge(): void {
-    this.ensureUnit(unit => {
-      const cohortId = this.store.courseCohortId();
-      void this.router.navigate(['/challenges', 'new'], {
-        queryParams: {
-          origin: 'course',
-          ...(cohortId ? { courseCohortId: cohortId } : {}),
-          ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
-          nodeUnitId: unit.id,
-          returnUrl: this.router.url,
+  onCreateChallenge(sectionId: string, r: EditorResult): void {
+    if (!this.canAuthorChallenges()) return;
+    const e = this.editing();
+    if (e?.isNew) {
+      this.drafts.save({
+        unitId: e.sectionId,
+        courseSectionId: this.courseSectionId(),
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          heading: e.heading,
+          title: r.title,
+          description: r.description,
+          url: r.url ?? '',
+          isMandatory: r.isMandatory ?? true,
+          nodeType: r.nodeType ?? e.nodeType,
+          challengeId: r.challengeId,
+          difficulty: r.difficulty,
+          livesPolicy: r.livesPolicy,
+          available: r.available,
+          iconKey: r.iconKey,
         },
       });
+    }
+    const returnUrl = this.router.url;
+    this.cancelEditing();
+    void this.router.navigate(['/challenges', 'new'], {
+      queryParams: {
+        title: r.title || null,
+        description: r.description || null,
+        difficulty: r.difficulty ?? null,
+        origin: 'course',
+        ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
+        ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
+        nodeUnitId: sectionId,
+        // A new node has no modality yet: the authoring form lets the author pick it. An existing
+        // node already has one, so the form starts locked to it.
+        ...(e?.isNew
+          ? {}
+          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
+        returnUrl,
+      },
     });
   }
 
@@ -1187,13 +1211,16 @@ export class RoadmapSectionNodesComponent {
     this.drafts.save({
       unitId: e.sectionId,
       courseSectionId: this.courseSectionId(),
+      intent: 'resource',
       knownIds: this.store.materialChoicesOf(e.sectionId).materials.map(m => m.contentId),
       savedAt: Date.now(),
       form: {
+        heading: e.heading,
         title: r.title,
         description: r.description,
         url: r.url ?? '',
         isMandatory: r.isMandatory ?? true,
+        nodeType: e.nodeType,
       },
     });
     this.cancelEditing();
@@ -1212,19 +1239,24 @@ export class RoadmapSectionNodesComponent {
   private resumeDraft(unitId: string): void {
     const draft: NodeDraft | null = this.drafts.take(unitId);
     if (!draft) return;
-    this.store.loadMaterials();
+    if (draft.intent === 'resource') this.store.loadMaterials();
     this.retriesFromMotor.set(null);
     this.editing.set({
       isNew: true,
       sectionId: unitId,
-      heading: 'roadmapNodes.newContentHeading',
+      heading: draft.form.heading,
       title: draft.form.title,
       description: draft.form.description,
       biome: 'meadow',
-      nodeType: 'theory',
+      nodeType: draft.form.nodeType,
       url: draft.form.url,
       isMandatory: draft.form.isMandatory,
-      pendingLink: { knownIds: draft.knownIds },
+      challengeId: draft.form.challengeId,
+      difficulty: draft.form.difficulty,
+      livesPolicy: draft.form.livesPolicy,
+      available: draft.form.available,
+      iconKey: draft.form.iconKey,
+      pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
     });
   }
 
@@ -1234,7 +1266,6 @@ export class RoadmapSectionNodesComponent {
     heading = 'courseBuilder.newNodeHeading',
   ): void {
     this.retriesFromMotor.set(null);
-    this.loadOwnChallenges();
     this.editing.set({
       isNew: true,
       sectionId,
@@ -1248,7 +1279,6 @@ export class RoadmapSectionNodesComponent {
   }
 
   editNode(sectionId: string, node: Activity): void {
-    this.loadOwnChallenges();
     this.editing.set({
       isNew: false,
       sectionId,
@@ -1300,11 +1330,10 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Creates the node of a challenge authored from this unit's editor: its id travels in the history
-   * state when the author leaves the authoring flow, and the rest is read from the Motor. The state
-   * is cleared first, so a reload never creates it twice, and a node that already has that
-   * challenge is not added again. A draft gives an unavailable node: students cannot start it
-   * until the professor turns it on from the node editor.
+   * The challenge authored from this unit's editor comes back in the history state. The node
+   * dialog is already open with the state the teacher left; this selects the new challenge on it.
+   * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
+   * the node unavailable: students cannot start it until the professor turns it on.
    */
   private assignCreatedChallenge(unitId: string): void {
     const state = this.location.getState() as Record<string, unknown> | null;
@@ -1312,8 +1341,6 @@ export class RoadmapSectionNodesComponent {
     if (!state || created?.nodeUnitId !== unitId) return;
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state;
     this.location.replaceState(this.location.path(true), '', rest);
-    const activities = this.store.sectionById(unitId)?.activities ?? [];
-    if (activities.some(node => node.challengeId === created.challengeId)) return;
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
@@ -1323,35 +1350,22 @@ export class RoadmapSectionNodesComponent {
           missing();
           return;
         }
+        const type =
+          challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
+        if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
+        const current = this.editing();
+        if (!current) return;
         this.challengePoolStore.reload();
-        const description = challenge.description?.trim();
-        this.store.addActivityAfterPrevious(unitId, {
-          name: challenge.title.trim(),
-          type: challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-          isMandatory: true,
-          allowedRetries: 1,
-          description: description === '' ? undefined : description,
-          difficulty: challenge.difficulty,
+        this.editing.set({
+          ...current,
+          nodeType: type,
           challengeId: challenge.id,
-          available: challenge.status === 'PUBLISHED',
+          challengeTitle: challenge.title,
+          difficulty: challenge.difficulty,
+          available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
       },
       error: missing,
-    });
-  }
-
-  /**
-   * Reads the teacher's own published challenges of the Motor: the only ones the list offers.
-   * ponytail: one page of 100, paginate if a teacher ever has more.
-   */
-  loadOwnChallenges(): void {
-    this.ownChallenges.set(emptyChallengePoolCatalog());
-    this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page => this.ownChallenges.set(catalogOf(page.content)),
-      error: () => {
-        const failed: ChallengePoolChoices = { status: 'error', challenges: [] };
-        this.ownChallenges.set({ PRACTICAL: failed, THEORETICAL: failed });
-      },
     });
   }
 
@@ -1530,23 +1544,6 @@ export class RoadmapSectionNodesComponent {
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
     }
   }
-}
-
-/** The teacher's published challenges by modality (drafts and archived ones are left out). */
-function catalogOf(challenges: readonly Challenge[]): ChallengePoolCatalog {
-  const choices = (type: Challenge['type']): ChallengePoolChoices => {
-    const items: ChallengePoolItem[] = challenges
-      .filter(c => c.type === type && c.status === 'PUBLISHED')
-      .map(c => ({
-        challengeId: c.id,
-        type: c.type,
-        title: c.title,
-        difficulty: c.difficulty,
-        authorId: c.authorId,
-      }));
-    return { status: items.length ? 'ready' : 'empty', challenges: items };
-  };
-  return { PRACTICAL: choices('PRACTICAL'), THEORETICAL: choices('THEORETICAL') };
 }
 
 /** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */

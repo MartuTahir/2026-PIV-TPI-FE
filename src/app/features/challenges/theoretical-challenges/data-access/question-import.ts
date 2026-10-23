@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
@@ -6,6 +6,7 @@ import { environment } from '../../../../../environments/environment';
 
 import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftView } from './question-generator.models';
+import { httpFailureOf } from './question-generator.rules';
 import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
@@ -142,12 +143,13 @@ export interface ImportResult {
  * @returns the reason shown in the summary
  */
 export const importFailureReason = (error: unknown, t: TheoryTranslate = key => key): string => {
-  if (!(error instanceof HttpErrorResponse)) {
+  const failure = httpFailureOf(error);
+  if (!failure) {
     return t('theoretical.draftReview.importErrors.unexpected');
   }
-  const body = error.error as { message?: unknown } | null;
-  const message = typeof body?.message === 'string' ? body.message.trim() : '';
-  switch (error.status) {
+  const body = failure.problem as { message?: unknown };
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  switch (failure.status) {
     case 0:
       return t('theoretical.draftReview.importErrors.offline');
     case 400:

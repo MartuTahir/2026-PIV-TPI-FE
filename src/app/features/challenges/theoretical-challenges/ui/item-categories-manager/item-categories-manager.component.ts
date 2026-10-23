@@ -1,17 +1,36 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
+  inject,
   input,
+  linkedSignal,
   model,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericFitPage,
+  GenericInput,
+  GenericPageCapacity,
+  GenericPagination,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { arrowPaging } from '../arrow-paging';
 import { CATEGORY_NAME_MAX_LENGTH, ItemCategory } from '../../data-access/item-category.models';
+
+/** Height of one category row and the space between rows, as drawn. */
+const ROW_HEIGHT = 50;
+const ROW_GAP = 8;
+/** The pager below the list (its buttons and the «Mostrando» line) with the gap above it. */
+const FOOTER_HEIGHT = 96;
 
 /** A rename the professor confirmed. */
 export interface CategoryRename {
@@ -23,11 +42,20 @@ export interface CategoryRename {
  * HU110: creates, renames and deletes the professor's categories, inside the drawer of the bank.
  * Presentational: the page calls the backend and hands back the errors, which stay next to their
  * field without closing anything (a repeated name is shown on the form). "Sin categoría" is not
- * listed: it is not a category, so it cannot be renamed nor deleted.
+ * listed: it is not a category, so it cannot be renamed nor deleted. The list never scrolls: it
+ * shows as many categories as fit the drawer, with a pager below for the rest.
  */
 @Component({
   selector: 'app-item-categories-manager',
-  imports: [GenericButton, GenericCallout, GenericInput, GenericSkeleton, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericFitPage,
+    GenericInput,
+    GenericPagination,
+    GenericSkeleton,
+    TPipe,
+  ],
   template: `
     <form class="create-form" (submit)="$event.preventDefault(); submitCreate()">
       <generic-input
@@ -46,91 +74,149 @@ export interface CategoryRename {
 
     <p class="tpi-sr-only" role="status">{{ status() }}</p>
 
-    @if (loading()) {
-      <generic-skeleton variant="text" [lines]="3" />
-    } @else if (failed()) {
-      <generic-callout tone="danger" [title]="'theoryBankUi.categories.loadFailed' | t">
-        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-          {{ 'theoryBankUi.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else if (categories().length === 0) {
-      <p class="categories-empty">{{ 'theoryBankUi.categories.empty' | t }}</p>
-    } @else {
-      <!-- Focus comes back here after a deletion, so the keyboard does not fall to the page. -->
-      <ul
-        #list
-        class="category-list"
-        tabindex="-1"
-        [attr.aria-label]="'theoryBankUi.categories.listLabel' | t"
-      >
-        @for (category of categories(); track category.id) {
-          <li class="category-row">
-            @if (editingId() === category.id) {
-              <form class="rename-form" (submit)="$event.preventDefault(); submitRename(category)">
-                <generic-input
-                  [label]="'theoryBankUi.categories.renameLabel' | t: { name: category.name }"
-                  [maxlength]="nameMax"
-                  [error]="renameError()"
-                  [disabled]="busy()"
-                  [(value)]="editName"
-                />
+    <!-- What is left of the drawer holds as many categories as fit: it never scrolls. -->
+    <div
+      class="category-results"
+      genericFitPage
+      [itemWidth]="1"
+      [itemHeight]="rowHeight"
+      [gap]="rowGap"
+      [footerHeight]="footerHeight"
+      [maxColumns]="1"
+      (capacityChange)="onCapacity($event)"
+    >
+      @if (loading()) {
+        <generic-skeleton variant="text" [lines]="3" />
+      } @else if (failed()) {
+        <generic-callout tone="danger" [title]="'theoryBankUi.categories.loadFailed' | t">
+          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'theoryBankUi.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (categories().length === 0) {
+        <p class="categories-empty">{{ 'theoryBankUi.categories.empty' | t }}</p>
+      } @else {
+        <!-- Focus comes back here after a deletion, so the keyboard does not fall to the page. -->
+        <ul
+          #list
+          class="category-list"
+          tabindex="-1"
+          [attr.aria-label]="'theoryBankUi.categories.listLabel' | t"
+        >
+          @for (category of pageCategories(); track category.id) {
+            <li class="category-row">
+              @if (editingId() === category.id) {
+                <form
+                  class="rename-form"
+                  (submit)="$event.preventDefault(); submitRename(category)"
+                >
+                  <generic-input
+                    [label]="'theoryBankUi.categories.renameLabel' | t: { name: category.name }"
+                    [maxlength]="nameMax"
+                    [error]="renameError()"
+                    [disabled]="busy()"
+                    [(value)]="editName"
+                  />
+                  <div class="row-actions">
+                    <generic-button
+                      variant="primary"
+                      size="sm"
+                      [type]="'submit'"
+                      [disabled]="busy() || !editName().trim()"
+                    >
+                      {{ 'theoryBankUi.categories.save' | t }}
+                    </generic-button>
+                    <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
+                      {{ 'theoryBankUi.categories.cancel' | t }}
+                    </generic-button>
+                  </div>
+                </form>
+              } @else {
+                <span class="category-name" [attr.title]="category.name">{{ category.name }}</span>
+                <span class="category-count">
+                  {{
+                    (category.itemCount === 1
+                      ? 'theoryBankUi.categories.countOne'
+                      : 'theoryBankUi.categories.countMany'
+                    ) | t: { n: category.itemCount }
+                  }}
+                </span>
                 <div class="row-actions">
                   <generic-button
-                    variant="primary"
+                    variant="ghost"
                     size="sm"
-                    [type]="'submit'"
-                    [disabled]="busy() || !editName().trim()"
+                    [disabled]="busy()"
+                    [ariaLabel]="
+                      'theoryBankUi.categories.renameAction' | t: { name: category.name }
+                    "
+                    (click)="startRename(category)"
                   >
-                    {{ 'theoryBankUi.categories.save' | t }}
+                    {{ 'theoryBankUi.categories.rename' | t }}
                   </generic-button>
-                  <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
-                    {{ 'theoryBankUi.categories.cancel' | t }}
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    [disabled]="busy()"
+                    [ariaLabel]="
+                      'theoryBankUi.categories.deleteAction' | t: { name: category.name }
+                    "
+                    (click)="remove.emit(category)"
+                  >
+                    {{ 'theoryBankUi.categories.delete' | t }}
                   </generic-button>
                 </div>
-              </form>
-            } @else {
-              <span class="category-name">{{ category.name }}</span>
-              <span class="category-count">
-                {{
-                  (category.itemCount === 1
-                    ? 'theoryBankUi.categories.countOne'
-                    : 'theoryBankUi.categories.countMany'
-                  ) | t: { n: category.itemCount }
-                }}
-              </span>
-              <div class="row-actions">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="busy()"
-                  [ariaLabel]="'theoryBankUi.categories.renameAction' | t: { name: category.name }"
-                  (click)="startRename(category)"
-                >
-                  {{ 'theoryBankUi.categories.rename' | t }}
-                </generic-button>
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="busy()"
-                  [ariaLabel]="'theoryBankUi.categories.deleteAction' | t: { name: category.name }"
-                  (click)="remove.emit(category)"
-                >
-                  {{ 'theoryBankUi.categories.delete' | t }}
-                </generic-button>
-              </div>
-            }
-          </li>
+              }
+            </li>
+          }
+        </ul>
+        @if (categories().length > pageSize()) {
+          <generic-pagination
+            [(page)]="page"
+            [total]="categories().length"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="[]"
+            [noun]="'theoryBankUi.categories.noun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
         }
-      </ul>
-    }
+      }
+    </div>
   `,
   styles: [
     `
+      /* Fills the drawer: the form and the status on top, the paged list in the rest. */
       :host {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
+        height: 100%;
         min-width: 0;
+        min-height: 0;
+      }
+
+      /* The list on top and the pager pinned to the bottom of the drawer. */
+      .category-results {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        min-height: 0;
+        /* A fallback: at 200 % zoom the drawer may not hold one row and its pager. */
+        overflow-y: auto;
+      }
+
+      /* Squeezed to its intrinsic width, the kit pager stacks up its parts. */
+      .category-results > generic-pagination {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        margin-top: auto;
       }
 
       .create-form,
@@ -175,11 +261,14 @@ export interface CategoryRename {
         border-radius: var(--tpi-radius-md);
       }
 
+      /* One line per row, so every row is as tall as the page measured; the full name on hover. */
       .category-name {
         flex: 1 1 10rem;
         min-width: 0;
+        overflow: hidden;
         font-weight: 600;
-        overflow-wrap: anywhere;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .category-count,
@@ -226,7 +315,57 @@ export class ItemCategoriesManagerComponent {
 
   protected readonly nameMax = CATEGORY_NAME_MAX_LENGTH;
 
+  protected readonly rowHeight = ROW_HEIGHT;
+  protected readonly rowGap = ROW_GAP;
+  protected readonly footerHeight = FOOTER_HEIGHT;
+
+  /** Categories per page: as many as fit the drawer, measured by the list area. */
+  protected readonly pageSize = signal(8);
+
+  /** Zero-based page shown; back within range when the categories or the page size change. */
+  protected readonly page = linkedSignal<{ total: number; size: number }, number>({
+    source: () => ({ total: this.categories().length, size: this.pageSize() }),
+    computation: ({ total, size }, previous) =>
+      Math.min(previous?.value ?? 0, Math.max(0, Math.ceil(total / size) - 1)),
+  });
+
+  /** The categories of the page shown. */
+  protected readonly pageCategories = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.categories().slice(start, start + this.pageSize());
+  });
+
+  /**
+   * Shows as many categories as fit the drawer.
+   * @param capacity rows that fit, measured by the list area
+   */
+  protected onCapacity(capacity: GenericPageCapacity): void {
+    this.pageSize.set(capacity.pageSize);
+  }
+
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // ← and → page the categories while the keys come from the drawer they live in.
+    arrowPaging({
+      step: delta => this.stepPage(delta),
+      within: () => this.host.nativeElement.closest('[role="dialog"]'),
+    });
+  }
+
+  /**
+   * Moves one page back or forward, when there is one.
+   * @param delta -1 for the previous page, 1 for the next one
+   */
+  protected stepPage(delta: -1 | 1): void {
+    const pages = Math.ceil(this.categories().length / this.pageSize());
+    const next = this.page() + delta;
+    if (next >= 0 && next < pages) {
+      this.page.set(next);
+    }
+  }
 
   /** Moves the focus back to the list, e.g. after a deletion closes its confirmation. */
   focusList(): void {

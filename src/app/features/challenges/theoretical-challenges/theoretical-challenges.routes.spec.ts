@@ -10,10 +10,8 @@ import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 const EXPECTED_TITLES: Record<string, string> = {
-  bank: 'Banco de preguntas',
   generator: 'Generar preguntas con IA',
   'generator/:cohortId/requests/:requestId': 'Revisar preguntas generadas',
-  'questions/:itemId/edit': 'Editar pregunta',
   quizzes: 'Mis desafíos teóricos',
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
@@ -130,13 +128,17 @@ describe('theoretical challenge authorization', () => {
     }
   });
 
-  it('asks before leaving the question editor with unsaved edits (HU59)', () => {
-    const route = ROUTES.find(candidate => candidate.path === 'questions/:itemId/edit');
+  it('asks before leaving a quiz being composed with unsaved changes', () => {
+    const route = ROUTES.find(candidate => candidate.path === 'authoring/:challengeId');
 
     expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
-  it('HU111 - creates no question outside a course: the new question route is only in the course', () => {
-    expect(ROUTES.some(route => route.path === 'questions/new')).toBe(false);
+  it('HU111 - keeps the question bank and its editor only inside the course', () => {
+    const paths = ROUTES.map(route => route.path);
+
+    expect(paths).not.toContain('bank');
+    expect(paths).not.toContain('questions/new');
+    expect(paths).not.toContain('questions/:itemId/edit');
   });
 });
