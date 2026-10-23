@@ -87,6 +87,25 @@ export type AcceptDecisionResult =
 
 const SHA256 = /^[a-f0-9]{64}$/;
 
+/**
+ * Compares two repository paths the way the editor's own creation flow does:
+ * case-insensitively, including the folder-prefix cases. It only folds case for
+ * the comparison; the paths sent to the backend and written to the draft keep
+ * their original bytes.
+ * @param left repository relative path
+ * @param right repository relative path
+ * @returns whether the two paths would collide in the draft
+ */
+const pathsCollide = (left: string, right: string): boolean => {
+  const foldedLeft = left.toLowerCase();
+  const foldedRight = right.toLowerCase();
+  return (
+    foldedLeft === foldedRight ||
+    foldedLeft.startsWith(`${foldedRight}/`) ||
+    foldedRight.startsWith(`${foldedLeft}/`)
+  );
+};
+
 /** @returns whether two authoring contexts identify the same challenge, attempt and editor. */
 export const sameAuthoringContext = (
   left: AuthoringContextSnapshot,
@@ -148,12 +167,7 @@ export async function validateAuthoringAcceptance(
     }
     withChangeFailure(change, draftByPath, failures);
     if (change.operation === 'CREATE') {
-      const collision = draftFiles.find(
-        file =>
-          file.path === path ||
-          file.path.startsWith(`${path}/`) ||
-          path.startsWith(`${file.path}/`),
-      );
+      const collision = draftFiles.find(file => pathsCollide(file.path, path));
       if (collision) failures.push({ code: 'path-conflict', path });
     }
   }
@@ -162,9 +176,7 @@ export async function validateAuthoringAcceptance(
   for (const path of uniquePaths) {
     const change = changesByPath.get(path);
     if (change?.operation !== 'CREATE') continue;
-    const collision = uniquePaths.find(
-      other => other !== path && (other.startsWith(`${path}/`) || path.startsWith(`${other}/`)),
-    );
+    const collision = uniquePaths.find(other => other !== path && pathsCollide(other, path));
     if (collision) failures.push({ code: 'path-conflict', path });
   }
 

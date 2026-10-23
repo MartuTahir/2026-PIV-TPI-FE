@@ -168,6 +168,89 @@ describe('validateAuthoringAcceptance', () => {
     ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: CREATE_PATH }] });
   });
 
+  it('rejects a CREATE that differs only by case from an existing draft path', async () => {
+    const { changes } = await fixtures();
+    const created = changes[2];
+
+    await expect(
+      validateAuthoringAcceptance(
+        [created],
+        [CREATE_PATH],
+        [{ path: 'src/main/A_B.java', content: 'existing' }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: CREATE_PATH }] });
+  });
+
+  it('rejects selected CREATEs that collide by case or by folder prefix', async () => {
+    const { files } = await fixtures();
+    const upper: AuthoringFileChange = {
+      path: 'src/main/New.java',
+      operation: 'CREATE',
+      beforeSha256: null,
+      afterContent: 'class New {}',
+    };
+    const lower: AuthoringFileChange = {
+      ...upper,
+      path: 'src/main/new.java',
+    };
+    const parent: AuthoringFileChange = {
+      path: 'src/main/Package',
+      operation: 'CREATE',
+      beforeSha256: null,
+      afterContent: '',
+    };
+    const child: AuthoringFileChange = {
+      path: 'src/main/package/Child.java',
+      operation: 'CREATE',
+      beforeSha256: null,
+      afterContent: 'class Child {}',
+    };
+
+    const caseResult = await validateAuthoringAcceptance(
+      [upper, lower],
+      [upper.path, lower.path],
+      files,
+    );
+    expect(caseResult.ok).toBe(false);
+    if (caseResult.ok) return;
+    expect(caseResult.failures).toEqual(
+      expect.arrayContaining([
+        { code: 'path-conflict', path: upper.path },
+        { code: 'path-conflict', path: lower.path },
+      ]),
+    );
+
+    const prefixResult = await validateAuthoringAcceptance(
+      [parent, child],
+      [parent.path, child.path],
+      files,
+    );
+    expect(prefixResult.ok).toBe(false);
+    if (prefixResult.ok) return;
+    expect(prefixResult.failures).toEqual(
+      expect.arrayContaining([
+        { code: 'path-conflict', path: parent.path },
+        { code: 'path-conflict', path: child.path },
+      ]),
+    );
+  });
+
+  it('applies nothing locally when a case-insensitive CREATE collision exists', async () => {
+    const { changes } = await fixtures();
+    const created = changes[2];
+    const draftFiles = [{ path: 'src/main/A_B.java', content: 'existing' }];
+
+    const result = await applyAcceptedDecision(
+      response([created]),
+      expectation([created], draftFiles, [CREATE_PATH]),
+    );
+
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    expect(result.failures).toContainEqual({ code: 'path-conflict', path: CREATE_PATH });
+    expect(draftFiles).toEqual([{ path: 'src/main/A_B.java', content: 'existing' }]);
+  });
+
   it('rejects unsafe paths without normalizing them', async () => {
     const change: AuthoringFileChange = {
       path: '../escape.java',

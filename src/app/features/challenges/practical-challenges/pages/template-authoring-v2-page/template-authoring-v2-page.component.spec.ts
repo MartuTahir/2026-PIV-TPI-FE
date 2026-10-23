@@ -13,7 +13,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
-import { expect, vi } from 'vitest';
+import { expect, it as vitestIt, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -4341,16 +4341,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
     });
 
-    it('does not read the proposal value while the resource is in error', () => {
-      const page = openCopilot();
-      page.copilotPhase.set('active');
-      copilotProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
-      TestBed.tick();
-      fixture.detectChanges();
+    vitestIt.each([
+      {
+        name: 'stale',
+        error: new PracticalAuthoringError(409, 'stale', {
+          code: 'stale_authoring_proposal',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+        phase: 'stale' as const,
+        text: 'La revisión cambió y la propuesta quedó desactualizada.',
+      },
+      {
+        name: 'expired',
+        error: new PracticalAuthoringError(410, 'expired'),
+        phase: 'expired' as const,
+        text: 'La propuesta expiró.',
+      },
+      {
+        name: 'failed',
+        error: new PracticalAuthoringError(503, 'unavailable'),
+        phase: 'failed' as const,
+        text: 'No pudimos completar la operación del copiloto.',
+      },
+    ])(
+      'does not read the proposal value while the resource is in error ($name)',
+      ({ error, phase, text }) => {
+        const page = openCopilot();
+        const value = vi.spyOn(copilotProposalResource, 'value');
+        try {
+          page.copilotPhase.set('active');
+          copilotProposalError.set(error);
+          TestBed.tick();
 
-      expect(page.copilotPhase()).toBe('failed');
-      expect(page.copilotError()).not.toBe('');
-    });
+          expect(() => fixture.detectChanges()).not.toThrow();
+          expect(value).not.toHaveBeenCalled();
+          expect(page.copilotPhase()).toBe(phase);
+          if (phase === 'failed') expect(page.copilotError()).toContain(text);
+          else expect(page.copilotStatus()).toContain(text);
+          expect((fixture.nativeElement as HTMLElement).textContent).toContain(text);
+        } finally {
+          value.mockRestore();
+        }
+      },
+    );
 
     it('presents a locally expired operation and lets the professor generate again', () => {
       const page = openCopilot();
@@ -4854,8 +4890,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         courseCohortId: COHORT_ID,
         versionCommitSha: 'rev-2',
       });
-      page.copilotMetadataRefreshing.set(false);
       TestBed.tick();
+      expect(page.copilotMetadataRefreshing()).toBe(false);
       expect(page.copilotEnabled()).toBe(true);
       copilotApi.createOperation.mockReturnValue(of(operation()));
 

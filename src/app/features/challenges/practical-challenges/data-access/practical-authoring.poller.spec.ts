@@ -310,6 +310,41 @@ describe('PracticalAuthoringPoller', () => {
     expect(poller.operation()?.status).toBe('READY');
   });
 
+  it('honours an HTTP-date Retry-After through the real auth and case-converter stack', async () => {
+    vi.setSystemTime(new Date('2026-10-23T00:00:00.500Z'));
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
+    TestBed.tick();
+    vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
+    TestBed.tick();
+
+    http.expectOne(OPERATION_URL).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+      },
+      {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'Retry-After': new Date(Date.now() + 7_500).toUTCString() },
+      },
+    );
+    await settled();
+
+    // 7.5 s rounds up to 8 in the auth interceptor and reaches the poller as seconds.
+    expect(poller.lastError()?.retryAfter).toBe('8');
+    vi.advanceTimersByTime(7_999);
+    TestBed.tick();
+    http.expectNone(OPERATION_URL);
+    vi.advanceTimersByTime(1);
+    TestBed.tick();
+    http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
+    await settled();
+
+    expect(poller.operation()?.status).toBe('READY');
+  });
+
   it('pauses while the document is hidden and reads once when it becomes visible', async () => {
     visibility = 'hidden';
     const expiresAt = new Date(Date.now() + 600_000).toISOString();

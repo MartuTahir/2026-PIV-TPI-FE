@@ -12,6 +12,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericCheckbox,
@@ -63,6 +64,7 @@ export interface AuthoringPanelProposal {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericCheckbox,

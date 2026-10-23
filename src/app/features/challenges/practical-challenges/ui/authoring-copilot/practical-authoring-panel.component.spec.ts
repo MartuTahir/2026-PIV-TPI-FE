@@ -4,6 +4,8 @@ import { By } from '@angular/platform-browser';
 
 import { describe, expect, it } from 'vitest';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
@@ -180,6 +182,17 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     expect(diff.original()).toBe('class Main {}');
     expect(diff.modified()).toBe('class Main { int value; }');
+  });
+
+  it('styles the preview action with the installed kit button directive', () => {
+    setup('ready', { proposal: PROPOSAL });
+    const preview = fixture.debugElement.query(By.directive(GenericButtonStyle));
+
+    expect(preview).not.toBeNull();
+    const button = preview.nativeElement as HTMLButtonElement;
+    expect(button.classList).toContain('tpi-btn');
+    expect(button.classList).toContain('tpi-btn-ghost');
+    expect(button.classList).toContain('tpi-btn-sm');
   });
 
   it('keeps the proposal visible and disables decisions while deciding', () => {

@@ -1177,40 +1177,44 @@ describe('authInterceptor with the case converter', () => {
     vi.restoreAllMocks();
   });
 
-  it('does not retry or toast a decision 503 and preserves Retry-After', async () => {
-    vi.useFakeTimers();
-    const url =
-      '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
-    const context = new HttpContext()
-      .set(SKIP_ERROR_TOAST, true)
-      .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
-    let errorResponse: unknown;
+  it.each([
+    { decision: 'ACCEPT', acceptedPaths: ['src/main/a_B.java'] },
+    { decision: 'REJECT', acceptedPaths: [] },
+  ])(
+    'does not retry or toast a $decision decision 503 and preserves Retry-After',
+    async ({ decision, acceptedPaths }) => {
+      vi.useFakeTimers();
+      const url =
+        '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+      const context = new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+      let errorResponse: unknown;
 
-    http
-      .post(url, { decision: 'ACCEPT', accepted_paths: ['src/main/a_B.java'] }, { context })
-      .subscribe({
+      http.post(url, { decision, accepted_paths: acceptedPaths }, { context }).subscribe({
         next: () => fail('should have failed'),
         error: err => {
           errorResponse = err;
         },
       });
 
-    controller.expectOne(url).flush(
-      {
-        type: 'https://api.example.com/errors/service-unavailable',
-        status: 503,
-        title: 'Service Unavailable',
-      },
-      { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
-    );
+      controller.expectOne(url).flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+      );
 
-    await vi.advanceTimersByTimeAsync(31_000);
+      await vi.advanceTimersByTimeAsync(31_000);
 
-    controller.expectNone(url);
-    expect(errorResponse).toBeInstanceOf(ApiError);
-    expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
-    expect(toast.error).not.toHaveBeenCalled();
-  });
+      controller.expectNone(url);
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps Retry-After on a silent polling GET', () => {
     const url = '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
