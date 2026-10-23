@@ -235,7 +235,7 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.tick();
     http.expectNone(OPERATION_URL);
 
-    inFlight.flush(operationWire('GENERATING'));
+    inFlight.flush(operationWire('GENERATING', { expires_at: expiresAt }));
     await settled();
     vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS * 2);
     TestBed.tick();
@@ -385,7 +385,8 @@ describe('PracticalAuthoringPoller', () => {
   });
 
   it('finishes an in-flight read while hidden and reads once when visible', async () => {
-    poller.observe(operation('GENERATING'));
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
     TestBed.tick();
     vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
     TestBed.tick();
@@ -393,7 +394,7 @@ describe('PracticalAuthoringPoller', () => {
 
     visibility = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));
-    inFlight.flush(operationWire('GENERATING'));
+    inFlight.flush(operationWire('GENERATING', { expires_at: expiresAt }));
     await settled();
 
     vi.advanceTimersByTime(60_000);
@@ -403,6 +404,7 @@ describe('PracticalAuthoringPoller', () => {
     visibility = 'visible';
     document.dispatchEvent(new Event('visibilitychange'));
     TestBed.tick();
+    await settled();
     http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
     await settled();
 
