@@ -6411,7 +6411,8 @@
       "noResults": "Ningún curso coincide",
       "none": "Sin cursos",
       "noneHint": "Todavía no hay cursos para elegir.",
-      "required": "obligatorio"
+      "required": "obligatorio",
+      "loadError": "No se pudieron cargar los cursos. Revisá tu conexión y recargá la página."
     },
     "legalTerms": {
       "cancellingSchedule": "Cancelando…",
@@ -7172,11 +7173,12 @@
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
         "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
-        "loadEventsError": "No se pudieron cargar los eventos de ingesta.",
+        "loadEventsError": "No se pudieron cargar los eventos de ingesta. Tocá Reintentar; si sigue pasando, revisá tu conexión.",
         "loadingEvents": "Cargando eventos de ingesta...",
         "loadingFreshness": "Cargando frescura por tema...",
-        "freshnessLoadError": "No se pudo cargar la frescura por tema.",
-        "error": "Error",
+        "freshnessLoadError": "No se pudo cargar la frescura por tema. Tocá Reintentar; si sigue pasando, revisá tu conexión.",
+        "eventsErrorTitle": "No se pudieron cargar los eventos",
+        "freshnessErrorTitle": "No se pudo cargar la frescura por tema",
         "retry": "Reintentar",
         "updatedAtMinute": "Actualizado {{ time }} · se actualiza cada minuto"
       },

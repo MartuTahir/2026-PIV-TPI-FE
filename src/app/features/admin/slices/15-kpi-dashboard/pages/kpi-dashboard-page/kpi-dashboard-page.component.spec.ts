@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
@@ -319,6 +319,17 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Error al cargar KPIs');
+  });
+
+  it('says why the KPIs could not load and what to do, never the server text (ERR-097)', () => {
+    kpi.set(null);
+    loadError.set(new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }));
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain(
+      'No pudimos conectarnos con el servidor. Revisá tu conexión a internet e intentá de nuevo.',
+    );
+    expect(host().textContent).not.toContain('Unknown Error');
   });
 
   it('retries the load when the retry button is clicked', () => {

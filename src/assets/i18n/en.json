@@ -6411,7 +6411,8 @@
       "noResults": "No course matches",
       "none": "No courses",
       "noneHint": "There are no courses to pick yet.",
-      "required": "required"
+      "required": "required",
+      "loadError": "The courses could not be loaded. Check your connection and reload the page."
     },
     "legalTerms": {
       "cancellingSchedule": "Cancelling…",
@@ -7172,11 +7173,12 @@
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
         "eventsFailed": "Could not update events; displaying the latest received.",
-        "loadEventsError": "Could not load ingestion events.",
+        "loadEventsError": "The ingestion events could not be loaded. Press Retry; if it keeps happening, check your connection.",
         "loadingEvents": "Loading ingestion events...",
         "loadingFreshness": "Loading topic freshness...",
-        "freshnessLoadError": "Could not load topic freshness.",
-        "error": "Error",
+        "freshnessLoadError": "The freshness by topic could not be loaded. Press Retry; if it keeps happening, check your connection.",
+        "eventsErrorTitle": "The events could not be loaded",
+        "freshnessErrorTitle": "The freshness by topic could not be loaded",
         "retry": "Retry",
         "updatedAtMinute": "Updated {{ time }} · updates every minute"
       },

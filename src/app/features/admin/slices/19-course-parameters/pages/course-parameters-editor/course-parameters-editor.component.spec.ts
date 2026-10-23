@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
@@ -333,6 +334,24 @@ describe('CourseParametersEditorComponent', () => {
       expect(numberField()).toBeTruthy();
     });
 
+    it('says why the save failed and what to do, never the server text (ERR-104)', async () => {
+      port.updateResult = (): Observable<CourseParameterView> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { code: 'FORBIDDEN', params: {}, message: 'Access Denied' },
+            }),
+        );
+      await render();
+      await click('Modificar Máximo de reintentos');
+      await click('Guardar cambio');
+
+      expect(text()).toContain('No se pudo guardar el cambio');
+      expect(text()).toContain('Tu usuario no tiene permisos para realizar esta acción.');
+      expect(text()).not.toContain('Access Denied');
+    });
+
     it('closes the form on cancel without calling anyone', async () => {
       await render();
       await click('Modificar Máximo de reintentos');
@@ -501,6 +520,23 @@ describe('CourseParametersEditorComponent', () => {
 
       expect(text()).toContain('No se pudo restaurar el valor del sistema.');
       expect(host.querySelectorAll('button[aria-label^="Restaurar"]').length).toBe(1);
+    });
+
+    it('says why the restore failed and what to do (ERR-105)', async () => {
+      port.restoreResult = throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { code: 'SERVICE_UNAVAILABLE', params: {} },
+          }),
+      );
+      await render();
+      await click('Restaurar el valor del sistema de Vidas iniciales y máximo');
+
+      expect(text()).toContain('No se pudo restaurar el valor');
+      expect(text()).toContain(
+        'El servidor no responde en este momento. Intentá de nuevo en unos minutos.',
+      );
     });
   });
 
