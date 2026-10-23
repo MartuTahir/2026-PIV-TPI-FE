@@ -2,11 +2,12 @@ import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
 
 import {
@@ -192,7 +193,8 @@ export class CodeReviewService {
    * Saves private textual edits. The published feedback stays untouched until it is published.
    *
    * The body is sent already in snake_case with the case converter skipped: the keys of
-   * `criterion_feedback` are criterion ids that must not be camel-cased.
+   * `criterion_feedback` and `comment_bodies` are ids that must keep their spelling. The skip also
+   * covers the answer, so it is camel-cased here, as the converter would have done.
    * @param attemptId the attempt
    * @param edit replacement summary, criterion texts, comment bodies and removed comments
    * @returns the updated working copy
@@ -202,12 +204,15 @@ export class CodeReviewService {
     edit: GradingFeedbackEdit,
   ): Observable<GradingFeedbackDraft> {
     return this.http
-      .patch<GradingFeedbackDraft, Readonly<Record<string, unknown>>>(
+      .patch<unknown, Readonly<Record<string, unknown>>>(
         `${this.base(attemptId)}/grading-feedback/draft`,
         feedbackEditBody(edit),
         { context: new HttpContext().set(SKIP_ERROR_TOAST, true).set(SKIP_CASE_CONVERSION, true) },
       )
-      .pipe(catchError(error => throwError(() => toReviewError('feedbackSave', error))));
+      .pipe(
+        map(draft => transformKeys(draft, snakeToCamel) as GradingFeedbackDraft),
+        catchError(error => throwError(() => toReviewError('feedbackSave', error))),
+      );
   }
 
   /**

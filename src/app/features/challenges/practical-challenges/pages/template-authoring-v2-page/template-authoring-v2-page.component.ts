@@ -742,13 +742,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Whether the rubric tab may offer the LLM evaluator. A missing read, or a stored `false`, keeps
-   * the institutional editor and its behaviour exactly as before.
+   * Whether the rubric tab may offer the LLM evaluator. Only an explicit `true` does: a missing
+   * read, a missing field or a stored `false` keep the institutional editor exactly as before.
    */
   readonly rubricAiEnabled = computed(() => {
     const courseId = this.calibrationCourseId();
     const cohort = this.rubricCourse.hasValue() ? this.rubricCourse.value() : undefined;
-    return !!courseId && cohort?.id === courseId && cohort.aiEnabled !== false;
+    return !!courseId && cohort?.id === courseId && cohort.aiEnabled === true;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);

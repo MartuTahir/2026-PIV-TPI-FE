@@ -14,7 +14,9 @@ import {
   gradingFeedbackOf,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  rebaseWorkingCopy,
   sameContent,
+  sameCopy,
   workingCopyOf,
 } from './grading-feedback.rules';
 
@@ -141,6 +143,46 @@ describe('grading feedback rules', () => {
     const edit = editOf(workingCopyOf(stored), stored, []);
     expect(editHasChanges(edit)).toBe(false);
     expect(edit).toEqual({});
+  });
+
+  it('compares server copies by content, null included', () => {
+    expect(sameCopy(null, undefined)).toBe(true);
+    expect(sameCopy(draft(), null)).toBe(false);
+    expect(sameCopy(draft(), draft({ feedbackId: 'other' }))).toBe(true);
+    expect(sameCopy(draft(), draft({ content: content({ comments: [] }) }))).toBe(false);
+  });
+
+  it('keeps unsaved texts when a newer copy of the same draft arrives', () => {
+    const base = workingCopyOf(draft());
+    const local = { ...base, summary: 'Escribiendo...' };
+    const next = workingCopyOf(
+      draft({
+        content: content({
+          criteria: [{ criterionId: 'code_quality', feedback: 'Del servidor.' }],
+          comments: [comment(), comment({ commentId: 'g2', body: 'Nuevo.' })],
+        }),
+      }),
+    );
+
+    const rebased = rebaseWorkingCopy(next, local, base);
+
+    expect(rebased.summary).toBe('Escribiendo...');
+    expect(rebased.criteria[0]?.feedback).toBe('Del servidor.');
+    expect(rebased.comments.map(item => item.commentId)).toEqual(['g1', 'g2']);
+  });
+
+  it('keeps an unsaved criterion text and comment body over the newer copy', () => {
+    const base = workingCopyOf(draft());
+    const local = {
+      ...base,
+      criteria: [{ criterionId: 'code_quality', feedback: 'Mío.' }],
+      comments: [{ ...base.comments[0], body: 'Cuerpo mío.' }],
+    };
+
+    const rebased = rebaseWorkingCopy(base, local, base);
+
+    expect(rebased.criteria[0]?.feedback).toBe('Mío.');
+    expect(rebased.comments[0]?.body).toBe('Cuerpo mío.');
   });
 
   it('clears the summary with null rather than an empty string', () => {

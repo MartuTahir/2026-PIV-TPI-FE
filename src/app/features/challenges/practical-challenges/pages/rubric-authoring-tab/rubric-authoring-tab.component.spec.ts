@@ -384,6 +384,24 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.showLlm()).toBe(true);
     });
 
+    it('does not switch the evaluator while the editor has unsaved changes', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      render(true);
+      (
+        fixture.debugElement.query(By.directive(RubricEditorComponent))
+          .componentInstance as RubricEditorComponent
+      ).chooseProfile('custom');
+      fixture.detectChanges();
+
+      fixture.componentInstance.chooseEvaluator('LLM');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.costOpen()).toBe(false);
+      expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+      expect(host().textContent).toContain('Guardá o descartá los cambios de la rúbrica primero');
+      expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+    });
+
     it('asks for confirmation, with the cost notice, before activating LLM', () => {
       evaluatorResource = evaluatorOf('INTERNAL');
       render(true);

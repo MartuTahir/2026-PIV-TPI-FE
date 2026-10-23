@@ -116,6 +116,48 @@ export function workingCopyOf(
   };
 }
 
+/** @returns whether two server copies (draft or publication) carry the same content */
+export function sameCopy(
+  left: GradingFeedbackDraft | GradingFeedback | null | undefined,
+  right: GradingFeedbackDraft | GradingFeedback | null | undefined,
+): boolean {
+  if (!left || !right) return !left && !right;
+  return sameContent(left.content, right.content);
+}
+
+/**
+ * Moves the teacher's unsaved texts onto a newer server copy of the same draft: a field the
+ * teacher changed keeps the local text, every other field takes the server one, so an added
+ * observation or a saved edit shows up without losing what is still being written.
+ * @param next the newer server copy
+ * @param local what the teacher sees now
+ * @param base the server copy the local texts started from
+ * @returns the working copy over the newer server copy
+ */
+export function rebaseWorkingCopy(
+  next: GradingFeedbackWorkingCopy,
+  local: GradingFeedbackWorkingCopy,
+  base: GradingFeedbackWorkingCopy,
+): GradingFeedbackWorkingCopy {
+  return {
+    summary: local.summary !== base.summary ? local.summary : next.summary,
+    criteria: next.criteria.map(criterion => {
+      const mine = local.criteria.find(item => item.criterionId === criterion.criterionId);
+      const before = base.criteria.find(item => item.criterionId === criterion.criterionId);
+      return mine && before && mine.feedback !== before.feedback
+        ? { ...criterion, feedback: mine.feedback }
+        : criterion;
+    }),
+    comments: next.comments.map(comment => {
+      const mine = local.comments.find(item => item.commentId === comment.commentId);
+      const before = base.comments.find(item => item.commentId === comment.commentId);
+      return mine && before && mine.body !== before.body
+        ? { ...comment, body: mine.body }
+        : comment;
+    }),
+  };
+}
+
 /** Builds the textual edit of the working copy against what is stored in the draft. */
 export function editOf(
   working: GradingFeedbackWorkingCopy,

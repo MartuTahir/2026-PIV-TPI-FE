@@ -19514,6 +19514,8 @@
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
+      "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
+      "unsavedBody": "Cambiar el evaluador reemplaza el editor de la rúbrica, así que se perderían los cambios sin guardar.",
       "costTitle": "Activar el evaluador LLM",
       "costBody": "El evaluador LLM analiza cada entrega con un modelo externo. Los intentos nuevos se corrigen con el LLM; los que ya existen conservan el evaluador con el que empezaron.",
       "costPointOne": "Cada entrega nueva consume una inferencia del proveedor de IA.",

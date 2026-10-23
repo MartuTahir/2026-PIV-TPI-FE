@@ -1637,6 +1637,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
   });
 
+  describe('LLM evaluator permission of the rubric tab', () => {
+    const openRubric = (): void => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+
+    it('offers it only when the course says AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('keeps the institutional editor when the course does not say AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    });
+  });
+
   describe('calibration write permission', () => {
     const membership = (courseCohortId: string, canWrite: boolean): unknown => ({
       courseCohortId,

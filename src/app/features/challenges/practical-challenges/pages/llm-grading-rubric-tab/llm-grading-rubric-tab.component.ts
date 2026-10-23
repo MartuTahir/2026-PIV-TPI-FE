@@ -376,7 +376,10 @@ export class LlmGradingRubricTabComponent {
   readonly weightTotal = LLM_RUBRIC_WEIGHT_TOTAL;
 
   readonly rubric = this.service.rubric(() => this.challengeId());
-  readonly template = this.service.templateResource();
+  /** Only a challenge without a stored rubric (a 204) needs the template to start from. */
+  readonly template = this.service.templateResource(
+    () => this.rubric.hasValue() && this.rubric.value() === null,
+  );
 
   readonly loading = computed(() => {
     if (this.rubric.error() || this.template.error()) return false;
@@ -457,8 +460,12 @@ export class LlmGradingRubricTabComponent {
     return changed;
   });
 
+  /** An unconfigured challenge may store the template exactly as it comes. */
   readonly canSave = computed(
-    () => !this.saving() && this.pendingChanges() > 0 && this.issues().length === 0,
+    () =>
+      !this.saving() &&
+      (this.pendingChanges() > 0 || !this.configured()) &&
+      this.issues().length === 0,
   );
 
   /** Message of the first issue of a row, shown as the field error. */

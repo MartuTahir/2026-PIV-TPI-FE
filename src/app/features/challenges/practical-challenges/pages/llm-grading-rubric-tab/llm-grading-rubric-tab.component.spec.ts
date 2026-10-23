@@ -118,6 +118,30 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(host().querySelector<HTMLInputElement>('input')?.value).toBe('Functional correctness');
   });
 
+  it('lets the teacher store the untouched template of an unconfigured challenge', () => {
+    render();
+
+    expect(fixture.componentInstance.pendingChanges()).toBe(0);
+    expect(fixture.componentInstance.canSave()).toBe(true);
+  });
+
+  it('asks for the template only while the challenge has no stored rubric', () => {
+    rubricResource = mutableResource(stored);
+    render();
+
+    const needed = service.templateResource.mock.calls[0]?.[0] as () => boolean;
+    expect(needed()).toBe(false);
+    // A stored rubric with nothing edited has nothing to save.
+    expect(fixture.componentInstance.canSave()).toBe(false);
+  });
+
+  it('asks for the template when the backend answers 204', () => {
+    render();
+
+    const needed = service.templateResource.mock.calls[0]?.[0] as () => boolean;
+    expect(needed()).toBe(true);
+  });
+
   it('loads the stored rubric, its version and its private sections', () => {
     rubricResource = mutableResource(stored);
 

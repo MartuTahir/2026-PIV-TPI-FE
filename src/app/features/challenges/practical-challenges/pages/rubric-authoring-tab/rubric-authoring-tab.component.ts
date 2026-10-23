@@ -339,6 +339,16 @@ export class RubricAuthoringTabComponent {
       this.selection.set(current);
       return;
     }
+    // Switching swaps the editor on screen: its unsaved changes would be lost without a word.
+    if (this.isDirty()) {
+      this.selection.set(current);
+      this.evaluatorError.set({
+        title: this.i18n.t('llmGradingRubric.evaluator.unsavedTitle'),
+        message: this.i18n.t('llmGradingRubric.evaluator.unsavedBody'),
+        retry: false,
+      });
+      return;
+    }
     if (value === 'LLM') {
       this.selection.set(current);
       this.costOpen.set(true);

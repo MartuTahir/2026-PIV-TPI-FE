@@ -49,6 +49,21 @@ const draft: GradingFeedbackView['draft'] = {
   },
 };
 
+/** The observation the backend adds to the draft for the composer test. */
+const added3 = {
+  commentId: 'g3',
+  criterionId: 'code_quality',
+  path: 'src/App.java',
+  startLine: 3,
+  endLine: 4,
+  body: 'Revisá este método.',
+};
+
+const withComment = (comment: typeof added3): NonNullable<GradingFeedbackView['draft']> => ({
+  ...draft,
+  content: { ...draft.content, comments: [...draft.content.comments, comment] },
+});
+
 describe('GradingFeedbackComponent', () => {
   let fixture: ComponentFixture<GradingFeedbackComponent>;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -198,6 +213,12 @@ describe('GradingFeedbackComponent', () => {
       endLine: 4,
       body: 'Revisá este método.',
     });
+    // Kept while the backend validates the range: a rejection must not lose the text.
+    expect(fixture.componentInstance.composer().body).toBe(' Revisá este método. ');
+
+    fixture.componentRef.setInput('view', { published, draft: withComment(added3) });
+    fixture.detectChanges();
+
     expect(fixture.componentInstance.composer()).toEqual({
       criterionId: '',
       path: '',
@@ -205,6 +226,65 @@ describe('GradingFeedbackComponent', () => {
       endLine: '',
       body: '',
     });
+    expect(fixture.componentInstance.composerError('path')).toBe('');
+  });
+
+  it('keeps the observation when the backend rejects it', () => {
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.changeComposer({
+      path: 'src/App.java',
+      startLine: '300',
+      endLine: '301',
+      body: 'Fuera de rango.',
+    });
+    fixture.componentInstance.submitComment();
+
+    // The page re-reads the same draft and passes the error.
+    fixture.componentRef.setInput('view', { published, draft: { ...draft } });
+    fixture.componentRef.setInput('error', {
+      action: 'feedbackComment',
+      kind: 'validation',
+      fields: ['start_line'],
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.composer().body).toBe('Fuera de rango.');
+  });
+
+  it('shows an added observation and lets the teacher publish it', () => {
+    const empty = { ...draft, content: { ...draft.content, comments: [] } };
+    render({ published, draft: empty }, { editable: true });
+    fixture.componentInstance.changeSummary('Escribiendo...');
+    expect(fixture.componentInstance.canPublish()).toBe(false);
+
+    fixture.componentRef.setInput('view', {
+      published,
+      draft: { ...empty, content: { ...empty.content, comments: [added3] } },
+    });
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('src/App.java:3-4');
+    expect(fixture.componentInstance.canPublish()).toBe(true);
+    // The summary still being written survives the new server copy.
+    expect(fixture.componentInstance.working().summary).toBe('Escribiendo...');
+
+    fixture.componentInstance.changeCommentBody('g3', 'Editado.');
+    expect(fixture.componentInstance.bodyOf('g3', added3.body)).toBe('Editado.');
+  });
+
+  it('forgets a removal once the saved draft no longer carries the comment', () => {
+    render({ published, draft }, { editable: true });
+    fixture.componentInstance.markRemoved('g1');
+    expect(fixture.componentInstance.dirty()).toBe(true);
+
+    fixture.componentRef.setInput('view', {
+      published,
+      draft: { ...draft, content: { ...draft.content, comments: [] } },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.removed()).toEqual([]);
+    expect(fixture.componentInstance.dirty()).toBe(false);
   });
 
   it('rejects an observation without a file, a range or a body', () => {

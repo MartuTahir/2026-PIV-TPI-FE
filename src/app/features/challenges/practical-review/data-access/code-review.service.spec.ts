@@ -324,6 +324,7 @@ describe('CodeReviewService', () => {
     });
 
     it('saves the textual edit in snake_case without camel-casing the criterion keys', () => {
+      let saved: unknown = null;
       service
         .saveGradingFeedbackDraft('a1', {
           summary: 'Nuevo resumen',
@@ -331,7 +332,7 @@ describe('CodeReviewService', () => {
           commentBodies: { '4f0d1a66-7a5b-4b0e-9d1f-6f7c1b2a3d4e': 'Otro texto.' },
           removedComments: ['0d0f7e2a-1b2c-4d5e-8f90-123456789abc'],
         })
-        .subscribe();
+        .subscribe(value => (saved = value));
 
       const request = http.expectOne(`${BASE}/grading-feedback/draft`);
       expect(request.request.method).toBe('PATCH');
@@ -342,6 +343,13 @@ describe('CodeReviewService', () => {
         removed_comments: ['0d0f7e2a-1b2c-4d5e-8f90-123456789abc'],
       });
       request.flush(DRAFT_WIRE);
+
+      // The skipped converter does not touch the answer, so the service camel-cases it.
+      expect(saved).toMatchObject({
+        feedbackId: 'f1',
+        baseRevision: 1,
+        content: { criteria: [{ criterionId: 'code_quality' }] },
+      });
     });
 
     it('only sends the fields the edit carries', () => {

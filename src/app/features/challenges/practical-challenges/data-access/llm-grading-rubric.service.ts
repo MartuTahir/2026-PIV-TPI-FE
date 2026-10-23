@@ -55,12 +55,14 @@ export class LlmGradingRubricService {
    * Editable starting content; a read never selects a version. It is a method, not a field, so
    * injecting the service (for the evaluator or the attempt criteria) does not fire this request:
    * only the LLM rubric tab, when it mounts, asks for the template.
+   * @param needed whether the template is needed now; while false nothing is requested
    */
-  templateResource(): HttpResourceRef<LlmGradingRubricRequest | undefined> {
-    return this.http.resource<LlmGradingRubricRequest>(() => ({
-      url: LLM_RUBRIC_TEMPLATE_ENDPOINT,
-      context: silent(),
-    }));
+  templateResource(
+    needed: () => boolean = () => true,
+  ): HttpResourceRef<LlmGradingRubricRequest | undefined> {
+    return this.http.resource<LlmGradingRubricRequest>(() =>
+      needed() ? { url: LLM_RUBRIC_TEMPLATE_ENDPOINT, context: silent() } : undefined,
+    );
   }
 
   /** @param challengeId selected challenge, or undefined while none is */

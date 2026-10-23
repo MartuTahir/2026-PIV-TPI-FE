@@ -19514,6 +19514,8 @@
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "activated": "LLM evaluator enabled for new attempts.",
       "deactivated": "The challenge is back on the internal engine.",
+      "unsavedTitle": "Save or discard the rubric changes first",
+      "unsavedBody": "Changing the evaluator swaps the rubric editor, so its unsaved changes would be lost.",
       "costTitle": "Enable the LLM evaluator",
       "costBody": "The LLM evaluator analyses every delivery with an external model. New attempts are graded by the LLM; existing ones keep the evaluator they started with.",
       "costPointOne": "Every new delivery consumes one inference from the AI provider.",

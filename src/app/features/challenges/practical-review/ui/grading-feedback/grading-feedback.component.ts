@@ -25,7 +25,9 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
+  GradingFeedback,
   GradingFeedbackCommentInput,
+  GradingFeedbackDraft,
   GradingFeedbackEdit,
   GradingFeedbackView,
   ReviewError,
@@ -33,10 +35,13 @@ import {
 import {
   GradingFeedbackWorkingCopy,
   commentPosition,
+  editHasChanges,
   editOf,
   gradeText,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  rebaseWorkingCopy,
+  sameCopy,
   workingCopyOf,
 } from '../../data-access/grading-feedback.rules';
 
@@ -62,6 +67,22 @@ const EMPTY_COMPOSER: CommentComposer = {
   endLine: '',
   body: '',
 };
+
+/** The composer and whether it waits for the backend to store what it sent. */
+interface ComposerState {
+  readonly composer: CommentComposer;
+  readonly touched: boolean;
+  /** Comment ids of the draft when the observation was sent; null while nothing is in flight. */
+  readonly sentBefore: readonly string[] | null;
+}
+
+const IDLE_COMPOSER: ComposerState = { composer: EMPTY_COMPOSER, touched: false, sentBefore: null };
+
+/** The server copy the editor follows: its identity and its content. */
+interface ServerCopy {
+  readonly key: string;
+  readonly copy: GradingFeedbackDraft | GradingFeedback | null;
+}
 
 /**
  * Stable automatic feedback of an attempt (Tema 05).
@@ -412,12 +433,6 @@ const EMPTY_COMPOSER: CommentComposer = {
       background: var(--tpi-surface-subtle);
     }
 
-    .entity-actions {
-      display: flex;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-    }
-
     .editor {
       display: grid;
       gap: 1rem;
@@ -490,7 +505,6 @@ export class GradingFeedbackComponent {
   readonly discardDraft = output<void>();
 
   readonly discardOpen = signal(false);
-  readonly composer = signal<CommentComposer>(EMPTY_COMPOSER);
 
   readonly published = computed(() => this.view().published ?? null);
   readonly draft = computed(() => this.view().draft ?? null);
@@ -498,21 +512,63 @@ export class GradingFeedbackComponent {
   readonly grade = computed(() => gradeText(this.published(), this.i18n.locale()));
   readonly draftPending = computed(() => hasUnpublishedDraft(this.view()));
 
-  /** Key of the server copy: it changes when the draft is opened, discarded or published. */
-  private readonly draftKey = computed(() => {
-    const draft = this.draft();
-    return draft ? `${draft.feedbackId ?? 'new'}:${draft.baseRevision ?? 0}` : 'published';
+  /**
+   * The server copy the editor follows. `key` changes when the draft is opened, discarded or
+   * published; within one key, a new content (an added observation, a saved edit) is a new copy,
+   * while a reload that answers the same content is not.
+   */
+  private readonly serverCopy = computed<ServerCopy>(
+    () => {
+      const draft = this.draft();
+      return {
+        key: draft ? `${draft.feedbackId ?? 'new'}:${draft.baseRevision ?? 0}` : 'published',
+        copy: draft ?? this.published(),
+      };
+    },
+    { equal: (left, right) => left.key === right.key && sameCopy(left.copy, right.copy) },
+  );
+  /** Local copy of the editable texts; a newer copy of the same draft keeps the unsaved ones. */
+  readonly working = linkedSignal<ServerCopy, GradingFeedbackWorkingCopy>({
+    source: this.serverCopy,
+    computation: (next, previous) =>
+      previous?.source.key === next.key
+        ? rebaseWorkingCopy(
+            workingCopyOf(next.copy),
+            previous.value,
+            workingCopyOf(previous.source.copy),
+          )
+        : workingCopyOf(next.copy),
   });
-  /** Local copy of the editable texts, reset only when the server copy changes. */
-  readonly working = linkedSignal<string, GradingFeedbackWorkingCopy>({
-    source: this.draftKey,
-    computation: () => workingCopyOf(this.draft() ?? this.published()),
+  /** Comments the teacher removed locally, until a save drops them from the server copy. */
+  readonly removed = linkedSignal<ServerCopy, readonly string[]>({
+    source: this.serverCopy,
+    computation: (next, previous) =>
+      previous?.source.key === next.key
+        ? previous.value.filter(id =>
+            next.copy?.content.comments.some(comment => comment.commentId === id),
+          )
+        : [],
   });
-  /** Comments the teacher removed locally, sent with the next save. */
-  readonly removed = linkedSignal<string, readonly string[]>({
-    source: this.draftKey,
-    computation: () => [],
+  /**
+   * The observation being written. It is cleared only once the server copy carries a comment that
+   * was not there when it was sent, so a rejected range keeps the text for the teacher to fix.
+   */
+  private readonly composerState = linkedSignal<ServerCopy, ComposerState>({
+    source: this.serverCopy,
+    computation: (next, previous) => {
+      const state = previous?.value ?? IDLE_COMPOSER;
+      const sentBefore = state.sentBefore;
+      const accepted =
+        !!sentBefore &&
+        (next.copy?.content.comments ?? []).some(
+          comment => !sentBefore.includes(comment.commentId),
+        );
+      return accepted ? IDLE_COMPOSER : state;
+    },
   });
+  readonly composer = computed(() => this.composerState().composer);
+  /** Set on the first submit attempt, so empty messages do not appear while writing. */
+  private readonly composerTouched = computed(() => this.composerState().touched);
 
   /** Whether the source is the draft (editing) or the publication (read). */
   private readonly source = computed(() =>
@@ -543,14 +599,7 @@ export class GradingFeedbackComponent {
 
   readonly dirty = computed(() => {
     const draft = this.draft();
-    if (!draft) return false;
-    const edit = editOf(this.working(), draft, this.removed());
-    return (
-      edit.summary !== undefined ||
-      edit.criterionFeedback !== undefined ||
-      edit.commentBodies !== undefined ||
-      (edit.removedComments?.length ?? 0) > 0
-    );
+    return !!draft && editHasChanges(editOf(this.working(), draft, this.removed()));
   });
   readonly canSave = computed(
     () => this.editable() && !!this.draft() && this.dirty() && !this.busy(),
@@ -570,10 +619,6 @@ export class GradingFeedbackComponent {
       })),
     ];
   });
-
-  constructor() {
-    // Nothing else: the composer is cleared once the observation is emitted.
-  }
 
   labelOf(criterionId: string): string {
     const found = this.criteria().find(criterion => criterion.criterionId === criterionId);
@@ -624,7 +669,8 @@ export class GradingFeedbackComponent {
   }
 
   changeComposer(change: Partial<CommentComposer>): void {
-    this.composer.set({ ...this.composer(), ...change });
+    const state = this.composerState();
+    this.composerState.set({ ...state, composer: { ...state.composer, ...change } });
   }
 
   composerError(field: 'path' | 'range' | 'body'): string {
@@ -648,9 +694,6 @@ export class GradingFeedbackComponent {
     return '';
   }
 
-  /** Set on the first submit attempt, so empty messages do not appear while writing. */
-  private readonly composerTouched = signal(false);
-
   canAddComment(): boolean {
     const composer = this.composer();
     const start = Number(composer.startLine);
@@ -666,9 +709,17 @@ export class GradingFeedbackComponent {
   }
 
   submitComment(): void {
-    this.composerTouched.set(true);
-    if (!this.canAddComment() || this.busy()) return;
     const composer = this.composer();
+    if (!this.canAddComment() || this.busy()) {
+      this.composerState.set({ ...this.composerState(), touched: true });
+      return;
+    }
+    // Kept until the backend answers with the new comment (see `composerState`).
+    this.composerState.set({
+      composer,
+      touched: true,
+      sentBefore: (this.serverCopy().copy?.content.comments ?? []).map(item => item.commentId),
+    });
     this.addComment.emit({
       criterionId: composer.criterionId ? composer.criterionId : null,
       path: composer.path.trim(),
@@ -676,8 +727,6 @@ export class GradingFeedbackComponent {
       endLine: Number(composer.endLine),
       body: composer.body.trim(),
     });
-    this.composer.set(EMPTY_COMPOSER);
-    this.composerTouched.set(false);
   }
 
   requestSave(publish: boolean): void {
