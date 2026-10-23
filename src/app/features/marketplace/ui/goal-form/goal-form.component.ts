@@ -1289,6 +1289,10 @@ export class GoalFormComponent {
           serverErrors['reward_item.item_type'])
         : undefined);
 
+    // mapGoalApiError leaves tpi-market's 2-month rejection as its key: the text names the max date.
+    if (serverMsg === CLOSES_AT_DURATION_EXCEEDED_KEY) {
+      return this.i18n.t(serverMsg, { date: this.formattedMaxClosesAt() });
+    }
     if (serverMsg) return serverMsg;
 
     const validation = this.validationErrors();

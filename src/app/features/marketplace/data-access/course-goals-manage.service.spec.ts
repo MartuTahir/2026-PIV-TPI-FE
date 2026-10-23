@@ -116,8 +116,7 @@ describe('mapGoalApiError', () => {
 
   describe('closing time errors (#11165)', () => {
     const MUST_BE_FUTURE = 'La fecha de cierre debe ser posterior a la fecha actual.';
-    const DURATION =
-      'La fecha de cierre no puede superar los 2 meses desde la fecha de publicación.';
+    const DURATION_KEY = 'marketplace.goals.validation.closesAtDurationExceeded';
 
     it('explains the @Future rejection in the field instead of the raw Bean Validation text', () => {
       const error = createApiError('La solicitud contiene campos inválidos.', [
@@ -139,7 +138,8 @@ describe('mapGoalApiError', () => {
         { field: 'closes_at', message: 'max 2 months', code: 'MARKET_GOAL_DURATION_EXCEEDED' },
       ]);
 
-      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(DURATION);
+      // The form adds the max date to this text, so the key is handed over as is.
+      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(DURATION_KEY);
     });
 
     it('keeps the backend message for another code or no code', () => {

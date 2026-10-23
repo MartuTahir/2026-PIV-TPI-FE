@@ -13,6 +13,7 @@ import {
   marketProblemOf,
 } from './market-api-error';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CLOSES_AT_DURATION_EXCEEDED_KEY } from './course-goals-manage-rules';
 import {
   GoalContributors,
   GoalCreateRequest,
@@ -158,17 +159,22 @@ export function normalizeGoalErrorField(rawField: string): string[] {
  */
 const CLOSES_AT_MESSAGES: Readonly<Record<string, string>> = {
   VALIDATION_INVALID_VALUE: 'marketplace.goals.validation.closesAtMustBeFuture',
-  MARKET_GOAL_DURATION_EXCEEDED: 'marketplace.goals.validation.closesAtDurationExceeded',
+  MARKET_GOAL_DURATION_EXCEEDED: CLOSES_AT_DURATION_EXCEEDED_KEY,
 };
 
-/** The text shown for one field error: a translated one for known closing time codes. */
+/**
+ * The text shown for one field error: a translated one for known closing time codes.
+ * The 2-month rejection stays as its key: its text names the max date, which only the
+ * goal form knows, so the form translates it (see `GoalFormComponent.fieldError`).
+ */
 function fieldErrorText(
   fieldError: MarketFieldError,
   aliases: readonly string[],
   i18n: I18nPort | undefined,
 ): string {
   const key = fieldError.code ? CLOSES_AT_MESSAGES[fieldError.code] : undefined;
-  return i18n && key && aliases.includes('closes_at') ? i18n.t(key) : fieldError.message;
+  if (!i18n || !key || !aliases.includes('closes_at')) return fieldError.message;
+  return key === CLOSES_AT_DURATION_EXCEEDED_KEY ? key : i18n.t(key);
 }
 
 /**

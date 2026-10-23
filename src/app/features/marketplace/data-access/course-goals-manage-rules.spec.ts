@@ -12,6 +12,7 @@ import {
   validateRestrictedUpdate,
 } from './course-goals-manage-rules';
 import { GoalCreateRequest, GoalProfessorView } from './course-goals-manage.models';
+import { toMarketDateTime } from './goal-closes-at';
 
 describe('course-goals-manage-rules', () => {
   describe('isWholeCoin', () => {
@@ -393,8 +394,9 @@ describe('course-goals-manage-rules', () => {
   describe('max closing date, precise to the minute (issue #11153)', () => {
     /** The form works on local times picked with minute precision; the clock has seconds. */
     const reference = new Date(2026, 9, 18, 12, 0, 30, 500);
-    const atMax = '2026-12-18T12:00';
-    const oneMinuteAfterMax = '2026-12-18T12:01';
+    // The rules get tpi-market values (UTC, no offset); the input value is converted first.
+    const atMax = toMarketDateTime('2026-12-18T12:00');
+    const oneMinuteAfterMax = toMarketDateTime('2026-12-18T12:01');
 
     it('is two calendar months after the reference, floored to the minute', () => {
       expect(goalMaxClosesAt(null, reference)).toEqual(new Date(2026, 11, 18, 12, 0, 0, 0));
@@ -430,7 +432,8 @@ describe('course-goals-manage-rules', () => {
         remainingSeconds: 1000,
         onFailure: 'REFUND',
         hasContributions: false,
-        publishedAt: '2026-10-18T12:00:30.500',
+        // The reference clock, as tpi-market sends it: UTC without offset.
+        publishedAt: `${toMarketDateTime('2026-10-18T12:00:30')}.500`,
       };
 
       expect(validateGoalUpdate(published, { closesAt: atMax }, reference)['closesAt']).toBe(

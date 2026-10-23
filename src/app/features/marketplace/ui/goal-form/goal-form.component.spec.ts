@@ -5,6 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
 import { GoalFormComponent } from './goal-form.component';
 
 describe('GoalFormComponent', () => {
@@ -599,8 +600,9 @@ describe('GoalFormComponent', () => {
       it('limits an edited goal to two months from its publication', () => {
         editContributed({ hasContributions: false, committedAmount: 0 });
 
+        // published_at comes from tpi-market in UTC; the picker shows its local time (#11165).
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
-          '2026-12-10T10:00',
+          toLocalDateTimeInput('2026-12-10T10:00:00'),
         );
       });
 
@@ -611,6 +613,18 @@ describe('GoalFormComponent', () => {
         clickButton('Publicar meta');
 
         expect(descriptionOf(closesAt)).toContain(
+          'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
+            'La fecha máxima es 18/12/2026, 12:00.',
+        );
+      });
+
+      it('names the max date when tpi-market rejects the 2 months (#11165)', () => {
+        fixture.componentRef.setInput('serverFieldErrors', {
+          closes_at: 'marketplace.goals.validation.closesAtDurationExceeded',
+        });
+        fixture.detectChanges();
+
+        expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
             'La fecha máxima es 18/12/2026, 12:00.',
         );
