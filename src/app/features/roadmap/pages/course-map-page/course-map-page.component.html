@@ -506,6 +506,16 @@
             <p class="side-text wide">{{ 'courseMap.boundaryReadOnly' | t }}</p>
           }
           @if (s.kind === 'node' && !s.boundary) {
+            @if (challengeIdOf(s.id)) {
+              <generic-button
+                variant="primary"
+                size="sm"
+                class="wide"
+                (click)="openChallengePreview(s.id)"
+              >
+                {{ 'courseMap.viewChallenge' | t }}
+              </generic-button>
+            }
             <generic-button variant="secondary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>

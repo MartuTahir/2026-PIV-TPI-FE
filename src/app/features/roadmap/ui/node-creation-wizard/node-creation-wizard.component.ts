@@ -14,6 +14,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericDateTimeField,
   GenericInput,
   GenericDrawer,
   GenericRadioGroup,
@@ -25,6 +26,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  countIsInvalid,
+  countOf,
+  localDateTimeToIso,
+  windowClosesBeforeItOpens,
+} from '../entity-editor-dialog/editor-mappers';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -147,6 +154,7 @@ const NODE_NAME_MIN = 2;
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericDateTimeField,
     GenericInput,
     GenericDrawer,
     GenericRadioGroup,
@@ -442,6 +450,45 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           }
+          <div class="availability">
+            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
+            <div class="grid-2">
+              <generic-date-time-field
+                [label]="'entityEditor.availableFrom' | t"
+                [hint]="'entityEditor.windowHint' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [max]="availableUntilField()"
+                [(value)]="availableFromField"
+              />
+              <generic-date-time-field
+                [label]="'entityEditor.availableUntil' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [min]="availableFromField()"
+                [error]="windowError()"
+                [(value)]="availableUntilField"
+              />
+            </div>
+            @if (!isTheory()) {
+              <div class="grid-2">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.allowedRetries' | t"
+                  [hint]="'entityEditor.allowedRetriesHint' | t"
+                  [error]="retriesError()"
+                  [(value)]="allowedRetriesField"
+                />
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.timeLimit' | t"
+                  [hint]="'entityEditor.timeLimitHint' | t"
+                  [error]="timeLimitError()"
+                  [(value)]="timeLimitField"
+                />
+              </div>
+            }
+          </div>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('type')">
               {{ 'nodeWizard.backType' | t }}
@@ -550,6 +597,20 @@ const NODE_NAME_MIN = 2;
     .pane h3 {
       margin: 0;
       font-size: var(--fs-lead);
+    }
+    .availability {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .availability h4 {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+    .grid-2 {
+      display: grid;
+      gap: var(--space-2);
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     }
     .actions {
       display: flex;
@@ -670,6 +731,28 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
+  /** Availability window and challenge limits, as the node editor asks them (T-41.2). */
+  readonly availableFromField = signal('');
+  readonly availableUntilField = signal('');
+  readonly allowedRetriesField = signal('');
+  readonly timeLimitField = signal('');
+
+  /** A node cannot close before it opens. */
+  readonly windowError = computed(() => {
+    const from = localDateTimeToIso(this.availableFromField());
+    const until = localDateTimeToIso(this.availableUntilField());
+    if (!windowClosesBeforeItOpens(from, until)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.windowOrder');
+  });
+  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+
+  private countError(value: string): string {
+    if (!countIsInvalid(value)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.countInvalid');
+  }
 
   /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
@@ -1017,6 +1100,9 @@ export class NodeCreationWizardComponent implements OnInit {
     () =>
       this.name().trim().length >= NODE_NAME_MIN &&
       this.name().trim().length <= NAME_MAX &&
+      !this.windowError() &&
+      !this.retriesError() &&
+      !this.timeLimitError() &&
       (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
   );
 
@@ -1082,6 +1168,11 @@ export class NodeCreationWizardComponent implements OnInit {
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+      availableFrom: localDateTimeToIso(this.availableFromField()),
+      availableUntil: localDateTimeToIso(this.availableUntilField()),
+      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide.
+      allowedRetries: theory ? undefined : countOf(this.allowedRetriesField()),
+      timeLimitMinutes: theory ? undefined : countOf(this.timeLimitField()),
     };
     this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }

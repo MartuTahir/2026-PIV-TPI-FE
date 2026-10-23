@@ -1,6 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
@@ -13,6 +13,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -139,6 +140,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        // The map opens the Motor preview when the staff enters a challenge node.
+        { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).
         { provide: RoadmapGraphViewService, useClass: FakeRoadmapGraphViewService },
         // The root node shows the course name, read from Courses.
@@ -990,5 +993,50 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.canConnect(editable.id, 'start-1')).toBe(false);
       expect(component.canConnect('start-1', editable.id)).toBe(false);
     });
+  });
+
+  it('opens the Motor preview when the staff enters a challenge node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const activity = component
+      .sections()
+      .flatMap(section => section.activities)
+      .find(node => !!node.challengeId);
+    if (!activity) throw new Error('seed without a challenge node');
+    const drawn = component.nodes().find(node => node.id === activity.id);
+    if (!drawn) throw new Error('challenge node not drawn');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.select(activity.id);
+    component.onDbl(drawn);
+
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'view']);
+    expect(navigate.mock.calls[0]?.[1]).toMatchObject({
+      queryParams: {
+        origin: 'roadmap',
+        nodeId: activity.id,
+        courseCohortId: COURSE_SEED_ID,
+      },
+    });
+    expect(component.dlg()).toBeNull();
+  });
+
+  it('keeps the edit dialog for a node without a challenge', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const activity = component
+      .sections()
+      .flatMap(section => section.activities)
+      .find(node => isEditableActivity(node) && !node.challengeId);
+    if (!activity) throw new Error('seed without a plain node');
+    const drawn = component.nodes().find(node => node.id === activity.id);
+    if (!drawn) throw new Error('plain node not drawn');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.select(activity.id);
+    component.onDbl(drawn);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.dlg()?.nodeId).toBe(activity.id);
   });
 });

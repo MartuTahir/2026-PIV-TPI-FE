@@ -15102,6 +15102,7 @@
     },
     "hiddenEdge": "(hidden)",
     "hiddenUnit": "Unit hidden from students",
+    "viewChallenge": "View challenge",
     "unitStartNode": "Unit start",
     "unitEndNode": "Unit end",
     "boundaryReadOnly": "The system creates this node at the start and end of the unit: it cannot be edited, deleted or connected.",

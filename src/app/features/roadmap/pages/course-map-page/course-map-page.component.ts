@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 
@@ -46,6 +46,7 @@ import {
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
 import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import {
   autoPosition,
   CANVAS_TOP,
@@ -307,6 +308,8 @@ export class CourseMapPageComponent {
   private readonly visits = inject(VisitService);
   private readonly graphViewService = inject(RoadmapGraphViewService);
   private readonly logger = inject(LoggerService);
+  private readonly router = inject(Router);
+  private readonly roadmapRole = inject(RoadmapRoleService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
@@ -957,8 +960,38 @@ export class CourseMapPageComponent {
     if (n.kind === 'section') {
       this.toggleCollapse(n.id);
     } else if (n.kind === 'node') {
+      // Entering a challenge node shows the Motor preview the staff already has; the edit dialog
+      // stays reachable from the panel, so double click does not open the wrong surface.
+      if (this.openChallengePreview(n.id)) return;
       this.openEdit();
     }
+  }
+
+  /** Challenge behind a node, when the roadmap linked one. */
+  challengeIdOf(nodeId: string): string | undefined {
+    return this.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(activity => activity.id === nodeId)?.challengeId;
+  }
+
+  /**
+   * Opens the challenge read-only view of the Motor (HU-62): the staff enters the node as the
+   * student would, without starting an attempt. Returns false when the node has no challenge.
+   */
+  openChallengePreview(nodeId = this.selected()?.id ?? ''): boolean {
+    const challengeId = this.challengeIdOf(nodeId);
+    if (!challengeId || this.roadmapRole.role() !== 'TEACHER') return false;
+    void this.router.navigate(['/challenges', challengeId, 'view'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.store.courseCohortId(),
+        sectionId: this.selected()?.sectionId,
+        nodeId,
+        returnUrl: this.router.url,
+      },
+    });
+    return true;
   }
 
   select(id: string): void {
