@@ -829,11 +829,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
 
+  /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
+    this.i18n.lang();
     const challenge = this.service.challenge.hasValue()
       ? this.service.challenge.value()
       : undefined;
-    return challenge?.title ?? this.challengeId();
+    const title = challenge?.title?.trim();
+    if (title) return title;
+    return this.i18n.t(
+      this.service.challenge.isLoading()
+        ? 'practicalAuthoringV2.loadingTitle'
+        : 'practicalAuthoringV2.untitledChallenge',
+    );
   });
   readonly treeFiles = computed(() =>
     this.draftFiles()

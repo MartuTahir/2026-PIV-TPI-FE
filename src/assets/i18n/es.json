@@ -16780,7 +16780,9 @@
     "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
-    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
+    "loadingTitle": "Cargando desafío…",
+    "untitledChallenge": "Desafío sin título"
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",

@@ -16780,7 +16780,9 @@
     "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
-    "deleted": "Item deleted: {{ path }}. Pending save."
+    "deleted": "Item deleted: {{ path }}. Pending save.",
+    "loadingTitle": "Loading challenge…",
+    "untitledChallenge": "Untitled challenge"
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
