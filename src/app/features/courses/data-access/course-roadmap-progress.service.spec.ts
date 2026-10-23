@@ -85,7 +85,8 @@ describe('CourseRoadmapProgressService', () => {
           maxLevel: false,
         },
         message: 'ok',
-        status: 200,
+        success: true,
+        timestamp: new Date().toISOString(),
       };
 
       httpMock.get.mockReturnValue(of(responseData));
