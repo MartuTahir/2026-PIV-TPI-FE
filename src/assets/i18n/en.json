@@ -6555,6 +6555,84 @@
       }
     },
     "alerts": {
+      "title": "Monitoring alerts and thresholds",
+      "loading": "Loading alerts data…",
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alerts and monitoring thresholds",
+          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
+        }
+      },
+      "thresholdTable": {
+        "emptyTitle": "No thresholds configured",
+        "emptyDescription": "Create a new threshold to begin monitoring system indicators.",
+        "actions": "Actions",
+        "scopeGlobal": "Global (platform)",
+        "statusActive": "Active",
+        "statusDisabled": "Disabled"
+      },
+      "thresholdModal": {
+        "createTitle": "New alert threshold",
+        "editTitle": "Edit alert threshold",
+        "createSubtitle": "Define an acceptable range to trigger automatic alerts.",
+        "editSubtitle": "Modify the boundaries of the existing threshold.",
+        "createCloseLabel": "Close new threshold",
+        "editCloseLabel": "Close threshold editing",
+        "indicatorLabel": "Indicator to monitor",
+        "courseLabel": "Course",
+        "courseHint": "Choose \"All platform\" for the threshold to apply to all courses.",
+        "minLimit": "Minimum limit ({{ unit }})",
+        "maxLimit": "Maximum limit ({{ unit }})",
+        "noMin": "No minimum",
+        "noMax": "No maximum",
+        "percentHint": "Percentage between 0 and 100",
+        "daysMinHint": "Minimum days",
+        "daysMaxHint": "Maximum days",
+        "enabledLabel": "Threshold enabled",
+        "create": "Create threshold",
+        "save": "Save",
+        "creating": "Creating…",
+        "saving": "Saving…",
+        "errors": {
+          "duplicateCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the course \"{{ course }}\".",
+          "duplicatePickedCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the chosen course.",
+          "duplicateGlobal": "A global threshold for the indicator \"{{ indicator }}\" already exists.",
+          "invalidNumber": "Enter a valid number.",
+          "minNegative": "The minimum value cannot be negative.",
+          "minPercent": "The minimum percentage cannot be over 100%.",
+          "minAboveMax": "The minimum value cannot be greater than the maximum value.",
+          "maxNegative": "The maximum value cannot be negative.",
+          "maxPercent": "The maximum percentage cannot be over 100%.",
+          "noLimit": "Set at least one limit (minimum or maximum)."
+        }
+      },
+      "notifyModal": {
+        "title": "Notify at-risk students",
+        "closeLabel": "Close notification modal",
+        "indicator": "Indicator:",
+        "scope": "Scope:",
+        "metricValue": "Recorded value:",
+        "affectedStudents": "Affected students:",
+        "loadingLabel": "Identifying affected students…",
+        "loadingDescription": "Identifying students at risk in the course…",
+        "studentsListAria": "List of affected students",
+        "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
+        "reasonLabel": "Pedagogical reason or message (optional)",
+        "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
+        "sending": "Sending…",
+        "send": "Send notification",
+        "courseSubtitle": "Course: {{ course }}",
+        "globalSubtitle": "Scope: Global",
+        "studentFallback": "Student",
+        "risk": {
+          "active": "Active",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "failures": "{{ count }} failures"
+        }
+      },
       "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
@@ -6661,13 +6739,9 @@
           "notification": "Notice"
         }
       },
-      "help": {
-        "alertsAndThresholds": {
-          "title": "Alerts and monitoring thresholds",
-          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
-          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
-        }
+      "scopeGlobal": "Global",
+      "units": {
+        "days": "days"
       }
     },
     "reportBuilder": {

@@ -6555,6 +6555,84 @@
       }
     },
     "alerts": {
+      "title": "Alertas y umbrales de monitoreo",
+      "loading": "Cargando datos de alertas…",
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alertas y umbrales de monitoreo",
+          "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
+          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
+        }
+      },
+      "thresholdTable": {
+        "emptyTitle": "No hay umbrales configurados",
+        "emptyDescription": "Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema.",
+        "actions": "Acciones",
+        "scopeGlobal": "Global (plataforma)",
+        "statusActive": "Activo",
+        "statusDisabled": "Deshabilitado"
+      },
+      "thresholdModal": {
+        "createTitle": "Nuevo umbral de alerta",
+        "editTitle": "Editar umbral de alerta",
+        "createSubtitle": "Definí un rango aceptable para activar alertas automáticas.",
+        "editSubtitle": "Modificá los límites del umbral existente.",
+        "createCloseLabel": "Cerrar nuevo umbral",
+        "editCloseLabel": "Cerrar edición del umbral",
+        "indicatorLabel": "Indicador a monitorear",
+        "courseLabel": "Curso",
+        "courseHint": "Elegí «Toda la plataforma» para que el umbral valga para todos los cursos.",
+        "minLimit": "Límite mínimo ({{ unit }})",
+        "maxLimit": "Límite máximo ({{ unit }})",
+        "noMin": "Sin mínimo",
+        "noMax": "Sin máximo",
+        "percentHint": "Porcentaje entre 0 y 100",
+        "daysMinHint": "Mínimo de días",
+        "daysMaxHint": "Máximo de días",
+        "enabledLabel": "Umbral habilitado",
+        "create": "Crear umbral",
+        "save": "Guardar",
+        "creating": "Creando…",
+        "saving": "Guardando…",
+        "errors": {
+          "duplicateCourse": "Ya existe un umbral para el indicador \"{{ indicator }}\" en el curso \"{{ course }}\".",
+          "duplicatePickedCourse": "Ya existe un umbral para el indicador \"{{ indicator }}\" en el curso elegido.",
+          "duplicateGlobal": "Ya existe un umbral global para el indicador \"{{ indicator }}\".",
+          "invalidNumber": "Ingresá un número válido.",
+          "minNegative": "El valor mínimo no puede ser negativo.",
+          "minPercent": "El porcentaje mínimo no puede superar el 100%.",
+          "minAboveMax": "El valor mínimo no puede ser mayor que el valor máximo.",
+          "maxNegative": "El valor máximo no puede ser negativo.",
+          "maxPercent": "El porcentaje máximo no puede superar el 100%.",
+          "noLimit": "Debés especificar al menos un límite (mínimo o máximo)."
+        }
+      },
+      "notifyModal": {
+        "title": "Notificar alumnos en riesgo",
+        "closeLabel": "Cerrar modal de notificación",
+        "indicator": "Indicador:",
+        "scope": "Alcance:",
+        "metricValue": "Valor registrado:",
+        "affectedStudents": "Alumnos afectados:",
+        "loadingLabel": "Identificando alumnos afectados…",
+        "loadingDescription": "Identificando alumnos en riesgo en el curso…",
+        "studentsListAria": "Lista de alumnos afectados",
+        "noIndividualStudents": "No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los alumnos activos de la cohorte.",
+        "reasonLabel": "Motivo o mensaje pedagógico (opcional)",
+        "reasonPlaceholder": "Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega...",
+        "sending": "Enviando…",
+        "send": "Enviar notificación",
+        "courseSubtitle": "Curso: {{ course }}",
+        "globalSubtitle": "Alcance: Global",
+        "studentFallback": "Estudiante",
+        "risk": {
+          "active": "Activo",
+          "high": "Alto riesgo",
+          "medium": "Riesgo medio",
+          "failures": "{{ count }} fallos"
+        }
+      },
       "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
@@ -6661,13 +6739,9 @@
           "notification": "Notificación"
         }
       },
-      "help": {
-        "alertsAndThresholds": {
-          "title": "Alertas y umbrales de monitoreo",
-          "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
-          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
-          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
-        }
+      "scopeGlobal": "Global",
+      "units": {
+        "days": "días"
       }
     },
     "reportBuilder": {
