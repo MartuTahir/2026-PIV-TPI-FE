@@ -1338,6 +1338,13 @@ describe('ThreadPageComponent', () => {
       expect(root().querySelector('app-comment-button')?.textContent).toContain('2');
     });
 
+    it('still lets the viewer comment on a duplicated question', async () => {
+      await load({ ...threadWithComments, status: 'DUPLICATE' });
+
+      expect(component.canCommentPost()).toBe(true);
+      expect(component.canCommentAnswer(component.answers()[0])).toBe(true);
+    });
+
     it('does not let anyone comment without the reply permission', async () => {
       withReplyPermission(false);
       await load();

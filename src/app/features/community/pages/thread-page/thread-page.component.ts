@@ -436,10 +436,15 @@ export class ThreadPageComponent implements OnInit {
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
 
-  /** Whether the viewer can comment the question. */
+  /**
+   * Whether the viewer can comment the question. Only a locked thread or a read-only community
+   * refuse comments (tpi-community CommentService): a closed or duplicated question still takes
+   * them, so this does not depend on {@link canReply}, which closing a question turns off.
+   */
   readonly canCommentPost = computed(() => {
     const p = this.post();
-    return !!p && !p.isDeleted && this.canReply();
+    if (!p || p.isDeleted || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    return this.store.me()?.permissions.canReply ?? false;
   });
 
   /** Comments of an answer that are still visible. */
