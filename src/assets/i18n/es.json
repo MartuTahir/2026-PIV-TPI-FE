@@ -9985,7 +9985,10 @@
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
-      "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso."
+      "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso.",
+      "COURSE_GROUP_NAME_TAKEN": "Ya existe un grupo con ese nombre en este curso. Elegí otro nombre.",
+      "COURSE_ENROLLMENT_PERIOD_INVALID": "Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.",
+      "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "El cupo no puede ser menor que los {{ enrolled }} alumnos que ya están inscriptos o esperando aprobación."
     },
     "parameters": {
       "title": "Parámetros del curso",
@@ -10635,6 +10638,8 @@
       "readOnlyTitle": "Acceso de solo lectura",
       "readOnlyBody": "Tenés acceso de solo lectura en este curso: podés consultar su información, pero no modificarla.",
       "loadError": "No se pudo cargar la información del curso.",
+      "loadForbidden": "No tenés permisos para acceder a este curso. Si creés que es un error, pedile acceso a un docente del curso.",
+      "loadNotFound": "No encontramos este curso. Puede que se haya dado de baja o que el enlace sea incorrecto.",
       "regenerateError": "No se pudo regenerar el código de invitación.",
       "professorsLoadError": "No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.",
       "assignErrors": {
@@ -12316,6 +12321,9 @@
         "live": "En vivo",
         "closed": "Cerrada",
         "projectorClosedTitle": "La clase está cerrada.",
+        "liveStalledTitle": "Se cortó la actualización en vivo",
+        "liveStalledBody": "Los contadores y la lista de presentes pueden no estar al día. Revisá tu conexión y actualizá.",
+        "liveStalledRetry": "Actualizar ahora",
         "projectorClosedBody": "Reabrila para volver a mostrar el código.",
         "stats": {
           "present": "Presentes",

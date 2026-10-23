@@ -305,6 +305,30 @@ describe('RosterUploadService', () => {
       expect(received?.duplicateCount).toBe(1);
     });
 
+    it('recognises a duplicate by its code, whatever the detail says', () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              status: 400,
+              code: 'COURSE_STUDENT_ALREADY_ENROLLED',
+              params: {},
+              detail: 'Any wording the backend chooses',
+            },
+          }),
+        ),
+      );
+
+      let received: ManualEnrollmentResult | undefined;
+      service
+        .enrollManually('c', { institutionalEmail: 'a@alumnos.frc.utn.edu.ar' })
+        .subscribe(value => (received = value));
+
+      expect(received?.addedCount).toBe(0);
+      expect(received?.duplicateCount).toBe(1);
+    });
+
     it('keeps a non-duplicate 400 as a failure', async () => {
       http.postResponse = new Observable(subscriber =>
         subscriber.error(

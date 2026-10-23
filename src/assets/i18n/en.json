@@ -9985,7 +9985,10 @@
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
       "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
-      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course."
+      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course.",
+      "COURSE_GROUP_NAME_TAKEN": "A group with that name already exists in this course. Choose another name.",
+      "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
+      "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval."
     },
     "parameters": {
       "title": "Course parameters",
@@ -10635,6 +10638,8 @@
       "readOnlyTitle": "Read-only access",
       "readOnlyBody": "You have read-only access to this course: you can view its information, but not change it.",
       "loadError": "Couldn't load the course information.",
+      "loadForbidden": "You don't have permission to open this course. If you think this is a mistake, ask a course teacher for access.",
+      "loadNotFound": "We couldn't find this course. It may have been removed or the link may be wrong.",
       "regenerateError": "Couldn't regenerate the invitation code.",
       "professorsLoadError": "Couldn't get the list of professors. Check that the users service is running.",
       "assignErrors": {
@@ -12316,6 +12321,9 @@
         "live": "Live",
         "closed": "Closed",
         "projectorClosedTitle": "The class is closed.",
+        "liveStalledTitle": "The live update stopped",
+        "liveStalledBody": "The counters and the attendee list may be out of date. Check your connection and refresh.",
+        "liveStalledRetry": "Refresh now",
         "projectorClosedBody": "Reopen it to show the code again.",
         "stats": {
           "present": "Present",

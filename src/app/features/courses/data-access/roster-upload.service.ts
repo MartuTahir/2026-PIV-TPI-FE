@@ -23,6 +23,7 @@ import {
   ManualEnrollmentResult,
   RawStudentRosterEntryDto,
 } from './roster-upload.models';
+import { errorCode } from './http-error.utils';
 
 /** Upload failure whose `message` was picked from the dictionary, so screens can show it. */
 export class RosterUploadError extends Error {}
@@ -75,10 +76,12 @@ function backendMessageOf(error: unknown): string | undefined {
  * Whether the backend refused the request because the email was already listed.
  *
  * The manual alta answers 201 on success and 400 on a duplicate, so the plain
- * HTTP status cannot tell a duplicate from a malformed address; the specific
- * message is what distinguishes the two.
+ * HTTP status cannot tell a duplicate from a malformed address: the backend
+ * `code` does. Until every deployment sends it, the legacy message still tells
+ * the duplicate apart; it is only compared, never shown.
  */
 function isDuplicateError(error: unknown): boolean {
+  if (errorCode(error) === 'COURSE_STUDENT_ALREADY_ENROLLED') return true;
   return (
     error instanceof HttpErrorResponse &&
     error.status === 400 &&

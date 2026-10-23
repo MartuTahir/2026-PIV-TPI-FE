@@ -53,6 +53,7 @@ type FileAction = 'open' | 'download';
     BackLinkComponent,
     ContentPreviewComponent,
     ErrorStateComponent,
+    BackLinkComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
