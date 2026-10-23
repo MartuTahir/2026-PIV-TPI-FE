@@ -133,7 +133,7 @@ describe('ChatModerationCardComponent', () => {
       card.pickBackup('p2|omni-moderation-latest');
       fixture.detectChanges();
       expect(card.dirty()).toBe(true);
-      expect(text(host)).toContain('Guardar moderador');
+      expect(text(host)).toContain('Guardar');
       card.save();
 
       expect(saved).toEqual([

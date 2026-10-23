@@ -5,18 +5,15 @@
     </h2>
     <p class="lede">
       {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+      @if (isCourse()) {
+        <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
+        {{ 'admin.llm.functions.courseScopeBody' | t }}
+      } @else {
+        <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
+        {{ 'admin.llm.functions.globalScopeBody' | t }}
+      }
     </p>
   </div>
-
-  <p class="scope">
-    @if (isCourse()) {
-      <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
-      {{ 'admin.llm.functions.courseScopeBody' | t }}
-    } @else {
-      <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
-      {{ 'admin.llm.functions.globalScopeBody' | t }}
-    }
-  </p>
 
   @if (loading()) {
     <div class="grid" aria-busy="true">

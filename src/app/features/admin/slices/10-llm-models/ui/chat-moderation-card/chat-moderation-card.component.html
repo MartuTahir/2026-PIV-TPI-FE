@@ -118,7 +118,7 @@
             {{ 'admin.llm.functions.discard' | t }}
           </generic-button>
           <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
-            {{ 'admin.llm.chatModeration.save' | t }}
+            {{ (busy() ? 'admin.llm.functions.saving' : 'admin.llm.functions.save') | t }}
           </generic-button>
         </span>
       </div>

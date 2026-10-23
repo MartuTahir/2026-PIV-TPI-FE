@@ -184,9 +184,6 @@ export class LlmFunctionCardComponent {
     if (this.busy()) {
       return this.i18n.t('admin.llm.functions.saving');
     }
-    if (this.isEvaluator() && !this.isCourse()) {
-      return this.i18n.t('admin.llm.functions.saveCandidate');
-    }
     return this.i18n.t(
       this.isEmbedding() ? 'admin.llm.functions.saveReindex' : 'admin.llm.functions.save',
     );

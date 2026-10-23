@@ -183,7 +183,7 @@ describe('LlmFunctionCardComponent', () => {
       evaluator: { activeLabel: 'x', candidateId: null, candidateLabel: null },
     });
     card.pick(0, 'p2|claude-haiku-5-5');
-    expect(card.saveLabel()).toBe('Guardar como candidato');
+    expect(card.saveLabel()).toBe('Guardar');
   });
 
   it('showsHowManyCoursesOverrideIt', () => {

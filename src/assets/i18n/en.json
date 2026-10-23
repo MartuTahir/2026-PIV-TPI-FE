@@ -7767,7 +7767,6 @@
         "sameModel": "The principal and the backup must be different models.",
         "noClassifiersTitle": "No classifiers to pick",
         "noClassifiers": "Add a Groq or OpenAI key and test the connection: they offer the moderation classifiers.",
-        "save": "Save moderator",
         "toast": {
           "saved": "Chat moderator saved",
           "savedBody": "It applies from the next review; every instance picks it up within 30 seconds."
@@ -7856,7 +7855,6 @@
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
         "save": "Save",
-        "saveCandidate": "Save as candidate",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
         "toast": {
