@@ -423,12 +423,21 @@ describe('error code dictionary', () => {
 });
 
 describe('Accounting errors through resolveErrorMessage', () => {
-  const body = (code: string, status: number, params: Record<string, unknown> = {}) => {
+  const body = (
+    code: string,
+    status: number,
+    params: Record<string, unknown> = {},
+  ): ProblemDetails => {
     const problem = toProblemDetails({ status, code, params, detail: 'Raw backend detail' });
     if (!problem) throw new Error('not a problem body');
     return problem;
   };
-  const resolve = (i18n: FakeI18nPort, code: string, status: number, params = {}) => {
+  const resolve = (
+    i18n: FakeI18nPort,
+    code: string,
+    status: number,
+    params = {},
+  ): string | undefined => {
     const problem = body(code, status, params);
     return resolveErrorMessage(i18n, problem, problemSlug(problem));
   };
