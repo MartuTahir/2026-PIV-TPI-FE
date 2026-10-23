@@ -15065,6 +15065,8 @@
     "zoomOut": "Alejar",
     "reset": "Restablecer",
     "unavailable": "No disponible",
+    "mandatoryNode": "Obligatorio",
+    "optionalNode": "Opcional",
     "challengeUnavailable": "Desafío dado de baja",
     "challengeUnavailableHint": "El Motor dio de baja el desafío de este nodo y los alumnos ya no lo pueden hacer. Editalo, elegí otro desafío y volvé a marcarlo como disponible.",
     "nodesCount": "{{ n }} nodos",

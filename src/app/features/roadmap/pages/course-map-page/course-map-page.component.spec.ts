@@ -30,6 +30,7 @@ import { backendGraphViewToRoadmapGraphView } from '../../data-access/roadmap-ht
 import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
 import type { RoadmapGraphView } from '../../data-access/roadmap/generic-graph.models';
 import { CourseMapPageComponent } from './course-map-page.component';
+import { NODE_SLOT_HEIGHT, NODE_SLOT_WIDTH } from './map-layout';
 
 /** Node type of the roadmap as the graph view sends it on the wire (T-18.5). */
 const WIRE_NODE_TYPE: Record<NodeType, BackendGraphNodeType> = {
@@ -803,6 +804,99 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.connectSourceId()).toBeNull();
   });
 
+  describe('circular nodes with labelled arrows', () => {
+    it('draws a circle with the glyph inside and the title underneath, never a card', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const node = component.nodes().find(candidate => candidate.kind === 'node');
+      if (!node) throw new Error('map without nodes');
+      const root = fixture.nativeElement as HTMLElement;
+      const rendered = root.querySelector<SVGGElement>(`#node-elem-${node.id}`);
+      if (!rendered) throw new Error('node not rendered');
+
+      const circle = rendered.querySelector<SVGCircleElement>('.node-circle');
+      expect(circle).not.toBeNull();
+      expect(Number(circle?.getAttribute('r'))).toBeGreaterThan(20);
+      // Nothing of the old rectangular card survives.
+      expect(rendered.querySelector('rect')).toBeNull();
+
+      const glyph = rendered.querySelector<SVGTextElement>('.node-glyph');
+      expect(glyph?.textContent?.trim()).toBeTruthy();
+
+      const title = rendered.querySelector<SVGTextElement>('.node-title');
+      expect(title?.textContent?.trim()).toBeTruthy();
+      // The title sits under the circle, not inside it.
+      expect(Number(title?.getAttribute('y'))).toBeGreaterThan(Number(circle?.getAttribute('r')));
+    });
+
+    it('keeps the focus ring, the selected ring and the keyboard role on the circle', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const node = component.nodes().find(candidate => candidate.kind === 'node');
+      if (!node) throw new Error('map without nodes');
+      component.select(node.id);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const rendered = root.querySelector<SVGGElement>(`#node-elem-${node.id}`);
+
+      expect(rendered?.getAttribute('role')).toBe('button');
+      expect(rendered?.getAttribute('tabindex')).toBe('0');
+      expect(rendered?.getAttribute('aria-label')).toContain(node.label);
+      expect(rendered?.querySelector('.node-focus-ring')).not.toBeNull();
+      expect(rendered?.querySelector('.node-selection-ring')).not.toBeNull();
+    });
+
+    it('writes the type of the relation above its arrow', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const draggable = component.edges().find(edge => edge.kind !== 'tree');
+      if (!draggable) throw new Error('map without relations');
+      const root = fixture.nativeElement as HTMLElement;
+
+      const labels = [...root.querySelectorAll('.map-edge-group .edge-label-text')].map(label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toContain(draggable.label);
+      expect(labels).toContain('Requiere');
+      const line = root.querySelector<SVGPathElement>('.map-edge-group .map-edge-line');
+      expect(line?.getAttribute('marker-end')).toContain('map-edge-arrow');
+    });
+
+    it('draws the unit start and end as nodes too, with their own glyph', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...graphWireOf(component.store.roadmap(), COURSE_SEED_ID).nodes,
+        {
+          id: 'start-node',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+      TestBed.inject(RoadmapStore).reload();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const rendered = (fixture.nativeElement as HTMLElement).querySelector<SVGGElement>(
+        '#node-elem-start-node',
+      );
+      expect(rendered).not.toBeNull();
+      expect(rendered?.querySelector('.node-circle')).not.toBeNull();
+      expect(rendered?.querySelector('.node-glyph')?.textContent).toContain('🚩');
+      expect(rendered?.getAttribute('aria-label')).toContain('Inicio de la unidad');
+    });
+  });
+
   describe('the graph view the API answers (T-18.5)', () => {
     /** Makes the map read the graph again, as every mutation of the roadmap does. */
     async function readAgain(fixture: ComponentFixture<CourseMapPageComponent>): Promise<void> {
@@ -828,10 +922,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       const drawn = component.nodes().find(node => node.id === activity.id);
       expect(drawn).toMatchObject({ x: 940, y: 520 });
-      // The unit box follows the node the teacher placed: it is not cut by the old column.
+      // The unit box follows the node the teacher placed: it is not cut by the old cell.
       const box = component.groupBounds().find(group => group.id === drawn?.sectionId);
-      expect(box?.x).toBeLessThanOrEqual(940 - 115);
-      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual(520 + 37);
+      expect(box?.x).toBeLessThanOrEqual(940 - NODE_SLOT_WIDTH / 2);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual(520 + NODE_SLOT_HEIGHT / 2);
     });
 
     it('lays a node that was never moved out in the columns of its prerequisites', async () => {
@@ -884,7 +978,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(root.querySelector('.map-edge-group.edge-relation.edge-muted')).not.toBeNull();
     });
 
-    it('keeps drawing a node the graph view marks as optional', async () => {
+    it('keeps drawing a node the graph view marks as optional, with its own badge', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;
       const activity = component.sections()[0]?.activities[0];
@@ -899,7 +993,11 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         true,
       );
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector(`#node-elem-${activity.id}`)).not.toBeNull();
+      const rendered = root.querySelector(`#node-elem-${activity.id}`);
+      expect(rendered).not.toBeNull();
+      // Optional is said with the badge and the accessible name, never with the colour alone.
+      expect(rendered?.querySelector('.node-badge-requirement')?.textContent).toContain('☆');
+      expect(rendered?.getAttribute('aria-label')).toContain('Opcional');
     });
 
     it('draws a unit Courses hides with its hidden flag instead of dropping it', async () => {
@@ -928,7 +1026,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.edges().some(edge => edge.kind === 'prereq')).toBe(true);
     });
 
-    it('draws the unit start and end as read-only boundary cards', async () => {
+    it('draws the unit start and end as read-only boundary nodes', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;
       const unit = component.sections()[0];

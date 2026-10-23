@@ -160,6 +160,14 @@
   font-weight: 700;
 }
 
+/* A unit Courses hides from the student says it in words, not only with a dashed border. */
+.group-title-hidden {
+  fill: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-style: italic;
+  font-weight: 600;
+}
+
 .group-badge {
   fill: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -168,6 +176,11 @@
 
 .edge-marker-head {
   fill: var(--tpi-primary);
+}
+
+/* A relation the student does not see keeps its own arrow, muted like its line. */
+.edge-marker-muted {
+  fill: var(--tpi-text-secondary);
 }
 
 .map-edge-group {
@@ -252,154 +265,98 @@
   fill: var(--tpi-text-secondary);
 }
 
-.map-node-card-hit {
+.map-node {
   cursor: pointer;
-}
-
-.map-node-card-hit:focus-visible {
   outline: none;
 }
 
-.node-card-rect {
-  fill: var(--tpi-surface);
-  stroke: var(--tpi-border);
-  stroke-width: 1.5;
-  transition:
-    stroke 0.15s ease,
-    stroke-width 0.15s ease,
-    transform 0.15s ease;
-}
-
-.map-node-card-hit:hover .node-card-rect {
-  stroke-width: 2.5;
-  stroke: var(--tpi-primary);
-}
-
-.node-card-accent {
-  transition: width 0.15s ease;
-}
-
-.map-node-card-hit:hover .node-card-accent {
-  width: 8px;
-}
-
-.node-port {
-  fill: var(--tpi-border);
-  stroke: var(--tpi-surface);
-  stroke-width: 1.5;
-  transition:
-    fill 0.15s ease,
-    transform 0.15s ease;
-}
-
-.map-node-card-hit:hover .node-port {
-  fill: var(--tpi-primary);
-}
-
-.node-card-icon-bg {
-  fill: var(--bg-surface-alt);
-}
-
-.node-card-title {
-  fill: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-
-.node-card-title.secondary {
-  fill: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 500;
-}
-
-.node-card-subtitle {
-  fill: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-}
-
-.badge-passed-bg {
-  fill: var(--accent-success-fill);
-}
-
-.badge-passed-check {
-  fill: var(--tpi-surface);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-}
-
-.badge-locked-bg {
-  fill: var(--border-subtle);
-}
-
-.node-rule-bg {
-  fill: var(--bg-surface-alt);
-  stroke: var(--border-subtle);
-  stroke-width: 1;
-}
-
-.node-rule-text {
-  fill: var(--tpi-text);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-}
-
-.section-collapsed-card {
-  fill: var(--bg-surface-alt);
-  stroke: var(--tpi-border);
-  stroke-width: 1.5;
-}
-
-.section-collapsed-label {
-  fill: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-
-.course-root-card {
-  fill: var(--bg-surface);
-  stroke: var(--accent-secondary);
-  stroke-width: 2;
-  box-shadow: var(--shadow-card);
-}
-
-.course-root-title {
-  fill: var(--tpi-text);
-  font-size: var(--fs-body);
-  font-weight: 700;
-}
-
-.course-root-sub {
-  fill: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.map-node-hit {
-  cursor: pointer;
-}
-
+/* The node is one circle: the type glyph inside, the title underneath, no card. */
 .node-circle {
-  stroke: var(--bg-surface);
+  fill: var(--tpi-surface);
   stroke-width: 2.5;
-  transition: transform 0.15s ease;
+  transition: stroke-width 0.15s ease;
 }
 
-.map-node-hit:focus-visible {
-  outline: none;
-}
-
-.map-node-hit:focus-visible .node-circle {
-  stroke: var(--tpi-primary);
+.map-node:hover .node-circle {
   stroke-width: 4;
 }
 
-.visited-ring {
+/* The type is read from the glyph, not from the colour of the ring. */
+.node-glyph {
+  fill: var(--tpi-text);
+  font-size: var(--fs-h3);
+  pointer-events: none;
+}
+
+.node-title {
+  fill: var(--tpi-text);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* State badges above the circle: each one carries its own glyph, so no state is colour only. */
+.node-badge-bg {
+  fill: var(--bg-surface-alt);
+  stroke: var(--tpi-border);
+  stroke-width: 1.5;
+}
+
+.node-badge-glyph {
+  fill: var(--tpi-text);
+  font-size: var(--fs-micro);
+  pointer-events: none;
+}
+
+.node-badge-requirement .node-badge-bg {
+  stroke: var(--accent-gold-fill);
+}
+
+.node-badge-done .node-badge-bg {
   stroke: var(--accent-success-fill);
 }
 
-.map-node-label {
-  fill: var(--tpi-text);
-  font-weight: 700;
+.node-badge-locked .node-badge-bg {
+  stroke: var(--tpi-text-secondary);
+  stroke-dasharray: 3 2;
+}
+
+/* A node nobody can start yet: the ring is broken and the lock badge says why. */
+.map-node.node-locked .node-circle {
+  stroke-dasharray: 6 4;
+}
+
+.map-node.node-boundary .node-circle {
+  stroke-width: 3;
+}
+
+.node-focus-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+/* Keyboard focus is a dashed ring: visible without relying on the colour. */
+.map-node:focus-visible .node-focus-ring {
+  stroke: var(--accent-gold-fill);
+  stroke-dasharray: 5 4;
+}
+
+.node-selection-ring {
+  fill: none;
+  stroke: var(--tpi-primary);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.node-connect-ring {
+  fill: none;
+  stroke: var(--accent-gold-fill);
+  stroke-width: 3;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
 }
 
 .map-minimap {
@@ -598,8 +555,9 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium-compact-card,
-  .leaderboard-row {
+  .node-circle,
+  .map-group-box,
+  .group-rect {
     transition: none;
   }
 }

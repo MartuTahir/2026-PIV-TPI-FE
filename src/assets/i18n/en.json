@@ -15065,6 +15065,8 @@
     "zoomOut": "Zoom out",
     "reset": "Reset",
     "unavailable": "Not available",
+    "mandatoryNode": "Mandatory",
+    "optionalNode": "Optional",
     "challengeUnavailable": "Challenge archived",
     "challengeUnavailableHint": "The Engine archived the challenge of this node and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
     "nodesCount": "{{ n }} nodes",

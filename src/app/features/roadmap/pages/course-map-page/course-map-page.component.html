@@ -12,7 +12,7 @@
       class="back-to-course-btn"
       [routerLink]="courseLink()"
     >
-      â† {{ 'courseEditor.backToCourse' | t }}
+      ← {{ 'courseEditor.backToCourse' | t }}
     </a>
     <ul class="map-legend" [attr.aria-label]="'courseMap.legendRelationTypes' | t">
       @for (item of relationLegend(); track item.type) {
@@ -44,7 +44,7 @@
           [attr.aria-label]="'courseMap.cancelConnect' | t"
           (click)="cancelConnectMode()"
         >
-          âœ•
+          ✕
         </generic-button>
       </div>
     }
@@ -96,6 +96,18 @@
           >
             <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head" />
           </marker>
+          <!-- A relation the student does not see gets its own arrow, so its direction is not read
+               from the colour of the line alone. -->
+          <marker
+            id="map-edge-arrow-muted"
+            markerWidth="10"
+            markerHeight="10"
+            refX="9"
+            refY="5"
+            orient="auto"
+          >
+            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head edge-marker-muted" />
+          </marker>
           <filter id="node-shadow" x="-20%" y="-20%" width="140%" height="140%">
             <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.25" />
           </filter>
@@ -144,21 +156,16 @@
                 [attr.y]="g.y"
                 [attr.width]="g.width"
                 [attr.height]="g.height"
-                rx="12"
-                ry="12"
+                rx="16"
+                ry="16"
                 class="group-rect"
               />
-              <rect
-                [attr.x]="g.x"
-                [attr.y]="g.y"
-                [attr.width]="g.width"
-                height="44"
-                rx="12"
-                ry="12"
-                class="group-header"
-              />
+              <path [attr.d]="groupHeaderPath(g)" class="group-header" />
               <text [attr.x]="g.x + 18" [attr.y]="g.y + 28" class="group-title">
-                ðŸŒ {{ g.name }}
+                🌍 {{ g.name }}
+                @if (g.hidden) {
+                  <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
+                }
               </text>
               <text
                 [attr.x]="g.x + g.width - 18"
@@ -186,169 +193,135 @@
                 [class.edge-muted]="e.variant === 'muted'"
                 (click)="selectEdge(e.id); $event.stopPropagation()"
               >
+                <title>{{ e.label }}</title>
                 <path
                   [attr.d]="e.pathD"
-                  [attr.marker-end]="e.directed ? 'url(#map-edge-arrow)' : null"
+                  [attr.marker-end]="
+                    e.directed
+                      ? e.variant === 'muted'
+                        ? 'url(#map-edge-arrow-muted)'
+                        : 'url(#map-edge-arrow)'
+                      : null
+                  "
                   class="map-edge-line"
                   [class.edge-solid]="e.lineStyle === 'solid'"
                   [class.edge-dashed]="e.lineStyle === 'dashed'"
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
                 />
-                <!-- Edge Label pill for catalog relations -->
-                @if (e.label) {
-                  <g
-                    [attr.transform]="
-                      'translate(' + (e.x1 + e.x2) / 2 + ' ' + (e.y1 + e.y2) / 2 + ')'
-                    "
-                  >
-                    <rect
-                      x="-44"
-                      y="-11"
-                      width="88"
-                      height="22"
-                      rx="11"
-                      ry="11"
-                      class="edge-label-bg"
-                    />
-                    <text y="4" text-anchor="middle" class="edge-label-text">
-                      {{ e.label }}
-                    </text>
-                  </g>
-                }
+                <!-- Type of the relation, written above the line: the line style is a hint, the
+                     word on top of it is what the teacher reads. -->
+                <g [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'">
+                  <rect
+                    [attr.x]="0 - e.labelWidth / 2"
+                    y="-11"
+                    [attr.width]="e.labelWidth"
+                    height="22"
+                    rx="11"
+                    ry="11"
+                    class="edge-label-bg"
+                  />
+                  <text y="4" text-anchor="middle" class="edge-label-text">
+                    {{ e.label }}
+                  </text>
+                </g>
               </g>
             }
           }
 
-          <!-- Nodes -->
+          <!-- Nodes: a circle with the type glyph, the title underneath and the state badges above -->
           @for (n of nodes(); track n.id) {
             @if (n.kind === 'node') {
               <g
                 [id]="'node-elem-' + n.id"
-                [attr.transform]="'translate(' + (n.x - 115) + ' ' + (n.y - 37) + ')'"
+                [attr.transform]="'translate(' + n.x + ' ' + n.y + ')'"
                 (click)="onNodeClick(n); $event.stopPropagation()"
                 (dblclick)="onDbl(n)"
                 (keydown)="handleNodeKey(n, $event)"
                 tabindex="0"
                 role="button"
-                [attr.aria-label]="
-                  n.label + ' Â· ' + n.detail + (n.ruleSummary ? ' Â· ' + n.ruleSummary : '')
-                "
-                class="map-node-card-hit"
+                [attr.aria-label]="nodeAriaLabel(n)"
+                class="map-node"
                 [class.node-selected]="selected()?.id === n.id"
                 [class.node-connect-source]="connectSourceId() === n.id"
-                [class.node-locked]="!n.available"
+                [class.node-locked]="n.available === false"
+                [class.node-optional]="n.mandatory === false"
                 [class.node-passed]="n.passed"
+                [class.node-boundary]="!!n.boundary"
               >
-                <title>{{ n.label }} Â· {{ n.detail }}</title>
+                <title>{{ nodeAriaLabel(n) }}</title>
 
-                <!-- Card Background Rect -->
-                <rect
-                  width="230"
-                  height="74"
-                  rx="10"
-                  ry="10"
-                  class="node-card-rect"
+                <!-- The node itself: one circle, no card -->
+                <circle
+                  [attr.r]="n.r"
+                  class="node-circle"
                   [style.stroke]="n.color"
                   filter="url(#node-shadow)"
                 />
-
-                <!-- Left Type Accent Stripe -->
-                <rect
-                  x="0"
-                  y="0"
-                  width="6"
-                  height="74"
-                  rx="3"
-                  ry="3"
-                  [style.fill]="n.color"
-                  class="node-card-accent"
-                />
-
-                <!-- Inbound and Outbound Port Connection Dots -->
-                <circle cx="0" cy="37" r="4" class="node-port port-in" />
-                <circle cx="230" cy="37" r="4" class="node-port port-out" />
-
-                <!-- Icon Box -->
-                <rect
-                  x="12"
-                  y="17"
-                  width="40"
-                  height="40"
-                  rx="8"
-                  ry="8"
-                  class="node-card-icon-bg"
-                />
-                <text x="32" y="44" text-anchor="middle" font-size="20">{{ emojiFor(n) }}</text>
-
-                <!-- Node Titles -->
-                <text x="60" y="29" class="node-card-title">{{ lines(n.label)[0] }}</text>
-                @if (lines(n.label)[1]; as l2) {
-                  <text x="60" y="45" class="node-card-title secondary">{{ l2 }}</text>
-                }
-                <text x="60" [attr.y]="lines(n.label)[1] ? 62 : 49" class="node-card-subtitle">
-                  {{ n.detail }}
+                <text y="8" text-anchor="middle" class="node-glyph" aria-hidden="true">
+                  {{ emojiFor(n) }}
                 </text>
 
-                <!-- Status Badges -->
-                @if (n.passed) {
-                  <g transform="translate(208, 18)">
-                    <circle r="9" class="badge-passed-bg" />
-                    <text y="4" text-anchor="middle" class="badge-passed-check">âœ“</text>
-                  </g>
-                } @else if (!n.available) {
-                  <g transform="translate(208, 18)">
-                    <circle r="9" class="badge-locked-bg" />
-                    <text y="4" text-anchor="middle" font-size="10">ðŸ”’</text>
-                  </g>
+                <!-- Title under the circle, at most two lines -->
+                <text [attr.y]="n.r + 20" text-anchor="middle" class="node-title">
+                  {{ lines(n.label)[0] }}
+                </text>
+                @if (lines(n.label)[1]; as secondLine) {
+                  <text [attr.y]="n.r + 34" text-anchor="middle" class="node-title">
+                    {{ secondLine }}
+                  </text>
                 }
 
-                <!-- Rule summary pill if present -->
-                @if (n.ruleSummary) {
-                  <g transform="translate(180, 56)">
-                    <rect
-                      x="-30"
-                      y="-8"
-                      width="60"
-                      height="16"
-                      rx="8"
-                      ry="8"
-                      class="node-rule-bg"
-                    />
-                    <text y="3" text-anchor="middle" class="node-rule-text">
-                      {{ n.ruleSummary }}
+                <!-- State badges: a glyph with its meaning, so a state is never only a colour -->
+                @if (!n.boundary) {
+                  <g
+                    class="node-badge node-badge-requirement"
+                    [attr.transform]="'translate(-26 ' + (0 - n.r - 12) + ')'"
+                  >
+                    <circle r="10" class="node-badge-bg" />
+                    <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
+                      {{ n.mandatory === false ? '☆' : '★' }}
                     </text>
+                    <title>
+                      {{
+                        (n.mandatory === false
+                          ? 'courseMap.optionalNode'
+                          : 'courseMap.mandatoryNode'
+                        ) | t
+                      }}
+                    </title>
+                  </g>
+                }
+                @if (n.passed) {
+                  <g
+                    class="node-badge node-badge-done"
+                    [attr.transform]="'translate(26 ' + (0 - n.r - 12) + ')'"
+                  >
+                    <circle r="10" class="node-badge-bg" />
+                    <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
+                      ✓
+                    </text>
+                    <title>{{ 'courseMap.statusCompleted' | t }}</title>
+                  </g>
+                } @else if (n.available === false) {
+                  <g
+                    class="node-badge node-badge-locked"
+                    [attr.transform]="'translate(26 ' + (0 - n.r - 12) + ')'"
+                  >
+                    <circle r="10" class="node-badge-bg" />
+                    <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
+                      🔒
+                    </text>
+                    <title>{{ 'courseMap.statusLocked' | t }}</title>
                   </g>
                 }
 
-                <!-- Selection highlight ring -->
+                <!-- Focus ring: only for the keyboard, dashed so it does not rely on colour -->
+                <circle [attr.r]="n.r + 6" class="node-focus-ring" />
                 @if (selected()?.id === n.id) {
-                  <rect
-                    x="-3"
-                    y="-3"
-                    width="236"
-                    height="80"
-                    rx="13"
-                    ry="13"
-                    fill="none"
-                    stroke="var(--tpi-primary)"
-                    stroke-width="3"
-                  />
+                  <circle [attr.r]="n.r + 6" class="node-selection-ring" />
                 }
-
-                <!-- Connect source highlight -->
                 @if (connectSourceId() === n.id) {
-                  <rect
-                    x="-5"
-                    y="-5"
-                    width="240"
-                    height="84"
-                    rx="15"
-                    ry="15"
-                    fill="none"
-                    stroke="var(--accent-gold-fill)"
-                    stroke-width="3"
-                    stroke-dasharray="6 3"
-                  />
+                  <circle [attr.r]="n.r + 12" class="node-connect-ring" />
                 }
               </g>
             }
@@ -382,7 +355,12 @@
               />
             }
             @for (n of nodes(); track n.id) {
-              <circle [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="n.r / 2" [style.fill]="n.color" />
+              <circle
+                [attr.cx]="n.x"
+                [attr.cy]="n.y"
+                [attr.r]="n.kind === 'node' ? 3 : 6"
+                [style.fill]="n.color"
+              />
             }
             <!-- Viewport rectangle -->
             <rect
@@ -427,7 +405,7 @@
             [attr.aria-label]="'courseMap.closePanel' | t"
             (click)="selectedEdgeId.set(null)"
           >
-            âœ•
+            ✕
           </generic-button>
         </div>
 
@@ -467,7 +445,7 @@
             [attr.aria-label]="'courseMap.closePanel' | t"
             (click)="select('')"
           >
-            âœ•
+            ✕
           </generic-button>
         </div>
 
@@ -498,7 +476,7 @@
         }
 
         @if (s.kind === 'node' && s.url) {
-          <a [href]="s.url" target="_blank" rel="noopener" class="side-link">â†— {{ s.url }}</a>
+          <a [href]="s.url" target="_blank" rel="noopener" class="side-link">↗ {{ s.url }}</a>
         }
 
         <div class="side-actions">

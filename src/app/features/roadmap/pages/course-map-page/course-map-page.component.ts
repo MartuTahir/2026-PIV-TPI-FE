@@ -48,17 +48,19 @@ import {
 import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import {
-  autoPosition,
   CANVAS_TOP,
-  COLUMN_GAP,
-  layoutColumns,
+  edgeGeometry,
+  HEADER_HEIGHT,
+  layoutUnit,
   MIN_SECTION_WIDTH,
-  NODE_HEIGHT,
-  NODE_WIDTH,
+  NODE_RADIUS,
+  NODE_SLOT_HEIGHT,
+  NODE_SLOT_WIDTH,
   PADDING_X,
   SECTION_GAP,
   unitBox,
   type NodePair,
+  type Point,
 } from './map-layout';
 import {
   EntityEditorDialogComponent,
@@ -116,6 +118,8 @@ export interface N {
   visited?: boolean;
   passed?: boolean;
   ruleSummary?: string;
+  /** Whether the roadmap marks the node as mandatory; false draws the optional badge. */
+  mandatory?: boolean;
   /** Only on units: false when Courses hides it from the student (the teacher still sees it). */
   hidden?: boolean;
   /** Only on units: nodes it holds, so a collapsed unit still says how many it keeps. */
@@ -139,6 +143,11 @@ export interface E {
   /** Whether the map can remove it, as the roadmap connection it came from is known. */
   removable?: boolean;
   pathD?: string;
+  /** Width the type label needs on the line, in canvas units. */
+  labelWidth: number;
+  /** Point of the curve where the type label is drawn. */
+  midX: number;
+  midY: number;
 }
 
 export interface UnitFlow {
@@ -185,6 +194,8 @@ interface NodeDraft {
   y: number | null;
   sortOrder?: number;
   available?: boolean;
+  /** Whether the roadmap marks it as mandatory; the optional badge tells it apart. */
+  mandatory?: boolean;
 }
 
 interface Dlg {
@@ -206,41 +217,38 @@ interface Dlg {
   difficulty?: Difficulty;
 }
 
-const SECTION_COLOR = '#6366f1';
+/** Colour token of a unit: the circle and the minimap read it, never the only meaning. */
+const SECTION_COLOR = 'var(--accent-primary-fill)';
 
 const NODE_COLOR: Record<NodeType, string> = {
   theory: 'var(--accent-gold-fill)',
   'theoretical-challenge': 'var(--accent-success-fill)',
-  'practical-challenge': '#0ea5e9',
+  'practical-challenge': 'var(--accent-primary-fill)',
   boss: 'var(--accent-danger-fill)',
-  milestone: '#8b5cf6',
+  milestone: 'var(--accent-secondary-fill)',
 };
 
+/** Glyph of each node type, drawn inside the circle so the type never depends on the colour. */
 const NODE_EMOJI: Record<NodeType, string> = {
-  theory: 'ðŸ“„',
-  'theoretical-challenge': 'âœï¸',
-  'practical-challenge': 'ðŸ§ª',
-  boss: 'ðŸ‘¹',
-  milestone: 'ðŸ',
+  theory: '📄',
+  'theoretical-challenge': '✏️',
+  'practical-challenge': '🧪',
+  boss: '👹',
+  milestone: '🏁',
 };
 
 function nodeColorOf(type: NodeType | undefined): string {
   return type ? NODE_COLOR[type] : 'var(--tpi-text-secondary)';
 }
 
-function nodeRadius(type: NodeType): number {
-  if (type === 'theory') return 18;
-  if (type === 'boss') return 24;
-  return 20;
-}
-
 function boundaryEmoji(boundary: 'start' | 'end' | undefined): string {
-  return boundary === 'end' ? 'ðŸ' : 'ðŸš©';
+  return boundary === 'end' ? '🏁' : '🚩';
 }
 
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
-  const MAX_LINE = 18;
+  // The circle is narrow: the title is broken into at most two lines, never a card.
+  const MAX_LINE = 16;
   if (t.length <= MAX_LINE) return [t];
 
   // Tokenize by breakable boundaries (space, underscore, hyphen, dot)
@@ -464,6 +472,7 @@ export class CourseMapPageComponent {
         y: node.y ?? null,
         sortOrder: node.sortOrder,
         available: node.available,
+        mandatory: node.mandatory,
       }));
     }
     return this.store.sections().flatMap(section =>
@@ -478,11 +487,12 @@ export class CourseMapPageComponent {
         y: null,
         sortOrder: activity.sortOrder,
         available: activity.available ?? true,
+        mandatory: activity.isMandatory,
       })),
     );
   }
 
-  /** Pairs that order the columns of a unit: only `requires` blocks, so only it moves a node. */
+  /** Pairs that order the layers of a unit: only `requires` blocks, so only it moves a node. */
   private prerequisitePairs(): NodePair[] {
     const view = this.graphView();
     if (view) {
@@ -540,25 +550,28 @@ export class CourseMapPageComponent {
         continue;
       }
 
-      const byColumn = new Map<number, NodeDraft[]>();
-      const columns = layoutColumns(
-        members.map(member => member.id),
-        prerequisites,
-      );
+      const ids = members.map(member => member.id);
+      // The teacher's own layout wins over the automatic one, node by node.
+      const saved = new Map<string, Point>();
       for (const member of members) {
-        const column = columns.get(member.id) ?? 0;
-        byColumn.set(column, [...(byColumn.get(column) ?? []), member]);
+        if (member.x !== null && member.y !== null) {
+          saved.set(member.id, { x: member.x, y: member.y });
+        }
       }
-
-      const totalColumns = byColumn.size > 0 ? Math.max(...byColumn.keys()) + 1 : 1;
-      const contentWidth =
-        PADDING_X * 2 + totalColumns * NODE_WIDTH + (totalColumns - 1) * COLUMN_GAP;
+      // Layers by prerequisite depth, rows by barycenter: the map lays the unit out itself, and
+      // only a position the teacher saved replaces the cell of that node.
+      const auto = layoutUnit(ids, prerequisites, currentSectionX, saved);
+      const autoPoints = [...auto.values()];
+      const contentWidth = autoPoints.length
+        ? Math.max(...autoPoints.map(point => point.x)) -
+          Math.min(...autoPoints.map(point => point.x)) +
+          NODE_SLOT_WIDTH +
+          PADDING_X * 2
+        : MIN_SECTION_WIDTH;
       const minWidth = Math.max(240, unit.name.length * 8 + 80);
 
       const placed = members.map((member): N => {
-        const column = columns.get(member.id) ?? 0;
-        const row = (byColumn.get(column) ?? []).indexOf(member);
-        const auto = autoPosition(column, row, currentSectionX);
+        const cell = auto.get(member.id) ?? { x: currentSectionX + PADDING_X, y: CANVAS_TOP };
         activityIndex++;
         const activity = activities.get(member.id);
         const type = member.type ?? activity?.type;
@@ -568,12 +581,11 @@ export class CourseMapPageComponent {
           kind: 'node',
           detail: this.detailOfNode(member, activity),
           color: nodeColorOf(type),
-          // A saved position is the teacher's own layout; without one the map keeps its columns.
-          x: member.x ?? auto.x,
-          y: member.y ?? auto.y,
-          r: type ? nodeRadius(type) : 18,
-          width: NODE_WIDTH,
-          height: NODE_HEIGHT,
+          x: cell.x,
+          y: cell.y,
+          r: NODE_RADIUS,
+          width: NODE_SLOT_WIDTH,
+          height: NODE_SLOT_HEIGHT,
           sectionId: unit.id,
           nodeType: type,
           boundary: member.boundary,
@@ -582,6 +594,7 @@ export class CourseMapPageComponent {
           challengeUnavailable: activity?.challengeUnavailable ?? false,
           visited: done.has(member.id),
           passed: passed.has(member.id),
+          mandatory: member.mandatory ?? activity?.isMandatory,
           ruleSummary: this.ruleSummaryOf(activity),
           orderNumber: activityIndex,
         };
@@ -649,6 +662,26 @@ export class CourseMapPageComponent {
       }));
   });
 
+  /**
+   * Path of the band that titles a unit: rounded on top like the box and straight on the bottom, so
+   * the header never draws a second border across the surface of the unit.
+   */
+  groupHeaderPath(g: SectionGroupBounds): string {
+    const radius = 16;
+    const height = Math.min(HEADER_HEIGHT, g.height);
+    const right = g.x + g.width;
+    const bottom = g.y + height;
+    return [
+      `M ${g.x} ${bottom}`,
+      `L ${g.x} ${g.y + radius}`,
+      `Q ${g.x} ${g.y} ${g.x + radius} ${g.y}`,
+      `L ${right - radius} ${g.y}`,
+      `Q ${right} ${g.y} ${right} ${g.y + radius}`,
+      `L ${right} ${bottom}`,
+      'Z',
+    ].join(' ');
+  }
+
   readonly unitFlows = computed<UnitFlow[]>(() => {
     const gs = this.groupBounds();
     if (gs.length < 2) return [];
@@ -682,7 +715,6 @@ export class CourseMapPageComponent {
     if (!this.store.roadmap() && !view) return [];
     const drawn = this.nodes();
     const byId = new Map(drawn.map(node => [node.id, node]));
-    const hide = new Set(this.collapsed());
     const es: E[] = [];
 
     const link = (edge: {
@@ -699,46 +731,18 @@ export class CourseMapPageComponent {
     }): void => {
       const p = byId.get(edge.source);
       const q = byId.get(edge.target);
+      // A collapsed unit draws only its header, so a link to one of its nodes has nowhere to end:
+      // the edge goes with the nodes the unit hid.
       if (!p || !q) return;
       if (es.some(existing => existing.id === edge.id)) return;
-      let x1 = p.x;
-      let y1 = p.y;
-      let x2 = q.x;
-      let y2 = q.y;
 
-      if (p.kind === 'node' && p.sectionId && hide.has(p.sectionId)) {
-        const groupNode = byId.get(p.sectionId);
-        if (groupNode) {
-          x1 = groupNode.x;
-          y1 = groupNode.y;
-        }
-      }
-      if (q.kind === 'node' && q.sectionId && hide.has(q.sectionId)) {
-        const groupNode = byId.get(q.sectionId);
-        if (groupNode) {
-          x2 = groupNode.x;
-          y2 = groupNode.y;
-        }
-      }
-
-      const halfWidth = NODE_WIDTH / 2;
-      const startX = p.kind === 'node' ? x1 + halfWidth : x1;
-      const startY = y1;
-      const endX = q.kind === 'node' ? x2 - halfWidth : x2;
-      const endY = y2;
-      const dx = Math.abs(endX - startX);
-
-      let pathD = '';
-      if (endX >= startX) {
-        const cx1 = startX + Math.max(dx * 0.45, 30);
-        const cx2 = endX - Math.max(dx * 0.45, 30);
-        pathD = `M ${startX} ${startY} C ${cx1} ${startY}, ${cx2} ${endY}, ${endX} ${endY}`;
-      } else {
-        const cy = Math.max(startY, endY) + 70;
-        pathD = `M ${startX} ${startY} C ${startX + 50} ${cy}, ${endX - 50} ${cy}, ${endX} ${endY}`;
-      }
-
-      es.push({ ...edge, x1, y1, x2, y2, pathD });
+      const geometry = edgeGeometry(p, q, p.r, q.r);
+      es.push({
+        ...edge,
+        ...geometry,
+        // The type label sits on the line, so its pill has to fit the longest translated type.
+        labelWidth: Math.max(52, edge.label.length * 7 + 18),
+      });
     };
 
     // Containment: every node belongs to its unit. The graph view does not need to repeat it.
@@ -918,10 +922,31 @@ export class CourseMapPageComponent {
   });
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType' | 'boundary'>): string {
-    if (n.kind === 'course') return 'ðŸ°';
-    if (n.kind === 'section') return 'ðŸŒ';
+    if (n.kind === 'course') return '🏰';
+    if (n.kind === 'section') return '🌍';
     if (n.boundary) return boundaryEmoji(n.boundary);
     return NODE_EMOJI[n.nodeType ?? 'theory'];
+  }
+
+  /**
+   * Accessible name of a node: title, type and state. The badges of the circle repeat it visually,
+   * never by colour alone, so a screen reader and a colour-blind teacher get the same answer.
+   */
+  nodeAriaLabel(
+    n: Pick<
+      N,
+      'label' | 'detail' | 'mandatory' | 'passed' | 'available' | 'boundary' | 'ruleSummary'
+    >,
+  ): string {
+    const parts = [n.label, n.detail];
+    if (!n.boundary && n.mandatory === false) parts.push(this.i18n.t('courseMap.optionalNode'));
+    else if (!n.boundary) parts.push(this.i18n.t('courseMap.mandatoryNode'));
+    if (n.passed) parts.push(this.i18n.t('courseMap.statusCompleted'));
+    else if (!n.available) parts.push(this.i18n.t('courseMap.statusLocked'));
+    if (n.ruleSummary) {
+      parts.push(`${this.i18n.t('courseMap.requiresPrefix')} ${n.ruleSummary}`);
+    }
+    return parts.filter(part => !!part).join(' · ');
   }
 
   countsFor(sectionId: string): { nodes: number; done: number } {
