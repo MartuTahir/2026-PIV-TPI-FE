@@ -1,0 +1,245 @@
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+
+import { Observable, catchError, map, throwError } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+
+import {
+  PracticalAuthoringDecision,
+  PracticalAuthoringOperation,
+  PracticalAuthoringProposal,
+  PracticalAuthoringStartRequest,
+} from './practical-authoring.models';
+import { WriteHttpError, WriteHttpErrorDetails, toWriteHttpError } from './write-http-error';
+import { challengeEndpoint } from './practical-challenges.service';
+
+/** Header that identifies one professor authoring intent. */
+export const PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+/**
+ * Authoring branch of one practical challenge.
+ * @param challengeId challenge identifier
+ * @returns the authoring base endpoint
+ */
+export const practicalAuthoringEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/authoring`;
+
+/**
+ * Collection of durable authoring operations of one challenge.
+ * @param challengeId challenge identifier
+ * @returns the operations endpoint
+ */
+export const practicalAuthoringOperationsEndpoint = (challengeId: string): string =>
+  `${practicalAuthoringEndpoint(challengeId)}/operations`;
+
+/**
+ * One durable authoring operation.
+ * @param challengeId challenge identifier
+ * @param operationId operation identifier
+ * @returns the operation endpoint
+ */
+export const practicalAuthoringOperationEndpoint = (
+  challengeId: string,
+  operationId: string,
+): string =>
+  `${practicalAuthoringOperationsEndpoint(challengeId)}/${encodeURIComponent(operationId)}`;
+
+/**
+ * One reviewable proposal.
+ * @param challengeId challenge identifier
+ * @param proposalId proposal identifier
+ * @returns the proposal endpoint
+ */
+export const practicalAuthoringProposalEndpoint = (
+  challengeId: string,
+  proposalId: string,
+): string =>
+  `${practicalAuthoringEndpoint(challengeId)}/proposals/${encodeURIComponent(proposalId)}`;
+
+/**
+ * Decision endpoint of one reviewable proposal.
+ * @param challengeId challenge identifier
+ * @param proposalId proposal identifier
+ * @returns the proposal decision endpoint
+ */
+export const practicalAuthoringDecisionEndpoint = (
+  challengeId: string,
+  proposalId: string,
+): string => `${practicalAuthoringProposalEndpoint(challengeId, proposalId)}/decision`;
+
+/**
+ * Creates a fresh identifier for one professor authoring intent. A retry of an
+ * ambiguous creation reuses the same key and body; a new intent uses a new key.
+ * @returns a UUID suitable for the Idempotency-Key header
+ */
+export function newPracticalAuthoringIdempotencyKey(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+/** Input of a new authoring operation. */
+export interface PracticalAuthoringStartInput {
+  readonly challengeId: string;
+  readonly instruction: string;
+  readonly baseRevision: string;
+  readonly idempotencyKey: string;
+}
+
+/** Input of a proposal decision. */
+export interface PracticalAuthoringDecisionInput {
+  readonly challengeId: string;
+  readonly proposalId: string;
+  readonly decision: PracticalAuthoringDecision;
+  readonly acceptedPaths: readonly string[];
+}
+
+/** Error surfaced by the practical authoring client. */
+export class PracticalAuthoringError extends WriteHttpError {
+  constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
+    super(status, message, details);
+    this.name = 'PracticalAuthoringError';
+  }
+}
+
+/**
+ * Maps a rejected request to the feature error, keeping the HTTP status and the
+ * backend problem code so callers can branch on them without exposing provider
+ * details.
+ * @param error rejection from an HTTP call or from an `httpResource`
+ * @param operation description of the request for diagnostics
+ * @returns the normalized authoring error
+ */
+export function toPracticalAuthoringError(
+  error: unknown,
+  operation: string,
+): PracticalAuthoringError {
+  if (error instanceof PracticalAuthoringError) return error;
+  const mapped = toWriteHttpError(
+    error,
+    operation,
+    (status, message, details) => new PracticalAuthoringError(status, message, details),
+  );
+  return mapped instanceof PracticalAuthoringError
+    ? mapped
+    : new PracticalAuthoringError(0, mapped.message);
+}
+
+/**
+ * HTTP client of the practical authoring copilot.
+ *
+ * Reads stay declarative: the proposal is an `httpResource` keyed by the
+ * selected challenge and proposal, and the poller owns the operation read (also
+ * an `httpResource`). Mutations are event-driven Observables. Creation carries
+ * an `Idempotency-Key`; decisions never retry automatically because a second
+ * `POST` answers 409 and a lost response is an uncertain state.
+ */
+@Injectable({ providedIn: 'root' })
+export class PracticalAuthoringService {
+  private readonly httpService = inject(HttpGenericService);
+  private readonly challengeId = signal<string | undefined>(undefined);
+  private readonly proposalId = signal<string | undefined>(undefined);
+
+  /**
+   * Reviewable proposal of the selected challenge. Disabled until both ids are
+   * selected. The global error toast is skipped because the panel explains the
+   * failure with the translated, safe backend code.
+   */
+  readonly proposal: HttpResourceRef<PracticalAuthoringProposal | undefined> =
+    this.httpService.resource<PracticalAuthoringProposal>(() => {
+      const challengeId = this.challengeId();
+      const proposalId = this.proposalId();
+      return challengeId && proposalId
+        ? {
+            url: practicalAuthoringProposalEndpoint(challengeId, proposalId),
+            context: silentContext(),
+          }
+        : undefined;
+    });
+
+  /**
+   * Selects the proposal to read. Selecting another proposal forgets the
+   * previous one; reselecting the same pair is a no-op for the resource.
+   * @param challengeId challenge identifier
+   * @param proposalId proposal identifier
+   */
+  selectProposal(challengeId: string, proposalId: string): void {
+    this.challengeId.set(challengeId);
+    this.proposalId.set(proposalId);
+  }
+
+  /**
+   * Clears the selected proposal, disabling the read.
+   */
+  clearProposal(): void {
+    this.proposalId.set(undefined);
+  }
+
+  /**
+   * Reloads the selected proposal after a mutation or a retry.
+   */
+  reloadProposal(): void {
+    this.proposal.reload();
+  }
+
+  /**
+   * Starts a durable authoring operation. The same key with the same
+   * instruction and base revision replays the existing operation (200); a
+   * different payload with the same key is rejected. This method never retries
+   * by itself: a failed attempt is retried explicitly with the same inputs.
+   * @param input challenge, instruction, seen revision and intent key
+   * @returns the new or replayed operation
+   */
+  createOperation(input: PracticalAuthoringStartInput): Observable<PracticalAuthoringOperation> {
+    const body: PracticalAuthoringStartRequest = {
+      instruction: input.instruction,
+      baseRevision: input.baseRevision,
+    };
+    return this.write<PracticalAuthoringOperation>(
+      practicalAuthoringOperationsEndpoint(input.challengeId),
+      body,
+      {
+        headers: { [PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER]: input.idempotencyKey },
+      },
+    );
+  }
+
+  /**
+   * Records an ACCEPT or REJECT decision. A second decision answers 409, so this
+   * request is never retried automatically; a lost response leaves the caller
+   * in the uncertain state the contract requires it to present.
+   * @param input proposal and selected paths
+   * @returns the decided proposal; ACCEPT carries only the selected operations
+   */
+  decideProposal(input: PracticalAuthoringDecisionInput): Observable<PracticalAuthoringProposal> {
+    const body = {
+      decision: input.decision,
+      acceptedPaths: input.acceptedPaths,
+    };
+    return this.write<PracticalAuthoringProposal>(
+      practicalAuthoringDecisionEndpoint(input.challengeId, input.proposalId),
+      body,
+    );
+  }
+
+  private write<T>(path: string, body: unknown, options?: RequestOptions): Observable<T> {
+    const operation = `POST ${path}`;
+    return this.httpService.post<T>(path, body, options).pipe(
+      catchError(error => throwError(() => toPracticalAuthoringError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new PracticalAuthoringError(0, `${operation} returned an empty response body`);
+        }
+        return value;
+      }),
+    );
+  }
+}
+
+/**
+ * Context that keeps the global error toast out of the authoring panel.
+ * @returns a request context with the error toast suppressed
+ */
+export function silentContext(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
