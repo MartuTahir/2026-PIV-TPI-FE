@@ -164,8 +164,9 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Block, not flex: the kit's pager sizes itself by its own width (a container query), so a
+   flex wrapper shrinks it and it stacks; at full width it lays summary and pages in one row. */
 .pagination {
-  display: flex;
-  justify-content: center;
+  display: block;
   padding-block: var(--space-4);
 }
