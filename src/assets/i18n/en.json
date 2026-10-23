@@ -11379,6 +11379,7 @@
       "copyCodeAria": "Copy invitation code: {{ code }}",
       "copied": "Copied!",
       "copy": "Copy",
+      "copyFailed": "The code could not be copied. Select it and copy it manually.",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
       "roadmap": "Adventure Mode",
@@ -21332,6 +21333,8 @@
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",
+    "loadError": "We couldn't load this information.",
+    "retry": "Retry",
     "openCourse": "Open course",
     "attendance": {
       "mine": "My attendance",

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericDashboard,
@@ -27,6 +28,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
   imports: [
     RouterLink,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericDashboard,
@@ -76,7 +78,10 @@ import { DashboardService } from '../../data-access/dashboard.service';
           @if (requests.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (requests.error()) {
-            <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+            <generic-empty-state role="alert" [description]="'homeSummary.loadError' | t" />
+            <generic-button variant="ghost" size="sm" (click)="requests.reload()">
+              {{ 'homeSummary.retry' | t }}
+            </generic-button>
           } @else if (pendingRequests().length === 0) {
             <generic-empty-state [description]="'homeSummary.manager.noRequests' | t" />
           } @else {
@@ -112,7 +117,10 @@ import { DashboardService } from '../../data-access/dashboard.service';
             @if (users.isLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (users.error()) {
-              <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+              <generic-empty-state role="alert" [description]="'homeSummary.loadError' | t" />
+              <generic-button variant="ghost" size="sm" (click)="users.reload()">
+                {{ 'homeSummary.retry' | t }}
+              </generic-button>
             } @else {
               <ul class="rows">
                 <li>
@@ -152,7 +160,10 @@ import { DashboardService } from '../../data-access/dashboard.service';
             @if (cohorts.isLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (cohorts.error()) {
-              <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+              <generic-empty-state role="alert" [description]="'homeSummary.loadError' | t" />
+              <generic-button variant="ghost" size="sm" (click)="cohorts.reload()">
+                {{ 'homeSummary.retry' | t }}
+              </generic-button>
             } @else if (activeCourses().length === 0) {
               <generic-empty-state [description]="'homeSummary.manager.noCourses' | t" />
             } @else {

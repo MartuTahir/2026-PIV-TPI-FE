@@ -11379,6 +11379,7 @@
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
       "copied": "¡Copiado!",
       "copy": "Copiar",
+      "copyFailed": "No se pudo copiar el código. Seleccionalo y copialo manualmente.",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
       "roadmap": "Modo Aventura",
@@ -21332,6 +21333,8 @@
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",
+    "loadError": "No pudimos cargar estos datos.",
+    "retry": "Reintentar",
     "openCourse": "Abrir curso",
     "attendance": {
       "mine": "Mi asistencia",
