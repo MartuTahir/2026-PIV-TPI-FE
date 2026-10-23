@@ -2,6 +2,7 @@ import { UserLookup } from '../../../data-access/user-lookup.service';
 import { ParameterHistoryEntry } from './parameter-history.model';
 import {
   HistoryAuthorLookups,
+  UNKNOWN_AUTHOR_LABEL,
   formatHistoryAuthor,
   historyAuthorIds,
   isSystemAuthor,
@@ -39,7 +40,6 @@ describe('formatHistoryAuthor', () => {
     expect(formatHistoryAuthor('u-123', userMap)).toEqual({
       displayName: 'Luciano Paz',
       email: 'lpaz@example.com',
-      tooltip: 'u-123',
     });
   });
 
@@ -50,22 +50,20 @@ describe('formatHistoryAuthor', () => {
     expect(formatHistoryAuthor('u-123', userMap)).toEqual({
       displayName: 'lpaz@example.com',
       email: undefined,
-      tooltip: 'u-123',
     });
   });
 
-  it('should fallback to changedBy when user is not found in map', () => {
-    const userMap = new Map();
-    expect(formatHistoryAuthor('unknown-uuid', userMap)).toEqual({
-      displayName: 'unknown-uuid',
-      tooltip: 'unknown-uuid',
-    });
+  it('should name an author the directory does not know as an unnamed user, never by its id', () => {
+    const id = '0776184b-80eb-4727-b626-ad50de2c057b';
+    const author = formatHistoryAuthor(id, new Map());
+
+    expect(author).toEqual({ displayName: UNKNOWN_AUTHOR_LABEL });
+    expect(JSON.stringify(author)).not.toContain(id.slice(0, 8));
   });
 
   it('should show a loading label instead of the raw identifier while the author is looked up', () => {
     expect(formatHistoryAuthor('u-123', new Map(), true)).toEqual({
       displayName: 'Cargando autor…',
-      tooltip: 'u-123',
     });
   });
 
@@ -95,8 +93,7 @@ describe('isSystemAuthor', () => {
     // The history then names it as any other author, as the audit does.
     expect(isSystemAuthor('SYSTEMATIC-REVIEWER')).toBe(false);
     expect(formatHistoryAuthor('SYSTEMATIC-REVIEWER')).toEqual({
-      displayName: 'SYSTEMATIC-REVIEWER',
-      tooltip: 'SYSTEMATIC-REVIEWER',
+      displayName: UNKNOWN_AUTHOR_LABEL,
     });
   });
 });
@@ -171,16 +168,16 @@ describe('toHistoryUserMap', () => {
     expect(formatHistoryAuthor('u-1', map)).toEqual({
       displayName: 'Luciano Paz',
       email: undefined,
-      tooltip: 'u-1',
     });
   });
 
-  it('should leave out an account with neither names nor email, so its id is shown', () => {
+  it('should leave out an account with neither names nor email, so it reads as an unnamed user', () => {
     const map = toHistoryUserMap(
       lookedUp([['u-1', { ...user, firstNames: '', lastNames: '', email: null }]]),
     );
 
     expect(map.has('u-1')).toBe(false);
+    expect(formatHistoryAuthor('u-1', map).displayName).toBe(UNKNOWN_AUTHOR_LABEL);
   });
 });
 
@@ -228,12 +225,12 @@ describe('withHistoryAuthors', () => {
     ]);
   });
 
-  it('should fall back to the identifier of an author users-service does not know', () => {
-    expect(names({ unknown: new Set(['u-2']) }, 'u-2')).toEqual(['u-2']);
+  it('should name an author users-service does not know as an unnamed user', () => {
+    expect(names({ unknown: new Set(['u-2']) }, 'u-2')).toEqual([UNKNOWN_AUTHOR_LABEL]);
   });
 
-  it('should fall back to the identifier of an author whose lookup failed', () => {
-    expect(names({ failed: new Set(['u-2']) }, 'u-2')).toEqual(['u-2']);
+  it('should name an author whose lookup failed as an unnamed user', () => {
+    expect(names({ failed: new Set(['u-2']) }, 'u-2')).toEqual([UNKNOWN_AUTHOR_LABEL]);
   });
 
   it('should name an author whose account came back with its id in another letter case', () => {

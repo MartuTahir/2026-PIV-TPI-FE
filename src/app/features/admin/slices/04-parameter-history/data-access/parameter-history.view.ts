@@ -10,6 +10,9 @@ import {
 /** Shown while the account of the author is still being looked up. */
 const LOADING_AUTHOR_LABEL = 'Cargando autor…';
 
+/** Shown for an author the users directory could not name: its account id tells a person nothing. */
+export const UNKNOWN_AUTHOR_LABEL = 'Usuario sin nombre';
+
 /** True for a write made by the platform itself: no author, or a `SYSTEM` actor. */
 export function isSystemAuthor(changedBy: string | null | undefined): boolean {
   return !changedBy || isSystemActor(changedBy);
@@ -30,7 +33,7 @@ export function historyAuthorIds(entries: readonly ParameterHistoryEntry[]): str
  * asked for (what the history carries in `changedBy`), never the `id` of the answer: users-service
  * may write the same id in another form (e.g. another letter case) and the author would not be
  * found. An account without names falls back to its email; one with neither is left out, so the
- * history keeps showing its identifier.
+ * history reads it as an unnamed user.
  */
 export function toHistoryUserMap(users: ReadonlyMap<string, UserLookup>): Map<string, HistoryUser> {
   const map = new Map<string, HistoryUser>();
@@ -45,12 +48,13 @@ export function toHistoryUserMap(users: ReadonlyMap<string, UserLookup>): Map<st
 }
 
 /**
- * Resolves an author identifier into what the history displays: name, optional email and
- * the original identifier for the tooltip.
+ * Resolves an author identifier into what the history displays: name and optional email. The
+ * account id of a user is never shown, not even in a tooltip: an author the directory cannot name
+ * reads as an unnamed user.
  *
  * Every system actor (`SYSTEM`, `SYSTEM_SEED`, `SYSTEM_ALIGN`, ...) is a write made by
  * the platform itself, never a directory user, so all of them read as "Sistema" while the
- * tooltip keeps the exact value.
+ * tooltip keeps the name of the job.
  */
 export function formatHistoryAuthor(
   changedBy: string | null | undefined,
@@ -69,13 +73,9 @@ export function formatHistoryAuthor(
       displayName: user.fullName,
       // The name falls back to the email when a user has no names: show it only once.
       email: user.email && user.email !== user.fullName ? user.email : undefined,
-      tooltip: changedBy,
     };
   }
-  return {
-    displayName: authorLoading ? LOADING_AUTHOR_LABEL : changedBy,
-    tooltip: changedBy,
-  };
+  return { displayName: authorLoading ? LOADING_AUTHOR_LABEL : UNKNOWN_AUTHOR_LABEL };
 }
 
 /** What `UserLookupService` knows so far: the accounts it resolved and the ids it could not. */
@@ -88,7 +88,7 @@ export interface HistoryAuthorLookups {
 /**
  * Newest version first, each with its author resolved, so the history page and the catalog
  * side panel render the same list. An author reads as loading until its own lookup answers,
- * in whatever way; after a 404 or a failure it falls back to its identifier.
+ * in whatever way; after a 404 or a failure it reads as an unnamed user.
  */
 export function withHistoryAuthors(
   entries: readonly ParameterHistoryEntry[],
