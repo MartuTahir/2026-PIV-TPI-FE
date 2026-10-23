@@ -1063,11 +1063,7 @@ export class LegalTermsPageComponent {
           // fields it's about, same as every other validation error in this form. Dropping
           // pendingSchedule also keeps a stray confirmScheduleNotify() from resubmitting it.
           this.pendingSchedule.set(null);
-          this.scheduleError.set(
-            error instanceof ApiError
-              ? error.message
-              : this.i18n.t('admin.legalTerms.errors.scheduleFailed'),
-          );
+          this.scheduleError.set(this.failureText(error, 'admin.legalTerms.errors.scheduleFailed'));
         },
       });
   }
@@ -1097,12 +1093,24 @@ export class LegalTermsPageComponent {
       error: (error: unknown) => {
         this.cancellingSchedule.set(false);
         this.cancelScheduleError.set(
-          error instanceof ApiError
-            ? error.message
-            : this.i18n.t('admin.legalTerms.errors.cancelScheduleFailed'),
+          this.failureText(error, 'admin.legalTerms.errors.cancelScheduleFailed'),
         );
       },
     });
+  }
+
+  /**
+   * Text for a failed request. The backend's own wording is never shown: an `ApiError` is read
+   * only when the interceptor resolved it from the dictionary (the service sent a contract `code`)
+   * or when it is a field validation, which names the field on purpose. Anything else gets the
+   * screen's own message.
+   */
+  private failureText(error: unknown, fallbackKey: string): string {
+    this.i18n.lang();
+    if (error instanceof ApiError && (error.code || error.slug === 'validation')) {
+      return error.message;
+    }
+    return this.i18n.t(fallbackKey);
   }
 
   /**
@@ -1244,11 +1252,7 @@ export class LegalTermsPageComponent {
       },
       error: (error: unknown) => {
         this.deleting.set(false);
-        this.deleteError.set(
-          error instanceof ApiError
-            ? error.message
-            : this.i18n.t('admin.legalTerms.errors.deleteFailed'),
-        );
+        this.deleteError.set(this.failureText(error, 'admin.legalTerms.errors.deleteFailed'));
       },
     });
   }

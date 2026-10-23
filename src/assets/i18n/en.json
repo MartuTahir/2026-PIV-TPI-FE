@@ -117,7 +117,14 @@
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "We couldn't find that person. Check the name or student ID and try again.",
       "NOTIFICATIONS_CHAT_PEER_BLOCKED": "You can't send messages to this person. If you think this is a mistake, ask a teacher.",
       "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "We couldn't reach the people directory right now. Try again in a few minutes.",
-      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "You searched for people too many times in a short while. Wait a moment and search again."
+      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "You searched for people too many times in a short while. Wait a moment and search again.",
+      "USERS_TERMS_VERSION_NOT_FOUND": "We couldn't find that terms version. It may have been deleted; refresh the list.",
+      "USERS_TERMS_VERSION_NOT_DRAFT": "Only a draft can be scheduled, and this version has already changed state. Refresh the list to see its current state.",
+      "USERS_TERMS_VERSION_NOT_SCHEDULED": "This version is no longer scheduled, so there is nothing to cancel. Refresh the list to see its current state.",
+      "USERS_TERMS_VERSION_NOT_DELETABLE": "Only drafts can be deleted. Scheduled, active and past versions are kept as a record.",
+      "USERS_TERMS_VERSION_ALREADY_SCHEDULED": "Another version is already scheduled. Cancel that schedule before scheduling this one.",
+      "USERS_TERMS_COOLDOWN_NOT_ELAPSED": "The minimum time since the last publication has not passed yet. Pick a later start date or wait before scheduling again.",
+      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "This draft's code is not higher than the active version's. Fix the code and schedule again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
