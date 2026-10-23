@@ -315,3 +315,13 @@ Rama rebaseada sobre `develop` con la #825 adentro.
   | Cierre a 4 minutos (19:35 local)         | Sin error en el formulario; sale `"2026-10-19T22:35:00"`                                         |
 
 - **No cubierto a mano:** el mock no valida fechas, así que el error del back en el campo (R4) queda cubierto por los tests de `course-goals-manage.service` y de las dos páginas, no por una respuesta real de tpi-market.
+
+## Rebase sobre `develop` (2026-10-23)
+
+`develop` sumó, con la #11153, un tope en el selector de fecha y un texto de "2 meses" que nombra la fecha máxima. Lo que cambió en esta rama para convivir con eso:
+
+- `goalMaxClosesAt` lee `publishedAt` como UTC, así el `max` del selector y la fecha del texto salen en la hora local correcta.
+- `MARKET_GOAL_DURATION_EXCEEDED` llega al formulario como la clave `closesAtDurationExceeded`, y el formulario la traduce con la fecha máxima: el mismo texto que su propia validación. `mapGoalApiError` no conoce esa fecha.
+- Tres tests de la #11153 armaban las fechas como hora local o esperaban el `max` corrido; ahora arman valores de tpi-market (UTC). Lo que verifican no cambia.
+
+Verificación después del rebase: los specs de marketplace pasan (103 archivos, 1834 tests). En la suite completa fallan 3 tests de `challenges` (`challenge-delete-modal`, `challenge-detail-page`) y el lint marca `ERROR_MESSAGES` sin usar en `challenges/data-access/challenge-error-message.ts`. Vienen de `develop` y esta rama no los toca.
