@@ -66,6 +66,8 @@ import {
   CodeReviewView,
   GradingFeedbackCommentInput,
   RegradeList,
+  GradeChange,
+  PublishRequest,
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
@@ -618,6 +620,19 @@ export class PracticalReviewPageComponent {
     onCleanup(() => clearInterval(timer));
   });
 
+  // ---- teacher only: the grade in force and the revisions the teacher confirmed ----
+  /** Not toasted: a failed read just leaves the grade section without the grade in force. */
+  readonly gradeAdjustments = this.reviews.gradeAdjustments(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  readonly gradeInfo = computed(() =>
+    this.gradeAdjustments.hasValue() ? (this.gradeAdjustments.value() ?? null) : null,
+  );
+  /** The newest published round, the one a grade is attached to. */
+  readonly lastPublished = computed(() =>
+    this.codeReviews.hasValue() ? (this.codeReviews.value()?.published[0] ?? null) : null,
+  );
+
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
@@ -637,9 +652,29 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
-  publishReview(summary: string | null): void {
+  /** Publishes the draft and, when the teacher also set a grade, confirms it for that round. */
+  publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
-    if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+    if (!attemptId) return;
+    const { summary, adjustment } = request;
+    const published = this.reviews.publish(attemptId, summary);
+    this.runReview(
+      adjustment
+        ? published.pipe(
+            switchMap(review =>
+              this.reviews.adjustGrade(attemptId, { ...adjustment, codeReviewId: review.reviewId }),
+            ),
+          )
+        : published,
+    );
+  }
+
+  /** Confirms a grade for the newest published round, apart from any publication. */
+  adjustGrade(change: GradeChange): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    const codeReviewId = this.lastPublished()?.reviewId ?? null;
+    this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
   }
 
   requestRegrade(): void {
@@ -676,10 +711,17 @@ export class PracticalReviewPageComponent {
       next: () => {
         this.reviewBusy.set(false);
         this.codeReviews.reload();
+        this.gradeAdjustments.reload();
       },
       error: (error: unknown) => {
         this.reviewBusy.set(false);
         this.reviewError.set(error as ReviewError);
+        // A grade request is not idempotent and may have been saved before it failed: read the
+        // revisions (and the round, which may be published already) instead of guessing.
+        if ((error as ReviewError).action === 'adjust') {
+          this.codeReviews.reload();
+          this.gradeAdjustments.reload();
+        }
       },
     });
   }
