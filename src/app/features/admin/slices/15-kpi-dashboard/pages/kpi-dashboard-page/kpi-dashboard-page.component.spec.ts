@@ -427,7 +427,7 @@ describe('KpiDashboardPageComponent', () => {
         fixture.detectChanges();
       });
 
-      it('shows no date toolbar, course picker or download menu', () => {
+      it('shows the empty state and no date toolbar, course picker or download menu', () => {
         expect(host().textContent).toContain('Sin datos todavía');
         expect(host().querySelector('.export-toolbar')).toBeNull();
         expect(host().querySelector('app-course-picker')).toBeNull();
@@ -453,6 +453,7 @@ describe('KpiDashboardPageComponent', () => {
       loadError.set(new Error('boom'));
       fixture.detectChanges();
 
+      expect(host().textContent).toContain('Error al cargar KPIs');
       expect(host().textContent).not.toContain('Sin datos todavía');
     });
 

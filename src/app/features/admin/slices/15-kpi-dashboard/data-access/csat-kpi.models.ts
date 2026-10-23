@@ -1,17 +1,16 @@
-/**
- * Why the values of a KPI are shown or hidden. `NO_DATA` means no survey summary reached the
- * Backoffice yet: there is nothing to show, not even a count of zero answers.
- */
-export type CsatKpiStatus =
-  'AVAILABLE' | 'INSUFFICIENT_SAMPLE' | 'AVAILABLE_AFTER_COURSE_CLOSE' | 'NO_DATA';
-
 /** Every status this front end knows; the backend sends it as free text, so it is checked at runtime. */
-const CSAT_KPI_STATUSES: readonly CsatKpiStatus[] = [
+export const CSAT_KPI_STATUSES = [
   'AVAILABLE',
   'INSUFFICIENT_SAMPLE',
   'AVAILABLE_AFTER_COURSE_CLOSE',
   'NO_DATA',
-];
+] as const;
+
+/**
+ * Why the values of a KPI are shown or hidden. `NO_DATA` means no survey summary reached the
+ * Backoffice yet: there is nothing to show, not even a count of zero answers.
+ */
+export type CsatKpiStatus = (typeof CSAT_KPI_STATUSES)[number];
 
 /**
  * CSAT KPIs of a course or the whole platform (HU13), built from aggregated

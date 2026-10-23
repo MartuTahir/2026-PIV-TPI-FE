@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CsatKpi, CsatKpiStatus, csatKpiStatus } from './csat-kpi.models';
+import { CSAT_KPI_STATUSES, CsatKpi, CsatKpiStatus, csatKpiStatus } from './csat-kpi.models';
 
 const AVAILABLE_KPI: CsatKpi = {
   courseId: 'C-101',
@@ -25,15 +25,8 @@ const EMPTY_KPI: CsatKpi = {
   availableAfterCourseClose: false,
 };
 
-const KNOWN_STATUSES: CsatKpiStatus[] = [
-  'AVAILABLE',
-  'INSUFFICIENT_SAMPLE',
-  'AVAILABLE_AFTER_COURSE_CLOSE',
-  'NO_DATA',
-];
-
 describe('csatKpiStatus', () => {
-  it.each(KNOWN_STATUSES)('trusts the %s status the backend sends', status => {
+  it.each(CSAT_KPI_STATUSES)('trusts the %s status the backend sends', status => {
     expect(csatKpiStatus({ ...EMPTY_KPI, status })).toBe(status);
   });
 
@@ -48,14 +41,14 @@ describe('csatKpiStatus', () => {
 
   describe('against a status it does not know', () => {
     // The backend sends the status as free text and the case converter only renames keys.
-    const unknownStatus = String('SOMETHING_NEW');
+    const unknownStatus = 'SOMETHING_NEW' as unknown as CsatKpiStatus;
 
     it('reads the flag instead of trusting the text', () => {
       const kpi: CsatKpi = {
         ...EMPTY_KPI,
         responses: 3,
         insufficientSample: true,
-        status: unknownStatus as CsatKpiStatus,
+        status: unknownStatus,
       };
 
       expect(csatKpiStatus(kpi)).toBe('INSUFFICIENT_SAMPLE');
@@ -64,11 +57,11 @@ describe('csatKpiStatus', () => {
     it('reads the values when there is no flag either', () => {
       const unknownWithoutValues: CsatKpi = {
         ...EMPTY_KPI,
-        status: unknownStatus as CsatKpiStatus,
+        status: unknownStatus,
       };
       const unknownWithValues: CsatKpi = {
         ...AVAILABLE_KPI,
-        status: unknownStatus as CsatKpiStatus,
+        status: unknownStatus,
       };
 
       expect(csatKpiStatus(unknownWithoutValues)).toBe('NO_DATA');
