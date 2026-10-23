@@ -127,7 +127,7 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentInstance.openFile(FILE_CONTENT);
 
     expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', FILE_CONTENT.id], {
-      queryParams: { returnUrl: '/courses/cohort-1/general' },
+      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
     });
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });

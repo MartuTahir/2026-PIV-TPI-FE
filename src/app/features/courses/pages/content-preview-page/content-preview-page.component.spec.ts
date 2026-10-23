@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import type { ContentPreview, ContentPreviewKind } from '../../data-access/content-preview';
+import {
+  CONTENT_PREVIEW_LOADER,
+  type ContentPreview,
+  type ContentPreviewKind,
+} from '../../data-access/content-preview';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewPageComponent } from './content-preview-page.component';
@@ -40,7 +44,11 @@ const DOCX: CourseContent = {
 class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([PDF, DOCX]);
   readonly contentsError = signal<unknown>(undefined);
-  readonly cohortIdSignal: { fn?: () => string | undefined; all?: () => boolean } = {};
+  readonly cohortIdSignal: {
+    fn?: () => string | undefined;
+    section?: () => string | undefined;
+    all?: () => boolean;
+  } = {};
   readonly contentsResource = {
     value: this.contentsValue,
     isLoading: signal(false),
@@ -51,10 +59,11 @@ class CourseContentServiceStub {
   readonly listContents = vi.fn(
     (
       cohortId: () => string | undefined,
-      _sectionId: () => string | undefined,
+      sectionId: () => string | undefined,
       includeSections: () => boolean,
     ) => {
       this.cohortIdSignal.fn = cohortId;
+      this.cohortIdSignal.section = sectionId;
       this.cohortIdSignal.all = includeSections;
       return this.contentsResource;
     },
@@ -82,12 +91,12 @@ describe('ContentPreviewPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CourseContentService, useValue: service },
+        { provide: CONTENT_PREVIEW_LOADER, useFactory: () => loadPreview },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
       ],
     }).compileComponents();
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     fixture = TestBed.createComponent(ContentPreviewPageComponent);
-    fixture.componentRef.setInput('loadPreview', loadPreview);
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -100,11 +109,20 @@ describe('ContentPreviewPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('looks the file up among every content of the course', async () => {
+  it('looks the file up among every content of the course when the section is unknown', async () => {
     await open(PDF.id);
 
     expect(service.cohortIdSignal.fn?.()).toBe('cohort-1');
+    expect(service.cohortIdSignal.section?.()).toBeUndefined();
     expect(service.cohortIdSignal.all?.()).toBe(true);
+  });
+
+  it('looks the file up in its own section when the link says it', async () => {
+    fixture.componentRef.setInput('sectionId', 'section-1');
+    await open(PDF.id);
+
+    expect(service.cohortIdSignal.section?.()).toBe('section-1');
+    expect(service.cohortIdSignal.all?.()).toBe(false);
   });
 
   it('shows a PDF inside the page from an inline signed URL', async () => {

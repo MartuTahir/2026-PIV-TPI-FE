@@ -1,3 +1,5 @@
+import { InjectionToken } from '@angular/core';
+
 import { CourseContent, extensionOf } from './course-content.models';
 
 /**
@@ -94,6 +96,13 @@ export async function loadContentPreview(
     truncated: rows.length > PREVIEW_TABLE_MAX_ROWS,
   };
 }
+
+/** Reads a file for its viewer; a token so tests can swap the storage read. */
+export const CONTENT_PREVIEW_LOADER = new InjectionToken<
+  (kind: ContentPreviewKind, url: string, signal: AbortSignal) => Promise<ContentPreview>
+>('ContentPreviewLoader', {
+  factory: () => (kind, url, signal) => loadContentPreview(kind, url, signal),
+});
 
 /**
  * Delimiter of a CSV, guessed from its first line: spreadsheets set to Spanish save with `;`, the

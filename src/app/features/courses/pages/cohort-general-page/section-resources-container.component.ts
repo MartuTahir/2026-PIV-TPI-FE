@@ -258,7 +258,7 @@ export class SectionResourcesContainerComponent {
   openFile(content: CourseContent): void {
     if (content.type !== 'FILE') return;
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
-      queryParams: { returnUrl: this.router.url },
+      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
     });
   }
 }

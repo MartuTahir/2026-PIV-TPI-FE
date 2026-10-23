@@ -26,10 +26,9 @@ import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
+  CONTENT_PREVIEW_LOADER,
   contentPreviewKindOf,
-  loadContentPreview,
   type ContentPreview,
-  type ContentPreviewKind,
 } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -189,23 +188,28 @@ export class ContentPreviewPageComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly loadPreview = inject(CONTENT_PREVIEW_LOADER);
 
   /** Content identifier bound from the route parameter `:contentId`. */
   readonly contentId = input<string>();
+  /**
+   * Section that holds the file, from the query: the file is then looked up in that section's
+   * list, the same one the course page showed it from.
+   */
+  readonly sectionId = input<string>();
   /** Page the user came from, offered as the way back when it is a local path. */
   readonly returnUrl = input<string>();
-  /** Reads the file for its viewer; replaceable in tests. */
-  readonly loadPreview = input<
-    (kind: ContentPreviewKind, url: string, signal: AbortSignal) => Promise<ContentPreview>
-  >((kind, url, signal) => loadContentPreview(kind, url, signal));
 
   private readonly cohortId = computed(() => this.facade.cohort()?.id);
 
-  /** Every content of the course the user can open: the cohort's own and each section's. */
+  /**
+   * Contents to look the file up in: its section's, or every content of the course the user can
+   * open when the link does not say the section.
+   */
   readonly contentsResource = this.contentService.listContents(
     () => this.cohortId(),
-    () => undefined,
-    () => true,
+    () => this.sectionId(),
+    () => !this.sectionId(),
   );
 
   /** The file to show, once it is uploaded; links and videos have no viewer. */
@@ -246,7 +250,7 @@ export class ContentPreviewPageComponent {
     loader: async ({ params, abortSignal }): Promise<ContentPreview> => {
       if (params.kind === 'none') return { kind: 'none' };
       const download = await firstValueFrom(this.contentService.getDownloadUrl(params.id, true));
-      return this.keepObjectUrl(await this.loadPreview()(params.kind, download.url, abortSignal));
+      return this.keepObjectUrl(await this.loadPreview(params.kind, download.url, abortSignal));
     },
   });
 
