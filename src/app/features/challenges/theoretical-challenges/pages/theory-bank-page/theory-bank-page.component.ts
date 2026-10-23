@@ -407,7 +407,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       side="right"
       size="lg"
       [open]="previewing() !== null"
-      [title]="'theoryBankUi.preview.title' | t: { id: previewing()?.itemId ?? '' }"
+      [title]="'theoryBankUi.preview.title' | t"
       [subtitle]="previewTypeLabel()"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="closePreview()"
@@ -1382,7 +1382,7 @@ export class TheoryBankPageComponent implements OnInit {
           this.closePreview();
         }
         this.categoryService.reload();
-        this.toast.success(this.i18n.t('theoryBankUi.discarded', { id: item.itemId }));
+        this.toast.success(this.i18n.t('theoryBankUi.discarded'));
       },
       error: err => {
         this.discardBusy.set(false);

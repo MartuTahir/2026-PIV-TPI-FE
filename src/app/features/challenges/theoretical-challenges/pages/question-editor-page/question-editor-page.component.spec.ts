@@ -398,7 +398,8 @@ describe('QuestionEditorPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(7);
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(page.selectedCategoryIds()).toEqual([8]);
-      expect(pageText()).toContain('Copia de la pregunta #7');
+      expect(pageText()).toContain('Copia de una pregunta existente');
+      expect(pageText()).not.toContain('#7');
       expect(page.hasUnsavedChanges()).toBe(false);
 
       submitForm();
@@ -513,7 +514,7 @@ describe('QuestionEditorPageComponent', () => {
         criterion: { correctIndex: 0 },
       });
       expect(createItem).not.toHaveBeenCalled();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { highlight: '7' },
       });
@@ -843,7 +844,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
@@ -910,7 +911,7 @@ describe('QuestionEditorPageComponent', () => {
         reason: 'la correcta era la B',
       });
       expect(dialog()).toBeNull();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('confirming without a reason sends no reason', () => {
@@ -1622,7 +1623,7 @@ describe('QuestionEditorPageComponent', () => {
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('shows a missing instructions error from the backend under the instructions', () => {
@@ -1998,7 +1999,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(updateItem).toHaveBeenCalled();
-      expect(page.generalError()).toContain('Pregunta #7 guardada como v2');
+      expect(page.generalError()).toContain('Pregunta guardada como v2');
       expect(page.generalError()).toContain('las categorías no se guardaron');
       expect(navigateSpy).not.toHaveBeenCalled();
     });
@@ -2024,7 +2025,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
       expect(assign).toHaveBeenCalledWith(7, [7]);
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
   });
 });

@@ -16232,11 +16232,11 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "createAnother": "Crear y cargar otra",
       "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
-      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
       "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
@@ -16319,7 +16319,7 @@
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
-    "discarded": "Pregunta #{{ id }} dada de baja",
+    "discarded": "Pregunta dada de baja",
     "actions": {
       "view": "Ver",
       "edit": "Editar",
@@ -16327,7 +16327,7 @@
       "discard": "Dar de baja"
     },
     "preview": {
-      "title": "Pregunta #{{ id }}",
+      "title": "Pregunta",
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
