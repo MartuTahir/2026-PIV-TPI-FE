@@ -197,22 +197,23 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.isStarting()).toBe(false);
   });
 
-  it('tells the ADMIN when the calibration cannot run now (503) on start, with the detail', () => {
+  it('uses the dedicated start failure message without exposing the backend detail', () => {
     const { component, startSubject } = setup();
 
     component.startCalibration();
     startSubject.error(
       new HttpErrorResponse({
         status: 503,
-        error: { detail: 'No hay política de presupuesto para EVALUATOR' },
+        error: { detail: 'worker secret: evaluator failed to load configuration' },
       }),
     );
 
-    expect(component.errorMessage()).toContain('La calibración no está disponible ahora');
-    expect(component.errorMessage()).toContain('No hay política de presupuesto para EVALUATOR');
+    expect(component.errorMessage()).toBe(
+      'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
+    );
   });
 
-  it('shows what llm-service answered when there is no candidate to calibrate (409)', () => {
+  it('uses the same dedicated start message for an unexpected client error', () => {
     const { component, startSubject } = setup();
 
     component.startCalibration();
@@ -223,7 +224,22 @@ describe('GoldenSetRunsPageComponent', () => {
       }),
     );
 
-    expect(component.errorMessage()).toBe('Seleccione un modelo candidato para calibrar');
+    expect(component.errorMessage()).toBe(
+      'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
+    );
+  });
+
+  it('keeps load/detail failures on the shared calibration fallback, not the start message', () => {
+    const { component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    component.showDetail(RUNS[0]);
+    detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
+
+    expect(component.errorMessage()).toBe(
+      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+    );
   });
 
   it('loads and renders the per-dimension errors of a run', () => {

@@ -7998,6 +7998,7 @@
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
         "started": "Calibration started. It is running with the evaluator candidate.",
+        "startFailed": "Could not start the calibration run. Check that the evaluator model is active and try again.",
         "start": "Start calibration",
         "starting": "Starting…",
         "startHint": "The model marked as evaluator candidate is calibrated with the institutional profile.",

@@ -7998,6 +7998,7 @@
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
         "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
+        "startFailed": "No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.",
         "start": "Iniciar calibración",
         "starting": "Iniciando…",
         "startHint": "Se calibra el modelo marcado como candidato a evaluador, con el perfil institucional.",

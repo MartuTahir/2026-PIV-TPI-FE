@@ -183,9 +183,9 @@ export class GoldenSetRunsPageComponent {
           this.runs.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
-        error: error => {
+        error: () => {
           this.isStarting.set(false);
-          this.errorMessage.set(this.messageOf(error));
+          this.errorMessage.set(this.i18n.t('admin.calibration.runs.startFailed'));
         },
       });
   }
