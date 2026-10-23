@@ -4386,7 +4386,7 @@
       "loadingOffer": "Cargando oferta...",
       "offerLoadFailedTitle": "No pudimos cargar la oferta",
       "offerNotFoundTitle": "No encontramos la oferta",
-      "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
+      "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
       "searchLabel": "Buscar ofertas"
@@ -4697,7 +4697,7 @@
         "editSubtitle": "Modificá la meta de {{ name }}.",
         "editFailedTitle": "No se pudieron guardar los cambios",
         "notFoundTitle": "Meta no encontrada",
-        "notFoundDescription": "La meta #{{ id }} no existe o no pertenece a este curso.",
+        "notFoundDescription": "La meta solicitada no existe, fue eliminada o no pertenece a este curso.",
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "contributorsCountOne": "{{ count }} aportante",
@@ -6482,7 +6482,7 @@
         "filterTo": "Hasta",
         "clear": "Limpiar filtros",
         "system": "Sistema",
-        "draftOf": "Borrador {{ id }}",
+        "draftOf": "Borrador",
         "about": "sobre {{ person }}",
         "details": {
           "signUp": "Al registrarse",
@@ -8027,12 +8027,14 @@
         "help": {
           "title": "¿Cómo leer una corrida?",
           "summary": "MAE más bajo es mejor",
-          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
-          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
-          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
-          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
-          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
-          "QUEUED": "En cola: espera su turno para ejecutarse."
+          "mae": "Diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "El modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "El modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "La corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "La calibración todavía se está ejecutando.",
+          "QUEUED": "Espera su turno para ejecutarse.",
+          "CANCELLED": "La corrida se detuvo antes de terminar y no tiene veredicto.",
+          "EXPIRED": "Había aprobado, pero su evidencia quedó vieja: hay una rúbrica o un golden set nuevos, o venció su plazo. No dice que el modelo haya empeorado."
         },
         "close": "Cerrar",
         "failureTitle": "Por qué no terminó",
@@ -8052,7 +8054,8 @@
           "error": "Con error",
           "inProgress": "En proceso",
           "queued": "En cola",
-          "cancelled": "Cancelada"
+          "cancelled": "Cancelada",
+          "expired": "Vencida"
         }
       },
       "verdict": {
@@ -8134,6 +8137,14 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "help": {
+        "teacherPanel": {
+          "title": "Panel docente",
+          "step1": "El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.",
+          "step2": "El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).",
+          "step3": "Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice \"Primera medición\"."
+        }
+      },
       "actions": {
         "passedSingle": "Aprobó 1 desafío",
         "passedPlural": "Aprobó {{ count }} desafíos",
@@ -9189,7 +9200,7 @@
       "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
       "exporting": "Exportando...",
       "export": "Exportar no entregadas",
-      "exportFileName": "invitaciones-no-entregadas-{{ cohortId }}.csv",
+      "exportFileName": "invitaciones-no-entregadas",
       "sendToNotInvited": "Enviar a no invitados",
       "refresh": "Actualizar",
       "summary": {
@@ -9645,6 +9656,7 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja por el Motor",
+    "untitled": "Desafío sin título",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",
     "toggle": "Desplegar lista de desafíos",
@@ -11470,7 +11482,7 @@
       "loadErrorBody": "Revisa que el backend esté activo e intenta de nuevo.",
       "studentNumber": "Legajo {{ value }}",
       "noStudentNumber": "Sin legajo declarado",
-      "requestedAt": "Solicitado el {{ date }} · ID de alumno: {{ id }}",
+      "requestedAt": "Solicitado el {{ date }}",
       "reject": "Rechazar",
       "approve": "Aprobar",
       "withdraw": "Dar de baja",
@@ -12579,7 +12591,7 @@
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones-curso-{{ id }}.csv"
+        "fileName": "calificaciones"
       },
       "csv": {
         "studentNumber": "Legajo"
@@ -16272,6 +16284,54 @@
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
   },
+  "integrityContactUi": {
+    "title": "Contactar al alumno",
+    "help": "Escribile al alumno sobre esta alerta. Le llega como notificación, si el aviso está activo.",
+    "messageLabel": "Mensaje para el alumno",
+    "messageHint": "Qué querés aclarar con el alumno. No incluyas datos que no quieras que vea.",
+    "send": "Enviar mensaje",
+    "cancel": "Cancelar",
+    "sentTitle": "Notificación enviada",
+    "sent": "El alumno recibió la notificación con tu mensaje.",
+    "recordedTitle": "Contacto registrado",
+    "recorded": "El contacto quedó guardado, pero la notificación no salió. El alumno no la recibió.",
+    "resolvedTitle": "Alerta cerrada",
+    "resolved": "Esta alerta ya fue descartada o confirmada, así que no admite más contactos.",
+    "failedTitle": "No se pudo contactar al alumno",
+    "failed": "Revisá tu conexión e intentá de nuevo. Tu mensaje sigue escrito.",
+    "historyTitle": "Contactos guardados de esta alerta",
+    "invalid": "El mensaje no es válido. Escribí entre 1 y 500 caracteres."
+  },
+  "integrityResolution": {
+    "actionsLabel": "Resolver la alerta de integridad",
+    "dismiss": "Descartar",
+    "annulItem": "Anular pregunta",
+    "annulAttempt": "Anular intento",
+    "alreadyResolved": "Esta alerta ya fue resuelta.",
+    "dialog": {
+      "dismissTitle": "¿Descartar esta alerta?",
+      "dismissMessage": "La nota no cambia. La alerta queda descartada.",
+      "annulItemTitle": "¿Anular la pregunta?",
+      "annulItemMessage": "El puntaje de la pregunta pasa a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "annulAttemptTitle": "¿Anular el intento?",
+      "annulAttemptMessage": "Todas las preguntas del intento pasan a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "reason": {
+      "label": "Motivo",
+      "requiredHint": "Obligatorio para anular: entre 10 y 500 caracteres.",
+      "optionalHint": "Opcional.",
+      "requiredError": "Para anular, escribí un motivo de al menos 10 caracteres."
+    },
+    "errors": {
+      "invalid": "El motivo no es válido. Revisalo y probá de nuevo.",
+      "conflict": "La alerta no se puede resolver en este estado. Actualizá la página y revisá si la pregunta ya fue corregida.",
+      "forbidden": "No tenés permiso para resolver esta alerta.",
+      "notFound": "No encontramos la alerta. Puede que ya no exista.",
+      "generic": "No se pudo resolver la alerta. Probá de nuevo."
+    }
+  },
   "theoryBankUi": {
     "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
     "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
@@ -16324,7 +16384,7 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
-    "createdNumbered": "Pregunta #{{ id }} creada",
+    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
@@ -16384,11 +16444,11 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "createAnother": "Crear y cargar otra",
       "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
-      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
       "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
@@ -16450,7 +16510,7 @@
         "confirm": "Borrar categoría"
       },
       "rowAction": "Categorías",
-      "assignTitle": "Categorías de la pregunta #{{ id }}",
+      "assignTitle": "Categorías de la pregunta",
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
@@ -16471,7 +16531,7 @@
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
-    "discarded": "Pregunta #{{ id }} dada de baja",
+    "discarded": "Pregunta dada de baja",
     "actions": {
       "view": "Ver",
       "edit": "Editar",
@@ -16479,7 +16539,7 @@
       "discard": "Dar de baja"
     },
     "preview": {
-      "title": "Pregunta #{{ id }}",
+      "title": "Pregunta",
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
@@ -17133,7 +17193,7 @@
     "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
     "summary": "{{ count }} alumnos en {{ group }}",
     "tableLabel": "Avance de los alumnos de {{ group }}",
-    "unknownStudent": "Estudiante {{ id }}",
+    "unknownStudent": "Estudiante sin identificar",
     "nodes": "{{ completed }} de {{ total }} nodos",
     "noNodes": "Sin nodos disponibles",
     "columns": {

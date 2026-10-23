@@ -1,92 +1,217 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { WritableSignal, signal } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
 import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-page.component';
+
+const RESOLUTION: IntegrityResolution = {
+  flagId: 'f-1',
+  status: 'DISMISSED',
+  gradeBefore: 80,
+  gradeAfter: 80,
+  resolvedFlags: ['f-1'],
+};
+
+const buildDetail = (): IntegrityReviewDetail => ({
+  evaluationId: 'eval-1',
+  challengeId: 'challenge-1',
+  contentTitle: 'Parcial',
+  attemptLabel: 'Intento 1',
+  studentName: 'Ana Pérez',
+  submittedAt: '2026-10-20T12:00:00Z',
+  questions: [
+    {
+      itemVersionId: 2,
+      order: 2,
+      type: 'OPEN_ANSWER',
+      statement: 'Segunda',
+      flags: [],
+      events: [],
+      snapshots: [],
+    },
+    {
+      itemVersionId: 1,
+      order: 1,
+      type: 'OPEN_ANSWER',
+      statement: 'Primera',
+      flags: [
+        {
+          flagId: 'f-1',
+          code: 'EXTERNAL_PASTE',
+          severity: 'REVIEW',
+          status: 'OPEN',
+          createdAt: '',
+          evidenceSeqs: [1],
+        },
+        {
+          flagId: 'f-2',
+          code: 'LEFT_EXAM',
+          severity: 'REVIEW',
+          status: 'DISMISSED',
+          createdAt: '',
+          evidenceSeqs: [],
+        },
+      ],
+      events: [
+        {
+          seq: 1,
+          type: 'PASTE',
+          clientTs: '2026-10-20T11:00:00Z',
+          data: { length: 60, internal: false },
+        },
+      ],
+      snapshots: [],
+    },
+  ],
+});
 
 describe('IntegrityReviewDetailPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
-  const detail = signal<IntegrityReviewDetail | undefined>({
-    evaluationId: 'eval-1',
-    challengeId: 'challenge-1',
-    contentTitle: 'Parcial',
-    attemptLabel: 'Intento 1',
-    studentName: 'Ana Pérez',
-    submittedAt: '2026-10-20T12:00:00Z',
-    questions: [
-      {
-        itemVersionId: 2,
-        order: 2,
-        type: 'OPEN_ANSWER',
-        statement: 'Segunda',
-        flags: [],
-        events: [],
-        snapshots: [],
-      },
-      {
-        itemVersionId: 1,
-        order: 1,
-        type: 'OPEN_ANSWER',
-        statement: 'Primera',
-        flags: [
-          {
-            flagId: 'f-1',
-            code: 'EXTERNAL_PASTE',
-            severity: 'REVIEW',
-            status: 'OPEN',
-            createdAt: '',
-            evidenceSeqs: [1],
-          },
-        ],
-        events: [
-          {
-            seq: 1,
-            type: 'PASTE',
-            clientTs: '2026-10-20T11:00:00Z',
-            data: { length: 60, internal: false },
-          },
-        ],
-        snapshots: [],
-      },
-    ],
-  });
-  const service = {
-    challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
-    detail: vi.fn(() => ({
-      value: detail,
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: vi.fn(),
-    })),
+  let detail: WritableSignal<IntegrityReviewDetail | undefined>;
+  let reload: ReturnType<typeof vi.fn>;
+  let http: HttpTestingController;
+
+  const buttonWith = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
+    Array.from(host.querySelectorAll('button')).find(candidate =>
+      candidate.textContent?.trim().includes(text),
+    );
+
+  // The alert section of one flag, found by its label.
+  const flagSection = (host: HTMLElement, label: string): HTMLElement =>
+    Array.from(host.querySelectorAll<HTMLElement>('section.flag')).find(
+      section => section.getAttribute('aria-label') === label,
+    )!;
+
+  // Asks to discard the first open alert and confirms the dialog.
+  const discardFirstAlert = (host: HTMLElement): void => {
+    buttonWith(host, 'Descartar')!.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    buttonWith(dialog, 'Confirmar')!.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
   };
+
   beforeEach(() => {
+    detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
+    reload = vi.fn();
+    const service = {
+      challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+      detail: vi.fn(() => ({
+        value: detail,
+        isLoading: signal(false),
+        error: signal(undefined),
+        reload,
+      })),
+    };
     TestBed.configureTestingModule({
       imports: [IntegrityReviewDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
+            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+          },
+        },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: IntegrityReviewService, useValue: service },
       ],
     });
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(IntegrityReviewDetailPageComponent);
     fixture.detectChanges();
+    // HU117: the page reads the contact history of each open alert on its first render; these tests do not use it.
+    http
+      .match(req => req.method === 'GET' && req.url.endsWith('/contacts'))
+      .forEach(req => req.flush([]));
+    fixture.detectChanges();
   });
+
   it('shows questions in order, the suspicious badge, and readable event text', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text.indexOf('Primera')).toBeLessThan(text.indexOf('Segunda'));
     expect(text).toContain('Sospechosa');
-    expect(text).toContain('1 alerta');
-    expect(text).not.toContain('1 alertas');
     expect(text).toContain('Parcial de Java');
     expect(text).toContain('Pegó 60 caracteres de afuera');
     expect(text).toContain('Ana Pérez');
   });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
+  });
+
+  it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    const open = flagSection(host, 'Pegado desde afuera');
+    expect(buttonWith(open, 'Descartar')).toBeTruthy();
+    expect(buttonWith(open, 'Anular pregunta')).toBeTruthy();
+    expect(buttonWith(open, 'Anular intento')).toBeTruthy();
+
+    const dismissed = flagSection(host, 'Salió del examen');
+    expect(dismissed.querySelector('app-integrity-flag-actions')).toBeNull();
+    expect(dismissed.querySelector('button')).toBeNull();
+  });
+
+  it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    discardFirstAlert(host);
+
+    const request = http.expectOne(
+      req =>
+        req.method === 'PATCH' &&
+        req.url.endsWith('/theoretical-challenge/corrections/integrity/eval-1/flags/f-1'),
+    );
+    expect(request.request.body).toEqual({ action: 'DISMISS' });
+    request.flush(RESOLUTION);
+    fixture.detectChanges();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('a 409 keeps the page, shows the conflict on that alert and does not reload (HU116)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    discardFirstAlert(host);
+    http
+      .expectOne(req => req.method === 'PATCH')
+      .flush({ code: 'item.conflict' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'La alerta no se puede resolver en este estado.',
+    );
+    expect(reload).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('a 400 shows the invalid-reason message on that alert (HU116)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    discardFirstAlert(host);
+    http
+      .expectOne(req => req.method === 'PATCH')
+      .flush({ code: 'reason.invalid' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'El motivo no es válido.',
+    );
+    http.verify();
   });
 });

@@ -109,6 +109,18 @@ describe('GoalDetailManagePageComponent', () => {
     nonContributorsAvailable: true,
   };
 
+  it('says the goal does not exist without printing the id the URL carried', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush(null);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('Meta no encontrada');
+    expect(textOf(fixture)).toContain('La meta solicitada no existe');
+    expect(textOf(fixture)).not.toContain('#10');
+  });
+
   it('renders forbidden state for a STUDENT and makes no request', async () => {
     await renderAs('STUDENT');
     expect(textOf(fixture)).toContain('No tenés permisos para gestionar esta vitrina');

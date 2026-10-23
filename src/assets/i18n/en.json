@@ -4386,7 +4386,7 @@
       "loadingOffer": "Loading offer...",
       "offerLoadFailedTitle": "We could not load the offer",
       "offerNotFoundTitle": "We could not find the offer",
-      "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
+      "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers"
@@ -4697,7 +4697,7 @@
         "editSubtitle": "Modify the goal for {{ name }}.",
         "editFailedTitle": "Could not save changes",
         "notFoundTitle": "Goal not found",
-        "notFoundDescription": "Goal #{{ id }} does not exist or does not belong to this course.",
+        "notFoundDescription": "The requested goal does not exist, was deleted or does not belong to this course.",
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "contributorsCountOne": "{{ count }} contributor",
@@ -6482,7 +6482,7 @@
         "filterTo": "To",
         "clear": "Clear filters",
         "system": "System",
-        "draftOf": "Draft {{ id }}",
+        "draftOf": "Draft",
         "about": "about {{ person }}",
         "details": {
           "signUp": "On sign-up",
@@ -8027,12 +8027,14 @@
         "help": {
           "title": "How to read a run",
           "summary": "A lower MAE is better",
-          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
-          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
-          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
-          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
-          "RUNNING": "Running: the calibration is still executing.",
-          "QUEUED": "Queued: waiting for its turn to run."
+          "mae": "Average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "The model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "The model strays too far from the reference grades. Try another model.",
+          "ERROR": "The run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "The calibration is still executing.",
+          "QUEUED": "Waiting for its turn to run.",
+          "CANCELLED": "The run stopped before finishing and has no verdict.",
+          "EXPIRED": "It had passed, but its evidence is out of date: there is a new rubric or golden set, or its term ran out. It does not mean the model got worse."
         },
         "close": "Close",
         "failureTitle": "Why it did not finish",
@@ -8052,7 +8054,8 @@
           "error": "Failed",
           "inProgress": "In progress",
           "queued": "Queued",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "expired": "Expired"
         }
       },
       "verdict": {
@@ -8134,6 +8137,14 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "help": {
+        "teacherPanel": {
+          "title": "Teacher panel",
+          "step1": "The panel lists the students of the course with their academic risk level, to know who to support first.",
+          "step2": "Risk rises with days without activity (from 5, medium; over 10, high) and failed challenges (from 40%, medium; over 60%, high).",
+          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
+        }
+      },
       "actions": {
         "passedSingle": "Passed 1 challenge",
         "passedPlural": "Passed {{ count }} challenges",
@@ -9189,7 +9200,7 @@
       "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
-      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Invite those not yet invited",
       "refresh": "Refresh",
       "summary": {
@@ -9645,6 +9656,7 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived by the Engine",
+    "untitled": "Untitled challenge",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",
@@ -11470,7 +11482,7 @@
       "loadErrorBody": "Check that the backend is running and try again.",
       "studentNumber": "Student ID {{ value }}",
       "noStudentNumber": "No student ID declared",
-      "requestedAt": "Requested on {{ date }} · Student ID: {{ id }}",
+      "requestedAt": "Requested on {{ date }}",
       "reject": "Reject",
       "approve": "Approve",
       "withdraw": "Withdraw",
@@ -12579,7 +12591,7 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades"
       },
       "csv": {
         "studentNumber": "File number"
@@ -16272,6 +16284,54 @@
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
   },
+  "integrityContactUi": {
+    "title": "Contact the student",
+    "help": "Write to the student about this alert. They get a notification if notices are on.",
+    "messageLabel": "Message for the student",
+    "messageHint": "What you want to clarify with the student. Leave out anything they should not see.",
+    "send": "Send message",
+    "cancel": "Cancel",
+    "sentTitle": "Notification sent",
+    "sent": "The student received the notification with your message.",
+    "recordedTitle": "Contact recorded",
+    "recorded": "The contact was saved, but the notification did not go out. The student did not receive it.",
+    "resolvedTitle": "Alert closed",
+    "resolved": "This alert was already dismissed or confirmed, so it takes no more contacts.",
+    "failedTitle": "The student could not be contacted",
+    "failed": "Check your connection and try again. Your message is still written.",
+    "historyTitle": "Contacts saved for this alert",
+    "invalid": "The message is not valid. Write between 1 and 500 characters."
+  },
+  "integrityResolution": {
+    "actionsLabel": "Resolve the integrity alert",
+    "dismiss": "Dismiss",
+    "annulItem": "Void question",
+    "annulAttempt": "Void attempt",
+    "alreadyResolved": "This alert has already been resolved.",
+    "dialog": {
+      "dismissTitle": "Dismiss this alert?",
+      "dismissMessage": "The grade does not change. The alert is dismissed.",
+      "annulItemTitle": "Void this question?",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptTitle": "Void this attempt?",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "reason": {
+      "label": "Reason",
+      "requiredHint": "Required to void: between 10 and 500 characters.",
+      "optionalHint": "Optional.",
+      "requiredError": "To void, write a reason of at least 10 characters."
+    },
+    "errors": {
+      "invalid": "The reason is not valid. Check it and try again.",
+      "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
+      "forbidden": "You are not allowed to resolve this alert.",
+      "notFound": "We could not find the alert. It may no longer exist.",
+      "generic": "The alert could not be resolved. Try again."
+    }
+  },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
     "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
@@ -16324,7 +16384,7 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
-    "createdNumbered": "Question #{{ id }} created",
+    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
@@ -16384,11 +16444,11 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
       "createAnother": "Create and add another",
       "typeLocked": "The type of a saved question cannot be changed.",
-      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
@@ -16450,7 +16510,7 @@
         "confirm": "Delete category"
       },
       "rowAction": "Categories",
-      "assignTitle": "Categories of question #{{ id }}",
+      "assignTitle": "Question categories",
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
@@ -16471,7 +16531,7 @@
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
-    "discarded": "Question #{{ id }} retired",
+    "discarded": "Question retired",
     "actions": {
       "view": "View",
       "edit": "Edit",
@@ -16479,7 +16539,7 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question #{{ id }}",
+      "title": "Question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -17133,7 +17193,7 @@
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
     "tableLabel": "Progress of the students of {{ group }}",
-    "unknownStudent": "Student {{ id }}",
+    "unknownStudent": "Unidentified student",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",
     "columns": {
