@@ -3,20 +3,19 @@ import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
-
-export interface BackendStudentProgressSummary {
-  readonly studentId: string;
-  readonly courseId: string;
-  readonly xpTotal: number;
-}
+import { LoggerService } from '../../../core/logger/logger.service';
 
 /**
- * Level curve based on PAR-09 standard:
- * index 0 is Level 1, requiring 0 XP.
+ * Level of the authenticated student as resolved by backend against PAR-09 curve.
  */
-export const LEVEL_CURVE: readonly number[] = [
-  0, 500, 1200, 2200, 3500, 5200, 7300, 9800, 13000, 17000,
-];
+export interface BackendStudentLevel {
+  readonly level: number;
+  readonly totalXp: number;
+  readonly currentLevelXp: number;
+  readonly nextLevelXp: number | null;
+  readonly xpToNextLevel: number | null;
+  readonly maxLevel: boolean;
+}
 
 export interface CourseStudentXpMetrics {
   readonly totalXp: number;
@@ -25,35 +24,38 @@ export interface CourseStudentXpMetrics {
   readonly levelXp: number;
 }
 
-export function levelFromTotalXp(totalXp: number): CourseStudentXpMetrics {
-  const level = Math.max(LEVEL_CURVE.filter(required => totalXp >= required).length, 1);
-  const start = LEVEL_CURVE[level - 1];
-  const next = LEVEL_CURVE[level];
-  const currentXp = Math.max(totalXp - start, 0);
+export function backendLevelToMetrics(levelData: BackendStudentLevel): CourseStudentXpMetrics {
+  const currentXp = Math.max(levelData.totalXp - levelData.currentLevelXp, 0);
+  const levelXp =
+    levelData.nextLevelXp !== null
+      ? Math.max(levelData.nextLevelXp - levelData.currentLevelXp, 1)
+      : Math.max(currentXp, 1);
+
   return {
-    totalXp,
-    level,
+    totalXp: levelData.totalXp,
+    level: levelData.level,
     currentXp,
-    levelXp: next === undefined ? Math.max(currentXp, 1) : next - start,
+    levelXp,
   };
 }
 
 /**
  * Service scoped to /courses that communicates with Roadmap (/api/roadmap)
- * to retrieve student course XP without coupling accounting to roadmap.
+ * to retrieve the canonical student level resolved by the backend (PAR-09).
  */
 @Injectable({ providedIn: 'root' })
 export class CourseRoadmapProgressService {
   private readonly http = inject(HttpGenericService);
+  private readonly logger = inject(LoggerService);
 
-  getCourseXp(
-    courseCohortId: string,
-    studentId: string,
-  ): Observable<CourseStudentXpMetrics | null> {
-    const url = `/roadmap/courses/${encodeURIComponent(courseCohortId)}/students/${encodeURIComponent(studentId)}/progress`;
-    return this.http.get<ApiResponse<BackendStudentProgressSummary>>(url).pipe(
-      map(res => levelFromTotalXp(res.data.xpTotal)),
-      catchError(() => of(null)),
+  getCourseXp(courseCohortId: string): Observable<CourseStudentXpMetrics | null> {
+    const url = `/roadmap/courses/${encodeURIComponent(courseCohortId)}/students/me/level`;
+    return this.http.get<ApiResponse<BackendStudentLevel>>(url).pipe(
+      map(res => backendLevelToMetrics(res.data)),
+      catchError(error => {
+        this.logger.warn(`Could not load level for cohort ${courseCohortId}`, error);
+        return of(null);
+      }),
     );
   }
 }

@@ -257,10 +257,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       margin: 0.25rem 0;
       color: var(--tpi-text);
       font-family: var(--font-retro);
-      font-size: var(--fs-h1-px);
-    }
-    :host-context([data-appearance='sober']) .page-header h1 {
-      font-size: var(--fs-h1);
+      font-size: clamp(1.35rem, 3vw, 2rem);
     }
     .page-header p,
     generic-callout p {

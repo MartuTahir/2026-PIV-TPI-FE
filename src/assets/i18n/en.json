@@ -2505,10 +2505,9 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Economy",
+      "economy": "Wallet",
       "community": "Community",
-      "gamification": "Gamification",
-      "externalGroups": "External groups"
+      "wallet": "Wallet"
     },
     "mainNav": "Main navigation",
     "more": "More",

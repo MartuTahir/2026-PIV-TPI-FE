@@ -11,7 +11,7 @@ import { StudentCourseStats } from './student-courses.models';
 
 /**
  * Service that combines gamification stats from Accounting (coins, lives)
- * and Roadmap (XP, level) for student course cards.
+ * and Roadmap (canonical student level and XP) for student course cards.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseStudentStatsService {
@@ -21,7 +21,7 @@ export class CourseStudentStatsService {
 
   private readonly studentXpResource = resource<
     Map<string, CourseStudentXpMetrics>,
-    { userId: string; cohortIds: readonly string[] } | undefined
+    { cohortIds: readonly string[] } | undefined
   >({
     params: () => {
       const user = this.auth.currentUser();
@@ -31,7 +31,6 @@ export class CourseStudentStatsService {
       const accountingData = this.accounting.userAccounting.value();
       const cohortIds = accountingData?.courses.map(c => c.courseId) ?? [];
       return {
-        userId: user.id,
         cohortIds,
       };
     },
@@ -43,7 +42,7 @@ export class CourseStudentStatsService {
         forkJoin(
           params.cohortIds.map(cohortId =>
             this.roadmapProgress
-              .getCourseXp(cohortId, params.userId)
+              .getCourseXp(cohortId)
               .pipe(map(metrics => [cohortId, metrics] as const)),
           ),
         ),

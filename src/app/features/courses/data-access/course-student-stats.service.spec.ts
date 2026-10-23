@@ -14,43 +14,45 @@ describe('CourseStudentStatsService', () => {
     userId: 'u1',
     courses: [
       {
-        courseId: 'c1',
-        courseName: 'Course 1',
+        courseId: 'cohort-1',
         coins: 100,
         lives: 5,
         maxLives: 5,
+        streakDays: 2,
+        inventory: [],
       },
     ],
   });
 
+  const currentUserSignal = signal<{ id: string; role: string }>({
+    id: 'u1',
+    role: 'STUDENT',
+  });
+
   const roadmapProgressMock = {
-    getCourseXp: vi.fn(() =>
-      of({
-        totalXp: 600,
-        level: 2,
-        currentXp: 100,
-        levelXp: 700,
-      }),
-    ),
+    getCourseXp: vi.fn(),
   };
 
   beforeEach(() => {
+    roadmapProgressMock.getCourseXp.mockReturnValue(
+      of({
+        totalXp: 151,
+        level: 2,
+        currentXp: 151,
+        levelXp: 700,
+      }),
+    );
+
     TestBed.configureTestingModule({
       providers: [
         CourseStudentStatsService,
         {
           provide: AuthService,
-          useValue: {
-            currentUser: signal({ id: 'u1', role: 'STUDENT' }),
-          },
+          useValue: { currentUser: currentUserSignal },
         },
         {
           provide: AccountingService,
-          useValue: {
-            userAccounting: {
-              value: userAccountingSignal,
-            },
-          },
+          useValue: { userAccounting: userAccountingSignal },
         },
         {
           provide: CourseRoadmapProgressService,
@@ -62,10 +64,17 @@ describe('CourseStudentStatsService', () => {
     service = TestBed.inject(CourseStudentStatsService);
   });
 
-  it('combines accounting lives/coins with roadmap xp and level', () => {
-    const stats = service.statsByCourse().get('c1');
-    expect(stats).toBeDefined();
-    expect(stats?.coins).toBe(100);
-    expect(stats?.lives).toBe(5);
+  it('combines accounting lives/coins with roadmap level and xp', () => {
+    const statsMap = service.statsByCourse();
+    const cohortStats = statsMap.get('cohort-1');
+
+    expect(cohortStats).toBeDefined();
+    expect(cohortStats?.coins).toBe(100);
+    expect(cohortStats?.lives).toBe(5);
+    expect(cohortStats?.maxLives).toBe(5);
+    expect(cohortStats?.level).toBe(2);
+    expect(cohortStats?.currentXp).toBe(151);
+    expect(cohortStats?.levelXp).toBe(700);
+    expect(cohortStats?.xp).toBe(151);
   });
 });

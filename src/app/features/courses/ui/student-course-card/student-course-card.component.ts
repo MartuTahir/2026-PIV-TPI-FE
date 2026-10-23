@@ -51,7 +51,6 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opensAdventure = input(false);
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
@@ -63,6 +62,19 @@ export class StudentCourseCardComponent {
     if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
       return;
     }
+    this.openChosenMode();
+  }
+
+  protected onCardEnter(event: Event): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    event.preventDefault();
+    this.openChosenMode();
+  }
+
+  private openChosenMode(): void {
     const id = this.course().id;
     if (this.opensAdventure()) {
       this.openRoadmap.emit(id);

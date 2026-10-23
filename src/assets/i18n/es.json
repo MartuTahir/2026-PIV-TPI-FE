@@ -2505,10 +2505,9 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Economía",
+      "economy": "Billetera",
       "community": "Comunidad",
-      "gamification": "Gamificación",
-      "externalGroups": "Grupos externos"
+      "wallet": "Billetera"
     },
     "mainNav": "Navegación principal",
     "more": "Más",

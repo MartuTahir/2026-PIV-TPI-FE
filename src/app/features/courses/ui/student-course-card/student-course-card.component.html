@@ -1,12 +1,16 @@
-<!-- eslint-disable @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
 @if (view() === 'summary') {
   <article
     class="grid-card tile-card tpi-card tpi-studs summary-card"
+    role="region"
+    tabindex="0"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
     [style.--cohort-color]="course().color | visionColor"
     (click)="onCardClick($event)"
+    (keydown.enter)="onCardEnter($event)"
+    (keydown.space)="onCardEnter($event)"
   >
     <header class="tile-head">
       <div class="header-main">
@@ -49,11 +53,16 @@
 } @else if (view() === 'list') {
   <article
     class="row-card tile-card tpi-card tpi-studs"
+    role="region"
+    tabindex="0"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
     [style.--cohort-color]="course().color | visionColor"
     (click)="onCardClick($event)"
+    (keydown.enter)="onCardEnter($event)"
+    (keydown.space)="onCardEnter($event)"
   >
     <div class="row-main">
       <div class="row-header">
@@ -97,10 +106,7 @@
             (click)="opened.emit(course().id)"
           >
             {{ enterLabel() }}
-            <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m12 5 7 7-7 7" />
-            </svg>
+            <generic-icon name="arrow-right" [size]="16" />
           </generic-button>
         } @else {
           <generic-button
@@ -131,11 +137,16 @@
 } @else {
   <article
     class="grid-card tile-card tpi-card tpi-studs"
+    role="region"
+    tabindex="0"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
     [style.--cohort-color]="course().color | visionColor"
     (click)="onCardClick($event)"
+    (keydown.enter)="onCardEnter($event)"
+    (keydown.space)="onCardEnter($event)"
   >
     <header class="tile-head">
       <div class="header-main">
@@ -152,7 +163,11 @@
       </div>
 
       <div class="status-badge-container">
-        <generic-badge [tone]="course().active ? 'green' : 'neutral'" appearance="solid" size="sm">
+        <generic-badge
+          [tone]="course().active ? 'success' : 'neutral'"
+          appearance="solid"
+          size="sm"
+        >
           <span class="badge-content">
             <generic-icon [name]="course().active ? 'check' : 'folder'" [size]="14" />
             <span class="badge-text">
@@ -192,10 +207,7 @@
           (click)="opened.emit(course().id)"
         >
           {{ enterLabel() }}
-          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
+          <generic-icon name="arrow-right" [size]="16" />
         </generic-button>
       } @else {
         <generic-button
