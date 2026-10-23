@@ -38,8 +38,9 @@ interface PollTarget {
  * PENDING_DISPATCH, ACCEPTED or GENERATING, at 2 s with bounded backoff,
  * honouring `Retry-After`, pausing while the document is hidden and resuming
  * with one read when it becomes visible again. READY, FAILED, EXPIRED,
- * CANCELLED, a local expiry or a 403/404/410 stop it. Destroying the page (the
- * poller is provided there) cancels the timer and the read.
+ * CANCELLED or a 403/404/410 stop it; reaching `expires_at` locally publishes
+ * the operation as EXPIRED (without touching the backend) and also stops it.
+ * Destroying the page (the poller is provided there) cancels the timer and read.
  */
 @Injectable()
 export class PracticalAuthoringPoller {
@@ -184,11 +185,12 @@ export class PracticalAuthoringPoller {
     }
     this.stateOperation.set(operation);
     this.stateLastError.set(undefined);
-    if (
-      !isPracticalAuthoringOperationActive(operation.status) ||
-      this.remainingMs(operation) === 0
-    ) {
+    if (!isPracticalAuthoringOperationActive(operation.status)) {
       this.finish();
+      return;
+    }
+    if (this.remainingMs(operation) === 0) {
+      this.expire();
       return;
     }
     this.scheduleNext(this.retryAfterMs(this.operationResource.headers()?.get('Retry-After')));
@@ -200,13 +202,12 @@ export class PracticalAuthoringPoller {
       'GET practical authoring operation',
     );
     this.stateLastError.set(failure);
-    if (
-      failure.status === 403 ||
-      failure.status === 404 ||
-      failure.status === 410 ||
-      this.remainingMs(this.operation()) === 0
-    ) {
+    if (failure.status === 403 || failure.status === 404 || failure.status === 410) {
       this.finish();
+      return;
+    }
+    if (this.remainingMs(this.operation()) === 0) {
+      this.expire();
       return;
     }
     this.scheduleNext(this.retryAfterMs(failure.retryAfter));
@@ -241,20 +242,33 @@ export class PracticalAuthoringPoller {
     this.clearTimer();
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      this.finish();
+      this.expire();
     }, delayMs);
   }
 
   private pollNow(): void {
     if (this.stopped || this.destroyed || this.isHidden()) return;
     if (this.remainingMs(this.operation()) === 0) {
-      this.finish();
+      this.expire();
       return;
     }
     this.clearTimer();
     this.sawLoading = false;
     this.readInFlight = true;
     this.requestVersion.update(version => version + 1);
+  }
+
+  /**
+   * Publishes the local expiry of an active operation and stops polling. It is
+   * not a backend cancellation: the operation simply reached its `expires_at`,
+   * so the UI must leave the active state instead of waiting forever.
+   */
+  private expire(): void {
+    const operation = this.stateOperation();
+    if (operation && isPracticalAuthoringOperationActive(operation.status)) {
+      this.stateOperation.set({ ...operation, status: 'EXPIRED' });
+    }
+    this.finish();
   }
 
   private finish(): void {

@@ -321,11 +321,22 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.tick();
     http.expectNone(OPERATION_URL);
 
-    expect(poller.operation()?.status).toBe('GENERATING');
+    expect(poller.operation()?.status).toBe('EXPIRED');
     expect(poller.polling()).toBe(false);
     vi.advanceTimersByTime(60_000);
     TestBed.tick();
     http.expectNone(() => true);
+  });
+
+  it('keeps the active status when the poller is stopped without expiring', () => {
+    poller.observe(operation('GENERATING'));
+    TestBed.tick();
+
+    poller.stop();
+    TestBed.tick();
+
+    expect(poller.operation()?.status).toBe('GENERATING');
+    expect(poller.polling()).toBe(false);
   });
 
   it('stops at expiry instead of retrying a transient failure', async () => {
@@ -441,6 +452,7 @@ describe('PracticalAuthoringPoller', () => {
     await settled();
 
     http.expectNone(OPERATION_URL);
+    expect(poller.operation()?.status).toBe('EXPIRED');
     expect(poller.polling()).toBe(false);
     vi.advanceTimersByTime(60_000);
     TestBed.tick();
@@ -462,6 +474,7 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.tick();
     http.expectNone(OPERATION_URL);
 
+    expect(poller.operation()?.status).toBe('EXPIRED');
     expect(poller.polling()).toBe(false);
   });
 

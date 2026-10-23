@@ -4336,6 +4336,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
     });
 
+    it('presents a locally expired operation and lets the professor generate again', () => {
+      const page = openCopilot();
+      copilotOperation.set(operation({ status: 'EXPIRED' }));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('expired');
+      expect(page.copilotStatus()).toContain('La propuesta expiró');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="copilot-instruction"]'),
+      ).not.toBeNull();
+
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+
+      const [start] = copilotApi.createOperation.mock.calls[0] as [{ instruction: string }];
+      expect(start.instruction).toBe('otra instrucción');
+      expect(copilotPoller.observe).toHaveBeenCalled();
+      expect(page.copilotPhase()).toBe('active');
+    });
+
     it('accepts a reviewed subset into the draft without saving or syncing', async () => {
       const page = openCopilot();
       const ready = readyProposal(page, [
