@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import {
   GOLDEN_SET_API_BASE,
@@ -22,6 +23,21 @@ describe('isMissingProfile', () => {
     expect(isMissingProfile(new HttpErrorResponse({ status: 409 }))).toBe(true);
     expect(isMissingProfile(new HttpErrorResponse({ status: 500 }))).toBe(false);
     expect(isMissingProfile(new Error('boom'))).toBe(false);
+  });
+
+  it('also reads the problem the auth interceptor turns the 409 into', () => {
+    const notConfigured = new ApiError(
+      {
+        type: 'about:blank',
+        status: 409,
+        code: 'LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED',
+      } as ProblemDetails,
+      null,
+    );
+    expect(isMissingProfile(notConfigured)).toBe(true);
+    expect(
+      isMissingProfile(new ApiError({ type: 'about:blank', status: 500 } as ProblemDetails, null)),
+    ).toBe(false);
   });
 });
 
