@@ -411,7 +411,10 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba."
     },
     "aiEvaluation": {
       "title": "Evaluación del uso de IA",
@@ -589,6 +592,7 @@
       "preparing": "Preparando contenido…",
       "retry": "Continuar al contenido",
       "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
       "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
       "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
@@ -14358,6 +14362,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Encontrar el bug",
+      "BUG_FIXING": "Arreglar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
       "SQL_QUERY": "Consulta SQL"
@@ -16569,6 +16574,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
+      "BUG_FIXING": "Arreglá el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código",
       "SQL_QUERY": "Consulta SQL"
@@ -16770,6 +16776,52 @@
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
+    "bugFixBaseline": {
+      "retryStored": "Reintentar validación guardada",
+      "status": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válido",
+        "INVALID": "Inválido",
+        "FAILED": "Falló la ejecución"
+      },
+      "title": {
+        "READY": "Los tests detectan el bug",
+        "INVALID": "Ningún test detecta el bug",
+        "FAILED": "No se pudo correr el código original",
+        "LOAD_FAILED": "No se pudo leer el estado del código original"
+      },
+      "body": {
+        "READY": "{{ passing }} test/s pasan exitosamente (en verde) y {{ failing }} deben ser corregidos por el alumno (en rojo).",
+        "INVALID": "Los cambios se guardaron. Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte. El desafío todavía no habilita intentos.",
+        "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
+        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
+      },
+      "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
+      "previewFinished": "Vista previa de los tests finalizada",
+      "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
+      "markFailing": "✗ Detecta el bug",
+      "markPassing": "✓ Ya pasa con el código original",
+      "savedStatus": "Validación guardada: {{ status }}",
+      "previewStatus": "Borrador: {{ status }}",
+      "preview": "Probar el borrador",
+      "previewRunning": "Probando el borrador…",
+      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
+      "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
+      "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
+      "previewLimits": {
+        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
+        "size": "El código del borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java para probarlo."
+      },
+      "testsTitle": "Tests de la validación guardada",
+      "testsNone": "Ninguno.",
+      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
+      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
+    },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
     "expandExplorerShort": "Mostrar explorador",
@@ -16878,7 +16930,8 @@
     "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
-    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",

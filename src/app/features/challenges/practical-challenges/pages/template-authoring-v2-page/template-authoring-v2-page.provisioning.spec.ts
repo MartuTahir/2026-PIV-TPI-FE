@@ -75,6 +75,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
+    bugFixBaseline: resource(),
+    bugFixPreview: resource(),
     select: vi.fn(),
     reload: vi.fn(),
     templateSource: (): TemplateSource => 'REPOSITORY',

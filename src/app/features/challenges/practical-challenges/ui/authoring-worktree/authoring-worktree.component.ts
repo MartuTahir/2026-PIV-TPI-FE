@@ -168,7 +168,7 @@ export class AuthoringWorktreeComponent {
   }
   private decorateRows(): void {
     const rows = this.rows();
-    const focused = rows.find(row => row === document.activeElement);
+    const focused = rows.find(row => row.contains(document.activeElement));
     const active = rows.find(row => this.pathOf(row) === this.selectedPath());
     for (const row of rows) {
       const path = this.pathOf(row);
@@ -223,6 +223,7 @@ export class AuthoringWorktreeComponent {
       }
       const button = document.createElement('button');
       button.type = 'button';
+      button.tabIndex = -1;
       button.className = 'worktree-path-segment';
       button.dataset['treeSegmentPath'] = segmentPath;
       button.setAttribute('aria-label', `/${segmentPath}`);
@@ -233,8 +234,11 @@ export class AuthoringWorktreeComponent {
     name.replaceChildren(fragment);
   }
   onKeydown(event: KeyboardEvent): void {
-    if (event.target instanceof HTMLElement && event.target.closest('[data-tree-segment-path]'))
-      return;
+    const segment =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>('[data-tree-segment-path]')
+        : null;
+    if (segment && (event.key === 'Enter' || event.key === ' ')) return;
     const row =
       event.target instanceof HTMLElement
         ? event.target.closest<HTMLElement>('.monaco-tree-row')
