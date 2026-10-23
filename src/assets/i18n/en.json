@@ -6277,7 +6277,7 @@
         "stillRunning": "The export is still running. Generate it again in a few minutes.",
         "expired": "The download link has expired. Generate the file again."
       },
-      "failedDetail": "We could not generate the file. Try again in a few seconds.",
+      "failedDetail": "The report export could not be completed. Please request a new download.",
       "toast": {
         "ready": "Your {{ format }} is ready",
         "failed": "The {{ format }} could not be generated"
