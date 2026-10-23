@@ -851,7 +851,7 @@ describe('RankingPageComponent', () => {
       });
       const fixture = TestBed.inject(ApplicationRef);
 
-      expect(el.querySelector('app-sokoban-confetti')).not.toBeNull();
+      expect(el.querySelector('app-confetti')).not.toBeNull();
       // The medals are emoji: the kit hides its decorative medal icon in the sober appearance.
       expect(
         [...el.querySelectorAll('.podium-medal-icon')].map(m => m.textContent?.trim()),
@@ -865,7 +865,7 @@ describe('RankingPageComponent', () => {
       expect(el.querySelector('app-mascot')).toBeNull();
       vi.advanceTimersByTime(3000);
       fixture.tick();
-      expect(el.querySelector('app-sokoban-confetti')).toBeNull();
+      expect(el.querySelector('app-confetti')).toBeNull();
     } finally {
       localStorage.setItem('tpi.view.ranking.list', 'list');
       vi.useRealTimers();

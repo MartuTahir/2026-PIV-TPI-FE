@@ -6,7 +6,6 @@ import {
   effect,
   inject,
   linkedSignal,
-  untracked,
   signal,
 } from '@angular/core';
 import { toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
@@ -87,7 +86,7 @@ import {
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
 import { RankingOwnCharacterComponent } from '../../ui/ranking-own-character/ranking-own-character.component';
-import { SokobanConfettiComponent } from '../../../challenges/practical-challenges/ui/sokoban-confetti/sokoban-confetti.component';
+import { ConfettiComponent } from '../../../../shared/ui/confetti/confetti.component';
 import {
   RankingCoursePickerComponent,
   type PickerStateChange,
@@ -364,7 +363,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
-    SokobanConfettiComponent,
+    ConfettiComponent,
     RankingOwnCharacterComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
@@ -559,7 +558,6 @@ export class RankingPageComponent {
       maximumFractionDigits: 2,
       useGrouping: false,
     });
-    const delimiter = decimals.format(1.5).includes(',') ? ';' : ',';
     const rows: ExportRow[] = [...this.lines()]
       .sort((a, b) => a.coursePlace - b.coursePlace)
       .map(line => {
@@ -591,9 +589,7 @@ export class RankingPageComponent {
       { key: 'lostLives', header: t('ranking.page.col.lostLives') },
       ...(zones ? [{ key: 'state' as const, header: t('ranking.page.col.state') }] : []),
     ];
-    const csv = this.exporter.convertToCsv(rows, columns, delimiter);
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    this.exporter.saveBlob(blob, `${exportFileName(this.courseName(), new Date())}.csv`);
+    this.saveCsv(rows, columns, exportFileName(this.courseName(), new Date()));
   }
 
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
@@ -603,7 +599,6 @@ export class RankingPageComponent {
       maximumFractionDigits: 2,
       useGrouping: false,
     });
-    const delimiter = decimals.format(1.5).includes(',') ? ';' : ',';
     const rows: GroupExportRow[] = this.rankedGroups().map(group => ({
       position: group.position,
       name: group.name,
@@ -618,12 +613,24 @@ export class RankingPageComponent {
       { key: 'avgXp', header: t('ranking.groups.avgXp') },
       { key: 'avgScore', header: t('ranking.groups.avgScore') },
     ];
-    const csv = this.exporter.convertToCsv(rows, columns, delimiter);
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const name = exportFileName(this.courseName(), new Date()).replace(
       /^ranking/,
       'ranking-grupos',
     );
+    this.saveCsv(rows, columns, name);
+  }
+
+  /** Shared locale separator, Excel BOM and download behavior for both ranking exports. */
+  private saveCsv<T extends Record<string, unknown>>(
+    rows: T[],
+    columns: CsvColumn<T>[],
+    name: string,
+  ): void {
+    const delimiter = new Intl.NumberFormat(this.i18n.locale()).format(1.5).includes(',')
+      ? ';'
+      : ',';
+    const csv = this.exporter.convertToCsv(rows, columns, delimiter);
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     this.exporter.saveBlob(blob, `${name}.csv`);
   }
 
@@ -634,7 +641,6 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;
   /** One placeholder row per row of a full page. */
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
@@ -646,6 +652,12 @@ export class RankingPageComponent {
     ),
     { initialValue: '' },
   );
+
+  /** A new group starts on the first page; navigation can still set the page. */
+  protected readonly page = linkedSignal({
+    source: () => this.selectedGroup(),
+    computation: () => 0,
+  });
 
   /**
    * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
@@ -724,12 +736,6 @@ export class RankingPageComponent {
     if (v?.role !== 'TEACHER') return [];
     const group = this.staffGroup();
     return group ? v.rows.filter(r => group.members.has(r.studentId)) : v.rows;
-  });
-
-  /** Picking a group starts from the first page, as a new ranking does. */
-  private readonly groupPage = effect(() => {
-    this.staffGroup();
-    untracked(() => this.page.set(0));
   });
 
   /** Last received available groups, preserved across reloads and failures. */

@@ -373,7 +373,7 @@
           reached yet stays, empty.
         -->
         @if (celebrating()) {
-          <app-sokoban-confetti />
+          <app-confetti />
         }
         @if (podium().length > 0) {
           <section class="podium-section" [attr.aria-label]="'ranking.page.topThree.title' | t">
@@ -645,6 +645,7 @@
         } @else {
           <!-- Table view -->
           <div class="table-wrap">
+            <!-- ui-kit#216: GenericTable needs row tones, full-width separators and external paging. -->
             <table [attr.aria-label]="'ranking.page.title' | t">
               <thead>
                 <!-- Staff sort by any column. A student's ranking only goes by XP, so its headers

@@ -25,12 +25,12 @@ const PIECES = 60;
  * takes pointer events and is hidden when the user asks for less motion.
  */
 @Component({
-  selector: 'app-sokoban-confetti',
-  templateUrl: './sokoban-confetti.component.html',
-  styleUrl: './sokoban-confetti.component.css',
+  selector: 'app-confetti',
+  templateUrl: './confetti.component.html',
+  styleUrl: './confetti.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SokobanConfettiComponent {
+export class ConfettiComponent {
   readonly pieces: readonly ConfettiPiece[] = Array.from({ length: PIECES }, (_, index) => ({
     left: Math.random() * 100,
     delay: Math.random() * 0.4,

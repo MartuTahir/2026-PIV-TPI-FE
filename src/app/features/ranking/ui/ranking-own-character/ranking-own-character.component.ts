@@ -14,6 +14,7 @@ import {
 
 import * as THREE from 'three';
 
+// Avatar assembly stays owned by the harbor editor; reuse its cache and backend contract here.
 import {
   AvatarModularService,
   type AvatarBuild,
