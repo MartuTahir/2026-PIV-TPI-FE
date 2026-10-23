@@ -2,9 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { MODULAR_CONFIG_KEY } from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
+import { HttpGenericService } from '../../../http/http-generic.service';
 import { MeResponse } from '../../../models/auth.model';
 import { TokenStoreService } from '../../../services/token-store.service';
 import {
@@ -130,6 +132,59 @@ describe('HelpMascotSourceService', () => {
     localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot_v2' }));
     service.load();
     expect(service.mascot()).toEqual({ kind: 'robot_v2' });
+  });
+
+  describe('never breaks a screen whose spec replaces the session services', () => {
+    it('shows no mascot when the session doubles have no roles nor user', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: AuthService, useValue: {} },
+          { provide: TokenStoreService, useValue: {} },
+        ],
+      });
+      const service = TestBed.inject(HelpMascotSourceService);
+
+      expect(() => service.load()).not.toThrow();
+      TestBed.inject(HttpTestingController).expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('shows no mascot when the HTTP double answers nothing', () => {
+      const get = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          { provide: HttpGenericService, useValue: { get } },
+          {
+            provide: AuthService,
+            useValue: { roles: signal('STUDENT'), currentUser: signal({ id: 'student-1' }) },
+          },
+        ],
+      });
+      const service = TestBed.inject(HelpMascotSourceService);
+
+      expect(() => service.load()).not.toThrow();
+      service.load();
+
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('does not ask when the HTTP double has no get at all', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          { provide: HttpGenericService, useValue: {} },
+          { provide: AuthService, useValue: { roles: signal('STUDENT') } },
+        ],
+      });
+      const service = TestBed.inject(HelpMascotSourceService);
+
+      expect(() => service.load()).not.toThrow();
+      expect(service.mascot()).toBeNull();
+    });
   });
 
   describe('with HttpClient', () => {

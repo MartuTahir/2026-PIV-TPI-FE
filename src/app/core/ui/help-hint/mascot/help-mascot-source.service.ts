@@ -1,5 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, effect, inject, signal } from '@angular/core';
+import { isObservable } from 'rxjs';
 
 import { readModularConfig } from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
@@ -110,7 +111,7 @@ export class HelpMascotSourceService implements HelpMascotSource {
       this._mascot.set(local);
     }
 
-    if (!this.http || !this.isStudent()) {
+    if (!this.http || typeof this.http.get !== 'function' || !this.isStudent()) {
       if (local === undefined) this._mascot.set(null);
       return;
     }
@@ -122,9 +123,15 @@ export class HelpMascotSourceService implements HelpMascotSource {
       return;
     }
 
-    this.inFlight = true;
     const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
-    this.http.get<ApiResponse<StudentPetDto>>(STUDENT_PET_ENDPOINT, { context }).subscribe({
+    const request = this.http.get<ApiResponse<StudentPetDto>>(STUDENT_PET_ENDPOINT, { context });
+    // A test double of the HTTP service may answer nothing: then there is simply no mascot.
+    if (!isObservable(request)) {
+      this.loadedKey = key;
+      return;
+    }
+    this.inFlight = true;
+    request.subscribe({
       next: response => {
         this.inFlight = false;
         if (this.currentUserKey() !== key || !this.isStudent()) {
@@ -149,12 +156,27 @@ export class HelpMascotSourceService implements HelpMascotSource {
   }
 
   private isStudent(): boolean {
-    if (this.tokenStore?.roles().includes('STUDENT')) return true;
-    const authRole = this.auth?.roles()?.toLowerCase();
-    return authRole === 'student';
+    const roles = readSignal(this.tokenStore?.roles);
+    if (Array.isArray(roles) && roles.includes('STUDENT')) return true;
+    const authRole = readSignal(this.auth?.roles);
+    return typeof authRole === 'string' && authRole.toLowerCase() === 'student';
   }
 
   private currentUserKey(): string {
-    return this.tokenStore?.userId() ?? this.auth?.currentUser()?.id ?? 'student';
+    const tokenUserId = readSignal(this.tokenStore?.userId);
+    if (typeof tokenUserId === 'string') return tokenUserId;
+    const user = readSignal(this.auth?.currentUser) as { id?: unknown } | null | undefined;
+    return typeof user?.id === 'string' ? user.id : 'student';
   }
+}
+
+/**
+ * Reads a signal of a session service, or `undefined` when it is not there.
+ *
+ * Every screen with a help asks for the mascot as soon as it is shown, and the specs of many
+ * screens replace the session services with partial doubles (no `roles`, no `userId`). The mascot
+ * is decorative: it must never break a screen, so a missing signal just means no mascot.
+ */
+function readSignal(source: unknown): unknown {
+  return typeof source === 'function' ? (source as () => unknown)() : undefined;
 }
