@@ -4016,6 +4016,9 @@
       "notAvailable": "Not available",
       "pause": "Pause",
       "activate": "Activate",
+      "buying": "Buying…",
+      "pausing": "Pausing…",
+      "activating": "Activating…",
       "edit": "Edit",
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Buy {{ name }}",
@@ -4369,7 +4372,8 @@
           "name": "Name"
         },
         "sortTrigger": "Sort: {{ sort }}",
-        "affordableHint": "Only what you can pay with your {{ n }} coins"
+        "affordableHint": "Only what you can pay with your {{ n }} coins",
+        "sortLabel": "Sort by"
       }
     },
     "manage": {
@@ -4796,6 +4800,9 @@
           "discard": "Discard draft",
           "viewDetail": "View details",
           "discardDraft": "Discard draft",
+          "publishing": "Publishing…",
+          "discarding": "Discarding…",
+          "cancelling": "Cancelling…",
           "rowLabel": "{{ action }}: {{ title }}"
         },
         "toasts": {
@@ -4935,6 +4942,9 @@
           "publishGoal": "Publish goal",
           "saveDraft": "Save draft",
           "saveChanges": "Save changes",
+          "publishingGoal": "Publishing goal…",
+          "savingDraft": "Saving draft…",
+          "savingChanges": "Saving changes…",
           "saveAndPublish": "Save and publish",
           "cancel": "Cancel",
           "validation": {
@@ -4963,7 +4973,8 @@
         },
         "closedAt": "Closed on {{ date }}",
         "cancelledEarly": "Cancelled before the deadline",
-        "endedEarly": "Ended before the deadline"
+        "endedEarly": "Ended before the deadline",
+        "statusFilterLabel": "Filter by status"
       },
       "validation": {
         "titleRequired": "Title is required.",

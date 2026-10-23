@@ -4016,6 +4016,9 @@
       "notAvailable": "No disponible",
       "pause": "Pausar",
       "activate": "Activar",
+      "buying": "Comprando…",
+      "pausing": "Pausando…",
+      "activating": "Activando…",
       "edit": "Editar",
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Comprar {{ name }}",
@@ -4369,7 +4372,8 @@
           "name": "Nombre"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
+        "sortLabel": "Ordenar por"
       }
     },
     "manage": {
@@ -4796,6 +4800,9 @@
           "discard": "Descartar borrador",
           "viewDetail": "Ver detalle",
           "discardDraft": "Descartar borrador",
+          "publishing": "Publicando…",
+          "discarding": "Descartando…",
+          "cancelling": "Cancelando…",
           "rowLabel": "{{ action }}: {{ title }}"
         },
         "toasts": {
@@ -4935,6 +4942,9 @@
           "publishGoal": "Publicar meta",
           "saveDraft": "Guardar borrador",
           "saveChanges": "Guardar cambios",
+          "publishingGoal": "Publicando meta…",
+          "savingDraft": "Guardando borrador…",
+          "savingChanges": "Guardando cambios…",
           "saveAndPublish": "Guardar y publicar",
           "cancel": "Cancelar",
           "validation": {
@@ -4963,7 +4973,8 @@
         },
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
-        "endedEarly": "Terminó antes del cierre"
+        "endedEarly": "Terminó antes del cierre",
+        "statusFilterLabel": "Filtrar por estado"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
