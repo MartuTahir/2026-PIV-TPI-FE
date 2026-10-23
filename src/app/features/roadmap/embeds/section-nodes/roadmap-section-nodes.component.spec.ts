@@ -387,7 +387,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    component.onSave({ title: 'Nuevo nombre', description: 'Otra', nodeType: node.type });
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: 'Otra',
+      nodeType: node.type,
+      allowedRetries: node.allowedRetries ?? null,
+      timeLimitMinutes: node.timeLimitMinutes ?? null,
+    });
 
     const saved = store()
       .sectionById(section.id)

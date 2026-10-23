@@ -395,7 +395,18 @@ export class CourseMapPageComponent {
     const roadmap = this.store.roadmap();
     if (!roadmap) return '';
     const units = roadmap.sections
-      .map(section => `${section.id}:${section.activities.map(node => node.id).join(',')}`)
+      .flatMap(section => [section, ...(section.subsections ?? [])])
+      .map(
+        section =>
+          `${section.id}:${section.name}:${section.order}:${section.visible ?? true}:` +
+          section.activities
+            .map(
+              node =>
+                `${node.id},${node.name},${node.positionX},${node.positionY},${node.type},` +
+                `${node.isMandatory},${node.available ?? true},${node.challengeId ?? ''}`,
+            )
+            .join(';'),
+      )
       .join('|');
     const relations = (roadmap.relations ?? []).map(relation => relation.id).join(',');
     return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}#${relations}#${this.graphTick()}`;

@@ -297,6 +297,8 @@
                     @for (challenge of filteredChallenges(); track challenge.challengeId) {
                       <button
                         type="button"
+                        genericButton
+                        variant="quiet"
                         class="challenge-option"
                         [class.selected]="challenge.challengeId === challengeId()"
                         role="option"

@@ -766,6 +766,55 @@ describe('HttpRoadmapAdapter', () => {
     expect(body['rule']).toBeUndefined();
   });
 
+  it('clears retries through PUT (a PATCH null keeps them) and preserves them when untouched', () => {
+    const roadmap = structuredClone(ROADMAP);
+    Object.assign(roadmap.sections[0].nodes[1], { allowedRetries: 4 });
+    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Final',
+        type: 'boss',
+        isMandatory: true,
+        allowedRetries: null,
+      })
+      .subscribe();
+    expect(httpService.putEndpoints).toContain('/roadmap/nodes/n-2');
+    expect((httpService.lastBody as Record<string, unknown>)['allowedRetries']).toBeNull();
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Final v2',
+        type: 'boss',
+        isMandatory: true,
+      })
+      .subscribe();
+    expect((httpService.lastBody as Record<string, unknown>)['allowedRetries']).toBeUndefined();
+  });
+
+  it('sends null when clearing the time limit through PUT and preserves untouched limits', () => {
+    const roadmap = structuredClone(ROADMAP);
+    Object.assign(roadmap.sections[0].nodes[1], { timeLimitMinutes: 35, allowedRetries: 4 });
+    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+    httpService.putHandler = (_endpoint: string, body: unknown): Observable<never> =>
+      of(
+        wrap({ ...roadmap.sections[0].nodes[1], ...(body as Record<string, unknown>) }) as never,
+      ) as Observable<never>;
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Final',
+        type: 'boss',
+        isMandatory: true,
+        timeLimitMinutes: null,
+      })
+      .subscribe();
+
+    const body = httpService.lastBody as Record<string, unknown>;
+    expect(body['timeLimitMinutes']).toBeNull();
+    expect(body['allowedRetries']).toBe(4);
+  });
+
   it('uses a full PUT when only the time limit changes', () => {
     const roadmap = structuredClone(ROADMAP);
     Object.assign(roadmap.sections[0].nodes[1], { timeLimitMinutes: 20 });

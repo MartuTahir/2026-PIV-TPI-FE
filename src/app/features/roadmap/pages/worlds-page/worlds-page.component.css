@@ -427,3 +427,14 @@
     flex: 1 1 100%;
   }
 }
+
+.worlds-route-compact {
+  flex: none;
+  height: auto;
+  max-height: 12rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+.worlds-route-compact .worlds-route {
+  padding-block: var(--space-2);
+}

@@ -148,9 +148,9 @@ export interface EditorResult {
    * Attempts a challenge node allows, overriding the Motor's own (P-23). Absent is not zero: it
    * leaves the Motor deciding.
    */
-  allowedRetries?: number;
+  allowedRetries?: number | null;
   /** Time limit of a challenge node in minutes. Absent means the challenge has no time limit. */
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
 }
 
 /**

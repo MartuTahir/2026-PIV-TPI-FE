@@ -181,9 +181,9 @@ export interface BackendNodeRequest {
   /** Availability window end, ISO-8601 instant; absent means no upper bound. */
   availableUntil?: string;
   /** Attempts the node's challenge allows; absent means no override (the Motor decides). */
-  allowedRetries?: number;
-  /** Time limit of the node's challenge in minutes; absent means none. */
-  timeLimitMinutes?: number;
+  allowedRetries?: number | null;
+  /** Time limit of the node's challenge in minutes; null clears the saved limit. */
+  timeLimitMinutes?: number | null;
 }
 
 /**

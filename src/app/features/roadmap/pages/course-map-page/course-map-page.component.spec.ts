@@ -1021,6 +1021,38 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const wireOf = (component: CourseMapPageComponent): BackendGraphView =>
       graphWireOf(component.store.roadmap(), COURSE_SEED_ID);
 
+    it('re-reads the graph after a rename but not after an identical roadmap reload', async () => {
+      const fixture = await create();
+      const internals = fixture.componentInstance as unknown as {
+        graphRequest: () => { revision: string };
+      };
+      const initialRevision = internals.graphRequest().revision;
+      const port = TestBed.inject(RoadmapDataPort);
+      const getRoadmap = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        getRoadmap(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, sectionIndex) => ({
+              ...section,
+              activities: section.activities.map((activity, activityIndex) =>
+                sectionIndex === 0 && activityIndex === 0
+                  ? { ...activity, name: `${activity.name} renamed` }
+                  : activity,
+              ),
+            })),
+          })),
+        ),
+      );
+
+      await readAgain(fixture);
+      const renamedRevision = internals.graphRequest().revision;
+      expect(renamedRevision).not.toBe(initialRevision);
+
+      await readAgain(fixture);
+      expect(internals.graphRequest().revision).toBe(renamedRevision);
+    });
+
     it('draws a node where the teacher saved it instead of its automatic cell', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;

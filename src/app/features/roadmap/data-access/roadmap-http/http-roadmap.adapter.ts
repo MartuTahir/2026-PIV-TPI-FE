@@ -525,7 +525,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           (dto.availableUntil ?? undefined) !== (current.availableUntil ?? undefined);
         const timeLimitChanged =
           (dto.timeLimitMinutes ?? undefined) !== (current.timeLimitMinutes ?? undefined);
-        if (availabilityChanged || timeLimitChanged) {
+        // A null in `NodePatch` leaves the field untouched, so clearing the retries needs the PUT.
+        const retriesCleared = dto.allowedRetries === null && current.allowedRetries !== undefined;
+        if (availabilityChanged || timeLimitChanged || retriesCleared) {
           // NodeRequest is a full replacement. Keep every field the dialog does not edit from
           // the current node, while letting blank availability/limit fields clear their values.
           const merged: NewActivity = {
@@ -542,7 +544,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             positionX: dto.positionX ?? current.positionX,
             positionY: dto.positionY ?? current.positionY,
             biome: dto.biome ?? current.biome,
-            allowedRetries: dto.allowedRetries ?? current.allowedRetries,
+            allowedRetries:
+              dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
             availableFrom: dto.availableFrom,
             availableUntil: dto.availableUntil,
             timeLimitMinutes: dto.timeLimitMinutes,

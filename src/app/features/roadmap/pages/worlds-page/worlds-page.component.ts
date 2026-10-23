@@ -185,52 +185,44 @@ function supportsWebgl(): boolean {
                 />
               }
             </div>
-          } @else {
-            <!-- Without WebGL the route is drawn in DOM: the same islands, in the same order, over
-                 one line, so the student still reads the path instead of a list. -->
-            <div class="worlds-route-fallback">
-              <p class="worlds-route-hint">{{ 'worldsPage.routeHint' | t }}</p>
-              <div class="worlds-route-scroll">
-                <div
-                  class="worlds-route"
-                  role="group"
-                  [attr.aria-label]="'worldsPage.routeAria' | t"
-                >
-                  @for (stop of routeStops(); track stop.id) {
-                    <button
-                      type="button"
-                      genericButton
-                      variant="quiet"
-                      class="route-stop"
-                      [class.route-stop-locked]="stop.state === 'locked'"
-                      [class.route-stop-complete]="stop.state === 'complete'"
-                      [attr.aria-current]="chosenId() === stop.id ? 'true' : null"
-                      [attr.aria-label]="routeStopLabel(stop)"
-                      (click)="choose(stop.id, true)"
-                    >
-                      <span class="route-marker" aria-hidden="true">
-                        @if (stop.isStart) {
-                          <generic-icon class="route-end-icon" name="map" [size]="18" />
-                        } @else if (stop.isGoal) {
-                          <generic-icon class="route-end-icon" name="trophy" [size]="18" />
-                        }
-                        <span class="route-order">{{ stop.order }}</span>
-                      </span>
-                      <span class="route-name">{{ stop.name }}</span>
-                      <span class="route-state">{{ routeStateLabel(stop) }}</span>
-                      @if (stop.isStart || stop.isGoal) {
-                        <span class="route-end">
-                          {{
-                            (stop.isStart ? 'worldsPage.routeStart' : 'worldsPage.routeGoal') | t
-                          }}
-                        </span>
+          }
+          <!-- The same keyboard-operable route is available with and without WebGL. -->
+          <div class="worlds-route-fallback" [class.worlds-route-compact]="webgl">
+            <p class="worlds-route-hint">{{ 'worldsPage.routeHint' | t }}</p>
+            <div class="worlds-route-scroll">
+              <div class="worlds-route" role="group" [attr.aria-label]="'worldsPage.routeAria' | t">
+                @for (stop of routeStops(); track stop.id) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    class="route-stop"
+                    [class.route-stop-locked]="stop.state === 'locked'"
+                    [class.route-stop-complete]="stop.state === 'complete'"
+                    [attr.aria-current]="chosenId() === stop.id ? 'true' : null"
+                    [attr.aria-label]="routeStopLabel(stop)"
+                    (click)="choose(stop.id, true)"
+                  >
+                    <span class="route-marker" aria-hidden="true">
+                      @if (stop.isStart) {
+                        <generic-icon class="route-end-icon" name="map" [size]="18" />
+                      } @else if (stop.isGoal) {
+                        <generic-icon class="route-end-icon" name="trophy" [size]="18" />
                       }
-                    </button>
-                  }
-                </div>
+                      <span class="route-order">{{ stop.order }}</span>
+                    </span>
+                    <span class="route-name">{{ stop.name }}</span>
+                    <span class="route-state">{{ routeStateLabel(stop) }}</span>
+                    @if (stop.isStart || stop.isGoal) {
+                      <span class="route-end">
+                        {{ (stop.isStart ? 'worldsPage.routeStart' : 'worldsPage.routeGoal') | t }}
+                      </span>
+                    }
+                  </button>
+                }
               </div>
             </div>
-          }
+          </div>
         </main>
 
         <!-- Floating Glassmorphism Arcade Card (Bottom) -->
