@@ -383,7 +383,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   });
 
   it('edits a node keeping what the dialog does not show', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);

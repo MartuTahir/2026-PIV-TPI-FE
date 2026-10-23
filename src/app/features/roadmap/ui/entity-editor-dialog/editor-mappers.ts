@@ -195,5 +195,11 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     contentId: nodeType === 'theory' ? r.contentId : undefined,
     ...windowOf(r),
     ...limitsOf(nodeType, r),
+    ...(isChallengeType(nodeType)
+      ? {
+          allowedRetries: r.allowedRetries ?? current.allowedRetries,
+          timeLimitMinutes: r.timeLimitMinutes ?? current.timeLimitMinutes,
+        }
+      : {}),
   };
 }

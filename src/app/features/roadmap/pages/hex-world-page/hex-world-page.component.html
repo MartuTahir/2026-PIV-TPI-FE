@@ -108,30 +108,36 @@
 
       <div class="hud-actions">
         <div class="camera-btn-group" role="group" [attr.aria-label]="'hexWorld.cameraLabel' | t">
-          <generic-button
+          <button
+            genericButton
             [variant]="view() === 'third' ? 'secondary' : 'ghost'"
             size="sm"
             [title]="'hexWorld.cameraModes.third' | t"
+            [attr.aria-pressed]="view() === 'third'"
             (click)="setCameraView('third')"
           >
-            3ª
-          </generic-button>
-          <generic-button
+            {{ 'hexWorld.cameraModesShort.third' | t }}
+          </button>
+          <button
+            genericButton
             [variant]="view() === 'first' ? 'secondary' : 'ghost'"
             size="sm"
             [title]="'hexWorld.cameraModes.first' | t"
+            [attr.aria-pressed]="view() === 'first'"
             (click)="setCameraView('first')"
           >
-            1ª
-          </generic-button>
-          <generic-button
+            {{ 'hexWorld.cameraModesShort.first' | t }}
+          </button>
+          <button
+            genericButton
             [variant]="view() === 'free' ? 'secondary' : 'ghost'"
             size="sm"
             [title]="'hexWorld.cameraModes.free' | t"
+            [attr.aria-pressed]="view() === 'free'"
             (click)="setCameraView('free')"
           >
-            Libre
-          </generic-button>
+            {{ 'hexWorld.cameraModesShort.free' | t }}
+          </button>
         </div>
         @if (isStudentSession()) {
           <generic-button

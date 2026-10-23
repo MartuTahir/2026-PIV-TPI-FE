@@ -436,7 +436,7 @@ export function sectionLockState(
   for (const activity of nodes) {
     // A prerequisite inside the same unit is not an entry barrier: it is satisfied as the student
     // advances through the unit. Only one from another unit keeps the whole unit closed.
-    const fromOtherUnit = prerequisitesOf(roadmap.connections, activity.id).filter(
+    const fromOtherUnit = prerequisitesOf(nodeConnectionsOf(roadmap), activity.id).filter(
       id => !own.has(id),
     );
     if (fromOtherUnit.some(id => !completed.has(id))) {

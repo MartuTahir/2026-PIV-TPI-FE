@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inject, signal } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -100,12 +100,17 @@ class FakeRoadmapGraphViewService {
   private readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
 
-  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
-  }
-
-  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
+  graphResource(request: () => { courseCohortId: string | null; roadmapId: string | null }) {
+    const error = computed(() => {
+      const current = request();
+      return current.courseCohortId && graphFails ? new Error('graph unavailable') : undefined;
+    });
+    const value = computed(() => {
+      const current = request();
+      if (!current.courseCohortId || graphFails) return undefined;
+      return this.view(current.roadmapId ?? current.courseCohortId);
+    });
+    return { error, value };
   }
 
   private view(id: string): RoadmapGraphView {
@@ -812,7 +817,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(src);
-    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+    expect(component.liveAnnouncement()).toBe('No se puede crear la relación: formaría un ciclo');
 
     // Error from store / API
     const storeSpy = vi

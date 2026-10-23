@@ -362,13 +362,14 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('takes the difficulty from the chosen challenge, without a selector, and shows its XP', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
-    expect(text()).toContain(es.entityEditor.difficultyPending);
+    expect(text()).not.toContain('Al superarlo da');
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+    component.activeTab.set('availability');
     fixture.detectChanges();
 
-    expect(text()).toContain('Media. Al superarlo da 250 XP.');
+    expect(text()).toContain('Otorga 250 XP.');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
@@ -380,6 +381,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('offers making a challenge optional, mandatory by default', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.activeTab.set('availability');
+    fixture.detectChanges();
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
 
     expect(text()).toContain('Desafío obligatorio');
@@ -534,6 +537,8 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
 
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
+    component.activeTab.set('availability');
+    fixture.detectChanges();
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();
@@ -701,17 +706,21 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
 
   it('lists the prerequisites to tick when the rule is flat', async () => {
     await openNode(false);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(2);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
   it('leaves the rule alone and points to the rules editor when it has groups', async () => {
     await openNode(true);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(0);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(0);
     expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();

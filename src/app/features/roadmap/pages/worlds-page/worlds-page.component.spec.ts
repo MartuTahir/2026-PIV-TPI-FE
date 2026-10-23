@@ -343,12 +343,13 @@ describe('WorldsComponent (island map)', () => {
     });
   });
 
-  it('without WebGL it explains that the 3D map cannot be shown instead of a blank page', async () => {
+  it('without WebGL it renders the accessible DOM route instead of a blank page', async () => {
     const fixture = await create({ webgl: false });
 
     expect(fixture.debugElement.query(By.css('canvas'))).toBeNull();
     expect(mock3d.init).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('Tu navegador no puede mostrar el mapa 3D');
+    expect(fixture.debugElement.query(By.css('.worlds-route-fallback'))).not.toBeNull();
+    expect(text(fixture)).toContain('El camino une las unidades en orden');
   });
 
   it('in 3D it shows the floating card when hovering over an island', async () => {

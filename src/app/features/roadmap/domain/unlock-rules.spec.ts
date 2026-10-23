@@ -284,6 +284,20 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     });
   });
 
+  it('keeps an empty pending-name list when backend says the local unit rules are met', () => {
+    const lock = unitLockOf(
+      [u1, u2],
+      progress([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'b', status: 'completed' },
+        { nodeId: 'c', status: 'locked', blockReason: 'unit_prerequisite_pending' },
+      ]),
+      'u2',
+    );
+
+    expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
+  });
+
   it('does not lock without progress (a teacher, or not loaded yet)', () => {
     expect(unitLockOf([u1, u2], undefined, 'u2')).toBeNull();
   });
@@ -441,6 +455,19 @@ describe('sectionLockState (front-derived unit lock)', () => {
     expect(sectionLockState(u2, roadmap([u1, u2]), progress([]))).toEqual({
       locked: true,
       reason: 'unit_prerequisite_pending',
+    });
+  });
+
+  it('does not treat a START boundary edge as a cross-unit prerequisite', () => {
+    const start = { ...act('start-u1', 'theory'), type: undefined, boundary: 'start' as const };
+    const s = unit('u1', [start, act('first', 'theory')]);
+    const graph = roadmap([s], {
+      connections: [{ id: 'start-edge', nodeOriginId: start.id, nodeDestinationId: 'first' }],
+    });
+
+    expect(sectionLockState(s, graph, progress([]))).toEqual({
+      locked: false,
+      reason: 'unknown',
     });
   });
 
