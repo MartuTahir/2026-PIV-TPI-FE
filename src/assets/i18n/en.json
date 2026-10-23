@@ -1130,10 +1130,13 @@
     },
     "errors": {
       "invalidId": "Invalid challenge identifier.",
-      "create": "We could not create the challenge. Check the data or try again.",
-      "update": "We could not update the challenge. Check the data or try again.",
+      "create": "We could not create the challenge. Check the form details and try again.",
+      "update": "We could not save your changes. Check the challenge details and try again.",
       "delete": "We could not archive the challenge. Try again.",
-      "publish": "We could not publish the challenge. Check the data or try again."
+      "publish": "We could not publish the challenge. Make sure the instructions and required content are complete, then try again.",
+      "sessionExpired": "Your session has expired. Sign in again to continue.",
+      "forbidden": "You do not have permission to perform this action on the challenge.",
+      "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -1171,7 +1174,8 @@
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
       "resetModalCancel": "Cancel",
       "resetModalConfirm": "Reset to standard"
-    }
+    },
+    "openFailed": "The challenge was created, but we could not open its editor. You can access it from the challenge catalog."
   },
   "evidencePanel": {
     "tabs": {
@@ -2369,9 +2373,11 @@
     "publish": "Publish",
     "publishNamed": "Publish {{ title }}",
     "publication": {
+      "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
-      "incomplete": "This challenge still needs confirmed content or associated material. Complete it and try publishing again.",
-      "unavailable": "We could not connect to the Challenge Engine. Check your connection and try again."
+      "incomplete": "To publish the challenge, complete the instructions and required content.",
+      "unavailable": "We could not publish the challenge. Try again in a few moments."
     },
     "edit": "Edit",
     "editNamed": "Edit {{ title }}",
@@ -2399,7 +2405,7 @@
     "theoreticalBank": "Theoretical challenges",
     "theoretical": "Theoretical",
     "loading": "Loading challenges…",
-    "errorTitle": "Could not load challenges",
+    "errorTitle": "We could not load the challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
     "retry": "Try again",
     "emptyTitle": "You have no challenges yet",
@@ -2433,7 +2439,17 @@
     "showing": "Showing",
     "of": "of",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "View student attempts"
+    "studentAttempts": "View student attempts",
+    "saveError": "We could not save the challenge changes. Check the details you entered and try again.",
+    "restoreWarning": "We could not update the challenge location in the catalog. Refresh the page to find it.",
+    "errors": {
+      "sessionExpired": "Your session has expired. Sign in again to access the challenge catalog.",
+      "forbidden": "You do not have permission to access this challenge catalog.",
+      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
+      "unavailable": "We could not load the challenge catalog right now. Try again later.",
+      "network": "We could not load the challenge catalog. Check your internet connection and try again.",
+      "generic": "We could not load the challenge catalog. Try again in a few moments."
+    }
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -2572,6 +2588,14 @@
       "BASIC": "Easy",
       "MEDIUM": "Medium",
       "ADVANCED": "Hard"
+    },
+    "errors": {
+      "sessionExpired": "Your session has expired. Sign in again to access the challenge library.",
+      "forbidden": "You do not have permission to access this challenge library.",
+      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
+      "unavailable": "We could not load the challenge library right now. Try again later.",
+      "network": "We could not connect to the challenge library. Check your internet connection and try again.",
+      "generic": "We could not load the challenge library. Try again in a few moments."
     }
   },
   "challengeHistory": {
@@ -6459,11 +6483,11 @@
       "completedDetail": "You now have an independent copy as a draft.",
       "openDraft": "Open the draft",
       "failed": "Could not copy",
-      "forbidden": "Only professors can copy challenges from the shared catalog.",
-      "notFound": "The challenge is no longer available in the shared catalog.",
-      "conflict": "The copy could not be completed with these data. Try again.",
-      "unavailable": "The content service is unavailable. Try again in a few minutes.",
-      "generic": "Something went wrong while copying the challenge. Try again."
+      "forbidden": "You do not have permission to copy this challenge.",
+      "notFound": "This challenge is no longer available to copy.",
+      "conflict": "We could not complete the challenge copy. Refresh the page and try again.",
+      "unavailable": "We could not complete the challenge copy. Try again in a few moments.",
+      "generic": "We could not create your copy of the challenge. Try again in a few moments. If the problem continues, refresh the page and try again."
     },
     "columns": {
       "challenge": "Challenge",
@@ -6526,9 +6550,9 @@
       "errors": {
         "gone": "This challenge is no longer shared.",
         "noContent": "Theoretical no longer has this challenge's content. Its author has to share it again.",
-        "unavailable": "Theoretical is unavailable. Try again in a few minutes.",
+        "unavailable": "We could not show the challenge preview. Try again in a few moments.",
         "forbidden": "Only professors can view the shared catalog.",
-        "generic": "We couldn't load the preview. Try again."
+        "generic": "We could not show the challenge preview. Try again in a few moments."
       }
     },
     "authorLoading": "Loading author…",
@@ -19552,11 +19576,13 @@
       "dates": "Dates"
     },
     "errors": {
-      "title": "Error loading attempts",
-      "forbidden": "You do not have teaching permissions for this course",
-      "notFound": "The challenge or course was not found",
-      "serviceUnavailable": "The service is currently unavailable. Please try again later.",
-      "generic": "An error occurred while loading student attempts."
+      "title": "We could not load the attempts",
+      "forbidden": "You do not have permission to view attempts for this course.",
+      "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
+      "serviceUnavailable": "We could not load the students' attempts right now. Try again later.",
+      "network": "We could not load the students' attempts. Check your internet connection and try again.",
+      "generic": "We could not load the students' attempts. Try again in a few moments.",
+      "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."
     }
   },
   "courseSwitcher": {

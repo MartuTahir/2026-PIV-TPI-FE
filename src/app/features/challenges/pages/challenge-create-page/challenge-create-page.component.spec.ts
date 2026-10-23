@@ -984,11 +984,9 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(serviceStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(component.errorMessage()).toBe(
-        'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
-      );
+      expect(component.errorMessage()).toBe('Revisa los campos marcados y vuelve a intentarlo.');
       expect(component.deadlineError()).toBe(
-        'El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante.',
+        'La fecha límite ya pasó. Selecciona una fecha y hora posteriores.',
       );
       const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
         'input[type="date"][aria-invalid="true"]',
@@ -1007,7 +1005,7 @@ describe('ChallengeCreatePageComponent', () => {
       component.onSubmit();
 
       expect(component.errorMessage()).toBe(
-        'El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.',
+        'Revisa los valores de la configuración avanzada y vuelve a intentarlo.',
       );
       expect(component.titleError()).toBe('');
       expect(component.deadlineError()).toBe('');
@@ -1019,7 +1017,9 @@ describe('ChallengeCreatePageComponent', () => {
       serviceStub.failure = refusal('challengeCreateRequest');
       component.onSubmit();
 
-      expect(component.errorMessage()).toBe('Revisá los datos ingresados.');
+      expect(component.errorMessage()).toBe(
+        'No pudimos crear el desafío. Revisa los datos del formulario y vuelve a intentarlo.',
+      );
     });
   });
 

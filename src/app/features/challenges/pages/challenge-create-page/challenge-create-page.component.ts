@@ -75,7 +75,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -860,7 +860,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.errorMessage.set(
             keys.length
               ? keys.map(key => this.i18n.t(key)).join(' ')
-              : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
           );
           if (refusal?.fields.length) {
             this.focusFirstInvalidField();
@@ -976,10 +976,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.leaveConfirmed = true;
     try {
       if (!(await this.openAuthoring(created))) {
-        this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+        this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
       }
     } catch {
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+      this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
     } finally {
       this.leaveConfirmed = false;
       this.submitting.set(false);
@@ -1016,7 +1016,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
-            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+            : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.update')),
         );
         if (refusal?.fields.length) this.focusFirstInvalidField();
       },

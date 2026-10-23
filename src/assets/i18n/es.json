@@ -1114,15 +1114,15 @@
       "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
     },
     "refused": {
-      "fields": "El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.",
-      "settings": "El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.",
-      "title": "El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.",
-      "description": "El servidor no aceptó esta descripción. Puede tener hasta 500 caracteres.",
-      "type": "El servidor no aceptó este tipo. Elegí uno de la lista.",
-      "difficulty": "El servidor no aceptó esta dificultad. Elegí una de la lista.",
-      "retries": "El servidor no aceptó esta cantidad de reintentos. Probá con otro valor.",
-      "approvalThreshold": "El servidor no aceptó este puntaje. Tiene que estar dentro de la escala de puntaje.",
-      "dueDate": "El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante."
+      "fields": "Revisa los campos marcados y vuelve a intentarlo.",
+      "settings": "Revisa los valores de la configuración avanzada y vuelve a intentarlo.",
+      "title": "El título debe tener entre 1 y 100 caracteres.",
+      "description": "La descripción puede tener hasta 500 caracteres.",
+      "type": "Selecciona un tipo de desafío de la lista.",
+      "difficulty": "Selecciona una dificultad de la lista.",
+      "retries": "Revisa la cantidad de reintentos e introduce otro valor.",
+      "approvalThreshold": "El puntaje de aprobación debe estar dentro de la escala de puntaje.",
+      "dueDate": "La fecha límite ya pasó. Selecciona una fecha y hora posteriores."
     },
     "archived": {
       "title": "Desafío archivado",
@@ -1130,10 +1130,13 @@
     },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
-      "create": "No pudimos crear el desafío. Revisá los datos o volvé a intentar.",
-      "update": "No pudimos actualizar el desafío. Revisá los datos o volvé a intentar.",
+      "create": "No pudimos crear el desafío. Revisa los datos del formulario y vuelve a intentarlo.",
+      "update": "No pudimos guardar los cambios. Revisa los datos del desafío y vuelve a intentarlo.",
       "delete": "No pudimos archivar el desafío. Volvé a intentar.",
-      "publish": "No pudimos publicar el desafío. Revisá los datos o volvé a intentar."
+      "publish": "No pudimos publicar el desafío. Verifica que la consigna y el contenido requerido estén completos y vuelve a intentarlo.",
+      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para continuar.",
+      "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
+      "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, corregí los campos marcados.",
@@ -1171,7 +1174,8 @@
       "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
       "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Restablecer a estándar"
-    }
+    },
+    "openFailed": "El desafío se creó correctamente, pero no pudimos abrir su editor. Puedes acceder desde el catálogo de desafíos."
   },
   "evidencePanel": {
     "tabs": {
@@ -2369,9 +2373,11 @@
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {
+      "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
+      "forbidden": "No tienes permisos para publicar este desafío.",
       "success": "«{{ title }}» se publicó correctamente.",
-      "incomplete": "Todavía falta confirmar el contenido o asociar el material de este desafío. Completalo y volvé a publicar.",
-      "unavailable": "No pudimos conectar con el Motor de Desafíos. Revisá la conexión y volvé a intentar."
+      "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
+      "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
     },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",
@@ -2399,7 +2405,7 @@
     "theoreticalBank": "Desafíos teóricos",
     "theoretical": "Teóricos",
     "loading": "Cargando desafíos…",
-    "errorTitle": "Error al cargar desafíos",
+    "errorTitle": "No pudimos cargar los desafíos",
     "errorDescription": "No pudimos consultar el catálogo. Reintentá en unos momentos.",
     "retry": "Reintentar",
     "emptyTitle": "No tenés desafíos creados",
@@ -2433,7 +2439,17 @@
     "showing": "Mostrando",
     "of": "de",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "Ver intentos por alumno"
+    "studentAttempts": "Ver intentos por alumno",
+    "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo.",
+    "restoreWarning": "No pudimos actualizar la ubicación del desafío en el catálogo. Actualiza la página para encontrarlo.",
+    "errors": {
+      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para acceder al catálogo de desafíos.",
+      "forbidden": "No tienes permisos para acceder a este catálogo de desafíos.",
+      "invalidFilters": "No pudimos aplicar los filtros seleccionados. Revísalos y vuelve a intentarlo.",
+      "unavailable": "No pudimos cargar el catálogo de desafíos en este momento. Vuelve a intentarlo más tarde.",
+      "network": "No pudimos cargar el catálogo de desafíos. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "generic": "No pudimos cargar el catálogo de desafíos. Vuelve a intentarlo en unos momentos."
+    }
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -2572,6 +2588,14 @@
       "BASIC": "Fácil",
       "MEDIUM": "Medio",
       "ADVANCED": "Difícil"
+    },
+    "errors": {
+      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para acceder a la biblioteca de desafíos.",
+      "forbidden": "No tienes permisos para acceder a esta biblioteca de desafíos.",
+      "invalidFilters": "No pudimos aplicar los filtros seleccionados. Revísalos y vuelve a intentarlo.",
+      "unavailable": "No pudimos cargar la biblioteca de desafíos en este momento. Vuelve a intentarlo más tarde.",
+      "network": "No pudimos conectar con la biblioteca de desafíos. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "generic": "No pudimos cargar la biblioteca de desafíos. Vuelve a intentarlo en unos momentos."
     }
   },
   "challengeHistory": {
@@ -6459,11 +6483,11 @@
       "completedDetail": "Ya tenés una copia independiente como borrador.",
       "openDraft": "Abrir el borrador",
       "failed": "No se pudo copiar",
-      "forbidden": "Solo los profesores pueden copiar desafíos del catálogo compartido.",
-      "notFound": "El desafío ya no está disponible en el catálogo compartido.",
-      "conflict": "No se pudo completar la copia con estos datos. Probá de nuevo.",
-      "unavailable": "El servicio de contenido no está disponible. Probá de nuevo en unos minutos.",
-      "generic": "Ocurrió un error al copiar el desafío. Probá de nuevo."
+      "forbidden": "No tienes permisos para copiar este desafío.",
+      "notFound": "Este desafío ya no está disponible para copiar.",
+      "conflict": "No pudimos completar la copia del desafío. Actualiza la página y vuelve a intentarlo.",
+      "unavailable": "No pudimos completar la copia del desafío. Vuelve a intentarlo en unos momentos.",
+      "generic": "No pudimos crear tu copia del desafío. Vuelve a intentarlo en unos momentos. Si el problema continúa, actualiza la página e inténtalo de nuevo."
     },
     "columns": {
       "challenge": "Desafío",
@@ -6526,9 +6550,9 @@
       "errors": {
         "gone": "Este desafío ya no está compartido.",
         "noContent": "Teóricos ya no tiene el contenido de este desafío. Quien lo compartió tiene que volver a publicarlo.",
-        "unavailable": "Teóricos no está disponible. Probá de nuevo en unos minutos.",
+        "unavailable": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos.",
         "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
-        "generic": "No se pudo cargar la vista previa. Probá de nuevo."
+        "generic": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos."
       }
     },
     "authorLoading": "Cargando autor…",
@@ -19552,11 +19576,13 @@
       "dates": "Fechas"
     },
     "errors": {
-      "title": "Error al cargar intentos",
-      "forbidden": "No tienes permisos docentes sobre este curso",
-      "notFound": "El desafío o curso no fue encontrado",
-      "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
-      "generic": "Ocurrió un error al cargar los intentos de los alumnos."
+      "title": "No pudimos cargar los intentos",
+      "forbidden": "No tienes permisos para consultar los intentos de este curso.",
+      "notFound": "No encontramos el desafío o el curso. Regresa al catálogo de desafíos para continuar.",
+      "serviceUnavailable": "No pudimos cargar los intentos de los estudiantes en este momento. Vuelve a intentarlo más tarde.",
+      "network": "No pudimos cargar los intentos de los estudiantes. Revisa tu conexión a internet y vuelve a intentarlo.",
+      "generic": "No pudimos cargar los intentos de los estudiantes. Vuelve a intentarlo en unos momentos.",
+      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para consultar los intentos de los estudiantes."
     }
   },
   "courseSwitcher": {
