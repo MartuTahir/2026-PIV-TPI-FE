@@ -300,18 +300,19 @@ describe('MascotMotion', () => {
     });
 
     it('uses the clip of the model when it has one, and a body gesture when it has not', () => {
-      const withClip = settled('fox', 'ground');
-      const noClip = settled('fox', 'ground');
+      const withClip = settled('cactoro', 'ground');
+      const noClip = settled('cactoro', 'ground');
       withClip.setClipRoles(new Set<ClipRole>(['idle', 'sig']));
       noClip.setClipRoles(new Set<ClipRole>(['idle']));
 
-      withClip.gesture(1);
-      noClip.gesture(1);
+      // With random 0 its first gesture is due 5 s after it settled (at 5.7 s).
+      withClip.update(5.8);
+      noClip.update(5.8);
 
       expect(withClip.takeClipRequests()).toEqual([{ role: 'sig', cap: 2.2 }]);
       expect(noClip.takeClipRequests()).toEqual([]);
       // Without a clip the ground pet pecks: its head goes down.
-      expect(noClip.update(1.2).pitch).toBeGreaterThan(0.1);
+      expect(noClip.update(6.0).pitch).toBeGreaterThan(0.1);
     });
 
     it('waits for a quiet moment: it does not start in the middle of a hop', () => {

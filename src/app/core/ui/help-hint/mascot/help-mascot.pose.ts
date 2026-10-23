@@ -207,7 +207,7 @@ export function cheerOf(kind: string, type: PetType): CheerName {
  * @param type flying or ground, to pick the default
  * @returns its own persona, or the default of its type
  */
-export function personaOf(kind: string, type: PetType): Persona {
+function personaOf(kind: string, type: PetType): Persona {
   return PERSONAS[kind] ?? (type === 'fly' ? FLY : GROUND);
 }
 
@@ -410,12 +410,6 @@ export class MascotMotion {
   speak(time: number, seconds: number): void {
     if (this.hidden || this.reduced()) return;
     this.talk = { t0: time, t1: time + clamp(seconds, 0.5, 3) };
-  }
-
-  /** Does its signature gesture now (normally it does it by itself from time to time). */
-  gesture(time: number): void {
-    if (this.hidden || this.reduced()) return;
-    this.startSignature(time);
   }
 
   /**
