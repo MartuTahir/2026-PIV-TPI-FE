@@ -14635,6 +14635,7 @@
     "prepareFailedTitle": "The challenge could not be prepared",
     "retry": "Retry",
     "loadFailedTitle": "The challenge could not be loaded",
+    "statusFailedTitle": "The content status could not be checked",
     "loadFailedBody": "A temporary problem occurred. Please try again.",
     "statement": "Statement",
     "statementFailedTitle": "The statement could not be saved",
@@ -17398,7 +17399,8 @@
       "title": "Discard unsaved changes?",
       "message": {
         "files": "The files go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
-        "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}."
+        "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}.",
+        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}."
       },
       "irreversible": "This cannot be undone.",
       "confirm": "Discard changes",
@@ -17406,14 +17408,16 @@
     },
     "saved": "Changes saved",
     "saveError": "Could not save changes",
+    "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
+    "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
     "saveErrorTitle": "Could not save changes",
     "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
     "loadSample": {
-      "label": "Load dev sample challenge",
-      "tooltip": "Dev only: replace the files with a prepared sample challenge",
+      "label": "Load sample challenge",
+      "tooltip": "Replace the files with a prepared sample challenge",
       "confirmTitle": "Replace the files with the sample challenge?",
       "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
       "confirm": "Replace files"
