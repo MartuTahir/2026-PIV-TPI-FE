@@ -69,6 +69,9 @@ export interface PersonalKeyRow {
  * generate (only their requests) or for the course tutor (every student; one per course). The rest
  * of the course AI keeps the platform key. The keys themselves live in the account ("Mis keys").
  */
+/** Provider key of the embeddings that run inside llm-service. */
+const LOCAL_EMBEDDINGS = 'onnx-local';
+
 @Component({
   selector: 'app-personal-keys-panel',
   imports: [
@@ -109,9 +112,13 @@ export class PersonalKeysPanelComponent {
   readonly busy = signal<Partial<Record<PersonalKeyUse, boolean>>>({});
   private readonly asked = new Set<string>();
 
+  /** My keys that can answer chat: the local ONNX one only runs embeddings. */
+  private readonly chatCards = computed(() =>
+    this.cards.value().filter(card => card.providerKey !== LOCAL_EMBEDDINGS),
+  );
   /** Chat models of my keys, registered or only offered by the provider. */
   readonly choices = computed<ModelChoice[]>(() =>
-    choicesOf(this.cards.value(), this.discovered(), 'course').filter(
+    choicesOf(this.chatCards(), this.discovered(), 'course').filter(
       choice => choice.kind !== 'embedding' && choice.kind !== 'moderation',
     ),
   );
@@ -163,7 +170,7 @@ export class PersonalKeysPanelComponent {
   constructor() {
     effect(() => {
       // A disabled key cannot be tested (404): it only offers what it already registered.
-      for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
+      for (const card of this.chatCards().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(card.id));
       }
     });

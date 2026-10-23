@@ -91,6 +91,22 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.textContent).toContain('Usa la IA de la plataforma.');
   });
 
+  it('leavesTheLocalOnnxKeyOutOfTheSelectors_evenWithAModelItCallsChat', () => {
+    const onnx: ProviderCard = {
+      ...GROQ_CARD,
+      id: 'k2',
+      providerKey: 'onnx-local',
+      displayName: 'Local ONNX',
+      configuration: {},
+      models: [{ id: 'o1', modelId: 'onnx-chat', kind: 'chat' }],
+    };
+    render([MY_KEY, onnx]);
+
+    expect(panel.options().map(option => option.label)).not.toContain('Local ONNX · onnx-chat');
+    const tested = providers['testExisting'].mock.calls.map((call): unknown => call[1] as unknown);
+    expect(tested).not.toContain('k2');
+  });
+
   it('putsTheModelsRecommendedForEachUseFirst_withABadge', () => {
     render();
     panel.discovered.set({

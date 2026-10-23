@@ -12260,7 +12260,7 @@
       "loading": "Cargando el curso…",
       "personal": {
         "title": "Tu key en este curso",
-        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El @agente, el chat del material, la moderación, los embeddings y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
+        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El chat del material y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
         "manage": "Administrar mis keys",
         "add": "Cargar una key",
         "noKeysTitle": "Todavía no cargaste una key personal",

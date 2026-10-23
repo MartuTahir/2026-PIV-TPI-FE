@@ -91,6 +91,12 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.addableProtocols().length).toBe(PROTOCOLS.length);
   });
 
+  it('personalKeysDoNotOfferTheLocalEmbeddingsProtocol', () => {
+    render(MINE_SCOPE);
+
+    expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('onnx-local');
+  });
+
   it('showsOneCardPerProviderAndTheVaultLine', () => {
     const host = render();
     const text = host.textContent ?? '';

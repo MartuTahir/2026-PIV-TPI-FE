@@ -12260,7 +12260,7 @@
       "loading": "Loading the course…",
       "personal": {
         "title": "Your key in this course",
-        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The @agent, the material chat, moderation, embeddings and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
+        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
         "manage": "Manage my keys",
         "add": "Add a key",
         "noKeysTitle": "You have not added a personal key yet",

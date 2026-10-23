@@ -1,16 +1,11 @@
-import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericDisclosure, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
-import {
-  LlmScope,
-  MINE_SCOPE,
-} from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
-import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
+import { LlmScope } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -28,10 +23,8 @@ import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys
   imports: [
     CourseAiFunctionsSummaryComponent,
     GenericButtonStyle,
-    GenericDisclosure,
     GenericSkeleton,
     LlmFunctionsPanelComponent,
-    LlmProvidersPanelComponent,
     PersonalKeysPanelComponent,
     RouterLink,
     TPipe,
@@ -42,16 +35,12 @@ import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys
 })
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
-  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly models = inject(FunctionModelsService);
 
-  /** The teacher's own keys: each teacher manages only theirs. */
-  readonly mine = MINE_SCOPE;
   /** An ADMIN changes the platform models of the course; a teacher only reads them. */
   readonly isAdmin = computed(() => this.auth.currentUser()?.role === 'ADMIN');
-  private readonly personal = viewChild(PersonalKeysPanelComponent);
 
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
@@ -79,11 +68,6 @@ export class CohortAiSettingsPageComponent {
     }
   }
 
-  /** A key of mine changed below: the personal panel offers (or stops offering) its models. */
-  reloadPersonal(): void {
-    this.personal()?.refreshKeys();
-  }
-
   /** A personal key was turned on or off: the tutor line of the summary follows it. */
   reloadSummary(): void {
     this.activations.reload();
@@ -93,16 +77,5 @@ export class CohortAiSettingsPageComponent {
   retrySummary(): void {
     this.assignments.reload();
     this.deployments.reload();
-  }
-
-  /** Removing a key in use: the functions are on this same page. */
-  focusFunctions(): void {
-    const target = this.document.getElementById('course-ai-functions-title');
-    if (!target) {
-      return;
-    }
-    target.setAttribute('tabindex', '-1');
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    target.focus({ preventScroll: true });
   }
 }
