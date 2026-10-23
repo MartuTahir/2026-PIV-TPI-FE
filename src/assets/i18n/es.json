@@ -13360,7 +13360,7 @@
         "noRoster": "El padrón debe tener al menos un estudiante activo antes de activar el curso.",
         "calibration": "La calibración del curso debe estar aprobada antes de activarlo.",
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
-        "conflict": "El curso todavía no cumple todos los requisitos para activarse.",
+        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
       },
       "configErrors": {

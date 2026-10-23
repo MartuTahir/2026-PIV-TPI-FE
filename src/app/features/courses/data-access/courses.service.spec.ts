@@ -211,6 +211,8 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
     expect(httpService.patchBody).toEqual({});
+    // The settings page shows the refusal itself, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the AI choice when activating a cohort', () => {

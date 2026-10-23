@@ -101,6 +101,9 @@ class CoursesServiceStub {
   startCohortGithubInstallation = vi.fn();
 }
 
+const ACTIVATION_CONFLICT =
+  'El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.';
+
 describe('CohortSettingsPageComponent', () => {
   let fixture: ComponentFixture<CohortSettingsPageComponent>;
   let component: CohortSettingsPageComponent;
@@ -732,7 +735,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
-  it('shows a friendly calibration error returned by the backend', () => {
+  it('explains the activation requirements when the backend refuses it', () => {
     facade.setCohort({
       ...cohort,
       status: 'DRAFT',
@@ -746,22 +749,65 @@ describe('CohortSettingsPageComponent', () => {
       canWrite: true,
     });
 
+    // What tpi-course answers today: the generic CONFLICT code with an English detail.
     activationResponse = throwError(
       () =>
-        new HttpErrorResponse({
-          status: 409,
-          error: { detail: 'Course Cohort calibration must be APPROVED' },
-        }),
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/conflict',
+            title: 'Conflict',
+            status: 409,
+            detail: 'Course Cohort calibration must be APPROVED',
+            instance: '/course/course-cohorts/cohort-1/activate',
+            requestId: 'req-1',
+            code: 'CONFLICT',
+            params: {},
+          },
+          null,
+        ),
     );
 
     component.openConfirmation();
     component.activateCohort();
 
-    expect(component.errorMessage()).toContain('calibración');
-    expect(component.errorMessage()).toContain('aprobada');
+    expect(component.errorMessage()).toBe(ACTIVATION_CONFLICT);
+    expect(component.errorMessage()).not.toContain('APPROVED');
   });
 
-  it('shows a friendly roster error returned by the backend', () => {
+  it('explains a refused activation without permission', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    activationResponse = throwError(
+      () =>
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/forbidden',
+            title: 'Forbidden',
+            status: 403,
+            detail: 'User is not allowed to manage Course Cohort cohort-1',
+            instance: '/course/course-cohorts/cohort-1/activate',
+            requestId: 'req-1',
+            code: 'FORBIDDEN',
+            params: {},
+          },
+          null,
+        ),
+    );
+
+    component.openConfirmation();
+    component.activateCohort();
+
+    expect(component.errorMessage()).toBe(
+      'No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.',
+    );
+  });
+
+  it('never matches the English text of a response that is not a problem', () => {
     facade.setCohort({
       ...cohort,
       status: 'DRAFT',
@@ -786,8 +832,7 @@ describe('CohortSettingsPageComponent', () => {
     component.openConfirmation();
     component.activateCohort();
 
-    expect(component.errorMessage()).toContain('padrón');
-    expect(component.errorMessage()).toContain('estudiante activo');
+    expect(component.errorMessage()).toBe(ACTIVATION_CONFLICT);
   });
 
   it('enables activation for a professor with write access', () => {

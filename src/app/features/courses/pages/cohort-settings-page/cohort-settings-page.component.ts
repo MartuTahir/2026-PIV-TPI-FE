@@ -90,35 +90,19 @@ function cohortIdFromRoute(route: ActivatedRoute): string | null {
   return null;
 }
 
-/** Backend activation messages mapped to i18n keys. */
-const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
-  'Only a DRAFT Course Cohort can be activated': 'courses.settings.activationErrors.notDraft',
-  'Course Cohort requires at least one active roster entry':
-    'courses.settings.activationErrors.noRoster',
-  'Course Cohort calibration must be APPROVED': 'courses.settings.activationErrors.calibration',
-};
+/**
+ * Message for a failed activation: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. The backend text is never matched nor shown: it is English and may
+ * change wording.
+ */
+function activationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return userErrorMessage(error, i18n, i18n.t(activationErrorKey(errorStatus(error))));
+}
 
-/** i18n key of the message for a failed activation. */
-function activationErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  let backendMessage = '';
-  if (typeof body === 'object' && body !== null) {
-    if ('message' in body && typeof body.message === 'string') {
-      backendMessage = body.message;
-    } else if ('detail' in body && typeof body.detail === 'string') {
-      backendMessage = body.detail;
-    }
-  }
-
-  if (backendMessage in ACTIVATION_ERROR_KEYS) {
-    return ACTIVATION_ERROR_KEYS[backendMessage];
-  }
-  if (error.status === 403) {
-    return 'courses.settings.activationErrors.forbidden';
-  }
-  if (error.status === 409) {
-    return 'courses.settings.activationErrors.conflict';
-  }
+/** Screen text for an activation failure without a known code. */
+function activationErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.activationErrors.forbidden';
+  if (status === 409) return 'courses.settings.activationErrors.conflict';
   return 'courses.settings.activationErrors.generic';
 }
 
@@ -814,7 +798,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
-          this.errorMessage.set(this.i18n.t(activationErrorKey(error)));
+          this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
       });
   }

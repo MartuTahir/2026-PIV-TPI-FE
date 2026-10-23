@@ -157,6 +157,7 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
       aiEnabled === undefined ? {} : { aiEnabled },
+      inlineErrorOptions(),
     );
   }
 
