@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { isCohortAuthoringAvailable } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 import { DEFAULT_SECTION_SETTINGS } from './section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
@@ -141,6 +142,20 @@ describe('courses wire contract (snake_case)', () => {
       .expectOne('/api/course/course-cohorts/cohort-1')
       .flush({ id: 'cohort-1', ai_enabled: true, authoring_enabled: false });
     expect(disabled).toEqual({ id: 'cohort-1', aiEnabled: true, authoringEnabled: false });
+  });
+
+  it('keeps a null authoring flag fail-closed at the wire boundary', () => {
+    let result: { aiEnabled?: boolean | null; authoringEnabled?: boolean | null } | undefined;
+    TestBed.inject(CoursesService)
+      .updateCohortConfiguration('cohort-1', { authoringEnabled: true })
+      .subscribe(value => (result = value));
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(req.request.body).toEqual({ authoring_enabled: true });
+    req.flush({ id: 'cohort-1', ai_enabled: true, authoring_enabled: null });
+
+    expect(result?.authoringEnabled).toBeNull();
+    expect(isCohortAuthoringAvailable(result)).toBe(false);
   });
 
   it('sends the section creation body as snake_case', () => {

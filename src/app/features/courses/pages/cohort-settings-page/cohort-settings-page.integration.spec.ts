@@ -1,4 +1,10 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpResourceRef,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -7,6 +13,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { unsavedChangesGuard } from '../../../challenges/data-access/unsaved-changes.guard';
 import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -481,5 +488,199 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await open(true, 'ARCHIVED');
 
     expect(root().querySelector('.save-bar')).toBeNull();
+  });
+});
+
+/**
+ * Authoring and AI saves at the real HTTP boundary: the page must send only the changed
+ * fields through the case converter and must never start a calibration request by itself.
+ */
+describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
+  let harness: RouterTestingHarness;
+  let controller: HttpTestingController;
+  let service: CoursesService;
+  let facade: CohortContextFacade;
+
+  const cohort: CourseCohortDetail = {
+    id: 'cohort-1',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Programación IV',
+    status: 'DRAFT',
+    startDate: '2026-04-01',
+    endDate: '2026-07-31',
+    professorRole: 'PROFESSOR',
+    settings: { displayName: 'Comisión 1', maxStudents: 40, visibility: 'PRIVATE' },
+  };
+
+  function root(): HTMLElement {
+    return harness.routeNativeElement!;
+  }
+
+  function section(id: string): HTMLElement {
+    return root().querySelector<HTMLElement>(`app-cohort-settings-section[data-section="${id}"]`)!;
+  }
+
+  function saveStatus(): string {
+    return root().querySelector('.save-status')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  function saveBarButton(label: string): HTMLButtonElement {
+    return [...root().querySelectorAll<HTMLButtonElement>('.save-bar .actions button')].find(
+      button => button.textContent?.includes(label),
+    )!;
+  }
+
+  function switches(): HTMLInputElement[] {
+    return [...section('ai').querySelectorAll<HTMLInputElement>('generic-switch input')];
+  }
+
+  async function settle(): Promise<void> {
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  async function open(overrides: Partial<CourseCohortDetail> = {}): Promise<void> {
+    facade.setCohort({ ...cohort, ...overrides });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
+    await settle();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'courses/:cohortId/settings', component: CohortSettingsPageComponent },
+          { path: 'courses', component: GeneralPageStub },
+        ]),
+        CohortContextFacade,
+        CoursesService,
+        { provide: CohortFacade, useValue: { reload: vi.fn() } },
+        {
+          provide: ExternalGroupsService,
+          useValue: {
+            watch: () => ({
+              isLoading: signal(false),
+              error: signal<unknown>(null),
+              value: signal(undefined),
+            }),
+            save: vi.fn(() => of(undefined)),
+            createBindCode: vi.fn(() => of({ deepLink: '', expiresAt: '' })),
+          },
+        },
+        {
+          provide: CourseAlertsService,
+          useValue: {
+            createRulesResource: () => ({
+              value: () => [],
+              isLoading: () => false,
+              error: () => null,
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(CoursesService);
+    vi.spyOn(service, 'getCohortRosterResource').mockReturnValue({
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<undefined>);
+    facade = TestBed.inject(CohortContextFacade);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    controller.verify();
+    document.querySelectorAll('generic-confirm-modal').forEach(modal => modal.remove());
+  });
+
+  it('saves authoring only and applies the canonical response without a calibration request', async () => {
+    await open({ aiEnabled: false, authoringEnabled: false });
+    const authoring = switches()[1];
+    expect(authoring.checked).toBe(false);
+
+    authoring.click();
+    harness.detectChanges();
+    saveBarButton('Guardar cambios').click();
+
+    const request = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ authoring_enabled: true });
+    controller.verify();
+
+    request.flush({
+      id: 'cohort-1',
+      course_base_id: 'base-1',
+      course_base_name: 'Programación IV',
+      status: 'DRAFT',
+      start_date: '2026-04-01',
+      end_date: '2026-09-30',
+      ai_enabled: false,
+      authoring_enabled: true,
+    });
+    await settle();
+
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+    expect(facade.cohort()?.endDate).toBe('2026-09-30');
+    expect(saveStatus()).toBe('Cambios guardados');
+    controller.verify();
+  });
+
+  it('keeps the authoring preference and calibration UX on an AI 202 response', async () => {
+    await open({ aiEnabled: false, authoringEnabled: true, calibrationStatus: 'PENDING' });
+    const ai = switches()[0];
+    expect(ai.checked).toBe(false);
+
+    ai.click();
+    harness.detectChanges();
+    saveBarButton('Guardar cambios').click();
+
+    const request = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ ai_enabled: true });
+    controller.verify();
+
+    request.flush(
+      {
+        id: 'cohort-1',
+        course_base_id: 'base-1',
+        course_base_name: 'Programación IV',
+        status: 'DRAFT',
+        start_date: '2026-04-01',
+        end_date: '2026-07-31',
+        ai_enabled: false,
+        authoring_enabled: true,
+        calibration_status: 'PENDING',
+        next_step: 'calibrate',
+      },
+      { status: 202, statusText: 'Accepted' },
+    );
+    await settle();
+
+    const page = harness.routeDebugElement!.componentInstance as CohortSettingsPageComponent;
+    expect(page.aiEnabled()).toBe(false);
+    expect(page.authoringEnabled()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(false);
+    expect(page.calibrationRequirement()).toBe('unmet');
+    expect(page.aiCalibrationHint()).toBe(
+      'Para activar el curso, la calibración de la IA debe estar aprobada.',
+    );
+    expect(page.saveSuccess()).toBe(true);
+    expect(page.saveError()).toBe('');
+    expect(switches()[1].checked).toBe(true);
+    controller.verify();
   });
 });
