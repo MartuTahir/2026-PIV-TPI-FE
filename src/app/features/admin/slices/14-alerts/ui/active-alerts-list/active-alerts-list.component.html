@@ -66,15 +66,18 @@
             [class.alert-inactive]="alert.status !== 'ACTIVE'"
           >
             <div class="alert-header">
-              <div class="alert-title-group">
-                <h3 class="indicator-title">{{ getIndicatorLabel(alert) }}</h3>
-                <generic-badge [tone]="alert.courseId ? 'primary' : 'neutral'" size="sm">
-                  {{ courseLabel(alert) }}
-                </generic-badge>
-              </div>
-              <div class="alert-status-badge">
-                <generic-badge [tone]="statusTone(alert)" size="sm">
+              <h3 class="indicator-title">{{ getIndicatorLabel(alert) }}</h3>
+              <!-- Status and course share one row, so the card spends a single line on them. -->
+              <div class="alert-badges">
+                <generic-badge class="alert-status-badge" [tone]="statusTone(alert)" size="sm">
                   {{ statusLabel(alert) }}
+                </generic-badge>
+                <generic-badge
+                  class="alert-course-badge"
+                  [tone]="alert.courseId ? 'primary' : 'neutral'"
+                  size="sm"
+                >
+                  {{ courseLabel(alert) }}
                 </generic-badge>
               </div>
             </div>
@@ -99,7 +102,8 @@
               }
 
               <div class="timestamps-row">
-                <span class="timestamp-item">
+                <!-- When it fired is what the admin looks for first, so it reads like the metric. -->
+                <span class="timestamp-item timestamp-triggered">
                   {{ 'admin.alerts.list.triggeredAt' | t: { date: dateTime(alert.triggeredAt) } }}
                 </span>
                 @if (alert.resolvedAt) {
