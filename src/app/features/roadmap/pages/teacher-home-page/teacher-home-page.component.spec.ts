@@ -219,7 +219,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(links(fixture)).toContain('/courses');
   });
 
-  it('shows skeleton cards, announced as busy, while the courses load', async () => {
+  it('shows a spinner, announced as busy, while the courses load', async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
@@ -233,10 +233,10 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(root.querySelector('[aria-busy="true"] generic-spinner')).not.toBeNull();
     expect(
-      root.querySelector('[role="status"] .visually-hidden')?.textContent?.trim(),
+      root.querySelector('generic-spinner [role="status"]')?.getAttribute('aria-label'),
     ).toBeTruthy();
-    expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('generic-skeleton')).toBeNull();
   });
 });

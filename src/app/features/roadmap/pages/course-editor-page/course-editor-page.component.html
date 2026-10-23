@@ -5,7 +5,7 @@
       🗺️
       @if (courseName() === undefined) {
         <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
-        <generic-skeleton class="title-skeleton" variant="title" />
+        <generic-spinner class="title-loading" size="sm" [label]="'common.states.loading' | t" />
       } @else {
         {{ courseName() || ('courseEditor.newCourse' | t) }}
       }
@@ -93,7 +93,9 @@
           </generic-button>
         </generic-callout>
       } @else {
-        <generic-skeleton variant="card" />
+        <div class="guide-loading" aria-busy="true">
+          <generic-spinner size="lg" [label]="'common.states.loading' | t" />
+        </div>
       }
     </section>
   }

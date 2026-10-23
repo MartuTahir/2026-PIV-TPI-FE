@@ -9,7 +9,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericSkeleton,
+  GenericSpinner,
   GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -59,7 +59,7 @@ const GUIDE_TAB_PARAM = 'guia';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericSkeleton,
+    GenericSpinner,
     GenericTabs,
     TPipe,
   ],
