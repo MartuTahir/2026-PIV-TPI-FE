@@ -9490,7 +9490,7 @@
     "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
     "importedTitle": "Padrón importado",
     "duplicateEntry": "Ese mail ya está en el padrón del curso.",
-    "addFailed": "No se pudo agregar el mail al padrón.",
+    "addFailed": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
     "intro": {
       "newTemplate": "La plantilla nueva solo necesita la columna",
       "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
@@ -9507,7 +9507,7 @@
       "invalid": "Ingresá un email válido."
     },
     "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
-    "importFailed": "No se pudo enviar el padrón."
+    "importFailed": "Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo."
   },
   "accounting": {
     "nav": {
@@ -11617,6 +11617,7 @@
       "adding": "Agregando...",
       "add": "Agregar alumno",
       "csvErrorTitle": "No se pudo procesar el archivo",
+      "csvFailed": "Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.",
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
@@ -11640,11 +11641,8 @@
       "processed": "Se procesaron {{ processed }} filas y se agregaron {{ added }} alumnos."
     },
     "rosterErrors": {
-      "forbidden": "No tenés permisos para modificar el padrón de este curso.",
-      "rejected": "El backend rechazó el envío. Revisá los datos e intentá nuevamente.",
-      "unavailable": "El servicio de padrón no está disponible. Intentá en unos minutos.",
-      "addStudent": "No se pudo agregar el alumno.",
-      "processCsv": "No se pudo procesar el archivo CSV."
+      "addStudent": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
+      "processCsv": "No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido."
     },
     "enrollments": {
       "aria": "Matrículas del curso",

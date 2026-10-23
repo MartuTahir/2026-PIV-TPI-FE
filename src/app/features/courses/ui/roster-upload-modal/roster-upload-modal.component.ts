@@ -36,7 +36,7 @@ import {
   RosterUploadOutcome,
   isValidInstitutionalEmail,
 } from '../../data-access/roster-upload.models';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
+import { RosterUploadError, RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summary.component';
 
 /**
@@ -422,9 +422,13 @@ export class RosterUploadModalComponent {
           // can skip the refetch when nothing was actually written.
           this.completed.emit({ channel: 'MANUAL', email, result });
         },
-        error: (error: Error) => {
+        error: (error: unknown) => {
           this.manualState.set('error');
-          this.manualError.set(error.message);
+          this.manualError.set(
+            error instanceof RosterUploadError
+              ? error.message
+              : this.i18n.t('courses.rosterErrors.addStudent'),
+          );
         },
       });
   }
@@ -503,9 +507,13 @@ export class RosterUploadModalComponent {
           );
           this.completed.emit({ channel: 'CSV', result });
         },
-        error: (error: Error) => {
+        error: (error: unknown) => {
           this.csvState.set('error');
-          this.csvError.set(error.message);
+          this.csvError.set(
+            error instanceof RosterUploadError
+              ? error.message
+              : this.i18n.t('courses.rosterUpload.csvFailed'),
+          );
         },
       });
   }
