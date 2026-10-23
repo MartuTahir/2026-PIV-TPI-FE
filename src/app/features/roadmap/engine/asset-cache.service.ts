@@ -8,6 +8,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 })
 export class AssetCacheService {
   private disposed = false;
+  private ownsThreeCache = false;
   private readonly loader = new GLTFLoader();
   private readonly gltfCache = new Map<string, GLTF>();
   private readonly inFlightGltfs = new Map<string, Promise<GLTF>>();
@@ -22,6 +23,13 @@ export class AssetCacheService {
   }
 
   private loadGltf(url: string): Promise<GLTF> {
+    this.disposed = false;
+    if (!THREE.Cache.enabled) {
+      // Separate GLTFs often reference the same .bin or texture URL. Share those dependencies too.
+      THREE.Cache.enabled = true;
+      this.ownsThreeCache = true;
+    }
+
     const hit = this.gltfCache.get(url);
     if (hit) return Promise.resolve(hit);
     let pending = this.inFlightGltfs.get(url);
@@ -85,5 +93,10 @@ export class AssetCacheService {
     this.gltfCache.clear();
     this.clipCache.clear();
     this.inFlightGltfs.clear();
+    if (this.ownsThreeCache) {
+      THREE.Cache.clear();
+      THREE.Cache.enabled = false;
+      this.ownsThreeCache = false;
+    }
   }
 }

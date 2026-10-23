@@ -6017,7 +6017,7 @@ export class World3dService {
     this.tabletopBg = null;
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
-    this.requestedBackgrounds.clear();
+    this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
     this.resetJapanState();
     this.stopOcean();
