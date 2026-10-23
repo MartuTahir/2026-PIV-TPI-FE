@@ -157,7 +157,14 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Ese destino está inactivo y no se puede asignar. Activalo o elegí otro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "No hay un destino de ejecución activo para corregir este desafío. Avisá a un administrador para que active uno.",
       "SANDBOX_DRY_RUN_RATE_LIMITED": "Este desafío alcanzó el máximo de pruebas de corrección permitidas por ahora. Esperá un rato y volvé a intentar.",
-      "SANDBOX_DRY_RUN_IN_PROGRESS": "Este desafío ya tiene una prueba de corrección en curso. Esperá a que termine para lanzar otra."
+      "SANDBOX_DRY_RUN_IN_PROGRESS": "Este desafío ya tiene una prueba de corrección en curso. Esperá a que termine para lanzar otra.",
+      "COMMUNITY_READ_ONLY": "Esta comunidad está archivada y solo se puede leer. No podés publicar, comentar ni votar; si necesitás participar, consultalo con un docente.",
+      "COMMUNITY_SELF_VOTE": "No podés votar tu propio contenido. Votá publicaciones o comentarios de otras personas.",
+      "COMMUNITY_ATTACHMENT_TOO_LARGE": "El archivo pesa más de lo permitido. Elegí uno más liviano o comprimilo y volvé a subirlo.",
+      "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "Ese tipo de archivo no se puede adjuntar. Elegí un archivo en un formato admitido y volvé a subirlo.",
+      "COMMUNITY_CHALLENGE_NOT_FOUND": "El desafío que elegiste no existe. Revisá que sea el correcto y volvé a intentar.",
+      "COMMUNITY_CHALLENGE_NOT_PUBLISHED": "Ese desafío todavía no está publicado, así que no se puede usar acá. Esperá a que se publique o elegí otro.",
+      "COMMUNITY_RESOLUTION_NOT_ALLOWED_YET": "Todavía no podés ver la resolución de este desafío. Volvé más tarde, cuando se habilite."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -19023,7 +19030,15 @@
     "errorState": {
       "title": "No pudimos cargar la comunidad",
       "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "notFound": {
+        "title": "No encontramos este hilo",
+        "description": "Puede haber sido eliminado o movido. Volvé a la comunidad o intentá cargarlo de nuevo."
+      },
+      "forbidden": {
+        "title": "No tenés acceso a este hilo",
+        "description": "Este hilo es de una comunidad a la que no pertenecés. Volvé a la comunidad o consultalo con un docente."
+      }
     },
     "forumsError": {
       "title": "Error al cargar los foros",
