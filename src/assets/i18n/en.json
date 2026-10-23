@@ -20367,7 +20367,8 @@
       "noSnapshots": "There are no text snapshots to show.",
       "play": "Play",
       "pause": "Pause",
-      "progress": "Answer playback progress"
+      "progress": "Answer playback progress",
+      "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
     }
   },
   "npcDialogue": {
