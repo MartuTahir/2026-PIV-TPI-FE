@@ -17661,7 +17661,9 @@
         "noCards": "Add at least one test to try.",
         "cardErrors": "Fix the errors of the tests to try.",
         "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
-        "noTarget": "The challenge has no model solution yet."
+        "noTarget": "The challenge has no model solution yet.",
+        "rateLimited": "Test limit reached. You can try again in {{ seconds }} s.",
+        "inProgress": "A run is already in progress. You can try again in {{ seconds }} s."
       },
       "status": {
         "submitting": "Sending the run…",
