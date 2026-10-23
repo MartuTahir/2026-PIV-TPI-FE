@@ -10,14 +10,21 @@ import { ManageMarketHeaderComponent } from './manage-market-header.component';
 describe('ManageMarketHeaderComponent', () => {
   let fixture: ComponentFixture<ManageMarketHeaderComponent>;
 
-  async function render(section: 'store' | 'goals' | 'auctions' | 'analysis'): Promise<void> {
+  async function render(
+    section: 'store' | 'goals' | 'auctions' | 'analysis',
+    options: { courseName?: string | null; coursesLoading?: boolean } = {},
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ManageMarketHeaderComponent],
       providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ManageMarketHeaderComponent);
     fixture.componentRef.setInput('courseId', 'C1');
-    fixture.componentRef.setInput('courseName', 'Programación II · Comisión 2');
+    fixture.componentRef.setInput(
+      'courseName',
+      options.courseName === undefined ? 'Programación II · Comisión 2' : options.courseName,
+    );
+    fixture.componentRef.setInput('coursesLoading', options.coursesLoading ?? false);
     fixture.componentRef.setInput('section', section);
     fixture.componentRef.setInput('courses', [
       { id: 'C1', name: 'Programación II · Comisión 2' },
@@ -66,5 +73,29 @@ describe('ManageMarketHeaderComponent', () => {
       .componentInstance as CourseSwitcherComponent;
     switcher.courseChange.emit('C2');
     expect(picked).toEqual(['C2']);
+  });
+  function heading(): string | undefined {
+    return elementOf(fixture).querySelector('h1')?.textContent?.trim();
+  }
+
+  it('names the course from the course list while its own name loads', async () => {
+    await render('analysis', { courseName: null });
+    expect(heading()).toBe('Análisis · Programación II · Comisión 2');
+  });
+
+  it('keeps the switcher out until the courses load, so it does not jump', async () => {
+    await render('store', { coursesLoading: true });
+    expect(fixture.debugElement.query(By.directive(CourseSwitcherComponent))).toBeNull();
+
+    fixture.componentRef.setInput('coursesLoading', false);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(CourseSwitcherComponent))).not.toBeNull();
+  });
+
+  it('encodes the course id once in the section links', async () => {
+    await render('store');
+    fixture.componentRef.setInput('courseId', 'C 1');
+    fixture.detectChanges();
+    expect(tabs()[1].getAttribute('href')).toBe('/marketplace/manage/C%201/goals');
   });
 });

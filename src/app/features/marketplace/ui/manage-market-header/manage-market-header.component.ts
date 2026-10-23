@@ -91,7 +91,8 @@ export class ManageMarketHeaderComponent {
 
   protected readonly items = computed<GenericNavTabItem[]>(() => {
     this.i18n.lang();
-    const base = `/marketplace/manage/${encodeURIComponent(this.courseId())}`;
+    // RouterLink encodes the URL itself; encoding the id here too would double it.
+    const base = `/marketplace/manage/${this.courseId()}`;
     return SECTIONS.map(section => {
       const path = MANAGE_MARKET_SECTION_PATHS[section];
       return {
