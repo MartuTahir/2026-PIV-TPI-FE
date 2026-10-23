@@ -1,5 +1,6 @@
 <fieldset class="form-section">
   <legend class="section-legend">{{ 'theoryForm.mcLegend' | t }}</legend>
+  <!-- How the chosen mode grades lives in the help beside it, so the form stays short. -->
   <div class="scoring-row">
     <div class="scoring-mode">
       <generic-select
@@ -10,23 +11,40 @@
         [error]="error('criterion.scoring.mode')"
       />
     </div>
-    <p class="section-desc">{{ modeHelp() }}</p>
+    <app-help-hint
+      class="control-help"
+      [iconSize]="20"
+      [title]="'theoryForm.howGraded' | t"
+      [steps]="[modeHelp()]"
+    />
   </div>
   @if (kind() === 'MULTIPLE') {
-    <generic-checkbox
-      class="partial-toggle"
-      [label]="'theoryForm.partialLabel' | t"
-      [description]="'theoryForm.partialDescription' | t"
-      [checked]="partial()"
-      (checkedChange)="partialChanged.emit($event)"
-    />
+    <div class="penalty-row partial-toggle">
+      <generic-checkbox
+        [label]="'theoryForm.partialLabel' | t"
+        [checked]="partial()"
+        (checkedChange)="partialChanged.emit($event)"
+      />
+      <app-help-hint
+        [iconSize]="20"
+        [title]="'theoryForm.partialLabel' | t"
+        [steps]="['theoryForm.partialDescription' | t]"
+      />
+    </div>
   }
-  <generic-checkbox
-    [label]="penaltyLabel()"
-    [description]="'theoryForm.unansweredZero' | t"
-    [checked]="penalty()"
-    (checkedChange)="penaltyChanged.emit($event)"
-  />
+  <!-- A short label; the example and what an unanswered question is worth are in its help. -->
+  <div class="penalty-row">
+    <generic-checkbox
+      [label]="penaltyLabel()"
+      [checked]="penalty()"
+      (checkedChange)="penaltyChanged.emit($event)"
+    />
+    <app-help-hint
+      [iconSize]="20"
+      [title]="penaltyLabel()"
+      [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
+    />
+  </div>
   @if (usesWeights()) {
     <div class="weights-summary">
       @if (weightsValid()) {

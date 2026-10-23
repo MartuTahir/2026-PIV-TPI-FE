@@ -1,6 +1,7 @@
 <app-dry-run-panel
   [phase]="store.dryRun().phase"
   [disabledReason]="disabledReason()"
+  [remainingSeconds]="store.dryRun().cooldown?.remainingSeconds ?? 0"
   [result]="store.dryRun().result"
   [suites]="suites()"
   [error]="store.dryRun().error"

@@ -4,8 +4,21 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { MODULAR_CONFIG_KEY, sanitizeConfigModular } from './avatar-config';
+
+const draftKey = `${MODULAR_CONFIG_KEY}_draft:avatar-student`;
+
+beforeEach(() => {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: TokenStoreService, useValue: { userId: (): string => 'avatar-student' } },
+    ],
+  });
+});
+
+afterEach(() => localStorage.removeItem(draftKey));
 
 describe('AvatarModularService.save', () => {
   afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
@@ -262,5 +275,131 @@ describe('AvatarModularService upload failures', () => {
     expect(puts).toHaveLength(2);
     expect((puts[1] as { avatar: { characterClass: string } }).avatar.characterClass).toBe('Mage');
     expect(srv.saveFailed()).toBe(false);
+  });
+});
+
+describe('AvatarModularService pending local edits', () => {
+  let userId: string;
+  let uploads: Subject<unknown>[];
+  const http = { get: vi.fn(), put: vi.fn() };
+
+  function service(): AvatarModularService {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TokenStoreService, useValue: { userId: (): string => userId } },
+        { provide: HttpGenericService, useValue: http },
+      ],
+    });
+    return TestBed.inject(AvatarModularService);
+  }
+
+  function confirm(index: number): void {
+    uploads[index].next({ data: { avatar: null } });
+    uploads[index].complete();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    userId = 'avatar-student';
+    uploads = [];
+    http.get.mockReset().mockReturnValue(of({ data: { avatar: { characterClass: 'Knight' } } }));
+    http.put.mockReset().mockImplementation(() => {
+      const upload = new Subject<unknown>();
+      uploads.push(upload);
+      return upload.asObservable();
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    localStorage.removeItem(MODULAR_CONFIG_KEY);
+  });
+
+  it('restores the latest edit after a reload and syncs it without another change', async () => {
+    let srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage', pet: 'owl' }));
+    srv.flush();
+    uploads[0].error(new Error('endpoint unavailable'));
+    TestBed.resetTestingModule();
+
+    srv = service();
+    await srv.load();
+    expect(srv.read()?.characterClass).toBe('Mage');
+    expect(srv.read()?.pet).toBe('owl');
+    expect(http.get).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    expect(
+      (http.put.mock.calls[1][1] as { avatar: { characterClass: string } }).avatar.characterClass,
+    ).toBe('Mage');
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+    expect(srv.saveFailed()).toBe(false);
+
+    await srv.load();
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(srv.read()?.characterClass).toBe('Knight');
+  });
+
+  it('keeps a pending edit when the endpoint keeps failing', async () => {
+    localStorage.setItem(draftKey, JSON.stringify({ characterClass: 'Rogue' }));
+    const srv = service();
+    await srv.load();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      vi.advanceTimersByTime(10_000);
+      uploads[attempt].error(new Error('offline'));
+    }
+    expect(srv.read()?.characterClass).toBe('Rogue');
+    expect(localStorage.getItem(draftKey)).not.toBeNull();
+    expect(srv.saveFailed()).toBe(true);
+  });
+
+  it("does not restore or upload another account's pending avatar", async () => {
+    localStorage.setItem(draftKey, JSON.stringify({ characterClass: 'Mage' }));
+    userId = 'another-student';
+    const srv = service();
+    await srv.load();
+    vi.advanceTimersByTime(400);
+    expect(srv.read()?.characterClass).toBe('Knight');
+    expect(http.put).not.toHaveBeenCalled();
+    expect(localStorage.getItem(draftKey)).not.toBeNull();
+  });
+
+  it('waits for an older upload and only clears the draft after the newest edit succeeds', () => {
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage' }));
+    srv.flush();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    srv.flush();
+    expect(uploads).toHaveLength(1);
+    confirm(0);
+    expect(
+      (JSON.parse(localStorage.getItem(draftKey)!) as { characterClass: string }).characterClass,
+    ).toBe('Rogue');
+    expect(uploads).toHaveLength(2);
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+
+  it('ignores an older failed upload instead of retrying it over the latest edit', () => {
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage' }));
+    srv.flush();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    srv.flush();
+    uploads[0].error(new Error('offline'));
+    expect(
+      (http.put.mock.calls[1][1] as { avatar: { characterClass: string } }).avatar.characterClass,
+    ).toBe('Rogue');
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+
+  it('ignores corrupt drafts and loads the server avatar', async () => {
+    localStorage.setItem(draftKey, 'invalid json');
+    const srv = service();
+    await srv.load();
+    expect(srv.read()?.characterClass).toBe('Knight');
+    expect(http.put).not.toHaveBeenCalled();
   });
 });
