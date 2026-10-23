@@ -7013,7 +7013,11 @@
           "sending": "Guardando…",
           "save": "Guardar total",
           "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
-          "reasonRequired": "Contanos el motivo del cambio."
+          "reasonRequired": "Contanos el motivo del cambio.",
+          "maximumUsd": "El total no puede superar {{ maximum }}.",
+          "confirmTitle": "Confirmar nuevo total",
+          "confirmMessage": "Vas a fijar el total de {{ course }} en {{ total }}. Esto cambia lo que el curso puede gastar en IA.",
+          "confirm": "Confirmar total"
         },
         "setBudgetEmpty": "Sin curso para editar"
       },

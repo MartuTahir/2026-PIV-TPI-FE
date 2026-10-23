@@ -75,14 +75,46 @@ describe('SetCourseBudgetDrawerComponent', () => {
     );
   });
 
+  /** Accepts the confirmation dialog, as the admin's click on its confirm button does. */
+  function confirm(): void {
+    (component as unknown as { send(): void }).send();
+  }
+
   it('emits the payload with the amount as an exact string when both fields are valid', () => {
     // GIVEN / WHEN
     setAmount('50.0000');
     setReason('Cuatrimestre 2026');
     save();
 
+    // THEN: nothing is sent until the admin confirms
+    expect(submitted).toEqual([]);
+    expect(component.confirmOpen()).toBe(true);
+
+    // WHEN
+    confirm();
+
     // THEN
     expect(submitted).toEqual([{ totalUsd: '50.0000', reason: 'Cuatrimestre 2026' }]);
+  });
+
+  it('does not open the confirmation nor emit with a total over the ceiling', () => {
+    // GIVEN / WHEN
+    setAmount('100000000');
+    setReason('vale');
+    save();
+
+    // THEN
+    expect(component.confirmOpen()).toBe(false);
+    expect(submitted).toEqual([]);
+    expect(component.amountError()).not.toBe('');
+  });
+
+  it('accepts the ceiling itself', () => {
+    // GIVEN / WHEN
+    setAmount('99999999.9999');
+
+    // THEN
+    expect(component.amountError()).toBe('');
   });
 
   it('does not emit again while the mutation is in flight (Enter double submit)', () => {
@@ -148,6 +180,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
     setAmount('  16.75  ');
     setReason('  Ajuste  ');
     save();
+    confirm();
 
     // THEN
     expect(submitted).toEqual([{ totalUsd: '16.75', reason: 'Ajuste' }]);

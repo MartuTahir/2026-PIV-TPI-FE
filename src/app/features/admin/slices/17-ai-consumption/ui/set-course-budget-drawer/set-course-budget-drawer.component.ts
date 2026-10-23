@@ -9,12 +9,18 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericDrawer, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericConfirmModal,
+  GenericDrawer,
+  GenericInput,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { isValidUsdAmount } from '../../data-access/decimal-usd';
+import { compareUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
 import { CourseBudgetRequest } from '../../data-access/ai-consumption.models';
 import { courseLabelOf } from '../../data-access/ai-consumption-format';
 
@@ -23,6 +29,15 @@ export const REASON_MAX_LENGTH = 500;
 
 /** Translation key of the "amount is not a valid shape" message. */
 export const INVALID_AMOUNT_KEY = 'admin.aiConsumption.users.budget.invalidAmount';
+
+/** Translation key of the "amount is over the ceiling" message. */
+export const MAXIMUM_USD_KEY = 'admin.aiConsumption.users.budget.maximumUsd';
+
+/** Highest total an admin can set: eight integer digits and four decimals. */
+export const MAX_TOTAL_USD = '99999999.9999';
+
+/** Longest text the amount field accepts (`MAX_TOTAL_USD`). */
+export const AMOUNT_MAX_LENGTH = MAX_TOTAL_USD.length;
 
 /** Translation key of the "reason is mandatory" message. */
 export const REASON_REQUIRED_KEY = 'admin.aiConsumption.users.budget.reasonRequired';
@@ -41,6 +56,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericDrawer,
     GenericInput,
     GenericTextarea,
@@ -72,6 +88,8 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
           [value]="amount()"
           [error]="amountError()"
           [placeholder]="'admin.aiConsumption.users.budget.totalPlaceholder' | t"
+          inputmode="decimal"
+          [maxlength]="amountMaxLength"
           (valueChange)="amount.set($event)"
         />
 
@@ -113,6 +131,15 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
         </generic-button>
       </div>
     </generic-drawer>
+
+    <generic-confirm-modal
+      [(open)]="confirmOpen"
+      [title]="'admin.aiConsumption.users.budget.confirmTitle' | t"
+      [message]="confirmMessage()"
+      [confirmLabel]="'admin.aiConsumption.users.budget.confirm' | t"
+      [cancelLabel]="'admin.aiConsumption.users.budget.cancel' | t"
+      (confirmed)="send()"
+    />
   `,
   styleUrl: './set-course-budget-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -147,7 +174,12 @@ export class SetCourseBudgetDrawerComponent {
   /** Maximum length of the reason, bound to the textarea. */
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
+  /** Maximum length of the amount, bound to the input. */
+  protected readonly amountMaxLength = AMOUNT_MAX_LENGTH;
+
   readonly amount = signal('');
+  /** Whether the "are you sure" dialog is open. */
+  readonly confirmOpen = signal(false);
   readonly reason = signal('');
   /** True once the admin tried to send; the field errors appear after a first attempt. */
   readonly submitAttempted = signal(false);
@@ -160,6 +192,7 @@ export class SetCourseBudgetDrawerComponent {
     effect(() => {
       if (this.open()) {
         this.amount.set('');
+        this.confirmOpen.set(false);
         this.reason.set('');
         this.submitAttempted.set(false);
         this.reasonTouched.set(false);
@@ -174,6 +207,11 @@ export class SetCourseBudgetDrawerComponent {
     if (value && !isValidUsdAmount(value)) {
       return this.i18n.t(INVALID_AMOUNT_KEY);
     }
+    if (value && compareUsd(value, MAX_TOTAL_USD) > 0) {
+      return this.i18n.t(MAXIMUM_USD_KEY, {
+        maximum: formatUsd(MAX_TOTAL_USD, this.i18n.locale()),
+      });
+    }
     if (min && isBelowMinimum(value, min)) {
       return this.i18n.t(MINIMUM_USD_KEY, { minimum: min });
     }
@@ -187,6 +225,14 @@ export class SetCourseBudgetDrawerComponent {
     }
     return this.reason().trim() === '' ? this.i18n.t(REASON_REQUIRED_KEY) : '';
   });
+
+  /** Text of the confirmation: the exact total and the course it applies to. */
+  protected readonly confirmMessage = computed(() =>
+    this.i18n.t('admin.aiConsumption.users.budget.confirmMessage', {
+      course: this.courseLabel(),
+      total: formatUsd(this.amount().trim(), this.i18n.locale()),
+    }),
+  );
 
   /** Marks the reason as touched, so its error appears once the admin moved on from it. */
   protected onReasonChange(value: string): void {
@@ -205,7 +251,7 @@ export class SetCourseBudgetDrawerComponent {
   });
 
   /**
-   * Emits the payload when the client-side validation passes. A submission already in flight is
+   * Opens the confirmation when the client-side validation passes; `send` emits the payload. A submission already in flight is
    * ignored (the Enter key fires the form while the buttons are disabled), so one request at a
    * time: without an Idempotency-Key a double submit would mint two budget versions. Marking the
    * form submitted shows the field errors even when nothing was typed.
@@ -216,9 +262,19 @@ export class SetCourseBudgetDrawerComponent {
       return;
     }
     const value = this.amount().trim();
-    if (!isValidUsdAmount(value) || this.reason().trim() === '') {
+    if (
+      !isValidUsdAmount(value) ||
+      compareUsd(value, MAX_TOTAL_USD) > 0 ||
+      this.reason().trim() === ''
+    ) {
       return;
     }
+    this.confirmOpen.set(true);
+  }
+
+  /** The admin confirmed the total: emits the payload. */
+  protected send(): void {
+    const value = this.amount().trim();
     this.submitted.emit({ totalUsd: value, reason: this.reason().trim() });
   }
 }
