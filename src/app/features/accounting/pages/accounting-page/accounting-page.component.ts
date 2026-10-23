@@ -53,6 +53,12 @@ import {
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import {
+  MovementItemService,
+  matchPurchaseOrders,
+  toMovementItem,
+} from '../../data-access/movement-item';
+import type { BackendMarketOrder } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -124,6 +130,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
+  private readonly movementItems = inject(MovementItemService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -326,6 +333,31 @@ export class AccountingPageComponent {
   private logLoadError(read: 'courses' | 'course', error: AccountingLoadError | undefined): void {
     if (error) {
       this.logger.error(`[Accounting] The ${read} could not be loaded`, error);
+  /** Movement whose detail is open in the full list. */
+  private readonly openMovement = signal<WalletMovement | null>(null);
+  /** True once a purchase was opened: the Mercado orders are only read from then on. */
+  private readonly ordersWanted = signal(false);
+  private readonly ordersResource = this.movementItems.ordersResource(() =>
+    this.ordersWanted() ? this.courseId() : undefined,
+  );
+  /** Mercado order of each purchase of the period, by movement id. */
+  private readonly purchaseOrders = computed(() =>
+    this.ordersResource.hasValue()
+      ? matchPurchaseOrders(this.movements(), this.ordersResource.value().content)
+      : new Map<string, BackendMarketOrder>(),
+  );
+  /** Item the open purchase bought; null while it loads, or when no order matches it. */
+  protected readonly openItem = computed(() => {
+    const movement = this.openMovement();
+    const order = movement ? this.purchaseOrders().get(movement.id) : undefined;
+    return order ? toMovementItem(order) : null;
+  });
+  protected readonly openItemLoading = computed(() => this.ordersResource.isLoading());
+
+  protected onMovementOpened(movement: WalletMovement | null): void {
+    this.openMovement.set(movement);
+    if (movement?.orderId) {
+      this.ordersWanted.set(true);
     }
   }
 

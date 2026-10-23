@@ -2506,8 +2506,8 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Billetera",
-      "wallet": "Billetera",
-      "community": "Comunidad"
+      "community": "Comunidad",
+      "wallet": "Billetera"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -9456,7 +9456,10 @@
         "date": "Fecha y hora",
         "amount": "Monto",
         "status": "Estado",
-        "reversed": "Revertido"
+        "reversed": "Revertido",
+        "item": "Ítem adquirido",
+        "itemFallback": "Ítem del Mercado",
+        "itemLoading": "Cargando el ítem adquirido"
       },
       "resource": "Recurso",
       "resources": {
@@ -10025,7 +10028,8 @@
       "xpTitle": "Nivel y experiencia",
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
-      "chat": "Chat"
+      "chat": "Chat",
+      "xp": "XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -12278,6 +12282,17 @@
       "retry": "Reintentar"
     },
     "aiSettings": {
+      "agent": {
+        "title": "Agente del curso",
+        "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
+        "switch": "El agente responde en el canal y en los foros",
+        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "turnedOn": "El agente quedó encendido en el curso",
+        "turnedOff": "El agente quedó apagado en el curso",
+        "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
+        "loadError": "No se pudo leer si el agente está encendido.",
+        "retry": "Reintentar"
+      },
       "title": "IA del curso",
       "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
       "loading": "Cargando el curso…",
@@ -18163,7 +18178,46 @@
       "website": "Sitio web"
     }
   },
+  "agent": {
+    "name": "Agente",
+    "badge": "IA del curso",
+    "suggestionRole": "Asistente del curso",
+    "sources": {
+      "title": "Fuentes",
+      "page": "pág. {{ page }}"
+    },
+    "chat": {
+      "thinking": "El agente está preparando una respuesta…",
+      "noticeTitle": "El agente no respondió",
+      "dismiss": "Entendido"
+    },
+    "unavailable": {
+      "BLOCKED": "Su respuesta no pasó la moderación del curso.",
+      "DISCARDED": "El agente no está disponible en este curso.",
+      "QUOTA_EXCEEDED": "Llegaste al límite de consultas al agente por hoy.",
+      "LOOP_SUSPECTED": "Hubo demasiadas menciones seguidas. Esperá unos minutos.",
+      "FAILED": "El agente no está disponible ahora. Probá más tarde.",
+      "TIMEOUT": "El agente tardó demasiado. Probá de nuevo.",
+      "retryAfter": "Probá de nuevo en {{ minutes }} min."
+    }
+  },
   "community": {
+    "agentNote": {
+      "label": "Nota del agente",
+      "mention": "Mencionar al agente",
+      "mentionHint": "Escribí @agente y el agente del curso responde con el material del curso, citando las fuentes. Su nota no cuenta como respuesta.",
+      "status": {
+        "PENDING": "El agente está preparando su nota…",
+        "READY": "El agente no encontró esto en el material del curso.",
+        "BLOCKED": "El agente no pudo responder esto.",
+        "DISCARDED": "El agente no está disponible en este curso.",
+        "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
+        "FAILED": "El agente no está disponible ahora. Probá más tarde."
+      },
+      "announce": {
+        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
+      }
+    },
     "attachments": {
       "title": "Archivos adjuntos",
       "description": "Agregá archivos de código, texto, JSON, ZIP o imágenes. Te quedan {{ remaining }} lugares.",
