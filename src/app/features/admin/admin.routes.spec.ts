@@ -472,10 +472,10 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
 const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'users/new', capability: 'createUsers' },
-  { path: 'settings', capability: 'editGlobalConfig' },
-  { path: 'parameters', capability: 'editGlobalConfig' },
-  { path: 'parameters/:key/history', capability: 'editGlobalConfig' },
-  { path: 'llm/providers', capability: 'editGlobalConfig' },
+  { path: 'settings', capability: 'manageSystemSettings' },
+  { path: 'parameters', capability: 'readParameters' },
+  { path: 'parameters/:key/history', capability: 'readParameters' },
+  { path: 'llm/providers', capability: 'viewAiProviders' },
 ];
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
@@ -483,6 +483,7 @@ interface GuardStoreStub {
   isAuthenticated: () => boolean;
   roles: () => Role[];
   isAdmin: () => boolean;
+  organizationId: () => string | null;
   hasAnyRole: (allowed: Role[]) => boolean;
   accountStatus: () => 'ACTIVE';
   mustChangePassword: () => boolean;
@@ -494,6 +495,7 @@ function stubStoreForGuards(authenticated: boolean, roles: Role[]): GuardStoreSt
     isAuthenticated: () => authenticated,
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
+    organizationId: () => 'org-tup',
     hasAnyRole: allowed => roles.some(role => allowed.includes(role)),
     accountStatus: () => 'ACTIVE',
     mustChangePassword: () => false,

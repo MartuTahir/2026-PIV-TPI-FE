@@ -43,7 +43,7 @@ export const ADMIN_ROUTES: Routes = [
       // 04-parameter-history (ADMIN-only, as GET /parameters/{key}/history)
       {
         path: 'parameters/:key/history',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('readParameters')],
         loadComponent: () =>
           import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
             m => m.ParameterHistoryPageComponent,
@@ -52,7 +52,7 @@ export const ADMIN_ROUTES: Routes = [
       // 01-parameters-catalog (editing global configuration is ADMIN-only)
       {
         path: 'parameters',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('readParameters')],
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
@@ -61,7 +61,7 @@ export const ADMIN_ROUTES: Routes = [
       // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key})
       {
         path: 'settings',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('manageSystemSettings')],
         canDeactivate: [unsavedSettingsGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
@@ -80,7 +80,7 @@ export const ADMIN_ROUTES: Routes = [
       // 09-llm-providers (editing global configuration is ADMIN-only)
       {
         path: 'llm/providers',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiProviders')],
         loadComponent: () =>
           import('./slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component').then(
             m => m.LlmProvidersPageComponent,
@@ -89,7 +89,7 @@ export const ADMIN_ROUTES: Routes = [
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiModels')],
         loadComponent: () =>
           import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
             m => m.LlmModelsPageComponent,
@@ -98,14 +98,14 @@ export const ADMIN_ROUTES: Routes = [
       // Placeholder, ADMIN-only; golden set test cases will live in 12-golden-set-cases
       {
         path: 'llm/golden-set/cases',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Casos del golden set' },
       },
       // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
       {
         path: 'llm/golden-set/profile',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
           import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
             m => m.GoldenSetProfilePageComponent,
@@ -115,7 +115,7 @@ export const ADMIN_ROUTES: Routes = [
       // 13-golden-set-runs (ADMIN-only)
       {
         path: 'llm/golden-set/runs',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
           import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
             m => m.GoldenSetRunsPageComponent,
@@ -125,7 +125,7 @@ export const ADMIN_ROUTES: Routes = [
       // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
       {
         path: 'llm/golden-set/governance',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
           import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
             m => m.CalibrationGovernancePageComponent,
@@ -136,7 +136,7 @@ export const ADMIN_ROUTES: Routes = [
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
       {
         path: 'llm/golden-set/rubric-templates',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiRubricTemplates')],
         loadComponent: () =>
           import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
             m => m.RubricTemplatesPageComponent,
@@ -145,7 +145,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'llm/golden-set/rubric-templates/:id',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiRubricTemplates')],
         loadComponent: () =>
           import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
             m => m.RubricTemplateEditorPageComponent,
@@ -156,7 +156,7 @@ export const ADMIN_ROUTES: Routes = [
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {
         path: 'ai-consumption',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component').then(
             m => m.AiConsumptionSummaryComponent,
@@ -165,7 +165,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/providers',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component').then(
             m => m.ConsumptionProvidersPageComponent,
@@ -174,7 +174,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/domains/:domain',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
@@ -183,7 +183,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/domains',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
             m => m.DomainsRankingPageComponent,
@@ -192,7 +192,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/timeseries',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
             m => m.AiConsumptionTimeseriesPageComponent,
@@ -201,7 +201,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/users',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
             m => m.AiConsumptionUsersPageComponent,
@@ -248,7 +248,7 @@ export const ADMIN_ROUTES: Routes = [
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)
       {
         path: 'reports/kpis',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewPlatformKpis')],
         loadComponent: () =>
           import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
             m => m.KpiDashboardPageComponent,
@@ -258,7 +258,7 @@ export const ADMIN_ROUTES: Routes = [
       // lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR out.
       {
         path: 'reports/builder',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('useReportBuilder')],
         loadComponent: () =>
           import('./slices/15-report-builder/pages/report-builder-page/report-builder-page.component').then(
             m => m.ReportBuilderPageComponent,
@@ -267,7 +267,7 @@ export const ADMIN_ROUTES: Routes = [
       // 14-alerts (HU14 / 14-T3): alert thresholds and active alerts monitoring (ADMIN-only)
       {
         path: 'alerts',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAlerts')],
         loadComponent: () =>
           import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
             m => m.AlertsPageComponent,

@@ -21,7 +21,7 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
 @Injectable()
 export class BackofficeStatusService {
   private readonly permissions = inject(PermissionsService);
-  private readonly canReadHealth = this.permissions.can('editGlobalConfig');
+  private readonly canReadHealth = this.permissions.can('viewAlerts');
   private readonly canReadFreshness = this.permissions.can('followSourcesFreshness');
 
   /** Alerts that are still open (`GET /backoffice/alerts?status=ACTIVE`). */

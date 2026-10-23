@@ -31,6 +31,7 @@ const RULES = {
   authorChallenges: ['PROFESSOR'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Creating a subject (course base): Course answers POST `/course/course-base` to GESTOR and ADMIN. */
@@ -48,7 +49,29 @@ const RULES = {
   inviteUsers: ['ADMIN', 'GESTOR'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   resolveWhitelistRequests: ['ADMIN', 'GESTOR'],
+  /**
+   * The "whole platform" mode of the Backoffice (home KPIs, report builder scope): no catalogue
+   * code tells an organization-wide view from a course-scoped one, so this one stays on the role.
+   */
   editGlobalConfig: ['ADMIN'],
+  /** Organization parameters (backend `backoffice.parameter.read`; PROFESSOR may read too). */
+  readParameters: ['ADMIN'],
+  /** Writing parameters and their definitions; the parameters page is read-only without it. */
+  manageParameters: ['ADMIN'],
+  /** System settings: only the write has a code (reads are open to any signed-in account). */
+  manageSystemSettings: ['ADMIN'],
+  /** Organization alerts and their thresholds. */
+  viewAlerts: ['ADMIN'],
+  /** The platform KPI board (CSAT). */
+  viewPlatformKpis: ['ADMIN'],
+  /** The dynamic report builder and its exports. */
+  useReportBuilder: ['ADMIN'],
+  /** AI monitoring: providers/credentials, evaluator models, consumption, calibration, rubrics. */
+  viewAiProviders: ['ADMIN'],
+  viewAiModels: ['ADMIN'],
+  viewAiConsumption: ['ADMIN'],
+  viewAiCalibration: ['ADMIN'],
+  viewAiRubricTemplates: ['ADMIN'],
   /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
   manageTerms: ['ADMIN'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
@@ -165,6 +188,31 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformAccess: ['platform.access.write'],
   managePlatformPacks: ['platform.pack.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
+  requestWhitelist: ['users.whitelist-requests.write'],
+  managePersonalAiKeys: ['llm.provider-credential.write'],
+  correctAttempts: ['engine-challenge.attempt.grade'],
+  manageCourseCatalog: ['market.catalog-management.read'],
+  editCourseCatalog: ['market.offer.write', 'market.goal.write'],
+  viewOwnInventory: ['accounting.inventory.read'],
+  viewOwnAttempts: ['engine-challenge.my-attempt.read'],
+  viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
+  configureAutoGrading: ['sandbox.grading-profile.read'],
+  listOwnCohorts: ['course.cohort.read'],
+  readCohortById: ['course.cohort.read'],
+  pickTeacherPanelCourse: ['course.cohort.read'],
+  viewCourseAttempts: ['engine-challenge.course-attempt.read'],
+  followSourcesFreshness: ['backoffice.ingestion.read'],
+  readParameters: ['backoffice.parameter.read', 'backoffice.parameters.write'],
+  manageParameters: ['backoffice.parameters.write'],
+  manageSystemSettings: ['backoffice.settings.write'],
+  viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  viewPlatformKpis: ['backoffice.csat.read'],
+  useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
+  viewAiProviders: ['llm.provider.read', 'llm.provider.write'],
+  viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
+  viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
+  viewAiCalibration: ['llm.calibrations.read'],
+  viewAiRubricTemplates: ['llm.rubric.read'],
 };
 
 /** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */
@@ -176,6 +224,14 @@ const BACKOFFICE_ENTRY_PERMISSIONS: readonly string[] = [
   'users.pack.read',
   'users.access.read',
   'backoffice.reports.read',
+  'backoffice.parameter.read',
+  'backoffice.alerts.read',
+  'backoffice.csat.read',
+  'llm.provider.read',
+  'llm.catalog.read',
+  'llm.consumption.read',
+  'llm.calibrations.read',
+  'llm.rubric.read',
 ];
 
 /** Derived, never hand-written: a new rule is covered by the specs for free. */

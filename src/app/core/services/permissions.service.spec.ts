@@ -100,6 +100,17 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageWhitelist',
     'resolveWhitelistRequests',
     'editGlobalConfig',
+    'readParameters',
+    'manageParameters',
+    'manageSystemSettings',
+    'viewAlerts',
+    'viewPlatformKpis',
+    'useReportBuilder',
+    'viewAiProviders',
+    'viewAiModels',
+    'viewAiConsumption',
+    'viewAiCalibration',
+    'viewAiRubricTemplates',
     'manageTerms',
     'editCourseCatalog',
     'createSubject',
@@ -465,6 +476,63 @@ describe('PermissionsService · resource-level rules', () => {
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
         'readPlatformAccounts',
       ),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · capabilities decided by the catalogue', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const MAPPED: readonly [Capability, string][] = [
+    ['viewAiProviders', 'llm.provider.read'],
+    ['viewAiModels', 'llm.catalog.read'],
+    ['viewAiConsumption', 'llm.consumption.read'],
+    ['viewAiCalibration', 'llm.calibrations.read'],
+    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['readParameters', 'backoffice.parameter.read'],
+    ['manageParameters', 'backoffice.parameters.write'],
+    ['manageSystemSettings', 'backoffice.settings.write'],
+    ['viewAlerts', 'backoffice.alerts.read'],
+    ['viewPlatformKpis', 'backoffice.csat.read'],
+    ['useReportBuilder', 'backoffice.reports.read'],
+    ['manageCourseCatalog', 'market.catalog-management.read'],
+    ['editCourseCatalog', 'market.offer.write'],
+    ['requestWhitelist', 'users.whitelist-requests.write'],
+    ['managePersonalAiKeys', 'llm.provider-credential.write'],
+    ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['viewOwnInventory', 'accounting.inventory.read'],
+    ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
+    ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
+    ['configureAutoGrading', 'sandbox.grading-profile.read'],
+    ['listOwnCohorts', 'course.cohort.read'],
+    ['readCohortById', 'course.cohort.read'],
+    ['pickTeacherPanelCourse', 'course.cohort.read'],
+    ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
+  ];
+
+  for (const [capability, code] of MAPPED) {
+    it(`${capability} follows ${code} once the snapshot is ready, whatever the role`, () => {
+      expect(permissionsFor('STUDENT', 'ready', [code]).can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
+    });
+  }
+
+  it('keeps the role fallback of the AI monitoring while the snapshot is not ready', () => {
+    expect(permissionsFor('ADMIN', 'error').can('viewAiConsumption')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'error').can('viewAiConsumption')).toBe(false);
+  });
+
+  it('opens source freshness with backoffice.ingestion.read only without organization', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read'], null).can(
+        'followSourcesFreshness',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
     ).toBe(false);
   });
 });

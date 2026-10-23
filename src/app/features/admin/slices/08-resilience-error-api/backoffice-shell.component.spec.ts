@@ -261,7 +261,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need editGlobalConfig, so the terms are left alone.
+      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
       const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
 
       expect(tabButtons(host)).toEqual([]);
