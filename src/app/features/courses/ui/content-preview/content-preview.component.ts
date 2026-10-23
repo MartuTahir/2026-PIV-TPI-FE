@@ -92,37 +92,7 @@ const TABLE_PAGE_SIZE = 25;
       }
     }
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--space-3);
-    }
-    .viewer {
-      display: block;
-      width: 100%;
-    }
-    .viewer-frame {
-      height: 80vh;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-    }
-    .viewer-video {
-      aspect-ratio: 16 / 9;
-      height: auto;
-      max-height: 80vh;
-      border: 0;
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-    }
-    .viewer-image {
-      max-height: 80vh;
-      object-fit: contain;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-    }
-  `,
+  styleUrl: './content-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContentPreviewComponent {
