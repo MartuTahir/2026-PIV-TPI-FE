@@ -5600,6 +5600,8 @@
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
       "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
+      "progressLabel": "Review progress",
+      "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
       "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
       "importButton": "Import to the bank",
       "confirm": {
@@ -5717,6 +5719,7 @@
       "materialEmpty": "This course has no material for question generation",
       "materialHint": "You can select course documents here once they are uploaded.",
       "submitError": "The request could not be sent",
+      "progressLabel": "Request progress",
       "followedHeading": "Request status",
       "followedError": "We could not check the status of the request",
       "checkAgain": "Check again",
@@ -19313,5 +19316,11 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
+  },
+  "aiTutor": {
+    "chatPage": {
+      "title": "Chat with the AI Tutor",
+      "sampleData": "Sample data. Replace it once the real API contract exists."
+    }
   }
 }

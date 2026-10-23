@@ -29,6 +29,40 @@ const question = (overrides: Partial<DraftQuestion> = {}): DraftQuestion => ({
   ...overrides,
 });
 
+describe('DraftQuestionCardComponent status strip', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [DraftQuestionCardComponent],
+    });
+  });
+
+  it.each(['PENDING', 'APPROVED', 'DISCARDED'] as const)(
+    'exposes the %s review status to the styles',
+    status => {
+      const fixture = TestBed.createComponent(DraftQuestionCardComponent);
+      fixture.componentRef.setInput('question', question({ reviewStatus: status }));
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('article')
+          ?.getAttribute('data-status'),
+      ).toBe(status);
+    },
+  );
+
+  it('keeps the status as a text label, not only as a color', () => {
+    const fixture = TestBed.createComponent(DraftQuestionCardComponent);
+    fixture.componentRef.setInput('question', question({ reviewStatus: 'APPROVED' }));
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-badge')?.textContent,
+    ).toMatch(/\S/);
+  });
+});
+
 describe('DraftQuestionCardComponent (HU86)', () => {
   let fixture: ComponentFixture<DraftQuestionCardComponent>;
   let actions: DraftQuestionAction[];
