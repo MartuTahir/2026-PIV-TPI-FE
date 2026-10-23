@@ -29,6 +29,7 @@ export function courseMarketContextDouble(
       courseFailed: () => options.failed ?? signal(false),
       retryCourse: () => options.retry?.(),
       canSeeOwnInventory: signal(true),
+      canManageCatalog: signal(false),
     },
   };
 }

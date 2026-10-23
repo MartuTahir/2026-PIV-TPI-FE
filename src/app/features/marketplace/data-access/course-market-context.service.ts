@@ -41,6 +41,9 @@ export class CourseMarketContextService {
   /** Whether the hub offers the own-inventory section (students only). */
   readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
+  /** Whether the hub offers the catalog management screens (professors). */
+  readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
+
   /** Courses whose lookup failed and has not been retried or answered since. */
   private readonly failures = signal<ReadonlySet<string>>(new Set());
 
