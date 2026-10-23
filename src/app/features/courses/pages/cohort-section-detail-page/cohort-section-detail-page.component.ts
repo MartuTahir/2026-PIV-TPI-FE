@@ -26,6 +26,7 @@ import {
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SectionResponse,
@@ -477,9 +478,13 @@ export class CohortSectionDetailPageComponent {
           this.isCreateSubsectionOpen.set(false);
           this.sectionsResource.reload();
         },
-        error: () =>
+        error: (error: unknown) =>
           this.subsectionCreateError.set(
-            this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            userErrorMessage(
+              error,
+              this.i18n,
+              this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            ),
           ),
       });
   }

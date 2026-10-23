@@ -176,7 +176,11 @@ export class CoursesService {
 
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
-    return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+    return this.httpService.patch<void>(
+      `/course/course-cohorts/${cohortId}/deactivate`,
+      {},
+      inlineErrorOptions(),
+    );
   }
 
   /** Retrieves the safe Git configuration of a Course Cohort. */

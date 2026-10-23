@@ -231,6 +231,8 @@ describe('CoursesService', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
+    // Both screens that remove a course show the failure themselves, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries available professors', () => {

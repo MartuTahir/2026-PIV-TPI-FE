@@ -43,6 +43,7 @@ import {
   errorDetail,
   errorStatus,
   nameConflictOf,
+  userErrorMessage,
 } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import {
@@ -155,24 +156,19 @@ function configurationErrorKey(error: unknown): string {
   }
 }
 
-/** Backend message for a failed removal, or a translated fallback. */
-function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'message' in body &&
-    typeof body.message === 'string'
-  ) {
-    return body.message;
-  }
-  if (error.status === 403) {
-    return i18n.t('courses.settings.deleteErrors.forbidden');
-  }
-  if (error.status === 409) {
-    return i18n.t('courses.settings.deleteErrors.conflict');
-  }
-  return i18n.t('courses.settings.deleteErrors.generic');
+/**
+ * Message for a failed removal: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. Never the backend `message`/`detail`.
+ */
+function deleteCohortErrorMessage(error: unknown, i18n: I18nPort): string {
+  return userErrorMessage(error, i18n, i18n.t(deleteCohortErrorKey(errorStatus(error))));
+}
+
+/** Screen text for a removal failure without a known code. */
+function deleteCohortErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.deleteErrors.forbidden';
+  if (status === 409) return 'courses.settings.deleteErrors.conflict';
+  return 'courses.settings.deleteErrors.generic';
 }
 
 /** Settings container for lifecycle operations on the current Course Cohort. */

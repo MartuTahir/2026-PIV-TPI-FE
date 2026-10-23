@@ -13722,7 +13722,7 @@
       "addResource": "+ Add an activity or resource",
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
-      "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "createSubsectionError": "Couldn't create the subsection. Check the title and try again; if it keeps happening, reload the page.",
       "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
@@ -24166,11 +24166,11 @@
       "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
       "loading": "Loading pending surveys...",
       "errorTitle": "Error loading surveys",
+      "loadError": "We couldn't load your pending surveys. Select Retry; if it keeps happening, try again in a few minutes.",
       "retry": "Retry",
       "emptyTitle": "You're all caught up!",
       "emptyDescription": "You have no pending surveys to complete right now.",
-      "startSurvey": "Complete evaluation",
-      "loadError": "The pending surveys could not be loaded."
+      "startSurvey": "Complete evaluation"
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",

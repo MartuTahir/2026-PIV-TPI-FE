@@ -13722,7 +13722,7 @@
       "addResource": "+ Añadir una actividad o recurso",
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
-      "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "createSubsectionError": "No se pudo crear la subsección. Revisá el título y volvé a intentar; si sigue pasando, recargá la página.",
       "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
@@ -24166,11 +24166,11 @@
       "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
       "loading": "Cargando encuestas pendientes...",
       "errorTitle": "Error al cargar las encuestas",
+      "loadError": "No pudimos cargar las encuestas pendientes. Tocá Reintentar; si sigue pasando, probá de nuevo en unos minutos.",
       "retry": "Reintentar",
       "emptyTitle": "¡Estás al día!",
       "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
-      "startSurvey": "Completar evaluación",
-      "loadError": "No se pudieron cargar las encuestas pendientes."
+      "startSurvey": "Completar evaluación"
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",

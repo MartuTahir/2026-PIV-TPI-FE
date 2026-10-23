@@ -1135,6 +1135,45 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isDeleting()).toBe(false);
   });
 
+  it('never shows the backend message when removing the course fails', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Course Cohort cohort-1 has active enrollments' },
+          }),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
+  });
+
+  it('explains a refused removal that arrives as a problem without a code', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              detail: 'User is not the owner of Course Cohort cohort-1',
+              instance: '/course/course-cohorts/cohort-1/deactivate',
+              requestId: 'req-1',
+            },
+            null,
+          ),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No tenés permisos para dar de baja este curso.');
+  });
+
   it('does nothing when there is no active cohort', () => {
     facade.setCohort(null);
 
