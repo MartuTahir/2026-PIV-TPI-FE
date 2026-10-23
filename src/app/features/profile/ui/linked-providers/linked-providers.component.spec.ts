@@ -194,7 +194,7 @@ describe('LinkedProvidersComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith(
-      'No pudimos completar la acción con GitLab. Revisá tu conexión y probá de nuevo.',
+      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
     );
   });
 
@@ -205,7 +205,7 @@ describe('LinkedProvidersComponent', () => {
     fixture.detectChanges();
 
     expect(toastError).toHaveBeenCalledWith(
-      'No pudimos completar la acción con GitLab. Revisá tu conexión y probá de nuevo.',
+      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
     );
   });
 

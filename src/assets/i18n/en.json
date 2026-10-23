@@ -3458,7 +3458,7 @@
       "unavailable": "{{ provider }} is not available right now.",
       "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
       "accountTaken": "This {{ provider }} is already used by another account.",
-      "genericError": "We couldn't complete the action with {{ provider }}. Check your connection and try again.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3591,7 +3591,7 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't record the withdrawal of your acceptance. Your acceptance is still in effect; try again in a few minutes."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
     },
     "signOut": {
       "title": "Sign out",
@@ -3650,8 +3650,8 @@
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
         "unavailable": "We could not save the photo right now. Try again later.",
-        "failed": "We couldn't upload the photo. Check your connection and try again.",
-        "removeFailed": "We couldn't remove the photo. Check your connection and try again."
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
       "hint": "JPG, PNG or WebP · up to 5 MB",

@@ -3458,7 +3458,7 @@
       "unavailable": "{{ provider }} no está disponible ahora.",
       "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
       "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
-      "genericError": "No pudimos completar la acción con {{ provider }}. Revisá tu conexión y probá de nuevo.",
+      "genericError": "No pudimos completar la acción con {{ provider }}. Probá de nuevo más tarde.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
@@ -3591,7 +3591,7 @@
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
       "revokeCancel": "Cancelar",
-      "revokeFailed": "No pudimos registrar el retiro de tu aceptación. Tu aceptación sigue vigente; probá de nuevo en unos minutos."
+      "revokeFailed": "No pudimos confirmar si se registró el retiro de tu aceptación. Actualizá la página o volvé a iniciar sesión para ver el estado antes de intentarlo de nuevo."
     },
     "signOut": {
       "title": "Cerrar sesión",
@@ -3650,8 +3650,8 @@
         "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
         "invalid": "El archivo no es una imagen válida. Probá con otra.",
         "unavailable": "No pudimos guardar la foto ahora. Probá de nuevo en un rato.",
-        "failed": "No pudimos subir la foto. Revisá tu conexión y probá de nuevo.",
-        "removeFailed": "No pudimos quitar la foto. Revisá tu conexión y probá de nuevo."
+        "failed": "No pudimos subir la foto. Probá de nuevo; si sigue fallando, revisá tu conexión.",
+        "removeFailed": "No pudimos quitar la foto. Probá de nuevo; si sigue fallando, revisá tu conexión."
       },
       "add": "Agregar foto",
       "hint": "JPG, PNG o WebP · hasta 5 MB",
