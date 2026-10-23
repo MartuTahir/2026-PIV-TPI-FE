@@ -42,6 +42,9 @@ describe('MonacoEditorComponent reactive options', () => {
     const host = element.querySelector<HTMLElement>('.monaco-host')!;
     const status = (): string =>
       element.querySelector('.tab-focus-status')?.textContent?.trim() ?? '';
+    const announcement = element.querySelector('.tab-focus-announcement');
+    expect(announcement?.getAttribute('aria-live')).toBe('polite');
+    expect(element.querySelector('.tab-focus-status')).toBeNull();
     mocked.updateOptions.mockClear();
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(mocked.updateOptions).not.toHaveBeenCalled();
@@ -57,10 +60,13 @@ describe('MonacoEditorComponent reactive options', () => {
     expect(toggle.defaultPrevented).toBe(true);
     expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
     expect(status()).toBe('Tab moves the focus');
+    expect(element.querySelector('.tab-focus-announcement')).toBe(announcement);
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', ctrlKey: true, bubbles: true }));
     fixture.detectChanges();
     expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: false });
     expect(status()).toBe('');
+    expect(element.querySelector('.tab-focus-status')).toBeNull();
+    expect(element.querySelector('.tab-focus-announcement')).toBe(announcement);
     fixture.destroy();
     mocked.updateOptions.mockClear();
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true }));
@@ -360,7 +366,7 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.textContent).toBe('Falla');
   });
 
-  it('draws no tag for a mark without one and keeps each tag on its own mark', () => {
+  it('keeps every visible tag on its own tracked mark', () => {
     const fixture = create();
     editor.addOverlayWidget.mockClear();
     tracked = [
@@ -369,22 +375,17 @@ describe('MonacoEditorComponent line marks', () => {
     ];
 
     fixture.componentRef.setInput('lineMarks', [
-      { from: 1, to: 1, label: 'Pasa', tone: 'success', showTag: false },
+      { from: 1, to: 1, label: 'Pasa', tone: 'success' },
       { from: 3, to: 4, label: 'Bug 1' },
     ]);
     fixture.detectChanges();
 
-    const decorations = ranges.set.mock.lastCall?.[0] as {
-      options: { hoverMessage?: { value: string } };
-    }[];
-    expect(decorations[0].options.hoverMessage).toEqual({ value: 'Pasa' });
-    expect(decorations[1].options.hoverMessage).toBeUndefined();
-    expect(editor.addOverlayWidget).toHaveBeenCalledTimes(1);
+    expect(editor.addOverlayWidget).toHaveBeenCalledTimes(2);
     const tag = (
       editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
     ).getDomNode();
     expect(tag.textContent).toBe('Bug 1');
-    // It sits on line 3, the first line of its own mark, not on line 1 of the untagged one.
+    // It sits on line 3, the first line of its own tracked mark.
     expect(tag.style.top).toBe('40px');
   });
 

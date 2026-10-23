@@ -22,6 +22,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
+import { BUG_FIX_BASELINE_POLL_MS } from '../../data-access/bug-fix-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
@@ -802,7 +803,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
       fixture.componentInstance.save();
-      next({ baselineId: 'run-2', status: 'INVALID', passingTests: ['CalcTest#adds'] });
+      next({
+        baselineId: 'run-2',
+        templateCommitSha: 'sha-1',
+        status: 'INVALID',
+        passingTests: ['CalcTest#adds'],
+      });
 
       const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
       expect([kind, title, timeout]).toEqual(['warning', 'Ningún test detecta el bug', 6000]);
@@ -953,6 +959,58 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.save();
 
       expect(api.bugFixBaseline.reload).toHaveBeenCalled();
+    });
+
+    it('waits for the saved commit even when the first refresh still returns an older run', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
+        expect(fixture.componentInstance.bugFixTestMarks()).toEqual([]);
+        const reloads = api.bugFixBaseline.reload.mock.calls.length;
+        next({ status: 'READY', templateCommitSha: 'sha-0' });
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBeGreaterThan(reloads);
+        expect(toast.show).not.toHaveBeenCalled();
+
+        next({ baselineId: 'other-run', templateCommitSha: 'sha-0', status: 'READY' });
+        expect(toast.show).not.toHaveBeenCalled();
+        next({ baselineId: 'run-2', templateCommitSha: 'sha-1', status: 'INVALID' });
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Inválido');
+        expect(toast.show).toHaveBeenCalledTimes(1);
+        const finishedReloads = api.bugFixBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS * 2);
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBe(finishedReloads);
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps production packages named tests in the preview and excludes only the hidden root', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const source = { path: 'src/main/java/com/acme/tests/Main.java', content: 'class Main {}' };
+      const helper = {
+        path: 'src/main/java/com/acme/tests/Helper.java',
+        content: 'class Helper {}',
+      };
+      renderBugFixing([
+        source,
+        helper,
+        { path: 'tests/src/test/java/HiddenTest.java', content: 'class HiddenTest {}' },
+        { path: 'tests\\grading.yml', content: 'hidden' },
+      ]);
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([source, helper]);
     });
 
     it('tests the draft from the header without the hidden tests', () => {

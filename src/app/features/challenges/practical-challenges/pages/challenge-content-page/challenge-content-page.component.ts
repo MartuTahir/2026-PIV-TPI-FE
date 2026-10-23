@@ -56,7 +56,7 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import {
-  CREATABLE_WORKSPACE_TYPES,
+  creatableTypesFor,
   ChallengeType,
   ProgrammingLanguage,
   WorkspaceFileDto,
@@ -89,7 +89,6 @@ import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
-const SUPPORTED_TYPES: readonly ChallengeType[] = CREATABLE_WORKSPACE_TYPES;
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -985,13 +984,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Supported type options shown in the hand-off selector. Bug fixing is only offered for Java:
    * its run against the original code is validated for Java tests only.
    */
-  readonly typeOptions = computed(() =>
-    SUPPORTED_TYPES.filter(
-      type =>
-        this.selectedLanguage() === String(ProgrammingLanguage.Java) ||
-        type !== ChallengeType.BugFixing,
-    ),
-  );
+  readonly typeOptions = computed(() => creatableTypesFor(this.selectedLanguage()));
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
@@ -1516,7 +1509,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
-        this.typeChosen.set(typeFromRoute);
+        this.typeChosen.set(
+          typeFromRoute === ChallengeType.BugFixing && !this.typeOptions().includes(typeFromRoute)
+            ? ChallengeType.AlgorithmsWithAutomaticTests
+            : typeFromRoute,
+        );
       }
     });
 

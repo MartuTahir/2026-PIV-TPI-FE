@@ -33,8 +33,6 @@ export interface LineMark {
   readonly label: string;
   /** Color of the range and its tag; `warning` when absent. */
   readonly tone?: LineMarkTone;
-  /** Whether the tag is drawn on the line; when false the label only shows on hover. */
-  readonly showTag?: boolean;
 }
 
 /** A range of whole lines, from 1. */
@@ -112,8 +110,10 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
-      <p class="tab-focus-status" aria-live="polite">
-        {{ tabFocusMode() ? tabFocusHint() : '' }}
+      <p class="tab-focus-announcement" aria-live="polite" aria-atomic="true">
+        @if (tabFocusMode()) {
+          <span class="tab-focus-status">{{ tabFocusHint() }}</span>
+        }
       </p>
       <div class="selection-menu" #selectionMenu [hidden]="!actionSelection()">
         <generic-button variant="primary" size="sm" (click)="runSelectionAction()">
@@ -131,23 +131,22 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         height: 100%;
       }
 
-      .tab-focus-status {
+      .tab-focus-announcement {
         position: absolute;
         right: var(--space-2);
         bottom: var(--space-2);
         z-index: 1;
         margin: 0;
+        pointer-events: none;
+      }
+
+      .tab-focus-status {
         padding: var(--space-1) var(--space-2);
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-control);
         background: var(--tpi-surface);
         color: var(--tpi-text);
         font-size: var(--fs-small);
-        pointer-events: none;
-      }
-
-      .tab-focus-status:empty {
-        display: none;
       }
 
       .monaco-host {
@@ -378,8 +377,6 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private markTags?: monaco.editor.IEditorDecorationsCollection;
   /** One tag per line mark, at the right edge of its first line. */
   private tagWidgets: monaco.editor.IOverlayWidget[] = [];
-  /** Index of the line mark each tag belongs to: a mark without a tag has no widget. */
-  private tagMarkIndexes: number[] = [];
   private menuWidget?: monaco.editor.IContentWidget;
   private menuPosition: monaco.IPosition | null = null;
 
@@ -503,7 +500,6 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.markRanges = undefined;
     this.markTags = undefined;
     this.tagWidgets = [];
-    this.tagMarkIndexes = [];
     this.menuWidget = undefined;
     this.editor?.dispose();
     this.editor = monaco.editor.create(host, {
@@ -664,7 +660,6 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
           isWholeLine: true,
           className: `monaco-line-mark tone-${mark.tone ?? 'warning'}`,
           linesDecorationsClassName: `monaco-line-mark-gutter tone-${mark.tone ?? 'warning'}`,
-          hoverMessage: mark.showTag === false ? { value: mark.label } : undefined,
           stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges,
         },
       })),
@@ -692,10 +687,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    */
   private drawTags(editor: monaco.editor.IStandaloneCodeEditor, marks: readonly LineMark[]): void {
     this.tagWidgets.forEach(widget => editor.removeOverlayWidget(widget));
-    this.tagMarkIndexes = [];
-    this.tagWidgets = marks.flatMap((mark, index) => {
-      if (mark.showTag === false) return [];
-      this.tagMarkIndexes.push(index);
+    this.tagWidgets = marks.map((mark, index) => {
       const tag = document.createElement('span');
       tag.className = `monaco-line-mark-label tone-${mark.tone ?? 'warning'}`;
       tag.textContent = mark.label;
@@ -710,7 +702,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         }),
       };
       editor.addOverlayWidget(widget);
-      return [widget];
+      return widget;
     });
     this.layoutTags();
   }
@@ -744,9 +736,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     const layout = editor.getLayoutInfo();
     const ranges = this.markRanges?.getRanges() ?? [];
     const marks = this.lineMarks();
-    this.tagWidgets.forEach((widget, position) => {
+    this.tagWidgets.forEach((widget, index) => {
       const tag = widget.getDomNode();
-      const index = this.tagMarkIndexes[position] ?? position;
       const line = Math.min(
         ranges[index]?.startLineNumber ?? marks[index]?.from ?? 1,
         model.getLineCount(),

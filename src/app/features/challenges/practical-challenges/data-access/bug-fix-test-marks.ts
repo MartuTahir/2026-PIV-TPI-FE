@@ -40,19 +40,25 @@ export function bugFixTestMarks(
   labels: BugFixTestMarkLabels,
 ): BugFixTestMark[] {
   if (!path || !path.endsWith('.java') || !baseline) return [];
-  const lines = content.split(/\r?\n/);
+  const code = withoutLiterals(content.split(/\r?\n/));
   const outcomes = [
     ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
     ...baseline.passingTests.map(id => ({ id, tone: 'success' as const, label: labels.passing })),
   ];
-  const marks: BugFixTestMark[] = [];
+  const marks = new Map<string, BugFixTestMark>();
+  const spans = new Map<string, { from: number; to: number } | null>();
   for (const outcome of outcomes) {
     const test = parseTestId(outcome.id);
     if (!test || !declaredIn(path, test.classPath)) continue;
-    const span = methodSpan(lines, test.method);
-    if (span) marks.push({ ...span, label: outcome.label, tone: outcome.tone });
+    if (!spans.has(test.method)) spans.set(test.method, methodSpan(code, test.method));
+    const span = spans.get(test.method);
+    if (!span) continue;
+    const key = `${span.from}:${span.to}`;
+    if (!marks.has(key) || outcome.tone === 'danger') {
+      marks.set(key, { ...span, label: outcome.label, tone: outcome.tone });
+    }
   }
-  return marks.sort((first, second) => first.from - second.from);
+  return [...marks.values()].sort((first, second) => first.from - second.from);
 }
 
 /**
@@ -82,12 +88,11 @@ const STATEMENT_KEYWORDS = /^\s*(return|new|throw|else|case|yield|assert)\b/;
  * the brace that closes it. Only a declaration counts (a type or modifier before the name, never a
  * call such as `calc.add(`); when several match, the one annotated with `@Test` wins. Braces inside
  * strings, characters and comments are not counted.
- * @param lines lines of the file
+ * @param code lines of the file with literals and comments removed
  * @param method method name
  * @returns the 1-based span, or null when the method is not declared in the file
  */
-function methodSpan(lines: readonly string[], method: string): { from: number; to: number } | null {
-  const code = withoutLiterals(lines);
+function methodSpan(code: readonly string[], method: string): { from: number; to: number } | null {
   const declaration = new RegExp(
     `^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:[\\w$<>\\[\\],.?]+\\s+)+${escapeRegExp(method)}\\s*\\(`,
   );

@@ -39,6 +39,27 @@ const run = (failing: string[], passing: string[]): BugFixBaseline => ({
 });
 
 describe('bugFixTestMarks', () => {
+  it('groups repeated and parameterized outcomes on one span, preferring a failure', () => {
+    const marks = bugFixTestMarks(
+      PATH,
+      SOURCE,
+      run(
+        ['ar.edu.utn.hidden.MainTest#sumAddsEveryValue(int)[2]'],
+        [
+          'ar.edu.utn.hidden.MainTest#sumAddsEveryValue(int)[1]',
+          'ar.edu.utn.hidden.MainTest#sumAddsEveryValue(int)[3]',
+          'ar.edu.utn.hidden.MainTest#maxOfNegativeValues()[1]',
+          'ar.edu.utn.hidden.MainTest#maxOfNegativeValues()[2]',
+        ],
+      ),
+      LABELS,
+    );
+
+    expect(marks).toEqual([
+      { from: 5, to: 8, label: LABELS.failing, tone: 'danger' },
+      { from: 10, to: 16, label: LABELS.passing, tone: 'success' },
+    ]);
+  });
   it('marks each test method of the file red or green, annotations and body included', () => {
     const marks = bugFixTestMarks(
       PATH,

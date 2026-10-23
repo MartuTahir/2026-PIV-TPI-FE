@@ -49,7 +49,7 @@ import {
 } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
-  CREATABLE_WORKSPACE_TYPES,
+  creatableTypesFor,
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
   isCreatableWorkspaceType,
@@ -153,10 +153,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Bug fixing is only offered for Java: its baseline run is validated for Java tests only. */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const java = this.programmingLanguage() === String(ProgrammingLanguage.Java);
-    return CREATABLE_WORKSPACE_TYPES.filter(
-      type => java || type !== PracticalChallengeType.BugFixing,
-    ).map(type => ({
+    return creatableTypesFor(this.programmingLanguage()).map(type => ({
       value: type,
       label: this.i18n.t('contentPage.type.' + type),
     }));
@@ -702,6 +699,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   constructor() {
     this.prefillFromEntryUrl();
+    effect(() => {
+      const offered = creatableTypesFor(this.programmingLanguage());
+      if (!offered.some(type => String(type) === this.practicalType())) {
+        this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+      }
+    });
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });

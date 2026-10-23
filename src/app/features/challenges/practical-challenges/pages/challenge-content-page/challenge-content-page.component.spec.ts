@@ -1162,6 +1162,23 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
+  it('applies the Java-only restriction to the automatic route hand-off', () => {
+    params.next(convertToParamMap({ language: 'PYTHON' }));
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugFixing);
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      undefined,
+      'PYTHON',
+    );
+    expect(
+      serviceStub.ensureFromMotor.mock.calls.every(call => call[2] !== ChallengeType.BugFixing),
+    ).toBe(true);
+  });
+
   it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();

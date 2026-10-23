@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EffectCleanupRegisterFn,
   DestroyRef,
   Injector,
   afterNextRender,
@@ -15,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
@@ -84,6 +85,7 @@ import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisi
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
+  BugFixBaselineNotice,
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
@@ -952,14 +954,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly canPreviewBugFix = computed(() => this.isBugFixing() && this.language().code === 'JAVA');
   /** Last run against the original code, read only when the resource holds one. */
   readonly bugFixBaseline = computed(() =>
-    this.service.bugFixBaseline.hasValue() ? this.service.bugFixBaseline.value() : null,
+    this.service.bugFixBaseline.hasValue() && this.matchesRequestedBaseline()
+      ? this.service.bugFixBaseline.value()
+      : null,
   );
   /** A `404` means the template was never saved, so the original code was never run. */
   readonly bugFixBaselineNotRun = computed(
-    () => httpStatus(this.service.bugFixBaseline.error()) === 404,
+    () => !this.awaitingBaseline() && httpStatus(this.service.bugFixBaseline.error()) === 404,
   );
   readonly bugFixBaselineLoadFailed = computed(
-    () => !!this.service.bugFixBaseline.error() && !this.bugFixBaselineNotRun(),
+    () =>
+      !!this.service.bugFixBaseline.error() &&
+      httpStatus(this.service.bugFixBaseline.error()) !== 404,
   );
   readonly rerunningBaseline = signal(false);
   readonly bugFixPreview = computed(() =>
@@ -974,6 +980,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.bugFixBaseline(),
       this.bugFixBaselineNotRun(),
       this.bugFixBaselineLoadFailed(),
+      this.awaitingBaseline(),
     ),
   );
   /** Badge of the last draft preview, apart from the saved validation; null when none was run. */
@@ -983,13 +990,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private announcedPreview: string | null = null;
   private reportedPreviewError: unknown;
   /** Whether the last run against the original code is still running. */
-  readonly bugFixBaselinePending = computed(() => this.bugFixBaseline()?.status === 'PENDING');
+  readonly bugFixBaselinePending = computed(
+    () => this.awaitingBaseline() || this.bugFixBaseline()?.status === 'PENDING',
+  );
   /** The run and outcome last told in a toast, so each one is told once. */
   private announcedBaseline: string | null = null;
   /** The saved run seen pending here: only its end is told, not the state found on opening. */
   private watchedBaseline: string | null = null;
   /** Set by a save or a retry, whose new run is told when it ends even if never seen pending. */
-  private awaitingBaseline = false;
+  private readonly awaitingBaseline = signal(false);
+  private previousBaselineId: string | null = null;
+  private expectedTemplateCommit: string | undefined;
   /**
    * The tests of the saved validation, failing (they detect the bug) and passing, listed outside
    * the editor so the outcome is never conveyed by the line colors alone.
@@ -1175,9 +1186,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(onCleanup => {
       const preview = this.bugFixPreview();
       if (!preview?.status || preview.status !== 'PENDING') return;
-      this.service.bugFixPreview.value();
-      const timer = setTimeout(() => this.service.bugFixPreview.reload(), BUG_FIX_BASELINE_POLL_MS);
-      onCleanup(() => clearTimeout(timer));
+      this.pollBugFixRun(this.service.bugFixPreview, onCleanup);
     });
     // A failed read of the draft preview ends its polling: tell it, and the badge says so too.
     effect(() => {
@@ -1193,14 +1202,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const notice = bugFixPreviewNotice(preview);
       if (!notice || notice.key === this.announcedPreview) return;
       this.announcedPreview = notice.key;
-      untracked(() =>
-        this.toast.show(
-          notice.kind,
-          this.i18n.t(notice.titleKey),
-          this.i18n.t(notice.detailKey, notice.params),
-          notice.kind === 'error' ? 8000 : 6000,
-        ),
-      );
+      this.showBugFixNotice(notice);
     });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
@@ -1232,7 +1234,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.verifyingBaseline.set(false);
         this.verifyFailed.set(false);
         this.watchedBaseline = null;
-        this.awaitingBaseline = false;
+        this.awaitingBaseline.set(false);
+        this.previousBaselineId = null;
+        this.expectedTemplateCommit = undefined;
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
@@ -1310,12 +1314,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(onCleanup => {
       if (!this.isBugFixing() || !this.bugFixBaselinePending()) return;
       // Each read brings a new run object, so a run still pending schedules the next read too.
-      this.bugFixBaseline();
-      const timer = setTimeout(
-        () => this.service.bugFixBaseline.reload(),
-        BUG_FIX_BASELINE_POLL_MS,
-      );
-      onCleanup(() => clearTimeout(timer));
+      this.pollBugFixRun(this.service.bugFixBaseline, onCleanup);
     });
     // How the run ended is told once per run and outcome, in a toast, and only when it ends here:
     // a run seen pending, or the one a save or a retry requested. A failed read is always told.
@@ -1331,17 +1330,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (!notice || notice.key === this.announcedBaseline) return;
       this.announcedBaseline = notice.key;
       const ended =
-        loadFailed || this.awaitingBaseline || baseline?.baselineId === this.watchedBaseline;
+        loadFailed || this.awaitingBaseline() || baseline?.baselineId === this.watchedBaseline;
       if (!ended) return;
-      this.awaitingBaseline = false;
-      untracked(() =>
-        this.toast.show(
-          notice.kind,
-          this.i18n.t(notice.titleKey),
-          this.i18n.t(notice.detailKey, notice.params),
-          notice.kind === 'error' ? 8000 : 6000,
-        ),
-      );
+      this.awaitingBaseline.set(false);
+      this.showBugFixNotice(notice);
     });
     // An inline challenge (bug hunting, code completion) is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
@@ -1689,7 +1681,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.rerunningBaseline.set(true);
     this.service.retryStoredBugFixBaseline().subscribe({
       next: () => {
-        this.awaitingBaseline = true;
+        this.awaitNewBaseline();
         this.rerunningBaseline.set(false);
       },
       error: () => {
@@ -1707,11 +1699,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   rerunBugFixBaseline(): void {
     if (this.rerunningBaseline()) return;
     const files = this.draftFiles().filter(
-      file =>
-        !file.path
-          .replaceAll('\\', '/')
-          .split('/')
-          .some(part => part === 'tests'),
+      file => !file.path.replaceAll('\\', '/').startsWith('tests/'),
     );
     const problem = bugFixPreviewProblem(files);
     if (problem) {
@@ -1746,7 +1734,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .map(file => file.path),
       )
       .subscribe({
-        next: () => {
+        next: result => {
           this.baseline.set(savedFiles);
           this.conflictPaths.set([]);
           this.baselineNotice.set(false);
@@ -1754,7 +1742,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.filesResource.reload();
           this.service.contentStatus.reload();
           // Each save of a bug-fixing template runs its tests against the original code again.
-          this.awaitingBaseline = this.isBugFixing();
+          if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
           this.service.bugFixBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
@@ -1779,6 +1767,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           onSettled?.(false);
         },
       });
+  }
+
+  private awaitNewBaseline(templateCommit?: string): void {
+    this.previousBaselineId = this.bugFixBaseline()?.baselineId ?? null;
+    this.expectedTemplateCommit = templateCommit;
+    this.awaitingBaseline.set(true);
+  }
+
+  private showBugFixNotice(notice: BugFixBaselineNotice): void {
+    untracked(() =>
+      this.toast.show(
+        notice.kind,
+        this.i18n.t(notice.titleKey),
+        this.i18n.t(notice.detailKey, notice.params),
+        notice.kind === 'error' ? 8000 : 6000,
+      ),
+    );
+  }
+
+  private pollBugFixRun<T>(resource: HttpResourceRef<T>, onCleanup: EffectCleanupRegisterFn): void {
+    resource.value();
+    const timer = setTimeout(() => resource.reload(), BUG_FIX_BASELINE_POLL_MS);
+    onCleanup(() => clearTimeout(timer));
+  }
+
+  private matchesRequestedBaseline(): boolean {
+    if (!this.awaitingBaseline()) return true;
+    const baseline = this.service.bugFixBaseline.value();
+    return (
+      !!baseline &&
+      baseline.baselineId !== this.previousBaselineId &&
+      (!this.expectedTemplateCommit || baseline.templateCommitSha === this.expectedTemplateCommit)
+    );
   }
 
   /**

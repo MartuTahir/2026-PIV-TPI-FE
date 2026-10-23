@@ -8,10 +8,17 @@ import {
   CREATABLE_WORKSPACE_TYPES,
   SUPPORTED_PRACTICAL_MODALITIES,
   isCreatableWorkspaceType,
+  creatableTypesFor,
   isSupportedModality,
 } from './practical-challenges.models';
 
 describe('Practical challenge models', () => {
+  it('offers bug fixing only for Java in every creation flow', () => {
+    expect(creatableTypesFor('JAVA')).toEqual(CREATABLE_WORKSPACE_TYPES);
+    for (const language of ['PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', '']) {
+      expect(creatableTypesFor(language)).toEqual([ChallengeType.AlgorithmsWithAutomaticTests]);
+    }
+  });
   it('mirrors every challenge type of the microservice', () => {
     expect(Object.values(ChallengeType) as string[]).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',

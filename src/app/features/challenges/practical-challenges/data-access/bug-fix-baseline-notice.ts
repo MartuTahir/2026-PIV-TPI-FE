@@ -25,13 +25,16 @@ export interface BugFixRunStatusView {
  * @param baseline the last saved run, or null when there is none
  * @param notRun whether the template was never saved, so there is no run
  * @param loadFailed whether reading the run failed
+ * @param awaitingRun whether a save or retry is still waiting for its own run
  * @returns the badge of the saved validation
  */
 export function bugFixRunStatus(
   baseline: BugFixBaseline | null,
   notRun: boolean,
   loadFailed: boolean,
+  awaitingRun = false,
 ): BugFixRunStatusView {
+  if (awaitingRun && !loadFailed) return statusView('PENDING');
   if (!baseline) {
     return {
       labelKey: `${KEY}.status.${loadFailed && !notRun ? 'UNAVAILABLE' : 'NOT_RUN'}`,

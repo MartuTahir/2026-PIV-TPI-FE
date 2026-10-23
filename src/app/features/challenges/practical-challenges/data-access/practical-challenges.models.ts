@@ -266,10 +266,13 @@ export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
  * Maven project with hidden tests. A bug-fixing challenge ships the code with the bug, and the
  * backend runs its tests against that code to know which ones the student has to make pass.
  */
-export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-  ChallengeType.BugFixing,
-];
+export const CREATABLE_WORKSPACE_TYPES = SUPPORTED_PRACTICAL_MODALITIES;
+
+/** Workspace types supported by the evaluation pipeline for the chosen language. */
+export const creatableTypesFor = (language: string): readonly ChallengeType[] =>
+  CREATABLE_WORKSPACE_TYPES.filter(
+    type => language === String(ProgrammingLanguage.Java) || type !== ChallengeType.BugFixing,
+  );
 
 /**
  * Indicates whether a type is one the challenge form can create.

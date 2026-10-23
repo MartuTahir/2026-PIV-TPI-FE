@@ -1475,4 +1475,16 @@ describe('ChallengeCreatePageComponent', () => {
       language: 'JAVASCRIPT',
     });
   });
+
+  it('resets bug fixing when switching from Java to another language', () => {
+    component.practicalType.set(PracticalChallengeType.BugFixing);
+    fixture.detectChanges();
+    component.programmingLanguage.set('PYTHON');
+    fixture.detectChanges();
+
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
 });
