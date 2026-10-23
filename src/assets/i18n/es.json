@@ -20087,6 +20087,7 @@
     "votes": {
       "upvote": "Votar a favor",
       "downvote": "Votar en contra",
+      "ownContent": "No podés votar tu propio contenido",
       "cancelUpvote": "Quitar voto a favor",
       "cancelDownvote": "Quitar voto en contra",
       "score": "Puntuación de la publicación: {{ score }}",
