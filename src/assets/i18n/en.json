@@ -6426,7 +6426,7 @@
       },
       "noData": {
         "title": "No data yet",
-        "description": "No course surveys have arrived yet. The KPIs appear once there are answers."
+        "description": "No course surveys have arrived yet. The KPIs appear once there are enough answers and the survey closes."
       },
       "tabs": {
         "general": "General",

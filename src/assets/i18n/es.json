@@ -6426,7 +6426,7 @@
       },
       "noData": {
         "title": "Sin datos todavía",
-        "description": "Todavía no llegaron encuestas de los cursos. Los KPIs aparecen cuando haya respuestas."
+        "description": "Todavía no llegaron encuestas de los cursos. Los KPIs aparecen cuando haya respuestas suficientes y la encuesta cierre."
       },
       "tabs": {
         "general": "General",
