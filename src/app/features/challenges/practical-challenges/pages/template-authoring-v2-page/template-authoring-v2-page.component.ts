@@ -436,11 +436,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <div class="save-block">
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
-                    @if (headerHint(); as hint) {
-                      <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
-                        {{ hint }}
-                      </span>
-                    }
                     <generic-button
                       variant="ghost"
                       size="md"
@@ -449,26 +444,31 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     >
                       {{ 'practicalAuthoringV2.cancel' | t }}
                     </generic-button>
-                    <button
-                      genericButton
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      class="save-button"
-                      [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                      [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
-                      [disabled]="saveNativeDisabled()"
-                      (click)="saveHeader()"
+                    <generic-tooltip
+                      position="bottom"
+                      [text]="headerHint() ?? ''"
+                      [disabled]="!headerHint()"
                     >
-                      {{
-                        (headerSaving()
-                          ? isBugFixing()
-                            ? 'practicalAuthoringV2.validatingSave'
-                            : 'practicalAuthoringV2.saving'
-                          : 'practicalAuthoringV2.save'
-                        ) | t
-                      }}
-                    </button>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="primary"
+                        size="md"
+                        class="save-button"
+                        [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                        [disabled]="saveNativeDisabled()"
+                        (click)="saveHeader()"
+                      >
+                        {{
+                          (headerSaving()
+                            ? isBugFixing()
+                              ? 'practicalAuthoringV2.validatingSave'
+                              : 'practicalAuthoringV2.saving'
+                            : 'practicalAuthoringV2.save'
+                          ) | t
+                        }}
+                      </button>
+                    </generic-tooltip>
                   </div>
                 }
                 <div class="action-group action-group-status" data-testid="action-group-status">
@@ -1903,7 +1903,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? this.i18n.t('practicalAuthoringV2.rubricSaveBlocked')
       : null;
   });
-  /** The one reason shown next to Save: the repository state, the grading.yml or the rubric. */
+  /** The one reason the Save tooltip shows: the repository state, the grading.yml or the rubric. */
   readonly headerHint = computed(
     () => this.saveHint() ?? this.autoGradingSaveReason() ?? this.rubricSaveReason(),
   );
@@ -1911,7 +1911,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saveBlocked = computed(() => this.saveBlockedKey() !== null);
   /**
    * Native disabled for the header Save. A blocked Save is never natively disabled: it stays in
-   * the tab order with `aria-disabled` and points at the hint that explains why it cannot save.
+   * the tab order with `aria-disabled` and its tooltip explains why it cannot save.
    */
   readonly saveNativeDisabled = computed(
     () => this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),

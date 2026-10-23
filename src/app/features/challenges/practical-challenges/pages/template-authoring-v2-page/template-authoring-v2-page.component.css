@@ -499,13 +499,6 @@ app-authoring-worktree {
   margin: 0;
   color: var(--tpi-text-secondary);
 }
-
-.save-hint {
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-  max-width: 30rem;
-}
-
 .statement-preview {
   overflow: auto;
   padding: var(--space-4);

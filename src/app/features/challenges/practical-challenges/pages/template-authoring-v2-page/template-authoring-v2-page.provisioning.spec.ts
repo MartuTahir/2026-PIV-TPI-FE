@@ -283,13 +283,16 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
-    // The blocked Save stays keyboard reachable and points at its persistent reason.
+    // The blocked Save stays keyboard reachable and explains itself in a tooltip on focus.
     expect(saveControl().disabled).toBe(false);
     expect(saveControl().getAttribute('aria-disabled')).toBe('true');
-    expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
-    const hint = host().querySelector<HTMLElement>('#save-hint');
-    expect(hint?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().hasAttribute('aria-describedby')).toBe(false);
+    expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
+    fixture.detectChanges();
+    const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+    expect(tooltip?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
     expect(document.activeElement).toBe(saveControl());
     expect(saveButton().hasAttribute('title')).toBe(false);
     saveControl().click();
@@ -951,33 +954,35 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       );
     });
 
-    it('keeps the blocked Save reason associated even before there is something to save', () => {
+    it('keeps the blocked Save reason available on focus even before there is something to save', () => {
       render({ status: 'PROVISIONING' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+      saveControl().focus();
+      fixture.detectChanges();
+      let tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
 
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
     });
 
-    it('keeps the failed creation reason associated with Save while there is nothing to save', () => {
+    it('keeps the failed creation reason available on focus while there is nothing to save', () => {
       render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'Reintentá la creación del repositorio',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
+      fixture.detectChanges();
+      const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
       expect(document.activeElement).toBe(saveControl());
       expect(saveDisabled()).toBe(true);
     });

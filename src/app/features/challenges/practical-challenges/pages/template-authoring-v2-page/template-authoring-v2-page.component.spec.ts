@@ -3074,10 +3074,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const save = headerButtons(host)[1];
 
         expect(save.getAttribute('aria-disabled')).toBe('true');
-        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
-          'Corregí los problemas de la rúbrica',
-        );
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        expect(tooltip?.textContent).toContain('Corregí los problemas de la rúbrica');
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip?.id);
 
         save.click();
         fixture.detectChanges();
@@ -3136,10 +3138,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.detectChanges();
         const save = headerButtons(host)[1];
 
-        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        expect(tooltip?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
         );
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip?.id);
 
         save.click();
         fixture.detectChanges();
@@ -3157,7 +3163,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const save = headerButtons(host)[1];
 
         expect(save.getAttribute('aria-disabled')).toBe('true');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')).not.toBeNull();
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
+          'Podés guardar cuando termine de crearse el repositorio.',
+        );
         save.click();
         expect(api.syncTemplate).not.toHaveBeenCalled();
       });
@@ -3907,7 +3918,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
   });
 
-  it('keeps Save focusable but does not save while the grading configuration is invalid', () => {
+  it('keeps Save focusable and explains the grading block in a tooltip without saving', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([
       { path: 'Main.java', content: 'class Main {}' },
@@ -3922,13 +3933,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      const tooltipHost = host.querySelector<HTMLElement>('.action-group-save generic-tooltip');
 
+      expect(tooltipHost).not.toBeNull();
+      expect(save.closest('generic-tooltip')).toBe(tooltipHost);
       expect(save.disabled).toBe(false);
       expect(save.getAttribute('aria-disabled')).toBe('true');
-      expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-      expect(host.querySelector('.action-group-save generic-tooltip')).toBeNull();
-      expect(host.querySelector('#save-hint')?.classList.contains('sr-status')).toBe(false);
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+      expect(save.hasAttribute('title')).toBe(false);
+      expect(host.querySelector('#save-hint')).toBeNull();
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      expect(save.textContent).not.toContain('Sumá 10 puntos');
+      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+
+      save.focus();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(save);
+      const focusedTooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(focusedTooltip?.textContent).toContain('Sumá 10 puntos');
+      expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip?.id);
+
+      save.blur();
+      fixture.detectChanges();
+      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+
+      tooltipHost!.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
         'Sumá 10 puntos',
       );
 
@@ -4005,8 +4035,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.canSave()).toBe(false);
-      expect(host.querySelector('.save-button')?.getAttribute('aria-disabled')).toBe('true');
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
         'Hay errores en las pruebas configuradas.',
       );
       fixture.componentInstance.saveHeader();
@@ -4016,7 +4050,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingSaveReasonSignal.set(null);
       fixture.detectChanges();
       expect(fixture.componentInstance.canSave()).toBe(true);
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -4039,6 +4073,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      host
+        .querySelector('.save-button')
+        ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
     } finally {
