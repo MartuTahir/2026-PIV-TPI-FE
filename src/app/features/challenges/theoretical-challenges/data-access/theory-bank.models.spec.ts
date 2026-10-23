@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   countClozeBlanks,
+  countTypedBlanks,
   ERROR_CODES,
   needsConfirmation,
+  normalizeTypedBlanks,
   parseBackendError,
   splitClozeText,
   summarizeImpacts,
@@ -310,6 +312,33 @@ describe('CLOZE text', () => {
   it('has no blank in a text without ___', () => {
     expect(countClozeBlanks('Sin huecos')).toBe(0);
     expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+  });
+});
+
+describe('blanks as the professor types them', () => {
+  it('takes a lone underscore, or a few, as one blank each', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo')).toBe(1);
+    expect(countTypedBlanks('Java corre sobre la __ y lo creó ____.')).toBe(2);
+    expect(countTypedBlanks('(_) y ¿_?')).toBe(2);
+    expect(countTypedBlanks('_ al empezar y al final _')).toBe(2);
+  });
+
+  it('leaves an underscore inside a word as plain text', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo null_answer')).toBe(1);
+    expect(countTypedBlanks('tipo _null_answer_ o __init__ o max_value')).toBe(0);
+  });
+
+  it('keeps counting a run of three or more underscores wherever it is, as it always did', () => {
+    expect(countTypedBlanks('El___es')).toBe(1);
+    expect(countTypedBlanks('Uno ___ dos ___ tres')).toBe(2);
+  });
+
+  it('rewrites every blank to the canonical marker', () => {
+    expect(normalizeTypedBlanks('Java corre sobre la _ y lo creó ______ en null_answer.')).toBe(
+      'Java corre sobre la ___ y lo creó ___ en null_answer.',
+    );
+    expect(normalizeTypedBlanks('Uno ___ dos')).toBe('Uno ___ dos');
+    expect(countClozeBlanks(normalizeTypedBlanks('a _ b __ c'))).toBe(2);
   });
 });
 
