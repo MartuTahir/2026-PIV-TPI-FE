@@ -52,6 +52,13 @@ export interface ArcadeQuestionSignView {
           readonly gap: string | null;
           readonly near: boolean;
         }[];
+        /** The answers the doors of the blank in reach give, so each letter says what it answers. */
+        readonly choices?: readonly {
+          readonly letter: string;
+          readonly label: string;
+          readonly near: boolean;
+          readonly chosen: boolean;
+        }[];
       };
 }
 

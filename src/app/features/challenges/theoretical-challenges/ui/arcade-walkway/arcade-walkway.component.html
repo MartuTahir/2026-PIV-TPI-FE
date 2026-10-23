@@ -284,7 +284,7 @@
             [style.bottom]="
               'calc(' + screenLift(spotX(i, k), levelOf(spotX(i, k))) + ' - var(--deck))'
             "
-            [style.width.px]="spotGap()"
+            [style.width.px]="bridgeWidth()"
             [style.--pit]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
             [style.--slot]="holeHalf() * 2 + 'px'"
             [style.--deck-image]="prop('plank')"

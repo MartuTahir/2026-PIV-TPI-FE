@@ -4097,7 +4097,6 @@
       "listLabel": "Historial de compras",
       "reward": "Recompensa del curso",
       "coins": "monedas",
-      "purchase": "Compra",
       "pages": "Páginas de compras",
       "previous": "Anterior",
       "next": "Siguiente",
@@ -4862,7 +4861,7 @@
         "FAILED": "Rechazadas, canceladas o vencidas"
       },
       "searchLabel": "Buscar en mis compras",
-      "searchPlaceholder": "Buscá por objeto o número de compra",
+      "searchPlaceholder": "Buscá por objeto",
       "results": "{{ n }} compras",
       "noResults": "No hay compras con esos filtros",
       "noResultsHint": "Probá con otra búsqueda o con otro estado.",
@@ -5399,6 +5398,34 @@
     }
   },
   "chat": {
+    "notes": {
+      "title": "Notas",
+      "people": "Notas de personas",
+      "loading": "Actualizando notas",
+      "add": "Tu nota...",
+      "createLabel": "Crear tu nota, {{ name }}",
+      "viewLabel": "Ver la nota de {{ name }}",
+      "loadMore": "Cargar más notas",
+      "retry": "Reintentar",
+      "unknownName": "Integrante",
+      "editorTitle": "Tu nota",
+      "textLabel": "¿Qué querés compartir?",
+      "publish": "Publicar nota",
+      "replace": "Actualizar nota",
+      "dismiss": "Cerrar",
+      "delete": "Eliminar nota",
+      "expired": "Esta nota ya venció. Volvé a actualizar las notas.",
+      "published": "Tu nota se publicó.",
+      "saving": "Guardando tu nota",
+      "errors": {
+        "unavailable": "Las notas no están disponibles ahora. Reintentá en unos momentos.",
+        "rateLimited": "Hiciste varias acciones seguidas. Esperá un minuto y reintentá.",
+        "forbidden": "No tenés permiso para esta acción. Actualizá las notas para revisar el acceso.",
+        "validation": "Revisá el texto: usá entre 1 y 80 caracteres visibles, sin etiquetas ni saltos de línea.",
+        "account": "Tu cuenta necesita una verificación para continuar. Seguí las indicaciones de la sesión.",
+        "generic": "No pudimos completar la acción. Conservamos lo que escribiste; reintentá."
+      }
+    },
     "emoji": {
       "trigger": "Elegir un emoji",
       "panel": "Selector de emojis",
@@ -9083,7 +9110,7 @@
         "next": "Página siguiente",
         "page": "Página"
       },
-      "unnamed": "Oferta sin nombre (#{{ id }})"
+      "unnamed": "Oferta sin nombre"
     },
     "failures": {
       "title": "Pedidos fallidos por motivo",
@@ -9101,6 +9128,29 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "groups": {
+      "viewLabel": "Ver",
+      "students": "Alumnos",
+      "groups": "Grupos",
+      "listLabel": "Ranking de grupos",
+      "searchPlaceholder": "Buscar grupo...",
+      "emptyTitle": "No hay grupos para comparar",
+      "emptyBody": "Ningún grupo coincide con la búsqueda, o los grupos todavía no tienen alumnos.",
+      "open": "Ver el grupo {{ name }}",
+      "member": "1 integrante",
+      "members": "{{ count }} integrantes",
+      "size": "Integrantes",
+      "avgXp": "XP promedio",
+      "avgScore": "Nota promedio",
+      "noScore": "Sin nota",
+      "detailTitle": "Detalle del grupo",
+      "place": "Puesto {{ position }} de {{ total }} grupos",
+      "membersTitle": "Integrantes",
+      "membersHint": "Cada integrante con su puesto en el curso. El XP promedio cuenta a todos; la nota, solo a quienes ya tienen una.",
+      "export": {
+        "name": "Grupo"
+      }
+    },
     "order": {
       "label": "Orden",
       "xp": "XP",
@@ -9120,9 +9170,7 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
       "reachedFirst": "Desempate por llegar primero",
-      "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
-      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a su XP actual, en ese orden (la cantidad de XP no entra)."
+      "shared": "Puesto compartido"
     },
     "picker": {
       "loading": "Cargando tus cursos...",
@@ -9133,6 +9181,7 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
+      "viewRankingOf": "Ver ranking de {{ name }}",
       "courseCount": "1 curso",
       "coursesCount": "{{ count }} cursos",
       "noun": "cursos",
@@ -9157,11 +9206,6 @@
       "subtitle": {
         "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
-      },
-      "shortcuts": {
-        "label": "Ver por zona",
-        "promo": "Candidatos a promoción: {{ count }}",
-        "risk": "En zona de riesgo: {{ count }}"
       },
       "export": {
         "csv": "Exportar CSV",
@@ -9212,7 +9256,6 @@
       "meBarValue": "{{ xp }} de {{ target }} XP",
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
-      "goToMe": "Ir a mi posición",
       "zoneGap": {
         "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
         "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
@@ -9232,12 +9275,12 @@
         "badges": "Insignias",
         "fileNumber": "Legajo",
         "mandatory": "Obligatorios",
-        "lostLives": "Vidas perdidas"
+        "lostLives": "Vidas perdidas",
+        "percentile": "Percentil"
       },
-      "zone": {
-        "promo": "Candidatos a promoción",
-        "regular": "Regulares",
-        "risk": "Zona de riesgo · obligatorios pendientes"
+      "cut": {
+        "p90": "Corte P90 · zona de promoción",
+        "p10": "Corte P10 · zona de riesgo"
       },
       "state": {
         "promo": "Candidato",
@@ -9279,7 +9322,8 @@
         "standingAll": "Todos los estados",
         "standingPromo": "Promocionados",
         "standingRegular": "Regulares",
-        "standingRisk": "En riesgo"
+        "standingRisk": "En riesgo",
+        "clear": "Limpiar filtros"
       },
       "emptyFiltered": {
         "title": "No se encontraron estudiantes",
@@ -9288,9 +9332,11 @@
       },
       "topThree": {
         "title": "Podio de honor",
-        "first": "1.º puesto · Oro",
-        "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce",
+        "place": "{{ position }}.º puesto · {{ medal }}",
+        "gold": "Oro",
+        "silver": "Plata",
+        "bronze": "Bronce",
+        "empty": "Puesto libre: todavía nadie llegó.",
         "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
@@ -9306,21 +9352,16 @@
         "medalBronze": "Medalla de bronce"
       },
       "promoRequirement": "Requisito de promoción: Estar en P90, 100% de obligatorios aprobados y 0 vidas perdidas.",
-      "personalProgress": "Tu avance obligatorio: {{ pct }}% completado",
-      "scopeNearby": "Mi entorno cercano",
+      "mandatoryShort": "Obligatorios aprobados: {{ pct }} %",
       "howPromoSummaryBlock": "La promoción premia la consistencia académica: requiere ubicarse en el decil superior de XP (P90), aprobar todas las actividades obligatorias y no haber perdido vidas.",
       "metricTooltip": {
         "xp": "Puntos de experiencia acumulados por completar actividades y desafíos.",
         "mandatory": "Porcentaje de actividades obligatorias del curso completadas.",
         "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
         "badges": "Insignias especiales obtenidas en el curso.",
-        "level": "Nivel alcanzado según la experiencia acumulada."
-      },
-      "scopeFull": "Ranking completo",
-      "zoneBadgePromo": "{{ count }} estudiantes destacados",
-      "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
-      "zoneBadgeRegular": "{{ count }} estudiantes",
-      "promoSummary": "Requisitos para acceder a la condición de promoción."
+        "level": "Nivel alcanzado según la experiencia acumulada.",
+        "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+      }
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -9335,6 +9376,7 @@
       "scoreHint": "Mejor nota de cada desafío",
       "noScoreHint": "Sin desafíos rendidos",
       "lives": "Vidas",
+      "livesOf": "{{ lives }} de {{ max }} vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
       "lostLives": "Vidas perdidas",
@@ -9348,7 +9390,7 @@
       "locked": "Bloqueada",
       "badge": "Insignia",
       "open": "Ver detalle de {{ name }}",
-      "openMine": "Ver mi detalle",
+      "coins": "Monedas",
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
       "streak": "Racha",
@@ -9372,13 +9414,14 @@
         "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
+        "failed": "No cumplido",
         "unknown": "Sin dato"
       }
     },
     "help": {
       "promo": {
         "title": "Requisitos de promoción",
-        "step1": "Ubicarse en el decil superior de XP del curso (zona P90).",
+        "step1": "Ubicarse en el decil superior de XP del curso (zona P90). Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
         "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
@@ -14476,7 +14519,7 @@
     "numericPlaceholder": "Ej: 42 o 3.14",
     "tolerance": "Tolerancia (±)",
     "mwTitle": "Texto con huecos y opciones",
-    "mwHelp": "Escriba el párrafo usando «___» (tres guiones bajos) para marcar los huecos que el alumno deberá completar. Cada hueco se corresponde en orden con su grupo de opciones.",
+    "mwHelp": "Escriba el párrafo usando «_» (un guion bajo suelto, con espacio alrededor; puede poner más para que se vea el espacio) para marcar los huecos que el alumno deberá completar. Cada hueco se corresponde en orden con su grupo de opciones.",
     "insertMarker": "+ Insertar marcador «___»",
     "paragraphLabel": "Texto del párrafo",
     "paragraphPlaceholder": "Ej: En la arquitectura limpia, las entidades ___ de los frameworks, mientras que los casos de uso ___ la lógica de aplicación.",
@@ -14493,7 +14536,7 @@
     "rubricLabel": "Rúbrica (opcional)",
     "rubricPlaceholder": "Qué vas a mirar al corregir. El alumno no la ve.",
     "clozeTitle": "Texto con huecos",
-    "clozeHelp": "Escribí ___ donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los puntos de todos los huecos tienen que sumar {{ total }}.",
+    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los puntos de todos los huecos tienen que sumar {{ total }}.",
     "clozePlaceholder": "Por ejemplo: Java corre sobre la ___ y lo creó ___.",
     "clozeSumOk": "Los huecos suman {{ total }} puntos",
     "clozeSumBad": "Los huecos suman {{ sum }} de {{ total }} puntos",
@@ -14613,15 +14656,15 @@
       "numToleranceInvalid": "Ingrese una tolerancia válida.",
       "numToleranceNegative": "La tolerancia no puede ser negativa.",
       "mwMissingText": "Falta el texto con huecos.",
-      "mwNoMarker": "El texto debe contener al menos un marcador «___».",
+      "mwNoMarker": "El texto debe contener al menos un marcador «_».",
       "mwNoGaps": "Debe configurar al menos un hueco.",
-      "mwMismatch": "La cantidad de marcadores «___» ({{ markers }}) no coincide con los huecos configurados ({{ gaps }}).",
+      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los huecos configurados ({{ gaps }}).",
       "mwGapMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
       "mwGapBlank": "En el hueco {{ n }}, faltan completar opciones.",
       "openMissingPrompt": "Falta la consigna.",
       "clozeMissingText": "Falta el texto con los huecos.",
-      "clozeNoBlanks": "El texto no tiene huecos: escribí {{ marker }} donde va cada hueco.",
-      "clozeCountMismatch": "El texto tiene {{ count }} {{ marker }} y hay {{ rows }} huecos configurados: revisá el texto.",
+      "clozeNoBlanks": "El texto no tiene huecos: escribí _ donde va cada hueco.",
+      "clozeCountMismatch": "Huecos en el texto: {{ count }}; huecos configurados: {{ rows }}. Revisá el texto.",
       "clozeSum": "Los huecos suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
@@ -14817,8 +14860,8 @@
       "lectern": "E: escribir en el atril",
       "typewriter": "E: usar la máquina de escribir",
       "calculator": "E: usar la calculadora",
-      "doorChosen": "Elegiste {{ letter }}",
-      "doorEnter": "Entrar por {{ letter }} (E)",
+      "doorChosen": "Elegiste {{ letter }}: {{ label }}",
+      "doorEnter": "Entrar por {{ letter }}: {{ label }} (E)",
       "plankDrop": "Dejar «{{ label }}» (E)",
       "plankGrab": "Agarrar «{{ label }}» (E)",
       "itemDrop": "Dejar «{{ item }}» (E)",
@@ -15794,6 +15837,7 @@
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
+      "untitled": "Desafío sin título",
       "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
       "types": {
         "ALL": "Todos",

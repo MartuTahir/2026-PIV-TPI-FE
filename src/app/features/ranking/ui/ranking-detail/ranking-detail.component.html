@@ -46,12 +46,36 @@
     @if (!showsBadgeList()) {
       <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
     }
-    <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
+    <!-- Coins in gold with the coin of the kit, a stat like its neighbours; a dash when unknown. -->
     <generic-stat
-      [label]="'ranking.detail.lives' | t"
-      [value]="row().lives ?? '—'"
-      [of]="row().lives === null || maxLives() === null ? '' : '/ ' + maxLives()"
+      class="rk-detail-coins"
+      [label]="'ranking.detail.coins' | t"
+      [value]="coins() ?? '—'"
+      [tone]="coins() !== null ? 'gold' : 'neutral'"
+      itemKind="coin"
     />
+    <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
+    <!-- Lives with the hearts of the world and the inventory; the number while the maximum of the
+         course is unknown, a dash while the lives themselves are. -->
+    <div class="rk-detail-lives">
+      <span class="rk-detail-lives-label">{{ 'ranking.detail.lives' | t }}</span>
+      @if (livesKnown(); as known) {
+        <span class="rk-detail-hearts">
+          <generic-progress
+            [hearts]="true"
+            [value]="known.lives"
+            [max]="known.max"
+            size="sm"
+            [label]="'ranking.detail.livesOf' | t: { lives: known.lives, max: known.max }"
+          />
+          <strong class="rk-detail-lives-value">{{ known.lives }}/{{ known.max }}</strong>
+        </span>
+      } @else if (row().lives !== null && row().lives !== undefined) {
+        <strong class="rk-detail-lives-value">{{ row().lives }}</strong>
+      } @else {
+        <strong class="rk-detail-lives-value">—</strong>
+      }
+    </div>
     <!-- The streak is private to the student (HU-73): only their own row shows it, never staff
          nor another student's row. -->
     @if (isMe()) {
