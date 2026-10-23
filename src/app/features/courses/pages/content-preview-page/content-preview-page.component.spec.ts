@@ -213,6 +213,14 @@ describe('ContentPreviewPageComponent', () => {
     expect(fixture.componentInstance.backLink()).toBe('/courses/cohort-1/general');
   });
 
+  it('draws the way back with the app back link, pointing where backLink says', async () => {
+    const host = await open('missing');
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+
+    expect(host.querySelector('generic-back-link')).toBeNull();
+    expect(link?.getAttribute('href')).toBe(fixture.componentInstance.backLink());
+  });
+
   it('opens the file in a new tab from an inline signed URL', () => {
     const browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
     const replace = vi.fn();
