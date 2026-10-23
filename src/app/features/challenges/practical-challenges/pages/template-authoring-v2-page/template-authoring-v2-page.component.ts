@@ -3809,7 +3809,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   explorerMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
     const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     const minimum = 14 * rootFontSize;
-    const availableWidth = layout ? layout.clientWidth - 20 * rootFontSize : Infinity;
+    const availableWidth = layout
+      ? this.copilotOpen()
+        ? layout.clientWidth - 20 * rootFontSize - this.copilotWidth() - 24
+        : layout.clientWidth - 20 * rootFontSize
+      : Infinity;
     return Math.min(35 * rootFontSize, Math.max(minimum, availableWidth));
   }
   toggleExplorer(): void {
@@ -3827,7 +3831,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   }
   toggleCopilotPanel(): void {
-    this.copilotOpen.update(open => !open);
+    if (this.copilotOpen()) {
+      const panel = this.editorLayout()?.nativeElement.querySelector('#authoring-copilot');
+      const focusInside = !!panel && panel.contains(this.document.activeElement);
+      this.copilotOpen.set(false);
+      if (focusInside) {
+        afterNextRender(() => this.focusCopilotToggle(), { injector: this.injector });
+      }
+      return;
+    }
+    this.copilotOpen.set(true);
+    // Both side panels share the width: keep the explorer from squeezing Monaco.
+    this.setExplorerWidth(this.explorerWidth());
+  }
+  private focusCopilotToggle(): void {
+    this.editorLayout()?.nativeElement.querySelector<HTMLButtonElement>('.copilot-toggle')?.focus();
   }
   startCopilotResize(event: PointerEvent, layout: HTMLElement): void {
     if (event.button !== 0) return;
@@ -3876,7 +3894,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   copilotMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
     const rootFontSize = this.rootFontSizePx();
     const minimum = 18 * rootFontSize;
-    const editorMinimum = 24 * rootFontSize;
+    const editorMinimum = 20 * rootFontSize;
     const explorer = this.explorerCollapsed() ? 0 : this.explorerWidth() + 12;
     const available = layout
       ? layout.clientWidth - explorer - editorMinimum - 12

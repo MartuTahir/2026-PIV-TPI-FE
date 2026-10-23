@@ -358,6 +358,35 @@
     flex: none;
     min-height: 36rem;
   }
+
+  .editor-layout.copilot-open,
+  .editor-layout.explorer-collapsed.copilot-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-layout.copilot-open .explorer {
+    border-bottom: 1px solid var(--tpi-border);
+  }
+
+  .editor-layout.copilot-open .explorer .tree-wrap {
+    flex: none;
+    max-height: 12rem;
+  }
+
+  .editor-layout.copilot-open .explorer-resizer,
+  .editor-layout.copilot-open .copilot-resizer {
+    display: none;
+  }
+
+  .editor-layout.copilot-open .editor {
+    height: 26rem;
+  }
+
+  .editor-layout.copilot-open .copilot-panel {
+    max-height: 50vh;
+    border-inline-start: 0;
+    border-top: 1px solid var(--tpi-border);
+  }
 }
 
 @media (width <= 51.25rem) {

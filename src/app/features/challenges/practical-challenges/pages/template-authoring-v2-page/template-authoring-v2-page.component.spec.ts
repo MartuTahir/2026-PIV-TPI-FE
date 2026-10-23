@@ -779,7 +779,43 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(onUp).toBeDefined();
       onUp!({} as PointerEvent);
-      expect(separator.removeEventListener).toHaveBeenCalledWith('pointermove');
+      expect(separator.removeEventListener).toHaveBeenCalledWith('pointermove', onMove);
+    });
+
+    it('returns focus to the trigger when the open panel closes while focused', () => {
+      const host = openEditor();
+      const toggle = host.querySelector<HTMLButtonElement>('.copilot-toggle')!;
+      toggle.click();
+      fixture.detectChanges();
+
+      const instruction = host.querySelector<HTMLTextAreaElement>(
+        'app-practical-authoring-panel textarea',
+      );
+      expect(instruction).not.toBeNull();
+      instruction!.focus();
+      expect(document.activeElement).toBe(instruction);
+
+      fixture.componentInstance.toggleCopilotPanel();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(false);
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    it('clamps the explorer when the copilot opens so Monaco keeps working space', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1000 });
+      page.explorerWidth.set(560);
+
+      page.toggleCopilotPanel();
+      fixture.detectChanges();
+
+      expect(page.copilotOpen()).toBe(true);
+      expect(page.explorerWidth()).toBeLessThan(560);
+      expect(page.explorerWidth()).toBeLessThanOrEqual(page.explorerMaximumWidth(layout));
     });
   });
 
