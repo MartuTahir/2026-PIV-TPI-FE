@@ -1,11 +1,9 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { AssetCacheService } from './asset-cache.service';
 import { TabletopBuilder } from './tabletop-props';
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
@@ -225,10 +223,6 @@ export class Archipelago3dService {
     'centripetal',
   );
 
-  // Volcanoes (volcano.glb asset from the hexagonal map)
-  private volcanoTemplate: THREE.Group | null = null;
-  private volcanoHolders: { holder: THREE.Group; placeholder: THREE.Object3D }[] = [];
-
   // Islands (Hexagon mini-archipelagos)
   private islands: Island3dNode[] = [];
   private islandGroups: THREE.Group[] = [];
@@ -285,7 +279,6 @@ export class Archipelago3dService {
 
   private readonly ngZone = inject(NgZone);
   private readonly logger = inject(LoggerService);
-  private readonly assetCache = inject(AssetCacheService);
   private readonly i18n = inject(I18nPort);
 
   // Generation counters to discard stale async asset loads after updateSections() or destroy()
@@ -357,7 +350,6 @@ export class Archipelago3dService {
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
-    this.volcanoHolders = [];
     this.fogPuffs = [];
     this.wakeParticles = [];
     this.seagulls = [];
@@ -453,11 +445,8 @@ export class Archipelago3dService {
     // 9. Navigable 3D boat (ship-large.glb)
     this.setupBoat();
 
-    // 10. Marine and aerial fauna (Seagulls, Dolphins and a Whale with a water spout)
+    // 10. Procedural marine and aerial fauna
     this.setupWildlife();
-
-    // 11. Load the hexagon map's volcano.glb asset for volcanic islands
-    void this.loadVolcanoModel();
 
     // Listeners
     this.setupEvents();
@@ -535,7 +524,6 @@ export class Archipelago3dService {
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
-    this.volcanoHolders = [];
     this.coastalFoamRings = [];
     this.spaceOrbiters = [];
     this.survivorCampfires = [];
@@ -1713,7 +1701,11 @@ export class Archipelago3dService {
     const peakHolder = new THREE.Group();
     peakHolder.position.set(0, topY, 0);
     group.add(peakHolder);
-    void this.loadHeroLandmark(biome, peakHolder);
+    this.buildProceduralHeroLandmark(
+      biome,
+      peakHolder,
+      peakHolder.getWorldPosition(new THREE.Vector3()),
+    );
 
     // Populate thematic nature & props
     this.populateOrganicIslandProps(group, biome, topY);
@@ -2362,25 +2354,6 @@ export class Archipelago3dService {
     this.lavaPoints = { points, origY };
   }
 
-  private clearHolderPlaceholders(holder: THREE.Group): void {
-    const toRemove = holder.children.filter(c => c.name === 'placeholder');
-    for (const c of toRemove) {
-      holder.remove(c);
-      if ((c as THREE.Mesh).isMesh) {
-        (c as THREE.Mesh).geometry?.dispose();
-      }
-    }
-  }
-
-  private applyShadows(root: THREE.Object3D): void {
-    root.traverse(c => {
-      if ((c as THREE.Mesh).isMesh) {
-        c.castShadow = true;
-        c.receiveShadow = true;
-      }
-    });
-  }
-
   private spawnCemeteryGhosts(center: THREE.Vector3, topY: number): void {
     const ghostMat = new THREE.MeshStandardMaterial({
       color: 0x99f6e4,
@@ -2500,218 +2473,127 @@ export class Archipelago3dService {
     return group;
   }
 
-  private async loadHeroLandmark(biome: Biome, holder: THREE.Group): Promise<void> {
-    const gen = this.buildGen;
-    const isAlive = (): boolean =>
-      gen === this.buildGen && this.running && !!this.scene && !!holder.parent;
-    const worldPos = holder.getWorldPosition(new THREE.Vector3());
+  private buildProceduralHeroLandmark(
+    biome: Biome,
+    holder: THREE.Group,
+    worldPos: THREE.Vector3,
+  ): void {
+    const stone = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.8,
+      flatShading: true,
+    });
+    const accent = new THREE.MeshStandardMaterial({
+      color:
+        biome === 'japan'
+          ? 0xdc2626
+          : biome === 'space'
+            ? 0x38bdf8
+            : biome === 'cemetery'
+              ? 0x334155
+              : biome === 'cyberpunk'
+                ? 0xc026d3
+                : biome === 'zombie'
+                  ? 0x65a30d
+                  : biome === 'snow'
+                    ? 0xe0f2fe
+                    : biome === 'desert'
+                      ? 0x16a34a
+                      : biome === 'pirate'
+                        ? 0x854d0e
+                        : 0xf59e0b,
+      roughness: 0.65,
+      flatShading: true,
+    });
+
+    if (biome === 'japan') this.createSakuraParticles(worldPos);
+    if (biome === 'cemetery') this.spawnCemeteryGhosts(worldPos, 1.4);
+    if (biome === 'snow') this.createSnowParticles(worldPos);
+    if (biome === 'lava') this.createLavaParticles(worldPos);
+    if (biome === 'zombie') holder.add(this.createCampfire());
+
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.05, 0.22, 8), stone);
+    platform.position.y = 0.11;
+    platform.castShadow = true;
+    platform.receiveShadow = true;
+    holder.add(platform);
+
+    if (biome === 'space') {
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), accent);
+      dome.scale.y = 0.72;
+      dome.position.y = 0.62;
+      holder.add(dome);
+      const planetMaterial = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.7 });
+      for (const [radius, speed, angle, y] of [
+        [1.75, 0.8, 0, 1.25],
+        [2.15, -0.6, Math.PI, 1.6],
+      ]) {
+        const planet = new THREE.Group();
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), planetMaterial);
+        planet.add(sphere);
+        holder.add(planet);
+        this.spaceOrbiters.push({ group: planet, radius, speed, angle, y });
+      }
+      return;
+    }
 
     if (biome === 'japan') {
-      this.createSakuraParticles(worldPos);
-      try {
-        const pagoda = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/pagoda.glb',
+      for (let level = 0; level < 3; level++) {
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(0.72 - level * 0.16, 0.24, 4),
+          level === 1 ? stone : accent,
         );
-        if (!isAlive()) return;
-        // pagoda.glb has raw vertices with origin offset (-20245, 5772) and vertex extent >4000
-        for (const c of pagoda.children) {
-          c.position.x += 20245;
-          c.position.z += -5772;
-        }
-        pagoda.scale.setScalar(0.00034);
-        pagoda.position.set(0, 0, -0.4);
-        this.applyShadows(pagoda);
-        this.clearHolderPlaceholders(holder);
-        holder.add(pagoda);
+        roof.position.y = 0.42 + level * 0.48;
+        roof.rotation.y = Math.PI / 4;
+        holder.add(roof);
+      }
+      return;
+    }
 
-        const torii = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/torii_gate.glb',
-        );
-        if (!isAlive()) return;
-        torii.scale.setScalar(0.42);
-        torii.position.set(0, 0, 1.6);
-        this.applyShadows(torii);
-        holder.add(torii);
+    if (biome === 'cemetery' || biome === 'zombie' || biome === 'meadow') {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.15, 0.72), accent);
+      tower.position.y = 0.78;
+      tower.castShadow = true;
+      holder.add(tower);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.58, 4), stone);
+      roof.position.y = 1.62;
+      roof.rotation.y = Math.PI / 4;
+      holder.add(roof);
+      return;
+    }
 
-        // Cute authentic panda resting under the sakura
-        const panda = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/panda.glb',
-        );
-        if (!isAlive()) return;
-        panda.scale.setScalar(0.0042);
-        panda.position.set(-1.3, 0, -0.7);
-        panda.rotation.y = 0.8;
-        this.applyShadows(panda);
-        holder.add(panda);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Japan hero landmark:', e);
-      }
-    } else if (biome === 'meadow') {
-      try {
-        const castle = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/buildings/blue/building_castle_blue.gltf',
-        );
-        if (!isAlive()) return;
-        castle.scale.setScalar(1.0);
-        castle.position.set(0, 0, 0);
-        this.applyShadows(castle);
-        this.clearHolderPlaceholders(holder);
-        holder.add(castle);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Meadow hero landmark:', e);
-      }
-    } else if (biome === 'space') {
-      try {
-        const dome = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/geodesic_dome_1.glb',
-        );
-        if (!isAlive()) return;
-        dome.scale.setScalar(0.95);
-        dome.position.set(0, 0, 0);
-        this.applyShadows(dome);
-        this.clearHolderPlaceholders(holder);
-        holder.add(dome);
+    if (biome === 'cyberpunk') {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.55, 0.7), accent);
+      tower.position.y = 0.88;
+      tower.castShadow = true;
+      holder.add(tower);
+      return;
+    }
 
-        const rover = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/rover_1.glb',
-        );
-        if (!isAlive()) return;
-        rover.scale.setScalar(0.5);
-        rover.position.set(1.1, 0, 0.8);
-        this.applyShadows(rover);
-        holder.add(rover);
+    if (biome === 'desert') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.05, 6), accent);
+      trunk.position.y = 0.65;
+      holder.add(trunk);
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.48, 5), accent);
+        arm.position.set(side * 0.25, 0.58, 0);
+        arm.rotation.z = side * -0.9;
+        holder.add(arm);
+      }
+      return;
+    }
 
-        const p1 = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_2.glb',
-        );
-        if (!isAlive()) return;
-        p1.scale.setScalar(0.3);
-        holder.add(p1);
-        this.spaceOrbiters.push({ group: p1, radius: 2.1, speed: 0.8, angle: 0, y: 3.2 });
+    if (biome === 'snow') {
+      const pine = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.35, 6), accent);
+      pine.position.y = 0.86;
+      holder.add(pine);
+      return;
+    }
 
-        const p2 = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_8.glb',
-        );
-        if (!isAlive()) return;
-        p2.scale.setScalar(0.24);
-        holder.add(p2);
-        this.spaceOrbiters.push({ group: p2, radius: 2.8, speed: -0.6, angle: Math.PI, y: 3.8 });
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Space hero landmark:', e);
-      }
-    } else if (biome === 'cemetery') {
-      this.spawnCemeteryGhosts(worldPos, 1.4);
-      try {
-        const crypt = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cemetery/crypt.glb',
-        );
-        if (!isAlive()) return;
-        crypt.scale.setScalar(1.05);
-        crypt.position.set(0, 0, 0);
-        this.applyShadows(crypt);
-        this.clearHolderPlaceholders(holder);
-        holder.add(crypt);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Cemetery hero landmark:', e);
-      }
-    } else if (biome === 'cyberpunk') {
-      try {
-        const plat = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/platform-a.glb',
-        );
-        if (!isAlive()) return;
-        plat.scale.setScalar(0.95);
-        plat.position.set(0, 0, 0);
-        this.applyShadows(plat);
-        this.clearHolderPlaceholders(holder);
-        holder.add(plat);
-
-        const turret = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/turret-cannon.glb',
-        );
-        if (!isAlive()) return;
-        turret.scale.setScalar(0.85);
-        turret.position.set(0, 0.8, 0);
-        this.applyShadows(turret);
-        holder.add(turret);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Cyberpunk hero landmark:', e);
-      }
-    } else if (biome === 'zombie') {
-      const fire = this.createCampfire();
-      fire.position.set(1.1, 0, 0.9);
-      holder.add(fire);
-      try {
-        const skyscraper = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/zombie/city/building-skyscraper-a.glb',
-        );
-        if (!isAlive()) return;
-        skyscraper.scale.setScalar(0.72);
-        skyscraper.position.set(0, 0, 0);
-        this.applyShadows(skyscraper);
-        this.clearHolderPlaceholders(holder);
-        holder.add(skyscraper);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Zombie hero landmark:', e);
-      }
-    } else if (biome === 'snow') {
-      this.createSnowParticles(worldPos);
-      try {
-        const pine = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb',
-        );
-        if (!isAlive()) return;
-        pine.scale.setScalar(1.2);
-        pine.position.set(-0.5, 0, -0.4);
-        this.applyShadows(pine);
-        holder.add(pine);
-
-        const snowman = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb',
-        );
-        if (!isAlive()) return;
-        snowman.scale.setScalar(0.7);
-        snowman.position.set(0.6, 0, 0.5);
-        this.applyShadows(snowman);
-        holder.add(snowman);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Snow hero landmark:', e);
-      }
-    } else if (biome === 'desert') {
-      try {
-        const cactus = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
-        );
-        if (!isAlive()) return;
-        cactus.scale.setScalar(0.2);
-        cactus.position.set(0.65, 0, 0.65);
-        this.applyShadows(cactus);
-        holder.add(cactus);
-
-        const cactus2 = SkeletonUtils.clone(cactus) as THREE.Group;
-        cactus2.scale.setScalar(0.14);
-        cactus2.position.set(-0.55, 0, 0.35);
-        cactus2.rotation.y = 1.35;
-        this.applyShadows(cactus2);
-        holder.add(cactus2);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Desert hero landmark:', e);
-      }
-    } else if (biome === 'pirate') {
-      try {
-        const chest = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/chest_closed.glb',
-        );
-        if (!isAlive()) return;
-        chest.scale.setScalar(0.48);
-        chest.position.set(0.4, 0, 0.4);
-        this.applyShadows(chest);
-        holder.add(chest);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Pirate hero landmark:', e);
-      }
-    } else if (biome === 'lava') {
-      this.createLavaParticles(worldPos);
+    if (biome === 'pirate') {
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.52), accent);
+      chest.position.y = 0.44;
+      holder.add(chest);
     }
   }
 
@@ -2993,78 +2875,45 @@ export class Archipelago3dService {
       });
     }
 
-    // 3. Kraken Tentacles emerging from the water surrounding Pirate Island
+    // 3. Procedural Kraken tentacles emerging from the water near Pirate Island
     const pirateIsland =
       this.islands.find(isl => isl.biome === 'pirate') ?? this.islands[this.islands.length - 1];
     if (pirateIsland) {
-      void this.spawnKrakenTentacles(pirateIsland.x, pirateIsland.z);
+      this.spawnKrakenTentacles(pirateIsland.x, pirateIsland.z);
     }
   }
 
-  private async spawnKrakenTentacles(islandX: number, islandZ: number): Promise<void> {
-    const gen = this.buildGen;
+  private spawnKrakenTentacles(islandX: number, islandZ: number): void {
     const tentacleConfigs = [
       { dx: 5.6, dz: 1.8, scale: 0.25, phase: 0.0, rotY: 0.6 },
       { dx: -4.8, dz: 3.6, scale: 0.23, phase: 1.8, rotY: 2.4 },
       { dx: -2.2, dz: -5.4, scale: 0.24, phase: 3.5, rotY: 4.2 },
     ];
-    try {
-      const tentacleModel = await this.assetCache.load(
-        '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/tentacle.glb',
-      );
-      if (gen !== this.buildGen || !this.running || !this.scene) return;
-      for (const cfg of tentacleConfigs) {
-        const tRoot = SkeletonUtils.clone(tentacleModel) as THREE.Group;
-        tRoot.position.set(islandX + cfg.dx, 0.12, islandZ + cfg.dz);
-        tRoot.scale.setScalar(cfg.scale);
-        tRoot.rotation.y = cfg.rotY;
-        tRoot.traverse(obj => {
-          if ((obj as THREE.Mesh).isMesh) {
-            obj.castShadow = true;
-          }
-        });
-        this.scene.add(tRoot);
-        this.krakenTentacles.push({
-          group: tRoot,
-          baseY: 0.12,
-          phase: cfg.phase,
-        });
+    const tentacleMat = new THREE.MeshStandardMaterial({
+      color: 0x7c3aed,
+      roughness: 0.4,
+      metalness: 0.1,
+    });
+    for (const cfg of tentacleConfigs) {
+      const group = new THREE.Group();
+      group.position.set(islandX + cfg.dx, 0.1, islandZ + cfg.dz);
+      group.scale.setScalar(cfg.scale);
+      group.rotation.y = cfg.rotY;
+      for (let segment = 0; segment < 5; segment++) {
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22 - segment * 0.03, 0.25 - segment * 0.03, 0.2, 8),
+          tentacleMat,
+        );
+        mesh.position.set(Math.sin(segment * 0.4) * 0.08, 0.1 + segment * 0.18, 0);
+        mesh.rotation.z = -0.15 * segment;
+        mesh.castShadow = true;
+        group.add(mesh);
       }
-    } catch {
-      if (gen !== this.buildGen || !this.running || !this.scene) return;
-      // Procedural curved tentacle fallback
-      const tentacleMat = new THREE.MeshStandardMaterial({
-        color: 0x7c3aed,
-        roughness: 0.4,
-        metalness: 0.1,
-      });
-      for (const cfg of tentacleConfigs) {
-        const tGroup = new THREE.Group();
-        tGroup.position.set(islandX + cfg.dx, 0.1, islandZ + cfg.dz);
-        tGroup.rotation.y = cfg.rotY;
-        for (let s = 0; s < 5; s++) {
-          const seg = new THREE.Mesh(
-            new THREE.CylinderGeometry((0.18 - s * 0.03) * 0.4, (0.22 - s * 0.03) * 0.4, 0.2, 8),
-            tentacleMat,
-          );
-          seg.position.set(Math.sin(s * 0.4) * 0.08, 0.1 + s * 0.18, 0);
-          seg.rotation.z = -0.15 * s;
-          seg.castShadow = true;
-          tGroup.add(seg);
-        }
-        this.scene.add(tGroup);
-        this.krakenTentacles.push({
-          group: tGroup,
-          baseY: 0.1,
-          phase: cfg.phase,
-        });
-      }
+      this.scene.add(group);
+      this.krakenTentacles.push({ group, baseY: 0.1, phase: cfg.phase });
     }
   }
 
-  // -------------------------------------------------------------
-  // 3D Boat (ship-large.glb) and Navigation
-  // -------------------------------------------------------------
   private setupBoat(): void {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
@@ -3863,176 +3712,6 @@ export class Archipelago3dService {
     }
   }
 
-  private async loadWildlifeModels(): Promise<void> {
-    // 1. Load Dolphins (Dolphin.glb)
-    try {
-      const dolphinGltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Dolphin.glb',
-        '/assets/roadmap/world-3d/dolphin.glb',
-      );
-      const dolphinClip =
-        THREE.AnimationClip.findByName(dolphinGltf.animations, 'Armature|Swim') ??
-        dolphinGltf.animations[0];
-
-      // Lead Dolphin
-      const d1Root = SkeletonUtils.clone(dolphinGltf.scene) as THREE.Group;
-      d1Root.scale.setScalar(0.26);
-      d1Root.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-      const d1Mixer = new THREE.AnimationMixer(d1Root);
-      if (dolphinClip) {
-        const action = d1Mixer.clipAction(dolphinClip);
-        action.play();
-      }
-      this.wildlifeMixers.push(d1Mixer);
-      this.wildlifeGroup.add(d1Root);
-
-      // Companion Dolphin
-      const d2Root = SkeletonUtils.clone(dolphinGltf.scene) as THREE.Group;
-      d2Root.scale.setScalar(0.24);
-      d2Root.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-      const d2Mixer = new THREE.AnimationMixer(d2Root);
-      if (dolphinClip) {
-        const action = d2Mixer.clipAction(dolphinClip);
-        action.time = 0.5; // Natural rhythmic offset between the pair of dolphins
-        action.play();
-      }
-      this.wildlifeMixers.push(d2Mixer);
-      this.wildlifeGroup.add(d2Root);
-
-      this.dolphins = [
-        {
-          group: d1Root,
-          curve: Archipelago3dService.dolphinCurve1,
-          progress: 0.05,
-          speed: 6.8 / 197.0,
-          timer: 2.0,
-          cycleDuration: 11.5,
-          jumpDuration: 2.2,
-          submergedDuration: 9.3,
-          isLead: true,
-          mixer: d1Mixer,
-        },
-        {
-          group: d2Root,
-          curve: Archipelago3dService.dolphinCurve2,
-          progress: 0.55,
-          speed: 6.4 / 197.0,
-          timer: 8.5,
-          cycleDuration: 13.8,
-          jumpDuration: 2.2,
-          submergedDuration: 11.6,
-          isLead: false,
-          mixer: d2Mixer,
-        },
-      ];
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load Dolphin.glb:', err);
-    }
-
-    // 2. Load Whale (Whale.glb)
-    try {
-      const whaleGltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Whale.glb',
-        '/assets/roadmap/world-3d/whale.glb',
-      );
-      const whaleClip =
-        THREE.AnimationClip.findByName(whaleGltf.animations, 'Armature|Swim') ??
-        whaleGltf.animations[0];
-
-      const whaleRoot = SkeletonUtils.clone(whaleGltf.scene) as THREE.Group;
-      whaleRoot.scale.setScalar(0.68);
-      whaleRoot.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-
-      const whaleMixer = new THREE.AnimationMixer(whaleRoot);
-      if (whaleClip) {
-        const action = whaleMixer.clipAction(whaleClip);
-        action.play();
-      }
-      this.wildlifeMixers.push(whaleMixer);
-
-      // Blowhole steam spout integrated into the whale's back
-      const spoutGroup = new THREE.Group();
-      spoutGroup.position.set(0, 0.92, 0.85);
-      spoutGroup.visible = false;
-
-      const spoutParticles: THREE.Mesh[] = [];
-      const spoutPartGeom = new THREE.TetrahedronGeometry(0.18);
-      const spoutPartMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.88,
-      });
-
-      for (let i = 0; i < 20; i++) {
-        const pMesh = new THREE.Mesh(spoutPartGeom, spoutPartMat.clone());
-        spoutGroup.add(pMesh);
-        spoutParticles.push(pMesh);
-      }
-      whaleRoot.add(spoutGroup);
-
-      this.wildlifeGroup.add(whaleRoot);
-
-      this.whale = {
-        group: whaleRoot,
-        spoutGroup,
-        spoutParticles,
-        baseX: 0,
-        baseZ: -2,
-        heading: 0,
-        cycleTimer: 0,
-        mixer: whaleMixer,
-      };
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load Whale.glb:', err);
-    }
-  }
-
-  private async loadVolcanoModel(): Promise<void> {
-    try {
-      const gltf = await this.loadGltfSafe(
-        '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb',
-      );
-      this.volcanoTemplate = gltf.scene;
-      if (!this.volcanoTemplate) return;
-
-      // Update all volcanoes on the islands that were waiting with a placeholder
-      for (const item of this.volcanoHolders) {
-        item.holder.remove(item.placeholder);
-        if ((item.placeholder as THREE.Mesh).geometry) {
-          (item.placeholder as THREE.Mesh).geometry.dispose();
-        }
-        const vol = SkeletonUtils.clone(this.volcanoTemplate) as THREE.Group;
-        vol.position.set(0, 0.614, 0);
-        vol.scale.setScalar(2.0);
-        vol.traverse(c => {
-          if ((c as THREE.Mesh).isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-          }
-        });
-        item.holder.add(vol);
-      }
-      this.volcanoHolders = [];
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load volcano.glb:', err);
-    }
-  }
-
   private spawnSplashRing(x: number, z: number, maxScale = 2.0): void {
     const ringGeom = new THREE.RingGeometry(0.25, 0.45, 16);
     ringGeom.rotateX(-Math.PI / 2);
@@ -4078,8 +3757,7 @@ export class Archipelago3dService {
       };
     });
 
-    // 2. Dolphins and Whale with 3D models and skeletal animations (Dolphin.glb and Whale.glb)
-    void this.loadWildlifeModels();
+    // Keep the overview procedural; island-specific wildlife assets load with the island scene.
   }
 
   private updateWildlife(t: number, dt: number): void {
@@ -4515,7 +4193,6 @@ export class Archipelago3dService {
     this.seagulls = [];
     this.dolphins = [];
     this.whale = null;
-    this.volcanoHolders = [];
     this.volcanoLights = [];
     this.splashRings = [];
     this.islandColliders = [];
