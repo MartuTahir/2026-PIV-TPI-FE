@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GlobalParameter } from './global-parameter.model';
@@ -49,11 +50,15 @@ export class ParametersService {
    * Skips the case converter like the update does: the value is free JSON whose keys
    * (e.g. PAR-12 `initial_lives`) must reach the edit form, and go back, exactly as stored.
    * A body that is not an array (empty, `null`, an envelope) reads as no parameters, so the
-   * catalog still shows the static ones.
+   * catalog still shows the static ones. The catalog tells a failure itself, so no global toast
+   * repeats it.
    */
   parametersResource(): HttpResourceRef<GlobalParameter[] | undefined> {
     return this.httpService.resource<GlobalParameter[]>(
-      () => ({ url: PARAMETERS_ENDPOINT, context: skipCaseConversion() }),
+      () => ({
+        url: PARAMETERS_ENDPOINT,
+        context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+      }),
       { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
     );
   }

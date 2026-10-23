@@ -3,15 +3,18 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { RoadmapWorld } from '../../data-access/roadmap-world';
+import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
-import { PET_ART } from './pet-art';
+import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
   ArcadeWalkwayComponent,
+  AUTO_DETAIL_MS,
   MACHINE_CLOSE_MS,
+  PIXEL_COVER_MS,
+  PIXEL_REVEAL_MS,
   SPOT_GAP,
   NPC_SPACING,
   NPC_SPACING_SHARE,
@@ -548,6 +551,41 @@ describe('ArcadeWalkwayComponent', () => {
       expect(PET_ART.OVNI?.idle.image).toContain('flying_alien-idle');
     });
 
+    it('plays every pet in every world, sized to that scene and standing as its sheet says', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', questions);
+      walkway = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+      const variants: StudentPet[] = [
+        ...PET_KINDS.map(kind => ({ kind })),
+        { kind: 'CHICKEN', color: 'B' },
+        { kind: 'ROBOT', color: 'B' },
+      ];
+
+      // Every mismatch is named, so a failure says which world and which pet.
+      const wrong: string[] = [];
+      for (const world of ROADMAP_WORLDS) {
+        for (const pet of variants) {
+          fixture.componentRef.setInput('world', world);
+          fixture.componentRef.setInput('pet', pet);
+          fixture.detectChanges();
+          const player = host.querySelector<HTMLElement>('.player')!;
+          const art = petArt(pet)!;
+          const image = player.querySelector<HTMLElement>('.sprite')?.style.backgroundImage ?? '';
+          const size = player.style.getPropertyValue('--sprite');
+          const ground = player.style.getPropertyValue('--ground');
+
+          const fits =
+            image.includes(art.idle.image) &&
+            size === `${sceneArt(world).petSize}cqh` &&
+            ground === String(art.ground);
+          if (!fits) wrong.push(`${world} / ${pet.kind}${pet.color ?? ''}`);
+        }
+      }
+
+      expect(wrong).toEqual([]);
+    });
+
     it("falls back to the scene's character without a pet", () => {
       expect(
         renderWith(null).querySelector<HTMLElement>('.player')?.style.getPropertyValue('--sprite'),
@@ -623,7 +661,7 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelector('.question-sign')).toBeNull();
       expect(host.querySelector('.dialog')).toBeNull();
-      expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
     });
 
     it('shows the question on a sign, with no dialog, after talking to its character (4.5)', () => {
@@ -637,7 +675,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.dialog')).toBeNull();
       expect(host.querySelector('.question-sign')?.textContent).toContain('¿Qué puerto?');
       expect(host.querySelector('.question-sign')?.textContent).toContain('443');
-      expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
     });
 
     it('puts the sign away with Escape, and when the player walks away from the station (4.5)', () => {
@@ -720,7 +758,7 @@ describe('ArcadeWalkwayComponent', () => {
       standAtDoor(1, 1);
 
       expect(host.querySelectorAll('.choice-door.chosen').length).toBe(1);
-      expect(walkway.promptLabel()).toBe('Elegiste B');
+      expect(walkway.promptLabel()).toBe('Elegiste B: 443');
       expect(host.textContent).not.toMatch(/correct|incorrect/i);
     });
 
@@ -1913,6 +1951,150 @@ describe('ArcadeWalkwayComponent', () => {
       expect(emitted).toHaveBeenCalledTimes(1);
     });
 
+    describe('an attempt under review, with open answers a professor grades', () => {
+      const underReview: Record<number, QuestionOutcome> = {
+        7: 'correct',
+        8: 'pending',
+        9: 'incorrect',
+      };
+
+      /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
+      const renderUnderReview = (canGoBack = false): HTMLElement => {
+        setReducedMotion(true);
+        const host = render();
+        fixture.componentRef.setInput('awaitingReview', true);
+        fixture.componentRef.setInput('canGoBack', canGoBack);
+        fixture.componentRef.setInput('submitted', true);
+        fixture.componentRef.setInput('outcomes', underReview);
+        fixture.detectChanges();
+        fixture.detectChanges();
+        return host;
+      };
+
+      it('ends with the sign too: what was corrected, and what is left for the professor', () => {
+        const host = renderUnderReview();
+        const sign = host.querySelector('.finish-sign');
+
+        expect(sign?.querySelector('.finish-title')?.textContent).toContain(
+          '¡Cuestionario entregado!',
+        );
+        // The open answer is not counted: one right answer out of the two already graded.
+        expect(sign?.querySelector('.finish-score')?.textContent).toContain('1 de 2 correctas');
+        expect(sign?.querySelector('.finish-review')?.textContent).toContain(
+          'Falta corregir 1 respuesta abierta',
+        );
+        expect(sign?.querySelector('.finish-grade:not(.finish-review)')).toBeNull();
+        expect(bubbles(host)).toContain('…');
+      });
+
+      it('offers the way back to the roadmap only when the attempt came from there', () => {
+        const without = renderUnderReview(false);
+        expect(without.querySelector('.finish-back')).toBeNull();
+
+        fixture.destroy();
+        const host = renderUnderReview(true);
+        const emitted = vi.fn();
+        walkway.backToRoadmap.subscribe(emitted);
+
+        host.querySelector<HTMLElement>('.finish-back button')?.click();
+
+        expect(emitted).toHaveBeenCalledTimes(1);
+      });
+
+      describe('the pixel exit to the detail', () => {
+        /** Shows the sign of an attempt under review with the motion allowed, the tour skipped. */
+        const renderWithMotion = (): HTMLElement => {
+          vi.useFakeTimers();
+          setReducedMotion(false);
+          queueFrames();
+          const host = render();
+          fixture.componentRef.setInput('awaitingReview', true);
+          fixture.componentRef.setInput('submitted', true);
+          fixture.componentRef.setInput('outcomes', underReview);
+          fixture.detectChanges();
+          fixture.detectChanges();
+          walkway.tourDone.set(true);
+          fixture.detectChanges();
+          return host;
+        };
+
+        afterEach(() => vi.useRealTimers());
+
+        it('breaks the scene into blocks when the student asks for the detail, takes them there behind them and clears the blocks', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          fixture.detectChanges();
+
+          expect(host.querySelector('.pixel-exit')).not.toBeNull();
+          expect(host.querySelectorAll('.pixel-exit span').length).toBeGreaterThan(100);
+          expect(emitted).not.toHaveBeenCalled();
+
+          vi.advanceTimersByTime(PIXEL_COVER_MS);
+          fixture.detectChanges();
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit.reveal')).not.toBeNull();
+
+          vi.advanceTimersByTime(PIXEL_REVEAL_MS);
+          fixture.detectChanges();
+
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+        });
+
+        it('takes the student on by itself after a moment on the sign, once', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          vi.advanceTimersByTime(AUTO_DETAIL_MS - 1);
+          fixture.detectChanges();
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+
+          vi.advanceTimersByTime(1);
+          fixture.detectChanges();
+          expect(host.querySelector('.pixel-exit')).not.toBeNull();
+
+          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
+          fixture.detectChanges();
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+
+          // Asking again does not start a second exit while one runs, and the sign does not repeat.
+          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
+          expect(emitted).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not start a second exit when the student asks while one is running', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+        });
+
+        it('goes straight to the detail under reduced motion, with no blocks and no wait', () => {
+          vi.useFakeTimers();
+          const host = renderUnderReview();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          fixture.detectChanges();
+          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+        });
+      });
+    });
+
     it('stops the tour when the walkway is destroyed', () => {
       const frames = queueFrames();
       render();
@@ -2207,6 +2389,33 @@ describe('ArcadeWalkwayComponent: answered questions (H2)', () => {
     expect(walkway.isAnswered(31)).toBe(false);
     expect(walkway.answeredCount()).toBe(0);
     expect(walkway.pendingCount()).toBe(1);
+  });
+
+  it('lists on the sign what each door of the blank in reach answers, and nothing at a machine', () => {
+    const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('questions', [cloze]);
+    fixture.detectChanges();
+    const walkway = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const choices = (): (string | undefined)[] =>
+      Array.from(host.querySelectorAll('.question-sign .sign-choices li'), li =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    walkway.playerX.set(walkway.npcX(0));
+    walkway.interact();
+    fixture.detectChanges();
+    walkway.playerX.set(walkway.spotX(0, 1));
+    fixture.detectChanges();
+
+    expect(choices()).toEqual(['A x', 'B y']);
+
+    // The second blank is answered at a typewriter: no doors to list.
+    walkway.playerX.set(walkway.spotX(0, 2));
+    fixture.detectChanges();
+
+    expect(choices()).toEqual([]);
   });
 
   it('counts a cloze once every blank has its answer', () => {

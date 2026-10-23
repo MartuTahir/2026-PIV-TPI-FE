@@ -42,6 +42,7 @@ import {
   LlmGradingRubricService,
   LlmRubricWriteError,
 } from '../../data-access/llm-grading-rubric.service';
+import { RubricSaveOptions } from '../../data-access/rubric-save-options';
 import { WriteHttpError } from '../../data-access/write-http-error';
 
 /**
@@ -490,7 +491,7 @@ export class LlmGradingRubricTabComponent {
     this.draft.set(base ? draftOf(base) : null);
   }
 
-  save(event?: Event): void {
+  save(event?: Event, options?: RubricSaveOptions): void {
     event?.preventDefault();
     const resolved = this.resolved();
     if (!resolved || !this.canSave()) return;
@@ -503,8 +504,9 @@ export class LlmGradingRubricTabComponent {
         next: saved => {
           this.saving.set(false);
           this.rubric.set(saved);
-          this.toast.success(this.i18n.t('llmGradingRubric.saved'));
+          if (!options?.quietSuccess) this.toast.success(this.i18n.t('llmGradingRubric.saved'));
           this.saved.emit(saved);
+          options?.onSettled?.(true);
         },
         error: (failure: unknown) => {
           this.saving.set(false);
@@ -518,6 +520,7 @@ export class LlmGradingRubricTabComponent {
               ? failure.detail
               : undefined,
           );
+          options?.onSettled?.(false);
         },
       });
   }

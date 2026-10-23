@@ -121,6 +121,16 @@
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
               }
+              @if (resource?.htmlPage) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
+                  (click)="editHtmlPage.emit(resource!.id)"
+                >
+                  {{ 'roadmapNodes.editHtml' | t }}
+                </generic-button>
+              }
               <generic-button
                 variant="ghost"
                 size="sm"
@@ -198,6 +208,7 @@
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
       (addResource)="leaveToAddResource($event)"
+      (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
     />
   }

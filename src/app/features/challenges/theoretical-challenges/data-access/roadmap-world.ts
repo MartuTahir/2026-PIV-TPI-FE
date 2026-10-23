@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
 /**
@@ -56,11 +57,13 @@ export const challengeWorldEndpoint = (challengeId: string): string =>
  * answers with the biome of the section that holds the challenge's node. Until
  * it answers, and whenever it cannot (no node, an unknown biome, a network
  * error), it is the default world: the scene is decoration and must never
- * block the attempt. The test attempts set theirs.
+ * block the attempt. The test attempts set theirs. Every fallback leaves a warning in the
+ * log, to tell "roadmap answered the meadow" from "roadmap did not answer".
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeWorldService {
   private readonly http = inject(HttpGenericService);
+  private readonly logger = inject(LoggerService);
   private readonly current = signal<RoadmapWorld>(DEFAULT_WORLD);
 
   /** The world whose scene to draw. */
@@ -82,11 +85,29 @@ export class ChallengeWorldService {
         .get<ApiResponse<ChallengeWorldResponse>>(challengeWorldEndpoint(challengeId))
         .pipe(
           map(({ data: response }) => {
-            if (!isRoadmapWorld(response.world)) return null;
-            this.current.set(response.world);
+            // Roadmap names its biomes in capitals; a stray space or case must not lose the scene.
+            const world = response.world?.trim().toUpperCase();
+            if (isRoadmapWorld(world)) {
+              this.current.set(world);
+            } else {
+              this.logger.warn(
+                'Roadmap sent a world the arcade has no art for: drawing the meadow',
+                {
+                  challengeId,
+                  world: response.world,
+                },
+              );
+            }
+            // The course is known even when its biome is not: the student's pet lives there.
             return response.courseId ?? null;
           }),
-          catchError(() => of(null)),
+          catchError((error: unknown) => {
+            this.logger.warn('Roadmap has no world for the challenge: drawing the meadow', {
+              challengeId,
+              status: (error as { status?: number } | null)?.status,
+            });
+            return of(null);
+          }),
         );
     });
   }

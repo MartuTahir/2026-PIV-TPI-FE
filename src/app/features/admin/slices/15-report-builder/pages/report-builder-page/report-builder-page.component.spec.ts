@@ -203,6 +203,62 @@ describe('ReportBuilderPageComponent', () => {
     expect(el.querySelector('.view-tabs')).toBeNull();
   });
 
+  describe('help', () => {
+    const titleHelp = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      );
+
+    it('builderView_putsTheHelpBesideThePageHeading_outOfTheHeadingItself', async () => {
+      // GIVEN / WHEN
+      await render(true);
+
+      // THEN
+      const button = titleHelp();
+      expect(button?.getAttribute('aria-label')).toBe('Ayuda: Reportes dinámicos');
+      expect(button?.closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('builderView_nonAdmin_alsoGetsTheHelp', async () => {
+      // GIVEN / WHEN a teacher, who has no export tab
+      await render(false);
+
+      // THEN
+      expect(titleHelp()?.getAttribute('aria-label')).toBe('Ayuda: Reportes dinámicos');
+    });
+
+    it('exportView_hidesTheHelpOfTheBuilder', async () => {
+      // GIVEN
+      await render(true);
+
+      // WHEN
+      component.activeView.set('export');
+      fixture.detectChanges();
+
+      // THEN the heading says "Exportar reportes" and the builder help does not follow it
+      expect(text()).toContain('Exportar reportes');
+      expect(titleHelp()).toBeNull();
+    });
+
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
+      // GIVEN
+      await render(true);
+
+      // WHEN
+      titleHelp()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Reportes dinámicos');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Elegís período, métricas (las columnas) y curso',
+      );
+    });
+  });
+
   it('requiresCourse_admin_isFalse', async () => {
     // GIVEN / WHEN
     await render(true);

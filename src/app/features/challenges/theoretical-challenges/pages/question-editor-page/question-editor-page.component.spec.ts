@@ -743,7 +743,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
-    it('shows an error without a field as a general message', () => {
+    it('shows an error without a field as generic localized copy, not the raw string (UUID-013)', () => {
       createItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: 'Internal failure' })),
       );
@@ -751,7 +751,10 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('generic-callout').textContent).toContain('Internal failure');
+      expect(query('generic-callout').textContent).toContain(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Internal failure');
     });
 
     // HU48: the 409s name a field the form has no place for, so they must reach the banner.
@@ -870,7 +873,8 @@ describe('QuestionEditorPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(items).toEqual([
-        'Contenido 1 · curso 786b5411 12 entregas',
+        // The cohort id is never shown, not even shortened (UUID-008).
+        'Contenido 1 · curso sin identificar 12 entregas',
         'Contenido 2 · curso sin identificar 8 entregas',
       ]);
     });
@@ -1184,7 +1188,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
-    it('stays on the page and shows the error when the deletion fails', () => {
+    it('stays on the page and shows generic localized copy when the deletion fails (UUID-013)', () => {
       deleteItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 403, error: 'Forbidden' })),
       );
@@ -1195,7 +1199,10 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
-      expect(query('generic-callout').textContent).toContain('Forbidden');
+      expect(query('generic-callout').textContent).toContain(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Forbidden');
     });
 
     it('does not ask again while the deletion is in progress, and says so on the trigger', () => {
@@ -1873,9 +1880,9 @@ describe('QuestionEditorPageComponent', () => {
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
 
-      expect(form().problems()).toContain('El texto debe contener al menos un marcador «___».');
+      expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
       expect(form().problems()).toContain(
-        'La cantidad de marcadores «___» (0) no coincide con los huecos configurados (1).',
+        'La cantidad de marcadores «_» (0) no coincide con los huecos configurados (1).',
       );
     });
 
