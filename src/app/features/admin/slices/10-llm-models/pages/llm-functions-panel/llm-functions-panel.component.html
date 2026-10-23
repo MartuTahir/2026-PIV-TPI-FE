@@ -5,18 +5,15 @@
     </h2>
     <p class="lede">
       {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+      @if (isCourse()) {
+        <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
+        {{ 'admin.llm.functions.courseScopeBody' | t }}
+      } @else {
+        <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
+        {{ 'admin.llm.functions.globalScopeBody' | t }}
+      }
     </p>
   </div>
-
-  <p class="scope">
-    @if (isCourse()) {
-      <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
-      {{ 'admin.llm.functions.courseScopeBody' | t }}
-    } @else {
-      <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
-      {{ 'admin.llm.functions.globalScopeBody' | t }}
-    }
-  </p>
 
   @if (loading()) {
     <div class="grid" aria-busy="true">
@@ -36,6 +33,21 @@
   } @else {
     <div class="grid">
       @for (fn of functions(); track fn.key) {
+        <!-- the chat moderator goes right before the practical grader, side by side -->
+        @if (fn.key === chatModerationBefore() && !isCourse()) {
+          <app-chat-moderation-card
+            [loading]="chatModerationChain.isLoading()"
+            [failed]="chatModerationFailed()"
+            [choices]="choices()"
+            [fullProviders]="fullProviders()"
+            [saved]="chatModerationSaved()"
+            [busy]="chatModerationBusy()"
+            [tests]="tests()"
+            (saveRequested)="saveChatModeration($event)"
+            (testRequested)="test($event)"
+            (retry)="chatModerationChain.reload()"
+          />
+        }
         <app-llm-function-card
           [spec]="fn"
           [scopeKind]="scope().kind"
@@ -52,14 +64,6 @@
           (resetRequested)="reset(fn.key)"
           (dropCandidate)="dropCandidate($event)"
           (goToCalibration)="goToCalibration.emit()"
-        />
-      }
-      @if (!isCourse()) {
-        <app-chat-moderation-card
-          [status]="chatModerationStatus()"
-          [loading]="chatModeration.isLoading()"
-          [failed]="!!chatModeration.error()"
-          (retry)="chatModeration.reload()"
         />
       }
     </div>

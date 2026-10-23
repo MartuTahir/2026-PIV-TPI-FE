@@ -233,7 +233,7 @@ export class RubricEditorPageComponent {
   /** Saves the draft first, so what is published is what the teacher sees. */
   publish(): void {
     const courseId = this.courseId();
-    if (!courseId) {
+    if (!courseId || this.publishing()) {
       return;
     }
     const versionId = this.versionId();

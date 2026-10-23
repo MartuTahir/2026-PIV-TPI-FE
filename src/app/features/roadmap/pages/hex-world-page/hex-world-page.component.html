@@ -46,11 +46,58 @@
         <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       </div>
 
-      <div class="hud-progress">
-        <span class="hex-pill hex-pill-green">â­ {{ visitedIds().length }}/{{ total() }}</span>
+      @if (unitProgress(); as progress) {
+        @if (progress.total > 0) {
+          <!-- How much of the unit is done, centered in the bar; pressing it shows or hides the
+               list of nodes it counts. -->
+          <generic-tooltip
+            class="hud-unit-progress-tooltip"
+            [text]="'hexWorld.listToggleTitle' | t"
+          >
+            <button
+              #contentsToggle
+              genericButton
+              variant="quiet"
+              size="sm"
+              type="button"
+              class="hud-unit-progress"
+              [attr.aria-expanded]="contentsOpen()"
+              aria-controls="unit-contents-panel"
+              [attr.aria-label]="'hexWorld.progressToggle' | t: { progress: unitProgressText() }"
+              (click)="contentsOpen.set(!contentsOpen())"
+            >
+              <span class="hud-unit-progress-text">
+                <span class="hud-unit-progress-count">
+                  {{ 'hexWorld.unitProgressCount' | t: progress }}
+                  <generic-icon
+                    class="hud-unit-progress-arrow"
+                    [class.hud-unit-progress-arrow-open]="contentsOpen()"
+                    name="chevron"
+                    [size]="14"
+                  />
+                </span>
+              </span>
+              <generic-progress
+                tone="success"
+                size="sm"
+                [value]="progress.done"
+                [max]="progress.total"
+                [label]="'hexWorld.unitProgressLabel' | t"
+                [showPercent]="true"
+              />
+            </button>
+          </generic-tooltip>
+        }
+      }
+
+      <div class="hud-progress hud-progress-secondary">
         @if (readingProgressLabel(); as label) {
-          <span class="hex-pill hex-pill-violet" [title]="'hexWorld.readingTitle' | t">
-            ðŸ“– {{ label }}
+          <!-- Mandatory reading progress of the unit, next to the level: the pill is read with its
+               full meaning, the icon is decorative. -->
+          <span class="hex-pill hex-pill-violet">
+            <span aria-hidden="true">📖</span>
+            <span class="visually-hidden">{{ 'hexWorld.readingTitle' | t }}:</span>
+            {{ label }}
           </span>
         }
         <app-level-hud class="hud-level" [level]="level()" />
@@ -67,7 +114,7 @@
             [title]="'hexWorld.cameraModes.third' | t"
             (click)="setCameraView('third')"
           >
-            3Âª
+            3ª
           </generic-button>
           <generic-button
             [variant]="view() === 'first' ? 'secondary' : 'ghost'"
@@ -75,7 +122,7 @@
             [title]="'hexWorld.cameraModes.first' | t"
             (click)="setCameraView('first')"
           >
-            1Âª
+            1ª
           </generic-button>
           <generic-button
             [variant]="view() === 'free' ? 'secondary' : 'ghost'"
@@ -86,16 +133,6 @@
             Libre
           </generic-button>
         </div>
-        <generic-button
-          #contentsToggle
-          variant="ghost"
-          size="sm"
-          [attr.aria-expanded]="contentsOpen()"
-          (click)="contentsOpen.set(!contentsOpen())"
-          [title]="'hexWorld.listToggleTitle' | t"
-        >
-          {{ 'hexWorld.list' | t }}
-        </generic-button>
         @if (isStudentSession()) {
           <generic-button
             #inventoryToggle
@@ -103,10 +140,11 @@
             size="sm"
             [attr.aria-expanded]="inventoryOpen()"
             [attr.aria-controls]="'inventory-panel'"
+            [attr.aria-label]="'hexWorld.inventoryToggleTitle' | t"
             (click)="inventoryOpen.set(!inventoryOpen())"
             [title]="'hexWorld.inventoryToggleTitle' | t"
           >
-            {{ 'hexWorld.inventory' | t }}
+            <span aria-hidden="true">🎒</span>
             @if (inventoryView()?.stale) {
               <span class="inventory-stale-mark">{{ 'hexWorld.stale' | t }}</span>
             }
@@ -199,19 +237,23 @@
     @if (contentsOpen()) {
       <aside
         #contentsPanel
+        id="unit-contents-panel"
         class="hud-panel hud-panel-contents"
         [attr.aria-label]="'hexWorld.contents' | t"
       >
         <div class="hud-contents-head">
           <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [attr.aria-label]="'npcDialogue.close' | t"
-            (click)="contentsOpen.set(false)"
-          >
-            âœ•
-          </generic-button>
+          <generic-tooltip class="hud-contents-close" [text]="'hexWorld.hideList' | t">
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              [attr.aria-label]="'hexWorld.hideList' | t"
+              (click)="closeContents()"
+            >
+              <generic-icon name="close" [size]="20" />
+            </button>
+          </generic-tooltip>
         </div>
         @if (unitContent.isLoading()) {
           <div role="status" aria-busy="true">
@@ -234,7 +276,10 @@
           @if (unitLocked()) {
             <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
               <p>
-                {{ 'hexWorld.lockedBody' | t }}
+                {{
+                  (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
+                    | t
+                }}
               </p>
               @if (unitLockedNextStep(); as nextStepText) {
                 <p class="hud-text">
@@ -261,7 +306,9 @@
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
               [unitLockReason]="unitLockText()"
+              [nextNodeId]="nextObjective()?.nodeId ?? null"
               (picked)="pickNode($event)"
+              (highlighted)="hoveredNode.set($event)"
             />
           }
         }
@@ -282,7 +329,7 @@
     } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
-          <p class="hud-icon hud-icon-bounce">ðŸ†</p>
+          <p class="hud-icon hud-icon-bounce">🏆</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
@@ -315,7 +362,7 @@
             </a>
           </div>
         } @else {
-          <p class="hud-icon">ðŸ”’</p>
+          <p class="hud-icon"><generic-icon name="lock" [size]="24" /></p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.finalWaits' | t }}
           </generic-title>
@@ -412,7 +459,7 @@
                 {{ NODE_TYPE_LABEL[a.type] | t }}
               }
               @if (a.difficulty) {
-                Â· {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
               }
             </p>
           }
@@ -501,7 +548,7 @@
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
           @if (towerPassed(nearTower()!.moduleId)) {
-            âœ…
+            ✅
           } @else {
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }

@@ -27,6 +27,7 @@ import {
   StudentLevel,
   type ItemEffect,
   sortOrderOf,
+  withSubsections,
 } from './roadmap.models';
 import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
 import { levelFromCurve } from '../mocks/level-curve';
@@ -969,8 +970,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return roadmap;
   }
 
+  /** A unit or one of its subsections (HU-58), like the backend's /sections/{id} routes. */
   private section(roadmap: Roadmap, sectionId: string): Section | undefined {
-    return roadmap.sections.find(u => u.id === sectionId);
+    return withSubsections(roadmap.sections).find(u => u.id === sectionId);
   }
 
   /** Level of a piece of the roadmap — node or unit — or null when it belongs to another roadmap. */

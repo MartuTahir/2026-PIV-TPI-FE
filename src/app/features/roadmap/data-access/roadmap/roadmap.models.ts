@@ -369,6 +369,14 @@ export interface Section {
   // Absent means the unit has no bound.
   availableFrom?: string;
   availableUntil?: string;
+  // Subsections of the unit (HU-58), nested as the backend sends them; one level, so a
+  // subsection has none. Absent when the unit has no subsections.
+  subsections?: Section[];
+}
+
+/** The units and, after each one, its subsections (HU-58): every section that can hold nodes. */
+export function withSubsections(sections: readonly Section[]): Section[] {
+  return sections.flatMap(section => [section, ...(section.subsections ?? [])]);
 }
 
 export interface Roadmap {

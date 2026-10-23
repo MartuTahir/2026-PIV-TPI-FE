@@ -176,6 +176,35 @@ describe('LlmProvidersService', () => {
     expect(latency).toBe(321);
   });
 
+  it('connectionTests_bringRecommendedForCamelCased', () => {
+    const wire = {
+      latency_ms: 320,
+      models: [
+        {
+          model_id: 'openai/gpt-oss-120b',
+          display_name: 'GPT-OSS',
+          kind: 'chat',
+          recommended_for: ['tutor', 'generator'],
+        },
+        { model_id: 'z-ai/glm-4.5', display_name: 'GLM', kind: 'chat' },
+      ],
+    };
+    const fresh: unknown[] = [];
+    const stored: unknown[] = [];
+
+    service
+      .testNew(GLOBAL_SCOPE, { providerKey: 'openai-compatible', configuration: {}, secrets: {} })
+      .subscribe(test => fresh.push(...test.models.map(model => model.recommendedFor)));
+    http.expectOne('/api/llm/admin/provider-credentials/connection-test').flush(wire);
+    service
+      .testExisting(GLOBAL_SCOPE, 'p1')
+      .subscribe(test => stored.push(...test.models.map(model => model.recommendedFor)));
+    http.expectOne('/api/llm/admin/provider-credentials/p1/connection-test').flush(wire);
+
+    expect(fresh).toEqual([['tutor', 'generator'], undefined]);
+    expect(stored).toEqual([['tutor', 'generator'], undefined]);
+  });
+
   it('maintenanceCallsHitTheScopedRoutes', () => {
     service.testExisting(GLOBAL_SCOPE, 'p1').subscribe();
     http

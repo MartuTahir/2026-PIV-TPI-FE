@@ -10,14 +10,19 @@ import { ApiError, ProblemDetails } from '../../../../core/models/problem-detail
 import {
   RubricAuthoringService,
   RubricWriteError,
+  challengeRubricDocumentEndpoint,
   challengeRubricEndpoint,
+  criteriaCatalogEndpoint,
+  criteriaPresetsEndpoint,
   evaluationProfilesEndpoint,
+  rubricValidateEndpoint,
 } from './rubric-authoring.service';
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
   RUBRIC_COMMON_STYLE_CHECKS,
 } from './rubric-authoring.models';
+import { RubricDocument } from './rubric-document.models';
 import { WriteHttpResponseError } from './write-http-error';
 
 describe('RubricAuthoringService', () => {
@@ -35,6 +40,10 @@ describe('RubricAuthoringService', () => {
   const resourceOptions: (ResourceOptions | undefined)[] = [];
   let putResult$: Observable<unknown>;
   let lastPut: CapturedPut | undefined;
+  let lastPost: CapturedPut | undefined;
+  let lastSet: unknown;
+  let documentValue: unknown;
+  let postResult$: Observable<unknown>;
 
   const httpStub = {
     resource: (
@@ -43,8 +52,20 @@ describe('RubricAuthoringService', () => {
     ): object => {
       resourceCallbacks.push(urlOrRequestFn);
       resourceOptions.push(options);
-      return { reload: (): void => undefined };
+      return {
+        reload: (): void => undefined,
+        set: (value: unknown): void => {
+          lastSet = value;
+        },
+        hasValue: (): boolean => documentValue !== undefined,
+        value: (): unknown => documentValue,
+      };
     },
+    post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      lastPost = { path, body, options };
+      return postResult$;
+    },
+    get: (path: string): Observable<unknown> => of({ path }),
     put: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       lastPut = { path, body, options };
       return putResult$;
@@ -87,6 +108,10 @@ describe('RubricAuthoringService', () => {
     resourceOptions.length = 0;
     putResult$ = of(stored);
     lastPut = undefined;
+    lastPost = undefined;
+    lastSet = undefined;
+    documentValue = undefined;
+    postResult$ = of({ valid: true });
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -99,48 +124,161 @@ describe('RubricAuthoringService', () => {
     );
   });
 
-  it('gives the reads the common criteria when the backend does not report any', () => {
-    TestBed.inject(RubricAuthoringService);
-    const [profilesOptions, rubricOptions] = resourceOptions;
-    const { styleChecks: _omitted, ...legacy } = stored;
-
-    expect(rubricOptions?.parse?.(legacy)).toEqual({
-      ...legacy,
-      styleChecks: RUBRIC_COMMON_STYLE_CHECKS,
-    });
-    expect(profilesOptions?.parse?.([legacy, stored])).toEqual([
-      { ...legacy, styleChecks: RUBRIC_COMMON_STYLE_CHECKS },
-      stored,
-    ]);
+  it('builds the document, catalog and presets endpoints on the practical-challenge path', () => {
+    expect(challengeRubricDocumentEndpoint('challenge-1')).toBe(
+      '/practical-challenge/challenges/challenge-1/evaluation-rubric/document',
+    );
+    expect(rubricValidateEndpoint()).toBe('/practical-challenge/evaluation-rubric/validate');
+    expect(criteriaCatalogEndpoint()).toBe('/practical-challenge/criteria-catalog');
+    expect(criteriaPresetsEndpoint()).toBe('/practical-challenge/criteria-presets');
   });
 
-  it('keeps both reads disabled until a challenge is selected', () => {
+  it('keeps every read disabled until a challenge is selected', () => {
     const service = TestBed.inject(RubricAuthoringService);
-    const [profiles, rubric] = resourceCallbacks;
+    const [document, catalog] = resourceCallbacks;
 
-    expect(profiles()).toBeUndefined();
-    expect(rubric()).toBeUndefined();
+    expect(document()).toBeUndefined();
+    expect(catalog()).toBeUndefined();
 
     service.select('challenge-1');
 
-    const profilesRequest = profiles();
-    const rubricRequest = rubric();
+    const documentRequest = document();
+    const catalogRequest = catalog();
     if (
-      !profilesRequest ||
-      typeof profilesRequest === 'string' ||
-      !rubricRequest ||
-      typeof rubricRequest === 'string'
+      !documentRequest ||
+      typeof documentRequest === 'string' ||
+      !catalogRequest ||
+      typeof catalogRequest === 'string'
     ) {
       throw new Error('Expected requests with an HTTP context');
     }
-    expect(profilesRequest.url).toBe('/practical-challenge/evaluation-profiles');
-    expect(rubricRequest.url).toBe('/practical-challenge/challenges/challenge-1/evaluation-rubric');
-    expect(profilesRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(rubricRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(documentRequest.url).toBe(
+      '/practical-challenge/challenges/challenge-1/evaluation-rubric/document',
+    );
+    // Asked without a language: with one the backend leaves out the criteria that do not apply.
+    expect(catalogRequest.url).toBe('/practical-challenge/criteria-catalog');
+    expect(catalogRequest.params).toBeUndefined();
+    expect(documentRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.select(undefined);
-    expect(profiles()).toBeUndefined();
-    expect(rubric()).toBeUndefined();
+    expect(document()).toBeUndefined();
+    expect(catalog()).toBeUndefined();
+  });
+
+  it('asks for the presets of the language of the document once it is loaded', () => {
+    const service = TestBed.inject(RubricAuthoringService);
+    const presets = resourceCallbacks[2];
+    service.select('challenge-1');
+
+    expect(presets()).toBeUndefined();
+
+    documentValue = { language: 'JAVA' };
+    const request = presets();
+    if (!request || typeof request === 'string') throw new Error('Expected a request');
+    expect(request.url).toBe('/practical-challenge/criteria-presets');
+    expect(request.params).toEqual({ language: 'JAVA' });
+  });
+
+  describe('document', () => {
+    const document: RubricDocument = {
+      schemaVersion: 1,
+      language: 'JAVA',
+      base: { weights: { correctness: 100, performance: 0, complexity: 0, style: 0 } },
+    };
+
+    it('validates with a dry run that does not toast and returns the answer', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+
+      const answer = await firstValueFrom(service.validate(document));
+
+      expect(answer.valid).toBe(true);
+      expect(lastPost?.path).toBe('/practical-challenge/evaluation-rubric/validate');
+      expect(lastPost?.body).toEqual(document);
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('carries the problems of a 422 with the path of each field', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Unprocessable',
+        status: 422,
+        detail: 'invalid',
+        instance: '',
+        requestId: 'req-1',
+        errors: [
+          {
+            field: 'criteria.items[0].params.max_statements',
+            code: 'RUBRIC_OUT_OF_RANGE',
+            params: { min: 5 },
+          },
+        ],
+      };
+      postResult$ = throwError(() => new ApiError(body, null));
+
+      const failure = await firstValueFrom(service.validate(document)).catch(
+        (error: unknown) => error,
+      );
+
+      expect(failure).toBeInstanceOf(RubricWriteError);
+      expect((failure as RubricWriteError).status).toBe(422);
+      expect((failure as RubricWriteError).issues).toEqual([
+        {
+          field: 'criteria.items[0].params.max_statements',
+          code: 'RUBRIC_OUT_OF_RANGE',
+          message: undefined,
+          params: { min: 5 },
+        },
+      ]);
+    });
+
+    it('publishes the document to the document endpoint', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+
+      const saved = await firstValueFrom(service.saveDocument(document));
+
+      expect(saved).toEqual(stored);
+      expect(lastPut?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/evaluation-rubric/document',
+      );
+      expect(lastPut?.body).toEqual(document);
+    });
+
+    it('surfaces a 409 of the publication with its status', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      putResult$ = throwError(() => problem(409));
+
+      const failure = await firstValueFrom(service.saveDocument(document)).catch(
+        (error: unknown) => error,
+      );
+
+      expect((failure as RubricWriteError).status).toBe(409);
+    });
+
+    it('refuses to publish or refresh without a selected challenge', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+
+      const save = await firstValueFrom(service.saveDocument(document)).catch(
+        (error: unknown) => error,
+      );
+      const refresh = await firstValueFrom(service.refreshDocument()).catch(
+        (error: unknown) => error,
+      );
+
+      expect((save as Error).message).toContain('No challenge selected');
+      expect((refresh as Error).message).toContain('No challenge selected');
+    });
+
+    it('makes the document it read again the current one', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+
+      const stored = await firstValueFrom(service.refreshDocument());
+
+      expect(lastSet).toBe(stored);
+    });
   });
 
   describe('save', () => {

@@ -1,16 +1,41 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCard,
+  GenericTable,
+  GenericTableAction,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  Tone,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
-import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
+import {
+  TheoryItemSummary,
+  TheoryItemType,
+  theoryItemTypeLabel,
+} from '../../data-access/theory-bank.models';
 
 /**
  * Rows the table lays out on a single screen: the largest page the backend
  * serves, so the table never paginates on its own (HU58 CA2).
  */
 const ROWS_PER_SCREEN = 50;
+
+/** Screens where every column does not fit beside the menu of the row. */
+const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
  * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
@@ -59,7 +84,51 @@ export const formatCategories = (i18n: I18nPort, item: TheoryItemSummary): strin
     : i18n.t('theoryBankUi.categories.none');
 
 /**
- * Maps bank questions to table rows.
+ * The version of a question as the listing names it: only its number when it is the latest one,
+ * which is what the bank lists, and "v2 de 3" otherwise.
+ * @param i18n translation port, read in the active language
+ * @param item the question
+ * @returns the text of the version column
+ */
+export const formatVersion = (i18n: I18nPort, item: TheoryItemSummary): string =>
+  item.versionNumber >= item.totalVersions
+    ? i18n.t('theoryBankUi.table.versionLatest', { number: item.versionNumber })
+    : i18n.t('theoryBankUi.table.version', {
+        number: item.versionNumber,
+        total: item.totalVersions,
+      });
+
+/**
+ * Tone of the badge of a question type, by how the student answers it: choosing, relating or
+ * ordering, writing, or calculating. The badge always carries the type's name too. Relating uses
+ * `success` and not `secondary`: the arcade "electric" palette paints `secondary` the same blue
+ * as `primary`, and the families must look apart in every theme.
+ * @param type the question type
+ * @returns the badge tone of its family
+ */
+export const typeTone = (type: TheoryItemType): Tone => {
+  switch (type) {
+    case 'MULTIPLE_CHOICE':
+    case 'TRUE_FALSE':
+    case 'CALCULATED_MULTIPLE_CHOICE':
+      return 'primary';
+    case 'MATCHING':
+    case 'RANDOM_MATCHING':
+    case 'ORDERING':
+    case 'DRAG_AND_DROP_MARKERS':
+    case 'DRAG_AND_DROP_IMAGE':
+      return 'success';
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE':
+      return 'neutral';
+    default:
+      return 'gold';
+  }
+};
+
+/**
+ * Maps bank questions to table rows. The id travels in the row to tell the rows apart, but no
+ * column shows it: the professor recognizes a question by its statement.
  * @param i18n translation port, read in the active language
  * @param items the questions to show
  * @returns one row per question
@@ -72,36 +141,99 @@ export const toBankRows = (
     itemId: item.itemId,
     statement: statementText(item.statement),
     type: theoryItemTypeLabel(i18n, item.type),
-    version: i18n.t('theoryBankUi.table.version', {
-      number: item.versionNumber,
-      total: item.totalVersions,
-    }),
+    version: formatVersion(i18n, item),
     categories: formatCategories(i18n, item),
     usage: formatUsage(i18n, item.usedInContents),
     createdAt: formatBankDate(item.createdAt, i18n.locale()),
   }));
 
+/** One action chosen on the row of a question. */
+export interface BankRowAction {
+  /** The `id` of the action. */
+  id: string;
+  /** The question of the row. */
+  item: TheoryItemSummary;
+}
+
 /**
  * Table of the professor's theory bank. Presentational: it receives one page of
  * questions already loaded and only lays them out. Paging, filtering and
  * ordering happen on the server, so the table neither searches nor sorts: it
- * would only reach the rows of the current page.
+ * would only reach the rows of the current page. A click on a row opens the
+ * question; the other actions live in the menu of the row.
  */
 @Component({
   selector: 'app-theory-bank-table',
-  imports: [GenericCard, GenericTable, TPipe],
+  imports: [GenericBadge, GenericCard, GenericTable, GenericTableCell, TPipe],
   template: `
     <generic-card padding="none">
       <generic-table
+        rowKey="itemId"
+        actionsMode="menu"
+        actionsLabelKey="statement"
+        [caption]="caption()"
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="rowsPerScreen"
         [emptyMessage]="'theoryBankUi.table.empty' | t"
+        [actions]="actions()"
+        [actionsHeader]="'theoryBankUi.table.actions' | t"
+        [selectedRowKey]="selectedKey()"
         (rowClick)="onRowClick($event)"
-      />
+        (actionClick)="onAction($event.action, $event.row)"
+      >
+        <!-- One line per row, so the page knows how many fit; the full text shows on hover and in the preview. -->
+        <ng-template genericTableCell="statement" let-row>
+          <span class="one-line" [attr.title]="row['statement']">{{ row['statement'] }}</span>
+        </ng-template>
+        <ng-template genericTableCell="categories" let-row>
+          <span class="one-line" [attr.title]="row['categories']">{{ row['categories'] }}</span>
+        </ng-template>
+        <!-- The type and whether a question is in use, readable at a glance; always with text. -->
+        <ng-template genericTableCell="type" let-row>
+          <generic-badge size="sm" [tone]="toneOf(row)">{{ row['type'] }}</generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="usage" let-row>
+          <!-- In use stands out filled; unused stays outlined (the kit paints outlines grey). -->
+          <generic-badge
+            size="sm"
+            [tone]="isUsed(row) ? 'primary' : 'neutral'"
+            [appearance]="isUsed(row) ? 'soft' : 'outline'"
+          >
+            <span class="nowrap-cell">{{ row['usage'] }}</span>
+          </generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="createdAt" let-row>
+          <span class="nowrap-cell">{{ row['createdAt'] }}</span>
+        </ng-template>
+      </generic-table>
     </generic-card>
   `,
+  styles: [
+    `
+      :host,
+      generic-card,
+      generic-table {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .nowrap-cell {
+        white-space: nowrap;
+      }
+
+      .one-line {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
@@ -110,25 +242,67 @@ export class TheoryBankTableComponent {
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
 
-  /** Emitted when a question row is clicked. */
-  readonly rowClick = output<GenericTableRow>();
+  /** Accessible name of the table. */
+  readonly caption = input('');
+
+  /** Actions of the menu of each row. */
+  readonly actions = input<GenericTableAction[]>([]);
+
+  /** The question to mark as the current one (open, or just saved), or null. */
+  readonly selectedId = input<number | null>(null);
+
+  /** Emitted with the question of a clicked row. */
+  readonly rowClick = output<TheoryItemSummary>();
+
+  /** Emitted with an action chosen in the menu of a row. */
+  readonly action = output<BankRowAction>();
 
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
 
-  /** Columns of the bank table, without client-side sorting. */
+  /**
+   * On a narrow screen the table keeps the columns that identify a question and its menu in
+   * sight; the version, the usage and the date are in the side panel of each question.
+   */
+  readonly compact = signal(false);
+
+  constructor() {
+    if (typeof matchMedia !== 'function') return;
+    const narrow = matchMedia(NARROW_QUERY);
+    this.compact.set(narrow.matches);
+    const follow = (event: MediaQueryListEvent): void => this.compact.set(event.matches);
+    narrow.addEventListener('change', follow);
+    inject(DestroyRef).onDestroy(() => narrow.removeEventListener('change', follow));
+  }
+
+  /** `rowKey` value of the marked row. */
+  readonly selectedKey = computed(() => {
+    const id = this.selectedId();
+    return id === null ? null : String(id);
+  });
+
+  /**
+   * Columns of the bank table, without client-side sorting. The secondary ones are left out
+   * here instead of with the kit's `compact`, which would also hide the menu of each row.
+   */
   readonly columns = computed((): GenericTableColumn[] => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
-    return [
-      { key: 'itemId', header: '#', align: 'right', width: '72px' },
+    const all: GenericTableColumn[] = [
       { key: 'statement', header: header('statement') },
-      { key: 'type', header: header('type'), width: '200px' },
-      { key: 'categories', header: header('categories'), width: '200px' },
-      { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
-      { key: 'usage', header: header('usage'), width: '200px' },
-      { key: 'createdAt', header: header('lastEdit'), width: '180px' },
+      { key: 'type', header: header('type'), width: '180px' },
+      { key: 'categories', header: header('categories'), width: '180px' },
+      {
+        key: 'version',
+        header: header('versionHeader'),
+        align: 'center',
+        width: '96px',
+        priority: 'secondary',
+      },
+      { key: 'usage', header: header('usage'), width: '190px', priority: 'secondary' },
+      { key: 'createdAt', header: header('lastEdit'), width: '170px', priority: 'secondary' },
     ];
+    return this.compact() ? all.filter(column => column.priority !== 'secondary') : all;
   });
 
   /** Questions flattened into table rows. */
@@ -137,8 +311,54 @@ export class TheoryBankTableComponent {
     return toBankRows(this.i18n, this.items());
   });
 
-  /** Handles row click and forwards the clicked question row. */
+  /**
+   * Forwards the question of a clicked row.
+   * @param row the clicked row
+   */
   onRowClick(row: GenericTableRow): void {
-    this.rowClick.emit(row);
+    const item = this.itemOf(row);
+    if (item) {
+      this.rowClick.emit(item);
+    }
+  }
+
+  /**
+   * Forwards an action chosen in the menu of a row, with its question.
+   * @param action the chosen action
+   * @param row the row it was chosen on
+   */
+  onAction(action: GenericTableAction, row: GenericTableRow): void {
+    const item = this.itemOf(row);
+    if (item) {
+      this.action.emit({ id: action.id, item });
+    }
+  }
+
+  /**
+   * Tone of the type badge of a row.
+   * @param row a row of the table
+   * @returns the tone of its question type
+   */
+  toneOf(row: GenericTableRow): Tone {
+    const item = this.itemOf(row);
+    return item ? typeTone(item.type) : 'neutral';
+  }
+
+  /**
+   * Whether the question of a row is in some quiz.
+   * @param row a row of the table
+   * @returns true when a quiz holds a copy of it
+   */
+  isUsed(row: GenericTableRow): boolean {
+    return (this.itemOf(row)?.usedInContents ?? 0) > 0;
+  }
+
+  /**
+   * The question a row stands for.
+   * @param row a row of the table
+   * @returns its question, or undefined when it is not on this page
+   */
+  private itemOf(row: GenericTableRow): TheoryItemSummary | undefined {
+    return this.items().find(item => item.itemId === row['itemId']);
   }
 }

@@ -33,6 +33,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   canResendInvitation,
@@ -403,7 +404,13 @@ export class CohortInvitationsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: blob =>
-          this.persistBlob(blob, this.i18n.t('cohort.invitations.exportFileName', { cohortId })),
+          this.persistBlob(
+            blob,
+            cohortExportFileName(
+              this.i18n.t('cohort.invitations.exportFileName'),
+              this.facade.cohort()?.courseBaseName,
+            ),
+          ),
         error: (error: unknown) => {
           this.actionMessage.set({
             tone: 'red',

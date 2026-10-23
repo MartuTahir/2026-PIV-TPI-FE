@@ -42,7 +42,8 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
       }
       columns.set(challengeId, {
         challengeId,
-        title: nonBlank(node.name) ?? challengeId,
+        // Never the id: a nameless node is named "untitled challenge" by gradedColumns.
+        title: nonBlank(node.name) ?? '',
         sectionId: section.id,
         sectionName: section.name?.trim() ?? '',
         mandatory: node.mandatory === true,
@@ -60,6 +61,7 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
 export function gradedColumns(
   columns: GradebookColumn[],
   matrix: CourseGradeMatrix | null,
+  untitled: string,
 ): GradebookColumn[] {
   if (!matrix) {
     return [];
@@ -71,7 +73,7 @@ export function gradedColumns(
       const challenge = graded.get(column.challengeId);
       return {
         ...column,
-        title: nonBlank(challenge?.title) ?? column.title,
+        title: nonBlank(challenge?.title) ?? nonBlank(column.title) ?? untitled,
         approvalThreshold: challenge?.approvalThreshold ?? null,
       };
     });

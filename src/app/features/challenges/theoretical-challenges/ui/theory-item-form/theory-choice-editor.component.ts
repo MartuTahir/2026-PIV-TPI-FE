@@ -12,6 +12,7 @@ import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models'
 import type { McKind } from './theory-item-form.component';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
   selector: 'app-theory-choice-editor',
@@ -22,6 +23,7 @@ import { TPipe } from '../../../../../core/i18n';
     GenericCheckbox,
     GenericInput,
     GenericSelect,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './theory-choice-editor.component.html',
@@ -37,7 +39,10 @@ export class TheoryChoiceEditorComponent {
   readonly modeHelp = input.required<string>();
   /** With several correct answers, whether each right option earns its share. */
   readonly partial = input.required<boolean>();
+  /** Short label of the penalty checkbox. */
   readonly penaltyLabel = input.required<string>();
+  /** What the penalty does, with an example, in the help beside the checkbox. */
+  readonly penaltyHelp = input.required<string>();
   readonly penalty = input.required<boolean>();
   readonly usesWeights = input.required<boolean>();
   readonly multipleAnswers = input.required<boolean>();

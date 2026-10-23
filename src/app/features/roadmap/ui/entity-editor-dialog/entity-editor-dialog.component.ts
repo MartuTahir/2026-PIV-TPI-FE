@@ -12,11 +12,13 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
+  GenericTooltip,
   GenericInput,
   type GenericOptionCard,
   GenericOptionCards,
@@ -170,11 +172,13 @@ type MaterialSource = 'unit' | 'new';
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
+    GenericTooltip,
     GenericInput,
     GenericOptionCards,
     GenericSearchField,
@@ -491,10 +495,14 @@ export class EntityEditorDialogComponent {
 
   /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
   readonly selectedChallengeLabel = computed(() => {
+    this.i18n.lang();
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title) return match.title;
-    return this.challengeOptions().find(o => o.value === id)?.label ?? id;
+    return (
+      this.challengeOptions().find(o => o.value === id)?.label ??
+      this.i18n.t('challengePool.currentMissing')
+    );
   });
 
   /**
@@ -506,7 +514,7 @@ export class EntityEditorDialogComponent {
     const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
       challenge => ({
         value: challenge.challengeId,
-        label: challenge.title || challenge.challengeId,
+        label: challenge.title || this.i18n.t('challengePool.untitled'),
       }),
     );
     // Only the challenge the node was saved with: a choice of the other modality is cleared by
