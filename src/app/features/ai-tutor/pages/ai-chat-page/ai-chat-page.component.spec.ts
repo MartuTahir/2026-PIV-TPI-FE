@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AiTutorService } from '../../data-access/ai-tutor.service';
 import { AiChatPageComponent } from './ai-chat-page.component';
 
@@ -25,6 +26,7 @@ describe('AiChatPageComponent mascot', () => {
     value.set([]);
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         {
           provide: AiTutorService,
           useValue: {

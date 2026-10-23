@@ -3,7 +3,8 @@ import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
+import { TPipe } from '../../../../core/i18n';
+import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { AiTutorService } from '../../data-access/ai-tutor.service';
 
 @Component({
@@ -16,14 +17,15 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
     GenericButton,
     GenericSpinner,
     MascotComponent,
+    TPipe,
   ],
   template: `
     <section class="placeholder-page">
       <header class="header">
         <app-mascot class="header-mascot" [mood]="mood()" />
         <div>
-          <h2>Chat con el Tutor IA</h2>
-          <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
+          <h2>{{ 'aiTutor.chatPage.title' | t }}</h2>
+          <p>{{ 'aiTutor.chatPage.sampleData' | t }}</p>
         </div>
       </header>
 
@@ -111,7 +113,7 @@ export class AiChatPageComponent {
   readonly itemsResource = this.service.items;
 
   /** Thinks while the tutor loads, is startled when it fails. */
-  protected readonly mood = computed(() => {
+  protected readonly mood = computed<MascotMood>(() => {
     if (this.itemsResource.isLoading()) return 'thinking';
     return this.itemsResource.error() ? 'oops' : 'idle';
   });

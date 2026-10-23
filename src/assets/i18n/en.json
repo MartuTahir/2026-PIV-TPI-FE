@@ -18879,5 +18879,11 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
+  },
+  "aiTutor": {
+    "chatPage": {
+      "title": "Chat with the AI Tutor",
+      "sampleData": "Sample data. Replace it once the real API contract exists."
+    }
   }
 }
