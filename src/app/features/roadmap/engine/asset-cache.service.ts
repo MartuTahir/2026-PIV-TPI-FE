@@ -8,6 +8,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 })
 export class AssetCacheService {
   private disposed = false;
+  private generation = 0;
   private ownsThreeCache = false;
   private readonly loader = new GLTFLoader();
   private readonly gltfCache = new Map<string, GLTF>();
@@ -24,6 +25,7 @@ export class AssetCacheService {
 
   private loadGltf(url: string): Promise<GLTF> {
     this.disposed = false;
+    const generation = this.generation;
     if (!THREE.Cache.enabled) {
       // Separate GLTFs often reference the same .bin or texture URL. Share those dependencies too.
       THREE.Cache.enabled = true;
@@ -37,12 +39,12 @@ export class AssetCacheService {
       pending = this.loader
         .loadAsync(url)
         .then(gltf => {
-          this.inFlightGltfs.delete(url);
-          if (!this.disposed) this.gltfCache.set(url, gltf);
+          if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
+          if (generation === this.generation && !this.disposed) this.gltfCache.set(url, gltf);
           return gltf;
         })
         .catch(error => {
-          this.inFlightGltfs.delete(url);
+          if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
           throw error;
         });
       this.inFlightGltfs.set(url, pending);
@@ -52,22 +54,26 @@ export class AssetCacheService {
 
   async load(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
+    const generation = this.generation;
     const hit = this.cache.get(normUrl);
     if (hit) {
       return SkeletonUtils.clone(hit) as THREE.Group;
     }
     const gltf = await this.loadGltf(normUrl);
-    if (!this.disposed) this.cache.set(normUrl, gltf.scene);
+    if (generation === this.generation && !this.disposed) this.cache.set(normUrl, gltf.scene);
     return SkeletonUtils.clone(gltf.scene) as THREE.Group;
   }
 
   async loadClips(url: string): Promise<THREE.AnimationClip[]> {
     const normUrl = this.normalizeUrl(url);
+    const generation = this.generation;
     const hit = this.clipCache.get(normUrl);
     if (hit) return hit;
     try {
       const gltf = await this.loadGltf(normUrl);
-      if (!this.disposed) this.clipCache.set(normUrl, gltf.animations);
+      if (generation === this.generation && !this.disposed) {
+        this.clipCache.set(normUrl, gltf.animations);
+      }
       return gltf.animations;
     } catch {
       return [];
@@ -75,6 +81,7 @@ export class AssetCacheService {
   }
 
   dispose(): void {
+    this.generation++;
     this.disposed = true;
     for (const group of this.cache.values()) {
       group.traverse(obj => {

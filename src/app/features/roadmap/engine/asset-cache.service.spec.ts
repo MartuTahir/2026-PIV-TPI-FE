@@ -82,4 +82,51 @@ describe('AssetCacheService', () => {
 
     expect(loadAsync).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps a reopened session isolated from a glTF request that resolves after dispose', async () => {
+    let resolveOld!: (gltf: GLTF) => void;
+    let resolveCurrent!: (gltf: GLTF) => void;
+    const oldLoad = new Promise<GLTF>(resolve => {
+      resolveOld = resolve;
+    });
+    const currentLoad = new Promise<GLTF>(resolve => {
+      resolveCurrent = resolve;
+    });
+    const loadAsync = vi
+      .spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockReturnValueOnce(oldLoad)
+      .mockReturnValueOnce(currentLoad);
+    const assets = new AssetCacheService();
+    const url = '/assets/roadmap/world/characters/keeper.glb';
+
+    const oldModel = assets.load(url);
+    assets.dispose();
+    const currentModel = assets.load(url);
+
+    const staleGltf = createGltf('stale');
+    resolveOld(staleGltf);
+    await oldModel;
+
+    const secondCurrentModel = assets.load(url);
+    resolveCurrent(createGltf('current'));
+
+    const models = await Promise.all([currentModel, secondCurrentModel]);
+
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+    expect(models.map(model => model.name)).toEqual(['current', 'current']);
+  });
 });
+
+function createGltf(sceneName: string): GLTF {
+  const scene = new THREE.Group();
+  scene.name = sceneName;
+  return {
+    scene,
+    scenes: [scene],
+    animations: [],
+    cameras: [],
+    asset: { version: '2.0' },
+    parser: {} as GLTF['parser'],
+    userData: {},
+  };
+}

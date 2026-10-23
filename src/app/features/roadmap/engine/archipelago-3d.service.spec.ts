@@ -17,6 +17,17 @@ try {
 
 interface ArchipelagoInternals {
   scene: THREE.Scene;
+  dolphins: {
+    group: THREE.Group;
+    progress: number;
+    timer: number;
+    submergedDuration: number;
+  }[];
+  whale: {
+    group: THREE.Group;
+    spoutGroup: THREE.Group;
+    cycleTimer: number;
+  } | null;
   buildHexCluster(
     group: THREE.Group,
     section: ArchipelagoSection,
@@ -25,6 +36,7 @@ interface ArchipelagoInternals {
   ): unknown;
   spawnKrakenTentacles(islandX: number, islandZ: number): void;
   setupWildlife(): void;
+  updateWildlife(time: number, delta: number): void;
 }
 
 describe('Archipelago3dService asset loading', () => {
@@ -90,6 +102,23 @@ describe('Archipelago3dService asset loading', () => {
     archipelago.setupWildlife();
 
     expect(loadAsync).not.toHaveBeenCalled();
+    expect(archipelago.dolphins).toHaveLength(2);
+    expect(archipelago.whale).not.toBeNull();
+  });
+
+  it('keeps procedural dolphins jumping and the whale spout animated', () => {
+    archipelago.setupWildlife();
+    const dolphin = archipelago.dolphins[0];
+    const whale = archipelago.whale;
+    expect(whale).not.toBeNull();
+    if (!whale) throw new Error('Expected a procedural whale');
+
+    dolphin.timer = dolphin.submergedDuration - 0.01;
+    whale.cycleTimer = 11.95;
+    archipelago.updateWildlife(1, 0.1);
+
+    expect(dolphin.group.position.y).toBeGreaterThan(0.2);
+    expect(whale.spoutGroup.visible).toBe(true);
   });
 
   it('builds pirate island tentacles procedurally without downloading the pirate model', () => {

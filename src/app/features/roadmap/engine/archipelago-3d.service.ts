@@ -3687,6 +3687,130 @@ export class Archipelago3dService {
     return { group, wingL, wingR };
   }
 
+  private createProceduralFin(width: number, height: number, material: THREE.Material): THREE.Mesh {
+    const shape = new THREE.Shape();
+    shape.moveTo(-width * 0.5, 0);
+    shape.quadraticCurveTo(-width * 0.32, height * 0.62, 0, height);
+    shape.quadraticCurveTo(width * 0.1, height * 0.48, width * 0.5, 0);
+    shape.quadraticCurveTo(width * 0.05, -height * 0.12, -width * 0.5, 0);
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
+    mesh.castShadow = true;
+    return mesh;
+  }
+
+  private createProceduralDolphin(size: number): THREE.Group {
+    const dolphin = new THREE.Group();
+    dolphin.name = 'procedural-dolphin';
+    const skin = new THREE.MeshStandardMaterial({ color: 0x4d8290, roughness: 0.38 });
+    const belly = new THREE.MeshStandardMaterial({ color: 0xc6d7d4, roughness: 0.48 });
+    const fin = new THREE.MeshStandardMaterial({ color: 0x376574, roughness: 0.42 });
+    const addEllipsoid = (
+      material: THREE.Material,
+      dimensions: THREE.Vector3,
+      position: THREE.Vector3,
+    ): THREE.Mesh => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), material);
+      mesh.scale.copy(dimensions);
+      mesh.position.copy(position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      dolphin.add(mesh);
+      return mesh;
+    };
+
+    addEllipsoid(skin, new THREE.Vector3(0.43, 0.38, 1.15), new THREE.Vector3(0, 0, 0));
+    addEllipsoid(belly, new THREE.Vector3(0.34, 0.2, 0.83), new THREE.Vector3(0, -0.15, 0.08));
+    addEllipsoid(skin, new THREE.Vector3(0.2, 0.16, 0.48), new THREE.Vector3(0, 0.04, 1.0));
+
+    const dorsalFin = this.createProceduralFin(0.48, 0.62, fin);
+    dorsalFin.position.set(0, 0.28, -0.12);
+    dolphin.add(dorsalFin);
+
+    for (const side of [-1, 1]) {
+      const pectoralFin = this.createProceduralFin(0.48, 0.74, fin);
+      pectoralFin.position.set(side * 0.28, -0.08, 0.28);
+      pectoralFin.rotation.set(-Math.PI / 2, 0, side * 0.38);
+      dolphin.add(pectoralFin);
+
+      const tailFluke = this.createProceduralFin(0.58, 0.46, fin);
+      tailFluke.position.set(side * 0.12, 0.02, -1.02);
+      tailFluke.rotation.z = side * 0.68;
+      dolphin.add(tailFluke);
+    }
+
+    dolphin.scale.setScalar(size);
+    return dolphin;
+  }
+
+  private createProceduralWhale(): {
+    group: THREE.Group;
+    spoutGroup: THREE.Group;
+    spoutParticles: THREE.Mesh[];
+  } {
+    const whale = new THREE.Group();
+    whale.name = 'procedural-whale';
+    const skin = new THREE.MeshStandardMaterial({ color: 0x344f68, roughness: 0.46 });
+    const belly = new THREE.MeshStandardMaterial({ color: 0x9baeb7, roughness: 0.55 });
+    const fin = new THREE.MeshStandardMaterial({ color: 0x263d53, roughness: 0.48 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin);
+    body.scale.set(1.48, 0.86, 2.55);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    whale.add(body);
+
+    const underside = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), belly);
+    underside.scale.set(1.2, 0.42, 1.9);
+    underside.position.set(0, -0.46, 0.08);
+    whale.add(underside);
+
+    const dorsalFin = this.createProceduralFin(0.82, 0.9, fin);
+    dorsalFin.position.set(0, 0.66, -0.15);
+    whale.add(dorsalFin);
+
+    for (const side of [-1, 1]) {
+      const flipper = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), fin);
+      flipper.scale.set(0.34, 0.16, 0.95);
+      flipper.position.set(side * 1.16, -0.24, 0.55);
+      flipper.rotation.y = side * -0.18;
+      whale.add(flipper);
+    }
+
+    const tailStem = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin);
+    tailStem.scale.set(0.32, 0.3, 0.72);
+    tailStem.position.z = -2.32;
+    whale.add(tailStem);
+
+    const tailFluke = new THREE.Shape();
+    tailFluke.moveTo(0, 0);
+    tailFluke.quadraticCurveTo(-0.75, 0.12, -1.3, 0.88);
+    tailFluke.quadraticCurveTo(-0.68, 0.78, 0, 0.34);
+    tailFluke.quadraticCurveTo(0.68, 0.78, 1.3, 0.88);
+    tailFluke.quadraticCurveTo(0.75, 0.12, 0, 0);
+    const tailMesh = new THREE.Mesh(new THREE.ShapeGeometry(tailFluke), fin);
+    tailMesh.position.set(0, 0.05, -2.78);
+    whale.add(tailMesh);
+
+    const spoutGroup = new THREE.Group();
+    spoutGroup.name = 'whale-spout';
+    spoutGroup.position.set(0, 0.76, 1.2);
+    spoutGroup.visible = false;
+    const spoutParticles: THREE.Mesh[] = [];
+    const particleGeometry = new THREE.TetrahedronGeometry(0.18);
+    const particleMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+    });
+    for (let i = 0; i < 20; i++) {
+      const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+      spoutGroup.add(particle);
+      spoutParticles.push(particle);
+    }
+    whale.add(spoutGroup);
+
+    return { group: whale, spoutGroup, spoutParticles };
+  }
+
   /** Frees the geometries and materials of every mesh under `root`. */
   private disposeMeshes(root: THREE.Object3D): void {
     root.traverse(obj => {
@@ -3757,7 +3881,43 @@ export class Archipelago3dService {
       };
     });
 
-    // Keep the overview procedural; island-specific wildlife assets load with the island scene.
+    const leadDolphin = this.createProceduralDolphin(1);
+    const companionDolphin = this.createProceduralDolphin(0.92);
+    this.wildlifeGroup.add(leadDolphin, companionDolphin);
+    this.dolphins = [
+      {
+        group: leadDolphin,
+        curve: Archipelago3dService.dolphinCurve1,
+        progress: 0.05,
+        speed: 6.8 / 197.0,
+        timer: 2.0,
+        cycleDuration: 11.5,
+        jumpDuration: 2.2,
+        submergedDuration: 9.3,
+        isLead: true,
+      },
+      {
+        group: companionDolphin,
+        curve: Archipelago3dService.dolphinCurve2,
+        progress: 0.55,
+        speed: 6.4 / 197.0,
+        timer: 8.5,
+        cycleDuration: 13.8,
+        jumpDuration: 2.2,
+        submergedDuration: 11.6,
+        isLead: false,
+      },
+    ];
+
+    const whale = this.createProceduralWhale();
+    this.wildlifeGroup.add(whale.group);
+    this.whale = {
+      ...whale,
+      baseX: 0,
+      baseZ: -2,
+      heading: 0,
+      cycleTimer: 0,
+    };
   }
 
   private updateWildlife(t: number, dt: number): void {
