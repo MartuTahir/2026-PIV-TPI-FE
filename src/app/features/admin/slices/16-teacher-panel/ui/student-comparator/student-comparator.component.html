@@ -54,7 +54,9 @@
             <generic-avatar [name]="studentA()!.name" size="md" />
             <div class="student-info">
               <h4 class="student-name">{{ studentA()!.name }}</h4>
-              <p class="muted">{{ studentA()!.email }}</p>
+              @if (studentA()!.email) {
+                <p class="muted">{{ studentA()!.email }}</p>
+              }
               <p class="muted">
                 {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentA()!.legajo }}
               </p>
@@ -180,7 +182,9 @@
             <generic-avatar [name]="studentB()!.name" size="md" />
             <div class="student-info">
               <h4 class="student-name">{{ studentB()!.name }}</h4>
-              <p class="muted">{{ studentB()!.email }}</p>
+              @if (studentB()!.email) {
+                <p class="muted">{{ studentB()!.email }}</p>
+              }
               <p class="muted">
                 {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentB()!.legajo }}
               </p>

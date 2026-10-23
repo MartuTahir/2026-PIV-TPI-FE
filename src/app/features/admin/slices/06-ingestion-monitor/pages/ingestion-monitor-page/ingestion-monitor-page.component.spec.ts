@@ -128,6 +128,70 @@ describe('IngestionMonitorPageComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('overview_loaded_explainsTheTeamsAndTheirStatesBesideTheirHeadingAndSummary', async () => {
+      // GIVEN / WHEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Temas',
+        'Ayuda: Estados de los temas',
+      ]);
+      expect(element().querySelector('.view-head generic-title')?.nextElementSibling?.tagName).toBe(
+        'APP-HELP-HINT',
+      );
+    });
+
+    it('overview_loaded_dropsTheDescriptionUnderTheHeading_theHelpCarriesItNow', async () => {
+      // GIVEN / WHEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // THEN
+      expect(element().querySelector('.view-description')).toBeNull();
+      expect(element().textContent).not.toContain('Fuentes y servicios productores');
+    });
+
+    it('detail_opened_explainsTheEventsBesideTheTeamName', async () => {
+      // GIVEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // WHEN
+      openSource();
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Eventos del tema',
+      ]);
+      const heading = element().querySelector('.view-head generic-title');
+      expect(heading?.textContent?.trim()).toBe('Desafíos');
+      expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+    });
+
+    it('bothViews_loaded_keepEveryHelpOutOfTheHeadings', async () => {
+      // GIVEN
+      await createFixture({ value: [stats] }, { value: [event] });
+      const overview = triggers();
+      openSource();
+
+      // WHEN
+      const buttons = [...overview, ...triggers()];
+
+      // THEN
+      expect(buttons.length).toBe(3);
+      for (const button of buttons) {
+        expect(
+          button.closest('h1, h2, h3, generic-title, [role="heading"], legend, label'),
+        ).toBeNull();
+      }
+    });
+  });
+
   it('init_resourcesWithoutValue_defaultsToEmptyLists', async () => {
     // GIVEN / WHEN
     await createFixture({}, {});

@@ -32,6 +32,7 @@ import {
   SectionMaterials,
   SectionSyncState,
   sortOrderOf,
+  withSubsections,
 } from './roadmap.models';
 import {
   asFlatRule,
@@ -693,8 +694,9 @@ export class RoadmapStore {
     });
   }
 
+  /** A unit or one of its subsections (HU-58), by id. */
   sectionById(sectionId: string): Section | undefined {
-    return this.sections().find(u => u.id === sectionId);
+    return withSubsections(this.sections()).find(u => u.id === sectionId);
   }
 
   /**

@@ -577,6 +577,16 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
+    it('titles the preview panel without the internal number of the question', () => {
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      expect(pageText()).not.toContain('Pregunta #4');
+    });
+
     it('a click on a row opens the panel instead of the editor', () => {
       value.set(bankPage([question(4)]));
       const page = render();
@@ -608,7 +618,7 @@ describe('TheoryBankPageComponent', () => {
       expect(deleteItem).toHaveBeenCalledWith(4);
       expect(page.previewing()).toBeNull();
       expect(categoryStub.reload).toHaveBeenCalled();
-      expect(toastStub.success).toHaveBeenCalledWith('Pregunta #4 dada de baja');
+      expect(toastStub.success).toHaveBeenCalledWith('Pregunta dada de baja');
     });
 
     it('says why a question could not be retired', () => {
@@ -928,6 +938,19 @@ describe('TheoryBankPageComponent', () => {
       expect(categoryStub.assign).toHaveBeenCalledWith(4, [7, 8]);
       expect(page.assigning()).toBeNull();
       expect(reload).toHaveBeenCalled();
+    });
+
+    it('titles the categories dialog without the internal number of the question', () => {
+      categories.set([signals, subjects]);
+      const item = question(4);
+      value.set(bankPage([item]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Categorías de la pregunta');
+      expect(pageText()).not.toContain('pregunta #4');
     });
   });
 });

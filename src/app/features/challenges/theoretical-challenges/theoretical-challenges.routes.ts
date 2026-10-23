@@ -137,4 +137,22 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
         m => m.ManualCorrectionPageComponent,
       ),
   },
+  {
+    path: 'integrity',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.title'),
+    loadComponent: () =>
+      import('./pages/integrity-review-page/integrity-review-page.component').then(
+        m => m.IntegrityReviewPageComponent,
+      ),
+  },
+  {
+    path: 'integrity/:evaluationId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.detailTitleShort'),
+    loadComponent: () =>
+      import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(
+        m => m.IntegrityReviewDetailPageComponent,
+      ),
+  },
 ];

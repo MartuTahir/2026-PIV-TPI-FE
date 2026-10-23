@@ -115,6 +115,16 @@ describe('EditOfferPageComponent', () => {
     return textOf(fixture);
   }
 
+  it('says the offer does not exist without printing the id the URL carried', () => {
+    const offerId = '3f2a9c1e-7b4d-4e8a-9d21-5c6b8a0f1e34';
+    fixture.componentRef.setInput('offerId', offerId);
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(text()).toContain('La oferta solicitada no existe');
+    expect(text()).not.toContain(offerId);
+  });
+
   it('replaces the form with the closed notice when Courses archived the course', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
 

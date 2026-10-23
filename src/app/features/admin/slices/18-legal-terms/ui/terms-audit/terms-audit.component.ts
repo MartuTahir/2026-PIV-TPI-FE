@@ -180,13 +180,11 @@ export class TermsAuditComponent {
     return Math.min((this.page() + 1) * PAGE_SIZE, total);
   }
 
-  /** The version a row is about: its code, or the start of the id while it is a draft. */
+  /** The version a row is about: its code, or "draft" while it has none (the row shows its date). */
   protected versionLabel(entry: TermsAuditEntry): string {
     if (entry.versionCode) return entry.versionCode;
     this.i18n.lang();
-    return entry.versionId
-      ? this.i18n.t('admin.legalTerms.audit.draftOf', { id: entry.versionId.slice(0, 8) })
-      : '';
+    return entry.versionId ? this.i18n.t('admin.legalTerms.audit.draftOf') : '';
   }
 
   /** Who did it: the person, or the platform when nobody asked. */
