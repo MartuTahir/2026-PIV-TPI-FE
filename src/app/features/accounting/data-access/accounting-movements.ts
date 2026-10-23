@@ -29,6 +29,12 @@ export interface WalletMovement {
   reversal: boolean;
   /** True when a later reversal entry undid this movement. */
   reversed: boolean;
+  /**
+   * Order reference the ledger keeps for a purchase or a won auction; null for every other
+   * movement. The UUID Mercado sends as the `orderRef` of the order, so `matchPurchaseOrders`
+   * finds the item bought with it. Never shown.
+   */
+  orderId: string | null;
   occurredAt: Date;
 }
 
@@ -192,14 +198,20 @@ export function periodStart(months: number, now: Date = new Date()): string {
   return start.toISOString();
 }
 
+/** Coins movements whose `sourceReferenceId` is the Mercado order that bought an item. */
+const ORDER_KINDS: ReadonlySet<string> = new Set<BackendCoinsMovement['movementType']>([
+  'DIRECT_PURCHASE_DEBIT',
+  'AUCTION_WIN_DEBIT',
+]);
+
 /** Translates an i18n key in the active language. */
 export type Translate = (key: string) => string;
 
 /**
  * Merges both ledgers into one list, newest first. `translate` names each movement from its
  * kind. The free text (`description`) the backend sends is never shown: it carries internal ids
- * ("Coin hold 3cd62bbc-… confirmed"), so even an item name it may hold is left out until the
- * backend sends the name of what was bought or solved.
+ * ("Coin hold 3cd62bbc-… confirmed"). The item a purchase bought is asked to Mercado by its
+ * `orderId` instead.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
@@ -225,6 +237,7 @@ export function toWalletMovements(
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
+      orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -235,6 +248,7 @@ export function toWalletMovements(
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
+      orderId: null,
       occurredAt: new Date(entry.createdDatetime),
     })),
   ];

@@ -9457,7 +9457,10 @@
         "date": "Fecha y hora",
         "amount": "Monto",
         "status": "Estado",
-        "reversed": "Revertido"
+        "reversed": "Revertido",
+        "item": "Ítem adquirido",
+        "itemFallback": "Ítem del Mercado",
+        "itemLoading": "Cargando el ítem adquirido"
       },
       "resource": "Recurso",
       "resources": {

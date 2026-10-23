@@ -9457,7 +9457,10 @@
         "date": "Date and time",
         "amount": "Amount",
         "status": "Status",
-        "reversed": "Reverted"
+        "reversed": "Reverted",
+        "item": "Item bought",
+        "itemFallback": "Mercado item",
+        "itemLoading": "Loading the item bought"
       },
       "resource": "Resource",
       "resources": {
