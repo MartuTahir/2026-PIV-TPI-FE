@@ -117,7 +117,14 @@
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "We couldn't find that person. Check the name or student ID and try again.",
       "NOTIFICATIONS_CHAT_PEER_BLOCKED": "You can't send messages to this person. If you think this is a mistake, ask a teacher.",
       "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "We couldn't reach the people directory right now. Try again in a few minutes.",
-      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "You searched for people too many times in a short while. Wait a moment and search again."
+      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "You searched for people too many times in a short while. Wait a moment and search again.",
+      "COMMUNITY_READ_ONLY": "This community is archived and read-only. You can no longer post, comment or vote; if you need to take part, ask a teacher.",
+      "COMMUNITY_SELF_VOTE": "You can't vote on your own content. Vote on posts or comments from other people.",
+      "COMMUNITY_ATTACHMENT_TOO_LARGE": "The file is larger than allowed. Choose a smaller one or compress it, then upload it again.",
+      "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "This type of file can't be attached. Choose a file in a supported format and upload it again.",
+      "COMMUNITY_CHALLENGE_NOT_FOUND": "The challenge you picked doesn't exist. Check that it's the right one and try again.",
+      "COMMUNITY_CHALLENGE_NOT_PUBLISHED": "That challenge isn't published yet, so it can't be used here. Wait until it is published or pick another one.",
+      "COMMUNITY_RESOLUTION_NOT_ALLOWED_YET": "You can't see this challenge's resolution yet. Come back later, once it is available."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",

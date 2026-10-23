@@ -290,6 +290,16 @@ describe('resolveErrorMessage', () => {
   });
 });
 
+const COMMUNITY_CODES = [
+  'COMMUNITY_READ_ONLY',
+  'COMMUNITY_SELF_VOTE',
+  'COMMUNITY_ATTACHMENT_TOO_LARGE',
+  'COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED',
+  'COMMUNITY_CHALLENGE_NOT_FOUND',
+  'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
+  'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+];
+
 describe('error code dictionary', () => {
   const codes = (dict: unknown): Record<string, string> =>
     (dict as { errors: { byCode: Record<string, string> } }).errors.byCode;
@@ -303,6 +313,11 @@ describe('error code dictionary', () => {
     for (const [code, text] of Object.entries(codes(es))) {
       expect(params(codes(en)[code]).sort(), code).toEqual(params(text).sort());
     }
+  });
+
+  it('has a text for every business code the community service emits', () => {
+    expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
+    expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
   });
 
   it('has a text for the codes of the chat the user can hit when opening it', () => {
