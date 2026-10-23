@@ -12,20 +12,17 @@
 .page-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem 1.5rem;
 }
 
-.header-titles {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.page-description {
-  margin: 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
+/* The title may wrap at narrow widths, so the help never falls off the screen. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .header-actions {

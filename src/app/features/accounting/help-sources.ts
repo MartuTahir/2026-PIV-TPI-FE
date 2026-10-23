@@ -7,6 +7,10 @@ const MODEL = 'tpi-accounting@a95634c9:docs/accounting-modelo.md';
 /** The definitions were written and approved by the owner of the topic. */
 const OWNER = 'defined by Julieta Abadin Arce (Group 12, Accounting), 2026-10-16';
 
+/** How the Equipamiento screen equips and removes items (drag, chosen slot, double click). */
+const EQUIP_FLOW =
+  '2026-PIV-TPI-FE:src/app/features/accounting/ui/economy-inventory/economy-inventory.component.ts (quickEquip, quickRemove, chooseSlot, dropOnSlot)';
+
 /** Where the screen builds the lists of items, which is what the items help says about them. */
 const ITEM_LISTS =
   '2026-PIV-TPI-FE:src/app/features/accounting/data-access/accounting-http/accounting-mapper.ts (itemsByStatus)';
@@ -28,4 +32,5 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     OWNER,
   ],
   items: [`${MODEL} (L238, L265-269, L688, L1204)`, ITEM_LISTS, OWNER],
+  equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
 };

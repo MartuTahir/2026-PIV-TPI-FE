@@ -446,6 +446,7 @@ export class CourseParametersEditorComponent {
             return;
           }
           if (this.courseId() !== courseId) return;
+          // Each reason is read from its code: the message of the backend is English and may name ids.
           this.validationErrors.set(
             result.errors.length > 0
               ? result.errors.map(error => ({

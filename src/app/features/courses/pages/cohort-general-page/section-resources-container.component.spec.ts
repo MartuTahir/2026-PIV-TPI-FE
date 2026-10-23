@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
@@ -6,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -68,7 +67,6 @@ describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
   const attemptOpening = signal(false);
-  let browserWindow: Window;
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -88,7 +86,6 @@ describe('SectionResourcesContainerComponent', () => {
         },
       ],
     }).compileComponents();
-    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -122,56 +119,17 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
-  it('opens a file in a new tab and requests an inline download URL', () => {
-    const replace = vi.fn();
-    const popup = {
-      opener: browserWindow,
-      document: { title: '' },
-      location: { replace },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
+  it('opens a file in the viewer page, with the way back to this page', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
-    expect(service.getDownloadUrl).toHaveBeenCalledWith(FILE_CONTENT.id, true);
-    expect(popup.opener).toBeNull();
-    expect(popup.document.title).toBe('Abriendo archivo...');
-    expect(replace).toHaveBeenCalledWith('https://storage.test/files/guia.pdf');
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toBe('');
-  });
-
-  it('shows an error without requesting a URL when the browser blocks the popup', () => {
-    vi.spyOn(browserWindow, 'open').mockReturnValue(null);
-
-    fixture.componentInstance.openFile(FILE_CONTENT);
-
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', FILE_CONTENT.id], {
+      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+    });
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toContain('bloqueó');
-  });
-
-  it('closes the popup and clears the opening state when the URL request fails', () => {
-    const download = new Subject<CourseContentDownload>();
-    service.getDownloadUrl.mockReturnValue(download);
-    const popup = {
-      opener: browserWindow,
-      document: { title: '' },
-      location: { replace: vi.fn() },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
-
-    fixture.componentInstance.openFile(FILE_CONTENT);
-
-    expect(fixture.componentInstance.openingContentId()).toBe(FILE_CONTENT.id);
-
-    download.error(new Error('Storage unavailable'));
-
-    expect(popup.close).toHaveBeenCalled();
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toContain('No pudimos generar el acceso');
   });
 
   it('lists the resources as reading nodes, with their node actions, for whoever edits', () => {
@@ -266,6 +224,77 @@ describe('SectionResourcesContainerComponent', () => {
 
   it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
+  });
+
+  describe('completed challenges in the student list', () => {
+    const passedNode = {
+      id: 'node-passed',
+      name: 'Desafío aprobado',
+      type: 'practical-challenge',
+      challengeId: 'challenge-passed',
+    } as Activity;
+
+    function prepareNode(completed: boolean): void {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [passedNode],
+      } as never);
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed ? [passedNode.id] : [])),
+      });
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+    }
+
+    it('shows a completed challenge as text, and requires an explicit repeat action', () => {
+      prepareNode(true);
+      const host = fixture.nativeElement as HTMLElement;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(host.querySelector('.node-title-link')).toBeNull();
+      expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
+      expect(host.textContent).toContain('Torre superada');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Ver mis intentos'))
+        ?.click();
+      expect(navigate).toHaveBeenCalledWith(['/attempts']);
+      expect(attempts.open).not.toHaveBeenCalled();
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Repetir'))
+        ?.click();
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+
+    it('keeps opening an incomplete challenge from its title', () => {
+      prepareNode(false);
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.node-title-link button',
+      );
+
+      titleButton?.click();
+
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
   });
 
   describe('line under a challenge of the unit', () => {

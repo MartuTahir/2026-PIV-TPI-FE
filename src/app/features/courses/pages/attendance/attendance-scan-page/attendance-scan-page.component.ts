@@ -91,7 +91,7 @@ function readFragment(hash: string): { classId: string; token: string } | null {
               </generic-callout>
               @if (canRetry()) {
                 <generic-button variant="secondary" [block]="true" (click)="retry()">
-                  {{ 'courses.common.retry' | t }}
+                  {{ 'common.actions.retry' | t }}
                 </generic-button>
               }
             }

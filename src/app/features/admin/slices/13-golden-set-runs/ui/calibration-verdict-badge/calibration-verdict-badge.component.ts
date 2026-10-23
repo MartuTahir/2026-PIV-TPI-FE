@@ -10,10 +10,11 @@ const VERDICT_KEYS = 'admin.calibration.runs.verdicts';
 /**
  * Dictionary key of the label of each known verdict. Both the Backoffice facade vocabulary
  * (`APPROVED` / `DISAPPROVE`) and T07's calibration vocabulary (`PASSED` / `FAILED`, plus the
- * run states) are mapped, so a verdict the badge does not know still renders its raw value with a
- * neutral tone.
+ * run states `QUEUED`, `RUNNING`, `CANCELLED` and `EXPIRED`) are mapped, plus `ERROR`, the page's
+ * name for a FAILED run that did not get judged. A verdict the badge does not know still renders
+ * its raw value with a neutral tone.
  */
-const VERDICT_LABEL_KEY: Record<string, string> = {
+const VERDICT_LABEL_KEY: Readonly<Record<string, string>> = {
   APPROVED: `${VERDICT_KEYS}.approved`,
   PASSED: `${VERDICT_KEYS}.approved`,
   DISAPPROVE: `${VERDICT_KEYS}.disapproved`,
@@ -23,7 +24,17 @@ const VERDICT_LABEL_KEY: Record<string, string> = {
   RUNNING: `${VERDICT_KEYS}.inProgress`,
   QUEUED: `${VERDICT_KEYS}.queued`,
   CANCELLED: `${VERDICT_KEYS}.cancelled`,
+  EXPIRED: `${VERDICT_KEYS}.expired`,
 };
+
+/**
+ * @param verdict a verdict or run state as the backend sends it
+ * @returns the dictionary key of its label, or null when the badge does not know it (an own
+ *   key only, so a name such as `toString` is not taken for a verdict)
+ */
+export function verdictLabelKey(verdict: string): string | null {
+  return Object.hasOwn(VERDICT_LABEL_KEY, verdict) ? VERDICT_LABEL_KEY[verdict] : null;
+}
 
 /**
  * Presentational badge that renders a calibration verdict with a tone and a
@@ -46,7 +57,7 @@ export class CalibrationVerdictBadgeComponent {
   /** Label of the verdict in the active language, falling back to the raw value. */
   readonly label = computed(() => {
     this.i18n.lang();
-    const key = VERDICT_LABEL_KEY[this.verdict()];
+    const key = verdictLabelKey(this.verdict());
     return key ? this.i18n.t(key) : this.verdict();
   });
 

@@ -288,10 +288,14 @@
 
 .actions {
   display: flex;
-  flex-flow: column nowrap;
-  align-items: flex-end;
+  flex-flow: row wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+.card-header > generic-button {
+  margin-left: auto;
 }
 
 /* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
@@ -300,5 +304,4 @@
   display: block;
   width: var(--profile-action-width, 16rem);
   max-width: 100%;
-  margin-left: auto;
 }

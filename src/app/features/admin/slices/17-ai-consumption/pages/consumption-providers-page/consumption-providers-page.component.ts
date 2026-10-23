@@ -138,11 +138,8 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             <h1 id="providers-page-title" class="page-title">
               {{ 'admin.aiConsumption.providers.title' | t }}
             </h1>
-            <app-help-hint [topic]="help.estimatedAmounts" />
+            <app-help-hint [topic]="help.balanceByProvider" />
           </div>
-          <p class="page-subtitle">
-            {{ 'admin.aiConsumption.providers.subtitle' | t }}
-          </p>
         </div>
 
         <div class="header-actions">

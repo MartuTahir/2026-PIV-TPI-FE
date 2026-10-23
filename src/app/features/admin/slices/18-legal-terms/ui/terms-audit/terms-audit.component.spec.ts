@@ -150,7 +150,7 @@ describe('TermsAuditComponent', () => {
     expect(row?.textContent).toContain('admin.legalTerms.audit.about');
   });
 
-  it('names a draft by the start of its id, since it has no version', async () => {
+  it('names a draft as a draft, never by the start of its id', async () => {
     const { fixture } = await create(
       pageOf([
         entry({ action: 'VERSION_DRAFT_CREATED', versionCode: null, versionId: 'abcdef1234' }),
@@ -159,6 +159,17 @@ describe('TermsAuditComponent', () => {
     open(fixture);
 
     expect(textOf(fixture)).toContain('admin.legalTerms.audit.draftOf');
+    expect(textOf(fixture)).not.toContain('abcdef12');
+  });
+
+  it('never shows the start of an account id when the person has no name or email', async () => {
+    const { fixture } = await create(
+      pageOf([entry({ actor: { id: 'zyxwvu9876', name: null, email: null } })]),
+    );
+    open(fixture);
+
+    expect(textOf(fixture)).toContain('admin.legalTerms.audit.unknownUser');
+    expect(textOf(fixture)).not.toContain('zyxwvu98');
   });
 
   it('is read-only: a movement has nothing to edit or delete', async () => {

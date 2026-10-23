@@ -210,12 +210,12 @@ describe('toRankingView — staff view', () => {
     expect(view.totalEnrolled).toBe(2);
   });
 
-  it('labels rows with a short id until the profiles are available (T-24.3)', () => {
+  it('labels rows without any piece of the id until the profiles are available (T-24.3)', () => {
     const view = toRankingView(staff, { ...SELF, id: null }) as StaffRankingView;
 
     expect(view.rows[0]).toMatchObject({
       name: 'Estudiante',
-      lastName: 'aaaaaaaa',
+      lastName: '',
       fileNumber: '',
     });
     expect(view.rows[0].avatar).toEqual(placeholderAvatar(OTHER));

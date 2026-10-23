@@ -1,9 +1,13 @@
 import { computed, Injectable, signal } from '@angular/core';
 
+import { redactTechnicalIds } from '../../../utils/redact-technical-ids.util';
 import { isErrorApi } from './error-api.adapter';
 import { AdminNotification, ErrorApi } from './error-api.model';
 
 let fallbackIdCounter = 0;
+
+/** Shown when a message was nothing but a technical id. */
+const DEFAULT_MESSAGE = 'Ocurrió un error inesperado.';
 
 /**
  * Generates a unique identifier for notifications across runtime environments.
@@ -74,7 +78,8 @@ export class AdminErrorNotificationService {
       id: generateNotificationId(),
       type: 'error',
       title: title ?? (isErrorObject ? error.error : 'Error'),
-      message: isErrorObject ? error.message : error,
+      // The text may come from the backend, which writes it for developers: no id reaches the user.
+      message: redactTechnicalIds(isErrorObject ? error.message : error, DEFAULT_MESSAGE),
       status: isErrorObject ? error.status : undefined,
       timestamp: isErrorObject ? error.timestamp : new Date().toISOString(),
     };

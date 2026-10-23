@@ -50,6 +50,20 @@ describe('roadmap-mapper', () => {
     expect(open.prerequisiteMode).toBeUndefined();
   });
 
+  it('keeps the subsections a unit nests, with their own nodes (HU-58)', () => {
+    const unit = backendSectionToSection({
+      id: 's-2',
+      name: 'Unidad 2',
+      sortOrder: 2,
+      nodes: [],
+      subsections: [{ id: 's-3', name: 'Bosque', sortOrder: 1, nodes: [] }],
+    });
+    const plain = backendSectionToSection({ id: 's-1', name: 'Unidad 1', sortOrder: 1, nodes: [] });
+
+    expect(unit.subsections?.map(s => s.name)).toEqual(['Bosque']);
+    expect(plain.subsections).toBeUndefined();
+  });
+
   it('translates every front node type to its backend counterpart', () => {
     expect(frontNodeTypeToBackend('theory')).toBe('CONTENT');
     expect(frontNodeTypeToBackend('theoretical-challenge')).toBe('THEORETICAL_CHALLENGE');

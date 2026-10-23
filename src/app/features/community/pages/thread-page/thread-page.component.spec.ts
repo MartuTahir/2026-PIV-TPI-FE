@@ -138,6 +138,10 @@ describe('ThreadPageComponent', () => {
     'community.votes.errors.generic': 'No se pudo registrar tu voto.',
     'community.errorState.title': 'Error',
     'community.errorState.description': 'No se pudo cargar',
+    'community.errorState.notFound.title': 'Hilo no encontrado',
+    'community.errorState.notFound.description': 'No encontramos este hilo',
+    'community.errorState.forbidden.title': 'Hilo sin acceso',
+    'community.errorState.forbidden.description': 'No tenés acceso a este hilo',
     'community.errorState.retry': 'Reintentar',
     'community.thread.actions.postLabel': 'Acciones de la publicación',
     'community.thread.actions.answerLabel': 'Acciones de la respuesta',
@@ -836,6 +840,43 @@ describe('ThreadPageComponent', () => {
 
     expect(component.post()).toEqual(mockPost);
     expect(compiled.querySelector('.thread-title')).not.toBeNull();
+  });
+
+  describe('ERR-215: explains why the thread could not be loaded', () => {
+    const failWith = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community/posts/post-1',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    const calloutText = async (error: unknown): Promise<string> => {
+      communityService.getPostThread.mockReturnValue(throwError(() => error));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-callout')!.textContent;
+    };
+
+    it('says the thread was not found on a 404, not the generic text', async () => {
+      const text = await calloutText(failWith(404));
+      expect(text).toContain('No encontramos este hilo');
+      expect(text).not.toContain('No se pudo cargar');
+    });
+
+    it('says the reader has no access on a 403', async () => {
+      expect(await calloutText(failWith(403))).toContain('No tenés acceso a este hilo');
+    });
+
+    it('keeps the generic text when the cause is unknown', async () => {
+      expect(await calloutText(new Error('Network error'))).toContain('No se pudo cargar');
+    });
   });
 
   describe('HU-C2.6-T3: permissions and actions menu', () => {

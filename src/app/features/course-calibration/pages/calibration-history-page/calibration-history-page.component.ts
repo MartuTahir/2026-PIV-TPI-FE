@@ -44,6 +44,8 @@ import {
 } from '../../data-access/calibration-verification-api';
 import {
   CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.component';
@@ -56,11 +58,12 @@ export const HISTORY_PAGE_SIZE = 20;
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
-/**
- * @param id a run or version id
- * @returns its first eight characters, enough to tell runs apart in a table
- */
-const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—');
+/** A version of a rubric or a Golden Set, as the course lists it. */
+interface NamedVersion {
+  id: string;
+  name: string;
+  version: number;
+}
 
 /**
  * Calibration history of a course (`/courses/:cohortId/settings/calibration/history`).
@@ -93,6 +96,8 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
 export class CalibrationHistoryPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly runs = inject(CourseCalibrationRunsService);
+  private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly verification = inject(CourseCalibrationVerificationService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -103,6 +108,9 @@ export class CalibrationHistoryPageComponent {
   readonly canWrite = computed(() => this.facade.canWrite());
   /** The active calibration: its run is the only approved one that cannot be reactivated. */
   readonly active = this.runs.activeResource(() => this.courseId());
+  /** Versions of the course, to name the rubric and the Golden Set of each run. */
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
   /** The run being reactivated, while its reason panel is open. */
   readonly reactivating = signal<string | null>(null);
   readonly reactivateBusy = signal(false);
@@ -154,18 +162,39 @@ export class CalibrationHistoryPageComponent {
     ];
   });
 
-  readonly rows = computed<GenericTableRow[]>(() =>
-    this.filtered().map(run => ({
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const rubrics = this.rubrics.value()?.items ?? [];
+    const goldenSets = this.goldenSets.value()?.items ?? [];
+    return this.filtered().map(run => ({
       id: run.id,
       created: run.created_at ? this.date(run.created_at) : '—',
       state: run.state,
       mae: formatScore(run.mae_final, this.i18n.locale()),
       max_error: formatScore(run.max_individual_error, this.i18n.locale()),
-      rubric: shortId(run.rubric_version_id),
-      golden_set: shortId(run.golden_set_version_id),
+      rubric: this.versionLabel(rubrics, run.rubric_version_id),
+      golden_set: this.versionLabel(goldenSets, run.golden_set_version_id),
       verdict: this.verdict(run),
-    })),
-  );
+    }));
+  });
+
+  /**
+   * @param versions the versions the course lists
+   * @param id the version a run used
+   * @returns its name and version; "not available" when the course does not list it, and a dash
+   * when the run has none. Never a piece of the id.
+   */
+  private versionLabel(versions: readonly NamedVersion[], id: string | undefined): string {
+    if (!id) {
+      return '—';
+    }
+    const version = versions.find(item => item.id === id);
+    return version
+      ? this.i18n.t('courses.calibration.start.versionOption', {
+          name: version.name,
+          version: version.version,
+        })
+      : this.i18n.t('courses.calibration.history.versionUnavailable');
+  }
 
   /** @param value a filter the segmented control emitted */
   setFilter(value: string): void {

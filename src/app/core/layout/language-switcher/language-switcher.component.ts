@@ -22,7 +22,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
   styles: [
     `
       .language-switcher {
-        width: 8.5rem;
+        width: var(--language-switcher-width, 8.5rem);
       }
     `,
   ],
@@ -31,7 +31,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
 export class LanguageSwitcherComponent {
   protected readonly i18n = inject(I18nPort);
 
-  /** Each language's full name, in the active language ("ESPAÑOL" / "SPANISH"). */
+  /** Each language's full name, in the active language ("Español" / "Spanish"). */
   private readonly names = this.i18n.availableLangs.map(lang => ({
     lang,
     label: this.i18n.translate(`navbar.languages.${lang}`),

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { GenericTooltip } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 import { professorInitial, professorLabel } from '../../data-access/student-courses.models';
 
@@ -15,7 +17,7 @@ export interface TeamChipMember {
 @Component({
   selector: 'app-course-team-chips',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericTooltip, TPipe],
   templateUrl: './course-team-chips.component.html',
   styleUrl: './course-team-chips.component.css',
   host: { '[class]': 'size()' },

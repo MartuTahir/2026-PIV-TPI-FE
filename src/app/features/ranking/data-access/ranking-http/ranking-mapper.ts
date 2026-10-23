@@ -30,9 +30,6 @@ export interface SelfProfile {
  */
 const UNKNOWN_NAME = 'Estudiante';
 
-/** Characters of the student id shown in place of the last name, to tell rows apart. */
-const SHORT_ID_LENGTH = 8;
-
 const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   badges: 'badges',
   lost_lives: 'lostLives',
@@ -77,7 +74,8 @@ function toIdentified(
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
     name: mine ? self.name : (known?.name ?? UNKNOWN_NAME),
-    lastName: mine ? self.lastName : (known?.lastName ?? studentId.slice(0, SHORT_ID_LENGTH)),
+    // Never a piece of the id: a student Courses did not list is only "Estudiante".
+    lastName: mine ? self.lastName : (known?.lastName ?? ''),
     fileNumber: mine ? self.fileNumber : (known?.fileNumber ?? ''),
     photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? null),
   };

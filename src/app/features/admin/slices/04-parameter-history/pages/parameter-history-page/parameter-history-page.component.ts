@@ -87,8 +87,7 @@ export class ParameterHistoryPageComponent {
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
-    const error = this.historyResource.error();
-    if (!error) {
+    if (!this.historyResource.error()) {
       return null;
     }
     return historyLoadErrorMessage(error, this.i18n);
