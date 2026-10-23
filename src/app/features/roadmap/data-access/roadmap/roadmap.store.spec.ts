@@ -1,7 +1,7 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
@@ -116,6 +116,47 @@ describe('RoadmapStore', () => {
       nodes: 0,
     });
     expect(feedback).not.toHaveBeenCalled();
+  });
+
+  describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
+    function failRemoval(error: object): MockInstance<SaveFeedbackService['error']> {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'removeActivity').mockReturnValue(
+        throwError(() => Object.assign(new Error('failed'), error)),
+      );
+      const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      store.removeActivity(section.id, section.activities[0].id);
+      return feedback;
+    }
+
+    it('explains a business rejection', () => {
+      const feedback = failRemoval({ status: 409, backendCode: 'ROADMAP_NODE_HAS_PROGRESS' });
+
+      expect(feedback).toHaveBeenCalledWith(
+        expect.stringContaining('hay estudiantes con progreso'),
+      );
+    });
+
+    it('explains a permission denial', () => {
+      const feedback = failRemoval({ status: 403 });
+
+      expect(feedback).toHaveBeenCalledWith(expect.stringContaining('Pedile acceso al docente'));
+    });
+
+    it('asks to check the connection on a network failure', () => {
+      const feedback = failRemoval({ status: 0 });
+
+      expect(feedback).toHaveBeenCalledWith(expect.stringContaining('Revisá tu conexión'));
+    });
+
+    it('keeps an actionable operation message for an unmapped rejection', () => {
+      const feedback = failRemoval({ status: 422 });
+
+      expect(feedback).toHaveBeenCalledWith(
+        'No se pudo eliminar el contenido. Recargá la página e intentá de nuevo.',
+      );
+    });
   });
 
   it('createCourse() creates the course, reloads the list and returns it', () => {
