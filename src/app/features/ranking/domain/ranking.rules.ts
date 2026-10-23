@@ -238,11 +238,18 @@ export function rankGroups(
       : null;
     return [{ id: group.id, name: group.name, size: members.length, avgXp, avgScore, members }];
   });
-  const score = (g: { avgScore: number | null }): number => g.avgScore ?? Number.NEGATIVE_INFINITY;
+  // A group with a grade goes before one without; two without a grade are level on it (their
+  // difference would be NaN, which the sort reads as level but would skip the next criteria).
+  const byScore = (a: { avgScore: number | null }, b: { avgScore: number | null }): number => {
+    if (a.avgScore === null && b.avgScore === null) return 0;
+    if (a.avgScore === null) return 1;
+    if (b.avgScore === null) return -1;
+    return b.avgScore - a.avgScore;
+  };
   built.sort((a, b) => {
-    const first = order === 'SCORE' ? score(b) - score(a) : b.avgXp - a.avgXp;
+    const first = order === 'SCORE' ? byScore(a, b) : b.avgXp - a.avgXp;
     if (first !== 0) return first;
-    const second = order === 'SCORE' ? b.avgXp - a.avgXp : score(b) - score(a);
+    const second = order === 'SCORE' ? b.avgXp - a.avgXp : byScore(a, b);
     return second || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   });
   return built.map((group, i) => ({ ...group, position: i + 1 }));

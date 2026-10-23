@@ -278,6 +278,25 @@ describe('rankGroups (ranking of groups)', () => {
     expect(rankGroups(rows, [groups[2]], 'XP')).toEqual([]);
   });
 
+  it('breaks a grade tie between groups without a grade by XP, then by name', () => {
+    const ungraded = [
+      r('x', { position: 1, xpTotal: 10, avgScore: null }),
+      r('y', { position: 2, xpTotal: 100, avgScore: null }),
+      r('z', { position: 3, xpTotal: 100, avgScore: null }),
+    ];
+    const level = [
+      { id: 'a', name: 'A', memberIds: ['x'] },
+      { id: 'c', name: 'C', memberIds: ['z'] },
+      { id: 'b', name: 'B', memberIds: ['y'] },
+    ];
+
+    expect(rankGroups(ungraded, level, 'SCORE').map(g => [g.name, g.position])).toEqual([
+      ['B', 1],
+      ['C', 2],
+      ['A', 3],
+    ]);
+  });
+
   it('gives each group a place of its own, by name when the averages are level', () => {
     const level = [
       { id: 'z', name: 'Zeta', memberIds: ['a'] },

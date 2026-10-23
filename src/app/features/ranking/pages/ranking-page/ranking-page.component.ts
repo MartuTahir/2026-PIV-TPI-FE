@@ -837,8 +837,18 @@ export class RankingPageComponent {
     this.staff() ? (this.viewOrder() ?? this.officialOrder()) : 'XP',
   );
 
-  /** Staff look at the students or at the groups of the course (by their averages). */
-  protected readonly groupsMode = signal(false);
+  /** Whether staff picked the groups; it starts over with each course. */
+  private readonly groupsPicked = linkedSignal({
+    source: () => this.courseId(),
+    computation: () => false,
+  });
+
+  /**
+   * Staff look at the students or at the groups of the course (by their averages). Only while the
+   * course has groups: a course without them, or participants that did not load, show the students
+   * again, since the switch to go back is hidden then.
+   */
+  protected readonly groupsMode = computed(() => this.groupsPicked() && this.hasGroupRanking());
 
   /** The ranking of groups needs groups with students; Courses brings them with the participants. */
   protected readonly hasGroupRanking = computed(() => {
@@ -861,7 +871,12 @@ export class RankingPageComponent {
   protected readonly rankedGroups = computed<RankedGroup[]>(() => {
     const v = this.view();
     if (v?.role !== 'TEACHER') return [];
-    const all = rankGroups(v.rows, v.groupMembers ?? [], this.currentOrder());
+    // The places of the table (consecutive, in the order shown) over the whole course, so a member
+    // reads the same place in the detail of its group as in the list.
+    const placed = this.inViewOrder(
+      v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)),
+    ).map(line => line.row as RankingRow);
+    const all = rankGroups(placed, v.groupMembers ?? [], this.currentOrder());
     const query = this.searchQuery().trim().toLowerCase();
     return query ? all.filter(group => group.name.toLowerCase().includes(query)) : all;
   });
@@ -872,7 +887,7 @@ export class RankingPageComponent {
   /** The ranking of groups compares the whole course, so a picked group filter goes away. */
   protected onGroupsMode(value: string): void {
     const groups = value === 'groups';
-    this.groupsMode.set(groups);
+    this.groupsPicked.set(groups);
     this.standingFilter.set('all');
     this.page.set(0);
     if (groups && this.selectedGroup()) this.onGroupChange('');

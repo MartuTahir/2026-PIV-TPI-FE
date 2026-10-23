@@ -691,6 +691,78 @@ describe('RankingPageComponent', () => {
       expect(el.querySelector('tbody')).toBeNull();
     });
 
+    it('numbers the members of a group with the places of the table', () => {
+      // The backend shares the 1st place between s1 and s2: the table shows 1 and 2.
+      const shared: StaffRankingView = {
+        ...zoned(),
+        rows: zoned().rows.map(r => (r.studentId === 's2' ? { ...r, position: 1 } : r)),
+        groupMembers: [{ id: 'g1', name: 'Equipo A', memberIds: ['s1', 's2'] }],
+      };
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StaffRankingView> => of(shared) },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const groups = (
+        fixture.componentInstance as unknown as {
+          rankedGroups(): { members: RankingRow[] }[];
+        }
+      ).rankedGroups();
+
+      expect(groups[0].members.map(m => m.position)).toEqual([1, 2]);
+    });
+
+    it('goes back to the students when the next course has no groups', () => {
+      const params = new BehaviorSubject(convertToParamMap({ courseId: 'with' }));
+      const withGroups: StaffRankingView = {
+        ...zoned(),
+        groupMembers: [{ id: 'g1', name: 'Equipo A', memberIds: ['s1', 's2'] }],
+      };
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          QUIET_MY_COURSES,
+          ROADMAP_DATA_STUB,
+          {
+            provide: ActivatedRoute,
+            useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
+          },
+          {
+            provide: RankingDataPort,
+            useValue: {
+              getRanking: (id: string): Observable<StaffRankingView> =>
+                of(id === 'with' ? withGroups : { ...zoned(), groupMembers: [] }),
+            },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      (fixture.componentInstance as unknown as { onGroupsMode(v: string): void }).onGroupsMode(
+        'groups',
+      );
+      fixture.detectChanges();
+      expect(el.querySelector('app-ranking-groups')).not.toBeNull();
+
+      params.next(convertToParamMap({ courseId: 'without' }));
+      fixture.detectChanges();
+
+      // No groups and no switch: the students ranking is back, not an empty view of groups.
+      expect(el.querySelector('app-ranking-groups')).toBeNull();
+      expect(el.querySelector('.ranking-toolbar generic-segmented')).toBeNull();
+      expect(el.querySelectorAll('tbody tr:not(.cut)').length).toBeGreaterThan(0);
+    });
+
     it('offers no ranking of groups when the course has no groups', () => {
       const el = create(zoned());
 
