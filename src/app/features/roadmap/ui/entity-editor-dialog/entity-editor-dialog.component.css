@@ -281,3 +281,31 @@
 .linked-mark:empty {
   display: none;
 }
+
+/*
+ * How a new reading gets its content: three buttons that share the row. Each one is at least as
+ * wide as its label (the kit button does not wrap), so a narrow dialog moves one to the next line
+ * instead of letting the text leave the button.
+ */
+.material-source {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.material-source-label {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.material-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.material-source-tip {
+  display: block;
+  flex: 1 1 auto;
+}

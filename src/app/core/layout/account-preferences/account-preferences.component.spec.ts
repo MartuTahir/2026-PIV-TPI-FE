@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 
-import { DyslexiaModeService } from '../../a11y/dyslexia-mode.service';
-import { VisionService } from '../../a11y/vision.service';
+import { ThemeService } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { AccountPreferencesComponent } from './account-preferences.component';
 
@@ -13,8 +13,6 @@ describe('AccountPreferencesComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    document.documentElement.removeAttribute('data-dyslexia');
-    document.documentElement.removeAttribute('data-vision');
     await TestBed.configureTestingModule({
       imports: [AccountPreferencesComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
@@ -25,28 +23,45 @@ describe('AccountPreferencesComponent', () => {
     fixture.detectChanges();
   });
 
-  it('offers the appearance switch, the language and the palette link', () => {
-    expect(host.querySelector('generic-segmented')).not.toBeNull();
+  const segmentButtons = (index: number): HTMLButtonElement[] =>
+    Array.from(host.querySelectorAll('generic-segmented')[index].querySelectorAll('button'));
+
+  it('offers the appearance and the theme switches, the language and the palette link', () => {
+    expect(host.querySelectorAll('generic-segmented').length).toBe(2);
+    expect(segmentButtons(0).map(button => button.textContent?.trim())).toEqual([
+      'Arcade',
+      'Sobrio',
+    ]);
+    expect(segmentButtons(1).map(button => button.textContent?.trim())).toEqual([
+      'Oscuro',
+      'Claro',
+    ]);
     expect(host.querySelector('app-language-switcher')).not.toBeNull();
     expect(host.querySelector('a.pref-link')?.getAttribute('href')).toBe('/profile?tab=appearance');
   });
 
-  it('keeps the color blind and dyslexia modes on at the same time', () => {
-    const dyslexia = host.querySelector<HTMLInputElement>('.dyslexia-switch input[role="switch"]');
-    const colorblind = [...host.querySelectorAll<HTMLInputElement>('generic-switch input')].find(
-      input => input !== dyslexia,
-    );
+  it('switches between the light and the dark theme', () => {
+    const theme = TestBed.inject(ThemeService);
+    theme.set('dark');
+    fixture.detectChanges();
+    const [dark, light] = segmentButtons(1);
+    expect(dark.getAttribute('aria-pressed')).toBe('true');
 
-    colorblind?.click();
-    dyslexia?.click();
-    expect(TestBed.inject(VisionService).mode()).toBe('colorblind');
-    expect(TestBed.inject(DyslexiaModeService).enabled()).toBe(true);
-    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
-    expect(document.documentElement.getAttribute('data-dyslexia')).toBe('on');
+    light.click();
+    fixture.detectChanges();
 
-    dyslexia?.click();
-    expect(TestBed.inject(DyslexiaModeService).enabled()).toBe(false);
-    expect(TestBed.inject(VisionService).mode()).toBe('colorblind');
+    expect(theme.theme()).toBe('light');
+    expect(light.getAttribute('aria-pressed')).toBe('true');
+
+    dark.click();
+    fixture.detectChanges();
+    expect(theme.theme()).toBe('dark');
+  });
+
+  it('leaves the color blind and dyslexia modes to the profile', () => {
+    expect(host.querySelector('generic-switch')).toBeNull();
+    expect(host.textContent).not.toContain('daltonismo');
+    expect(host.textContent).not.toContain('dislexia');
   });
 
   it('tells its menu to close when the palette link is followed', () => {

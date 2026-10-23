@@ -88,6 +88,14 @@ export interface RankingGroup {
   name: string;
 }
 
+/**
+ * A group of the course with its students (Courses), for the ranking of groups (staff). A group
+ * is whatever the professor set up: a commission of 50, a team of 5; a student may be in several.
+ */
+export interface RankingGroupMembers extends RankingGroup {
+  memberIds: readonly string[];
+}
+
 /** Freshness of a view. Optional: a backend older than T-45.7 does not send it. */
 interface RankingDataState {
   dataStatus?: RankingDataStatus;
@@ -124,6 +132,8 @@ export interface StaffRankingView extends RankingDataState {
   /** Cutoff positions (e.g. 2 and 11); null if < 10 enrolled (RF-RNK-09). */
   cutoffs: { p90: number; p10: number } | null;
   totalEnrolled: number;
+  /** Groups of the course and who is in each, for the ranking of groups; absent when unknown. */
+  groupMembers?: readonly RankingGroupMembers[];
 }
 
 export type RankingView = StudentRankingView | StaffRankingView;

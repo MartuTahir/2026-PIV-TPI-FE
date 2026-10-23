@@ -30,6 +30,15 @@
         [label]="'ranking.picker.showArchived' | t"
       />
     }
+    <generic-button
+      class="clear-filters"
+      variant="ghost"
+      size="sm"
+      [disabled]="!hasFilters()"
+      (click)="clearFilters()"
+    >
+      {{ 'ranking.picker.clearFilters' | t }}
+    </generic-button>
     <!-- Same toggle, icons and order as the course list. -->
     <generic-view-toggle
       class="view"
@@ -37,9 +46,9 @@
       (modeChange)="onView($event)"
       [groupLabel]="'ranking.page.view.label' | t"
       [cardsLabel]="'ranking.page.view.cards' | t"
-      [cardsTitle]="'ranking.page.view.cards' | t"
+      [cardsTitle]="''"
       [listLabel]="'ranking.page.view.list' | t"
-      [listTitle]="'ranking.page.view.list' | t"
+      [listTitle]="''"
     />
   </div>
 
@@ -47,13 +56,7 @@
     <generic-empty-state
       [title]="'ranking.picker.emptySearchTitle' | t"
       [description]="'ranking.picker.emptySearchBody' | t"
-    >
-      @if (hasFilters()) {
-        <generic-button action variant="secondary" size="sm" (click)="clearFilters()">
-          {{ 'ranking.picker.clearFilters' | t }}
-        </generic-button>
-      }
-    </generic-empty-state>
+    />
   } @else {
     <div class="groups">
       @for (group of groups(); track group.year) {
@@ -71,13 +74,9 @@
           <ul [class]="view() === 'cards' ? 'grid' : 'rows'" role="list">
             @for (course of group.courses; track course.id) {
               <li>
-                <!-- The whole card (or row) is the link to the ranking of the course. -->
-                <a
-                  class="course"
-                  [class.row]="view() === 'list'"
-                  [routerLink]="['/ranking', course.id]"
-                  (click)="open($event, course.id)"
-                >
+                <!-- The "Ver ranking" button is the link, stretched over the card: the whole card
+                     opens the ranking with one tab stop. -->
+                <div class="course" [class.row]="view() === 'list'">
                   <generic-card [padding]="view() === 'cards' ? 'md' : 'sm'" class="course-card">
                     <div class="course-body">
                       <div class="course-main">
@@ -96,18 +95,29 @@
                             </generic-badge>
                           }
                         </div>
-                        @if (course.period) {
-                          <span class="course-period" [class.repeated]="isRepeated(course)">
-                            {{ course.period }}
-                          </span>
-                        }
                       </div>
-                      <span class="course-cta" aria-hidden="true">
-                        {{ 'ranking.picker.viewRanking' | t }} →
-                      </span>
+                      <!-- The period and the button share the last line of the card. -->
+                      <div class="course-foot">
+                        @if (course.period) {
+                          <span class="course-period">{{ course.period }}</span>
+                        }
+                        <a
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          class="course-cta"
+                          [routerLink]="['/ranking', course.id]"
+                          [attr.aria-label]="
+                            'ranking.picker.viewRankingOf' | t: { name: course.name }
+                          "
+                          (click)="open($event, course.id)"
+                        >
+                          {{ 'ranking.picker.viewRanking' | t }}
+                        </a>
+                      </div>
                     </div>
                   </generic-card>
-                </a>
+                </div>
               </li>
             }
           </ul>

@@ -232,22 +232,22 @@ describe('OfferStatusToggleComponent', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('disables the action, shows the spinner and announces it while processing', () => {
+  it('disables the action, shows the busy text and announces it while processing', () => {
     setInput('processing', true);
 
     const liveRegion = host.querySelector('[aria-live="polite"]');
     expect(mainButton()?.disabled).toBe(true);
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(mainButton()?.textContent).toContain('Desactivando la oferta');
     expect(liveRegion?.textContent).toContain('Desactivando la oferta');
   });
 
-  it('announces the processing state only once (the spinner is hidden from assistive tech)', () => {
+  it('announces the processing state only once', () => {
     setInput('processing', true);
 
     const announcers = announcingElements();
     expect(announcers.length).toBe(1);
     expect(announcers[0]?.getAttribute('aria-live')).toBe('polite');
-    expect(host.querySelector('generic-spinner')?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('announces the activation while an inactive offer is being activated', () => {
@@ -258,10 +258,9 @@ describe('OfferStatusToggleComponent', () => {
     expect(liveRegion?.textContent).toContain('Activando la oferta');
   });
 
-  it('keeps the action label and the offer name on the button while processing', () => {
+  it('keeps the offer name on the button while processing', () => {
     setInput('processing', true);
 
-    expect(mainButton()?.textContent).toContain('Desactivar');
     expect(mainButton()?.textContent).toContain('Escudo Rúnico');
   });
 
@@ -282,7 +281,8 @@ describe('OfferStatusToggleComponent', () => {
 
     expect(dialog()).toBeNull();
     expect(mainButton()?.disabled).toBe(true);
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(mainButton()?.textContent).toContain('Desactivando la oferta');
     expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
       'Desactivando la oferta',
     );

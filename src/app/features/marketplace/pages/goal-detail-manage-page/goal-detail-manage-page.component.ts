@@ -25,6 +25,7 @@ import {
   GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
+  GenericTitle,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
@@ -65,6 +66,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
+    GenericTitle,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
@@ -78,9 +80,9 @@ const CLOCK_TICK_MS = 30_000;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <h1 #pageHeading tabindex="-1">
+              <generic-title #pageHeading [level]="1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
-              </h1>
+              </generic-title>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
             </div>
             <div class="head-tools">
@@ -91,7 +93,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openPublishModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.publish' | t }}
+                    {{
+                      (isRunning('publish')
+                        ? 'marketplace.goals.manage.actions.publishing'
+                        : 'marketplace.goals.manage.actions.publish'
+                      ) | t
+                    }}
                   </generic-button>
                   <generic-button variant="secondary" (click)="goToEdit()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
@@ -101,7 +108,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openDiscardModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.discard' | t }}
+                    {{
+                      (isRunning('discard')
+                        ? 'marketplace.goals.manage.actions.discarding'
+                        : 'marketplace.goals.manage.actions.discard'
+                      ) | t
+                    }}
                   </generic-button>
                 } @else if (g.status === 'OPEN') {
                   <generic-button variant="secondary" (click)="goToEdit()">
@@ -112,7 +124,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openCancelModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                    {{
+                      (isRunning('cancel')
+                        ? 'marketplace.goals.manage.actions.cancelling'
+                        : 'marketplace.goals.manage.actions.cancel'
+                      ) | t
+                    }}
                   </generic-button>
                 }
               }
@@ -367,7 +384,9 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
+    read: ElementRef,
+  });
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -511,6 +530,16 @@ export class GoalDetailManagePageComponent {
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  /** Which action `actionInFlight` is running: the button of that action shows the busy text. */
+  private readonly actionKind = signal<'publish' | 'discard' | 'cancel'>('publish');
+
+  /**
+   * @param kind the action to look for
+   * @returns whether that action is the one running
+   */
+  isRunning(kind: 'publish' | 'discard' | 'cancel'): boolean {
+    return this.actionInFlight() && this.actionKind() === kind;
+  }
 
   constructor() {
     const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
@@ -578,10 +607,18 @@ export class GoalDetailManagePageComponent {
     if (this.destroyed) return;
     afterNextRender(
       () => {
-        if (!this.destroyed) this.heading()?.nativeElement.focus();
+        if (!this.destroyed) this.focusHeading();
       },
       { injector: this.injector },
     );
+  }
+
+  /** Focuses the title's heading itself, so a screen reader announces it and not the whole header. */
+  private focusHeading(): void {
+    const title = this.heading()?.nativeElement.querySelector<HTMLElement>('[role="heading"]');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
   }
 
   /**
@@ -597,7 +634,7 @@ export class GoalDetailManagePageComponent {
       () => {
         if (this.destroyed) return;
         if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
-        else this.heading()?.nativeElement.focus();
+        else this.focusHeading();
       },
       { injector: this.injector },
     );
@@ -606,6 +643,7 @@ export class GoalDetailManagePageComponent {
   onPublishDraft(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -626,6 +664,7 @@ export class GoalDetailManagePageComponent {
   confirmCancel(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('cancel');
     this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -647,6 +686,7 @@ export class GoalDetailManagePageComponent {
   confirmDiscard(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.focusStableTarget();
     this.goalsService.discard(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {

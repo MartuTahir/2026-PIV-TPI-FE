@@ -117,11 +117,11 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             <generic-spinner [label]="'courses.sectionSettings.loading' | t" />
           </div>
         } @else if (resource.error()) {
-          <generic-callout tone="red" [title]="'courses.sectionSettings.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionSettings.loadErrorTitle' | t">
             <p>{{ 'courses.sectionSettings.loadErrorBody' | t }}</p>
             <div class="callout-actions">
               <generic-button variant="ghost" size="sm" (click)="resource.reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
                 {{ 'courses.sectionSettings.backShort' | t }}
@@ -144,6 +144,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
               (contentDeleteRequested)="askDeleteContent($event)"
+              (htmlPageRequested)="openHtmlPageEditor()"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -180,13 +181,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           </div>
         } @else if (restrictionResource.error()) {
           <generic-callout
-            tone="red"
+            tone="danger"
             [title]="'courses.sectionSettings.restrictionsLoadErrorTitle' | t"
           >
             <p>{{ restrictionLoadError() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
-              {{ 'courses.common.close' | t }}
-            </generic-button>
+            <div class="callout-actions">
+              <generic-button variant="ghost" size="sm" (click)="restrictionResource.reload()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
+                {{ 'courses.common.close' | t }}
+              </generic-button>
+            </div>
           </generic-callout>
         } @else if (section(); as current) {
           <app-section-restriction-editor
@@ -475,6 +481,16 @@ export class SectionSettingsPageComponent {
         error: (error: HttpErrorResponse) =>
           this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
+  }
+
+  /** «Código HTML»: writes an HTML page for this section, coming back here once saved. */
+  openHtmlPageEditor(): void {
+    const section = this.section();
+    if (!section) return;
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'html-page'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
   }
 
   publishFile(file: File): void {

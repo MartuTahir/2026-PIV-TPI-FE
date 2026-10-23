@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   countClozeBlanks,
+  countTypedBlanks,
   ERROR_CODES,
   needsConfirmation,
+  normalizeTypedBlanks,
   parseBackendError,
   splitClozeText,
   summarizeImpacts,
@@ -196,11 +198,11 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('keeps the raw text of an unknown i18n key', () => {
+  it('replaces an unknown i18n key with generic localized copy (UUID-013)', () => {
     expect(
       parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
     ).toEqual({
-      payload: 'item.payload.unknown',
+      payload: i18n.t('theoryBank.unexpected'),
     });
   });
 
@@ -250,19 +252,20 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('does not take the text before a colon of a general message as a field', () => {
+  it('does not take the text before a colon of a general message as a field (UUID-013)', () => {
     const notFound = new HttpErrorResponse({
       status: 404,
       error: { status: 404, message: 'Item not found with id: 7' },
     });
 
+    // The server free text never reaches the UI: the general problem becomes generic copy.
     expect(parseBackendError(i18n, notFound)).toEqual({
       fieldErrors: {},
-      generalError: 'Item not found with id: 7',
+      generalError: i18n.t('theoryBank.unexpected'),
     });
   });
 
-  it('keeps the general problems of a message that also has field errors', () => {
+  it('genericizes the general problem while translating the field codes (UUID-013)', () => {
     expect(
       parseBackendError(
         i18n,
@@ -270,7 +273,7 @@ describe('parseBackendError', () => {
       ),
     ).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
-      generalError: 'el cuerpo no es un JSON valido',
+      generalError: i18n.t('theoryBank.unexpected'),
     });
   });
 
@@ -310,6 +313,33 @@ describe('CLOZE text', () => {
   it('has no blank in a text without ___', () => {
     expect(countClozeBlanks('Sin huecos')).toBe(0);
     expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+  });
+});
+
+describe('blanks as the professor types them', () => {
+  it('takes a lone underscore, or a few, as one blank each', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo')).toBe(1);
+    expect(countTypedBlanks('Java corre sobre la __ y lo creó ____.')).toBe(2);
+    expect(countTypedBlanks('(_) y ¿_?')).toBe(2);
+    expect(countTypedBlanks('_ al empezar y al final _')).toBe(2);
+  });
+
+  it('leaves an underscore inside a word as plain text', () => {
+    expect(countTypedBlanks('la categoria _ es de tipo null_answer')).toBe(1);
+    expect(countTypedBlanks('tipo _null_answer_ o __init__ o max_value')).toBe(0);
+  });
+
+  it('keeps counting a run of three or more underscores wherever it is, as it always did', () => {
+    expect(countTypedBlanks('El___es')).toBe(1);
+    expect(countTypedBlanks('Uno ___ dos ___ tres')).toBe(2);
+  });
+
+  it('rewrites every blank to the canonical marker', () => {
+    expect(normalizeTypedBlanks('Java corre sobre la _ y lo creó ______ en null_answer.')).toBe(
+      'Java corre sobre la ___ y lo creó ___ en null_answer.',
+    );
+    expect(normalizeTypedBlanks('Uno ___ dos')).toBe('Uno ___ dos');
+    expect(countClozeBlanks(normalizeTypedBlanks('a _ b __ c'))).toBe(2);
   });
 });
 

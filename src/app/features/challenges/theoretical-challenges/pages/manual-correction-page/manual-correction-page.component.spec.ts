@@ -257,7 +257,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('La nota tiene que estar entre 0 y 25,00.');
   });
 
-  it("HU36 CA3: a 403 for someone else's content shows the service message and reloads", () => {
+  it("HU36 CA3: a 403 for someone else's content shows localized copy, not the service message (UUID-014)", () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
       throwError(
@@ -274,7 +274,10 @@ describe('ManualCorrectionPageComponent', () => {
     clickSettle(fixture);
 
     expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
-    expect(text(fixture)).toContain('la correccion es de un contenido ajeno');
+    expect(text(fixture)).toContain(
+      'Esta respuesta ya no se puede corregir: salió de tu cola y la nota no se guardó.',
+    );
+    expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
     expect(service.reload).toHaveBeenCalled();
   });
 
@@ -338,7 +341,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(service.reload).toHaveBeenCalled();
   });
 
-  it('keeps a 400 from the service under the answer, without reloading', () => {
+  it('keeps a 400 from the service under the answer, without reloading (UUID-014)', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
       throwError(
@@ -354,7 +357,9 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     clickSettle(fixture);
 
-    expect(text(fixture)).toContain('la nota tiene que estar entre 0 y 25.00');
+    // The backend message classifies the failure; the copy under the answer is localized.
+    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
 
@@ -419,7 +424,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(service.reload).toHaveBeenCalled();
   });
 
-  it('HU34 CA2: sets 400 error about motivo on the reason control', () => {
+  it('HU34 CA2: sets localized copy on the reason control when the server rejects the reason (UUID-014)', () => {
     pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
     service.settle.mockReturnValue(
       throwError(
@@ -438,7 +443,9 @@ describe('ManualCorrectionPageComponent', () => {
 
     const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
       ?.componentInstance as GenericTextarea;
-    expect(textarea.error()).toBe('El motivo es obligatorio al modificar una nota');
+    expect(textarea.error()).toBe(
+      'El servidor rechazó el motivo. Revisá el texto e intentá de nuevo.',
+    );
   });
 
   it('HU34: hides the Historial action while the service does not answer the history', () => {
