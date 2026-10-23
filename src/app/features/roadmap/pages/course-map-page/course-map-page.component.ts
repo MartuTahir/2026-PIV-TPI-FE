@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+﻿import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -199,11 +199,11 @@ const NODE_COLOR: Record<NodeType, string> = {
 };
 
 const NODE_EMOJI: Record<NodeType, string> = {
-  theory: '📄',
-  'theoretical-challenge': '✏️',
-  'practical-challenge': '🧪',
-  boss: '👹',
-  milestone: '🏁',
+  theory: 'ðŸ“„',
+  'theoretical-challenge': 'âœï¸',
+  'practical-challenge': 'ðŸ§ª',
+  boss: 'ðŸ‘¹',
+  milestone: 'ðŸ',
 };
 
 function nodeColorOf(type: NodeType | undefined): string {
@@ -217,7 +217,7 @@ function nodeRadius(type: NodeType): number {
 }
 
 function boundaryEmoji(boundary: 'start' | 'end' | undefined): string {
-  return boundary === 'end' ? '🏁' : '🚩';
+  return boundary === 'end' ? 'ðŸ' : 'ðŸš©';
 }
 
 function linesFor(s: string, untitled: string): string[] {
@@ -247,7 +247,7 @@ function linesFor(s: string, untitled: string): string[] {
   const rest = t.slice(line1.length).replace(/^[\s_.-]+/, '');
   if (!rest) return [line1];
 
-  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + '…' : rest;
+  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + 'â€¦' : rest;
   return [line1, line2];
 }
 
@@ -324,14 +324,29 @@ export class CourseMapPageComponent {
   }
 
   /**
-   * What the graph read depends on. The roadmap identity is part of it because every mutation
-   * reloads it: the map then re-reads the graph instead of keeping a node the teacher just moved.
+   * Fingerprint of what the graph read depends on: the units and their nodes, plus the connections.
+   * The roadmap object itself changes on every progress reload, so depending on it re-read the
+   * graph on each approval during class; this only changes when the structure does.
+   */
+  private readonly graphRevision = computed(() => {
+    const roadmap = this.store.roadmap();
+    if (!roadmap) return '';
+    const units = roadmap.sections
+      .map(section => `${section.id}:${section.activities.map(node => node.id).join(',')}`)
+      .join('|');
+    return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}`;
+  });
+
+  /**
+   * What the graph read depends on. The structural revision is part of it because every edit
+   * reloads the roadmap: the map then re-reads the graph instead of keeping a node the teacher
+   * just changed.
    */
   private readonly graphRequest = computed(() => ({
     courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
     roadmapId: this.store.roadmapId(),
     groupId: this.store.selectedGroupId(),
-    revision: this.store.roadmap(),
+    revision: this.graphRevision(),
   }));
 
   /**
@@ -562,13 +577,14 @@ export class CourseMapPageComponent {
 
   /** Detail line of a node card: what the roadmap knows of it, else its translated type. */
   private detailOfNode(draft: NodeDraft, activity: Activity | undefined): string {
-    if (activity) return nodeDetail(this.i18n, activity);
-    if (draft.type) return this.i18n.t(NODE_TYPE_LABEL[draft.type]);
+    // Boundary nodes have no editable type: the roadmap may still carry them, so ask the marker first.
     if (draft.boundary) {
       return this.i18n.t(
         draft.boundary === 'start' ? 'courseMap.unitStartNode' : 'courseMap.unitEndNode',
       );
     }
+    if (activity) return nodeDetail(this.i18n, activity);
+    if (draft.type) return this.i18n.t(NODE_TYPE_LABEL[draft.type]);
     return '';
   }
 
@@ -712,8 +728,8 @@ export class CourseMapPageComponent {
         const source = byId.get(edge.source);
         const target = byId.get(edge.target);
         if (!source || !target) continue;
-        // The containment columns above already draw a unit holding its nodes.
-        if (source.kind === 'section' && edge.relationType === 'PART_OF') continue;
+        // Unit-level relations already show as the unit flows, and containment as the columns.
+        if (source.kind === 'section' || target.kind === 'section') continue;
         const relationType = edge.relationType ?? 'RELATED_TO';
         const requires = relationType === 'REQUIRES';
         // A `requires` edge is removed through the roadmap connection it came from.
@@ -822,8 +838,8 @@ export class CourseMapPageComponent {
   });
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType' | 'boundary'>): string {
-    if (n.kind === 'course') return '🏰';
-    if (n.kind === 'section') return '🌍';
+    if (n.kind === 'course') return 'ðŸ°';
+    if (n.kind === 'section') return 'ðŸŒ';
     if (n.boundary) return boundaryEmoji(n.boundary);
     return NODE_EMOJI[n.nodeType ?? 'theory'];
   }
@@ -980,7 +996,8 @@ export class CourseMapPageComponent {
 
   openEdit(): void {
     const s = this.selected();
-    if (s?.kind !== 'node' || !s.sectionId) return;
+    // A boundary node is created and owned by the system: the backend rejects every edit.
+    if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
     const a = this.store.sectionById(s.sectionId)?.activities.find(x => x.id === s.id);
     if (!a) return;
     this.dlg.set({
@@ -1034,7 +1051,7 @@ export class CourseMapPageComponent {
   /** Asks for confirmation; nothing is removed until {@link confirmRemoveSelected}. */
   requestRemoveSelected(): void {
     const s = this.selected();
-    if (s?.kind !== 'node' || !s.sectionId) return;
+    if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
     this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
   }
 
@@ -1074,7 +1091,7 @@ export class CourseMapPageComponent {
 
   startConnectMode(): void {
     const cur = this.selected();
-    if (cur?.kind !== 'node') return;
+    if (cur?.kind !== 'node' || cur.boundary) return;
     this.connectSourceId.set(cur.id);
     this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
   }
@@ -1333,5 +1350,5 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   const parts = [i18n.t(NODE_TYPE_LABEL[a.type])];
   if (a.description) parts.push(a.description);
   if (a.resourceUrl) parts.push(a.resourceUrl);
-  return parts.join(' — ');
+  return parts.join(' â€” ');
 }

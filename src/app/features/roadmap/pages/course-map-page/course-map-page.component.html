@@ -496,7 +496,10 @@
         }
 
         <div class="side-actions">
-          @if (s.kind === 'node') {
+          @if (s.kind === 'node' && s.boundary) {
+            <p class="side-text wide">{{ 'courseMap.boundaryReadOnly' | t }}</p>
+          }
+          @if (s.kind === 'node' && !s.boundary) {
             <generic-button variant="secondary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>

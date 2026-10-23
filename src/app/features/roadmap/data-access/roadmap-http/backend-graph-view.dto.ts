@@ -60,7 +60,7 @@ export interface BackendGraphViewLayout {
 /**
  * `GET /roadmaps/{id}/graph` and `GET /courses/{courseId}/graph` (HT-18, T-18.5).
  *
- * The endpoint answers the bare object, without the `ApiResponse` envelope, and already filters
+ * The endpoint answers inside the standard `ApiResponse` envelope (`$.data`), and already filters
  * by commission and by role: the student view drops hidden relation types and units it cannot
  * see, while the teacher view carries them with their flags.
  */

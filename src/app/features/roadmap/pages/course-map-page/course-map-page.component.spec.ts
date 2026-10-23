@@ -1,4 +1,4 @@
-import type { ComponentFixture } from '@angular/core/testing';
+﻿import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,8 @@ const WIRE_NODE_TYPE: Record<NodeType, BackendGraphNodeType> = {
 let wireNodes: BackendGraphViewNode[] | null = null;
 let wireEdges: BackendGraphViewEdge[] | null = null;
 let wireSections: BackendGraphViewSection[] | null = null;
+/** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
+let graphFails = false;
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
@@ -96,11 +98,11 @@ class FakeRoadmapGraphViewService {
   private readonly i18n = inject(I18nPort);
 
   readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
-    return of(this.view(courseId));
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
   }
 
   readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
-    return of(this.view(roadmapId));
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
   }
 
   private view(id: string): RoadmapGraphView {
@@ -123,6 +125,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireNodes = null;
     wireEdges = null;
     wireSections = null;
+    graphFails = false;
   });
   afterEach(() => {
     localStorage.clear();
@@ -141,7 +144,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         {
           provide: CoursesService,
           useValue: {
-            getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
+            getCohortById: (): Observable<object> => of({ courseBaseName: 'ProgramaciÃ³n IV' }),
           },
         },
         {
@@ -555,8 +558,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.componentInstance.select(nodeId);
       fixture.detectChanges();
 
-      expect(root.textContent).toContain('Desafío dado de baja');
-      expect(root.textContent).toContain('Editalo, elegí otro desafío y volvé a marcarlo');
+      expect(root.textContent).toContain('DesafÃ­o dado de baja');
+      expect(root.textContent).toContain('Editalo, elegÃ­ otro desafÃ­o y volvÃ© a marcarlo');
       expect(root.querySelector('.map-side')?.textContent).not.toContain('No disponible');
     });
 
@@ -626,7 +629,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.detectChanges();
 
       expect(side()).toContain('No disponible');
-      expect(side()).not.toContain('Desafío dado de baja');
+      expect(side()).not.toContain('DesafÃ­o dado de baja');
     });
   });
 
@@ -733,7 +736,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(dst);
-    expect(component.liveAnnouncement()).toBe('Relación creada con éxito');
+    expect(component.liveAnnouncement()).toBe('RelaciÃ³n creada con Ã©xito');
     expect(component.connectSourceId()).toBeNull();
 
     // Rejection on invalid connect
@@ -798,9 +801,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
   describe('the graph view the API answers (T-18.5)', () => {
     /** Makes the map read the graph again, as every mutation of the roadmap does. */
-    function readAgain(fixture: ComponentFixture<CourseMapPageComponent>): void {
+    async function readAgain(fixture: ComponentFixture<CourseMapPageComponent>): Promise<void> {
       TestBed.inject(RoadmapStore).reload();
       fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
     }
 
@@ -816,7 +820,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         node.id === activity.id ? { ...node, x: 940, y: 520 } : node,
       );
 
-      readAgain(fixture);
+      await readAgain(fixture);
 
       const drawn = component.nodes().find(node => node.id === activity.id);
       expect(drawn).toMatchObject({ x: 940, y: 520 });
@@ -861,7 +865,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         },
       ];
 
-      readAgain(fixture);
+      await readAgain(fixture);
 
       const edge = component.edges().find(candidate => candidate.id === 'e-recommends-hidden');
       expect(edge).toMatchObject({
@@ -885,7 +889,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         node.id === activity.id ? { ...node, mandatory: false } : node,
       );
 
-      readAgain(fixture);
+      await readAgain(fixture);
 
       expect(component.nodes().some(node => node.id === activity.id && node.kind === 'node')).toBe(
         true,
@@ -904,11 +908,53 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         section.id === unit.id ? { ...section, visible: false } : section,
       );
 
-      readAgain(fixture);
+      await readAgain(fixture);
 
       expect(component.groupBounds().find(group => group.id === unit.id)?.hidden).toBe(true);
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.map-group-box.group-hidden')).not.toBeNull();
+    });
+
+    it('keeps drawing the roadmap from the sections when the graph read fails', async () => {
+      graphFails = true;
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      expect(component.nodes().filter(node => node.kind === 'node').length).toBeGreaterThan(0);
+      expect(component.edges().some(edge => edge.kind === 'prereq')).toBe(true);
+    });
+
+    it('draws the unit start and end as read-only boundary cards', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...wireOf(component).nodes,
+        {
+          id: 'start-1',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+
+      await readAgain(fixture);
+
+      const drawn = component.nodes().find(node => node.id === 'start-1');
+      expect(drawn).toMatchObject({ boundary: 'start', detail: 'Inicio de la unidad' });
+      component.select('start-1');
+      fixture.detectChanges();
+      component.openEdit();
+      expect(component.dlg()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Este nodo lo crea el sistema',
+      );
     });
   });
 });
