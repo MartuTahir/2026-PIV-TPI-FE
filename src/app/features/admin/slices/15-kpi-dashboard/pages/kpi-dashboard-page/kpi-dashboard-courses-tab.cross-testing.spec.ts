@@ -142,7 +142,14 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
       },
       {
         name: 'values the backend hides',
-        kpi: { satisfiedPct: null, detractorPct: null, responses: 0, abstentions: null },
+        // The backend always flags a hidden sample; without a flag and without answers it is "no data".
+        kpi: {
+          satisfiedPct: null,
+          detractorPct: null,
+          responses: 0,
+          abstentions: null,
+          insufficientSample: true,
+        },
         expected: [HIDDEN, HIDDEN, '0', HIDDEN],
       },
       {

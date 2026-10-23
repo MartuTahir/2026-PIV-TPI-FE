@@ -63,5 +63,9 @@ describe('csatKpiStatus', () => {
     it('takes a KPI with no values and no flag as no data, not as a sample of zeros', () => {
       expect(csatKpiStatus(EMPTY_KPI)).toBe('NO_DATA');
     });
+
+    it('does not call it no data while there are answers, even without values or a flag', () => {
+      expect(csatKpiStatus({ ...EMPTY_KPI, responses: 7 })).toBe('AVAILABLE');
+    });
   });
 });

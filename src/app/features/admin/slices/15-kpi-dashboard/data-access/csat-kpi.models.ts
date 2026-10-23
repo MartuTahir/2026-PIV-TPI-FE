@@ -40,8 +40,8 @@ export interface CsatKpi {
 
 /**
  * Status of a KPI. The backend's own when it sends one; otherwise it is read from the flags and
- * the values, so a backend that predates the field is still told apart: a KPI without values and
- * without a flag has no data, which is not the same as a sample of zero answers.
+ * the values, so a backend that predates the field is still told apart: a KPI without values, without
+ * a flag and without answers has no data, which is not the same as a sample of zero answers.
  *
  * @param kpi the KPI to read the status of.
  * @returns why its values are shown or hidden.
@@ -56,5 +56,6 @@ export function csatKpiStatus(kpi: CsatKpi): CsatKpiStatus {
   if (kpi.availableAfterCourseClose) {
     return 'AVAILABLE_AFTER_COURSE_CLOSE';
   }
-  return kpi.satisfiedPct === null && kpi.detractorPct === null ? 'NO_DATA' : 'AVAILABLE';
+  const hasNoValues = kpi.satisfiedPct === null && kpi.detractorPct === null;
+  return hasNoValues && kpi.responses === 0 ? 'NO_DATA' : 'AVAILABLE';
 }
