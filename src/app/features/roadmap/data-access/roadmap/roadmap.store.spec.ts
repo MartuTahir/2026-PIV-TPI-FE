@@ -9,6 +9,7 @@ import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
   CONTENT_LINK_FAILED,
+  isEditableActivity,
   NewActivity,
   Roadmap,
   RuleGroup,
@@ -95,6 +96,25 @@ describe('RoadmapStore', () => {
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
+  });
+
+  it('persists selected item effects after creating a challenge node', () => {
+    store.open(COURSE_SEED_ID);
+    const sectionId = store.sections()[0].id;
+    const effects = vi.spyOn(port, 'updateItemEffects');
+
+    store.addActivityAfterPrevious(sectionId, {
+      name: 'With items',
+      type: 'practical-challenge',
+      isMandatory: true,
+      challengeId: 'challenge-1',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+    });
+
+    expect(effects).toHaveBeenCalledWith(COURSE_SEED_ID, expect.any(String), ['ABSORB_FAILURE']);
+    expect(store.sectionById(sectionId)?.activities.at(-1)?.allowedItemEffects).toEqual([
+      'ABSORB_FAILURE',
+    ]);
   });
 
   it('loadCourses() lists the courses with the real size of their roadmap', async () => {
@@ -860,6 +880,35 @@ describe('RoadmapStore', () => {
     expect(node?.available).toBe(false);
   });
 
+  it('updateAiUsage saves the AI flag of the node, reloads and calls onOk', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+    const onOk = vi.fn();
+
+    store.updateAiUsage(target, true, onOk);
+
+    expect(onOk).toHaveBeenCalledOnce();
+    const node = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(node?.usesAi).toBe(true);
+  });
+
+  it('updateAiUsage still closes when the backend has no AI endpoint yet (404)', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+    vi.spyOn(port, 'updateAiUsage').mockReturnValue(throwError(() => ({ status: 404 })));
+    const onOk = vi.fn();
+    const onError = vi.fn();
+
+    store.updateAiUsage(target, true, onOk, onError);
+
+    // The rest of the node is already saved: only the AI flag waits for the backend.
+    expect(onOk).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('level() loads the backend level of the open course (HU-38)', () => {
     const level = {
       level: 2,
@@ -1417,7 +1466,8 @@ describe('RoadmapStore', () => {
     it('shows the edit that was saved and keeps the form open to pick the material again', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const node = section.activities[0];
+      const node = section.activities.find(isEditableActivity);
+      if (!node) throw new Error('the seed has no editable node');
       const update = port.updateActivity.bind(port);
       vi.spyOn(port, 'updateActivity').mockImplementation((course, sectionId, nodeId, dto) =>
         update(course, sectionId, nodeId, dto).pipe(switchMap(() => throwError(linkFailure))),
@@ -1565,6 +1615,62 @@ describe('RoadmapStore', () => {
         expect.stringContaining('algunas reglas todavía exigen nodos que ahora están después'),
       );
       expect(onOk).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('typed relations (HU-65)', () => {
+    function openTwoNodes(): { origin: string; target: string } {
+      store.open(COURSE_SEED_ID);
+      const nodes = store.sections().flatMap(section => section.activities);
+      return { origin: nodes[0].id, target: nodes[1].id };
+    }
+
+    it('saves the chosen type through the port, reloads and confirms it', () => {
+      const { origin, target } = openTwoNodes();
+      const addRelation = vi.spyOn(port, 'addRelation');
+      const reload = vi.spyOn(store, 'reload');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+      const onOk = vi.fn();
+
+      store.addRelation(origin, target, 'RECOMMENDS', onOk);
+
+      expect(addRelation).toHaveBeenCalledWith(COURSE_SEED_ID, {
+        sourceId: origin,
+        targetId: target,
+        relationType: 'RECOMMENDS',
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(ok).toHaveBeenCalledWith(expect.any(String));
+      expect(onOk).toHaveBeenCalledOnce();
+      expect(store.roadmap()?.relations?.[0]?.relationType).toBe('RECOMMENDS');
+    });
+
+    it('keeps the map usable and warns when the type is refused', () => {
+      const { origin, target } = openTwoNodes();
+      vi.spyOn(port, 'addRelation').mockReturnValue(throwError(() => new Error('duplicate')));
+      const reload = vi.spyOn(store, 'reload');
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.addRelation(origin, target, 'PART_OF', undefined, onError);
+
+      expect(reload).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(expect.any(String));
+      expect(onError).toHaveBeenCalledOnce();
+    });
+
+    it('removes a relation by its id and confirms it', () => {
+      const { origin, target } = openTwoNodes();
+      store.addRelation(origin, target, 'RELATED_TO');
+      const relationId = store.roadmap()?.relations?.[0]?.id ?? '';
+      const removeRelation = vi.spyOn(port, 'removeRelation');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.removeRelation(relationId);
+
+      expect(removeRelation).toHaveBeenCalledWith(COURSE_SEED_ID, relationId);
+      expect(ok).toHaveBeenCalledWith(expect.any(String));
+      expect(store.roadmap()?.relations).toEqual([]);
     });
   });
 });

@@ -5,7 +5,7 @@
     </a>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
-  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
+  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'ðŸ”’ ' + lockText">
     <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
@@ -77,7 +77,6 @@
                 size="sm"
                 [value]="progress.done"
                 [max]="progress.total"
-                [label]="'hexWorld.unitProgressLabel' | t"
                 [showPercent]="true"
               />
             </button>
@@ -173,9 +172,8 @@
         [attr.aria-label]="'hexWorld.inventoryAria' | t"
       >
         @if (inventory.isLoading()) {
-          <div role="status" aria-busy="true">
-            <span class="visually-hidden">{{ 'hexWorld.inventoryLoading' | t }}</span>
-            <generic-skeleton variant="text" [lines]="2" />
+          <div aria-busy="true">
+            <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
           </div>
         } @else if (inventoryError(); as copy) {
           <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">
@@ -226,9 +224,8 @@
           </generic-tooltip>
         </div>
         @if (unitContent.isLoading()) {
-          <div role="status" aria-busy="true">
-            <span class="visually-hidden">{{ 'hexWorld.contentsLoading' | t }}</span>
-            <generic-skeleton variant="text" [lines]="3" />
+          <div aria-busy="true">
+            <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
           </div>
         } @else if (unitContent.error()) {
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
@@ -287,7 +284,7 @@
     } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
-          <p class="hud-icon hud-icon-bounce">🏆</p>
+          <p class="hud-icon hud-icon-bounce">ðŸ†</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
@@ -471,9 +468,11 @@
               <p class="hud-text">{{ a.description }}</p>
             }
             <p class="hud-hint">
-              {{ NODE_TYPE_LABEL[a.type] | t }}
+              @if (a.type) {
+                {{ NODE_TYPE_LABEL[a.type] | t }}
+              }
               @if (a.difficulty) {
-                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                Â· {{ DIFFICULTY_LABEL[a.difficulty] | t }}
               }
             </p>
           }
@@ -492,9 +491,8 @@
           <!-- A teacher preview sees the same detail and material as the student, but reads nothing:
              it never marks the content as read. -->
           @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
-            <div role="status" aria-busy="true">
-              <span class="visually-hidden">{{ 'hexWorld.contentLoading' | t }}</span>
-              <generic-skeleton variant="text" [lines]="3" />
+            <div aria-busy="true">
+              <generic-spinner size="md" [label]="'hexWorld.contentLoading' | t" />
             </div>
           } @else if (nodeDetail.error() && isStudentSession()) {
             <generic-callout tone="danger" [title]="'hexWorld.contentErrorTitle' | t">
@@ -743,10 +741,8 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <div class="hex-loading" role="status" aria-busy="true">
-          <span class="visually-hidden">{{ 'hexWorld.worldLoading' | t }}</span>
-          <generic-skeleton variant="card" />
-          <generic-skeleton variant="text" [lines]="2" />
+        <div class="hex-loading" aria-busy="true">
+          <generic-spinner size="lg" [label]="'hexWorld.worldLoading' | t" />
         </div>
       </div>
     }
