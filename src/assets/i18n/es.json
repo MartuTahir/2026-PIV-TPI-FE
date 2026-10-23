@@ -16922,6 +16922,7 @@
       "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
       "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
+    "invalidField": "Revisá este campo.",
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
   },

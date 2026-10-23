@@ -1417,7 +1417,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitError()).toContain('No se pudo guardar la pregunta');
       // UUID-013: the raw server sentence is replaced by generic localized copy.
       expect(page.draftErrors()).toEqual({
-        [rejectedKey]: { statement: 'Ocurrió un error inesperado al procesar la solicitud' },
+        [rejectedKey]: { statement: 'Revisá este campo.' },
       });
       expect(page.editor()?.key).toBe(rejectedKey);
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
@@ -1452,7 +1452,9 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(page.submitError()).toBe('Ocurrió un error inesperado al procesar la solicitud');
+      expect(page.submitError()).toBe(
+        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      );
     });
 
     it('explains a backend total mismatch', async () => {

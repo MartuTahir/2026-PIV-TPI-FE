@@ -16922,6 +16922,7 @@
       "DRAG_AND_DROP_MARKERS": "Drag markers",
       "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
+    "invalidField": "Check this field.",
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
   },
