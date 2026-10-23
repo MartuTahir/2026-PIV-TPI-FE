@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericIcon,
   type GenericIconName,
@@ -79,6 +80,8 @@ export interface FoggedNode {
 interface RowAction {
   targetId: string;
   label: string;
+  ariaLabel: string;
+  button: boolean;
 }
 
 /** One row of the list, already resolved for the template. */
@@ -143,6 +146,7 @@ function missingIdsOf(missing: MissingRule): string[] {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericIcon,
     MissingRuleComponent,
@@ -197,91 +201,104 @@ function missingIdsOf(missing: MissingRule): string[] {
     <ng-template #list let-rows="rows" let-label="label">
       <ul class="node-list" [attr.aria-label]="label">
         @for (row of rows; track row.id) {
-          <li
-            (mouseenter)="highlighted.emit(row.id)"
-            (mouseleave)="highlighted.emit(null)"
-            (focusin)="highlighted.emit(row.id)"
-            (focusout)="highlighted.emit(null)"
-          >
-            @if (row.action; as action) {
-              <a
-                class="node-card-link"
-                [routerLink]="worldLink()"
-                [queryParams]="{ node: action.targetId }"
-                queryParamsHandling="merge"
-                [attr.aria-label]="cardLinkLabel(row, action)"
-                [attr.aria-current]="row.selected ? 'location' : null"
-                (click)="picked.emit(action.targetId)"
+          <li>
+            <generic-card padding="sm">
+              <div
+                class="node-card"
+                [class.node-card-locked]="row.locked"
+                [class.node-card-next]="row.next"
+                (mouseenter)="highlighted.emit(row.id)"
+                (mouseleave)="highlighted.emit(null)"
+                (focusin)="highlighted.emit(row.id)"
+                (focusout)="highlighted.emit(null)"
               >
-                <ng-container [ngTemplateOutlet]="card" [ngTemplateOutletContext]="{ row: row }" />
-              </a>
-            } @else {
-              <ng-container [ngTemplateOutlet]="card" [ngTemplateOutletContext]="{ row: row }" />
-            }
+                <div class="node-head">
+                  <generic-icon class="node-type" [name]="row.typeIcon" [size]="18" />
+                  <h4 class="node-title">
+                    @if (row.action && !row.action.button) {
+                      <a
+                        class="node-title-link"
+                        [routerLink]="worldLink()"
+                        [queryParams]="{ node: row.action.targetId }"
+                        queryParamsHandling="merge"
+                        [attr.aria-label]="row.action.ariaLabel"
+                        [attr.aria-current]="row.selected ? 'location' : null"
+                        (click)="picked.emit(row.action.targetId)"
+                      >
+                        {{ row.title }}
+                      </a>
+                    } @else {
+                      {{ row.title }}
+                    }
+                  </h4>
+                  <generic-badge [tone]="row.statusTone" size="sm">
+                    <generic-icon [name]="row.statusIcon" [size]="12" />
+                    {{ row.statusLabel }}
+                  </generic-badge>
+                </div>
+
+                @if (row.next) {
+                  <p class="node-next">
+                    <generic-icon name="star" [size]="12" />
+                    {{ 'unitNodeList.next' | t }}
+                  </p>
+                }
+                @if (row.selected) {
+                  <p class="node-here">
+                    <generic-icon name="map" [size]="12" />
+                    {{ 'unitNodeList.here' | t }}
+                  </p>
+                }
+                @if (row.meta) {
+                  <p class="node-meta">{{ row.meta }}</p>
+                }
+                @if (row.locked) {
+                  @if (row.reason) {
+                    <p class="node-reason">
+                      {{ 'unitNodeList.reason' | t: { reason: row.reason } }}
+                    </p>
+                  }
+                  @if (row.missingRule; as rule) {
+                    <app-missing-rule
+                      [explained]="rule.explained"
+                      [missing]="rule.missing"
+                      [names]="visibleNames()"
+                    />
+                  } @else {
+                    @for (note of row.notes; track note) {
+                      <p class="node-pending">{{ note }}</p>
+                    }
+                  }
+                }
+                @if (row.fog) {
+                  <p class="node-fog">
+                    <span aria-hidden="true">🌫️</span>
+                    {{ row.fog }}
+                  </p>
+                }
+                @if (row.action; as action) {
+                  @if (action.button) {
+                    <a
+                      genericButton
+                      size="sm"
+                      class="node-action"
+                      variant="secondary"
+                      [routerLink]="worldLink()"
+                      [queryParams]="{ node: action.targetId }"
+                      queryParamsHandling="merge"
+                      [attr.aria-label]="action.ariaLabel"
+                      (click)="picked.emit(action.targetId)"
+                    >
+                      {{ action.label }}
+                      <generic-icon name="arrow-right" [size]="14" />
+                    </a>
+                  }
+                }
+              </div>
+            </generic-card>
           </li>
         }
       </ul>
-    </ng-template>
-
-    <ng-template #card let-row="row">
-      <generic-card padding="sm">
-        <div
-          class="node-card"
-          [class.node-card-locked]="row.locked"
-          [class.node-card-next]="row.next"
-        >
-          <div class="node-head">
-            <generic-icon class="node-type" [name]="row.typeIcon" [size]="18" />
-            <h4 class="node-title">
-              {{ row.title }}
-            </h4>
-            <generic-badge [tone]="row.statusTone" size="sm">
-              <generic-icon [name]="row.statusIcon" [size]="12" />
-              {{ row.statusLabel }}
-            </generic-badge>
-          </div>
-
-          @if (row.next) {
-            <p class="node-next">
-              <generic-icon name="star" [size]="12" />
-              {{ 'unitNodeList.next' | t }}
-            </p>
-          }
-          @if (row.selected) {
-            <p class="node-here">
-              <generic-icon name="map" [size]="12" />
-              {{ 'unitNodeList.here' | t }}
-            </p>
-          }
-          @if (row.meta) {
-            <p class="node-meta">{{ row.meta }}</p>
-          }
-          @if (row.locked) {
-            @if (row.reason) {
-              <p class="node-reason">
-                {{ 'unitNodeList.reason' | t: { reason: row.reason } }}
-              </p>
-            }
-            @if (row.missingRule; as rule) {
-              <app-missing-rule
-                [explained]="rule.explained"
-                [missing]="rule.missing"
-                [names]="visibleNames()"
-              />
-            } @else {
-              @for (note of row.notes; track note) {
-                <p class="node-pending">{{ note }}</p>
-              }
-            }
-          }
-          @if (row.fog) {
-            <p class="node-fog">
-              <span aria-hidden="true">🌫️</span>
-              {{ row.fog }}
-            </p>
-          }
-        </div>
-      </generic-card>
     </ng-template>
   `,
 })
@@ -395,12 +412,6 @@ export class UnitNodeListComponent {
     ];
     return blocks.filter(block => block.rows.length > 0);
   });
-
-  /** Keeps the visible title in the card link's accessible name and explains where it leads. */
-  protected cardLinkLabel(row: NodeRow, action: RowAction): string {
-    this.i18n.lang();
-    return this.i18n.t('unitNodeList.goAria', { label: action.label, title: row.title });
-  }
 
   /** A locked node: no title (HU-05 CA2), why it is locked and, if it can, what to do first. */
   private lockedRow(
@@ -536,13 +547,20 @@ export class UnitNodeListComponent {
       action: blockerTarget ?? {
         targetId: node.id,
         label,
+        ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
+        button: false,
       },
     };
   }
 
   private goToAction(targetId: string, name: string): RowAction {
     const label = this.i18n.t('unitNodeList.goTo', { name });
-    return { targetId, label };
+    return {
+      targetId,
+      label,
+      ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: name }),
+      button: true,
+    };
   }
 
   /** Why the node is locked, written: the generic reason, or the date or unit it waits for. */
