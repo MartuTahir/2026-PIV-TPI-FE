@@ -91,6 +91,7 @@ import {
   TheoryItemType,
   TheoryItemImpact,
   WIZARD_ARCADE_KEY,
+  backendProblemValue,
   hasBackendProblem,
   needsConfirmation,
   parseBackendError,
@@ -1493,10 +1494,14 @@ export class ComposeQuizPageComponent {
       : null;
   }
 
+  /**
+   * The backend total mismatch (UUID-013): the key and the `sum` are read through the raw
+   * channel, because `total_mismatch` is not a translated error code and `sum` is data the
+   * message computes with — the translated view would replace both with generic copy.
+   */
   private totalMismatchMessage(error: unknown): string | null {
-    const { fieldErrors } = parseBackendError(this.i18n, error);
-    if (fieldErrors['points'] !== TOTAL_MISMATCH_KEY) return null;
-    const sum = fieldErrors['sum'];
+    if (!hasBackendProblem(error, 'points', TOTAL_MISMATCH_KEY)) return null;
+    const sum = backendProblemValue(error, 'sum');
     if (sum === undefined)
       return this.i18n.t('myQuiz.save.totalMismatch', { total: this.fullScoreLabel() });
     const cents = toScaleCents(toCents(sum) / 100, this.gradeScale());
@@ -1557,11 +1562,12 @@ export class ComposeQuizPageComponent {
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
     // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
-    // with the global toast off (HU51) its text must reach the general message.
+    // with the global toast off (HU51) its text must reach the general message. Every code outside
+    // the catalog translates to the same generic sentence, so the copies are told once.
     const status = challengeErrorStatus(error);
     const rejection =
       status === 409 || status === 428
-        ? Object.values(parsed.fieldErrors).filter(Boolean).join('; ') || null
+        ? [...new Set(Object.values(parsed.fieldErrors).filter(Boolean))].join('; ') || null
         : null;
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {

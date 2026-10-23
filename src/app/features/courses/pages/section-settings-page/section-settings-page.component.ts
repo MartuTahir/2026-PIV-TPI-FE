@@ -144,6 +144,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
               (contentDeleteRequested)="askDeleteContent($event)"
+              (htmlPageRequested)="openHtmlPageEditor()"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -480,6 +481,16 @@ export class SectionSettingsPageComponent {
         error: (error: HttpErrorResponse) =>
           this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
+  }
+
+  /** «Código HTML»: writes an HTML page for this section, coming back here once saved. */
+  openHtmlPageEditor(): void {
+    const section = this.section();
+    if (!section) return;
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'html-page'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
   }
 
   publishFile(file: File): void {

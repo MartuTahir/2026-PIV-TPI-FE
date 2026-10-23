@@ -43,12 +43,6 @@
   font-weight: 600;
 }
 
-.detail {
-  margin: var(--space-1) 0 var(--space-3);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-}
-
 /* A plain block: the pager measures its own box to choose its layout, and a grid or flex parent
    that shrinks it to its content makes it stack the page numbers vertically. */
 .pager-row {

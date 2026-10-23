@@ -195,14 +195,25 @@ describe('MaterialAccessComponent', () => {
       expect(root.querySelector('a')?.textContent?.trim()).toBe('Descargar material');
     });
 
-    it('never frames an uploaded HTML page: it downloads it', async () => {
+    it('shows an HTML page sanitized in a sandbox, never as a file or in a new tab', async () => {
       const probe = vi.fn(inline);
       const { fixture, root } = setup(onAppOrigin('pagina.html'), { probe });
+      const loadHtml = vi.fn(() =>
+        Promise.resolve('<h1 style="color: blue">Hola</h1><script>alert(1)</script>'),
+      );
+      fixture.componentRef.setInput('loadHtml', loadHtml);
       await settle(fixture);
 
       expect(probe).not.toHaveBeenCalled();
-      expect(viewButton(root)).toBeNull();
-      expect(root.querySelector('a')?.textContent?.trim()).toBe('Descargar material');
+      expect(root.querySelector('a')).toBeNull();
+      clickView(root);
+      await settle(fixture);
+
+      const frame = document.querySelector('app-html-page-frame iframe');
+      expect(frame?.getAttribute('sandbox')).not.toContain('allow-scripts');
+      expect(frame?.getAttribute('srcdoc')).toContain('<h1 style="color: blue">Hola</h1>');
+      expect(frame?.getAttribute('srcdoc')).not.toContain('alert(1)');
+      expect(document.querySelector('.viewer-fallback')).toBeNull();
     });
 
     it('offers the viewer and the new tab once Courses signs it inline, with no change here', async () => {

@@ -14,11 +14,13 @@ const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnro
 });
 
 describe('enrollmentToCourseRef', () => {
-  it('uses the cohort id and course name, without any accounting value', () => {
+  it('uses the cohort id, course name and dates, without any accounting value', () => {
     expect(enrollmentToCourseRef(enrollment('c-1', 'msi'))).toEqual({
       courseId: 'c-1',
       courseName: 'msi',
       backpack: { emblemText: 'MS' },
+      startDate: '2026-03-01',
+      endDate: '2026-07-31',
     });
   });
 });

@@ -123,7 +123,7 @@ describe('RosterUploadService', () => {
     );
   });
 
-  it('never shows the Problem Details detail of a service without code', async () => {
+  it('uses the shared 422 text and never shows the Problem Details detail of a service without code', async () => {
     http.postResponse = new Observable(subscriber =>
       subscriber.error(
         new ApiError(problem(422, { detail: 'CSV header "institutional_email" not found' }), null),
@@ -292,6 +292,30 @@ describe('RosterUploadService', () => {
               title: 'Bad Request',
               status: 400,
               detail: MANUAL_DUPLICATE_MESSAGE,
+            },
+          }),
+        ),
+      );
+
+      let received: ManualEnrollmentResult | undefined;
+      service
+        .enrollManually('c', { institutionalEmail: 'a@alumnos.frc.utn.edu.ar' })
+        .subscribe(value => (received = value));
+
+      expect(received?.addedCount).toBe(0);
+      expect(received?.duplicateCount).toBe(1);
+    });
+
+    it('recognises a duplicate by its code, whatever the detail says', () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              status: 400,
+              code: 'COURSE_STUDENT_ALREADY_ENROLLED',
+              params: {},
+              detail: 'Any wording the backend chooses',
             },
           }),
         ),

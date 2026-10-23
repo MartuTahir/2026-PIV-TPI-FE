@@ -19,7 +19,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -35,28 +34,15 @@ import {
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
-import { ALERTS_HELP_TOPICS } from '../../help-topics';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
-
-/** Tabs of the page: the configured thresholds, the alerts they trigger and the manual alerts. */
-export type AlertsTab = 'thresholds' | 'alerts' | 'manual';
-
-/**
- * Help beside the page heading for each tab. Every tab is listed on purpose, so a new tab does not
- * compile until someone decides its help. The manual alerts have no approved topic yet: `null`
- * shows no help button on that tab.
- */
-const HELP_BY_TAB: Readonly<Record<AlertsTab, HelpTopic | null>> = {
-  thresholds: ALERTS_HELP_TOPICS.thresholds,
-  alerts: ALERTS_HELP_TOPICS.alerts,
-  manual: null,
-};
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -95,11 +81,10 @@ export class AlertsPageComponent {
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
-  /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<AlertsTab>('thresholds');
+  protected readonly help = ALERTS_HELP_TOPICS;
 
-  /** Help beside the page heading: it explains the tab that is open, or none if it has no topic. */
-  protected readonly help = computed<HelpTopic | null>(() => HELP_BY_TAB[this.activeTab()]);
+  /** Active tab: thresholds, threshold alerts or manual alerts. */
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -302,10 +287,13 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
           this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            `No se pudo guardar el umbral de alerta. ${backofficeErrorText(err, this.i18n).message}`,
+          );
         }
       },
     });
@@ -338,9 +326,11 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set('Umbral eliminado correctamente.');
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          `No se pudo eliminar el umbral. ${backofficeErrorText(err, this.i18n).message}`,
+        );
       },
     });
   }

@@ -1,28 +1,29 @@
 import type { HelpSources } from '../../../../core/ui/help-hint/help-hint.models';
 import type { ALERTS_HELP_TOPICS } from './help-topics';
 
-/** When a value is out of range, and how an active alert is resolved when it comes back. */
-const ENGINE =
-  'tpi-backoffice@ebdf19a0:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/impl/AlertEvaluationEngine.java';
+/** Backend services of the alerts, at the commit the definitions were read. */
+const BE = 'tpi-backoffice@68991dc8:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/impl';
 
-/** The periodic evaluation (every 15 minutes by default), which skips disabled thresholds. */
-const EVALUATOR =
-  'tpi-backoffice@ebdf19a0:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/impl/AlertEvaluatorServiceImpl.java';
+/** Breach out of the range, Activa while it lasts, Inactiva when the value comes back. */
+const ENGINE = `${BE}/AlertEvaluationEngine.java`;
 
-/** Disabling or deleting a threshold resolves its active alerts. */
-const THRESHOLDS =
-  'tpi-backoffice@ebdf19a0:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/impl/AlertThresholdServiceImpl.java';
+/** Only the enabled thresholds; a platform threshold is measured in each course. */
+const SYSTEM_EVALUATOR = `${BE}/AlertSystemEvaluatorImpl.java`;
 
-/** Where the screen draws the thresholds: indicator, course or platform, range and state. */
-const TABLE =
-  '2026-PIV-TPI-FE@b32a6925:src/app/features/admin/slices/14-alerts/ui/alert-threshold-table/alert-threshold-table.component.html';
+/** The scheduled evaluation, every 15 minutes. */
+const EVALUATOR = `${BE}/AlertEvaluatorServiceImpl.java`;
 
-/** An alert as a card or a table row: its state, the notify button and the notice once sent. */
-const CARDS =
-  '2026-PIV-TPI-FE@b32a6925:src/app/features/admin/slices/14-alerts/ui/active-alerts-list/active-alerts-list.component.html';
+/** Default of the schedule. */
+const PROPERTIES = 'tpi-backoffice@68991dc8:src/main/resources/application.properties (L225)';
 
-/** Owner of the screen who defined and approved the texts. */
-const OWNER = 'defined by Bruno Gianoli (Group 06, Backoffice), 2026-10-22';
+/** Screen code, at the commit the definitions were checked against. */
+const SLICE = '2026-PIV-TPI-FE@c3f5fa7d0:src/app/features/admin/slices/14-alerts';
+
+/** "Notificar Alumnos" only on an active alert of a course not notified yet. */
+const ALERTS_LIST = `${SLICE}/ui/active-alerts-list/active-alerts-list.component.ts`;
+
+/** The definitions were written by the person who implements the screen's help. */
+const OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
@@ -31,18 +32,13 @@ const OWNER = 'defined by Bruno Gianoli (Group 06, Backoffice), 2026-10-22';
  * compile.
  */
 export const ALERTS_HELP_SOURCES: Readonly<Record<keyof typeof ALERTS_HELP_TOPICS, HelpSources>> = {
-  thresholds: [
-    `${TABLE} (L28-46)`,
-    `${ENGINE} (L35-63)`,
-    `${EVALUATOR} (L82-85, L106-107, L166-170)`,
-    `${THRESHOLDS} (L112-118, L139-142, L191-204)`,
-    OWNER,
-  ],
-  alerts: [
-    `${CARDS} (L72-74, L104-135, L149-172)`,
-    `${ENGINE} (L73-126, L153-166)`,
-    `${THRESHOLDS} (L112-118, L191-204)`,
-    `${EVALUATOR} (L209-245)`,
+  // The configured duration is validated and stored, but the engine does not read it.
+  alertsAndThresholds: [
+    `${ENGINE} (L35-63, L101-126)`,
+    `${SYSTEM_EVALUATOR} (L81-110)`,
+    `${EVALUATOR} (L167-173)`,
+    PROPERTIES,
+    `${ALERTS_LIST} (L283-292, L301-308)`,
     OWNER,
   ],
 };

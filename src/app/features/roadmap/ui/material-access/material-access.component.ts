@@ -23,12 +23,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { renderHtmlPage } from '../../../courses/data-access/html-page';
+import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import {
   embeddedViewerOf,
   isMaterialUrlExpired,
   isSameOriginUrl,
+  loadMaterialHtml,
   loadMaterialPdf,
   openableUrlOf,
   probeMaterialDisposition,
@@ -49,7 +52,9 @@ type MaterialMode = 'view' | 'download' | 'external';
  * viewer inside the page (`generic-drawer`); signed `attachment` (or unknown), it downloads at once.
  * The page asks the storage on its own, so the viewer turns on when Courses signs `inline` with no
  * change here. A URL on another origin (an external link) opens in a NEW TAB: it may refuse to be
- * framed, and an uploaded HTML page is never framed with the app's session. Only absolute
+ * framed. An HTML page written by the professor always opens in the viewer, as a web page in a
+ * sandbox with no scripts, and is never linked as a file: on the app's origin it would run with
+ * the student's session. Only absolute
  * `https://` or `http://` URLs are linked (the platform storage signs plain http over the tailnet).
  *
  * It is reusable (T-46.3 listens to `opened` to mark the reading). When the URL is expired, or
@@ -66,6 +71,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericDrawer,
     GenericSpinner,
     GenericTooltip,
+    HtmlPageFrameComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -89,19 +95,21 @@ type MaterialMode = 'view' | 'download' | 'external';
                   <generic-button variant="primary" size="sm" block (click)="openViewer()">
                     {{ 'materialAccess.view' | t }}
                   </generic-button>
-                  <a
-                    genericButton
-                    variant="secondary"
-                    size="sm"
-                    block
-                    [href]="url()"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    [attr.aria-label]="linkLabel()"
-                    (click)="onOpen($event)"
-                  >
-                    {{ 'materialAccess.openInNewTab' | t }}
-                  </a>
+                  @if (viewer() !== 'html') {
+                    <a
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      block
+                      [href]="url()"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [attr.aria-label]="linkLabel()"
+                      (click)="onOpen($event)"
+                    >
+                      {{ 'materialAccess.openInNewTab' | t }}
+                    </a>
+                  }
                 }
                 @case ('download') {
                   <a
@@ -173,20 +181,39 @@ type MaterialMode = 'view' | 'download' | 'external';
                       [alt]="m.title ?? ('materialAccess.material' | t)"
                     />
                   }
+                  @case ('html') {
+                    @if (htmlPage.hasValue()) {
+                      <app-html-page-frame
+                        [document]="htmlPage.value()"
+                        [label]="m.title ?? ('materialAccess.material' | t)"
+                      />
+                    } @else if (htmlPage.error()) {
+                      <p class="material-error" role="alert">
+                        {{ 'materialAccess.htmlFailed' | t }}
+                      </p>
+                    } @else {
+                      <div role="status" aria-busy="true">
+                        <span class="visually-hidden">{{ 'materialAccess.htmlLoading' | t }}</span>
+                        <generic-skeleton variant="card" />
+                      </div>
+                    }
+                  }
                 }
-                <p class="viewer-fallback">
-                  <a
-                    genericButton
-                    variant="secondary"
-                    size="sm"
-                    [href]="url()"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    [attr.aria-label]="linkLabel()"
-                  >
-                    {{ 'materialAccess.openInNewTab' | t }}
-                  </a>
-                </p>
+                @if (viewer() !== 'html') {
+                  <p class="viewer-fallback">
+                    <a
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      [href]="url()"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [attr.aria-label]="linkLabel()"
+                    >
+                      {{ 'materialAccess.openInNewTab' | t }}
+                    </a>
+                  </p>
+                }
               </generic-drawer>
             }
           }
@@ -242,13 +269,15 @@ export class MaterialAccessComponent {
 
   /** How the storage serves a file that has a viewer; only asked for those. */
   private readonly disposition = resource({
-    params: () => (this.viewer() ? this.url() : undefined),
+    params: () => (this.viewer() && this.viewer() !== 'html' ? this.url() : undefined),
     loader: ({ params }) => this.probe()(params),
   });
 
   /** Viewer only when the storage serves the file `inline`; any other own-origin file downloads. */
   protected readonly mode = computed((): MaterialMode => {
     if (!this.sameOrigin()) return 'external';
+    // A page is read as text and shown sanitized, whatever disposition the URL was signed with.
+    if (this.viewer() === 'html') return 'view';
     return this.viewer() && this.disposition.value() === 'inline' ? 'view' : 'download';
   });
 
@@ -274,6 +303,21 @@ export class MaterialAccessComponent {
       );
     },
   });
+
+  /** The HTML page the viewer shows, read only while it is open, sanitized and wrapped. */
+  protected readonly htmlPage = resource({
+    params: () =>
+      this.viewerOpen() && this.viewer() === 'html'
+        ? { url: this.url() ?? '', title: this.material()?.title ?? '' }
+        : undefined,
+    loader: async ({ params, abortSignal }) =>
+      renderHtmlPage(await this.loadHtml()(params.url, abortSignal), params.title),
+  });
+
+  /** Reads the text of an HTML page; replaceable in tests. */
+  readonly loadHtml = input<(url: string, signal: AbortSignal) => Promise<string>>((url, signal) =>
+    loadMaterialHtml(url, signal),
+  );
 
   /** Reads the bytes of the PDF; replaceable in tests. */
   readonly loadPdf = input<(url: string, signal: AbortSignal) => Promise<Blob>>((url, signal) =>

@@ -11,6 +11,9 @@ import {
   CodeReview,
   CodeReviewList,
   CodeReviewView,
+  GradeAdjustments,
+  GradeChange,
+  PublishRequest,
   Regrade,
   ReviewError,
   StudentCodeReviews,
@@ -366,6 +369,212 @@ describe('SubmissionCodeViewerComponent review', () => {
     });
   });
 
+  describe('grade adjustment', () => {
+    const typeGrade = (quality: string, reason: string): void => {
+      component().adjustQuality.set(quality);
+      component().adjustReason.set(reason);
+      flush();
+    };
+    const adjustments = (revision: number, quality: number | null): GradeAdjustments => ({
+      attemptId: 'a1',
+      currentRevision: revision,
+      currentQuality: quality,
+      adjustments: [],
+    });
+
+    it('publishes without a grade when the section is left empty', () => {
+      setup(true, withDraft);
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      component().openPublish();
+      component().confirmPublish();
+
+      expect(published).toEqual([{ summary: null, adjustment: null }]);
+      expect(component().canPublish()).toBe(true);
+    });
+
+    it('publishes with the grade and its reason, reading a comma as a point', () => {
+      setup(true, withDraft);
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      component().openPublish();
+      typeGrade('80,5', '  Compila: faltaba un punto y coma.  ');
+      component().confirmPublish();
+
+      expect(published).toEqual([
+        {
+          summary: null,
+          adjustment: { quality: 80.5, reason: 'Compila: faltaba un punto y coma.' },
+        },
+      ]);
+    });
+
+    it('does not publish while a grade was started and is not valid, and again once cleared', () => {
+      setup(true, withDraft);
+      component().openPublish();
+
+      typeGrade('80', '');
+      expect(component().canPublish()).toBe(false);
+      typeGrade('', 'Solo el motivo');
+      expect(component().canPublish()).toBe(false);
+      typeGrade('101', 'Fuera de rango');
+      expect(component().canPublish()).toBe(false);
+      typeGrade('', '');
+      expect(component().canPublish()).toBe(true);
+    });
+
+    it('closes the publish modal and keeps the typed grade when only the grade failed', () => {
+      setup(true, withDraft);
+      component().openPublish();
+      component().setPublishSummary('Revisión final');
+      typeGrade('80', 'Motivo');
+      component().confirmPublish();
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewError', {
+        action: 'adjust',
+        kind: 'failed',
+        fields: [],
+      } satisfies ReviewError);
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+
+      expect(component().publishOpen()).toBe(false);
+      expect(component().publishSummary()).toBe('');
+      expect(component().adjustQuality()).toBe('80');
+      expect(component().barNotice()).toBe('practicalReview.code.review.errors.adjust.failed');
+    });
+
+    it('asks to adjust the grade of a published round, apart from any publication', () => {
+      setup(true, { draft: null, published: withDraft.published });
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      const asked: GradeChange[] = [];
+      component().gradeAdjust.subscribe(value => asked.push(value));
+
+      component().openAdjust();
+      expect(component().adjustOpen()).toBe(true);
+      expect(component().canAdjust()).toBe(false);
+      typeGrade('72.50', 'Con las sugerencias aplicadas.');
+      component().confirmAdjust();
+      expect(asked).toEqual([{ quality: 72.5, reason: 'Con las sugerencias aplicadas.' }]);
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+      expect(component().adjustOpen()).toBe(false);
+      expect(component().adjustQuality()).toBe('');
+    });
+
+    it('renders a single grade form even though two modals declare it', () => {
+      setup(true, { draft: null, published: withDraft.published });
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('app-grade-adjustment-form').length).toBe(0);
+
+      component().openAdjust();
+      flush();
+      expect(host.querySelectorAll('app-grade-adjustment-form').length).toBe(1);
+      const ids = Array.from(host.querySelectorAll('[id]')).map(element => element.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('cannot adjust without a published round', () => {
+      setup(true, withDraft);
+
+      component().openAdjust();
+
+      expect(component().adjustOpen()).toBe(false);
+    });
+
+    it('keeps the adjust modal open with its error when the grade is refused', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      component().openAdjust();
+      typeGrade('72.50', 'Motivo');
+      component().confirmAdjust();
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewError', {
+        action: 'adjust',
+        kind: 'conflict',
+        fields: [],
+      } satisfies ReviewError);
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+
+      expect(component().adjustOpen()).toBe(true);
+      expect(component().adjustQuality()).toBe('72.50');
+      expect(component().adjustNotice()).toBe('practicalReview.code.review.errors.adjust.conflict');
+      expect(component().barNotice()).toBeNull();
+    });
+
+    it('explains an attempt the Motor grades by hand and keeps the typed grade', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      component().openAdjust();
+      typeGrade('72.50', 'Motivo');
+      component().confirmAdjust();
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewError', {
+        action: 'adjust',
+        kind: 'manualGrading',
+        fields: [],
+      } satisfies ReviewError);
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+
+      expect(component().adjustOpen()).toBe(true);
+      expect(component().adjustQuality()).toBe('72.50');
+      expect(component().adjustNotice()).toBe(
+        'practicalReview.code.review.errors.adjust.manualGrading',
+      );
+    });
+
+    it('shows the grade in force only after a teacher confirmed a revision', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70));
+      flush();
+      expect(component().gradeLine()).toBeNull();
+
+      fixture.componentRef.setInput('gradeAdjustments', adjustments(2, 80));
+      flush();
+      expect(text()).toContain('practicalReview.code.review.grade.line');
+    });
+
+    it('offers the re-corrected grade of a finished re-grade to the form', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('regrade', {
+        regradeId: 'g1',
+        attemptId: 'a1',
+        codeReviewId: 'r1',
+        baseCorrectionId: 'k1',
+        submittedSha: 'b'.repeat(40),
+        appliedCommentIds: [],
+        regradeSnapshotSha: null,
+        status: 'COMPLETED',
+        quality: '72.50',
+        verdict: null,
+        errorReason: null,
+        requestedAt: STAMP,
+        completedAt: STAMP,
+      } satisfies Regrade);
+      flush();
+
+      expect(component().regradeQuality()).toBe(72.5);
+    });
+  });
+
   describe('teacher mode triggers', () => {
     it('offers "+" only on rows with a line of the submitted file, never on deleted rows', () => {
       setup(true);
@@ -624,13 +833,13 @@ describe('SubmissionCodeViewerComponent review', () => {
 
     it('publishes with the trimmed summary and closes the modal once the request ends', () => {
       setup(true, withDraft);
-      const published: (string | null)[] = [];
+      const published: PublishRequest[] = [];
       component().reviewPublish.subscribe(value => published.push(value));
 
       component().openPublish();
       component().setPublishSummary('  Buen trabajo  ');
       component().confirmPublish();
-      expect(published).toEqual(['Buen trabajo']);
+      expect(published).toEqual([{ summary: 'Buen trabajo', adjustment: null }]);
 
       fixture.componentRef.setInput('reviewBusy', true);
       flush();
