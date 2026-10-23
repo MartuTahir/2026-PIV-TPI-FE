@@ -2863,9 +2863,10 @@
       "updating": "Actualizando contraseña…",
       "submit": "Restablecer contraseña",
       "errorTitle": "No pudimos restablecer la contraseña",
+      "requestNewLink": "Pedir un enlace nuevo",
       "errors": {
-        "invalidToken": "El enlace no tiene un token válido.",
-        "expiredLink": "El enlace es inválido, ya fue usado, o venció (dura 15 minutos).",
+        "invalidToken": "El enlace de recuperación está incompleto. Abrí el enlace completo del correo o pedí uno nuevo.",
+        "expiredLink": "El enlace ya se usó o venció (dura 15 minutos). Pedí uno nuevo para restablecer tu contraseña.",
         "policy": "La contraseña no cumple la política requerida.",
         "generic": "No pudimos restablecer la contraseña. Probá de nuevo."
       }

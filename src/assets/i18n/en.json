@@ -2863,9 +2863,10 @@
       "updating": "Updating password…",
       "submit": "Reset password",
       "errorTitle": "We couldn't reset the password",
+      "requestNewLink": "Request a new link",
       "errors": {
-        "invalidToken": "The link does not have a valid token.",
-        "expiredLink": "The link is invalid, was already used, or has expired (it lasts 15 minutes).",
+        "invalidToken": "The recovery link is incomplete. Open the full link from the email or request a new one.",
+        "expiredLink": "The link was already used or has expired (it lasts 15 minutes). Request a new one to reset your password.",
         "policy": "The password does not meet the required policy.",
         "generic": "We couldn't reset the password. Please try again."
       }
