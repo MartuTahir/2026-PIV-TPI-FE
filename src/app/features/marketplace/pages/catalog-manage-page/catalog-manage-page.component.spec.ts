@@ -108,7 +108,7 @@ describe('CatalogManagePageComponent', () => {
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Programación IV');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
     expect(text()).toContain('Escudos, potenciadores y vidas que tus alumnos pueden comprar');
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
 
@@ -116,7 +116,7 @@ describe('CatalogManagePageComponent', () => {
     await renderAs('GESTOR');
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
-    expect(element().querySelector('h1')?.textContent).toContain('Programación IV');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
   });
 
   it('falls back to a generic heading while the cohort name is unknown', async () => {
@@ -125,7 +125,7 @@ describe('CatalogManagePageComponent', () => {
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Catálogo');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Catálogo');
   });
 
   it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
@@ -248,9 +248,9 @@ describe('CatalogManagePageComponent', () => {
     it('lists one tab per item type with plural labels', async () => {
       await renderOffers();
 
-      const labels = Array.from(element().querySelectorAll('[role="tab"]')).map(tab =>
-        tab.textContent?.trim(),
-      );
+      const labels = Array.from(
+        element().querySelector('generic-segmented')!.querySelectorAll('button'),
+      ).map(button => button.textContent?.trim());
       expect(labels).toEqual([
         'Todas',
         'Escudos',
@@ -260,13 +260,11 @@ describe('CatalogManagePageComponent', () => {
       ]);
     });
 
-    it('filters by type with the tabs, with keyboard navigation of the kit tabs', async () => {
+    it('filters by type with the segmented options', async () => {
       await renderOffers();
       const page = fixture.componentInstance;
 
-      element()
-        .querySelector<HTMLButtonElement>('[data-tab-id="all"]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      buttonNamed('Escudos')?.click();
       fixture.detectChanges();
 
       expect(page.selectedCategory()).toBe('SHIELD');
@@ -277,7 +275,7 @@ describe('CatalogManagePageComponent', () => {
     it('counts the status filters within the chosen type, expired offers included', async () => {
       await renderOffers();
       const labelsOf = (): string[] =>
-        Array.from(element().querySelectorAll('generic-segmented button')).map(button =>
+        Array.from(element().querySelectorAll('.tools generic-segmented button')).map(button =>
           textOf(button as HTMLElement).trim(),
         );
 
@@ -368,7 +366,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
 
       const block = element().querySelector('.head-block');
-      expect(block?.querySelector('h1')).not.toBeNull();
+      expect(block?.querySelector('generic-title, h1')).not.toBeNull();
     });
 
     it('turns an offer expired when its deadline passes while the page is open', async () => {
@@ -399,7 +397,7 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Tus alumnos todavía no tienen nada para comprar.');
       expect(element().querySelector('generic-empty-state generic-item-icon')).not.toBeNull();
       expect(element().querySelector('dl.stats')).toBeNull();
-      expect(element().querySelector('generic-tabs')).toBeNull();
+      expect(element().querySelectorAll('generic-segmented').length).toBe(0);
       expect(element().querySelector('generic-search-field')).toBeNull();
 
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -451,15 +449,15 @@ describe('CatalogManagePageComponent', () => {
       expect(element().querySelector('generic-pagination')).toBeNull();
 
       TestBed.resetTestingModule();
-      await renderOffers([...managementOffers, ...extraShields(5)]);
+      await renderOffers([...managementOffers, ...extraShields(11)]);
 
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
 
     it('moves to the next page and returns to the first one when a filter changes', async () => {
-      await renderOffers([...managementOffers, ...extraShields(5)]);
+      await renderOffers([...managementOffers, ...extraShields(11)]);
       const page = fixture.componentInstance;
 
       page.requestedPage.set(1);
@@ -482,7 +480,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(6)]);
+      await renderOffers([...managementOffers, ...extraShields(12)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
@@ -492,11 +490,11 @@ describe('CatalogManagePageComponent', () => {
 
       page.catalog.reload();
       fixture.detectChanges();
-      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(5)]);
+      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(11)]);
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -519,7 +517,7 @@ describe('CatalogManagePageComponent', () => {
       });
 
       // While the request is in flight the actions of that card wait.
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Vida extra'))?.disabled).toBe(false);
 
@@ -546,7 +544,7 @@ describe('CatalogManagePageComponent', () => {
 
       // The reload is still on its way: the offer must not accept a second, stale click.
       const reload = http.expectOne(CATALOG_URL);
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       fixture.componentInstance.toggleOffer(101);
       http.expectNone(`${CATALOG_URL}/101`);
 

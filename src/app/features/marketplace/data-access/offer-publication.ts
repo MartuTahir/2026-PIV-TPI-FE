@@ -12,13 +12,13 @@ export type OfferPublicationState = 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
 export interface OfferPublicationStatusView {
   readonly state: OfferPublicationState;
   readonly label: string;
-  readonly tone: 'green' | 'red' | 'gold';
+  readonly tone: 'success' | 'neutral';
 }
 
 const STATUS_TONES: Readonly<Record<OfferPublicationState, OfferPublicationStatusView['tone']>> = {
-  ACTIVE: 'green',
-  INACTIVE: 'red',
-  EXPIRED: 'gold',
+  ACTIVE: 'success',
+  INACTIVE: 'neutral',
+  EXPIRED: 'neutral',
 };
 
 const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;

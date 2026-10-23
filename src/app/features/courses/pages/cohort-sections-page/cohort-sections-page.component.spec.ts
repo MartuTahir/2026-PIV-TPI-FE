@@ -137,7 +137,7 @@ describe('CohortSectionsPageComponent', () => {
   it('shows an error callout and reloads on retry', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
-    expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
 
     const before = service.reloadCount;
     component.reload();

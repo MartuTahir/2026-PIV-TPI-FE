@@ -215,7 +215,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (cloneError()) {
-        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
           <p>{{ cloneError() }}</p>
         </generic-callout>
       }
@@ -227,7 +227,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
@@ -245,13 +245,13 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }

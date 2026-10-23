@@ -86,7 +86,7 @@
 }
 
 .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(19.5rem, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -113,6 +113,17 @@
   box-shadow:
     0 0 0 1px var(--tpi-primary),
     var(--shadow-card);
+}
+
+/*
+ * The kit card draws its border and background on an inner box, so the host height does not reach
+ * it and every card keeps its content height. Stretch the drawn box so the cards of a row end on
+ * the same line.
+ * TODO(ui-kit#179): swap for `<generic-card fill>` once the kit release that ships a71e2e6 is
+ * installed.
+ */
+.course-card ::ng-deep .tpi-card {
+  height: 100%;
 }
 
 .course-body {
@@ -146,7 +157,7 @@
   overflow: hidden;
   color: var(--tpi-text);
   font-family: var(--font-ui);
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: break-word;
