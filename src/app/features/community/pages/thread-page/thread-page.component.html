@@ -52,23 +52,9 @@
     <article class="thread-main-card">
       <header class="thread-header">
         <div class="thread-header-content">
-          <div class="badges-row">
-            <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
-              {{ 'community.thread.status.' + p.status | t }}
-            </generic-badge>
-
-            @if (p.isFeatured) {
-              <generic-badge tone="gold" size="sm">
-                <generic-icon name="star" [size]="12" />
-                <span>{{ 'community.thread.badgeFeatured' | t }}</span>
-              </generic-badge>
-            }
-          </div>
-
-          @if (!isEditingPost()) {
-            <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
-
-            <div class="thread-meta-row">
+          <!-- Meta row above the title (user decision 2026-10-23): author · time, then the status. -->
+          <div class="thread-meta-row">
+            @if (!isEditingPost()) {
               <app-community-author
                 class="author-info"
                 [name]="p.author.displayName"
@@ -83,7 +69,24 @@
                   {{ p.createdAt | relativeTime }}
                 </time>
               </generic-tooltip>
+            }
+
+            <div class="badges-row">
+              <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
+                {{ 'community.thread.status.' + p.status | t }}
+              </generic-badge>
+
+              @if (p.isFeatured) {
+                <generic-badge tone="gold" size="sm">
+                  <generic-icon name="star" [size]="12" />
+                  <span>{{ 'community.thread.badgeFeatured' | t }}</span>
+                </generic-badge>
+              }
             </div>
+          </div>
+
+          @if (!isEditingPost()) {
+            <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
           }
         </div>
 

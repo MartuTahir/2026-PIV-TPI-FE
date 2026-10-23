@@ -43,7 +43,7 @@ the front (see "Decisions").
 ## Tasks
 
 - [x] T1 — Forum select in the feed toolbar (route: delegated writer; trigger: 3+ non-trivial files)
-- [ ] T2 — Thread meta row above the title (route: delegated writer, same run)
+- [x] T2 — Thread meta row above the title (route: delegated writer, same run)
 - [ ] T3 — Wider feed, thread and editor pages (route: delegated writer, same run)
 
 ## Acceptance criteria
@@ -74,6 +74,12 @@ the front (see "Decisions").
   key…": `expected undefined to be 'Foro'`) and `community-page.component.spec.ts` "puts the forum select and
   the search in one row above the status tabs": `expected null to be truthy`. GREEN: selector, community-page
   (unit + integration), community-feed and `dictionaries.spec.ts`: 5 files, 84 tests passed. `check:fast` OK.
+- T2 done. In `thread-page.component.html` the header renders one `.thread-meta-row` (author with avatar ·
+  time, then the `.badges-row` with the status and featured badges) and then the `h1`. Author and time stay
+  hidden while editing, as before; the badges stay visible, as before. The views/answers/votes footer is
+  untouched. No CSS change was needed: the existing flex row and `gap` tokens already space it.
+  RED: `thread-page.component.spec.ts` "puts the author, the time and the status badge in one row above the
+  title": `expected null to be truthy` (no badge in the meta row). GREEN: 134/134 passed. `check:fast` OK.
 
 ## Next step
 

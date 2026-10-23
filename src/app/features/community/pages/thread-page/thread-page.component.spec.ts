@@ -423,6 +423,22 @@ describe('ThreadPageComponent', () => {
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
   });
 
+  it('puts the author, the time and the status badge in one row above the title', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const title = compiled.querySelector('h1.thread-title')!;
+    const metaRow = compiled.querySelector('.thread-meta-row');
+    const before = (node: Element | null | undefined): boolean =>
+      !!node && (node.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    expect(metaRow?.querySelector('.author-name')?.textContent?.trim()).toBe('Ada Lovelace');
+    expect(metaRow?.querySelector('time')).toBeTruthy();
+    expect(metaRow?.querySelector('generic-badge')).toBeTruthy();
+    expect(before(metaRow)).toBe(true);
+  });
+
   it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
     'uses the shared fallback for question and answer author %j while preserving thread controls',
     async displayName => {
