@@ -33,8 +33,16 @@ import {
   CohortParticipantRole,
   getParticipantDisplayName,
   getParticipantLastConnection,
+  getParticipantRoleBadge,
+  getParticipantStatusBadge,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
+import {
+  PARTICIPANT_CSV_COLUMNS,
+  ParticipantCsvColumn,
+  participantsCsv,
+} from '../../data-access/participants-csv';
+import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
 import {
@@ -125,6 +133,7 @@ function safeResourceContent<T>(
     InvitationCodeChipComponent,
     InvitationCodeModalComponent,
     RosterUploadModalComponent,
+    ParticipantsExportModalComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -321,11 +330,8 @@ export class CohortParticipantsPageComponent {
   /** Active segmented view tab ('participants' | 'requests'). */
   readonly activeViewTab = signal<ParticipantsViewTab>('participants');
 
-  /** In-flight indicator for exporting participants to CSV. */
-  readonly isExporting = signal<boolean>(false);
-
-  /** Error message if CSV export fails. */
-  readonly exportError = signal<string>('');
+  /** Whether the dialog that picks the columns of the CSV is open. */
+  readonly isExportModalOpen = signal<boolean>(false);
 
   /** Whether the CSV import modal is open. */
   readonly isImportModalOpen = signal<boolean>(false);
@@ -1093,28 +1099,49 @@ export class CohortParticipantsPageComponent {
     this.contextFacade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
+  /** Opens the dialog where the professor picks the columns of the CSV. */
   exportCsv(): void {
-    const id = this.effectiveCohortId();
-    if (!id) {
+    if (!this.effectiveCohortId()) {
       return;
     }
-    this.isExporting.set(true);
-    this.exportError.set('');
-    this.coursesService
-      .exportCohortRosterCsv(id)
-      .pipe(finalize(() => this.isExporting.set(false)))
-      .subscribe({
-        next: (blob: Blob) => {
-          this.blobSaver(blob, `participantes-curso-${id}.csv`);
-          this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const msg =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.export');
-          this.exportError.set(msg);
-          this.toast.show(msg, { tone: 'red' });
-        },
-      });
+    this.isExportModalOpen.set(true);
+  }
+
+  closeExportModal(): void {
+    this.isExportModalOpen.set(false);
+  }
+
+  /**
+   * Downloads what the professor is looking at (current filters and order) with the chosen
+   * columns. The roster CSV only had the emails; this file carries the data of the table.
+   */
+  exportParticipants(columns: readonly ParticipantCsvColumn[]): void {
+    const id = this.effectiveCohortId();
+    if (!id || columns.length === 0) {
+      return;
+    }
+    const header = Object.fromEntries(
+      PARTICIPANT_CSV_COLUMNS.map(column => [
+        column,
+        this.i18n.t('courses.participants.exportModal.column.' + column),
+      ]),
+    ) as Record<ParticipantCsvColumn, string>;
+    const csv = participantsCsv(
+      this.filteredParticipants(),
+      columns,
+      {
+        header,
+        role: role => this.i18n.t(getParticipantRoleBadge(role).label),
+        status: status => this.i18n.t(getParticipantStatusBadge(status).label),
+      },
+      this.i18n.locale(),
+    );
+    this.blobSaver(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      `participantes-curso-${id}.csv`,
+    );
+    this.isExportModalOpen.set(false);
+    this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
   }
 
   openImportModal(): void {

@@ -11152,6 +11152,26 @@
       "uploadAria": "Cargar alumnos al padrón",
       "upload": "Cargar alumnos",
       "exportAria": "Exportar participantes a archivo CSV",
+      "exportModal": {
+        "title": "Exportar participantes",
+        "subtitle": "Se exportan los {{ count }} participantes que ves con los filtros actuales.",
+        "columns": "Columnas del archivo",
+        "selectAll": "Seleccionar todas",
+        "selectNone": "Quitar todas",
+        "hint": "El archivo trae una fila por participante con las columnas elegidas.",
+        "noneSelected": "Elegí al menos una columna para exportar.",
+        "submit": "Exportar CSV",
+        "column": {
+          "fullName": "Nombre completo",
+          "email": "Email",
+          "studentNumber": "Legajo",
+          "role": "Rol",
+          "groups": "Grupos",
+          "status": "Estado",
+          "enrolled": "Fecha de inscripción",
+          "lastConnection": "Última conexión"
+        }
+      },
       "exporting": "Exportando...",
       "export": "Exportar CSV",
       "sortAria": "Abrir opciones de ordenamiento",
@@ -11218,7 +11238,7 @@
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
-        "exported": "Padrón de participantes exportado correctamente.",
+        "exported": "Participantes exportados correctamente.",
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
