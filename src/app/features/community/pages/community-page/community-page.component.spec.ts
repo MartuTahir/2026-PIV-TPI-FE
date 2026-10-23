@@ -18,6 +18,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -160,6 +161,18 @@ describe('CommunityPageComponent', () => {
     expect(helpHint).toBeTruthy();
   });
 
+  it('hands the cohort color to the feed, for the outline of its cards', () => {
+    const feed = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+    expect(feed().accentColor()).toBeNull();
+
+    store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+    fixture.detectChanges();
+
+    expect(feed().accentColor()).toBe('#3A86FF');
+  });
+
   it('shows read-only callout when community is archived', () => {
     store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
     fixture.detectChanges();
@@ -179,7 +192,8 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
       expect(navigateSpy).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: { foro: 'f-2' }, replaceUrl: true }),
+        // Another forum starts at its first page.
+        expect.objectContaining({ queryParams: { foro: 'f-2', page: null }, replaceUrl: true }),
       );
     });
 

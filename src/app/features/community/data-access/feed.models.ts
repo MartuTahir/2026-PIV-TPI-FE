@@ -1,0 +1,57 @@
+/**
+ * Contract of `GET /api/community/cohorts/{cohortId}/posts` (backend `FEED.md`), already in
+ * camelCase: the case-converter interceptor maps the snake_case body.
+ */
+
+/** Feed tabs, in the order the screen shows them. `recent` is the backend default. */
+export const FEED_TABS = ['popular', 'recent', 'unanswered', 'featured', 'resolutions'] as const;
+
+export type FeedTab = (typeof FEED_TABS)[number];
+
+export const DEFAULT_FEED_TAB: FeedTab = 'recent';
+
+/** Page sizes the screen offers (list-views skill: 10, 12 or 20). */
+export const FEED_PAGE_SIZES = [10, 12, 20] as const;
+
+export const DEFAULT_FEED_PAGE_SIZE = 20;
+
+export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
+
+/** Author as the backend resolves it: real name, "Usuario desconocido", "Usuario desactivado" or "Usuario". */
+export interface PostAuthor {
+  userId: string;
+  displayName: string;
+  /** Presigned for one hour, or null. */
+  avatarUrl: string | null;
+}
+
+export interface FeedTag {
+  id: string;
+  name: string;
+  normalizedName: string;
+  usageCount: number;
+}
+
+export interface FeedPost {
+  id: string;
+  forumId: string;
+  postType: PostType;
+  title: string;
+  /** `OPEN`, or `HIDDEN` for the viewers allowed to see hidden posts. */
+  status: string;
+  author: PostAuthor;
+  tags: FeedTag[];
+  score: number;
+  answersCount: number;
+  isFeatured: boolean;
+  hasAcceptedAnswer: boolean;
+  createdAt: string;
+}
+
+/** One page of the feed. `page` is zero based and `total` counts every match, not only the page. */
+export interface FeedPage {
+  items: FeedPost[];
+  page: number;
+  size: number;
+  total: number;
+}
