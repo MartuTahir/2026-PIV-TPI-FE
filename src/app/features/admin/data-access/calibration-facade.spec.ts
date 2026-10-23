@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { spanishI18n } from '../../../core/i18n/i18n-testing';
+import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -132,8 +132,22 @@ describe('describeCalibrationError', () => {
     expect(describeCalibrationError(http(500), i18n).message).toBe('La solicitud falló (500).');
   });
 
-  it('uses the message of a plain error and a neutral text for anything else', () => {
-    expect(describeCalibrationError(new Error('boom'), i18n).message).toBe('boom');
+  it('hides JavaScript exception messages behind the localized preparation fallback', () => {
+    const expectedSpanish =
+      'Ocurrió un error al preparar la solicitud de calibración. Recargá la página e intentá de nuevo.';
+    const expectedEnglish =
+      'An error occurred while preparing the calibration request. Reload the page and try again.';
+
+    expect(
+      describeCalibrationError(new Error('Cannot read properties of undefined'), i18n).message,
+    ).toBe(expectedSpanish);
+    expect(describeCalibrationError(new TypeError('secret internals'), i18n).message).toBe(
+      expectedSpanish,
+    );
+    expect(
+      describeCalibrationError(new Error('Cannot read properties of undefined'), englishI18n())
+        .message,
+    ).toBe(expectedEnglish);
     expect(describeCalibrationError('raro', i18n).message).toBe('La solicitud falló.');
   });
 });

@@ -99,7 +99,11 @@ export function describeCalibrationError(
     return describeHttpError(error, i18n);
   }
   if (error instanceof Error) {
-    return { message: error.message, detail: null, expected: false };
+    return {
+      message: i18n.t('admin.calibration.errors.prepareFailed'),
+      detail: null,
+      expected: false,
+    };
   }
   return { message: i18n.t('admin.calibration.errors.generic'), detail: null, expected: false };
 }

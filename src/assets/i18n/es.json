@@ -7962,6 +7962,7 @@
         "unavailable": "La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.",
         "noConnection": "No hay conexión con el servidor. Revisá tu red e intentá de nuevo.",
         "failed": "La solicitud falló ({{ status }}).",
+        "prepareFailed": "Ocurrió un error al preparar la solicitud de calibración. Recargá la página e intentá de nuevo.",
         "generic": "La solicitud falló.",
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
