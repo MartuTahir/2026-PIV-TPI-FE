@@ -124,7 +124,47 @@
       "USERS_TERMS_VERSION_NOT_DELETABLE": "Only drafts can be deleted. Scheduled, active and past versions are kept as a record.",
       "USERS_TERMS_VERSION_ALREADY_SCHEDULED": "Another version is already scheduled. Cancel that schedule before scheduling this one.",
       "USERS_TERMS_COOLDOWN_NOT_ELAPSED": "The minimum time since the last publication has not passed yet. Pick a later start date or wait before scheduling again.",
-      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "This draft's code is not higher than the active version's. Fix the code and schedule again."
+      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "This draft's code is not higher than the active version's. Fix the code and schedule again.",
+      "SANDBOX_UNSUPPORTED_LANGUAGE": "That language isn't available to run code. Pick one from the list.",
+      "SANDBOX_MISSING_IDEMPOTENCY_KEY": "We couldn't send your request safely. Try again; if it keeps happening, reload the page.",
+      "SANDBOX_IDEMPOTENCY_CONFLICT": "You already sent a different request for this attempt. Reload the page and send it again.",
+      "SANDBOX_QUEUE_FULL": "There are many executions waiting and we couldn't accept yours. Try again in a few minutes.",
+      "SANDBOX_STUDENT_LIMIT_EXCEEDED": "You already have the maximum number of executions running. Wait for one to finish and try again.",
+      "SANDBOX_EXECUTION_NOT_FOUND": "We couldn't find that execution. It may have been removed; go back to the list and pick another.",
+      "SANDBOX_DRY_RUN_NOT_FOUND": "We couldn't find that grading test run. Start a new one to see the result.",
+      "SANDBOX_EXECUTION_NOT_REGRADABLE": "This execution can't be graded again because it didn't end with an internal error. Check its current result.",
+      "SANDBOX_TOKEN_EXPIRED": "Automatic grading lost its authorization and couldn't continue. Start it again.",
+      "SANDBOX_INVALID_TOKEN": "Automatic grading couldn't validate its authorization. Start it again; if it keeps happening, tell a teacher.",
+      "SANDBOX_TOKEN_ALREADY_USED": "This automatic grading had already started and can't be restarted this way. Start a new one.",
+      "SANDBOX_UNKNOWN_KEY_ID": "Automatic grading couldn't verify its authorization. Start it again; if it keeps happening, tell a teacher.",
+      "SANDBOX_GRADING_JOB_NOT_FOUND": "We couldn't find that automatic grading. Start a new one to see the result.",
+      "SANDBOX_JOB_ALREADY_CLAIMED": "That grading is already being processed. Wait for it to finish to see the result.",
+      "SANDBOX_JOB_NOT_SERVABLE": "This grading can no longer be processed in its current state. Start a new one.",
+      "SANDBOX_STALE_CLAIM": "This grading is no longer running. Start a new one to see the result.",
+      "SANDBOX_MANIFEST_UNAVAILABLE": "We couldn't grade because the challenge configuration is missing. Tell a teacher so they can check it.",
+      "SANDBOX_STORED_CONFIG_UNREADABLE": "We couldn't read the saved grading configuration. Tell a teacher so they can review and save it again.",
+      "SANDBOX_RESULT_LENGTH_REQUIRED": "We couldn't receive the grading result. Start it again; if it keeps happening, tell a teacher.",
+      "SANDBOX_RESULT_TOO_LARGE": "The grading result is too large and we couldn't save it. Tell a teacher so they can adjust the challenge.",
+      "SANDBOX_RESULT_BODY_INCOMPLETE": "The grading result arrived incomplete. Start it again.",
+      "SANDBOX_RESULT_INVALID": "We couldn't read the grading result. Start it again; if it keeps happening, tell a teacher.",
+      "SANDBOX_RESULT_JOB_MISMATCH": "The result received doesn't belong to this grading and wasn't saved. Start it again.",
+      "SANDBOX_PROFILE_NOT_FOUND": "We couldn't find that execution profile. It may have been removed; refresh the list.",
+      "SANDBOX_PROFILE_ALREADY_EXISTS": "An execution profile with that identifier already exists. Use a different one.",
+      "SANDBOX_PROFILE_INVALID": "The execution profile has values that can't be used. Check the highlighted fields and fix them.",
+      "SANDBOX_PROFILE_IN_USE": "You can't change this profile because grading runs that use it are in progress. Wait for them to finish and try again.",
+      "SANDBOX_INVALID_GRADING_CONFIG": "The grading configuration has errors and couldn't be used. Review the issues listed and fix them.",
+      "SANDBOX_PIPELINE_TARGET_NOT_FOUND": "We couldn't find that execution target. It may have been removed; refresh the list.",
+      "SANDBOX_PIPELINE_TARGET_NAME_TAKEN": "An execution target with that name already exists. Choose another.",
+      "SANDBOX_PIPELINE_TARGET_DEFAULT_PROTECTED": "The default target can't be deactivated or deleted. Set another one as default and try again.",
+      "SANDBOX_PIPELINE_TARGET_IN_USE": "You can't change or delete this target because challenges use it. Change their target first.",
+      "SANDBOX_PIPELINE_TARGET_CONFLICT": "Someone else changed the default target at the same time. Reload the page and try again.",
+      "SANDBOX_PIPELINE_TARGET_INVALID": "The execution target has data that can't be used. Check the fields and fix them.",
+      "SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED": "That kind of execution target isn't available yet. Choose another kind.",
+      "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "You can't change this challenge's target because it already has submissions. To use another target, create a new challenge.",
+      "SANDBOX_TARGET_NOT_ASSIGNABLE": "That target is inactive and can't be assigned. Activate it or choose another.",
+      "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "There is no active execution target to grade this challenge. Tell an administrator so they can activate one.",
+      "SANDBOX_DRY_RUN_RATE_LIMITED": "This challenge reached the maximum number of grading tests allowed for now. Wait a while and try again.",
+      "SANDBOX_DRY_RUN_IN_PROGRESS": "This challenge already has a grading test running. Wait for it to finish before starting another."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -2662,6 +2702,10 @@
     "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
+      "arcade": "Arcade",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
       "themeLightShort": "Light theme",
       "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
@@ -2672,8 +2716,6 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
-      "colorblind": "Color blind mode",
-      "dyslexia": "Dyslexia mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -2689,8 +2731,8 @@
       "ADMIN": "Administrator"
     },
     "languages": {
-      "es": "SPANISH",
-      "en": "ENGLISH"
+      "es": "Spanish",
+      "en": "English"
     }
   },
   "auth": {
@@ -3155,6 +3197,14 @@
       }
     },
     "linkedProviders": {
+      "title": "Linked providers",
+      "empty": "Nothing linked yet.",
+      "link": "Link",
+      "fallbackProvider": "the provider",
+      "unavailable": "{{ provider }} is not available right now.",
+      "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
+      "accountTaken": "This {{ provider }} is already used by another account.",
+      "genericError": "We couldn't complete the action. Try again.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3332,7 +3382,6 @@
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
       },
-      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards.",
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
     },
@@ -3414,6 +3463,7 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
+      "cityPlaceholder": "Choose a city",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
@@ -3469,7 +3519,7 @@
       },
       "notSet": "Not specified",
       "opensInNewTab": "(opens in a new tab)",
-      "emailVisible": "Show my email to course members",
+      "emailVisible": "Show my email",
       "emailVisibleToCourse": "Email visible to the course",
       "yes": "Yes",
       "no": "No",
@@ -3628,10 +3678,6 @@
       "dyslexia": {
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
-      },
-      "notifications": {
-        "title": "Access request notifications",
-        "step1": "Choose which request updates you want to receive."
       },
       "signOut": {
         "title": "Sign out",
@@ -7746,7 +7792,9 @@
         "export": {
           "label": "Export",
           "exporting": "Exporting…",
-          "groupLabel": "Export the filtered audit, up to {{ max }} records"
+          "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
+          "pdfFailed": "The audit PDF could not be generated. Try again in a few minutes.",
+          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes."
         },
         "table": {
           "caption": "Administrative audit history",
@@ -7809,7 +7857,7 @@
             "custom": "Custom…"
           },
           "clear": "Clear filters",
-          "apply": "Apply",
+          "refresh": "Refresh",
           "customRange": "Custom range:",
           "from": "From:",
           "to": "To:",
@@ -9498,7 +9546,7 @@
     "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
     "importedTitle": "Roster imported",
     "duplicateEntry": "That email is already in the cohort roster.",
-    "addFailed": "The email could not be added to the roster.",
+    "addFailed": "We couldn't add this person. Check the email and try again.",
     "intro": {
       "newTemplate": "The new template only needs the column",
       "legacyTemplate": "; the backend also accepts the previous four-column sheet (",
@@ -9515,7 +9563,7 @@
       "invalid": "Enter a valid email."
     },
     "processed": "{{ processed }} rows were processed ({{ added }} added).",
-    "importFailed": "The roster could not be submitted."
+    "importFailed": "Something went wrong while reading the CSV file. Check that the file isn't damaged and try again."
   },
   "accounting": {
     "nav": {
@@ -11625,6 +11673,7 @@
       "adding": "Adding...",
       "add": "Add student",
       "csvErrorTitle": "Couldn't process the file",
+      "csvFailed": "Something went wrong while processing the student file. Check the required columns and upload it again.",
       "csvSuccessTitle": "File processed",
       "dropTitle": "Drag the CSV file here",
       "dropHint": "or click to pick it. Only .csv files are accepted.",
@@ -11648,11 +11697,8 @@
       "processed": "{{ processed }} rows were processed and {{ added }} students were added."
     },
     "rosterErrors": {
-      "forbidden": "You don't have permission to change this course's roster.",
-      "rejected": "The backend rejected the submission. Check the data and try again.",
-      "unavailable": "The roster service is unavailable. Try again in a few minutes.",
-      "addStudent": "Couldn't add the student.",
-      "processCsv": "Couldn't process the CSV file."
+      "addStudent": "We couldn't add this person. Check the email and try again.",
+      "processCsv": "We couldn't import the CSV file. Check that its columns and data follow the required format."
     },
     "enrollments": {
       "aria": "Course enrollments",

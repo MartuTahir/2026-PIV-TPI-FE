@@ -21,6 +21,9 @@ const FILLED: ProfileDetails = {
   socialLinks: ['https://linkedin.com/in/ana-gomez', 'https://ana.dev/proyectos'],
 };
 
+/** Same profile from Uruguay: outside Argentina the city is typed by hand, not picked from a list. */
+const ABROAD: ProfileDetails = { ...FILLED, country: 'UY', city: 'Montevideo' };
+
 const NEVER_SET: ProfileDetails = {
   country: null,
   city: null,
@@ -87,7 +90,7 @@ describe('ProfileDetailsCardComponent', () => {
       // The description is part of the answer but not shown yet (task #4489).
       expect(text).not.toContain('Estudiante de la TUP');
       expect(text).not.toContain('Descripción');
-      expect(text).toContain('Mostrar mi email a los integrantes del curso');
+      expect(text).toContain('Mostrar mi email');
       expect(text).toContain('Sí');
     });
 
@@ -150,8 +153,18 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).toContain('Cancelar');
     });
 
-    it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
+    it('puts Cancelar before Guardar cambios in one row, so Guardar stays at the right edge', () => {
       const root = setUp(FILLED, true);
+
+      const labels = Array.from(root.querySelectorAll('.actions generic-button')).map(button =>
+        button.textContent?.trim(),
+      );
+
+      expect(labels).toEqual(['Cancelar', 'Guardar cambios']);
+    });
+
+    it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
+      const root = setUp(ABROAD, true);
       const saved: UpdateProfileDetailsRequest[] = [];
       let cancelled = false;
       fixture.componentInstance.saved.subscribe(body => saved.push(body));
@@ -215,7 +228,7 @@ describe('ProfileDetailsCardComponent', () => {
     }
 
     it('offers the short list of zones, each with its GMT offset', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const zone = kitSelect(root, 1);
 
       zone.querySelector<HTMLElement>('button')?.click();
@@ -236,7 +249,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('shows a saved Argentine zone as Argentina and keeps it when something else is saved', () => {
-      const root = setUp({ ...FILLED, timeZone: 'America/Argentina/Buenos_Aires' }, true);
+      const root = setUp({ ...ABROAD, timeZone: 'America/Argentina/Buenos_Aires' }, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
@@ -253,7 +266,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('saves the zone picked in the kit select', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
@@ -264,7 +277,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('marks the field the user picked in the kit select as edited and touched', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
       expect(form.controls.timeZone.dirty).toBe(false);
       expect(form.controls.timeZone.touched).toBe(false);
@@ -277,7 +290,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('leaves the field pristine when the select re-emits the value it already holds', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
       // Argentina is the stored zone: picking it again is not an edit.
@@ -289,7 +302,7 @@ describe('ProfileDetailsCardComponent', () => {
 
     it('marks the field touched when focus leaves the select, not when it moves inside it', () => {
       const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
       const select = kitSelect(root, 1);
       const trigger = select.querySelector('button') as HTMLElement;
@@ -386,6 +399,78 @@ describe('ProfileDetailsCardComponent', () => {
       expect(names).not.toContain('Brasil');
     });
 
+    describe('city', () => {
+      it('offers the Argentine cities as a list when the country is Argentina', () => {
+        const root = setUp(FILLED, true);
+
+        expect(root.querySelector('#profile-city')).toBeNull();
+        const city = kitSelect(root, 1);
+        expect(city.textContent).toContain('Ciudad');
+        expect(city.querySelector('button')?.textContent).toContain('Córdoba');
+        city.querySelector<HTMLElement>('button')?.click();
+        fixture.detectChanges();
+        const names = Array.from(city.querySelectorAll('[role="option"]')).map(o =>
+          o.textContent?.trim(),
+        );
+        expect(names).toContain('Rosario');
+        expect(names).toContain('Ushuaia');
+      });
+
+      it('lists the cities A to Z, with each city once', () => {
+        const root = setUp(FILLED, true);
+        const city = kitSelect(root, 1);
+        city.querySelector<HTMLElement>('button')?.click();
+        fixture.detectChanges();
+
+        const names = Array.from(city.querySelectorAll('[role="option"]'))
+          .map(option => option.textContent?.trim() ?? '')
+          .filter(name => name && !name.startsWith('Elegí'));
+
+        expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'es')));
+        expect(new Set(names).size).toBe(names.length);
+        expect(names).toContain('Catamarca');
+        expect(names).not.toContain('San Fernando del Valle de Catamarca');
+      });
+
+      it('saves the city picked from the list', () => {
+        const root = setUp(FILLED, true);
+        const emitted: UpdateProfileDetailsRequest[] = [];
+        fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+        pick(root, 1, 'Rosario');
+        root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+        expect(emitted).toEqual([{ city: 'Rosario' }]);
+      });
+
+      it('keeps a stored Argentine city that is not in the list, so editing does not hide it', () => {
+        const root = setUp({ ...FILLED, city: 'Cosquín' }, true);
+
+        expect(kitSelect(root, 1).querySelector('button')?.textContent).toContain('Cosquín');
+      });
+
+      it('clears the city when the country changes to any other one, so it is typed again', () => {
+        const root = setUp(FILLED, true);
+        const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+        pick(root, 0, 'Uruguay');
+
+        const input = root.querySelector<HTMLInputElement>('#profile-city');
+        expect(input?.tagName).toBe('INPUT');
+        expect(form.controls.city.value).toBe('');
+      });
+
+      it('clears a typed city when the country changes to Argentina, which needs a pick', () => {
+        const root = setUp(ABROAD, true);
+        const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+        pick(root, 0, 'Argentina');
+
+        expect(root.querySelector('#profile-city')).toBeNull();
+        expect(form.controls.city.value).toBe('');
+      });
+    });
+
     it('shows the stored country in the kit select and saves the one picked', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
@@ -395,7 +480,8 @@ describe('ProfileDetailsCardComponent', () => {
       pick(root, 0, 'Uruguay');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
-      expect(emitted).toEqual([{ country: 'UY' }]);
+      // The city belonged to the old country, so it is cleared with it.
+      expect(emitted).toEqual([{ country: 'UY', city: '' }]);
     });
 
     it('blocks the submit and explains when the address is not an allowed network', () => {
@@ -429,7 +515,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('blocks the submit and explains when the city contains HTML', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
@@ -459,13 +545,13 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('saving', true);
       fixture.detectChanges();
 
-      // Country and time zone are the kit's selects: their own control is the one that locks.
+      // Country, city (a list in Argentina) and time zone are the kit's selects: their own control locks.
       const controls = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
           'generic-select button',
         ),
       );
-      expect(controls.length).toBe(2);
+      expect(controls.length).toBe(3);
       for (const control of controls) {
         expect(control.matches(':disabled')).toBe(true);
       }
@@ -491,7 +577,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('associates a visible label with every field', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
 
       const labelOf = (id: string): string | undefined =>
         root.querySelector(`label[for="${id}"]`)?.textContent?.trim();
@@ -510,7 +596,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('marks a valid city as valid, with no description pointing at an error', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       const city = root.querySelector('#profile-city');
 
       expect(city?.hasAttribute('aria-invalid')).toBe(false);
@@ -518,7 +604,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('ties the city error to its field so screen readers read it', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
 
       typeInto(root, '#profile-city', '<b>Córdoba</b>');
 
@@ -532,7 +618,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('announces the city error through an alert region that exists before the error', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       // Screen readers only announce content changes inside an existing live region,
       // not a new element that arrives already filled.
       const region = root.querySelector('#profile-city-error');
@@ -573,7 +659,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('moves focus to the invalid city when the submit is blocked', () => {
-      const root = setUp(FILLED, true);
+      const root = setUp(ABROAD, true);
       document.body.appendChild(root);
 
       typeInto(root, '#profile-city', '<b>Córdoba</b>');

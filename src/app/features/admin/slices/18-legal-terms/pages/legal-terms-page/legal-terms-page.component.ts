@@ -640,7 +640,7 @@ export class LegalTermsPageComponent {
 
   /**
    * One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change),
-   * named like the platform's own language switcher ("ESPAÑOL" / "INGLÉS").
+   * named like the platform's own language switcher ("Español" / "Inglés").
    */
   protected localeSelectOptions(): GenericSelectOption[] {
     return SUPPORTED_LANGS.map(lang => ({
