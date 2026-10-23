@@ -15,13 +15,16 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
  * The overview reads them again every minute, so a failed reload is routine: the last data that
  * loaded fine stays on screen (and in the counters) until a later read succeeds.
  *
- * Alerts are ADMIN-only; source freshness is available only without organization context. Requests
+ * The alerts counter reads every alert of the organization, which Backoffice answers only to the
+ * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
+ * there is no counter. Source freshness is available only without organization context. Requests
  * that the current context cannot use are not created.
  */
 @Injectable()
 export class BackofficeStatusService {
   private readonly permissions = inject(PermissionsService);
-  private readonly canReadHealth = this.permissions.can('viewAlerts');
+  private readonly canReadHealth =
+    this.permissions.can('viewAlerts') && this.permissions.can('editGlobalConfig');
   private readonly canReadFreshness = this.permissions.can('followSourcesFreshness');
 
   /** Alerts that are still open (`GET /backoffice/alerts?status=ACTIVE`). */

@@ -709,6 +709,15 @@ describe('AdminDashboardHomeComponent', () => {
     http.expectNone(() => true);
   });
 
+  it('does not read the organization-wide alerts for an account scoped to its courses', () => {
+    // A professor or a manager holds backoffice.alerts.read, but Backoffice answers the list
+    // without a course only to the organization-wide view: the counter is not requested.
+    create(['viewAlerts']);
+
+    http.expectNone(request => request.url.includes(ALERTS));
+    expect(TestBed.inject(BackofficeStatusService).activeAlerts).toBeUndefined();
+  });
+
   it('does not request or display platform freshness in an organization admin dashboard', async () => {
     create(['editGlobalConfig']);
     http.expectNone(request => request.url.includes(FRESHNESS));
