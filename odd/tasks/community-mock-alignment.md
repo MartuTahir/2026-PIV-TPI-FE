@@ -44,7 +44,8 @@ the front (see "Decisions").
 
 - [x] T1 — Forum select in the feed toolbar (route: delegated writer; trigger: 3+ non-trivial files)
 - [x] T2 — Thread meta row above the title (route: delegated writer, same run)
-- [ ] T3 — Wider feed, thread and editor pages (route: delegated writer, same run)
+- [ ] T3 — Wider feed, thread and editor pages (route: delegated writer, same run) — partial: feed and thread
+      done; editor blocked on a file outside the authorized surface (see Progress)
 
 ## Acceptance criteria
 
@@ -80,7 +81,14 @@ the front (see "Decisions").
   untouched. No CSS change was needed: the existing flex row and `gap` tokens already space it.
   RED: `thread-page.component.spec.ts` "puts the author, the time and the status badge in one row above the
   title": `expected null to be truthy` (no badge in the meta row). GREEN: 134/134 passed. `check:fast` OK.
+- T3 partial. Removed `max-width: 72rem; margin: 0 auto` from `.community-page-container` and
+  `.thread-page-container`; the thread's `max-width: 100%` (line ~104) stays. TDD exception: jsdom does not lay
+  out, so there is no meaningful unit RED; checked with `check:fast` (stylelint, prettier, tokens OK) and a grep
+  showing no `72rem` left in those two files. Editor not changed: its real cap is
+  `src/app/features/community/ui/post-editor/post-editor.component.css` (`.editor-card { max-width: 48rem;
+margin: auto }`), outside the authorized surface; removing only the page's `.editor-top-nav` 48rem cap would
+  leave the back link at the far left and the form centered at 48rem, so both files must change together.
 
 ## Next step
 
-T1.
+Authorize `ui/post-editor/post-editor.component.css` to finish T3 (editor width), then full checks and PR.
