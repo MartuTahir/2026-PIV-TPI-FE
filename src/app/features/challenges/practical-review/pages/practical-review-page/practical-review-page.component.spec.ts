@@ -1227,7 +1227,6 @@ describe('PracticalReviewPageComponent', () => {
 
     it('does not read the grade revisions in student mode', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
