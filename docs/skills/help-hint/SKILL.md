@@ -165,6 +165,22 @@ topic and at least one source each, so a topic without a source does not compile
   dependency on the session), only the i18n.
 - One help per concept, even if the concept appears on two screens: reuse the same topic.
 
+#### The mascot comes with the button
+
+There is nothing to add per screen. For a student with an equipped pet, the help shows that pet in
+3D beside the pop: it flies in from the button, looks towards the pop, reacts to each step and
+celebrates the last one. It needs a free column beside the button, so it does not appear when the
+pop opens above or below it or the window is narrower than 560 px; then the help works the same
+without it. With `prefers-reduced-motion` the pet stands still.
+
+- The pet is asked for once per user (`GET /roadmap/students/me/pet`), when the first help of the
+  page is shown. Professors and admins never ask.
+- Specs of screens with a help need nothing extra. A spec that signs in a student and uses
+  `provideHttpClientTesting()` will see that request: provide a fake `HELP_MASCOT_SOURCE`
+  (`{ mascot: signal(null), load: () => undefined }`) instead of answering it.
+- The code lives in `src/app/core/ui/help-hint/mascot/`; how each pet moves is in
+  `help-mascot.pose.ts`.
+
 ### 8. Verify
 
 1. `npm run check:fast` and the specs of what changed
