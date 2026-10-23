@@ -1,8 +1,14 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
+import {
+  ApiError,
+  errorStatusMessageKey,
+  resolveErrorMessage,
+} from '../../../core/models/problem-details.model';
 
 import {
   CsvImportResult,
@@ -17,30 +23,53 @@ import {
   ManualEnrollmentResult,
   RawStudentRosterEntryDto,
 } from './roster-upload.models';
-import {
-  courseCodeMessage,
-  errorCode,
-  errorDetail,
-  errorStatus,
-  userErrorMessage,
-} from './http-error.utils';
+import { errorCode } from './http-error.utils';
+
+/** Upload failure whose `message` was picked from the dictionary, so screens can show it. */
+export class RosterUploadError extends Error {}
 
 /**
- * Turn a transport failure into a message the professor can act on.
+ * Turn a roster upload failure into a message the professor can act on.
  *
- * The DoD asks for 403/400/500 to be handled apart, because they mean different
- * things here: 403 is a permission problem the user cannot fix by retrying, 400
- * is a rejected address worth correcting, and 5xx is a backend hiccup that is
- * worth retrying. A single generic message would hide all three.
+ * The text comes from the shared error contract (`errors.byCode`, `byType`,
+ * `byStatus`, see `resolveErrorMessage`), so a status or a `code` reads the same
+ * on every screen; an answer that is not Problem Details gets the shared text
+ * of its status. When neither applies (field validation, a service without
+ * `code`, a network failure) the screen's own copy is used. The backend
+ * `detail`/`message` and the HTTP status line are never shown.
  */
-function toRosterUploadErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
-  const specific = courseCodeMessage(error, i18n);
-  if (specific) return specific;
-  const status = errorStatus(error);
-  if (status === 403) return i18n.t('courses.rosterErrors.forbidden');
-  if (status === 400) return i18n.t('courses.rosterErrors.rejected');
-  if (status >= 500) return i18n.t('courses.rosterErrors.unavailable');
-  return userErrorMessage(error, i18n, fallback);
+export function rosterUploadErrorMessage(
+  error: unknown,
+  i18n: I18nPort,
+  fallbackKey: string,
+): string {
+  if (error instanceof ApiError) {
+    return resolveErrorMessage(i18n, error.problem, error.slug) ?? i18n.t(fallbackKey);
+  }
+  // A gateway or legacy answer that is not Problem Details still has a status worth telling.
+  const statusKey =
+    error instanceof HttpErrorResponse && error.status > 0
+      ? errorStatusMessageKey(error.status)
+      : '';
+  return statusKey && i18n.has(statusKey) ? i18n.t(statusKey) : i18n.t(fallbackKey);
+}
+
+/** Message carried by the backend error body, when it has one. */
+function backendMessageOf(error: unknown): string | undefined {
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null) {
+      // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
+      // use `message`. Both are checked so the duplicate is told apart either way.
+      if ('detail' in body && typeof body.detail === 'string' && body.detail) {
+        return body.detail;
+      }
+      if ('message' in body && typeof body.message === 'string') {
+        return body.message;
+      }
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -48,12 +77,16 @@ function toRosterUploadErrorMessage(error: unknown, fallback: string, i18n: I18n
  *
  * The manual alta answers 201 on success and 400 on a duplicate, so the plain
  * HTTP status cannot tell a duplicate from a malformed address: the backend
- * `code` does. Until every deployment sends it, the legacy wording still tells
+ * `code` does. Until every deployment sends it, the legacy message still tells
  * the duplicate apart; it is only compared, never shown.
  */
 function isDuplicateError(error: unknown): boolean {
   if (errorCode(error) === 'COURSE_STUDENT_ALREADY_ENROLLED') return true;
-  return errorStatus(error) === 400 && errorDetail(error, '') === MANUAL_DUPLICATE_MESSAGE;
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 400 &&
+    backendMessageOf(error) === MANUAL_DUPLICATE_MESSAGE
+  );
 }
 
 /**
@@ -107,7 +140,7 @@ export class RosterUploadService {
     payload: ManualEnrollmentRequest,
   ): Observable<ManualEnrollmentResult> {
     if (!cohortId) {
-      return throwError(() => new Error(this.i18n.t('courses.csvPage.missingCohort')));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = MANUAL_ENROLLMENT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     return this.httpService
@@ -120,12 +153,8 @@ export class RosterUploadService {
           }
           return throwError(
             () =>
-              new Error(
-                toRosterUploadErrorMessage(
-                  error,
-                  this.i18n.t('courses.rosterErrors.addStudent'),
-                  this.i18n,
-                ),
+              new RosterUploadError(
+                rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.addStudent'),
               ),
           );
         }),
@@ -143,7 +172,7 @@ export class RosterUploadService {
    */
   importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
     if (!cohortId) {
-      return throwError(() => new Error(this.i18n.t('courses.csvPage.missingCohort')));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();
@@ -153,12 +182,8 @@ export class RosterUploadService {
       catchError(error =>
         throwError(
           () =>
-            new Error(
-              toRosterUploadErrorMessage(
-                error,
-                this.i18n.t('courses.rosterErrors.processCsv'),
-                this.i18n,
-              ),
+            new RosterUploadError(
+              rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.processCsv'),
             ),
         ),
       ),
