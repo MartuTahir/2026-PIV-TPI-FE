@@ -376,6 +376,25 @@ export class PermissionsAdminPageComponent {
       : pack.organizationId !== null;
   }
 
+  /** Factory packs are shared rows; the organization edits its own override of them. */
+  protected isFactoryPack(pack: PermissionPack): boolean {
+    return (
+      this.scope !== 'platform' &&
+      this.packIsInScope(pack) &&
+      (pack.kind ?? '').toUpperCase() === 'SYSTEM' &&
+      pack.organizationId === null
+    );
+  }
+
+  protected canEditPack(pack: PermissionPack): boolean {
+    return this.canManage() && (this.isCustomPack(pack) || this.isFactoryPack(pack));
+  }
+
+  protected readonly editingFactoryPack = computed(() => {
+    const id = this.editingPackId();
+    return this.visiblePacks().find(pack => pack.id === id && this.isFactoryPack(pack)) ?? null;
+  });
+
   protected packFromRow(row: GenericTableRow): PermissionPack | null {
     const id = row['packId'];
     return typeof id === 'string'
@@ -419,7 +438,7 @@ export class PermissionsAdminPageComponent {
   }
 
   protected startEdit(pack: PermissionPack): void {
-    if (!this.canManage() || !this.isCustomPack(pack)) return;
+    if (!this.canEditPack(pack)) return;
     this.mutationError.set(null);
     this.mutationSuccess.set(null);
     this.editingPackId.set(pack.id);
@@ -475,6 +494,26 @@ export class PermissionsAdminPageComponent {
             ? 'organization.permissions.packUpdated'
             : 'organization.permissions.packCreated',
         );
+        this.cancelEdit();
+        this.packs.reload();
+      },
+      error: (error: unknown) => {
+        this.savingPack.set(false);
+        this.mutationError.set(mutationErrorKey(error));
+      },
+    });
+  }
+
+  protected resetFactoryPack(): void {
+    const pack = this.editingFactoryPack();
+    if (!this.canManage() || this.savingPack() || !pack) return;
+    this.mutationError.set(null);
+    this.mutationSuccess.set(null);
+    this.savingPack.set(true);
+    this.service.resetPackPermissions(pack.id).subscribe({
+      next: () => {
+        this.savingPack.set(false);
+        this.mutationSuccess.set('organization.permissions.packReset');
         this.cancelEdit();
         this.packs.reload();
       },

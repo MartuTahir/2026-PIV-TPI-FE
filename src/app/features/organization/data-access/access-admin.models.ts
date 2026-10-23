@@ -30,6 +30,8 @@ export interface PermissionPack {
   readonly descriptionEs?: string;
   readonly descriptionEn?: string;
   readonly defaultForRole?: PermissionRole | boolean | null;
+  /** True when the caller's organization overrides this factory pack. */
+  readonly customized?: boolean;
 }
 
 export type PermissionSourceType = 'ROLE_PACK' | 'PACK' | 'DIRECT';

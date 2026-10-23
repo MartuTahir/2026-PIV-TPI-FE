@@ -132,6 +132,11 @@ export class AccessAdminService {
     return this.http.put<void, { permissions: readonly string[] }>(endpoint, { permissions });
   }
 
+  /** Drops the organization's customization of a factory pack. */
+  resetPackPermissions(packId: string): Observable<void> {
+    return this.http.delete<void>(API.organizationPackPermissions(packId));
+  }
+
   deleteOrganizationPack(packId: string): Observable<void> {
     return this.deletePack('organization', packId);
   }

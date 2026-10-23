@@ -46,6 +46,18 @@ const defaultOrganizationPack = {
   name: 'Observador predeterminado',
   defaultForRole: 'STUDENT' as const,
 };
+const factoryPack = {
+  ...organizationPack,
+  id: 'factory-professor',
+  key: 'PROFESSOR',
+  name: 'PROFESSOR',
+  kind: 'SYSTEM',
+  holderKind: 'ORGANIZATION',
+  organizationId: null,
+  permissions: ['users.courses.read'],
+  defaultForRole: true,
+  customized: false,
+};
 const platformPack = {
   ...organizationPack,
   id: 'platform-pack',
@@ -87,6 +99,7 @@ describe('PermissionsAdminPageComponent', () => {
   let createPack: ReturnType<typeof vi.fn>;
   let updatePermissions: ReturnType<typeof vi.fn>;
   let deletePack: ReturnType<typeof vi.fn>;
+  let resetPack: ReturnType<typeof vi.fn>;
   let setPackDefault: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -101,6 +114,7 @@ describe('PermissionsAdminPageComponent', () => {
     createPack = vi.fn(() => of(organizationPack));
     updatePermissions = vi.fn(() => of(undefined));
     deletePack = vi.fn(() => of(undefined));
+    resetPack = vi.fn(() => of(undefined));
     setPackDefault = vi.fn(() => of(undefined));
     const paramMap = convertToParamMap({ slug: 'uba' });
     TestBed.configureTestingModule({
@@ -126,6 +140,7 @@ describe('PermissionsAdminPageComponent', () => {
             createPack,
             updatePackPermissions: updatePermissions,
             deletePack,
+            resetPackPermissions: resetPack,
             setPackDefault,
           },
         },
@@ -216,6 +231,48 @@ describe('PermissionsAdminPageComponent', () => {
     expect(updatePermissions).toHaveBeenCalledWith('organization', 'org-pack', [
       'users.courses.read',
     ]);
+  });
+
+  it('lets an administrator edit a factory pack but not delete it', () => {
+    organizationPacks.value.set([factoryPack, organizationPack]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      startEdit: (pack: typeof factoryPack) => void;
+      savePack: () => void;
+      selectedPermissionCodes: ReturnType<typeof signal<string[]>>;
+      canEditPack: (pack: typeof factoryPack) => boolean;
+      isCustomPack: (pack: typeof factoryPack) => boolean;
+    };
+    expect(component.canEditPack(factoryPack)).toBe(true);
+    expect(component.isCustomPack(factoryPack)).toBe(false);
+
+    component.startEdit(factoryPack);
+    component.selectedPermissionCodes.set([]);
+    fixture.detectChanges();
+    expect(root().querySelector('generic-drawer')?.textContent).not.toContain(
+      'Restaurar permisos de fábrica',
+    );
+    component.selectedPermissionCodes.set(['users.courses.read']);
+    component.savePack();
+
+    expect(updatePermissions).toHaveBeenCalledWith('organization', 'factory-professor', [
+      'users.courses.read',
+    ]);
+    expect(deletePack).not.toHaveBeenCalled();
+  });
+
+  it('restores the factory permissions of a customized factory pack', () => {
+    organizationPacks.value.set([{ ...factoryPack, customized: true }]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      startEdit: (pack: typeof factoryPack) => void;
+    };
+    component.startEdit({ ...factoryPack, customized: true });
+    fixture.detectChanges();
+    clickByText(root(), 'generic-drawer generic-button', 'Restaurar permisos de fábrica');
+
+    expect(resetPack).toHaveBeenCalledWith('factory-professor');
+    expect(root().textContent).toContain('El pack volvió a los permisos de fábrica.');
   });
 
   it('does not offer deletion for a pack from another scope', () => {

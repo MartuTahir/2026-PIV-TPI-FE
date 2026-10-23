@@ -224,7 +224,7 @@
                               </span>
                             }
                           </div>
-                          @if (canManage() && isCustomPack(pack)) {
+                          @if (canEditPack(pack)) {
                             <div class="pack-actions">
                               @if (canSetPackDefault(pack)) {
                                 <generic-tooltip
@@ -247,13 +247,15 @@
                               >
                                 {{ 'organization.permissions.editPack' | t }}
                               </generic-button>
-                              <generic-button
-                                variant="danger"
-                                size="sm"
-                                (click)="requestDelete(pack)"
-                              >
-                                {{ 'organization.permissions.deletePack' | t }}
-                              </generic-button>
+                              @if (isCustomPack(pack)) {
+                                <generic-button
+                                  variant="danger"
+                                  size="sm"
+                                  (click)="requestDelete(pack)"
+                                >
+                                  {{ 'organization.permissions.deletePack' | t }}
+                                </generic-button>
+                              }
                             </div>
                           }
                           <generic-disclosure
@@ -301,7 +303,7 @@
                   <!-- The table action list is shared across rows; this cell hides controls that do not apply to built-in packs. -->
                   <ng-template genericTableCell="actions" let-row>
                     @if (packFromRow(row); as pack) {
-                      @if (canManage() && isCustomPack(pack)) {
+                      @if (canEditPack(pack)) {
                         <div class="pack-actions">
                           @if (canSetPackDefault(pack)) {
                             <generic-tooltip
@@ -320,9 +322,15 @@
                           <generic-button variant="secondary" size="sm" (click)="startEdit(pack)">
                             {{ 'organization.permissions.editPack' | t }}
                           </generic-button>
-                          <generic-button variant="danger" size="sm" (click)="requestDelete(pack)">
-                            {{ 'organization.permissions.deletePack' | t }}
-                          </generic-button>
+                          @if (isCustomPack(pack)) {
+                            <generic-button
+                              variant="danger"
+                              size="sm"
+                              (click)="requestDelete(pack)"
+                            >
+                              {{ 'organization.permissions.deletePack' | t }}
+                            </generic-button>
+                          }
                         </div>
                       }
                     }
@@ -497,6 +505,15 @@
         >
           {{ 'common.actions.cancel' | t }}
         </generic-button>
+        @if (editingFactoryPack()?.customized) {
+          <generic-button
+            variant="secondary"
+            [disabled]="savingPack()"
+            (click)="resetFactoryPack()"
+          >
+            {{ 'organization.permissions.resetPackAction' | t }}
+          </generic-button>
+        }
         <generic-button variant="primary" [disabled]="savingPack()" (click)="savePack()">
           {{
             (savingPack()

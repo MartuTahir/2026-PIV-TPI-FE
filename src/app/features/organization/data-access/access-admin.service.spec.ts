@@ -194,6 +194,21 @@ describe('AccessAdminService', () => {
     remove.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('edits a factory pack and restores its factory permissions through the pack permissions route', () => {
+    service
+      .updatePackPermissions('organization', 'student-pack', ['users.courses.read'])
+      .subscribe();
+    const update = http.expectOne(API.organizationPackPermissions('student-pack'));
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toEqual({ permissions: ['users.courses.read'] });
+    update.flush(null, { status: 204, statusText: 'No Content' });
+
+    service.resetPackPermissions('student-pack').subscribe();
+    const reset = http.expectOne(API.organizationPackPermissions('student-pack'));
+    expect(reset.request.method).toBe('DELETE');
+    reset.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('sets a role default through the matching organization or platform route', () => {
     service.setPackDefault('organization', 'org-pack', 'GESTOR').subscribe();
     const organizationRequest = http.expectOne(API.organizationPackDefault('org-pack'));

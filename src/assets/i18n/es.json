@@ -19650,6 +19650,8 @@
         "unknownPermission": "Ese permiso no está disponible. Actualizá la página e intentá de nuevo."
       },
       "packUpdated": "Se actualizaron los permisos del pack.",
+      "resetPackAction": "Restaurar permisos de fábrica",
+      "packReset": "El pack volvió a los permisos de fábrica.",
       "permissionPlaceholder": "Elegí un permiso",
       "settingDefault": "Guardando…",
       "assignedPacksDescription": "Packs que aportan permisos a esta cuenta.",

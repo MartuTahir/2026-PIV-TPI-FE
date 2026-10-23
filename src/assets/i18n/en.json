@@ -19650,6 +19650,8 @@
         "unknownPermission": "That permission is unavailable. Refresh the page and try again."
       },
       "packUpdated": "The pack permissions were updated.",
+      "resetPackAction": "Restore factory permissions",
+      "packReset": "The pack went back to its factory permissions.",
       "permissionPlaceholder": "Choose a permission",
       "settingDefault": "Saving…",
       "assignedPacksDescription": "Packs that provide permissions to this account.",
