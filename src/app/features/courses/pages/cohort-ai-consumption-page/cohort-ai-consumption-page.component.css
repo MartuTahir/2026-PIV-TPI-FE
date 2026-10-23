@@ -15,11 +15,6 @@ section,
   min-width: 0;
 }
 
-h1 {
-  font-size: var(--fs-h1);
-  margin-block: var(--space-2);
-}
-
 h2 {
   font-size: var(--fs-h2);
   margin-block: var(--space-3);
@@ -28,12 +23,6 @@ h2 {
 .muted {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-body);
-}
-
-.eyebrow {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  margin: 0;
 }
 
 .metrics {

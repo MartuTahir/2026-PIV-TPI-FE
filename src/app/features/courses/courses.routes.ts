@@ -6,6 +6,7 @@ import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -334,7 +335,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'ai-consumption',
         title: titleOf('courses.routes.aiConsumption.title'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
         loadComponent: () =>
           import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
             m => m.CohortAiConsumptionPageComponent,

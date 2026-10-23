@@ -13602,6 +13602,14 @@
       "ARCHIVED": "Archived"
     },
     "aiConsumption": {
+      "resumeTopUp": "A previous top-up of {{ amount }} per student has {{ completed }} confirmed and {{ pending }} pending recipients. Continuing retries only pending recipients without crediting confirmed students again.",
+      "resumeAdd": "Continue pending top-up",
+      "pendingRunChanged": "A top-up is pending. Keep its amount and recipients to continue without duplicating credits.",
+      "formerStudent": "Student outside the current roster",
+      "formerStudentReason": "Historical allocation: absent from the current roster and ineligible for new allocations.",
+      "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
+      "idempotencyConflict": "The operation is still in progress or its key was used with different data. Check its result before retrying.",
+      "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
       "title": "AI usage and budget",
       "description": "Review course usage and manage your students' budgets.",
       "overview": "Course budget",

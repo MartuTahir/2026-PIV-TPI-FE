@@ -28,7 +28,7 @@ import {
   GenericStat,
   GenericTable,
   GenericTableCell,
-  GenericTableRow,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -38,12 +38,15 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import {
+  COURSE_AI_BULK_LIMIT,
+  type CourseAiQuery,
   courseAiAllocation,
   courseAiCoversMinimum,
-  CourseAiQuery,
   courseAiDefaultRange,
   courseAiRangeError,
 } from '../../data-access/course-ai-consumption.models';
+import { isParticipantActive } from '../../data-access/cohort-groups.models';
+import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { domainLabelKey } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
@@ -51,6 +54,7 @@ import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/d
 
 interface TopUpRun {
   fingerprint: string;
+  amount: string;
   keys: ReadonlyMap<string, string>;
   completed: ReadonlySet<string>;
 }
@@ -59,10 +63,22 @@ interface Row extends GenericTableRow {
   id: string;
   name: string;
   active: boolean;
+  rosterMissing: boolean;
   allocated: string | null;
   consumed: string | null;
   remaining: string | null;
 }
+interface RankedRow extends Row {
+  allocatedRank: number;
+  consumedRank: number;
+  remainingRank: number;
+}
+const RANK_TO_AMOUNT = {
+  allocatedRank: 'allocated',
+  consumedRank: 'consumed',
+  remainingRank: 'remaining',
+} as const;
+
 @Component({
   selector: 'app-cohort-ai-consumption-page',
   standalone: true,
@@ -116,13 +132,16 @@ export class CohortAiConsumptionPageComponent {
   readonly to = signal(courseAiDefaultRange().to);
   readonly range = signal(courseAiDefaultRange());
   readonly rangeError = signal(false);
+  readonly invalidRangeField = signal<'from' | 'to' | null>(null);
+  private readonly toControl = viewChild<GenericInput, ElementRef<HTMLElement>>('toControl', {
+    read: ElementRef,
+  });
   readonly query = computed<CourseAiQuery | undefined>(() =>
     this.cohortId()
       ? {
           cohortId: this.cohortId()!,
           ...this.range(),
           includeNonAi: false,
-          granularity: 'day' as const,
         }
       : undefined,
   );
@@ -152,12 +171,19 @@ export class CohortAiConsumptionPageComponent {
       return this.t('positiveAmount');
     if (change.belowMinimum) return this.t('minimum');
     if (!this.canAssign()) return this.t('unavailable');
-    if (change.count > 500) return this.t('tooMany');
+    if (
+      this.editing()?.mode === 'add' &&
+      this.topUpRun() &&
+      this.topUpRun()?.fingerprint !== this.batchFingerprint(change.amount)
+    )
+      return this.t('pendingRunChanged');
+    if (change.count > COURSE_AI_BULK_LIMIT) return this.t('tooMany');
     return change.delta > this.units(this.budget.value()?.availableUsd ?? '0')
       ? this.t('insufficient')
       : '';
   });
-  readonly skeletonRows = Array.from({ length: 10 }, (_, index) => index);
+  readonly pageSize = 10;
+  readonly skeletonRows = Array.from({ length: this.pageSize }, (_, index) => index);
   readonly search = signal('');
   readonly page = signal(0);
   readonly sort = signal<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null);
@@ -176,18 +202,37 @@ export class CohortAiConsumptionPageComponent {
     const allocations = new Map(
       (this.assignments.value()?.items ?? []).map(row => [row.studentId, row]),
     );
-    return (this.roster.value()?.content ?? []).map(student => {
+    const participants = this.roster.value()?.content ?? [];
+    const participantIds = new Set(participants.map(student => student.userId));
+    const rows: Row[] = participants.map(student => {
       const allocation = allocations.get(student.userId);
       return {
         id: student.userId,
-        name: student.fullName ?? [student.firstName, student.lastName].join(' '),
-        active: student.status === 'ACTIVE' || student.status === 'VALIDATED',
+        name: getParticipantDisplayName(student).trim() || '—',
+        active: isParticipantActive(student),
+        rosterMissing: false,
         allocated: allocation?.allocatedUsd ?? null,
         consumed: allocation?.consumedUsd ?? null,
         remaining: allocation?.remainingUsd ?? null,
       };
     });
+    // Historical allocations still count in the pool even when Courses no longer returns the student.
+    // Keep them visible and read-only; never infer current membership from a money record.
+    for (const allocation of allocations.values()) {
+      if (participantIds.has(allocation.studentId)) continue;
+      rows.push({
+        id: allocation.studentId,
+        name: this.t('formerStudent'),
+        active: false,
+        rosterMissing: true,
+        allocated: allocation.allocatedUsd,
+        consumed: allocation.consumedUsd,
+        remaining: allocation.remainingUsd,
+      });
+    }
+    return rows;
   });
+  readonly historicalCount = computed(() => this.allRows().filter(row => row.rosterMissing).length);
   readonly activeRows = computed(() => this.allRows().filter(row => row.active));
   readonly filtered = computed(() => {
     const normalize = (value: string): string =>
@@ -210,7 +255,11 @@ export class CohortAiConsumptionPageComponent {
       return (x < y ? -1 : x > y ? 1 : 0) * (order.direction === 'asc' ? 1 : -1);
     });
   });
-  readonly rows = computed(() => {
+  // GenericTable sorts its sortable columns too. Numeric ranks preserve exact decimal order
+  // without converting money to floating point; separate keys keep the original amounts intact.
+  // Filtering/sorting spans the whole roster; only one page reaches the kit, using the same
+  // pageSize as its internal pager so the external cohort pager remains the only visible one.
+  readonly rows = computed<RankedRow[]>(() => {
     const keys = ['allocated', 'consumed', 'remaining'] as const;
     const ranks = new Map<SortKey, Map<string, number>>();
     for (const key of keys) {
@@ -227,18 +276,16 @@ export class CohortAiConsumptionPageComponent {
       ranks.set(key, new Map(values.map((value, index) => [value, index])));
     }
     return this.filtered()
-      .slice(this.page() * 10, this.page() * 10 + 10)
+      .slice(this.page() * this.pageSize, (this.page() + 1) * this.pageSize)
       .map(row => {
         const unknownRank = this.sort()?.direction === 'desc' ? -1 : Number.MAX_SAFE_INTEGER;
         return {
           ...row,
-          displayAllocated: row.allocated,
-          displayConsumed: row.consumed,
-          displayRemaining: row.remaining,
-          allocated:
+          allocatedRank:
             row.allocated === null ? unknownRank : ranks.get('allocated')!.get(row.allocated)!,
-          consumed: row.consumed === null ? unknownRank : ranks.get('consumed')!.get(row.consumed)!,
-          remaining:
+          consumedRank:
+            row.consumed === null ? unknownRank : ranks.get('consumed')!.get(row.consumed)!,
+          remainingRank:
             row.remaining === null ? unknownRank : ranks.get('remaining')!.get(row.remaining)!,
         };
       });
@@ -246,7 +293,7 @@ export class CohortAiConsumptionPageComponent {
   readonly columns = computed(() => [
     { key: 'name', header: this.t('student') },
     ...(['allocated', 'consumed', 'remaining'] as const).map(key => ({
-      key,
+      key: `${key}Rank`,
       header: this.t(key),
       sortable: true,
       align: 'right' as const,
@@ -257,7 +304,7 @@ export class CohortAiConsumptionPageComponent {
     ['domain', 'calls', 'cost'].map(key => ({
       key,
       header: this.t(key),
-      align: key === 'domain' || key === 'provider' ? ('left' as const) : ('right' as const),
+      align: this.columnAlignment(key),
     })),
   );
   readonly domainRows = computed(() =>
@@ -273,7 +320,7 @@ export class CohortAiConsumptionPageComponent {
     ['provider', 'cost'].map(key => ({
       key,
       header: this.t(key),
-      align: key === 'domain' || key === 'provider' ? ('left' as const) : ('right' as const),
+      align: this.columnAlignment(key),
     })),
   );
   readonly providerRows = computed(() =>
@@ -319,6 +366,16 @@ export class CohortAiConsumptionPageComponent {
   readonly allocationHelp = computed(() =>
     this.t(this.editing()?.mode === 'add' ? 'addHint' : 'replaceHint').split(/(?<=[.!?])\s+/),
   );
+  readonly pendingTopUpMessage = computed(() => {
+    const run = this.topUpRun();
+    return run
+      ? this.t('resumeTopUp', {
+          amount: this.money(run.amount),
+          completed: run.completed.size,
+          pending: run.keys.size - run.completed.size,
+        })
+      : '';
+  });
   readonly confirmation = computed(() => {
     const change = this.previewChange();
     if (!change) return '';
@@ -352,52 +409,89 @@ export class CohortAiConsumptionPageComponent {
       this.page.set(0);
     });
   }
+  private columnAlignment(key: string): 'left' | 'right' {
+    return key === 'domain' || key === 'provider' ? 'left' : 'right';
+  }
+  /** Resolve page copy through the active institutional dictionary. */
   t(key: string, params?: Record<string, string | number>): string {
     return this.i18n.t(`courses.aiConsumption.${key}`, params);
   }
+  /** Format known costs while preserving the explicit unknown state. */
   money(value: string | null | undefined): string {
     return value == null ? this.t('unknown') : formatUsd(value, this.i18n.locale());
   }
+  /** Scale backend USD strings to eight-decimal integer units for exact comparisons. */
   private units(value: string): bigint {
     const [whole, decimals = ''] = value.split('.');
     return BigInt(whole + decimals.slice(0, 8).padEnd(8, '0'));
   }
+  /** Restore the signed eight-decimal scale: one integer digit plus eight fraction digits. */
   deltaMoney(value: bigint): string {
     const sign = value < 0n ? '-' : '';
     const text = (value < 0n ? -value : value).toString().padStart(9, '0');
     return this.money(`${sign}${text.slice(0, -8)}.${text.slice(-8)}`);
   }
+  /** Editing clears the previous submitted error without changing the applied query. */
+  setDate(field: 'from' | 'to', value: string): void {
+    this[field].set(value);
+    this.rangeError.set(false);
+    this.invalidRangeField.set(null);
+  }
+  /** Apply only a valid UTC range and focus the field that needs correction. */
   applyRange(): void {
-    this.rangeError.set(!!courseAiRangeError(this.from(), this.to()));
-    if (this.rangeError()) {
+    const error = courseAiRangeError(this.from(), this.to());
+    this.rangeError.set(error !== null);
+    if (error) {
+      const field = courseAiRangeError(this.from(), this.from()) === 'invalidDate' ? 'from' : 'to';
+      this.invalidRangeField.set(field);
       afterNextRender(
-        () => this.fromControl()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+        () =>
+          (field === 'from' ? this.fromControl() : this.toControl())?.nativeElement
+            .querySelector<HTMLInputElement>('input')
+            ?.focus(),
         { injector: this.injector },
       );
       return;
     }
+    this.invalidRangeField.set(null);
     this.range.set({ from: this.from(), to: this.to() });
   }
+  /** The kit emits asc first; this page intentionally starts each monetary column at desc. */
   onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
-    if (!['allocated', 'consumed', 'remaining'].includes(event.key)) return;
-    const key = event.key as SortKey;
+    const key = RANK_TO_AMOUNT[event.key as keyof typeof RANK_TO_AMOUNT];
+    if (!key) return;
     const direction =
       this.sort()?.key === key && this.sort()?.direction === 'desc' ? 'asc' : 'desc';
     this.sort.set({ key, direction });
     this.page.set(0);
-    this.table()?.sortKey.set(key);
+    this.table()?.sortKey.set(`${key}Rank`);
     this.table()?.sortDir.set(direction);
   }
+  /** Reopening a partial top-up restores its amount and keeps its pending operation visible. */
   edit(mode: 'single' | 'replace' | 'add', id?: string): void {
     if (!this.aiEnabled() || !this.canAssign() || this.saving()) return;
     const row = this.allRows().find(item => item.id === id);
     if (mode === 'single' && !row?.active) return;
     this.submitted.set(false);
     this.editing.set({ mode, id, name: row?.name });
-    this.amount.set(mode === 'single' ? (row?.allocated ?? '') : '');
+    this.amount.set(
+      mode === 'single'
+        ? (row?.allocated ?? '')
+        : mode === 'add'
+          ? (this.topUpRun()?.amount ?? '')
+          : '',
+    );
     this.formError.set('');
     this.saved.set('');
   }
+  /** Close only the editor: pending keys must survive cancel to prevent duplicate credits. */
+  closeEditor(): void {
+    if (this.saving()) return;
+    this.editing.set(null);
+    this.confirm.set(false);
+    this.formError.set('');
+  }
+  /** Move the single cohort pager and announce its visible range. */
   changePage(page: number): void {
     this.page.set(page);
     afterNextRender(
@@ -405,8 +499,8 @@ export class CohortAiConsumptionPageComponent {
         this.heading()?.nativeElement.focus();
         void this.announcer.announce(
           this.t('pageAnnouncement', {
-            first: page * 10 + 1,
-            last: Math.min((page + 1) * 10, this.filtered().length),
+            first: page * this.pageSize + 1,
+            last: Math.min((page + 1) * this.pageSize, this.filtered().length),
             total: this.filtered().length,
           }),
         );
@@ -414,17 +508,21 @@ export class CohortAiConsumptionPageComponent {
       { injector: this.injector },
     );
   }
+  /** Reload the lifetime course budget. */
   retryBudget(): void {
     this.budget.reload();
   }
+  /** Reload both analytics queries with their current range. */
   retryAnalytics(): void {
     this.summary.reload();
     this.domains.reload();
   }
+  /** Reload roster and assignments together. */
   retryStudents(): void {
     this.assignments.reload();
     this.roster.reload();
   }
+  /** Hide retries for permission errors rather than reporting an empty successful result. */
   isDenied(error: unknown): boolean {
     return (
       (error instanceof HttpErrorResponse
@@ -434,6 +532,7 @@ export class CohortAiConsumptionPageComponent {
           : 0) === 403
     );
   }
+  /** Distinguish economic capacity from conflicting or in-flight idempotency keys. */
   describeError(error: unknown): string {
     const status =
       error instanceof HttpErrorResponse
@@ -441,16 +540,26 @@ export class CohortAiConsumptionPageComponent {
         : error instanceof ApiError
           ? error.problem.status
           : 0;
-    return this.t(
-      status === 403
-        ? 'denied'
-        : status === 409
-          ? 'insufficient'
-          : status === 422
-            ? 'minimum'
-            : 'unavailable',
-    );
+    if (status === 409) {
+      const problem: unknown =
+        error instanceof ApiError
+          ? error.problem
+          : error instanceof HttpErrorResponse
+            ? error.error
+            : null;
+      const fields =
+        typeof problem === 'object' && problem !== null ? (problem as Record<string, unknown>) : {};
+      const codes = [fields['type'], fields['code'], fields['error']]
+        .filter((value): value is string => typeof value === 'string')
+        .map(value => value.toLowerCase());
+      if (codes.some(code => code.includes('idempotency'))) return this.t('idempotencyConflict');
+      if (codes.some(code => code.includes('budget_exceeded') || code.includes('budget-exceeded')))
+        return this.t('insufficient');
+      return this.t('conflict');
+    }
+    return this.t(status === 403 ? 'denied' : status === 422 ? 'minimum' : 'unavailable');
   }
+  /** Validate the draft before asking for an explicit write confirmation. */
   review(): void {
     this.submitted.set(true);
     this.formError.set('');
@@ -463,6 +572,8 @@ export class CohortAiConsumptionPageComponent {
     }
     this.confirm.set(true);
   }
+  // Cohort, normalized amount and recipient set define one intent. Order changes do not.
+  // Reuse each UUID after uncertain responses; successful students never receive it twice.
   private batchFingerprint(amount: string): string {
     return JSON.stringify({
       cohort: this.cohortId(),
@@ -473,6 +584,7 @@ export class CohortAiConsumptionPageComponent {
     });
   }
 
+  /** Execute the confirmed command; late responses from a previous cohort are ignored. */
   save(): void {
     this.confirm.set(false);
     const change = this.previewChange();
@@ -489,6 +601,8 @@ export class CohortAiConsumptionPageComponent {
             .sort();
     this.saving.set(true);
     this.formError.set('');
+    // Credits are per student, not atomic as a group. Retain the run until all replies succeed;
+    // closing/reopening shows its progress and resumes only unconfirmed recipients.
     if (edit.mode === 'add') {
       const fingerprint = this.batchFingerprint(change.amount);
       const previous = this.topUpRun();
@@ -497,6 +611,7 @@ export class CohortAiConsumptionPageComponent {
           ? previous
           : {
               fingerprint,
+              amount: change.amount,
               keys: new Map(ids.map(id => [id, crypto.randomUUID()])),
               completed: new Set<string>(),
             };

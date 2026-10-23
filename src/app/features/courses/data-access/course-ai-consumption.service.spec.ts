@@ -9,7 +9,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { CourseAiQuery } from './course-ai-consumption.models';
+import type { CourseAiQuery } from './course-ai-consumption.models';
 import { CourseAiConsumptionService } from './course-ai-consumption.service';
 
 const BASE = '/api/llm/courses/cohort-1';
@@ -17,7 +17,6 @@ const QUERY: CourseAiQuery = {
   cohortId: 'cohort-1',
   from: '2026-10-01',
   to: '2026-10-22',
-  granularity: 'week',
   includeNonAi: true,
 };
 
@@ -65,20 +64,17 @@ describe('CourseAiConsumptionService', () => {
     expect(resource.value()?.courseCohortId).toBe('cohort-1');
   });
 
-  it('queries domains and UTC timeseries with the selected granularity', () => {
+  it('queries domain aggregates with the cohort filters', () => {
     start(() => service.domainsResource(() => QUERY));
-    start(() => service.timeseriesResource(() => QUERY));
-    http.expectOne(req => req.url === `${BASE}/ai-consumption/domains`).flush({ items: [] });
-    const request = http.expectOne(req => req.url === `${BASE}/ai-consumption/timeseries`);
-    expect(request.request.params.get('granularity')).toBe('week');
+    const request = http.expectOne(req => req.url === `${BASE}/ai-consumption/domains`);
+    expect(request.request.params.get('from')).toBe(QUERY.from);
     expect(request.request.params.get('include_non_ai')).toBe('true');
-    request.flush({ points: [] });
+    request.flush({ items: [] });
   });
 
   it('does not fetch any endpoint without an authorized cohort context', () => {
     start(() => service.summaryResource(() => undefined));
     start(() => service.domainsResource(() => undefined));
-    start(() => service.timeseriesResource(() => undefined));
     start(() => service.budgetResource(() => undefined));
     start(() => service.studentsResource(() => undefined));
     http.expectNone(() => true);

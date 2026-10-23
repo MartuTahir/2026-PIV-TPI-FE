@@ -1,7 +1,7 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, ResourceRef, inject, resource } from '@angular/core';
+import { HttpContext, HttpErrorResponse, type HttpResourceRef } from '@angular/common/http';
+import { Injectable, type ResourceRef, inject, resource } from '@angular/core';
 import {
-  Observable,
+  type Observable,
   catchError,
   firstValueFrom,
   from,
@@ -13,17 +13,15 @@ import {
   toArray,
 } from 'rxjs';
 
-import { HttpErrorResponse } from '@angular/common/http';
-import { CohortParticipantPageResponse } from './cohort-participant.models';
+import type { CohortParticipantPageResponse } from './cohort-participant.models';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import {
+import type {
   CourseAiBudget,
   CourseAiDomains,
   CourseAiQuery,
   CourseAiSummary,
-  CourseAiTimeseries,
   CourseStudentBudgets,
 } from './course-ai-consumption.models';
 
@@ -54,13 +52,6 @@ export class CourseAiConsumptionService {
     query: () => CourseAiQuery | undefined,
   ): HttpResourceRef<CourseAiDomains | undefined> {
     return this.usageResource<CourseAiDomains>(query, '/domains');
-  }
-
-  /** Calendar series explicitly sends the selected granularity. */
-  timeseriesResource(
-    query: () => CourseAiQuery | undefined,
-  ): HttpResourceRef<CourseAiTimeseries | undefined> {
-    return this.usageResource<CourseAiTimeseries>(query, '/timeseries');
   }
 
   /** Budget is lifetime/informative, independent of the analytics date range. */
@@ -199,7 +190,6 @@ export class CourseAiConsumptionService {
         to: current.to,
         include_non_ai: current.includeNonAi,
       };
-      if (suffix === '/timeseries') params['granularity'] = current.granularity;
       return {
         url: `${this.base(current.cohortId)}/ai-consumption${suffix}`,
         params,

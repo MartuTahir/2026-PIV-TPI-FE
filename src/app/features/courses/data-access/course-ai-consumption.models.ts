@@ -2,9 +2,13 @@ import type {
   ConsumptionPeriod,
   CourseBudget,
   DomainsConsumption,
-  Granularity,
 } from '../../admin/slices/17-ai-consumption/data-access/ai-consumption.models';
 import type { DecimalUsd } from '../../admin/slices/17-ai-consumption/data-access/decimal-usd';
+
+/** Maximum recipients of one atomic allocation, defined by llm-service OpenAPI
+ * /courses/{course_cohort_id}/ai-budget/students/bulk (also the UI batch-size limit).
+ */
+export const COURSE_AI_BULK_LIMIT = 500;
 
 /** Physical usage totals; amounts remain exact decimal strings. */
 export interface CourseAiUsage {
@@ -21,17 +25,6 @@ export interface CourseAiSummary extends CourseAiUsage {
   includeNonAi: boolean;
   estimated: boolean;
   providers: (CourseAiUsage & { provider: string })[];
-}
-
-/** A complete calendar series; current periods may be partial. */
-export interface CourseAiTimeseries {
-  period: ConsumptionPeriod;
-  includeNonAi: boolean;
-  estimated: boolean;
-  granularity: Granularity;
-  timezone: string;
-  domain: string | null;
-  points: (CourseAiUsage & { periodStart: string; periodEnd: string; isPartial: boolean })[];
 }
 
 /** Existing informative allocation; not an incremental top-up or a financial charge. */
@@ -62,7 +55,6 @@ export interface CourseAiQuery {
   from: string;
   to: string;
   includeNonAi: boolean;
-  granularity: Granularity;
 }
 
 export type CourseAiDomains = DomainsConsumption;
@@ -99,21 +91,6 @@ function isoDay(value: string): number | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
     ? date.getTime()
     : null;
-}
-
-/** Sum known costs at their reported precision, including sub-cent provider costs. */
-export function courseAiCumulativeCosts(costs: readonly string[]): (string | null)[] {
-  const scale = Math.max(4, ...costs.map(cost => cost.split('.')[1]?.length ?? 0));
-  let total = 0n;
-  let known = true;
-  return costs.map(cost => {
-    if (!/^\d+(?:\.\d+)?$/.test(cost)) known = false;
-    if (!known) return null;
-    const [integer, fraction = ''] = cost.split('.');
-    total += BigInt(integer + fraction.padEnd(scale, '0'));
-    const digits = total.toString().padStart(scale + 1, '0');
-    return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
-  });
 }
 
 /** Compare a four-decimal allocation with a minimum that may have provider precision. */

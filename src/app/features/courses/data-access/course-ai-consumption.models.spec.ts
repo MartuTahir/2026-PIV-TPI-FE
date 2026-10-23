@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   courseAiCoversMinimum,
-  courseAiCumulativeCosts,
   courseAiAllocation,
   courseAiDefaultRange,
   courseAiRangeError,
@@ -45,19 +44,6 @@ describe('course AI input validation', () => {
       expect(courseAiAllocation(value)).toBeNull();
     },
   );
-});
-
-describe('course cost accumulation', () => {
-  it('preserves provider precision beyond four decimal places', () => {
-    expect(courseAiCumulativeCosts(['0.00000001', '0.00009999', '1.0000'])).toEqual([
-      '0.00000001',
-      '0.00010000',
-      '1.00010000',
-    ]);
-  });
-  it('never silently skips an unrecognized amount', () => {
-    expect(courseAiCumulativeCosts(['1.00', 'unknown', '2.00'])).toEqual(['1.0000', null, null]);
-  });
 });
 
 describe('allocation minimum precision', () => {

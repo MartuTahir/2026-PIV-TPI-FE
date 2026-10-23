@@ -7,6 +7,7 @@ import { TokenStoreService } from '../../core/services/token-store.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
@@ -53,7 +54,11 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      expect(child?.canActivate).toEqual([cohortProfessorGuard]);
+      expect(child?.canActivate).toEqual(
+        subroute === 'ai-consumption'
+          ? [cohortProfessorGuard, cohortAiEnabledGuard]
+          : [cohortProfessorGuard],
+      );
     }
   });
 

@@ -13602,6 +13602,14 @@
       "ARCHIVED": "Archivados"
     },
     "aiConsumption": {
+      "resumeTopUp": "Hay una recarga anterior de {{ amount }} por alumno: {{ completed }} confirmados y {{ pending }} pendientes. Al continuar se reintentará solo a los pendientes; no se volverá a acreditar a quienes ya recibieron el saldo.",
+      "resumeAdd": "Continuar recarga pendiente",
+      "pendingRunChanged": "Hay una recarga pendiente. Conservá su importe y sus destinatarios para continuarla sin duplicar créditos.",
+      "formerStudent": "Alumno fuera del padrón actual",
+      "formerStudentReason": "Asignación histórica: no figura en el padrón actual y no recibe nuevas asignaciones.",
+      "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
+      "idempotencyConflict": "La operación sigue en curso o su clave se utilizó con otros datos. Revisá el resultado antes de reintentar.",
+      "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
       "title": "Consumo y presupuesto de IA",
       "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos.",
       "overview": "Presupuesto del curso",

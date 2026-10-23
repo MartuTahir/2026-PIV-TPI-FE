@@ -5,13 +5,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import {
   CourseAiBudget,
   CourseAiDomains,
   CourseAiSummary,
-  CourseAiTimeseries,
   CourseStudentBudgets,
 } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -29,15 +29,13 @@ describe('CohortAiConsumptionPageComponent', () => {
   const usage = { calls: 2, tokensIn: 20, tokensOut: 10, costUsd: '0.0001' };
   const summary = fakeResource<CourseAiSummary | undefined>(undefined);
   const domains = fakeResource<CourseAiDomains | undefined>(undefined);
-  const series = fakeResource<CourseAiTimeseries | undefined>(undefined);
   const budget = fakeResource<CourseAiBudget | undefined>(undefined);
   const assignments = fakeResource<CourseStudentBudgets | undefined>(undefined);
   const roster = fakeResource<CohortParticipantPageResponse | undefined>(undefined);
-  const resources = [summary, domains, series, budget, assignments, roster];
+  const resources = [summary, domains, budget, assignments, roster];
   const service = {
     summaryResource: vi.fn(() => summary),
     domainsResource: vi.fn(() => domains),
-    timeseriesResource: vi.fn(() => series),
     budgetResource: vi.fn(() => budget),
     studentsResource: vi.fn(() => assignments),
     studentsRosterResource: vi.fn(() => roster),
@@ -64,15 +62,6 @@ describe('CohortAiConsumptionPageComponent', () => {
       providers: [{ provider: 'openai', ...usage }],
     });
     domains.value.set({ period, estimated: true, includeNonAi: false, items: [] });
-    series.value.set({
-      period,
-      estimated: true,
-      includeNonAi: false,
-      granularity: 'day',
-      timezone: 'UTC',
-      domain: null,
-      points: [{ ...usage, periodStart: '2026-10-22', periodEnd: '2026-10-22', isPartial: true }],
-    });
     budget.value.set({
       courseCohortId: 'c1',
       totalUsd: '20.0000',
@@ -220,7 +209,7 @@ describe('CohortAiConsumptionPageComponent', () => {
           ],
         },
     );
-    page.onSort({ key: 'allocated', direction: 'asc' });
+    page.onSort({ key: 'allocatedRank', direction: 'asc' });
     fixture.detectChanges();
     expect(page.filtered()[0].id).toBe('s2');
     expect(
@@ -228,7 +217,7 @@ describe('CohortAiConsumptionPageComponent', () => {
         .querySelector('th[aria-sort]')
         ?.getAttribute('aria-sort'),
     ).toBe('descending');
-    page.onSort({ key: 'allocated', direction: 'desc' });
+    page.onSort({ key: 'allocatedRank', direction: 'desc' });
     fixture.detectChanges();
     expect(page.filtered()[0].id).toBe('s1');
     expect(
@@ -259,6 +248,7 @@ describe('CohortAiConsumptionPageComponent', () => {
 
   it('renders the empty roster and no-consumption state honestly', () => {
     roster.value.update(value => value && { ...value, content: [], totalElements: 0 });
+    assignments.value.update(value => value && { ...value, items: [] });
     summary.value.update(value => value && { ...value, providers: [] });
     expect(text()).toContain('No se encontraron alumnos');
     expect(text()).toContain('No hay consumo registrado');
@@ -456,7 +446,7 @@ describe('CohortAiConsumptionPageComponent', () => {
     expect(budget.reload).not.toHaveBeenCalled();
     pending.complete();
   });
-  it.each(['ACTIVE', 'VALIDATED'])(
+  it.each(['ACTIVE', 'VALIDATED', 'CONFIRMED', 'ENROLLED', ' confirmed ', 'validated', 'active'])(
     'allows assignments for enrolled students with status %s',
     status => {
       const current = roster.value();
@@ -487,6 +477,223 @@ describe('CohortAiConsumptionPageComponent', () => {
       fixture.detectChanges();
       page.edit('single', 's1');
       expect(page.editing()).toBeNull();
+    },
+  );
+
+  it.each([
+    { fullName: '', firstName: undefined, lastName: undefined, expected: '—' },
+    { fullName: '   ', firstName: 'Bruno', lastName: undefined, expected: 'Bruno' },
+    { fullName: undefined, firstName: ' ', lastName: ' ', expected: '—' },
+  ])('uses the shared name fallback for $expected', ({ expected, ...names }) => {
+    roster.value.update(
+      value =>
+        value && {
+          ...value,
+          content: value.content.map(student =>
+            student.userId === 's1' ? { ...student, ...names } : student,
+          ),
+        },
+    );
+    expect(page.allRows().find(row => row.id === 's1')?.name).toBe(expected);
+    expect(text()).not.toContain('undefined');
+  });
+
+  it('retains off-roster allocations as read-only history and excludes them from bulk writes', () => {
+    assignments.value.update(
+      value =>
+        value && {
+          ...value,
+          items: [
+            ...value.items,
+            {
+              studentId: 'former',
+              allocatedUsd: '2.0000',
+              consumedUsd: '1.0000',
+              remainingUsd: '1.0000',
+              minimumUsd: '1.0000',
+            },
+          ],
+        },
+    );
+    expect(page.historicalCount()).toBe(1);
+    expect(page.rows().find(row => row.id === 'former')).toMatchObject({
+      active: false,
+      rosterMissing: true,
+      allocated: '2.0000',
+    });
+    expect(text()).toContain('Siguen contando en el presupuesto');
+    page.edit('single', 'former');
+    expect(page.editing()).toBeNull();
+    page.edit('replace');
+    page.amount.set('3');
+    page.review();
+    page.save();
+    expect(service.assignBulk).toHaveBeenCalledWith(
+      'c1',
+      ['s1', 's2'],
+      '3.0000',
+      expect.any(String),
+    );
+  });
+
+  it('sorts through real kit header clicks across pages while preserving exact monetary strings', () => {
+    const students = roster.value()!.content;
+    roster.value.update(
+      value =>
+        value && {
+          ...value,
+          content: Array.from({ length: 12 }, (_, index) => ({
+            ...students[0],
+            id: `membership-${index}`,
+            userId: `s${index}`,
+            fullName: `Alumno ${index}`,
+          })),
+          totalElements: 12,
+        },
+    );
+    assignments.value.update(
+      value =>
+        value && {
+          ...value,
+          items: Array.from({ length: 11 }, (_, index) => ({
+            studentId: `s${index}`,
+            allocatedUsd: `9007199254740993.${String(index).padStart(4, '0')}`,
+            consumedUsd: '0.0000',
+            remainingUsd: '0.0000',
+            minimumUsd: '0.0000',
+          })),
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const table = host.querySelector('section[aria-labelledby="students"] generic-table')!;
+    const header = Array.from(table.querySelectorAll<HTMLButtonElement>('th button')).find(button =>
+      button.textContent?.includes(page.t('allocated')),
+    )!;
+    const visibleNames = (): string[] =>
+      Array.from(table.querySelectorAll('tbody tr')).map(
+        row => row.querySelector('td')?.textContent?.trim() ?? '',
+      );
+    header.click();
+    fixture.detectChanges();
+    expect(visibleNames()[0]).toBe('Alumno 10');
+    expect(header.closest('th')?.getAttribute('aria-sort')).toBe('descending');
+    expect(page.rows()[0].allocated).toBe('9007199254740993.0010');
+    expect(typeof page.rows()[0].allocatedRank).toBe('number');
+    page.changePage(1);
+    fixture.detectChanges();
+    expect(visibleNames()).toEqual(['Alumno 0', 'Alumno 11']);
+    header.click();
+    fixture.detectChanges();
+    expect(page.page()).toBe(0);
+    expect(visibleNames()[0]).toBe('Alumno 0');
+    expect(header.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
+    expect(page.filtered().at(-1)?.allocated).toBeNull();
+    expect(
+      host.querySelectorAll('section[aria-labelledby="students"] generic-pagination'),
+    ).toHaveLength(1);
+  });
+
+  it('shows a partial top-up after cancellation and explicitly resumes only pending recipients', () => {
+    service.topUpAll
+      .mockReturnValueOnce(
+        of([
+          { studentId: 's1', success: true },
+          { studentId: 's2', success: false, status: 503 },
+        ]),
+      )
+      .mockReturnValueOnce(of([{ studentId: 's2', success: true }]));
+    page.edit('add');
+    page.amount.set('2');
+    page.review();
+    page.save();
+    const pendingKey = page.topUpRun()?.keys.get('s2');
+    page.closeEditor();
+    expect(text()).toContain('1 confirmados y 1 pendientes');
+    expect(text()).toContain(page.t('resumeAdd'));
+    page.edit('add');
+    expect(page.amount()).toBe('2.0000');
+    expect(text()).toContain('1 confirmados y 1 pendientes');
+    page.amount.set('3');
+    page.review();
+    expect(page.confirm()).toBe(false);
+    expect(page.amountError()).toBe(page.t('pendingRunChanged'));
+    page.amount.set('2');
+    page.review();
+    page.save();
+    expect(service.topUpAll.mock.calls[1][1]).toEqual([{ studentId: 's2', key: pendingKey }]);
+    expect(page.topUpRun()).toBeNull();
+  });
+
+  it.each([
+    { from: '', to: '2026-10-22', field: 'from', index: 0 },
+    { from: '2026-10-01', to: '', field: 'to', index: 1 },
+    { from: '2026-10-22', to: '2026-10-01', field: 'to', index: 1 },
+  ] as const)(
+    'focuses $field for the invalid range and clears feedback on edit',
+    async ({ from, to, field, index }) => {
+      page.setDate('from', from);
+      page.setDate('to', to);
+      const applied = page.range();
+      page.applyRange();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        '.filters input',
+      );
+      expect(document.activeElement).toBe(inputs[index]);
+      expect(inputs[index].getAttribute('aria-invalid')).toBe('true');
+      expect(page.invalidRangeField()).toBe(field);
+      inputs[index].value = '2026-10-22';
+      inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      expect(page.rangeError()).toBe(false);
+      expect(page.range()).toEqual(applied);
+    },
+  );
+
+  it.each([
+    { error: 'idempotency_conflict', expected: 'idempotencyConflict' },
+    { code: 'idempotency_key_reused', expected: 'idempotencyConflict' },
+    { type: 'https://llm/errors/idempotency-conflict', expected: 'idempotencyConflict' },
+    { error: 'budget_exceeded', expected: 'insufficient' },
+    { type: 'https://llm/errors/budget-exceeded', expected: 'insufficient' },
+    { code: 'another_conflict', expected: 'conflict' },
+  ])('distinguishes HTTP 409 $expected', ({ expected, ...problem }) => {
+    expect(page.describeError(new HttpErrorResponse({ status: 409, error: problem }))).toBe(
+      page.t(expected),
+    );
+    const wrapped = new ApiError(
+      { type: '', title: '', detail: '', status: 409, instance: '', requestId: '', ...problem },
+      null,
+    );
+    expect(page.describeError(wrapped)).toBe(page.t(expected));
+  });
+
+  it.each([500, 501])(
+    'enforces the documented bulk recipient limit for %s active students',
+    count => {
+      const template = roster.value()!.content[0];
+      roster.value.update(
+        value =>
+          value && {
+            ...value,
+            content: Array.from({ length: count }, (_, index) => ({
+              ...template,
+              id: `m-${index}`,
+              userId: `u-${index}`,
+            })),
+            totalElements: count,
+          },
+      );
+      assignments.value.update(value => value && { ...value, items: [] });
+      budget.value.update(value => value && { ...value, availableUsd: '1000.0000' });
+      page.edit('replace');
+      page.amount.set('1');
+      page.review();
+      expect(page.confirm()).toBe(count === 500);
+      expect(page.amountError()).toBe(count === 500 ? '' : page.t('tooMany'));
+      expect(service.assignBulk).not.toHaveBeenCalled();
     },
   );
 });

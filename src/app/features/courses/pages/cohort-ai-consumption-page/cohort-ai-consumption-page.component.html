@@ -41,11 +41,19 @@
           <generic-input
             #fromControl
             type="date"
-            [error]="rangeError() ? t('dateError') : ''"
+            [error]="rangeError() && invalidRangeField() === 'from' ? t('dateError') : ''"
             [label]="t('from')"
-            [(value)]="from"
+            [value]="from()"
+            (valueChange)="setDate('from', $event)"
           />
-          <generic-input type="date" [label]="t('to')" [(value)]="to" />
+          <generic-input
+            #toControl
+            type="date"
+            [error]="rangeError() && invalidRangeField() === 'to' ? t('dateError') : ''"
+            [label]="t('to')"
+            [value]="to()"
+            (valueChange)="setDate('to', $event)"
+          />
           <generic-button variant="secondary" (click)="applyRange()">
             {{ t('apply') }}
           </generic-button>
@@ -125,12 +133,17 @@
               [disabled]="activeRows().length === 0 || saving() || !canAssign()"
               (click)="edit('add')"
             >
-              {{ t('addAll') }}
+              {{ t(topUpRun() ? 'resumeAdd' : 'addAll') }}
             </generic-button>
           </div>
         }
       </div>
       <p class="muted">{{ t('sortHint') }}</p>
+      @if (historicalCount()) {
+        <generic-callout tone="info">
+          {{ t('historicalAllocations', { count: historicalCount() }) }}
+        </generic-callout>
+      }
       @if (studentError(); as error) {
         <app-error-state
           [title]="t('loadError')"
@@ -152,19 +165,19 @@
           [columns]="columns()"
           [rows]="rows()"
           [searchable]="false"
-          [pageSize]="10"
+          [pageSize]="pageSize"
           [caption]="t('students')"
           [emptyMessage]="t('emptyStudents')"
           (sortChange)="onSort($event)"
         >
-          <ng-template genericTableCell="allocated" let-row>
-            {{ row.displayAllocated === null ? t('unassigned') : money(row.displayAllocated) }}
+          <ng-template genericTableCell="allocatedRank" let-row>
+            {{ row.allocated === null ? t('unassigned') : money(row.allocated) }}
           </ng-template>
-          <ng-template genericTableCell="consumed" let-row>
-            {{ money(row.displayConsumed) }}
+          <ng-template genericTableCell="consumedRank" let-row>
+            {{ money(row.consumed) }}
           </ng-template>
-          <ng-template genericTableCell="remaining" let-row>
-            {{ money(row.displayRemaining) }}
+          <ng-template genericTableCell="remainingRank" let-row>
+            {{ money(row.remaining) }}
           </ng-template>
 
           <ng-template genericTableCell="actions" let-row>
@@ -177,18 +190,20 @@
               {{ t('editOne') }}
             </generic-button>
             @if (!row.active) {
-              <span class="inactive-reason muted">{{ t('inactiveReason') }}</span>
+              <span class="inactive-reason muted">
+                {{ t(row.rosterMissing ? 'formerStudentReason' : 'inactiveReason') }}
+              </span>
             }
           </ng-template>
         </generic-table>
-        @if (filtered().length > 10) {
+        @if (filtered().length > pageSize) {
           <div class="pagination">
             <generic-pagination
               [page]="page()"
               (pageChange)="changePage($event)"
               [pageSizeOptions]="[]"
               [total]="filtered().length"
-              [pageSize]="10"
+              [pageSize]="pageSize"
               [noun]="t('studentsNoun')"
               [navLabel]="t('pagination')"
               [previousLabel]="t('previous')"
@@ -210,14 +225,20 @@
         <generic-callout tone="success" [live]="false">{{ saved() }}</generic-callout>
       </div>
     }
+    @if (pendingTopUpMessage() && editing()?.mode !== 'add') {
+      <generic-callout tone="info">{{ pendingTopUpMessage() }}</generic-callout>
+    }
     <generic-drawer
       [open]="editing() !== null && !confirm()"
       [title]="editTitle()"
       [closeLabel]="t('cancel')"
       [dismissable]="!saving()"
-      (closed)="editing.set(null)"
+      (closed)="closeEditor()"
     >
       <p class="muted">{{ t('requiredLegend') }}</p>
+      @if (editing()?.mode === 'add' && pendingTopUpMessage()) {
+        <generic-callout tone="info">{{ pendingTopUpMessage() }}</generic-callout>
+      }
       <div class="amount-field">
         <generic-input
           #amountControl
@@ -247,7 +268,7 @@
         <generic-callout tone="danger">{{ formError() }}</generic-callout>
       }
       <div class="toolbar editor-actions">
-        <generic-button variant="ghost" [disabled]="saving()" (click)="editing.set(null)">
+        <generic-button variant="ghost" [disabled]="saving()" (click)="closeEditor()">
           {{ t('cancel') }}
         </generic-button>
         <generic-button [disabled]="saving()" (click)="review()">
