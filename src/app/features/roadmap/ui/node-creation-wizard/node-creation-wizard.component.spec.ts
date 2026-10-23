@@ -164,6 +164,15 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.challengeTitle()).toBe('Quiz de memoria');
   });
 
+  it('never shows the id of a challenge that is not in the pool', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('99999999-9999-9999-9999-999999999999');
+
+    expect(component.challengeTitle()).toBe(es.challengePool.untitled);
+  });
+
   it('announces the loading, empty and error states with aria-live', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

@@ -9565,6 +9565,7 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived by the Engine",
+    "untitled": "Untitled challenge",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",

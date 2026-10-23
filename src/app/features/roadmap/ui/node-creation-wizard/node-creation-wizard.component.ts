@@ -915,18 +915,19 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /** Options of the challenge selector: the challenges of the current modality (HU-47). */
-  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
-    this.challengePoolChoices().challenges.map(challenge => ({
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.challengePoolChoices().challenges.map(challenge => ({
       value: challenge.challengeId,
-      label: challenge.title || challenge.challengeId,
-    })),
-  );
+      label: challenge.title || this.i18n.t('challengePool.untitled'),
+    }));
+  });
 
   /** Title of the chosen challenge, for the review step. */
   readonly challengeTitle = computed(
     () =>
       this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
-      this.challengeId(),
+      this.i18n.t('challengePool.untitled'),
   );
 
   readonly difficultyOptions = computed(() => {
