@@ -15758,8 +15758,7 @@
       "libraryEmptyGuards": "Todavía no leíste ningún anexo. Hablá con los guardianes de cada desafío: lo que te den, yo te lo guardo acá.",
       "libraryPending": "Tengo {{ count }} de la unidad para vos.",
       "libraryAgainOne": "Tenés guardado {{ count }}: ¿cuál querés volver a ver?",
-      "libraryAgainMany": "Tenés guardados {{ count }}: ¿cuál querés volver a ver?",
-      "towerHint": "Primero hablá con {{ name }} {{ emoji }}: tiene los anexos de este desafío."
+      "libraryAgainMany": "Tenés guardados {{ count }}: ¿cuál querés volver a ver?"
     }
   },
   "hexWorld": {
@@ -15837,7 +15836,6 @@
     "challengeBtn": "Desafío ⚔️",
     "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
-    "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
@@ -15886,7 +15884,6 @@
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
       "librarianSaved": "📚 {{ name }} lo guardó en la Biblioteca",
       "towerUnlocked": "⚔️ ¡Torre desbloqueada!",
-      "talkFirst": "👋 Primero hablá con {{ name }}",
       "readChests": "🔒 Lee los cofres {{ done }}/{{ total }} primero",
       "practiceCorrect": "✅ ¡Correcto! (práctica)",
       "towerPassed": "✅ ¡Torre superada!",

@@ -148,8 +148,8 @@ describe('blockReasonOf (HU-14)', () => {
     expect(blockReasonOf(rm, unit, quiz, progress())).toBe('prerequisite_pending');
   });
 
-  it('does not return the mandatory-content gate when a node has no pending prerequisite', () => {
-    expect(blockReasonOf(roadmap(), unit, quiz, progress())).toBe('prerequisite_pending');
+  it('requires mandatory unit content before a challenge with no pending prerequisite', () => {
+    expect(blockReasonOf(roadmap(), unit, quiz, progress())).toBe('content_not_read');
   });
 
   it('falls back to a pending prerequisite when nothing else explains the lock', () => {

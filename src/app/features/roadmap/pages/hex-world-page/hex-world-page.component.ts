@@ -644,9 +644,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ?.find(id => !done.has(id));
       result.set(entry.id, {
         blockerId,
-        blockerName: blockerId
-          ? (names.get(blockerId) ?? this.activityOf(blockerId)?.name)
-          : undefined,
+        blockerName: blockerId ? names.get(blockerId) : undefined,
       });
     }
     return result;
@@ -1314,16 +1312,35 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
   }
 
+  attachmentsRead(moduleId: string): { done: number; total: number } {
+    const done = new Set([...this.visitedIds(), ...this.store.completedNodeIds()]);
+    const mine = (this.currentLayout()?.attachments ?? this.layout?.attachments ?? []).filter(
+      x => x.moduleId === moduleId,
+    );
+    return { done: mine.filter(x => done.has(x.attachmentId)).length, total: mine.length };
+  }
+
+  canChallenge(moduleId: string): boolean {
+    const { done, total } = this.attachmentsRead(moduleId);
+    return done >= total;
+  }
+
   allComplete(): boolean {
     const section = this.store.sectionById(this.activeUnitId());
     if (!section) return false;
     const read = new Set([...this.visitedIds(), ...this.store.completedNodeIds()]);
     const passed = new Set(this.passedIds());
-    return section.activities
-      .filter(activity => activity.isMandatory)
-      .every(activity =>
-        activity.type === 'theory' ? read.has(activity.id) : passed.has(activity.id),
-      );
+    const chestsRead = (this.currentLayout()?.attachments ?? this.layout?.attachments ?? []).every(
+      x => read.has(x.attachmentId),
+    );
+    return (
+      chestsRead &&
+      section.activities
+        .filter(activity => activity.isMandatory)
+        .every(activity =>
+          activity.type === 'theory' ? read.has(activity.id) : passed.has(activity.id),
+        )
+    );
   }
 
   /**
@@ -1359,7 +1376,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
                 prerequisitesOf(this.store.connections(), id).includes(a.attachmentId),
             )),
       );
-      if (unreadMandatory) return { nodeId: unreadMandatory.attachmentId, status: 'ready' };
+      if (unreadMandatory) return { nodeId: unreadMandatory.attachmentId, status: 'blocked' };
       if (!passed.has(towerId) && this.activityOf(towerId)?.isMandatory !== false) {
         return { nodeId: towerId, status: 'ready' };
       }
@@ -1376,7 +1393,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               prerequisitesOf(this.store.connections(), id).includes(a.attachmentId),
           )),
     );
-    return unreadMandatory ? { nodeId: unreadMandatory.attachmentId, status: 'ready' } : null;
+    return unreadMandatory ? { nodeId: unreadMandatory.attachmentId, status: 'blocked' } : null;
   });
 
   /**
@@ -1557,6 +1574,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
         );
       }
+      if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
+        this.showToast(this.i18n.t('hexWorld.toast.towerUnlocked'));
+      }
     }
     this.reading.set(null);
     this.world3d.finishReading();
@@ -1566,11 +1586,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
   }
 
-  openChallenge(t: ModulePlaced): void {
+  openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
+      return;
+    }
+    if (!practice && !this.canChallenge(t.moduleId)) {
+      const { done, total } = this.attachmentsRead(t.moduleId);
+      this.showToast(this.i18n.t('hexWorld.toast.readChests', { done, total }));
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -1840,7 +1865,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private departTo(npc: NpcSpot): void {
     const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
     this.closeTalk();
-    if (tower) this.openChallenge(tower);
+    if (tower) this.openChallenge(tower, this.towerDisplayState(tower.moduleId) === 'passed');
   }
 
   private closeTalk(): void {

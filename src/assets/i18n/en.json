@@ -15758,8 +15758,7 @@
       "libraryEmptyGuards": "You have not read any annex yet. Talk to the guardians of each challenge: whatever they give you, I will keep here for you.",
       "libraryPending": "I have {{ count }} of the unit for you.",
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
-      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?",
-      "towerHint": "First talk to {{ name }} {{ emoji }}: they have the annexes of this challenge."
+      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
   },
   "hexWorld": {
@@ -15837,7 +15836,6 @@
     "challengeBtn": "Challenge ⚔️",
     "viewDetail": "View detail",
     "challengeLockedBtn": "🔒 Challenge ⚔️",
-    "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
@@ -15886,7 +15884,6 @@
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
       "towerUnlocked": "⚔️ Tower unlocked!",
-      "talkFirst": "👋 Talk to {{ name }} first",
       "readChests": "🔒 Read the chests {{ done }}/{{ total }} first",
       "practiceCorrect": "✅ Correct! (practice)",
       "towerPassed": "✅ Tower passed!",

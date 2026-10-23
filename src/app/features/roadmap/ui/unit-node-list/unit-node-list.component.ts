@@ -420,10 +420,6 @@ export class UnitNodeListComponent {
     byId: ReadonlyMap<string, UnitNodeEntry>,
   ): NodeRow {
     const names = this.visibleNames();
-    // A locked node may be named when another visible node explicitly lists it as the prerequisite.
-    const prerequisiteName = [...this.fogged().values()].find(
-      blocker => blocker.blockerId === node.id,
-    )?.blockerName;
     const pendingIds = this.pendingIdsOf(node, byId);
     const pendingNames = pendingIds.flatMap(id => {
       const name = names.get(id);
@@ -446,12 +442,10 @@ export class UnitNodeListComponent {
       id: node.id,
       group: 'locked',
       locked: true,
-      title:
-        prerequisiteName ??
-        this.i18n.t('unitNodeList.lockedTitle', {
-          type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-          position,
-        }),
+      title: this.i18n.t('unitNodeList.lockedTitle', {
+        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        position,
+      }),
       meta: '',
       reason,
       typeIcon: TYPE_ICON[node.type],
@@ -463,12 +457,7 @@ export class UnitNodeListComponent {
       notes,
       fog: '',
       missingRule,
-      action:
-        target && targetName
-          ? this.goToAction(target, targetName)
-          : prerequisiteName
-            ? this.goToAction(node.id, prerequisiteName)
-            : undefined,
+      action: target && targetName ? this.goToAction(target, targetName) : undefined,
     };
   }
 

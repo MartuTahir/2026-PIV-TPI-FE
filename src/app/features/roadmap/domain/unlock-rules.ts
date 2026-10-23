@@ -227,11 +227,11 @@ function completedNodeIds(progress: Progress): Set<string> {
 /**
  * The first gate that keeps the student from entering a node, or null when it can be entered.
  * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, no
- * lives (challenges only), or a prerequisite still pending. Mandatory nodes define unit completion;
- * they do not implicitly block other nodes in that unit.
+ * lives (challenges only), a prerequisite still pending, or mandatory unit content not read.
  */
 function nodeGateReason(
   roadmap: Roadmap,
+  section: Section,
   activity: Activity,
   progress: Progress,
   completed: ReadonlySet<string>,
@@ -250,7 +250,11 @@ function nodeGateReason(
   if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
-  return null;
+  const evaluated = isChallenge || activity.type === 'boss';
+  const unreadContent = section.activities.some(
+    other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
+  );
+  return evaluated && unreadContent ? 'content_not_read' : null;
 }
 
 /**
@@ -264,7 +268,7 @@ export function blockReasonOf(
   progress: Progress,
 ): NodeBlockReason {
   return (
-    nodeGateReason(roadmap, activity, progress, completedNodeIds(progress)) ??
+    nodeGateReason(roadmap, section, activity, progress, completedNodeIds(progress)) ??
     'prerequisite_pending'
   );
 }
@@ -441,7 +445,7 @@ export function sectionLockState(
       reasons.push('prerequisite_pending');
       continue;
     }
-    const gate = nodeGateReason(roadmap, activity, progress, completed);
+    const gate = nodeGateReason(roadmap, section, activity, progress, completed);
     if (gate === null || IN_UNIT_REASONS.has(gate)) return { locked: false, reason: 'unknown' };
     reasons.push(gate);
   }

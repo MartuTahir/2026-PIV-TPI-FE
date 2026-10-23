@@ -116,6 +116,7 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
   EditorResult,
@@ -239,6 +240,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericTooltip,
     TPipe,
   ],
+  providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
@@ -376,6 +378,7 @@ export class RoadmapSectionNodesComponent {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
@@ -414,6 +417,7 @@ export class RoadmapSectionNodesComponent {
     });
     afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
+    this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);

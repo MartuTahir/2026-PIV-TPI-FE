@@ -153,7 +153,7 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('opens an enabled challenge while its unrelated content chests remain unread', async () => {
+  it('keeps a challenge closed while its content chests remain unread', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
@@ -184,9 +184,15 @@ describe('PlayComponent', () => {
 
     comp.openChallenge(tower);
 
-    expect(open).toHaveBeenCalledWith(
-      expect.objectContaining({ nodeId: tower.moduleId, challengeId: 'challenge-1' }),
-    );
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('marks an unread content objective as blocked until its chest is read', async () => {
+    const fixture = await mountWorldForFeedback();
+    const objective = fixture.componentInstance.nextObjective();
+
+    expect(objective).not.toBeNull();
+    expect(objective?.status).toBe('blocked');
   });
 
   async function mountStudentWorld(init: () => Promise<void>): Promise<{
@@ -1687,7 +1693,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('names the prerequisite when a node is still under the fog', async () => {
+    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -1696,7 +1702,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 
     it('says the node has no place in the map instead of doing nothing', async () => {
@@ -2455,7 +2462,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
-      comp.openChallenge(tower);
+      comp.openChallenge(tower, true);
 
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
