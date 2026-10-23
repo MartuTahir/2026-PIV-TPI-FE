@@ -319,6 +319,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The item bought: its sprite beside its name. */
+.detail .item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 8rem;
+  font-weight: 600;
+}
+
 .pager {
   display: block;
   padding: var(--space-3) var(--space-4);

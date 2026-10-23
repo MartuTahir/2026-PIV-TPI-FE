@@ -111,11 +111,6 @@ export class PersonalNotificationPreferencesComponent {
   /** Whether the user has a linked Telegram account. */
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
 
-  /** Masked Telegram chat ID for privacy display. */
-  readonly telegramChatIdMasked = computed(
-    () => this.preferences()?.telegram_chat_id_masked ?? null,
-  );
-
   /** Whether the user has a configured Discord webhook. */
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
 
