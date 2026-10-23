@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../../core/i18n/i18n-testing';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
 import { DryRunResult, DryRunStatus } from '../../data-access/dry-run/dry-run.models';
 import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
@@ -182,6 +186,50 @@ describe('DryRunPanelComponent', () => {
       expect(startButton().disabled).toBe(false);
       expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
       expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('handlesBoundarySecondsOneInSingularOrPluralFormatWithoutGrammaticalDrift', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 1 });
+
+      expect(startButton().disabled).toBe(true);
+      const reasonRateLimited = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reasonRateLimited?.textContent).toContain(
+        'Límite de pruebas alcanzado. Podés volver a probar en 1 s.',
+      );
+      expect(startButton().getAttribute('aria-describedby')).toBe(reasonRateLimited?.id);
+
+      render({ disabledReason: 'inProgress', remainingSeconds: 1 });
+      expect(startButton().disabled).toBe(true);
+      const reasonInProgress = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reasonInProgress?.textContent).toContain(
+        'Hay una prueba en curso. Podés volver a probar en 1 s.',
+      );
+      expect(startButton().getAttribute('aria-describedby')).toBe(reasonInProgress?.id);
+    });
+
+    it('clearsTheDisabledStateAndAriaAttributesWhenCountdownReachesZero', () => {
+      // Starts locked in rate limit cooldown
+      render({ disabledReason: 'rateLimited', remainingSeconds: 1 });
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().hasAttribute('aria-describedby')).toBe(true);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).not.toBeNull();
+
+      // Timer reaches zero and cooldown expires in the store
+      render({ disabledReason: null, remainingSeconds: 0 });
+      expect(startButton().disabled).toBe(false);
+      expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+    });
+
+    it('announcesReasonUpdatesViaAriaLivePoliteWithoutColorReliance', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 30 });
+
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      // Content conveys full context textually without relying on color (WCAG 1.4.1)
+      expect(reason?.textContent?.trim()).toBe(
+        'Límite de pruebas alcanzado. Podés volver a probar en 30 s.',
+      );
     });
   });
 
@@ -412,5 +460,42 @@ describe('DryRunPanelComponent', () => {
       expect(text()).toContain('No se pudo publicar la corrección');
       expect(text()).toContain('Los cambios siguen como borrador');
     });
+  });
+});
+
+describe('DryRunPanelComponent with English i18n', () => {
+  let fixture: ComponentFixture<DryRunPanelComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DryRunPanelComponent],
+      providers: [provideEnglishI18n()],
+    });
+    fixture = TestBed.createComponent(DryRunPanelComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+  });
+
+  it('smokeTest_rendersEnglishTranslationsForRateLimitedAndInProgressCorrectly', () => {
+    fixture.componentRef.setInput('disabledReason', 'rateLimited');
+    fixture.componentRef.setInput('remainingSeconds', 45);
+    fixture.detectChanges();
+
+    const startButton = host.querySelector<HTMLButtonElement>(
+      'button[data-testid="dry-run-start"]',
+    )!;
+    expect(startButton.disabled).toBe(true);
+    expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(
+      'Test limit reached. You can try again in 45 s.',
+    );
+
+    fixture.componentRef.setInput('disabledReason', 'inProgress');
+    fixture.componentRef.setInput('remainingSeconds', 10);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(
+      'A run is already in progress. You can try again in 10 s.',
+    );
   });
 });
