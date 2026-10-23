@@ -215,13 +215,18 @@
               @if (summary.most_divergent.length > 0) {
                 <generic-disclosure [title]="'courses.calibration.shadow.divergentTitle' | t">
                   <ul class="deltas">
-                    @for (delta of summary.most_divergent; track delta.source_ref) {
+                    <!-- The source reference is an internal id: each case is named by its place. -->
+                    @for (
+                      delta of summary.most_divergent;
+                      track delta.source_ref;
+                      let position = $index
+                    ) {
                       <li>
                         {{
                           'courses.calibration.shadow.delta'
                             | t
                               : {
-                                  ref: delta.source_ref,
+                                  position: position + 1,
                                   baseline: score(delta.baseline_final),
                                   candidate: score(delta.candidate_final),
                                   delta: score(delta.delta),

@@ -108,7 +108,7 @@ interface SelectedCell {
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (history.value(); as data) {

@@ -45,6 +45,8 @@ import { ReviewMarksService } from '../../../practical-challenges/evidence/data-
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
+  correctionOfReview,
+  countedAttemptView,
   dimensionRows,
   feedbackKind,
   formatDuration,
@@ -54,6 +56,7 @@ import {
   readFailure,
   resultGate,
   rubricView,
+  technicalFailureOf,
   technicalState,
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
@@ -74,6 +77,7 @@ import {
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
@@ -163,14 +167,15 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
 };
 
 /**
- * Review of a corrected practical attempt: the academic result (Motor), the technical feedback
- * of the engine (Practical), the rubric it was graded with, the run telemetry and the frozen
- * code. Each source has its own loading and error state, so a failing code read or a missing
- * rubric never hides the grade or the feedback.
+ * Review of a corrected practical attempt: the academic result and the technical feedback of the
+ * correction that set it (both composed by Motor), the attempt that counts for its roadmap node,
+ * the rubric it was graded with, the run telemetry and the frozen code (Practical). Each source
+ * has its own loading and error state, so a failing code read or a missing rubric never hides
+ * the grade or the feedback.
  *
- * The route is `/attempts/:attemptId/review?challengeId=...`: Motor needs the challenge id to
- * read an attempt and the attempt list already carries it. This screen only reads; it never
- * opens, creates or resumes an attempt.
+ * The route is `/attempts/:attemptId/review`: Motor returns the challenge and the course with the
+ * review. A `challengeId` query parameter from older links is ignored. This screen only reads; it
+ * never opens, creates or resumes an attempt.
  */
 @Component({
   selector: 'app-practical-review-page',
@@ -191,6 +196,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
+    CountedAttemptCardComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
@@ -289,7 +295,18 @@ export class PracticalReviewPageComponent {
     if (id === 'telemetry') this.telemetryOpen.set(true);
     this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
   }
-  readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
+  // ---- Motor: composed review (result and technical detail), attempt list and progress ----
+  readonly review = this.service.review(() => this.attemptId() ?? undefined);
+  /** The review of the attempt in the address bar; never the one of a previous attempt. */
+  private readonly reviewData = computed(() => {
+    const value = this.review.hasValue() ? this.review.value() : undefined;
+    return value?.attemptId === this.attemptId() ? value : undefined;
+  });
+  /** The academic result of the attempt in the address bar. */
+  readonly current = computed(() => this.reviewData()?.result);
+  /** Motor returns the challenge with the review, so the route needs only the attempt id. */
+  readonly challengeId = computed(() => this.current()?.challengeId ?? null);
+  readonly feedbackState = computed(() => this.reviewData()?.feedbackState);
   readonly cohortId = computed(() => safeId(this.query().get('cohortId')));
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
@@ -322,19 +339,6 @@ export class PracticalReviewPageComponent {
     if (this.evidence.summaryError) return false;
     if (!this.evidenceSummary()) return true;
     return !!this.studentIdentity() && this.studentResource.isLoading();
-  });
-  private readonly ref = computed(() => {
-    const attemptId = this.attemptId();
-    const challengeId = this.challengeId();
-    return attemptId && challengeId ? { attemptId, challengeId } : undefined;
-  });
-
-  // ---- Motor: academic result, attempt list and progress ----
-  readonly result = this.service.result(this.ref);
-  /** The result of the attempt in the address bar; never the one of a previous attempt. */
-  readonly current = computed(() => {
-    const value = this.result.hasValue() ? this.result.value() : undefined;
-    return value?.attemptId === this.attemptId() ? value : undefined;
   });
   /** The teacher never reads the student's own review mark: the route is the student's. */
   readonly reviewMark = this.reviewMarks.myMark(
@@ -378,10 +382,25 @@ export class PracticalReviewPageComponent {
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );
 
+  // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
+  private readonly countedRef = computed(() => {
+    const current = this.current();
+    return current?.courseId && current.nodeId
+      ? { courseId: current.courseId, nodeId: current.nodeId, challengeId: current.challengeId }
+      : undefined;
+  });
+  readonly countedAttempt = this.service.countedAttempt(this.countedRef);
+  readonly counted = computed(() =>
+    countedAttemptView(
+      this.countedAttempt.hasValue() ? this.countedAttempt.value() : undefined,
+      this.attemptId(),
+    ),
+  );
+
   readonly view = computed<ReviewView>(() => {
-    if (!this.ref()) return 'unavailable';
-    if (this.result.error()) {
-      return readFailure(this.result.error()) === 'unavailable' ? 'unavailable' : 'error';
+    if (!this.attemptId()) return 'unavailable';
+    if (this.review.error()) {
+      return readFailure(this.review.error()) === 'unavailable' ? 'unavailable' : 'error';
     }
     if (!this.current()) return 'loading';
     switch (this.gate()) {
@@ -403,8 +422,7 @@ export class PracticalReviewPageComponent {
     this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
   );
 
-  // ---- Practical: correction, submission and code ----
-  readonly correction = this.service.correction(this.technicalId);
+  // ---- Practical: submission and code (the correction now comes inside Motor's review) ----
 
   // ---- Inline attempts (bug hunting, completion, SQL) ----
   // They have no engine correction: the read above answers 404 and their result is inline/result.
@@ -742,14 +760,14 @@ export class PracticalReviewPageComponent {
     this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
   );
 
-  readonly correctionData = computed(() => {
-    const value = this.correction.hasValue() ? this.correction.value() : undefined;
-    return value?.attemptId === this.attemptId() ? value : undefined;
-  });
-  readonly correctionFailure = computed(() => {
-    const error = this.correction.error();
-    return error ? readFailure(error) : null;
-  });
+  /** The correction that set the grade, only once the grade is visible. */
+  readonly correctionData = computed(() =>
+    this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
+  );
+  readonly correctionFailure = computed(() =>
+    this.technicalId() ? technicalFailureOf(this.feedbackState()) : null,
+  );
+  readonly correctionLoading = computed(() => this.review.isLoading());
   readonly technical = computed(() => {
     const data = this.correctionData();
     return data ? technicalState(data) : null;
@@ -821,9 +839,12 @@ export class PracticalReviewPageComponent {
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
   );
-  readonly attemptsLeft = computed(() =>
-    this.progress.hasValue() ? (this.progress.value()?.attemptsLeft ?? null) : null,
-  );
+  /** From the node's counted attempt when there is one, else from the course progress. */
+  readonly attemptsLeft = computed(() => {
+    const fromNode = this.counted()?.attemptsLeft;
+    if (fromNode !== null && fromNode !== undefined) return fromNode;
+    return this.progress.hasValue() ? (this.progress.value()?.attemptsLeft ?? null) : null;
+  });
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
@@ -896,18 +917,19 @@ export class PracticalReviewPageComponent {
 
   reloadResult(): void {
     this.service.clearCache();
-    this.result.reload();
+    this.review.reload();
     this.attempts.reload();
     this.teacherAttempts.reload();
     this.progress.reload();
-    this.correction.reload();
+    this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
   }
 
+  /** Motor reads the correction again from Practical when the review is read again. */
   reloadCorrection(): void {
     this.service.clearCache();
-    this.correction.reload();
+    this.review.reload();
   }
 
   reloadFiles(): void {

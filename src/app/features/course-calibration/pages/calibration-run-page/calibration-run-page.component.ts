@@ -240,7 +240,11 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
         id: `${metric.case_id}:${key}:${index}`,
         case_id: metric.case_id,
         // The Golden Set orders its cases from 0; the screens number them from 1, like the editor.
-        case: order === undefined ? metric.case_id.slice(0, 8) : order + 1,
+        // A case the Golden Set no longer lists has no number: never a piece of its id.
+        case:
+          order === undefined
+            ? this.i18n.t('courses.calibration.runDetail.caseWithoutOrder')
+            : order + 1,
         dimension_key: isDimension(key) ? key : null,
         dimension: this.dimensionLabel(key),
         human: metric.human_score,
