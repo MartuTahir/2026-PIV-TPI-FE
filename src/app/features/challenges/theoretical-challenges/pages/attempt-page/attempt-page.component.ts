@@ -226,13 +226,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     '[class.side-folded]': '!sideOpen()',
   },
   template: `
-    <ng-template #monitoringNotice>
-      <div role="status" aria-live="polite">
-        <generic-callout tone="info" title="{{ 'theoretical.attempt.monitoring.title' | t }}">
-          <p>{{ 'theoretical.attempt.monitoring.body' | t }}</p>
-        </generic-callout>
-      </div>
-    </ng-template>
     <section class="attempt-page" [class.wide]="arcade()">
       @if (arcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
@@ -386,7 +379,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
-        <ng-container [ngTemplateOutlet]="monitoringNotice" />
         <!-- HU97: the student picks the view in the page itself; the questions come after it. -->
         <section class="mode-choice" aria-labelledby="mode-choice-title">
           <generic-card padding="md">
@@ -405,9 +397,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </generic-card>
         </section>
       } @else {
-        @if (!submitted() && !waitingForEngine() && !closedByEngine()) {
-          <ng-container [ngTemplateOutlet]="monitoringNotice" />
-        }
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {

@@ -1410,6 +1410,13 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
 
+    it('does not show the student the monitoring notice', () => {
+      render();
+
+      expect(pageText()).not.toContain('theoretical.attempt.monitoring');
+      expect(host().querySelector('[role="status"] generic-callout')).toBeNull();
+    });
+
     it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
       const pending = new Subject<string | null>();
       vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
