@@ -29,21 +29,26 @@ export interface StudentCourseRef {
   groupId?: string;
 }
 
-/** The authenticated student in one course; the level endpoint answers `me` without an id. */
-export interface OwnCourseRef {
-  courseId: string;
-  studentId?: undefined;
-}
-
 /**
- * Level path of a student in one course. Without `studentId` it is the authenticated student
- * (`/students/me/level`, STUDENT only); with one it is the staff read (`/students/{id}/level`).
+ * Level path of the authenticated student in one course (`/students/me/level`, STUDENT only).
  *
- * @param ref course and, for staff, the student.
+ * @param courseId course of the level.
  * @returns the path, relative to `environment.apiUrl`.
  */
-export const studentLevelEndpoint = (ref: StudentCourseRef | OwnCourseRef): string =>
-  `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(ref.courseId)}/students/${encodeURIComponent(ref.studentId ?? 'me')}/level`;
+export const ownLevelEndpoint = (courseId: string): string =>
+  `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/students/me/level`;
+
+/**
+ * Level path of another student in one course (`/students/{id}/level`). Roadmap only lets ADMIN
+ * and the COURSE_PROFESSOR of the course read it: a student asking for their own id this way gets
+ * a 403, so a student reads `ownLevelEndpoint` instead.
+ *
+ * @param courseId course of the level.
+ * @param studentId student whose level is read.
+ * @returns the path, relative to `environment.apiUrl`.
+ */
+export const studentLevelEndpoint = (courseId: string, studentId: string): string =>
+  `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/students/${encodeURIComponent(studentId)}/level`;
 
 /**
  * Request of a read that every dashboard block explains itself: the failure shows in the block, so
@@ -82,7 +87,7 @@ export class StudentProgressService {
     return this.http.resource<Progress>(
       () => {
         const value = ref();
-        return value
+        return value?.courseId && value.studentId
           ? quietRead(roadmapProgressEndpoint(value.courseId, value.studentId), value.groupId)
           : undefined;
       },
@@ -92,18 +97,41 @@ export class StudentProgressService {
     );
   }
 
-  /** Level of the student and the XP still missing for the next one. */
-  levelResource(
-    ref: () => StudentCourseRef | OwnCourseRef | undefined,
+  /**
+   * Level of the authenticated student (`/students/me/level`, STUDENT only) and the XP still
+   * missing for the next one. A student's dashboard reads the level here, never with
+   * {@link studentLevelResource}, which Roadmap restricts to staff.
+   */
+  ownLevelResource(courseId: () => string | undefined): HttpResourceRef<StudentLevel | undefined> {
+    return this.http.resource<StudentLevel>(
+      () => {
+        const id = courseId();
+        return id ? quietRead(ownLevelEndpoint(id)) : undefined;
+      },
+      { parse: parseLevel },
+    );
+  }
+
+  /**
+   * Level of another student, for the staff view (`/students/{id}/level`, ADMIN or the professor of
+   * the course). The group of the reference is not sent: the level read does not take one.
+   */
+  studentLevelResource(
+    ref: () => StudentCourseRef | undefined,
   ): HttpResourceRef<StudentLevel | undefined> {
     return this.http.resource<StudentLevel>(
       () => {
         const value = ref();
-        return value ? quietRead(studentLevelEndpoint(value)) : undefined;
+        return value?.courseId && value.studentId
+          ? quietRead(studentLevelEndpoint(value.courseId, value.studentId))
+          : undefined;
       },
-      {
-        parse: raw => backendLevelToStudentLevel((raw as ApiResponse<BackendStudentLevel>).data),
-      },
+      { parse: parseLevel },
     );
   }
+}
+
+/** Translates the Roadmap level answer, wrapped in `ApiResponse`, into the model the front uses. */
+function parseLevel(raw: unknown): StudentLevel {
+  return backendLevelToStudentLevel((raw as ApiResponse<BackendStudentLevel>).data);
 }
