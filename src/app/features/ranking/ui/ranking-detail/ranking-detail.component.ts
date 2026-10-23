@@ -297,8 +297,10 @@ export class RankingDetailComponent {
     return f ? promotionChecklist(f, this.total()) : null;
   });
 
-  protected toneOf(state: CheckState): 'success' | 'gold' | 'neutral' {
-    return state === 'ok' ? 'success' : state === 'pending' ? 'gold' : 'neutral';
+  protected toneOf(state: CheckState): 'success' | 'gold' | 'danger' | 'neutral' {
+    if (state === 'ok') return 'success';
+    if (state === 'pending') return 'gold';
+    return state === 'failed' ? 'danger' : 'neutral';
   }
 
   protected stateLabel(state: CheckState): string {

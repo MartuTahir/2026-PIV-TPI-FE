@@ -83,13 +83,19 @@ export function positionGap(
     : { kind: 'behind', position: above.position, xp };
 }
 
-/** One condition of the promotion (RF-RNK-05): met, not met, or unknown (no data). */
-export type CheckState = 'ok' | 'pending' | 'unknown';
+/**
+ * One condition of the promotion (RF-RNK-05): met, still reachable (`pending`), lost for good
+ * (`failed`) or unknown (no data).
+ */
+export type CheckState = 'ok' | 'pending' | 'failed' | 'unknown';
 
 export interface PromotionChecklist {
   /** In the P90 zone; `unknown` while the zones are off (fewer than 10 enrolled, RF-RNK-09). */
   zone: CheckState;
-  /** Never lost a life; `unknown` when the source did not bring lost lives. */
+  /**
+   * Never lost a life. A lost life stays lost (the lives keep their history), so it is `failed`,
+   * never `pending`; `unknown` when the source did not bring lost lives.
+   */
   lostLives: CheckState;
   /** 100 % of the mandatory items passed. */
   mandatory: CheckState;
@@ -102,7 +108,7 @@ export interface PromotionChecklist {
 export function promotionChecklist(row: PromotionData, totalEnrolled: number): PromotionChecklist {
   return {
     zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
-    lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'pending',
+    lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'failed',
     mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
   };
 }

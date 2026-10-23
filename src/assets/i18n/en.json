@@ -9004,6 +9004,7 @@
         "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
+        "failed": "Not met",
         "unknown": "No data"
       }
     },

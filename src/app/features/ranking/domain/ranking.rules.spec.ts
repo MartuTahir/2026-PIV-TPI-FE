@@ -140,7 +140,8 @@ describe('promotionChecklist (RF-RNK-05 one condition at a time)', () => {
   it('shows what is missing', () => {
     expect(promotionChecklist({ zone: 'none', lostLives: 2, mandatoryPassedPct: 80 }, 24)).toEqual({
       zone: 'pending',
-      lostLives: 'pending',
+      // A lost life cannot be won back: that condition is lost for good, not pending.
+      lostLives: 'failed',
       mandatory: 'pending',
     });
   });

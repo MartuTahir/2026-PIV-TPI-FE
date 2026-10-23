@@ -9004,6 +9004,7 @@
         "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
+        "failed": "No cumplido",
         "unknown": "Sin dato"
       }
     },
