@@ -3799,7 +3799,6 @@
       "listLabel": "Historial de compras",
       "reward": "Recompensa del curso",
       "coins": "monedas",
-      "purchase": "Compra",
       "pages": "Páginas de compras",
       "previous": "Anterior",
       "next": "Siguiente",
@@ -4560,7 +4559,7 @@
         "FAILED": "Rechazadas, canceladas o vencidas"
       },
       "searchLabel": "Buscar en mis compras",
-      "searchPlaceholder": "Buscá por objeto o número de compra",
+      "searchPlaceholder": "Buscá por objeto",
       "results": "{{ n }} compras",
       "noResults": "No hay compras con esos filtros",
       "noResultsHint": "Probá con otra búsqueda o con otro estado.",

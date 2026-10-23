@@ -220,7 +220,6 @@ interface OrderRow {
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
                             </span>
                             <span class="muted">
-                              {{ 'marketplace.purchases.purchase' | t }} #{{ row.order.orderId }} ·
                               {{ row.order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
                             </span>
                           </div>
@@ -359,8 +358,7 @@ export class StudentOrdersPageComponent {
     return this.rows().filter(
       ({ order, bucket }) =>
         (this.status() === 'ALL' || bucket === this.status()) &&
-        (query === '' ||
-          `${order.customName ?? ''} ${order.orderId}`.toLowerCase().includes(query)),
+        (query === '' || (order.customName ?? '').toLowerCase().includes(query)),
     );
   });
 

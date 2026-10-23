@@ -93,11 +93,12 @@ describe('StudentOrdersPageComponent', () => {
     expect(historyMock.mock.calls[0][2]).toBe(100);
   });
 
-  it('renders a purchase as a row: name, number, date, price and accessible status', () => {
+  it('renders a purchase as a row: name, date, price and accessible status', () => {
     show([order(42, { customName: 'Shield', coinPrice: 120 })]);
     const row = host.querySelector('li.row')!;
     expect(row.textContent).toContain('Shield');
-    expect(row.textContent).toContain('Compra #42 · 06/10/2026 12:00');
+    expect(row.textContent).toContain('06/10/2026 12:00');
+    expect(row.textContent).not.toContain('42');
     expect(row.querySelector('.price')?.textContent).toContain('120');
     expect(row.querySelector('app-order-status [aria-live="polite"]')).not.toBeNull();
     expect(row.querySelector('.compact-label.tone-success')?.textContent).toContain('Confirmada');
@@ -144,14 +145,14 @@ describe('StudentOrdersPageComponent', () => {
     expect(rowTexts()).toEqual(['Item 2']);
   });
 
-  it('searches by item name or purchase number', () => {
+  it('searches by item name, never by the hidden purchase id', () => {
     show([order(11, { customName: 'Shield' }), order(12, { customName: 'Potion' })]);
     fixture.componentInstance.setQuery('shi');
     fixture.detectChanges();
     expect(rowTexts()).toEqual(['Shield']);
     fixture.componentInstance.setQuery('12');
     fixture.detectChanges();
-    expect(rowTexts()).toEqual(['Potion']);
+    expect(host.querySelector('li.row')).toBeNull();
     fixture.componentInstance.setQuery('zzz');
     fixture.detectChanges();
     expect(host.querySelector('li.row')).toBeNull();
@@ -257,7 +258,7 @@ describe('StudentOrdersPageComponent', () => {
     const cancelComponents = host.querySelectorAll('app-cancel-order');
     expect(cancelComponents.length).toBe(1);
     expect(cancelComponents[0]?.textContent).toContain('Cancelar compra');
-    expect(cancelComponents[0]?.closest('li')?.textContent).toContain('#101');
+    expect(cancelComponents[0]?.closest('li')?.textContent).toContain('Cancelar compra');
   });
 
   it('calls cancelOrder and reloads history on confirmation', () => {
