@@ -12,6 +12,7 @@ import { MANUAL_DUPLICATE_MESSAGE, ManualEnrollmentResult } from './roster-uploa
 import { RosterUploadError, RosterUploadService } from './roster-upload.service';
 
 const MANUAL_FAILED = 'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.';
+
 /** Problem Details answer of the course service, as the auth interceptor parses it. */
 function problem(status: number, extra: Partial<ProblemDetails> = {}): ProblemDetails {
   return {
