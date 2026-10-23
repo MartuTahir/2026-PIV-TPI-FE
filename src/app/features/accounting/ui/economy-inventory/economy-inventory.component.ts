@@ -70,6 +70,7 @@ import type { InventoryFilters, InventorySort } from '../../data-access/inventor
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
+import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -214,6 +215,9 @@ export class EconomyInventoryComponent {
     computation: () => null,
   });
 
+  /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
+  protected readonly stashMove = signal<StashMove | null>(null);
+
   /** Why the last double click equipped nothing, read out until the next change. */
   protected readonly notice = signal<string | null>(null);
 
@@ -240,9 +244,21 @@ export class EconomyInventoryComponent {
   protected readonly pageSize = signal(POOL_PAGE_SIZE);
   protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
+  /**
+   * The backpack of the course, kept while its look stays the same: every save refreshes the
+   * course, and a new backpack would rebuild the 3D model and cut its animation short.
+   */
+  private readonly backpack = computed(() => this.course().backpack, {
+    equal: (a, b) =>
+      a.tone === b.tone &&
+      a.emblemIcon === b.emblemIcon &&
+      a.emblemText === b.emblemText &&
+      a.modelUrl === b.modelUrl,
+  });
+
   /** The backpack of the course in 3D, built in code: no backpack model file exists yet. */
   protected readonly backpackModel = computed((): ItemModelBuilder => {
-    const backpack = this.course().backpack;
+    const backpack = this.backpack();
     return theme => buildBackpackModel(backpack, theme);
   });
 
@@ -567,6 +583,7 @@ export class EconomyInventoryComponent {
   protected remove(instanceId: string): void {
     if (!slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
+    this.stashMove.set({ direction: 'out' });
     this.commit(removeUnit(this.layout(), instanceId));
   }
 
@@ -749,6 +766,7 @@ export class EconomyInventoryComponent {
       this.target.set(freeSlotFrom(next, slot));
     }
     this.notice.set(null);
+    this.stashMove.set({ direction: 'in' });
     this.commit(next);
   }
 

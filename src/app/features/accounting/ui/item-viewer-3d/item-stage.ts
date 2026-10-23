@@ -34,8 +34,46 @@ const FLOAT_GAP = 0.12;
 const FLOAT_AMPLITUDE = 0.05;
 const FLOAT_SPEED = 1.5;
 
-/** The camera looks slightly down at the platform, as a game item showcase does. */
-const CAMERA_POSITION = new THREE.Vector3(0, 2.1, 5.4);
+/**
+ * Name of the part of a model that swings open when something is stored in it, e.g. the flap
+ * of the backpack. Its origin is the hinge; it opens by turning back around its X axis.
+ */
+export const FLAP_NAME = 'stash-flap';
+
+/** Name of the point of a model where a stored item drops in, e.g. the top of the backpack. */
+export const MOUTH_NAME = 'stash-mouth';
+
+/** Whether an item goes into the model or comes out of it. */
+export type StashDirection = 'in' | 'out';
+
+/** Where every moving part of the stash animation is at one moment. */
+interface StashPose {
+  /** How open the flap is, from 0 (shut) to 1. */
+  open: number;
+  /** Height of the gem over the mouth; below 0 it is inside. */
+  gemHeight: number;
+  /** Size of the gem, from 0 (hidden) to 1. */
+  gemScale: number;
+  /** How much the model is squashed; it springs back through negative values. */
+  squash: number;
+}
+
+/**
+ * How long each stash animation takes (giving back is slower, so the push reads), how far the
+ * flap opens, how high over the mouth the item shows up and how much the model squashes, the
+ * same as an item lands or before it is pushed out.
+ */
+const STASH_DURATION: Record<StashDirection, number> = { in: 2200, out: 2000 };
+/** Past upright, so the open flap falls back behind the model and the opening shows. */
+const FLAP_OPEN_ANGLE = 2.2;
+const DROP_HEIGHT = 0.6;
+const STASH_SQUASH = 0.15;
+
+/**
+ * The camera looks down at the platform, as a game item showcase does, high enough to see into
+ * an open backpack.
+ */
+const CAMERA_POSITION = new THREE.Vector3(0, 3.4, 6.2);
 const CAMERA_TARGET = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -54,6 +92,15 @@ export class ItemStage {
   private readonly motion: boolean;
   private controls: OrbitControls | null = null;
   private model: THREE.Object3D | null = null;
+  /** Part of the model that opens to take an item in, when it has one. */
+  private flap: THREE.Object3D | null = null;
+  /** Where the stored item drops in, when the model has such a point. */
+  private mouth: THREE.Object3D | null = null;
+  /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
+  private readonly drop: THREE.Mesh;
+  /** When the running stash animation started, or `null` when none runs. */
+  private stashStart: number | null = null;
+  private stashDirection: StashDirection = 'in';
   private frame = 0;
   private onScreen = true;
   /** Bumped on every load, so a slow load that was replaced never shows. */
@@ -76,6 +123,7 @@ export class ItemStage {
     this.camera.lookAt(CAMERA_TARGET);
     this.addLights(colors);
     this.scene.add(buildPlatform(colors));
+    this.drop = buildDrop(colors);
     this.scene.add(this.pivot);
   }
 
@@ -127,12 +175,27 @@ export class ItemStage {
     if (object) this.place(object);
   }
 
+  /**
+   * Plays the model taking an item in (`'in'`): its flap opens, a glowing gem drops in through
+   * the mouth and the model squashes as it lands; or giving one back (`'out'`): the model
+   * squeezes, the gem shoots up out of the mouth and vanishes. Does nothing without motion,
+   * off screen or without a model.
+   */
+  stash(direction: StashDirection): void {
+    if (!this.motion || !this.onScreen || !this.model) return;
+    this.stashDirection = direction;
+    this.stashStart = performance.now();
+    this.mouth?.add(this.drop);
+  }
+
   /** Frees the renderer, the controls and every geometry, material and texture of the scene. */
   dispose(): void {
     this.loadId++;
     this.pause();
     this.controls?.dispose();
     this.controls = null;
+    this.drop.removeFromParent();
+    disposeObject(this.drop);
     disposeObject(this.scene);
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -161,15 +224,17 @@ export class ItemStage {
     this.scene.add(left, right, under);
   }
 
-  /** Turning with the mouse, without panning and within limits so the item never leaves view. */
+  /**
+   * Turning with the mouse, within limits so the item never leaves view. No panning and no
+   * zoom: the wheel scrolls the page, and the item always fits the stage the same way.
+   */
   private addControls(): void {
     if (this.controls) return;
     const controls = new OrbitControls(this.camera, this.renderer.domElement);
     controls.target.copy(CAMERA_TARGET);
     controls.enablePan = false;
+    controls.enableZoom = false;
     controls.enableDamping = this.motion;
-    controls.minDistance = 3.6;
-    controls.maxDistance = 7;
     controls.minPolarAngle = Math.PI / 4;
     controls.maxPolarAngle = Math.PI / 2.1;
     controls.addEventListener('change', this.draw);
@@ -179,6 +244,8 @@ export class ItemStage {
 
   private place(object: THREE.Object3D): void {
     this.model = object;
+    this.flap = object.getObjectByName(FLAP_NAME) ?? null;
+    this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
     fitModel(object);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
@@ -194,9 +261,15 @@ export class ItemStage {
 
   private clearModel(): void {
     if (!this.model) return;
+    // The gem belongs to the stage, not to the model: out before the model is freed.
+    this.drop.removeFromParent();
     this.pivot.remove(this.model);
     disposeObject(this.model);
     this.model = null;
+    this.flap = null;
+    this.mouth = null;
+    this.stashStart = null;
+    this.pivot.scale.set(1, 1, 1);
     this.controls?.removeEventListener('change', this.draw);
     this.controls?.dispose();
     this.controls = null;
@@ -218,10 +291,31 @@ export class ItemStage {
 
   private readonly tick = (time: number): void => {
     this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    this.animateStash(time);
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
     this.frame = requestAnimationFrame(this.tick);
   };
+
+  /** One frame of the running stash animation, in the direction it was started with. */
+  private animateStash(time: number): void {
+    if (this.stashStart === null) return;
+    const t = (time - this.stashStart) / STASH_DURATION[this.stashDirection];
+    if (t >= 1) {
+      this.stashStart = null;
+      this.flap?.rotation.set(0, 0, 0);
+      this.pivot.scale.set(1, 1, 1);
+      this.drop.removeFromParent();
+      return;
+    }
+    const pose = this.stashDirection === 'in' ? stashInPose(t) : stashOutPose(t);
+    this.flap?.rotation.set(-FLAP_OPEN_ANGLE * pose.open, 0, 0);
+    this.drop.visible = pose.gemScale > 0;
+    this.drop.position.y = pose.gemHeight;
+    this.drop.scale.setScalar(Math.max(pose.gemScale, 0.0001));
+    this.drop.rotation.y = t * 14;
+    this.pivot.scale.set(1 + pose.squash / 2, 1 - pose.squash, 1 + pose.squash / 2);
+  }
 
   /** One frame on demand: after a resize, a turn of the controls or with the loop paused. */
   private readonly draw = (): void => {
@@ -273,6 +367,96 @@ function buildPlatform(colors: StageColors): THREE.Group {
   return platform;
 }
 
+/** Depth under the mouth where the gem counts as inside the model. */
+const GEM_INSIDE = -0.25;
+
+/**
+ * Storing, at `t` from 0 to 1: the flap opens; the gem pops up over the mouth, hangs there
+ * turning and drops in, shrinking as it goes through; the model is slammed down as the gem
+ * hits the bottom and wobbles back while the flap shuts.
+ */
+function stashInPose(t: number): StashPose {
+  const open = t < 0.18 ? easeOut(t / 0.18) : t < 0.62 ? 1 : 1 - easeIn((t - 0.62) / 0.1);
+  const pop = easeOut(clamp01((t - 0.08) / 0.12));
+  const shrink = t > 0.5 ? 1 - (t - 0.5) / 0.1 : 1;
+  const fall = t > 0.32 ? easeIn((t - 0.32) / 0.28) : 0;
+  const hover = 0.04 * Math.sin(t * 40) * (1 - fall);
+  return {
+    open: Math.max(open, 0),
+    gemHeight: DROP_HEIGHT * (1 - fall) + GEM_INSIDE * fall + hover,
+    gemScale: t > 0.08 && t < 0.6 ? pop * Math.max(shrink, 0) : 0,
+    squash: landing(t),
+  };
+}
+
+/**
+ * Giving back, at `t` from 0 to 1: the flap opens; the model slowly squeezes down, then lets
+ * go at once, stretching up as it pushes the gem out, and wobbles back; the gem shoots up out
+ * of the mouth growing, hangs there turning and vanishes upwards; the flap shuts.
+ */
+function stashOutPose(t: number): StashPose {
+  const open = t < 0.12 ? easeOut(t / 0.12) : t < 0.8 ? 1 : 1 - easeIn((t - 0.8) / 0.1);
+  const rise = easeOut(clamp01((t - 0.34) / 0.18));
+  const grow = easeOut(clamp01((t - 0.34) / 0.1));
+  const vanish = clamp01((t - 0.68) / 0.12);
+  const hover = 0.04 * Math.sin(t * 40) * rise;
+  return {
+    open: Math.max(open, 0),
+    gemHeight: GEM_INSIDE + (DROP_HEIGHT - GEM_INSIDE) * rise + 0.15 * easeIn(vanish) + hover,
+    gemScale: t > 0.34 && t < 0.8 ? grow * (1 - vanish) : 0,
+    squash: push(t),
+  };
+}
+
+/**
+ * The squeeze before pushing an item out: down slowly from 0.1 to 0.34, then released into a
+ * stretch that wobbles back to rest by 0.64.
+ */
+function push(t: number): number {
+  if (t < 0.1 || t > 0.64) return 0;
+  if (t < 0.34) return STASH_SQUASH * easeIn((t - 0.1) / 0.24);
+  return release((t - 0.34) / 0.3);
+}
+
+/**
+ * The impact of a stored item: slammed down fast from 0.6, as the gem hits the bottom, then
+ * released into a stretch that wobbles back to rest by 0.95.
+ */
+function landing(t: number): number {
+  if (t < 0.6 || t > 0.95) return 0;
+  if (t < 0.65) return STASH_SQUASH * easeOut((t - 0.6) / 0.05);
+  return release((t - 0.65) / 0.3);
+}
+
+/** From fully squashed at 0, a stretch that wobbles back to rest at 1. */
+function release(t: number): number {
+  return STASH_SQUASH * Math.cos(t * Math.PI * 2.5) * (1 - t);
+}
+
+function clamp01(t: number): number {
+  return Math.min(Math.max(t, 0), 1);
+}
+
+/**
+ * Gem that stands for any stored item while it drops into a model: a small octahedron that
+ * glows in the color of the platform light.
+ */
+function buildDrop(colors: StageColors): THREE.Mesh {
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.2),
+    new THREE.MeshStandardMaterial({
+      color: colors.glow,
+      emissive: colors.glow,
+      emissiveIntensity: 0.9,
+      metalness: 0.3,
+      roughness: 0.25,
+      flatShading: true,
+    }),
+  );
+  gem.castShadow = true;
+  return gem;
+}
+
 function ring(
   radius: number,
   tube: number,
@@ -293,6 +477,14 @@ function ring(
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;
   return mesh;
+}
+
+function easeOut(t: number): number {
+  return 1 - (1 - t) ** 3;
+}
+
+function easeIn(t: number): number {
+  return Math.min(t, 1) ** 2;
 }
 
 /**

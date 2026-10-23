@@ -14,10 +14,15 @@ import {
 import * as THREE from 'three';
 
 import { ItemStage } from './item-stage';
-import type { StageColors, StageTheme } from './item-stage';
+import type { StageColors, StageTheme, StashDirection } from './item-stage';
 
 /** Builds the model of an item in code, with the theme colors and fonts. */
 export type ItemModelBuilder = (theme: StageTheme) => THREE.Object3D;
+
+/** One item going into the model or out of it; a new object each time, so each one plays. */
+export interface StashMove {
+  readonly direction: StashDirection;
+}
 
 /** Theme tokens the platform rings take their colors from, from the outer ring in. */
 const RING_TOKENS = [
@@ -54,6 +59,12 @@ export class ItemViewer3dComponent {
   readonly modelUrl = input<string | null>(null);
   /** Builds the item in code when it has no model file. */
   readonly model = input<ItemModelBuilder | null>(null);
+  /**
+   * Last item that went into the model or came out of it; each new one plays the model taking
+   * it in or giving it back (a backpack opens its flap). Only motion: what moved is announced
+   * by the page.
+   */
+  readonly stashMove = input<StashMove | null>(null);
 
   /** Whether the model is on the platform; the picture hides then. */
   protected readonly modelShown = signal(false);
@@ -74,6 +85,11 @@ export class ItemViewer3dComponent {
       const url = this.modelUrl();
       const model = this.model();
       untracked(() => this.show(url, model));
+    });
+
+    effect(() => {
+      const move = this.stashMove();
+      if (move) untracked(() => this.stage?.stash(move.direction));
     });
   }
 

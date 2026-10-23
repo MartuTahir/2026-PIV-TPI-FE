@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 import type { BackpackTone, CourseBackpack } from '../../data-access/accounting.models';
+import { FLAP_NAME, MOUTH_NAME } from '../item-viewer-3d/item-stage';
 import type { StageTheme } from '../item-viewer-3d/item-stage';
 
 /** UI Kit accent of each backpack tone, the same the 2D backpack uses. */
@@ -19,6 +20,9 @@ const PLATE_HEIGHT = 176;
 
 /** Turned a little to the left, so the side pocket shows, as a game item showcase does. */
 const SHOWCASE_TURN = -0.45;
+
+/** Back top edge of the flap: the flap swings open around it when an item is stored. */
+const FLAP_HINGE = new THREE.Vector3(0, 1.3, -0.36);
 
 /**
  * Three.js model of a course backpack, built from geometries: a rounded body in the course
@@ -49,14 +53,30 @@ export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme):
     return mesh;
   };
 
+  // Dark lining of a hollow part: only its inner faces are drawn, so through the opening it
+  // shows the inner walls and the bottom with nothing over them.
+  const liningMaterial = new THREE.MeshStandardMaterial({
+    color: deep.clone().multiplyScalar(0.6),
+    roughness: 0.9,
+    side: THREE.BackSide,
+  });
+  const lining = (
+    size: [number, number, number],
+    position: [number, number, number],
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), liningMaterial);
+    mesh.position.set(...position);
+    return mesh;
+  };
+
   const model = new THREE.Group();
   model.add(
-    // Body, taller than wide, with a darker base it stands on.
-    box([1.05, 1.4, 0.7], 0.18, fabric(pack), [0, 0.8, 0]),
+    // Body, a little wider than tall, with a darker base it stands on. Its upper part is the
+    // open walls below; this is the full part under them.
+    box([1.05, 0.8, 0.7], 0.18, fabric(pack), [0, 0.5, 0]),
     box([1.09, 0.2, 0.74], 0.08, fabric(shade), [0, 0.1, 0]),
-    // Flap over the top, a little wider than the body, and the seam under it.
-    box([1.11, 0.5, 0.76], 0.18, fabric(light), [0, 1.36, 0.01]),
-    box([1.07, 0.05, 0.72], 0.02, fabric(shade), [0, 1.11, 0]),
+    // Seam under the flap.
+    box([1.07, 0.05, 0.72], 0.02, fabric(shade), [0, 0.91, 0]),
     // Side pockets.
     box([0.16, 0.62, 0.48], 0.07, fabric(shade), [-0.58, 0.56, 0]),
     box([0.16, 0.62, 0.48], 0.07, fabric(shade), [0.58, 0.56, 0]),
@@ -64,19 +84,40 @@ export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme):
     box([0.8, 0.62, 0.2], 0.08, fabric(shade), [0, 0.56, 0.37]),
   );
 
-  // Gold clasp that closes the flap.
-  const metal = new THREE.MeshStandardMaterial({ color: gold, roughness: 0.3, metalness: 0.65 });
-  model.add(box([0.17, 0.24, 0.08], 0.03, metal, [0, 1.15, 0.41]));
+  // Upper part of the body: rounded walls around an opening, lined inside, so the open
+  // backpack is empty. Hidden under the flap while it is shut.
+  const walls = shell([1, 0.66, 0.15], [0.82, 0.48, 0.08], 0.46, fabric(pack));
+  walls.position.y = 0.81;
+  // Where a stored item drops in: the middle of the opening.
+  const mouth = new THREE.Object3D();
+  mouth.name = MOUTH_NAME;
+  mouth.position.set(0, FLAP_HINGE.y, 0);
+  model.add(walls, lining([0.75, 0.38, 0.4], [0, 1.11, 0]), mouth);
 
-  // Carry handle: half a ring on two feet.
+  // Flap over the top, a little wider than the body and hollow like it: rounded sides under a
+  // top, lined inside. It carries the gold clasp that closes it and the carry handle, and all
+  // of it hangs from the hinge, so the stage swings it open as one piece and nothing stands
+  // over the opening.
+  const metal = new THREE.MeshStandardMaterial({ color: gold, roughness: 0.3, metalness: 0.65 });
   const strap = new THREE.MeshStandardMaterial({ color: deep, roughness: 0.75 });
+  const flap = new THREE.Group();
+  flap.name = FLAP_NAME;
+  flap.position.copy(FLAP_HINGE);
+  const { x, y, z } = FLAP_HINGE;
+  const flapSides = shell([1.06, 0.71, 0.16], [0.92, 0.57, 0.09], 0.34, fabric(light));
+  flapSides.position.set(-x, 0.94 - y, 0.01 - z);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 12, 32, Math.PI), strap);
-  handle.position.set(0, 1.62, 0);
-  model.add(
+  handle.position.set(-x, 1.42 - y, -z);
+  flap.add(
+    flapSides,
+    box([1.11, 0.12, 0.76], 0.06, fabric(light), [-x, 1.35 - y, 0.01 - z]),
+    lining([0.85, 0.34, 0.5], [-x, 1.1 - y, 0.01 - z]),
+    box([0.17, 0.24, 0.08], 0.03, metal, [-x, 0.95 - y, 0.41 - z]),
     handle,
-    box([0.13, 0.06, 0.13], 0.02, strap, [-0.22, 1.62, 0]),
-    box([0.13, 0.06, 0.13], 0.02, strap, [0.22, 1.62, 0]),
+    box([0.13, 0.06, 0.13], 0.02, strap, [-0.22 - x, 1.42 - y, -z]),
+    box([0.13, 0.06, 0.13], 0.02, strap, [0.22 - x, 1.42 - y, -z]),
   );
+  model.add(flap);
 
   // Emblem plate on the front pocket.
   const plate = new THREE.Mesh(
@@ -98,6 +139,54 @@ export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme):
   });
   model.rotation.y = SHOWCASE_TURN;
   return model;
+}
+
+/**
+ * Rounded walls standing up from y 0, `depth` tall plus a rounded hem at each end, around an
+ * opening: a rounded rectangle with a rounded hole, extruded upwards.
+ * @param outer width, depth and corner radius of the outside
+ * @param hole width, depth and corner radius of the opening
+ */
+function shell(
+  outer: [number, number, number],
+  hole: [number, number, number],
+  depth: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  roundedRect(shape, ...outer);
+  const opening = new THREE.Path();
+  roundedRect(opening, ...hole);
+  shape.holes.push(opening);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelThickness: 0.03,
+    bevelSize: 0.025,
+    bevelSegments: 3,
+    curveSegments: 8,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * Draws a rounded rectangle centered at the origin on `path`, as the outline of a shape or of
+ * a hole in it.
+ */
+function roundedRect(path: THREE.Path, width: number, height: number, radius: number): void {
+  const x = width / 2;
+  const y = height / 2;
+  path
+    .moveTo(-x + radius, -y)
+    .lineTo(x - radius, -y)
+    .quadraticCurveTo(x, -y, x, -y + radius)
+    .lineTo(x, y - radius)
+    .quadraticCurveTo(x, y, x - radius, y)
+    .lineTo(-x + radius, y)
+    .quadraticCurveTo(-x, y, -x, y - radius)
+    .lineTo(-x, -y + radius)
+    .quadraticCurveTo(-x, -y, -x + radius, -y);
 }
 
 /**
