@@ -14,8 +14,10 @@ try {
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  AgentNote,
   FeedItem,
   PostComment,
   PostDetail,
@@ -24,7 +26,7 @@ import {
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
-import { ThreadPageComponent } from './thread-page.component';
+import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
@@ -1267,6 +1269,184 @@ describe('ThreadPageComponent', () => {
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
+  });
+
+  describe('notes of the course @agente', () => {
+    const note = (extra: Partial<AgentNote>): AgentNote => ({
+      id: 'note-1',
+      triggerType: 'POST',
+      triggerId: 'post-1',
+      status: 'READY',
+      contentMarkdown: 'El caso base corta la recursión.',
+      createdAt: '2026-10-22T12:00:00Z',
+      ...extra,
+    });
+
+    async function load(post: PostDetail): Promise<HTMLElement> {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('puts each visible note under the post or the answer that asked', async () => {
+      const host = await load({
+        ...mockPost,
+        agentNotes: [
+          note({}),
+          note({
+            id: 'note-2',
+            triggerType: 'ANSWER',
+            triggerId: 'answer-1',
+            answerId: 'answer-1',
+          }),
+          note({ id: 'note-3', isHidden: true }),
+        ],
+      });
+
+      expect(component.postAgentNotes().map(n => n.id)).toEqual(['note-1']);
+      expect(component.agentNotesOf('answer-1').map(n => n.id)).toEqual(['note-2']);
+      expect(host.querySelectorAll('app-agent-note.thread-agent-note').length).toBe(1);
+      expect(host.querySelectorAll('app-agent-note.answer-agent-note').length).toBe(1);
+    });
+
+    it('reads the notes again while one is pending and stops once it is ready', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+
+      component.refreshAgentNotes();
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+      expect(component.agentNotes()[0].status).toBe('READY');
+      expect(component.answers().length).toBe(1);
+
+      component.refreshAgentNotes();
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not read again when nothing was asked to the agent', async () => {
+      await load(mockPost);
+      communityService.getPostThread.mockClear();
+
+      component.refreshAgentNotes();
+
+      expect(communityService.getPostThread).not.toHaveBeenCalled();
+    });
+
+    it('starts waiting for the agent after an answer that mentions it', async () => {
+      await load(mockPost);
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
+      );
+      component.insertAgentMention();
+      expect(component.answerText()).toBe('@agente ');
+      component.answerText.set('¿y el caso base? @agente');
+      component.onSubmitAnswer();
+      communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(
+        of({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] }),
+      );
+
+      component.refreshAgentNotes();
+      component.refreshAgentNotes();
+
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps reading when the note of a just-posted mention does not exist yet', async () => {
+      await load(mockPost);
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
+      );
+      component.answerText.set('¿y el caso base? @agente');
+      component.onSubmitAnswer();
+      communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+
+      component.refreshAgentNotes();
+      component.refreshAgentNotes();
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
+
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          agentNotes: [note({ id: 'note-9', triggerType: 'ANSWER', triggerId: 'answer-2' })],
+        }),
+      );
+      component.refreshAgentNotes();
+      component.refreshAgentNotes();
+
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
+      expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+    });
+
+    it('keeps the agent out of a challenge resolution', async () => {
+      const host = await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
+
+      expect(component.canMentionAgent()).toBe(false);
+      expect(host.querySelector('.agent-hint')).toBeNull();
+    });
+
+    it('announces in one live region that the agent is writing and then that it answered', async () => {
+      const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      const region = (): string =>
+        host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim() ?? '';
+      expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+      fixture.detectChanges();
+      expect(region()).toBe('community.agentNote.status.PENDING');
+
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+      component.refreshAgentNotes();
+      fixture.detectChanges();
+
+      expect(region()).toBe('community.agentNote.announce.ready');
+    });
+
+    it('announces why the agent did not answer, and a status it does not know as a failure', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      communityService.getPostThread.mockReturnValue(
+        of({ ...mockPost, agentNotes: [note({ status: 'GONE' as AgentNote['status'] })] }),
+      );
+
+      component.refreshAgentNotes();
+
+      expect(component.agentAnnouncement()).toBe('community.agentNote.status.FAILED');
+    });
+
+    it('stops reading after the checks run out, even if the note is still pending', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      communityService.getPostThread.mockClear();
+
+      for (let check = 0; check < AGENT_MAX_CHECKS + 3; check++) {
+        component.refreshAgentNotes();
+      }
+
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(AGENT_MAX_CHECKS);
+    });
+
+    it('logs a failed read and keeps trying on the next one', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      const warn = vi
+        .spyOn(TestBed.inject(LoggerService), 'warn')
+        .mockImplementation(() => undefined);
+      communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
+
+      component.refreshAgentNotes();
+      component.refreshAgentNotes();
+
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(component.agentNotes()[0].status).toBe('PENDING');
+    });
+
+    it('adds the mention after the text with one space', async () => {
+      await load(mockPost);
+      component.answerText.set('Pregunto');
+
+      component.insertAgentMention();
+
+      expect(component.answerText()).toBe('Pregunto @agente ');
     });
   });
 

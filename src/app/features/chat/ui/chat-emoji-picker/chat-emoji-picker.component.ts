@@ -95,7 +95,7 @@ function buildGroups(): readonly EmojiGroupView[] {
         <div class="picker">
           @for (group of groups; track group.id) {
             <div class="group" role="group" [attr.aria-label]="'chat.emoji.groups.' + group.id | t">
-              <p class="group__title" aria-hidden="true">
+              <p class="group-title" aria-hidden="true">
                 {{ 'chat.emoji.groups.' + group.id | t }}
               </p>
               <div class="grid">

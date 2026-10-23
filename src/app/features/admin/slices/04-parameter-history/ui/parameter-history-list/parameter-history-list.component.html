@@ -18,15 +18,20 @@
       </p>
       <p class="version-actor">
         {{ 'admin.backoffice.parameters.history.loadedBy' | t }}
-        <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
-        <generic-tooltip #authorTip [text]="item.entry.author.tooltip" position="top">
-          <strong
-            tabindex="0"
-            [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
-          >
-            {{ item.entry.author.displayName }}
-          </strong>
-        </generic-tooltip>
+        <!-- Only a write of the platform has a tooltip (its job); a user's account id is never shown. -->
+        @if (item.entry.author.tooltip; as job) {
+          <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
+          <generic-tooltip #authorTip [text]="job" position="top">
+            <strong
+              tabindex="0"
+              [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
+            >
+              {{ item.entry.author.displayName }}
+            </strong>
+          </generic-tooltip>
+        } @else {
+          <strong>{{ item.entry.author.displayName }}</strong>
+        }
         @if (item.entry.author.email) {
           <span class="author-email">({{ item.entry.author.email }})</span>
         }

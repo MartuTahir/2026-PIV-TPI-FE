@@ -1,3 +1,5 @@
+import { AgentCitation } from '../../../shared/agent/agent.models';
+
 /**
  * Community domain models and DTOs according to the backend contracts of tpi-community.
  * Model properties stay camelCase; the caseConverter interceptor maps to snake_case.
@@ -254,6 +256,35 @@ export interface ThreadAnswer {
   comments?: PostComment[];
 }
 
+/** Statuses of a note of the agent, as community stores them (2026-10-22). */
+export const AGENT_NOTE_STATUSES = [
+  'PENDING',
+  'READY',
+  'BLOCKED',
+  'DISCARDED',
+  'LIMITED',
+  'FAILED',
+] as const;
+
+export type AgentNoteStatus = (typeof AGENT_NOTE_STATUSES)[number];
+
+/**
+ * A note of the course @agente in a thread (2026-10-22): its answer to a post, answer or
+ * comment that mentioned it. It is not an answer: it cannot be voted or accepted.
+ */
+export interface AgentNote {
+  id: string;
+  triggerType: 'POST' | 'ANSWER' | 'COMMENT';
+  triggerId: string;
+  /** Answer it belongs under; absent for the post and its comments. */
+  answerId?: string | null;
+  status: AgentNoteStatus;
+  contentMarkdown?: string | null;
+  citations?: AgentCitation[];
+  isHidden?: boolean;
+  createdAt: string;
+}
+
 /** Id and title of the original question a duplicate points to. */
 export interface CanonicalPostRef {
   id: string;
@@ -313,6 +344,8 @@ export interface PostDetail {
   attachments: PostAttachment[];
   comments: PostComment[];
   answers: ThreadAnswer[];
+  /** Notes of the course @agente in the thread; absent on older backends. */
+  agentNotes?: AgentNote[];
   page: number;
   size: number;
   totalAnswers: number;
