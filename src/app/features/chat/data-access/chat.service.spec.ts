@@ -19,6 +19,7 @@ try {
 }
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ChannelMuteState,
@@ -33,6 +34,7 @@ import { ChatService } from './chat.service';
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
   getEndpoint = '';
+  getOptions: RequestOptions | undefined;
   getResult: unknown = { total: 0, channels: [] };
   postEndpoint = '';
   postBody: unknown;
@@ -54,8 +56,9 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
+    this.getOptions = options;
     return of(this.getResult as T);
   }
 
@@ -144,6 +147,7 @@ describe('ChatService', () => {
     });
 
     expect(httpStub.getEndpoint).toBe('/notifications/chat/unread');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
   });
 
@@ -154,6 +158,8 @@ describe('ChatService', () => {
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/channels/channel-7/read');
     expect(httpStub.postBody).toEqual({});
+    // The panel marks channels on its own: a failure must not toast.
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -237,7 +243,7 @@ describe('ChatService', () => {
     service.directory(directoryRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/directory');
     expect(httpStub.postBody).toEqual(directoryRequest);
-    expect(httpStub.postOptions).toBeUndefined();
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.openConversation(openRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');

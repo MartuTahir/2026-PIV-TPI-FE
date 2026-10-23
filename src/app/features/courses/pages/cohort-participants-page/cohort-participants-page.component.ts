@@ -856,7 +856,7 @@ export class CohortParticipantsPageComponent {
         );
         this.statusModalError.set(message);
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -927,7 +927,7 @@ export class CohortParticipantsPageComponent {
           this.i18n.t('courses.participants.errors.reactivate'),
         );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -1056,7 +1056,7 @@ export class CohortParticipantsPageComponent {
           this.i18n.t('courses.participants.errors.group'),
         );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -1135,7 +1135,7 @@ export class CohortParticipantsPageComponent {
             this.i18n.t('courses.participants.errors.export'),
           );
           this.exportError.set(msg);
-          this.toast.show(msg, { tone: 'red' });
+          this.toast.show(msg, { tone: 'danger' });
         },
       });
   }

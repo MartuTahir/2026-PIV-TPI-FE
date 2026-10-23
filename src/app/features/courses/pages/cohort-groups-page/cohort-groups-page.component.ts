@@ -107,7 +107,7 @@ interface MembershipChangeResult {
         </generic-callout>
       }
       @if (actionError()) {
-        <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
@@ -128,7 +128,7 @@ interface MembershipChangeResult {
         >
           <generic-icon icon name="user" [size]="28" />
           <generic-button action variant="ghost" size="sm" (click)="groupsResource.reload()">
-            {{ 'courses.common.retry' | t }}
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (groups().length === 0) {
@@ -242,7 +242,7 @@ interface MembershipChangeResult {
               [description]="'courses.groups.studentsErrorBody' | t"
             >
               <generic-button action variant="ghost" size="sm" (click)="studentsResource.reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </generic-empty-state>
           } @else {
@@ -299,7 +299,7 @@ interface MembershipChangeResult {
         </p>
 
         @if (deleteError()) {
-          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
             <p>{{ deleteError() }}</p>
           </generic-callout>
         }

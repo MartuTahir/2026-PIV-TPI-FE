@@ -357,9 +357,9 @@
                                 }
                         }}
                       </legend>
-                      @for (id of preview.migrable_challenge_ids; track id) {
+                      @for (id of preview.migrable_challenge_ids; track id; let position = $index) {
                         <generic-checkbox
-                          [label]="challengeLabel(id)"
+                          [label]="challengeLabel(position + 1)"
                           [checked]="state.selected.has(id)"
                           [disabled]="state.phase === 'confirming'"
                           (checkedChange)="toggleChallenge(id, $event)"
@@ -370,9 +370,9 @@
                   @if (preview.locked_challenge_ids.length > 0) {
                     <fieldset class="challenges">
                       <legend>{{ 'courses.calibration.activation.locked' | t }}</legend>
-                      @for (id of preview.locked_challenge_ids; track id) {
+                      @for (id of preview.locked_challenge_ids; track id; let position = $index) {
                         <generic-checkbox
-                          [label]="challengeLabel(id)"
+                          [label]="challengeLabel(position + 1)"
                           [description]="'courses.calibration.activation.lockedReason' | t"
                           [checked]="false"
                           [disabled]="true"

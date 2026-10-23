@@ -208,6 +208,17 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.metricColumns().some(column => column.key === 'review')).toBe(true);
   });
 
+  it('says a case has no number when the Golden Set no longer lists it, never its id', () => {
+    render(FINISHED);
+    (page.goldenSet as unknown as FakeResource<GoldenSetDetail | undefined>).value.set({
+      ...GOLDEN,
+      cases: [],
+    });
+
+    expect(page.metricRows()[0]['case']).toBe('courses.calibration.runDetail.caseWithoutOrder');
+    expect(String(page.metricRows()[0]['case'])).not.toContain('a1');
+  });
+
   it('does not offer to review scores to a read-only teacher', () => {
     render(FINISHED, false);
 

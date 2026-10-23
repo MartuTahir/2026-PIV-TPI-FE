@@ -264,7 +264,7 @@ export class CohortInvitationsPageComponent {
   readonly isExporting = signal(false);
   readonly confirmSendOpen = signal(false);
   readonly actionMessage = signal<{
-    tone: 'green' | 'red';
+    tone: 'success' | 'danger';
     title: string;
     text: string;
   } | null>(null);
@@ -328,7 +328,7 @@ export class CohortInvitationsPageComponent {
       .subscribe({
         next: response => {
           this.actionMessage.set({
-            tone: 'green',
+            tone: 'success',
             title: this.i18n.t('cohort.invitations.actions.sendSuccessTitle'),
             text: this.i18n.t('cohort.invitations.actions.sendSuccess', {
               count: response.invited,
@@ -338,7 +338,7 @@ export class CohortInvitationsPageComponent {
         },
         error: (error: unknown) => {
           this.actionMessage.set({
-            tone: 'red',
+            tone: 'danger',
             title: this.i18n.t('cohort.invitations.actions.sendFailedTitle'),
             text: backendErrorMessage(error, this.i18n.t('cohort.invitations.actions.sendFailed')),
           });
@@ -363,7 +363,7 @@ export class CohortInvitationsPageComponent {
         next: response => {
           if (response.resent > 0) {
             this.actionMessage.set({
-              tone: 'green',
+              tone: 'success',
               title: this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
               text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email }),
             });
@@ -372,7 +372,7 @@ export class CohortInvitationsPageComponent {
               response.rejected[0]?.reason ??
               this.i18n.t('cohort.invitations.actions.cannotResend');
             this.actionMessage.set({
-              tone: 'red',
+              tone: 'danger',
               title: this.i18n.t('cohort.invitations.actions.resendRejectedTitle'),
               text: reason,
             });
@@ -381,7 +381,7 @@ export class CohortInvitationsPageComponent {
         },
         error: (error: unknown) => {
           this.actionMessage.set({
-            tone: 'red',
+            tone: 'danger',
             title: this.i18n.t('cohort.invitations.actions.resendFailedTitle'),
             text: backendErrorMessage(
               error,
@@ -413,7 +413,7 @@ export class CohortInvitationsPageComponent {
           ),
         error: (error: unknown) => {
           this.actionMessage.set({
-            tone: 'red',
+            tone: 'danger',
             title: this.i18n.t('cohort.invitations.actions.exportFailedTitle'),
             text: backendErrorMessage(
               error,

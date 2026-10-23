@@ -13,9 +13,20 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { llmProblem } from '../../data-access/calibration-error.testing';
-import { ActiveCalibration, HistoryPage, HistoryRun } from '../../data-access/calibration.models';
+import {
+  ActiveCalibration,
+  GoldenSetVersion,
+  HistoryPage,
+  HistoryRun,
+  Page,
+  RubricVersion,
+} from '../../data-access/calibration.models';
 import { CourseCalibrationVerificationService } from '../../data-access/calibration-verification-api';
-import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import {
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
 import { CalibrationHistoryPageComponent } from './calibration-history-page.component';
 
 function run(id: string, state: HistoryRun['state'], extra: Partial<HistoryRun> = {}): HistoryRun {
@@ -28,6 +39,21 @@ function run(id: string, state: HistoryRun['state'], extra: Partial<HistoryRun> 
     ...extra,
   };
 }
+
+/** The course lists the rubric of the runs, but not their Golden Set version. */
+const RUBRICS = {
+  items: [
+    {
+      id: 'rubric-1234567890',
+      family_id: 'rf',
+      version: 2,
+      name: 'Rúbrica del tutor',
+      state: 'PUBLISHED',
+      revision: 1,
+    },
+  ],
+} as Page<RubricVersion>;
+const GOLDEN_SETS = { items: [] as GoldenSetVersion[] } as Page<GoldenSetVersion>;
 
 describe('CalibrationHistoryPageComponent', () => {
   let fixture: ComponentFixture<CalibrationHistoryPageComponent>;
@@ -61,6 +87,20 @@ describe('CalibrationHistoryPageComponent', () => {
               return resource;
             },
             activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
+          },
+        },
+        {
+          provide: CourseRubricsService,
+          useValue: {
+            rubricsResource: (): FakeResource<Page<RubricVersion> | undefined> =>
+              fakeResource<Page<RubricVersion> | undefined>(RUBRICS),
+          },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: {
+            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion> | undefined> =>
+              fakeResource<Page<GoldenSetVersion> | undefined>(GOLDEN_SETS),
           },
         },
         { provide: CourseCalibrationVerificationService, useValue: verification },
@@ -121,9 +161,27 @@ describe('CalibrationHistoryPageComponent', () => {
 
     expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
     expect(page.rows()).toHaveLength(3);
-    expect(page.rows()[0]['rubric']).toBe('rubric-1');
+    expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
     expect(page.runLink(page.rows()[0])).toBe('/courses/c1/settings/calibration/runs/run-aaaa1111');
     expect(element.textContent).toContain('courses.calibration.history.open');
+  });
+
+  it('names the rubric and the Golden Set of each run, never by a piece of their id', () => {
+    const element = render(PAGE);
+
+    expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
+    expect(page.rows()[0]['golden_set']).toBe('courses.calibration.history.versionUnavailable');
+    expect(element.textContent).not.toContain('rubric-1');
+    expect(element.textContent).not.toContain('golden-1');
+  });
+
+  it('shows a dash for a run without a version', () => {
+    render({
+      ...PAGE,
+      items: [run('run-dddd4444', 'QUEUED', { golden_set_version_id: undefined })],
+    });
+
+    expect(page.rows()[0]['golden_set']).toBe('—');
   });
 
   it('tells whether a finished run meets PAR-14 next to its state', () => {

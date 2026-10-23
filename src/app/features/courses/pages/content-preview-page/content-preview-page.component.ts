@@ -50,6 +50,7 @@ type FileAction = 'open' | 'download';
   selector: 'app-content-preview-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     ContentPreviewComponent,
     ErrorStateComponent,
     BackLinkComponent,

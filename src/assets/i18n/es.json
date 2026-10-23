@@ -58,6 +58,77 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "byCode": {
+      "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
+      "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
+      "NOTIFICATIONS_TRIGGER_NOT_FOUND": "No encontramos ese disparador de notificaciones. Puede haber sido eliminado; actualizá la lista.",
+      "NOTIFICATIONS_TRIGGER_ALREADY_EXISTS": "Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.",
+      "NOTIFICATIONS_INVALID_TEMPLATE_REFERENCE": "El disparador apunta a una plantilla que no se puede usar. Elegí una plantilla aprobada y vigente.",
+      "NOTIFICATIONS_TRIGGER_UPDATE_WITHOUT_CHANGE": "No hay cambios para guardar en este disparador. Modificá algún dato antes de guardar.",
+      "NOTIFICATIONS_TRIGGER_CONCURRENTLY_MODIFIED": "Otra persona modificó este disparador mientras lo editabas. Recargá la página para ver la versión nueva y volvé a aplicar tus cambios.",
+      "NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED": "Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.",
+      "NOTIFICATIONS_TEMPLATE_NOT_FOUND": "No encontramos esa plantilla. Puede haber sido eliminada; actualizá la lista.",
+      "NOTIFICATIONS_TEMPLATE_ALREADY_EXISTS": "Ya existe una plantilla con ese identificador. Usá otro identificador o editá la existente.",
+      "NOTIFICATIONS_TEMPLATE_DEPRECATED": "Esta plantilla está dada de baja y no se puede editar. Creá una versión nueva si necesitás cambiarla.",
+      "NOTIFICATIONS_TEMPLATE_NO_DRAFT": "La plantilla no tiene un borrador para aprobar. Guardá primero una versión en borrador.",
+      "NOTIFICATIONS_TEMPLATE_NO_APPROVED_VERSION": "La plantilla no tiene una versión aprobada para dar de baja. Aprobá una versión antes de continuar.",
+      "NOTIFICATIONS_TEMPLATE_EVENT_TYPE_IMMUTABLE": "El tipo de evento de una plantilla no se puede cambiar una vez creada. Creá una plantilla nueva para otro tipo de evento.",
+      "NOTIFICATIONS_TEMPLATE_INVALID": "La plantilla tiene errores y no se pudo guardar. Revisá los problemas indicados y corregilos.",
+      "NOTIFICATIONS_TEMPLATE_UNCLOSED_PLACEHOLDER": "Hay una variable que se abre pero nunca se cierra (posición {{ position }}). Agregá la llave de cierre.",
+      "NOTIFICATIONS_TEMPLATE_UNEXPECTED_CLOSE": "Hay una llave de cierre sin su apertura (posición {{ position }}). Quitala o agregá la apertura que falta.",
+      "NOTIFICATIONS_TEMPLATE_NESTED_PLACEHOLDER": "Hay una variable dentro de otra (posición {{ position }}). Las variables no se pueden anidar; separalas.",
+      "NOTIFICATIONS_TEMPLATE_EMPTY_VARIABLE": "Hay una variable sin nombre (posición {{ position }}). Escribí el nombre de la variable o quitala.",
+      "NOTIFICATIONS_TEMPLATE_INVALID_VARIABLE_NAME": "El nombre de una variable tiene caracteres no permitidos (posición {{ position }}). Usá solo letras, números y guiones bajos.",
+      "NOTIFICATIONS_TEMPLATE_UNDECLARED_VARIABLE": "Usás una variable que no está declarada (posición {{ position }}). Declarala en la plantilla o quitala del texto.",
+      "NOTIFICATIONS_TEMPLATE_PROHIBITED_VARIABLE_NAME": "Una variable se llama como un dato sensible y no está permitida. Cambiale el nombre.",
+      "NOTIFICATIONS_GOVERNANCE_ALERT_NOT_FOUND": "No encontramos esa alerta de gobernanza. Puede que ya se haya resuelto; actualizá la lista.",
+      "NOTIFICATIONS_COURSE_CALIBRATION_NOT_FOUND": "Todavía no hay datos de calibración para este curso. Aparecerán cuando se complete la primera calibración.",
+      "NOTIFICATIONS_CATEGORY_NOT_FOUND": "No encontramos esa categoría de notificaciones. Actualizá la lista y volvé a intentar.",
+      "NOTIFICATIONS_CATEGORY_ALREADY_EXISTS": "Ya existe una categoría con ese código. Usá otro código o editá la existente.",
+      "NOTIFICATIONS_CATEGORY_UPDATE_WITHOUT_CHANGE": "No hay cambios para guardar en esta categoría. Modificá algún dato antes de guardar.",
+      "NOTIFICATIONS_SYSTEM_CATEGORY_PROTECTED": "La categoría «Otras» la define el sistema y no se puede desactivar ni eliminar.",
+      "NOTIFICATIONS_CATEGORY_CONCURRENTLY_MODIFIED": "Otra persona modificó las categorías mientras editabas. Recargá la página y volvé a aplicar tus cambios.",
+      "NOTIFICATIONS_TYPE_MAPPING_NOT_FOUND": "Ese tipo de notificación no tiene una categoría asignada, así que no hay nada para quitar.",
+      "NOTIFICATIONS_CHAT_NOT_A_MEMBER": "No sos parte de este chat, así que no podés ver ni enviar mensajes acá. Si creés que es un error, pedile a un docente que te agregue al curso.",
+      "NOTIFICATIONS_CHAT_ROOM_CLOSED": "Esta conversación está cerrada y ya no admite mensajes nuevos. Podés seguir leyendo el historial.",
+      "NOTIFICATIONS_CHAT_ROOM_ARCHIVED": "Esta conversación está archivada, por lo que no podés enviar mensajes. Podés consultarla en modo lectura.",
+      "NOTIFICATIONS_CHAT_SEND_NOT_ALLOWED": "Tu rol no tiene permiso para escribir en esta conversación. Si necesitás participar, consultalo con un docente.",
+      "NOTIFICATIONS_CHAT_NO_RULES": "Esta conversación todavía no tiene reglas que permitan enviar mensajes. Avisale a un docente o a un administrador.",
+      "NOTIFICATIONS_CHAT_UNSUPPORTED_CONTENT": "El chat solo admite texto simple. Quitá las imágenes, el código o los datos codificados del mensaje y volvé a enviarlo.",
+      "NOTIFICATIONS_CHAT_INVALID_REPLY": "No se puede responder de esa forma al mensaje elegido. Respondé al mensaje original con un mensaje normal.",
+      "NOTIFICATIONS_CHAT_REPLY_PARENT_NOT_FOUND": "El mensaje que querés responder ya no está disponible. Puede haber sido eliminado; escribí un mensaje nuevo.",
+      "NOTIFICATIONS_CHAT_NESTED_THREAD": "No se puede responder dentro de una respuesta. Respondé al mensaje principal del hilo.",
+      "NOTIFICATIONS_CHAT_RATE_LIMITED": "Estás enviando mensajes demasiado rápido. Esperá {{ retryAfterSeconds }} segundos y volvé a intentar.",
+      "NOTIFICATIONS_CHAT_SEND_IN_PROGRESS": "Tu mensaje ya se está enviando. Esperá unos segundos antes de reintentar para no duplicarlo.",
+      "NOTIFICATIONS_CHAT_MESSAGE_BLOCKED": "Tu mensaje fue bloqueado por no cumplir las normas de convivencia del chat. Reformulalo y volvé a enviarlo.",
+      "NOTIFICATIONS_CHAT_SAME_ACTOR": "No podés iniciar una conversación con vos mismo. Elegí a otra persona.",
+      "NOTIFICATIONS_CHAT_COURSE_INACTIVE": "El curso de esta conversación no está activo, así que no se pueden crear chats nuevos. Volvé a intentar cuando el curso esté activo.",
+      "NOTIFICATIONS_CHAT_COURSE_ARCHIVED": "El curso de esta conversación está archivado, así que no se pueden crear chats nuevos. Podés consultar los existentes en modo lectura.",
+      "NOTIFICATIONS_CHAT_CONVERSATION_NOT_ALLOWED": "Las reglas del curso no permiten esta conversación. Si necesitás hablar con esa persona, consultalo con un docente.",
+      "NOTIFICATIONS_CHAT_NOT_ELIGIBLE": "Solo podés chatear con compañeros que compartan una comisión activa con vos. Elegí a alguien de tu comisión.",
+      "NOTIFICATIONS_CHAT_ACTOR_MISMATCH": "No podés actuar en nombre de otra persona. Volvé a iniciar sesión y probá de nuevo.",
+      "NOTIFICATIONS_CHAT_CONVERSATION_NOT_FOUND": "No encontramos esa conversación. Puede haber sido eliminada; volvé a la lista de chats.",
+      "NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED": "No sos parte de este canal del curso, así que no podés ver sus mensajes. Si creés que es un error, pedile a un docente que te agregue al curso.",
+      "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "No encontramos ese mensaje. Puede haber sido eliminado; actualizá la conversación.",
+      "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Este mensaje está bajo retención y no se puede editar ni eliminar. Consultá con un administrador si necesitás cambiarlo.",
+      "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Tu solicitud de mensaje sigue esperando la respuesta de la otra persona. No podés escribir más hasta que la acepte.",
+      "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "No encontramos esa solicitud de mensaje. Puede que ya se haya resuelto; actualizá la lista.",
+      "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Esa solicitud ya fue aceptada, así que no se puede rechazar. Si no querés recibir mensajes de esa persona, podés bloquearla.",
+      "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "No encontramos a esa persona. Revisá el nombre o el legajo e intentá de nuevo.",
+      "NOTIFICATIONS_CHAT_PEER_BLOCKED": "No podés enviarle mensajes a esta persona. Si creés que es un error, consultalo con un docente.",
+      "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "No pudimos consultar el directorio de personas en este momento. Probá de nuevo en unos minutos.",
+      "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "Hiciste demasiadas búsquedas de personas en poco tiempo. Esperá un momento y volvé a buscar."
+    },
+    "byStatus": {
+      "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
+      "401": "Tu sesión expiró o no estás identificado. Iniciá sesión de nuevo para continuar.",
+      "403": "No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.",
+      "404": "No encontramos lo que buscabas. Puede haber sido eliminado o movido; volvé atrás y probá de nuevo.",
+      "409": "Esta acción choca con el estado actual de los datos, o alguien más los cambió. Recargá la página y volvé a intentar.",
+      "422": "Los datos enviados no se pueden procesar tal como están. Revisalos y corregí lo que haga falta.",
+      "429": "Hiciste demasiadas solicitudes en poco tiempo. Esperá un momento y volvé a intentar.",
+      "5xx": "El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos."
+    },
     "byType": {
       "unsupported-language": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
       "workspace-not-configured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.",
@@ -343,6 +414,17 @@
       "used": "Intentos usados: {{ count }}.",
       "left": "Intentos restantes: {{ count }}."
     },
+    "countedAttempt": {
+      "thisOne": "Este es el intento que cuenta",
+      "another": "Para este nodo cuenta otro intento",
+      "score": "Nota que cuenta: {{ score }}.",
+      "open": "Ver el intento que cuenta",
+      "rules": {
+        "BEST": "Cuenta tu mejor intento.",
+        "LAST": "Cuenta tu último intento cerrado.",
+        "FIRST_PASSED": "Cuenta tu primer intento aprobado."
+      }
+    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
@@ -584,6 +666,58 @@
           "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
         }
       }
+    },
+    "gradingFeedback": {
+      "title": "Devolución automática",
+      "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
+      "grade": "Nota del evaluador: {{ grade }}",
+      "teacherModified": "Revisada por la cátedra",
+      "publishedAt": "Publicada el {{ date }}",
+      "draftBadge": "Borrador sin publicar",
+      "draftNotice": "El alumno sigue viendo la última publicación. Los cambios aparecen cuando publiques el borrador.",
+      "openDraft": "Abrir borrador",
+      "openDraftHint": "Podés ajustar los textos y los comentarios de la devolución automática. El alumno no ve el borrador.",
+      "emptyTitle": "Todavía no hay una devolución automática publicada",
+      "emptyBody": "Cuando el evaluador termine, la devolución aparece acá con su nota, sus criterios y sus comentarios.",
+      "summaryTitle": "Resumen",
+      "criteriaTitle": "Por criterio",
+      "commentsTitle": "Comentarios sobre el código",
+      "editorTitle": "Editar la devolución",
+      "summaryLabel": "Resumen general",
+      "summaryHint": "Un mensaje que enmarca toda la devolución.",
+      "commentBodyLabel": "Comentario",
+      "removeComment": "Quitar comentario",
+      "willRemove": "Se quita al publicar.",
+      "undoRemove": "Mantenerlo",
+      "addCommentTitle": "Agregar un comentario",
+      "addCommentHint": "El archivo y las líneas se validan contra la entrega guardada.",
+      "noCriterion": "Observación general",
+      "criterionField": "Criterio",
+      "pathField": "Archivo",
+      "pathPlaceholder": "src/Calculator.java",
+      "startLine": "Línea inicial",
+      "endLine": "Línea final",
+      "addComment": "Agregar comentario",
+      "save": "Guardar cambios",
+      "publish": "Publicar",
+      "discard": "Descartar borrador",
+      "cancel": "Cancelar",
+      "discardTitle": "Descartar el borrador",
+      "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
+      "errors": {
+        "validation": "Revisá el archivo, las líneas y el comentario.",
+        "forbidden": "No tenés permiso para revisar esta entrega.",
+        "notFound": "No encontramos la entrega o la devolución. Recargá la página.",
+        "conflictSave": "No se pudo guardar el borrador porque cambió mientras lo editabas. Recargá la página.",
+        "conflictPublish": "No se pudo publicar: el borrador necesita al menos un comentario o cambió mientras lo editabas.",
+        "serviceDown": "El servicio de evaluación no responde. Probá de nuevo en unos instantes.",
+        "failed": "No se pudo completar la acción. Probá de nuevo.",
+        "pathRequired": "Indicá el archivo del comentario.",
+        "bodyRequired": "Escribí el comentario antes de agregarlo.",
+        "startLine": "La línea inicial debe ser un número mayor o igual a 1.",
+        "endLine": "La línea final debe ser mayor o igual a la inicial."
+      },
+      "requiredText": "Este texto no puede quedar vacío."
     }
   },
   "challengeForm": {
@@ -1624,7 +1758,7 @@
       "eventsTitle": "Eventos",
       "overviewLabel": "Cronología horizontal de eventos",
       "overviewEmpty": "Todavía no hay eventos para ubicar en la cronología.",
-      "sessionBand": "Sesión - {{ id }}",
+      "sessionBand": "Sesión",
       "clusterLabel": "{{ count }} eventos cercanos desde {{ timestamp }}. Ver el primero en la lista.",
       "gapBreak": "Corte",
       "gapUnexplained": "Sin explicación",
@@ -3964,6 +4098,9 @@
       "notAvailable": "No disponible",
       "pause": "Pausar",
       "activate": "Activar",
+      "buying": "Comprando…",
+      "pausing": "Pausando…",
+      "activating": "Activando…",
       "edit": "Editar",
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Comprar {{ name }}",
@@ -4317,7 +4454,8 @@
           "name": "Nombre"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
+        "sortLabel": "Ordenar por"
       }
     },
     "manage": {
@@ -4744,6 +4882,9 @@
           "discard": "Descartar borrador",
           "viewDetail": "Ver detalle",
           "discardDraft": "Descartar borrador",
+          "publishing": "Publicando…",
+          "discarding": "Descartando…",
+          "cancelling": "Cancelando…",
           "rowLabel": "{{ action }}: {{ title }}"
         },
         "toasts": {
@@ -4883,6 +5024,9 @@
           "publishGoal": "Publicar meta",
           "saveDraft": "Guardar borrador",
           "saveChanges": "Guardar cambios",
+          "publishingGoal": "Publicando meta…",
+          "savingDraft": "Guardando borrador…",
+          "savingChanges": "Guardando cambios…",
           "saveAndPublish": "Guardar y publicar",
           "cancel": "Cancelar",
           "validation": {
@@ -4911,7 +5055,8 @@
         },
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
-        "endedEarly": "Terminó antes del cierre"
+        "endedEarly": "Terminó antes del cierre",
+        "statusFilterLabel": "Filtrar por estado"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -6180,6 +6325,20 @@
           "triggeredAt": "Disparada",
           "notification": "Notificación"
         }
+      },
+      "help": {
+        "thresholds": {
+          "title": "Umbrales configurados",
+          "step1": "Un umbral es el rango aceptable de un indicador, para un curso o para toda la plataforma.",
+          "step2": "Cada 15 minutos se revisan los umbrales activos: si el valor queda debajo del mínimo o arriba del máximo, se dispara una alerta.",
+          "step3": "Un umbral deshabilitado no se revisa; al deshabilitarlo o eliminarlo, sus alertas activas pasan a inactivas."
+        },
+        "alerts": {
+          "title": "Alertas",
+          "step1": "Una alerta avisa que un indicador quedó fuera del rango de su umbral, y está activa mientras siga afuera.",
+          "step2": "Pasa a inactiva sola cuando el valor vuelve al rango o cuando se deshabilita o elimina su umbral.",
+          "step3": "Una alerta activa de un curso se notifica a sus alumnos una sola vez: después se muestra cuándo se envió."
+        }
       }
     },
     "reportBuilder": {
@@ -7168,7 +7327,6 @@
         "pageTitle": "Monitor de datos",
         "pageDescription": "Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y servicios.",
         "topics": "Temas",
-        "topicsDescription": "Fuentes y servicios productores de eventos monitoreados por el administrador.",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
         "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
@@ -7616,6 +7774,7 @@
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo:",
+          "support": "Datos técnicos (soporte)",
           "trace": "Traza",
           "noTrace": "Sin traza registrada",
           "copyTrace": "Copiar traza",
@@ -8671,6 +8830,28 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      }
+    },
+    "ingestion": {
+      "help": {
+        "sources": {
+          "title": "Temas",
+          "step1": "Cada tarjeta, o fila en la vista de tabla, es un tema que le envía eventos al Backoffice; primero aparecen los que necesitan atención.",
+          "step2": "Procesados son los eventos aceptados; Duplicados, los reenvíos descartados; con error (Errores en la tabla), los que no se pudieron procesar.",
+          "step3": "La última hora cuenta los procesados de los últimos 60 minutos; el % de errores (Tasa de error en la tabla) es histórico y no cuenta los duplicados."
+        },
+        "health": {
+          "title": "Estados de los temas",
+          "step1": "El estado dice si un tema envía eventos a tiempo y sin fallas: Al día, Atrasado, Sin eventos o Con errores.",
+          "step2": "Atrasado es pasar más minutos que el umbral (PAR-23, 15 por defecto) sin recibir eventos; Sin eventos, que todavía no llegó ninguno válido.",
+          "step3": "Con errores es estar al día con más del 5 % de los eventos fallados; si además está atrasado, se muestra Atrasado."
+        },
+        "events": {
+          "title": "Eventos del tema",
+          "step1": "Son los últimos eventos que el Backoffice aceptó de este tema, hasta 50.",
+          "step2": "Fecha de Registro es la fecha y hora en que llegó cada evento al Backoffice; Evento dice qué pasó, con un nombre legible.",
+          "step3": "Los duplicados y los eventos con error no aparecen en la lista: solo suman en los contadores del tema, en la tarjeta o en la tabla."
+        }
       }
     }
   },
@@ -11217,8 +11398,8 @@
       "summaryLocked": "se mostrará bloqueada",
       "summaryHidden": "se ocultará",
       "summaryText": "El estudiante debe cumplir {{ combination }} de las {{ count }} condiciones. Si no cumple, la sección {{ result }}.",
-      "configuredGroup": "Grupo configurado ({{ id }})",
-      "configuredSection": "Sección configurada ({{ id }})",
+      "configuredGroup": "Grupo configurado que ya no está disponible",
+      "configuredSection": "Sección configurada que ya no está disponible",
       "labels": {
         "DATE": "FECHA",
         "GROUP": "GRUPO",
@@ -12493,7 +12674,8 @@
         "detail": "Desglose",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "Sin nota"
+        "noScore": "Sin nota",
+        "untitledChallenge": "Desafío sin título"
       },
       "cell": {
         "notStarted": "Sin empezar",
@@ -13095,7 +13277,7 @@
         "locked": "Desafíos que no cambian",
         "lockedReason": "Ya tiene intentos calificados; no se migra.",
         "noChallenges": "El curso todavía no tiene desafíos: la calibración rige para los que se creen.",
-        "challenge": "Desafío {{ id }}",
+        "challenge": "Desafío {{ position }}",
         "confirm": "Confirmar activación",
         "confirming": "Activando…",
         "retryPreview": "Volver a cargar la lista",
@@ -13220,7 +13402,8 @@
           "goldenSet": "Golden Set",
           "detail": "Detalle"
         },
-        "refreshing": "Actualizando…"
+        "refreshing": "Actualizando…",
+        "versionUnavailable": "Versión no disponible"
       },
       "runDetail": {
         "open": "Ver detalle",
@@ -13255,7 +13438,8 @@
           "body": "Tenés {{ count }} correcciones sin publicar. Si salís, se pierden.",
           "stay": "Quedarme",
           "confirm": "Salir y descartar"
-        }
+        },
+        "caseWithoutOrder": "Sin número"
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",
@@ -13570,14 +13754,15 @@
           "vsHumanValue": "activa {{ baseline }} · candidata {{ candidate }}"
         },
         "divergentTitle": "Casos con más diferencia",
-        "delta": "{{ ref }}: activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
+        "delta": "{{ position }}. Activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
         "errors": {
           "sampleSize": "La cantidad de casos tiene que ser un entero de 1 a 100.",
           "threshold": "El umbral tiene que ser mayor que 0.",
           "noActive": "El curso no tiene una calibración activa con la que comparar.",
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
           "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
-        }
+        },
+        "unknownRubric": "Rúbrica no disponible"
       },
       "overlays": {
         "title": "Rúbrica propia del desafío",
@@ -14965,9 +15150,15 @@
       "manyAnnexFirst": "Antes del desafío tenés que ver estos {{ n }} anexos. Elegí uno y te lo abro:",
       "towerPassed": "Ya superaste la torre «{{ title }}». ¡Bien hecho! 🏅",
       "towerOpen": "Ya viste todo lo que necesitás. La torre «{{ title }}» está abierta: ¡andá a resolverla! ⚔️",
+      "towerPendingCorrection": "Tu entrega de «{{ title }}» está esperando la corrección del docente.",
+      "quizFailed": "El desafío «{{ title }}» no está aprobado todavía. Podés volver a intentarlo.",
+      "quizFailedNoAttempts": "El desafío «{{ title }}» no está aprobado y ya no te quedan intentos.",
       "toTower": "Voy a la torre ⚔️",
       "quizPassed": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.",
       "retry": "Intentarlo de nuevo",
+      "viewFeedback": "Ver feedback",
+      "viewReview": "Ver revisión",
+      "viewAttempts": "Ver mis intentos",
       "annexAgain": "Releer {{ title }}",
       "quizOpen": "Ya viste todo lo que necesitás. ¿Te animás a resolver «{{ title }}»?",
       "toQuiz": "Ir al desafío 🚀",
@@ -15063,6 +15254,33 @@
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
+    "failedScore": "Desaprobado · nota {{ score }}",
+    "noAttemptsLeft": "Sin intentos disponibles",
+    "viewReview": "Ver revisión",
+    "viewAttempts": "Ver mis intentos",
+    "feedback": {
+      "title": "Ver feedback",
+      "loading": "Cargando feedback",
+      "score": "Puntaje",
+      "verdict": { "PASSED": "Aprobado", "FAILED": "No aprobado" },
+      "state": {
+        "IN_PROGRESS": "Tenés un intento en curso",
+        "PENDING_CORRECTION": "Esperando la corrección del docente",
+        "NO_RESULT": "El intento cerró sin resultado",
+        "NO_ATTEMPTS": "Resultado no disponible",
+        "NO_HISTORICAL_REFERENCE": "Resultado no disponible",
+        "NOT_PRACTICAL": "Resultado no disponible",
+        "AVAILABLE": "Feedback disponible",
+        "WITHHELD_BY_POLICY": "La devolución se publica cuando cierre el desafío",
+        "NOT_CORRECTED": "Todavía no está corregido",
+        "TEMPORARILY_UNAVAILABLE": "La devolución no está disponible ahora"
+      },
+      "error": "No se pudo cargar el feedback.",
+      "retryRead": "Reintentar lectura",
+      "fullReview": "Ver revisión completa",
+      "allAttempts": "Ver todos mis intentos",
+      "close": "Cerrar"
+    },
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar",
@@ -15418,7 +15636,11 @@
     "legendMandatory": "Obligatoria",
     "legendRecommended": "Recomendada",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -16817,23 +17039,24 @@
       "calibration": "Calibración"
     },
     "title": "Rúbrica de evaluación",
-    "intro": "Definí cuánto pesa cada área en la corrección automática que el sistema calcula para cada entrega. El peso es relativo: ajustá la importancia de cada una y el sistema reparte la nota en proporción.",
+    "intro": "Definí qué evalúa el sistema y cuánto vale cada cosa. Primero repartí la nota entre las áreas; después, si querés, elegí criterios de calidad para el código. El peso es relativo: el sistema lo reparte en proporción hasta sumar 100%.",
     "loading": "Cargando la rúbrica…",
     "loadError": "No se pudo cargar la rúbrica",
     "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
     "retry": "Reintentar",
     "preset": {
-      "label": "Perfil de evaluación",
-      "placeholder": "Elegí un perfil",
-      "option": "{{ name }} (v{{ version }})",
+      "label": "Punto de partida",
+      "placeholder": "Elegí un punto de partida",
+      "option": "{{ name }}",
       "custom": "Personalizada",
-      "customBase": "Parte de: {{ name }}. Ajustá los pesos abajo."
+      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada."
     },
     "dimensions": {
       "correctness": "Corrección",
       "performance": "Rendimiento",
       "complexity": "Complejidad",
-      "style": "Estilo"
+      "style": "Estilo",
+      "customCriteria": "Criterios personalizados"
     },
     "weights": {
       "legend": "Peso relativo por área"
@@ -16850,12 +17073,99 @@
       "correctness": "Qué tanto pesa que la solución pase las pruebas.",
       "performance": "Qué tanto pesa la eficiencia (tiempo y memoria).",
       "complexity": "Qué tanto pesa evitar código enredado o anidado de más.",
-      "style": "Qué tanto pesa la legibilidad y las buenas prácticas."
+      "style": "Qué tanto pesa la legibilidad y las buenas prácticas.",
+      "customCriteria": "Qué tanto pesan los criterios de calidad que elegís más abajo."
     },
     "split": {
       "title": "Reparto que aplica el sistema (suma 100%)",
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
-    }
+    },
+    "areas": {
+      "share": "{{ value }}% de la nota",
+      "shareLabel": "Peso relativo {{ position }}. Queda en {{ value }}% de la nota.",
+      "criteriaCount": "{{ active }} de {{ total }} criterios activos",
+      "criteriaSeeBelow": "Se eligen más abajo"
+    },
+    "summary": {
+      "title": "Cómo se reparte la nota",
+      "total": "Suma 100%",
+      "barLabel": "Reparto de la nota entre las áreas"
+    },
+    "criteria": {
+      "title": "Criterios personalizados",
+      "intro": "Elegí qué más querés evaluar en el código. Los criterios que activás se reparten el peso del área según su importancia.",
+      "counter": "{{ active }} de {{ total }} activos",
+      "blockOff": "El área «Criterios personalizados» pesa 0%: los criterios activos no cuentan en la nota hasta que le des peso.",
+      "empty": "Este desafío no tiene criterios disponibles.",
+      "categorySummary": "{{ active }} de {{ total }} activos",
+      "pending": {
+        "label": "Si un criterio no se puede evaluar",
+        "hint": "Pasa cuando una herramienta falla o no termina. No se lo cuenta como cero.",
+        "hold": "Esperar a que lo revise un docente",
+        "exclude": "Dejarlo afuera y calcular con el resto"
+      }
+    },
+    "criterion": {
+      "importanceLabel": "Importancia de {{ name }}",
+      "importance": {
+        "LOW": "Baja",
+        "MEDIUM": "Media",
+        "HIGH": "Alta",
+        "EXACT": "Fija {{ value }}%"
+      },
+      "adjust": "Ajustar",
+      "adjustHide": "Ocultar ajustes",
+      "adjustAria": "Ajustes de {{ name }}",
+      "info": "Más información sobre {{ name }}",
+      "weightOfTotal": "Pesa {{ value }}% de la nota",
+      "notApplicable": "No aplica a este lenguaje",
+      "partial": "Cubre solo una parte",
+      "reason": "Motivo: {{ reason }}",
+      "off": "Desactivado"
+    },
+    "params": {
+      "listHint": "Uno por línea.",
+      "range": "Entre {{ min }} y {{ max }}.",
+      "rangeList": "Hasta {{ max }} elementos.",
+      "optionPlaceholder": "Elegí una opción"
+    },
+    "validation": {
+      "checking": "Revisando la rúbrica…",
+      "valid": "La rúbrica está lista para guardar.",
+      "failed": "No pudimos revisar la rúbrica ahora. Se vuelve a revisar al guardar.",
+      "summaryTitle": "Corregí esto para poder guardar",
+      "warningsTitle": "Para tener en cuenta",
+      "where": {
+        "areas": "Pesos por área",
+        "style": "Estilo",
+        "policy": "Si un criterio no se puede evaluar",
+        "criteria": "Criterios personalizados"
+      }
+    },
+    "issues": {
+      "UNREADABLE": "No pudimos leer la rúbrica.",
+      "REQUIRED": "Falta completar este dato.",
+      "INVALID_TYPE": "El valor no tiene el formato esperado: revisá que sea un número cuando corresponde.",
+      "OUT_OF_RANGE": "El valor está fuera de los límites permitidos.",
+      "UNKNOWN_FIELD": "Hay un dato que el sistema no reconoce.",
+      "UNKNOWN_VALUE": "El valor elegido no es una de las opciones permitidas.",
+      "DUPLICATE": "Este criterio está repetido.",
+      "WEIGHTS_TOTAL": "Los pesos no suman 100%.",
+      "UNKNOWN_CRITERION": "Este criterio ya no existe en el catálogo.",
+      "UNKNOWN_PARAM": "Este criterio no tiene ese ajuste.",
+      "INVALID_PARAM": "El valor no se puede usar tal como está (por ejemplo, un patrón mal escrito).",
+      "LANGUAGE_UNSUPPORTED": "Este lenguaje no está habilitado.",
+      "DIMENSION_NOT_APPLICABLE": "El lenguaje del desafío no evalúa esta área: ponele peso 0.",
+      "STYLE_CHECK_NOT_APPLICABLE": "Uno de los criterios de estilo no aplica a este lenguaje.",
+      "STYLE_WITHOUT_CHECKS": "Estilo tiene peso pero no hay ningún criterio de estilo activo.",
+      "NO_APPLICABLE_CRITERION": "«Criterios personalizados» tiene peso, pero ningún criterio activo se puede evaluar en este lenguaje. Activá alguno o ponele peso 0.",
+      "WEIGHT_CONFLICT": "Los pesos fijos de los criterios no cuadran con el resto.",
+      "INERT_CRITERIA": "Hay criterios activos pero el área «Criterios personalizados» pesa 0%, así que no cuentan en la nota.",
+      "CRITERION_NOT_APPLICABLE": "Un criterio activo no aplica a este lenguaje y se deja afuera.",
+      "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
+      "generic": "Revisá este dato."
+    },
+    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
@@ -17779,7 +18089,7 @@
       "telegram": {
         "title": "Telegram Personal",
         "description": "Recibí alertas y novedades directamente en tu chat privado con el bot institucional.",
-        "linked": "Vinculado (Chat ID: {{ chatId }})",
+        "linked": "Vinculado",
         "unlinked": "No vinculado",
         "bind": "Vincular Telegram",
         "unlink": "Desvincular",
@@ -18309,7 +18619,7 @@
     "legajo": "Legajo",
     "versionAria": "Versión {{ version }}",
     "namesUnavailableTitle": "Nombres no disponibles",
-    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que ves legajos o identificadores en lugar de los nombres. Los intentos se muestran igual.",
+    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que algunos alumnos aparecen sin nombre. Los intentos se muestran igual.",
     "late": "Entrega tardía",
     "baseScoreAbbr": "base: {{ score }}",
     "durationMinutes": "{{ count }} min",
@@ -18335,7 +18645,7 @@
       "selectCourseLabel": "Curso / Cohorte",
       "selectCoursePlaceholder": "Selecciona un curso",
       "manualCourseIdLabel": "ID del curso",
-      "manualCourseIdPlaceholder": "UUID del curso",
+      "manualCourseIdPlaceholder": "Código del curso",
       "switchToSelect": "Volver a la lista de cursos",
       "switchToManual": "Cargar el ID manualmente",
       "cancel": "Cancelar",
@@ -19679,10 +19989,103 @@
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
   },
+  "llmGradingRubric": {
+    "title": "Rúbrica del evaluador LLM",
+    "intro": "Definí los criterios públicos con su peso y las instrucciones privadas que guían al evaluador. Los pesos suman exactamente 100 y los criterios quedan fijados a cada intento cuando empieza.",
+    "version": "Versión {{ version }}",
+    "templateVersion": "Plantilla de prompt: {{ version }}",
+    "saved": "Rúbrica del evaluador LLM guardada. Aplica a los intentos nuevos.",
+    "pendingChanges": "{{ count }} cambios sin guardar.",
+    "noChanges": "Sin cambios.",
+    "save": "Guardar rúbrica",
+    "saving": "Guardando…",
+    "discard": "Descartar cambios",
+    "notConfiguredTitle": "Este desafío todavía no tiene rúbrica LLM",
+    "notConfiguredBody": "Partimos de la plantilla editable del sistema. Revisala y guardala para crear la primera versión.",
+    "evaluator": {
+      "label": "Evaluador del desafío",
+      "internal": "Motor interno",
+      "llm": "LLM",
+      "hint": "El motor interno usa la rúbrica de siempre. El evaluador LLM usa los criterios y las instrucciones de esta pestaña.",
+      "loading": "Consultando el evaluador del desafío…",
+      "readError": "No pudimos consultar el evaluador",
+      "saveError": "No se pudo cambiar el evaluador. Probá de nuevo.",
+      "changeError": "No se pudo cambiar el evaluador",
+      "changeErrorBody": "El evaluador no cambió. Probá de nuevo.",
+      "backendReason": "Motivo del backend:",
+      "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
+      "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "activated": "Evaluador LLM activado para los intentos nuevos.",
+      "deactivated": "El desafío vuelve al motor interno.",
+      "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
+      "unsavedBody": "Cambiar el evaluador reemplaza el editor de la rúbrica, así que se perderían los cambios sin guardar.",
+      "costTitle": "Activar el evaluador LLM",
+      "costBody": "El evaluador LLM analiza cada entrega con un modelo externo. Los intentos nuevos se corrigen con el LLM; los que ya existen conservan el evaluador con el que empezaron.",
+      "costPointOne": "Cada entrega nueva consume una inferencia del proveedor de IA.",
+      "costPointTwo": "El costo lo asume la cátedra según la cuota del proveedor configurado.",
+      "costPointThree": "Podés volver al motor interno cuando quieras; los intentos ya corregidos no se recalculan.",
+      "activate": "Activar LLM",
+      "cancel": "Cancelar",
+      "readErrorBody": "No pudimos confirmar el evaluador del desafío. Se muestra el motor interno; reintentá para ver la configuración LLM."
+    },
+    "criteria": {
+      "title": "Criterios públicos",
+      "hint": "El alumno ve el nombre, la descripción y el peso de cada criterio. El identificador no se muestra.",
+      "label": "Nombre del criterio",
+      "labelPlaceholder": "Por ejemplo: Corrección funcional",
+      "description": "Qué se espera",
+      "descriptionHint": "Una frase concreta que el alumno pueda entender sin ver las instrucciones privadas.",
+      "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
+      "weight": "Peso (%)",
+      "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar criterio",
+      "remove": "Quitar criterio",
+      "empty": "Todavía no hay criterios. Agregá al menos uno."
+    },
+    "weights": {
+      "total": "Peso total: {{ total }} % de {{ expected }} %"
+    },
+    "sections": {
+      "title": "Instrucciones privadas",
+      "hint": "Guían al evaluador y nunca se muestran al alumno, ni siquiera al revisar la devolución.",
+      "private": "Solo las ve la cátedra",
+      "titleLabel": "Título de la sección",
+      "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
+      "content": "Instrucciones",
+      "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
+      "id": "Identificador: {{ id }}",
+      "add": "Agregar sección",
+      "remove": "Quitar sección",
+      "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
+    },
+    "validation": {
+      "noCriteria": "Agregá al menos un criterio.",
+      "labelRequired": "Cada criterio necesita un nombre.",
+      "descriptionRequired": "Cada criterio necesita una descripción.",
+      "duplicateCriterion": "El identificador {{ criterion }} está repetido.",
+      "invalidCriterionId": "El identificador {{ criterion }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra.",
+      "weightRange": "El peso debe estar entre {{ min }} y {{ max }}.",
+      "weightTotal": "Los pesos suman {{ total }} %. Ajustalos hasta llegar a 100 % para poder guardar.",
+      "sectionTitleRequired": "Cada sección privada necesita un título.",
+      "sectionContentRequired": "Cada sección privada necesita instrucciones.",
+      "duplicateSection": "El identificador {{ section }} está repetido.",
+      "invalidSectionId": "El identificador {{ section }} no es válido: usá minúsculas, números y guiones bajos, y empezá con una letra."
+    },
+    "errors": {
+      "load": "No pudimos cargar la rúbrica LLM",
+      "loadBody": "Ocurrió un problema temporal. La rúbrica del motor interno no se ve afectada.",
+      "retry": "Reintentar",
+      "save": "No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.",
+      "forbidden": "Solo el profesor creador del desafío puede editar esta rúbrica."
+    }
+  },
   "aiTutor": {
     "chatPage": {
       "title": "Chat con el Tutor IA",
-      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API."
+      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.",
+      "challengeContext": "Estás consultando al tutor sobre un desafío puntual."
     }
   }
 }
