@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component,
   ElementRef,
   Injector,
@@ -96,9 +96,9 @@ function createErrorKey(err: unknown, editing = false): string {
 }
 
 /**
- * Badge catalog (PROFESOR â€” the student sees the ones earned from their row in the
+ * Badge catalog (PROFESOR — the student sees the ones earned from their row in the
  * ranking or their inventory, not this full catalog). Creating ("ï¼‹ Nueva insignia") is PROFESOR only
- * (roadmap-requerimientos.md Â§9).
+ * (roadmap-requerimientos.md §9).
  */
 @Component({
   selector: 'app-badges-catalog-page',
@@ -129,7 +129,7 @@ export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
-  /** A student sees Â«Mis insigniasÂ» instead of the catalog. */
+  /** A student sees «Mis insignias» instead of the catalog. */
   protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
@@ -160,7 +160,7 @@ export class BadgesCatalogPageComponent {
   }
 
   load(): void {
-    // The student does not read the catalog (it is the professor's): Â«Mis insigniasÂ» loads itself
+    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
     if (this.isStudent()) {
       this.loading.set(false);
       return;
@@ -240,7 +240,7 @@ export class BadgesCatalogPageComponent {
   protected readonly nodeOptions = computed<GenericSelectOption[]>(() =>
     this.store
       .sections()
-      .flatMap(u => u.activities.map(a => ({ value: a.id, label: `${u.name} Â· ${a.name}` }))),
+      .flatMap(u => u.activities.map(a => ({ value: a.id, label: `${u.name} · ${a.name}` }))),
   );
 
   protected readonly needsValue = computed(() => {

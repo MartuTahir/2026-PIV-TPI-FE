@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   Activity,
   Connection,
   NodeBlockReason,
@@ -175,7 +175,7 @@ export function prerequisitesBrokenByMove(
 /**
  * Nodes that cannot be prerequisites of `nodeId` because the edge would close a cycle: the node
  * itself and every node it already leads to. Same rule the backend enforces with 409
- * `node.prerequisite-cycle` (HU-13, CA2) â€” here it is only preventive feedback in the form.
+ * `node.prerequisite-cycle` (HU-13, CA2) — here it is only preventive feedback in the form.
  */
 export function nodesThatWouldCloseCycle(connections: Connection[], nodeId: string): Set<string> {
   const reached = new Set<string>([nodeId]);
@@ -407,7 +407,7 @@ export function sectionLockState(
   if (pendingUnitPrerequisites(section, roadmap.sections, progress)) {
     return { locked: true, reason: 'unit_prerequisite_pending' };
   }
-  // The backend resolves the gate of every node â€” prerequisites, mandatory content read and lives â€”
+  // The backend resolves the gate of every node — prerequisites, mandatory content read and lives —
   // so when it reports this unit's nodes, trust its status: a unit with any node the student can
   // enter is open, and one whose nodes are all locked (a node without a row reads as locked) is
   // closed, with the backend's own `blockReason` as the reason. The derivation below is the

@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component,
   ElementRef,
   afterNextRender,
@@ -264,7 +264,7 @@ function linesFor(s: string, untitled: string): string[] {
   const rest = t.slice(line1.length).replace(/^[\s_.-]+/, '');
   if (!rest) return [line1];
 
-  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + 'â€¦' : rest;
+  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + '…' : rest;
   return [line1, line2];
 }
 
@@ -1498,5 +1498,5 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   const parts = a.type ? [i18n.t(NODE_TYPE_LABEL[a.type])] : [];
   if (a.description) parts.push(a.description);
   if (a.resourceUrl) parts.push(a.resourceUrl);
-  return parts.join(' â€” ');
+  return parts.join(' — ');
 }

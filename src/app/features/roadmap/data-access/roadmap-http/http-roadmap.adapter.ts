@@ -1,4 +1,4 @@
-﻿import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -515,7 +515,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // T-41.1: PATCH parcial â€” solo campos editables. livesPolicy se preserva
+        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
         // desde current/dto para que un RECOVERY no caiga a STANDARD.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
         return this.http.patch<ApiResponse<BackendNodeResponse>>(
@@ -547,7 +547,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Links a content node to a Courses material, or unlinks it with null (HU-04) â€” mirrors
+   * Links a content node to a Courses material, or unlinks it with null (HU-04) — mirrors
    * PATCH /nodes/{nodeId}/content. The backend rejects a material that is not published in the
    * Courses section of the unit. It runs once the node is saved, so a failure here is reported
    * with `CONTENT_LINK_FAILED`: the caller must not treat it as "nothing was saved".
@@ -599,7 +599,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
           );
         }
-        // T-41.1: PATCH parcial con solo sortOrder â€” no toca livesPolicy. The target is the
+        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy. The target is the
         // neighbor's own order (1-based, may have gaps after a delete), so the move lands exactly
         // one step even when the sibling orders are not contiguous.
         const from = sortOrderOf(siblings[index], index);
@@ -673,7 +673,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Marks a node available or not (T-41.3) â€” mirrors PATCH /nodes/{nodeId}/availability.
+   * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
     courseCohortId: string,
@@ -1144,7 +1144,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * HU-06: marks a content node as read. The backend takes the student from the
-   * Gateway principal, not from the body (`hasRole('STUDENT')` only â€” ADMIN/PROFESSOR
+   * Gateway principal, not from the body (`hasRole('STUDENT')` only — ADMIN/PROFESSOR
    * get 403 here even though they can read `getProgress`). Idempotent (CA2): repeating
    * it returns the same reading. Refetches progress afterward since the endpoint only
    * confirms the reading, not the node's new status.

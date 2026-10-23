@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -177,7 +177,7 @@ interface Dependencies {
   readonly nodeId: string;
   readonly prerequisites: readonly Prerequisite[];
   readonly ids: ReadonlySet<string>;
-  /** Â«Requiere: â€¦Â» (or Â«Abierto al entrar a la unidadÂ»), the same words as the rules dialog. */
+  /** «Requiere: …» (or «Abierto al entrar a la unidad»), the same words as the rules dialog. */
   readonly rule: string;
   /** i18n key of how they combine; null with fewer than two prerequisites. */
   readonly modeKey: string | null;
@@ -191,7 +191,7 @@ const FOCUS_LEAVE_DELAY_MS = 120;
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
 
-/** Never a decorative name (trophy, medalâ€¦): GenericIcon hides those in the sober appearance. */
+/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
 const NODE_ICON: Record<NodeType, GenericIconName> = {
   theory: 'book',
   'theoretical-challenge': 'quiz',
@@ -578,7 +578,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Single-pointer alternative to dragging (WCAG 2.5.7): the Â«SubirÂ» / Â«BajarÂ» entries of a node's
+   * Single-pointer alternative to dragging (WCAG 2.5.7): the «Subir» / «Bajar» entries of a node's
    * actions menu. The focus goes back to the menu trigger of the row once it is redrawn.
    */
   onMoveMenuPick(item: GenericMenuItem, row: NodeRow): void {
@@ -591,7 +591,7 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
-  /** Â«SubirÂ» and Â«BajarÂ» of each node row, disabled at the ends of the unit and while moving. */
+  /** «Subir» and «Bajar» of each node row, disabled at the ends of the unit and while moving. */
   readonly moveMenus = computed(() => {
     this.i18n.lang();
     const nodes = this.nodeRows();
@@ -940,7 +940,7 @@ export class RoadmapSectionNodesComponent {
     if (row.resource) parts.push(row.resource.detail);
     if (row.kind === 'resource') {
       parts.push(this.i18n.t('roadmapNodes.noNodeYet'));
-      return parts.join(' Â· ');
+      return parts.join(' · ');
     }
     const node = row.node;
     if (!row.resource) parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
@@ -988,7 +988,7 @@ export class RoadmapSectionNodesComponent {
             : 'courseBuilder.available',
       ),
     );
-    return parts.join(' Â· ');
+    return parts.join(' · ');
   }
 
   /** Title Courses gives to the material of a reading node, or why there is none to show. */
@@ -1010,7 +1010,7 @@ export class RoadmapSectionNodesComponent {
     ).length;
   }
 
-  /** Names of what a node requires, in course order, for its Â«Requiere: â€¦Â» line. */
+  /** Names of what a node requires, in course order, for its «Requiere: …» line. */
   private prerequisiteNamesOf(nodeId: string): string[] {
     const required = new Set(
       prerequisitesOf(
@@ -1027,8 +1027,8 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
-   * yet). Both are destructive â€” a material without node is deleted from the course, not just
-   * unlinked â€” so both wait for the confirmation modal.
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
    */
   removeRow(row: NodeRow): void {
     if (row.kind === 'node' && !this.unit()) return;
@@ -1146,7 +1146,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Â«AÃ±adir contenido â†’ DesafÃ­oÂ» of the section: the node dialog, with everything it
+   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it
    * offers, for a new node of the unit (a theoretical challenge to start with).
    */
   addChallenge(): void {
@@ -1204,7 +1204,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Â«AÃ±adir contenido â†’ Actividad o recursoÂ» of the section: the node dialog for a new reading of
+   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
    * the unit. False until the section is a unit of the roadmap, so the page can do what it did
    * before (its resources page).
    */

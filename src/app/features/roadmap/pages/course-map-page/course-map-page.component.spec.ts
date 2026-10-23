@@ -1,4 +1,4 @@
-﻿import type { ComponentFixture } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,7 +145,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         {
           provide: CoursesService,
           useValue: {
-            getCohortById: (): Observable<object> => of({ courseBaseName: 'ProgramaciÃ³n IV' }),
+            getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
         },
         {
@@ -559,8 +559,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.componentInstance.select(nodeId);
       fixture.detectChanges();
 
-      expect(root.textContent).toContain('DesafÃ­o dado de baja');
-      expect(root.textContent).toContain('Editalo, elegÃ­ otro desafÃ­o y volvÃ© a marcarlo');
+      expect(root.textContent).toContain('Desafío dado de baja');
+      expect(root.textContent).toContain('Editalo, elegí otro desafío y volvé a marcarlo');
       expect(root.querySelector('.map-side')?.textContent).not.toContain('No disponible');
     });
 
@@ -630,7 +630,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.detectChanges();
 
       expect(side()).toContain('No disponible');
-      expect(side()).not.toContain('DesafÃ­o dado de baja');
+      expect(side()).not.toContain('Desafío dado de baja');
     });
   });
 
@@ -737,7 +737,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(dst);
-    expect(component.liveAnnouncement()).toBe('RelaciÃ³n creada con Ã©xito');
+    expect(component.liveAnnouncement()).toBe('Relación creada con éxito');
     expect(component.connectSourceId()).toBeNull();
 
     // Rejection on invalid connect
