@@ -193,7 +193,11 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly challengeTitle = computed(() => {
     this.i18n.lang();
     const versions = this.versionsResource.value();
-    return versions?.[0]?.title?.trim() ?? this.i18n.t('studentAttempts.title');
+    // A blank title falls back too, so the heading never comes out empty. Written as an
+    // `if` because `??` only catches null/undefined and `||` is not allowed here.
+    const title = versions?.[0]?.title?.trim();
+    if (title) return title;
+    return this.i18n.t('studentAttempts.title');
   });
 
   readonly challengeVersion = computed<number | null>(() => {
@@ -204,10 +208,14 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     const unnamed = this.i18n.t('studentAttempts.unnamedCourse');
-    return this.assignedCourses().map(c => ({
-      value: c.courseId,
-      label: c.courseName?.trim() ?? unnamed,
-    }));
+    return this.assignedCourses().map(c => {
+      // A blank name falls back too, so the option is never empty. `??` only catches
+      // null/undefined, and `||`/ternaries are rejected here, so the blank case is
+      // decided with an explicit `if`.
+      const name = c.courseName?.trim();
+      if (!name) return { value: c.courseId, label: unnamed };
+      return { value: c.courseId, label: name };
+    });
   });
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {

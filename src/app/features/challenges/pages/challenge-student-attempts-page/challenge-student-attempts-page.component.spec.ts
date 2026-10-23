@@ -165,6 +165,19 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(component.challengeTitle()).not.toContain('challenge-1');
   });
 
+  it('falls back to the page title when the challenge title is blank, not only when it is absent', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '   ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Intentos por alumno');
+    expect(component.challengeTitle().trim()).not.toBe('');
+  });
+
+  it('trims the spaces around a real challenge title', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '  Desafío Algoritmos  ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Desafío Algoritmos');
+  });
+
   it('resolves the student name from the directory', () => {
     mockAttempts.set([
       {
@@ -657,6 +670,30 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(labeledFixture.componentInstance.courseOptions()).toEqual([
       { value: 'course-1', label: 'Algoritmos A' },
       { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('labels a blank course name as unnamed too, so no option is ever empty', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: '   ' },
+      { courseId: 'course-2', courseName: '' },
+    ]);
+    const blankFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    blankFixture.detectChanges();
+
+    expect(blankFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Curso sin nombre' },
+      { value: 'course-2', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('trims the spaces around a real course name', () => {
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: '  Algoritmos A  ' }]);
+    const trimmedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    trimmedFixture.detectChanges();
+
+    expect(trimmedFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Algoritmos A' },
     ]);
   });
 
