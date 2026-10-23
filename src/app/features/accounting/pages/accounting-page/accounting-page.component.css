@@ -124,10 +124,33 @@
   margin-top: var(--space-3);
 }
 
+/* ui-kit#208: a card holding an empty recent list stacks its content, so the empty block below
+   fills the height left under the header and centres its text both ways. */
+.wallet ::ng-deep .tpi-card:has(> .recent-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
 .recent-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
   margin: var(--space-3) 0 0;
+  text-align: center;
   color: var(--text-muted);
-  font-size: var(--fs-small);
+}
+
+.recent-empty-title,
+.recent-empty-text {
+  margin: 0;
+}
+
+.recent-empty-title {
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .see-more {

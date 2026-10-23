@@ -9270,7 +9270,9 @@
     "recent": {
       "movementsTitle": "Latest movements",
       "auctionsTitle": "Latest auctions",
+      "movementsEmptyTitle": "No movements",
       "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmptyTitle": "No auctions won",
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",

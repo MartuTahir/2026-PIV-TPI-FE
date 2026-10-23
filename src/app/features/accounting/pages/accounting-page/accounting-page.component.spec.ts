@@ -407,6 +407,26 @@ describe('AccountingPageComponent', () => {
       expect(auctions.textContent).not.toContain('Espada');
     });
 
+    it('shows the empty block, with its icon, title and description, when there is nothing to list', async () => {
+      const { host } = await open('/accounting', { coins: movementsPage([coin('c1')], 1) });
+      const [auctions, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+      const empty = auctions.querySelector('.recent-empty');
+
+      expect(empty?.querySelector('generic-icon')).not.toBeNull();
+      expect(empty?.textContent).toContain('Sin subastas ganadas');
+      expect(empty?.textContent).toContain(
+        'Todavía no ganaste ninguna subasta en los últimos 3 meses.',
+      );
+      expect(latest.querySelector('.recent-empty')).toBeNull();
+    });
+
+    it('shows the same empty state for the movements when the period has none', async () => {
+      const { host } = await open('/accounting', { coins: movementsPage([], 0) });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+
+      expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
+    });
+
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {
       const { host } = await open(`/accounting?course=${first.courseId}`);
       const [auctions, latest] = Array.from(

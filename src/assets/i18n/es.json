@@ -9270,8 +9270,10 @@
     "recent": {
       "movementsTitle": "Últimos movimientos",
       "auctionsTitle": "Últimas subastas",
+      "movementsEmptyTitle": "Sin movimientos",
       "movementsEmpty": "Todavía no hay movimientos en los últimos 3 meses.",
-      "auctionsEmpty": "Todavía no ganaste subastas en los últimos 3 meses.",
+      "auctionsEmptyTitle": "Sin subastas ganadas",
+      "auctionsEmpty": "Todavía no ganaste ninguna subasta en los últimos 3 meses.",
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
       "seeMoreAuctions": "Ver todas las subastas"

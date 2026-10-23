@@ -78,7 +78,12 @@
         <!-- Two rows that share their height: latest auctions with the equipment, latest
              movements with the XP. -->
         <div class="wallet">
-          <ng-template #recentList let-rows let-emptyKey="emptyKey">
+          <ng-template
+            #recentList
+            let-rows
+            let-emptyTitleKey="emptyTitleKey"
+            let-emptyKey="emptyKey"
+          >
             @if (movementsLoading()) {
               <div
                 class="recent-state"
@@ -99,7 +104,13 @@
                 </generic-button>
               </generic-empty-state>
             } @else if (rows.length === 0) {
-              <p class="recent-empty">{{ emptyKey | t }}</p>
+              <!-- ui-kit#208: GenericEmptyState has no borderless variant that fills its card;
+                   ui-kit#209: GenericIcon has no empty-list icon yet (folder stands in for it). -->
+              <div class="recent-empty">
+                <generic-icon name="folder" [size]="28" />
+                <p class="recent-empty-title">{{ emptyTitleKey | t }}</p>
+                <p class="recent-empty-text">{{ emptyKey | t }}</p>
+              </div>
             } @else {
               <!-- Same row as the full list of movements: the item art of the resource,
                      which generic-list-item cannot lead with (it only takes a generic-icon). -->
@@ -136,6 +147,7 @@
               [ngTemplateOutlet]="recentList"
               [ngTemplateOutletContext]="{
                 $implicit: recentAuctions(),
+                emptyTitleKey: 'accounting.recent.auctionsEmptyTitle',
                 emptyKey: 'accounting.recent.auctionsEmpty',
               }"
             />
@@ -166,6 +178,7 @@
               [ngTemplateOutlet]="recentList"
               [ngTemplateOutletContext]="{
                 $implicit: recentMovements(),
+                emptyTitleKey: 'accounting.recent.movementsEmptyTitle',
                 emptyKey: 'accounting.recent.movementsEmpty',
               }"
             />
