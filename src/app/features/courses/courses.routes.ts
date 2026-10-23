@@ -99,6 +99,14 @@ export const COURSES_ROUTES: Routes = [
       },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'files/:contentId',
+        title: titleOf('courses.preview.routeTitle'),
+        loadComponent: () =>
+          import('./pages/content-preview-page/content-preview-page.component').then(
+            m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
         path: 'my-attempts',
         title: () => inject(I18nPort).t('courses.nav.myAttempts'),
         canActivate: [cohortStudentGuard],

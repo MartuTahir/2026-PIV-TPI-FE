@@ -411,7 +411,10 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "You passed all {{ total }} test cases.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "Case \"{{ caseName }}\" did not pass.",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked."
     },
     "aiEvaluation": {
       "title": "AI-use evaluation",
@@ -589,6 +592,7 @@
       "preparing": "Preparing content…",
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
@@ -3505,7 +3509,12 @@
   },
   "levelHud": {
     "level": "Level",
+    "xp": "XP",
+    "progressLabel": "XP progress",
+    "details": "View level {{ level }} progress",
+    "towardLevel": "to reach level {{ next }}",
     "max": "Max level",
+    "xpTotal": "Total XP",
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
@@ -9680,6 +9689,18 @@
     }
   },
   "courses": {
+    "errorCodes": {
+      "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
+      "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course."
+    },
     "parameters": {
       "title": "Course parameters",
       "subtitle": "Current course values and personalized settings.",
@@ -10981,12 +11002,13 @@
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",
-      "openFileAria": "Open file {{ title }} in a new tab",
+      "openFileAria": "View the file {{ title }}",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
       "file": "File · {{ size }}",
-      "sizeUnavailable": "Size not available"
+      "sizeUnavailable": "Size not available",
+      "openVideoAria": "Watch the video {{ title }}"
     },
     "content": {
       "types": {
@@ -11189,10 +11211,10 @@
       "errors": {
         "dateRequired": "Each date condition needs an opening, a closing or both.",
         "dateOrder": "The opening date must be before the closing date.",
-        "groupUuid": "Each group condition needs a valid UUID.",
+        "groupUuid": "Choose a group for each group condition.",
         "groupInactive": "The group must be active and belong to this course.",
         "sectionRequired": "Each previous-section condition needs a section.",
-        "sectionUuid": "The selected previous section must have a valid UUID.",
+        "sectionUuid": "The selected previous section is not valid. Choose another one from the list.",
         "sectionInactive": "The previous section must be active and belong to this course."
       }
     },
@@ -12699,7 +12721,8 @@
           "title": "Go back to the course calibration?",
           "body": "The challenge stops using its own calibration. You can create it again at any time.",
           "cancel": "Cancel",
-          "confirm": "Go back"
+          "confirm": "Go back",
+          "inheriting": "Going back…"
         },
         "own": {
           "title": "Own calibration",
@@ -12725,7 +12748,9 @@
           "outOfTolerance": "Out of tolerance: the mean error must be up to 5 and no individual error above 10.",
           "technicalFailure": "The calibration could not run. You can try again.",
           "activate": "Put it in use",
-          "runAgain": "Calibrate again"
+          "runAgain": "Calibrate again",
+          "applyingGoldenSet": "Applying…",
+          "activating": "Putting it in use…"
         },
         "runState": {
           "QUEUED": "Queued",
@@ -12750,7 +12775,8 @@
           "title": "Challenge rubric",
           "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
           "link": "View or edit the challenge rubric"
-        }
+        },
+        "rebasing": "Updating draft…"
       },
       "caseEditor": {
         "addMessage": "Add message",
@@ -12852,13 +12878,13 @@
         },
         "version": "Version {{ version }}",
         "view": "View",
-        "viewCase": "View case {{ order }}"
+        "viewCase": "View case {{ order }}",
+        "removing": "Removing…"
       },
       "publishConfirm": {
         "cancel": "Cancel",
         "consequence": "The course has an active calibration that uses this version. Publishing suspends it: the course has to be calibrated again and, until then, the course evaluator stays pending.",
         "publish": "Publish",
-        "publishing": "Publishing…",
         "title": "Publish {{ subject }}?",
         "undo": "A published version cannot be edited; to change it, create the next version."
       },
@@ -13133,7 +13159,8 @@
         "name": "Golden Set name",
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
-        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version.",
+        "deleting": "Deleting…"
       },
       "history": {
         "link": "View history",
@@ -13173,7 +13200,8 @@
           "rubric": "Rubric",
           "goldenSet": "Golden Set",
           "detail": "Detail"
-        }
+        },
+        "refreshing": "Refreshing…"
       },
       "runDetail": {
         "open": "View detail",
@@ -13186,9 +13214,6 @@
         "following": "The page refreshes on its own until the run finishes.",
         "created": "Started",
         "finished": "Finished",
-        "steps": {
-          "finished": "Finished"
-        },
         "review": "Review",
         "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
         "reviewAction": "Review score",
@@ -13456,7 +13481,8 @@
           "removeBody": "The whole pack is retired, with all its versions. This cannot be undone.",
           "removeConfirm": "Retire",
           "removed": "Pack retired",
-          "example": "Example"
+          "example": "Example",
+          "retiring": "Retiring…"
         },
         "errors": {
           "required": "Fill in this field.",
@@ -13685,6 +13711,30 @@
       "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
       "tooMany": "This operation supports up to 500 active students.",
       "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
+    },
+    "preview": {
+      "routeTitle": "File preview",
+      "back": "Back to the course",
+      "loading": "Loading the preview...",
+      "retry": "Try again",
+      "openInNewTab": "Open in a new tab",
+      "opening": "Opening...",
+      "download": "Download",
+      "downloading": "Preparing download...",
+      "loadErrorTitle": "We could not load the file",
+      "loadErrorBody": "Check your connection and try again.",
+      "notFoundTitle": "We could not find this file",
+      "notFoundBody": "It may have been removed from the course or you may not have access. Go back to the course to see the available resources.",
+      "previewErrorTitle": "We could not show the preview",
+      "previewErrorBody": "Try again, or open it in a new tab or download it with the buttons above.",
+      "unsupportedTitle": "This file has no preview",
+      "unsupportedBody": "The browser cannot show Word, Excel or PowerPoint files. Download it to open it on your device.",
+      "truncatedTitle": "Partial preview",
+      "textTruncated": "The file is very long: only the beginning is shown. Download it to see all of it.",
+      "tableTruncated": "The first {{ rows }} rows are shown. Download it to see all of it.",
+      "emptyTable": "The file has no rows.",
+      "column": "Column {{ number }}",
+      "openVideoSite": "Open on {{ site }}"
     }
   },
   "attemptLaunch": {
@@ -14354,6 +14404,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Find the bug",
+      "BUG_FIXING": "Fix the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
       "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks",
       "SQL_QUERY": "SQL query"
@@ -14931,7 +14982,10 @@
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
-    "list": "📋 View as list",
+    "progressToggle": "{{ progress }}: show or hide the list of nodes",
+    "unitProgressCount": "{{ done }}/{{ total }} completed",
+    "unitProgressLabel": "Unit progress",
+    "hideList": "Hide the list of nodes",
     "avatarTitle": "Your character from the avatar editor",
     "cameraHelpTitle": "Switch camera",
     "camFirstFull": "First person",
@@ -15140,10 +15194,18 @@
     "failed": "Failed",
     "available": "Available",
     "locked": "Locked",
-    "lockedTitle": "{{ type }} {{ position }} · locked",
+    "lockedTitle": "{{ type }} {{ position }}",
     "meta": "{{ type }} · {{ requirement }}",
     "mandatory": "Mandatory",
-    "optional": "Optional"
+    "optional": "Optional",
+    "summary": "{{ done }} of {{ total }} completed",
+    "groupOpen": "To do now",
+    "groupLocked": "Locked",
+    "groupDone": "Read and completed",
+    "next": "Next step",
+    "goChallenge": "Go to the challenge",
+    "goContent": "Go to the content",
+    "goAria": "{{ label }}: {{ title }}"
   },
   "nodeWizard": {
     "title": "Node assistant",
@@ -15698,7 +15760,7 @@
     "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
-    "title": "🌍 {{ name }} Archipelago",
+    "title": "{{ name }} Archipelago",
     "hint": "⛵ Click or drag on the water to sail · Click on an island to dock",
     "no3d": "Your browser cannot show the 3D archipelago map.",
     "loading": "Loading…",
@@ -16554,6 +16616,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
+      "BUG_FIXING": "Fix the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
       "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks",
       "SQL_QUERY": "SQL query"
@@ -16575,7 +16638,8 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading"
+    "corrections": "Pending grading",
+    "integrity": "Integrity review"
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -16755,6 +16819,52 @@
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
+    "bugFixBaseline": {
+      "retryStored": "Retry saved validation",
+      "status": {
+        "NOT_RUN": "Not run",
+        "UNAVAILABLE": "Status unavailable",
+        "PENDING": "Running",
+        "READY": "Valid",
+        "INVALID": "Invalid",
+        "FAILED": "Execution failed"
+      },
+      "title": {
+        "READY": "The tests detect the bug",
+        "INVALID": "No test detects the bug",
+        "FAILED": "The original code could not be run",
+        "LOAD_FAILED": "The status of the original code could not be read"
+      },
+      "body": {
+        "READY": "{{ passing }} test(s) pass (in green) and {{ failing }} must be fixed by the student (in red).",
+        "INVALID": "Your changes were saved. Every test passes with the original code: check that it has the bug or add a test that detects it. The challenge does not allow attempts yet.",
+        "FAILED": "The original code could not be run. Check that it compiles and run the tests again.",
+        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run."
+      },
+      "rerunFailed": "A new run of the original code could not be requested. Try again.",
+      "previewFinished": "Test preview finished",
+      "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
+      "previewFailed": "The test preview could not be run.",
+      "markFailing": "✗ Detects the bug",
+      "markPassing": "✓ Already passes with the original code",
+      "savedStatus": "Saved validation: {{ status }}",
+      "previewStatus": "Draft: {{ status }}",
+      "preview": "Test the draft",
+      "previewRunning": "Testing the draft…",
+      "previewHint": "Testing the draft runs the tests against the unsaved editor code and does not open attempts: only the saved validation does.",
+      "previewInvalidTitle": "No test detects the bug in the draft",
+      "previewInvalid": "Every test passes with the editor code: check that it has the bug or add a test that detects it.",
+      "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
+      "previewLimits": {
+        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
+        "size": "The draft code exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one .java file to be tested."
+      },
+      "testsTitle": "Tests of the saved validation",
+      "testsNone": "None.",
+      "previewRequestFailed": "The draft test could not be requested. Try again.",
+      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
+    },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
     "expandExplorerShort": "Show explorer",
@@ -16863,7 +16973,8 @@
     "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
-    "deleted": "Item deleted: {{ path }}. Pending save."
+    "deleted": "Item deleted: {{ path }}. Pending save.",
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -19433,6 +19544,70 @@
       "loadTitle": "Error checking mandatory surveys",
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
+    }
+  },
+  "integrity": {
+    "title": "Integrity review",
+    "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
+    "detailTitle": "{{ attempt }} · integrity review",
+    "detailTitleShort": "Integrity detail",
+    "challengeFilter": "Challenge",
+    "challengeFilterAll": "All challenges",
+    "untitledChallenge": "Untitled challenge",
+    "studentNameLabel": "Student:",
+    "studentUnavailable": "Student unavailable",
+    "loading": "Loading integrity alerts…",
+    "errorTitle": "We couldn't load the review",
+    "errorDescription": "Try again in a few seconds.",
+    "detailErrorDescription": "We couldn't load this attempt's detail.",
+    "retry": "Retry",
+    "emptyTitle": "There are no open alerts",
+    "emptyDescription": "Attempts with alerts to review will appear here.",
+    "listLabel": "Attempts with integrity alerts",
+    "openAlerts": {
+      "one": "1 open alert",
+      "many": "{{ count }} open alerts"
+    },
+    "flaggedQuestions": {
+      "one": "1 flagged question",
+      "many": "{{ count }} flagged questions"
+    },
+    "viewDetail": "Review attempt",
+    "pagination": "Attempt pages",
+    "attemptsNoun": "attempts",
+    "question": "Question {{ order }}",
+    "suspicious": "Suspicious",
+    "flagCount": {
+      "one": "1 alert",
+      "many": "{{ count }} alerts"
+    },
+    "timeline": "Recorded activity",
+    "codes": {
+      "EXTERNAL_PASTE": "Pasted from outside",
+      "INSERTION_BURST": "Large text insertion",
+      "LEFT_EXAM": "Left the exam",
+      "ANSWER_AFTER_LEAVING": "Activity after returning",
+      "STATEMENT_COPIED": "Copied the statement",
+      "TYPING_TOO_FAST": "Unusually fast typing"
+    },
+    "events": {
+      "leftTab": "Left the tab for {{ seconds }} s",
+      "paste": "Pasted {{ count }} characters from outside",
+      "internalPaste": "Pasted {{ count }} characters copied within the exam",
+      "copyStatement": "Copied the statement ({{ count }} characters)",
+      "copyText": "Copied {{ count }} characters",
+      "input": "Added {{ count }} characters without typing",
+      "VISIBILITY_VISIBLE": "Returned to the tab",
+      "WINDOW_BLUR": "The window lost focus",
+      "WINDOW_FOCUS": "The window regained focus"
+    },
+    "player": {
+      "label": "Answer playback",
+      "title": "Answer text over time",
+      "noSnapshots": "There are no text snapshots to show.",
+      "play": "Play",
+      "pause": "Pause",
+      "progress": "Answer playback progress"
     }
   },
   "npcDialogue": {

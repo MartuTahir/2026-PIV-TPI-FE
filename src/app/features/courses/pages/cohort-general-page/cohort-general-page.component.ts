@@ -93,7 +93,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   if (status === 404) return i18n.t('courses.sectionErrors.notFound');
   if (status === 409) return i18n.t('courses.sectionErrors.conflict');
   if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
-  return userErrorMessage(error, i18n.t(fallback));
+  return userErrorMessage(error, i18n, i18n.t(fallback));
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */

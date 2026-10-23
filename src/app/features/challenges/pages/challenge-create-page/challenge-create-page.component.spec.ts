@@ -363,6 +363,30 @@ describe('ChallengeCreatePageComponent', () => {
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
 
+  it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugFixing,
+    ]);
+    expect(component.practicalTypeHint()).toBe('');
+
+    fillRequired('Programming');
+    component.practicalType.set(PracticalChallengeType.BugFixing);
+    fixture.detectChanges();
+    expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.BugFixing,
+      DESTINATION_COHORT_ID,
+    );
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
+      queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+    });
+  });
+
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('#practical-configuration-title')).not.toBeNull();
@@ -1469,5 +1493,17 @@ describe('ChallengeCreatePageComponent', () => {
       courseCohortId: DESTINATION_COHORT_ID,
       language: 'JAVASCRIPT',
     });
+  });
+
+  it('resets bug fixing when switching from Java to another language', () => {
+    component.practicalType.set(PracticalChallengeType.BugFixing);
+    fixture.detectChanges();
+    component.programmingLanguage.set('PYTHON');
+    fixture.detectChanges();
+
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
 });
