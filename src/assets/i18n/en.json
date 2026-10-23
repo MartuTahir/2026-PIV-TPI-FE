@@ -3339,7 +3339,7 @@
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
-        "unknown": "We couldn't complete the action"
+        "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       }
     },
     "identity": {
@@ -3634,7 +3634,7 @@
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
-        "removeFailed": "We could not remove the banner. Try again."
+        "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
@@ -3691,7 +3691,7 @@
       "loading": "Loading history…",
       "retry": "Try again",
       "errorTitle": "We couldn't load the history",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "It may be a connection problem. Check your network and try again.",
       "empty": "No sign-ins recorded yet.",
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
@@ -3789,7 +3789,7 @@
         "github": "Enter a GitHub profile (github.com/username).",
         "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
-        "failed": "We could not save the changes. Try again."
+        "failed": "It may be a connection or service problem. Check the fields and try again in a few minutes."
       }
     },
     "trustedDevices": {
@@ -3834,8 +3834,8 @@
       "revokedAll": "Devices revoked",
       "errors": {
         "notFound": "That device was no longer in the list. We refreshed the data.",
-        "renameFailed": "We couldn't save the name. Try again.",
-        "unknown": "We couldn't revoke the device. Try again."
+        "renameFailed": "We couldn't save the device name. Check your connection and try again.",
+        "unknown": "We couldn't revoke the device. It may still have access to your account; try again."
       }
     },
     "totp": {
@@ -3946,6 +3946,9 @@
     "aiKeys": {
       "title": "My AI keys",
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
+    },
+    "publicProfile": {
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
     }
   },
   "levelHud": {
@@ -6555,6 +6558,84 @@
       }
     },
     "alerts": {
+      "title": "Monitoring alerts and thresholds",
+      "loading": "Loading alerts data…",
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alerts and monitoring thresholds",
+          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
+        }
+      },
+      "thresholdTable": {
+        "emptyTitle": "No thresholds configured",
+        "emptyDescription": "Create a new threshold to begin monitoring system indicators.",
+        "actions": "Actions",
+        "scopeGlobal": "Global (platform)",
+        "statusActive": "Active",
+        "statusDisabled": "Disabled"
+      },
+      "thresholdModal": {
+        "createTitle": "New alert threshold",
+        "editTitle": "Edit alert threshold",
+        "createSubtitle": "Define an acceptable range to trigger automatic alerts.",
+        "editSubtitle": "Modify the boundaries of the existing threshold.",
+        "createCloseLabel": "Close new threshold",
+        "editCloseLabel": "Close threshold editing",
+        "indicatorLabel": "Indicator to monitor",
+        "courseLabel": "Course",
+        "courseHint": "Choose \"All platform\" for the threshold to apply to all courses.",
+        "minLimit": "Minimum limit ({{ unit }})",
+        "maxLimit": "Maximum limit ({{ unit }})",
+        "noMin": "No minimum",
+        "noMax": "No maximum",
+        "percentHint": "Percentage between 0 and 100",
+        "daysMinHint": "Minimum days",
+        "daysMaxHint": "Maximum days",
+        "enabledLabel": "Threshold enabled",
+        "create": "Create threshold",
+        "save": "Save",
+        "creating": "Creating…",
+        "saving": "Saving…",
+        "errors": {
+          "duplicateCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the course \"{{ course }}\".",
+          "duplicatePickedCourse": "A threshold for the indicator \"{{ indicator }}\" already exists in the chosen course.",
+          "duplicateGlobal": "A global threshold for the indicator \"{{ indicator }}\" already exists.",
+          "invalidNumber": "Enter a valid number.",
+          "minNegative": "The minimum value cannot be negative.",
+          "minPercent": "The minimum percentage cannot be over 100%.",
+          "minAboveMax": "The minimum value cannot be greater than the maximum value.",
+          "maxNegative": "The maximum value cannot be negative.",
+          "maxPercent": "The maximum percentage cannot be over 100%.",
+          "noLimit": "Set at least one limit (minimum or maximum)."
+        }
+      },
+      "notifyModal": {
+        "title": "Notify at-risk students",
+        "closeLabel": "Close notification modal",
+        "indicator": "Indicator:",
+        "scope": "Scope:",
+        "metricValue": "Recorded value:",
+        "affectedStudents": "Affected students:",
+        "loadingLabel": "Identifying affected students…",
+        "loadingDescription": "Identifying students at risk in the course…",
+        "studentsListAria": "List of affected students",
+        "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
+        "reasonLabel": "Pedagogical reason or message (optional)",
+        "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
+        "sending": "Sending…",
+        "send": "Send notification",
+        "courseSubtitle": "Course: {{ course }}",
+        "globalSubtitle": "Scope: Global",
+        "studentFallback": "Student",
+        "risk": {
+          "active": "Active",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "failures": "{{ count }} failures"
+        }
+      },
       "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
@@ -6661,13 +6742,9 @@
           "notification": "Notice"
         }
       },
-      "help": {
-        "alertsAndThresholds": {
-          "title": "Alerts and monitoring thresholds",
-          "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
-          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
-        }
+      "scopeGlobal": "Global",
+      "units": {
+        "days": "days"
       }
     },
     "reportBuilder": {
@@ -10931,6 +11008,7 @@
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
+      "createSubject": "+ New subject",
       "courseName": "Course name (optional)",
       "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "description": "Short description (optional)",
@@ -10956,7 +11034,7 @@
       "endDate": "End date *",
       "datePlaceholder": "dd/mm/yyyy",
       "startDateHint": "Format dd/mm/yyyy.",
-      "endDateHint": "Filled in 6 months after the start; you can change it.",
+      "endDateHint": "Filled in 4 months after the start; you can change it.",
       "modalityLabel": "Course modality",
       "modalityPills": {
         "PRESENTIAL": "In person (On site)",
@@ -11619,7 +11697,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "⚙ Settings",
+        "settings": "Settings",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -11814,6 +11892,9 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "summary": "Summary",
+      "summaryHelp": "Short text shown in the section header.",
+      "content": "Content",
       "descriptionHelp": "You can format text, create lists and tables, and insert links and code blocks.",
       "presentation": "Presentation",
       "presentationHint": "Look and behavior of the block inside the course.",
@@ -19412,6 +19493,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "There are already student submissions: the target cannot change.",
+      "lockedLabel": "Target locked",
+      "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     }
@@ -19535,7 +19618,7 @@
     "panel": "Mini profile of {{ name }}",
     "viewProfile": "View profile",
     "loading": "Loading the profile",
-    "missing": "This person is no longer available.",
+    "missing": "We couldn't find this profile. The account may no longer be available.",
     "error": "We could not load the profile.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
