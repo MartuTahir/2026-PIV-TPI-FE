@@ -139,6 +139,7 @@ generic-page-loading {
   flex-direction: column;
 }
 
+/* Same dashed box as the kit's empty state (.tpi-empty), as on the XP card. */
 .recent-empty {
   display: flex;
   flex: 1;
@@ -147,6 +148,9 @@ generic-page-loading {
   align-items: center;
   justify-content: center;
   margin: var(--space-3) 0 0;
+  padding: var(--space-5) var(--space-4);
+  border: var(--border-width) dashed var(--border-subtle);
+  border-radius: var(--radius-card);
   text-align: center;
   color: var(--text-muted);
 }

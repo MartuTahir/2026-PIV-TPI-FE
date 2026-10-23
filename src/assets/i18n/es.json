@@ -9360,6 +9360,7 @@
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "xpRecentTitle": "Últimos movimientos",
+      "xpRecentEmptyTitle": "Sin detalle de XP",
       "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
