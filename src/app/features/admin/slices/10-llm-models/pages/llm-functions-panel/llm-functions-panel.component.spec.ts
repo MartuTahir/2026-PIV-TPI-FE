@@ -256,6 +256,34 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
+  it('aTutorWithoutModel_isEmpty_andNeverBreaksTheScreenOrDuplicatesTheChatModerator', () => {
+    const host = render();
+    // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+    const failedRead = (name: string): void => {
+      resources[name].error.set(problem(409));
+      (resources[name] as unknown as { value: () => never }).value = (): never => {
+        throw new Error(`ResourceValueError: ${name}`);
+      };
+    };
+    failedRead('tutor');
+    failedRead('active');
+    failedRead('candidate');
+    failedRead('overrides');
+    resources['practical_grader'].isLoading.set(true);
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+    // The practical grader answers later: the chat moderator moves before it.
+    resources['practical_grader'].isLoading.set(false);
+    failedRead('practical_grader');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
+    expect(panel.evaluatorState().activeLabel).toBeNull();
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
   it('aSingleModelReadThatFailsForAnotherReason_failsTheScreenAndRetriesIt', () => {
     const host = render();
     resources['moderator'].error.set(problem(503));

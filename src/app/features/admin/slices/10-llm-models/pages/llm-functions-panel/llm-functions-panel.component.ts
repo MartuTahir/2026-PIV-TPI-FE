@@ -203,8 +203,9 @@ export class LlmFunctionsPanelComponent {
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
-    const active = this.activeEvaluator.value();
-    const candidate = this.evaluatorCandidate.value();
+    // value() of a failed resource throws: a failed read shows no evaluator instead.
+    const active = this.activeEvaluator.error() ? undefined : this.activeEvaluator.value();
+    const candidate = this.evaluatorCandidate.error() ? undefined : this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
     return {
       activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
@@ -248,7 +249,9 @@ export class LlmFunctionsPanelComponent {
     }
     switch (fn) {
       case 'TUTOR': {
-        const chain = this.tutor.value();
+        // Without a model the Tutor answers 409, and value() of a failed resource throws: that
+        // would break change detection (a stale card and the global "unexpected error" toast).
+        const chain = this.tutor.error() ? undefined : this.tutor.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -312,7 +315,8 @@ export class LlmFunctionsPanelComponent {
    * @returns how many courses override it
    */
   overridesOf(fn: LlmFunction): number {
-    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+    if (this.isCourse() || this.overrides.error()) return 0;
+    return this.overrides.value().filter(item => item.function === fn).length;
   }
 
   /**
