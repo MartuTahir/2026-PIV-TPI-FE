@@ -28,6 +28,34 @@ describe('TheoryItemFormComponent authoring operations', () => {
     return form;
   };
 
+  it('shows the saved pairs chosen when a matching question opens', () => {
+    const fixture = TestBed.createComponent(TheoryItemFormComponent);
+    fixture.componentRef.setInput('type', 'MATCHING');
+    fixture.componentRef.setInput('item', {
+      itemId: 1,
+      itemVersionId: 10,
+      versionNumber: 1,
+      totalVersions: 1,
+      statement: 'Match each protocol',
+      type: 'MATCHING',
+      authorId: 'prof-1',
+      createdAt: '2026-09-01T10:00:00Z',
+      payload: { left: ['TCP', 'UDP'], right: ['Reliable', 'Datagrams'] },
+      criterion: {
+        pairs: [
+          { left: 'TCP', right: 'Reliable' },
+          { left: 'UDP', right: 'Datagrams' },
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    const selects = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>(
+      '.pair-select',
+    );
+    expect(Array.from(selects, select => select.value)).toEqual(['Reliable', 'Datagrams']);
+  });
+
   it('adds a matching concept without losing existing pairs', () => {
     const form = matching();
     form.addMatchingLeft();

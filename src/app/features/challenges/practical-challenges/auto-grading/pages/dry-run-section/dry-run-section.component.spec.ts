@@ -18,6 +18,7 @@ const IDLE: DryRunState = {
   result: null,
   error: null,
   startedAt: null,
+  cooldown: null,
 };
 
 const CARD: TestCard = {
@@ -215,6 +216,44 @@ describe('DryRunSectionComponent', () => {
     fixture.detectChanges();
 
     expect(publish().disabled).toBe(false);
+  });
+
+  it('forwardsRateLimitedReasonAndRemainingSecondsToPanel', () => {
+    disabledReason.set('rateLimited');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_RATE_LIMITED',
+        retryAfterSeconds: 45,
+        remainingSeconds: 45,
+        expiresAt: Date.now() + 45000,
+      },
+    });
+    fixture.detectChanges();
+
+    const start = host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]');
+    expect(start?.disabled).toBe(true);
+    expect(host.textContent).toContain(
+      'Límite de pruebas alcanzado. Podés volver a probar en 45 s.',
+    );
+  });
+
+  it('forwardsInProgressReasonAndRemainingSecondsToPanel', () => {
+    disabledReason.set('inProgress');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_IN_PROGRESS',
+        retryAfterSeconds: 12,
+        remainingSeconds: 12,
+        expiresAt: Date.now() + 12000,
+      },
+    });
+    fixture.detectChanges();
+
+    const start = host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]');
+    expect(start?.disabled).toBe(true);
+    expect(host.textContent).toContain('Hay una prueba en curso. Podés volver a probar en 12 s.');
   });
 
   it('forwardsThePublishRequestAndTheStateOfThePublish', () => {

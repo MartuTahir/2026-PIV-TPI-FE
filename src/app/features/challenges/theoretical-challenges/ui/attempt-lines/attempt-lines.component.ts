@@ -35,6 +35,7 @@ export interface AttemptLineAnswer {
           <!-- The side grid takes the focus here, so a keyboard user lands on the question. -->
           <li #line class="line" tabindex="-1">
             <app-theory-question-answer
+              [itemVersionId]="question.itemVersionId"
               [index]="position + 1"
               [statement]="question.statement"
               [type]="question.type"

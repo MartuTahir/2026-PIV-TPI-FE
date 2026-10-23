@@ -102,6 +102,7 @@ export class DryRunPanelComponent {
 
   readonly phase = input<DryRunPhase>('idle');
   readonly disabledReason = input<DryRunDisabledReason | null>(null);
+  readonly remainingSeconds = input(0);
   readonly result = input<DryRunResult | null>(null);
   readonly suites = input<readonly DryRunSuiteView[]>([]);
   readonly error = input<DryRunError | null>(null);
@@ -143,6 +144,15 @@ export class DryRunPanelComponent {
     return reason === null || reason === 'inFlight'
       ? null
       : `autoGrading.dryRun.disabled.${reason}`;
+  });
+
+  /** Parameters for the disabled reason text (e.g. countdown seconds). */
+  readonly reasonParams = computed<I18nParams | undefined>(() => {
+    const reason = this.disabledReason();
+    if (reason === 'rateLimited' || reason === 'inProgress') {
+      return { seconds: this.remainingSeconds() };
+    }
+    return undefined;
   });
 
   readonly statusLine = computed<StatusLine | null>(() => {

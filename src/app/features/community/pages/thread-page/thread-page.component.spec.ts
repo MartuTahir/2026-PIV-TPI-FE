@@ -1,8 +1,9 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -14,9 +15,10 @@ try {
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PostDetail, ThreadAnswer } from '../../data-access/community.models';
+import { PostComment, PostDetail, ThreadAnswer } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
@@ -31,15 +33,20 @@ describe('ThreadPageComponent', () => {
     voteAnswer: ReturnType<typeof vi.fn>;
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
+    uploadAttachment: ReturnType<typeof vi.fn>;
     updatePost: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
     deleteAnswer: ReturnType<typeof vi.fn>;
+    commentPost: ReturnType<typeof vi.fn>;
+    commentAnswer: ReturnType<typeof vi.fn>;
+    deleteComment: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
     info: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
   };
 
   const fakeDictionary = {
@@ -84,6 +91,29 @@ describe('ThreadPageComponent', () => {
     'community.thread.attachments.deleteSuccess': 'Archivo adjunto eliminado correctamente.',
     'community.thread.attachments.deleteError': 'No se pudo eliminar el archivo adjunto.',
     'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
+    'community.attachments.title': 'Archivos adjuntos',
+    'community.attachments.description': 'Te quedan {{ remaining }} lugares.',
+    'community.attachments.chooseFiles': 'Elegir archivos',
+    'community.attachments.queueLabel': 'Archivos seleccionados',
+    'community.attachments.pickerTitle': 'Adjuntar archivos',
+    'community.attachments.pickerDescription': 'Hasta 10 archivos de 5 MB.',
+    'community.attachments.dropzoneLabel': 'Soltá los archivos acá',
+    'community.attachments.dropzoneHint': 'o elegilos desde tu dispositivo',
+    'community.attachments.maxSizeHint': 'Hasta {{ maxSizeMb }} MB',
+    'community.attachments.cancel': 'Cancelar',
+    'community.attachments.addSelected': 'Agregar seleccionados',
+    'community.attachments.upload': 'Subir archivos',
+    'community.attachments.retry': 'Reintentar',
+    'community.attachments.remove': 'Quitar archivo',
+    'community.attachments.removeAria': 'Quitar {{ filename }}',
+    'community.attachments.status.queued': 'En espera',
+    'community.attachments.status.uploading': 'Subiendo',
+    'community.attachments.status.confirming': 'Confirmando',
+    'community.attachments.status.failed': 'No se pudo subir',
+    'community.attachments.status.invalid': 'Revisá este archivo',
+    'community.attachments.status.percent': '{{ percent }} por ciento transferido',
+    'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
+    'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
     'community.thread.errors.locked': 'Esta publicación está cerrada.',
@@ -146,6 +176,27 @@ describe('ThreadPageComponent', () => {
     'community.thread.deleteConfirm.error':
       'No se pudo eliminar el contenido. Intenta de nuevo más tarde.',
     'community.thread.deletedContent': 'Contenido eliminado',
+    'community.thread.comments.add': 'Comentar',
+    'community.thread.comments.toggleAria': 'Comentar. Comentarios: {{ count }}',
+    'community.thread.comments.countAria': 'Comentarios: {{ count }}',
+    'community.thread.comments.listLabel': 'Comentarios',
+    'community.thread.comments.deleted': 'Comentario eliminado',
+    'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.thread.comments.delete': 'Eliminar comentario',
+    'community.thread.comments.composerLabel': 'Tu comentario',
+    'community.thread.comments.placeholder': 'Escribí un comentario...',
+    'community.thread.comments.submit': 'Publicar comentario',
+    'community.thread.comments.submitting': 'Publicando...',
+    'community.thread.comments.cancel': 'Cancelar comentario',
+    'community.thread.comments.success': 'Comentario publicado.',
+    'community.thread.comments.errors.required': 'Escribí un comentario antes de enviarlo.',
+    'community.thread.comments.errors.submitFailed': 'No se pudo publicar el comentario.',
+    'community.thread.comments.errors.locked': 'La publicación está cerrada.',
+    'community.thread.comments.errors.readOnly': 'La comunidad está en modo solo lectura.',
+    'community.thread.comments.errors.accessDenied': 'No tenés permiso para comentar.',
+    'community.thread.comments.errors.notFound': 'El contenido ya no está disponible.',
+    'community.thread.comments.errors.validationFailed': 'Revisá el comentario.',
+    'community.thread.comments.deleteConfirm.success': 'Comentario eliminado.',
   };
 
   const mockPost: PostDetail = {
@@ -245,16 +296,30 @@ describe('ThreadPageComponent', () => {
         }),
       ),
       deleteAttachment: vi.fn().mockReturnValue(of(void 0)),
+      uploadAttachment: vi.fn().mockReturnValue(
+        of({
+          id: 'attachment-uploaded',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      ),
       updatePost: vi.fn().mockReturnValue(of(mockPost)),
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
       deleteAnswer: vi.fn().mockReturnValue(of(void 0)),
+      commentPost: vi.fn(),
+      commentAnswer: vi.fn(),
+      deleteComment: vi.fn().mockReturnValue(of(void 0)),
     };
 
     toastService = {
       error: vi.fn(),
       success: vi.fn(),
       info: vi.fn(),
+      dismiss: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -339,6 +404,103 @@ describe('ThreadPageComponent', () => {
 
     const answersHeading = compiled.querySelector('#answers-heading');
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it('shows the upload zone to the author and hides it from another viewer', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeTruthy();
+
+    store.setMe({
+      ...store.me()!,
+      userId: 'user-other',
+    });
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeNull();
+  });
+
+  it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file = new File(['code'], 'Main.java');
+    component.onAttachmentFilesSelected([file]);
+    component.onUploadAttachments();
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      file,
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-uploaded')).toBe(
+      true,
+    );
+    expect(component.attachmentUploads()).toEqual([]);
+  });
+
+  it('keeps a failed thread upload retryable and does not add it before confirmation', async () => {
+    communityService.uploadAttachment
+      .mockReturnValueOnce(throwError(() => new Error('Garage unavailable')))
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-retried',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(
+      false,
+    );
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.attachmentUploads()).toEqual([]);
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(true);
+  });
+
+  it('disables attachment uploads and replies when the post is HIDDEN', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canUploadAttachments()).toBe(true);
+    component.post.update(p => (p ? { ...p, status: 'HIDDEN' } : p));
+    expect(component.canUploadAttachments()).toBe(false);
+    expect(component.canReply()).toBe(false);
+    expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
+  });
+
+  it('ignores retrying non-retryable failed uploads in thread', async () => {
+    communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
   });
 
   it('displays answers list with teacher validated badge', async () => {
@@ -1096,6 +1258,463 @@ describe('ThreadPageComponent', () => {
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
+  });
+
+  describe('HU-C2.5-T2: comments', () => {
+    const myComment: PostComment = {
+      id: 'comment-mine',
+      postId: 'post-1',
+      answerId: null,
+      authorUserId: 'user-author',
+      author: { userId: 'user-author', displayName: 'Ada Lovelace', avatarUrl: null },
+      contentText: 'Mi aclaración',
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-22T10:00:00Z',
+    };
+    const otherComment: PostComment = {
+      ...myComment,
+      id: 'comment-other',
+      authorUserId: 'user-other',
+      author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+      contentText: 'Una duda',
+    };
+    const removedComment: PostComment = {
+      ...otherComment,
+      id: 'comment-removed',
+      contentText: null,
+      isDeleted: true,
+    };
+    const answerComment: PostComment = {
+      ...myComment,
+      id: 'comment-on-answer',
+      answerId: 'answer-1',
+      contentText: 'Sobre tu respuesta',
+    };
+    const threadWithComments: PostDetail = {
+      ...mockPost,
+      comments: [myComment, otherComment, removedComment],
+      answers: [{ ...mockPost.answers[0], comments: [answerComment] }],
+    };
+    const readOnlyCommunity = {
+      id: 'comm-1',
+      cohortId: 'c-100',
+      courseBaseId: 'base-1',
+      name: 'Prog IV',
+      status: 'READ_ONLY' as const,
+      createdAt: '2026-10-19T00:00:00Z',
+      archivedAt: '2026-10-20T00:00:00Z',
+    };
+
+    const load = async (post: PostDetail = threadWithComments): Promise<void> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const withReplyPermission = (canReply: boolean): void => {
+      const me = store.me();
+      if (!me) throw new Error('me not set');
+      store.setMe({ ...me, permissions: { ...me.permissions, canReply } });
+    };
+    const fail = (status: number, slug = 'problem'): ApiError =>
+      new ApiError(
+        {
+          type: `https://api.example.com/errors/${slug}`,
+          title: 'Problem',
+          status,
+          detail: 'Problem detail',
+          instance: '/posts/post-1/comments',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    it('renders the comments under the question and under each answer', async () => {
+      await load();
+
+      const lists = root().querySelectorAll('app-comment-thread');
+      expect(lists.length).toBe(2);
+      expect(lists[0].textContent).toContain('Mi aclaración');
+      expect(lists[0].textContent).toContain('Comentario eliminado');
+      expect(lists[1].textContent).toContain('Sobre tu respuesta');
+    });
+
+    it('counts only the comments that are still visible', async () => {
+      await load();
+
+      expect(component.postCommentCount()).toBe(2);
+      expect(component.answerCommentCount(component.answers()[0])).toBe(1);
+      const buttons = root().querySelectorAll('app-comment-button');
+      expect(buttons[0].textContent).toContain('2');
+      expect(buttons[1].textContent).toContain('1');
+    });
+
+    it('opens the composer from the comment button and closes it on a second click', async () => {
+      await load();
+
+      const button = root().querySelector<HTMLButtonElement>('app-comment-button button');
+      button?.click();
+      fixture.detectChanges();
+      expect(component.commentComposerTarget()).toBe('post');
+      expect(root().querySelector('app-comment-thread textarea')).not.toBeNull();
+      expect(button?.getAttribute('aria-expanded')).toBe('true');
+
+      button?.click();
+      fixture.detectChanges();
+      expect(component.commentComposerTarget()).toBeNull();
+      expect(root().querySelector('app-comment-thread textarea')).toBeNull();
+    });
+
+    it('keeps a single composer open at a time', async () => {
+      await load();
+
+      component.toggleCommentComposer('post');
+      component.toggleCommentComposer('answer-1');
+
+      expect(component.commentComposerTarget()).toBe('answer-1');
+    });
+
+    it('posts a comment on the question and appends it without reloading', async () => {
+      await load();
+      const created = { ...myComment, id: 'comment-new', contentText: 'Nuevo' };
+      communityService.commentPost.mockReturnValue(of(created));
+      component.toggleCommentComposer('post');
+
+      component.submitComment('post', 'Nuevo');
+
+      expect(communityService.commentPost).toHaveBeenCalledWith('post-1', 'Nuevo');
+      expect(component.post()?.comments.at(-1)).toEqual(created);
+      expect(component.commentComposerTarget()).toBeNull();
+      expect(component.isCommenting()).toBe(false);
+      expect(toastService.success).toHaveBeenCalledWith('Comentario publicado.');
+    });
+
+    it('posts a comment on an answer and appends it to that answer', async () => {
+      await load();
+      const created = { ...answerComment, id: 'comment-new-2', contentText: 'Gracias' };
+      communityService.commentAnswer.mockReturnValue(of(created));
+      component.toggleCommentComposer('answer-1');
+
+      component.submitComment('answer-1', 'Gracias');
+
+      expect(communityService.commentAnswer).toHaveBeenCalledWith('answer-1', 'Gracias');
+      expect(component.answers()[0].comments?.at(-1)).toEqual(created);
+      expect(component.answerCommentCount(component.answers()[0])).toBe(2);
+    });
+
+    it('ignores a second submit while the first one is in flight', async () => {
+      await load();
+      communityService.commentPost.mockReturnValue(new Subject<PostComment>());
+
+      component.submitComment('post', 'Uno');
+      component.submitComment('post', 'Dos');
+
+      expect(communityService.commentPost).toHaveBeenCalledTimes(1);
+      expect(component.isCommenting()).toBe(true);
+    });
+
+    it('keeps the composer open and explains a 409 on a locked thread', async () => {
+      await load();
+      communityService.commentPost.mockReturnValue(throwError(() => fail(409)));
+      component.toggleCommentComposer('post');
+
+      component.submitComment('post', 'Hola');
+
+      expect(component.commentComposerTarget()).toBe('post');
+      expect(component.isCommenting()).toBe(false);
+      expect(component.commentSubmitError()).toBe('community.thread.comments.errors.locked');
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it('maps read-only, forbidden and unknown failures to their own message', async () => {
+      await load();
+      const failWith = (error: ApiError): string => {
+        communityService.commentPost.mockReturnValue(throwError(() => error));
+        component.submitComment('post', 'Hola');
+        return component.commentSubmitError();
+      };
+
+      expect(failWith(fail(409, 'community-read-only'))).toBe(
+        'community.thread.comments.errors.readOnly',
+      );
+      expect(failWith(fail(403))).toBe('community.thread.comments.errors.accessDenied');
+      expect(failWith(fail(404))).toBe('community.thread.comments.errors.notFound');
+      expect(failWith(fail(422))).toBe('community.thread.comments.errors.validationFailed');
+      expect(failWith(fail(500))).toBe('community.thread.comments.errors.submitFailed');
+    });
+
+    it('clears the previous failure when the composer is opened again', async () => {
+      await load();
+      communityService.commentPost.mockReturnValue(throwError(() => new Error('boom')));
+      component.toggleCommentComposer('post');
+      component.submitComment('post', 'Hola');
+      expect(component.commentSubmitError()).not.toBe('');
+
+      component.toggleCommentComposer('post');
+      component.toggleCommentComposer('post');
+
+      expect(component.commentSubmitError()).toBe('');
+    });
+
+    it('does not let anyone comment on a locked thread', async () => {
+      await load({ ...threadWithComments, status: 'LOCKED' });
+
+      expect(component.canCommentPost()).toBe(false);
+      component.toggleCommentComposer('post');
+      expect(component.commentComposerTarget()).toBeNull();
+      // The counter stays visible, only the button goes away
+      expect(root().querySelector('app-comment-button button')).toBeNull();
+      expect(root().querySelector('app-comment-button')?.textContent).toContain('2');
+    });
+
+    it('still lets the viewer comment on a duplicated question', async () => {
+      await load({ ...threadWithComments, status: 'DUPLICATE' });
+
+      expect(component.canCommentPost()).toBe(true);
+      expect(component.canCommentAnswer(component.answers()[0])).toBe(true);
+    });
+
+    it('does not let anyone comment without the reply permission', async () => {
+      withReplyPermission(false);
+      await load();
+
+      expect(component.canCommentPost()).toBe(false);
+      expect(component.canCommentAnswer(component.answers()[0])).toBe(false);
+    });
+
+    it('does not let anyone comment in a read-only community', async () => {
+      await load();
+      store.setCommunity(readOnlyCommunity);
+
+      expect(component.canCommentPost()).toBe(false);
+      expect(component.canCommentAnswer(component.answers()[0])).toBe(false);
+    });
+
+    it('does not let anyone comment on a deleted question or answer', async () => {
+      await load({
+        ...threadWithComments,
+        answers: [{ ...threadWithComments.answers[0], isDeleted: true }],
+      });
+      expect(component.canCommentAnswer(component.answers()[0])).toBe(false);
+
+      component.post.update(p => (p ? { ...p, isDeleted: true } : p));
+      expect(component.canCommentPost()).toBe(false);
+    });
+
+    it('lets people delete only their own live comments', async () => {
+      await load();
+
+      expect(component.canDeleteComment(myComment)).toBe(true);
+      expect(component.canDeleteComment(otherComment)).toBe(false);
+      expect(component.canDeleteComment({ ...myComment, isDeleted: true })).toBe(false);
+    });
+
+    it('does not let anyone delete comments in a read-only community', async () => {
+      await load();
+      store.setCommunity(readOnlyCommunity);
+
+      expect(component.canDeleteComment(myComment)).toBe(false);
+    });
+
+    it('opens the inline confirmation without deleting and without the modal', async () => {
+      await load();
+
+      component.requestDeleteComment(myComment);
+
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(component.isDeleteConfirmOpen()).toBe(false);
+      expect(component.deleteTarget()).toBeNull();
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+
+    it('keeps a single confirmation open: asking for another one replaces it', async () => {
+      await load();
+
+      component.requestDeleteComment(myComment);
+      component.requestDeleteComment(answerComment);
+
+      expect(component.confirmingCommentId()).toBe('comment-on-answer');
+    });
+
+    it('closes the confirmation on cancel and deletes nothing', async () => {
+      await load();
+      component.requestDeleteComment(myComment);
+
+      component.cancelDeleteComment();
+
+      expect(component.confirmingCommentId()).toBe('');
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+
+    it('marks the comment as removed, closes the confirmation and toasts on confirm', async () => {
+      await load();
+      component.requestDeleteComment(myComment);
+
+      component.confirmDeleteComment(myComment);
+
+      expect(communityService.deleteComment).toHaveBeenCalledWith('comment-mine');
+      expect(component.confirmingCommentId()).toBe('');
+      const removed = component.post()?.comments.find(c => c.id === 'comment-mine');
+      expect(removed?.isDeleted).toBe(true);
+      expect(removed?.contentText).toBeNull();
+      expect(component.postCommentCount()).toBe(1);
+      expect(toastService.success).toHaveBeenCalledWith('Comentario eliminado.');
+    });
+
+    it('deletes a comment that hangs from an answer', async () => {
+      await load();
+
+      component.requestDeleteComment(answerComment);
+      component.confirmDeleteComment(answerComment);
+
+      expect(communityService.deleteComment).toHaveBeenCalledWith('comment-on-answer');
+      expect(component.answers()[0].comments?.[0].isDeleted).toBe(true);
+    });
+
+    it('moves the focus to the next comment after deleting', async () => {
+      await load();
+
+      component.confirmDeleteComment(myComment);
+      await fixture.whenStable();
+
+      expect(document.activeElement?.id).toBe(`comment-${otherComment.id}`);
+    });
+
+    it('moves the focus to the comment button when it was the last comment', async () => {
+      await load();
+      const button = document.querySelector<HTMLElement>('#answer-comment-button-answer-1 button');
+      expect(button).not.toBeNull();
+
+      component.confirmDeleteComment(answerComment);
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('shows a read-only community inline in that comment and keeps the confirmation open', async () => {
+      await load();
+      communityService.deleteComment.mockReturnValue(
+        throwError(() => fail(409, 'community-read-only')),
+      );
+
+      component.requestDeleteComment(myComment);
+      component.confirmDeleteComment(myComment);
+
+      expect(component.commentDeleteFailure()).toEqual({
+        commentId: 'comment-mine',
+        message: 'La comunidad se encuentra en modo solo lectura.',
+      });
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it.each([403, 404, 409])('keeps the comment and shows the %i inline', async status => {
+      await load();
+      communityService.deleteComment.mockReturnValue(throwError(() => fail(status)));
+
+      component.requestDeleteComment(myComment);
+      component.confirmDeleteComment(myComment);
+
+      expect(component.post()?.comments.find(c => c.id === 'comment-mine')?.isDeleted).toBe(false);
+      expect(component.commentDeleteFailure()?.commentId).toBe('comment-mine');
+      expect(component.commentDeleteFailure()?.message).not.toBe('');
+      expect(component.confirmingCommentId()).toBe('comment-mine');
+      expect(toastService.error).not.toHaveBeenCalled();
+      expect(component.isDeleting()).toBe(false);
+    });
+
+    it('clears the inline failure when the confirmation is reopened or cancelled', async () => {
+      await load();
+      communityService.deleteComment.mockReturnValue(throwError(() => fail(403)));
+      component.requestDeleteComment(myComment);
+      component.confirmDeleteComment(myComment);
+
+      component.cancelDeleteComment();
+      expect(component.commentDeleteFailure()).toBeNull();
+
+      component.confirmDeleteComment(myComment);
+      component.requestDeleteComment(myComment);
+      expect(component.commentDeleteFailure()).toBeNull();
+    });
+  });
+
+  describe('HU-C6.1-T2: report action', () => {
+    const reportButtons = (): ReportButtonComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent);
+
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('offers the report action on third-party content only', async () => {
+      // The viewer wrote the question, Alan Turing wrote the answer.
+      await render();
+
+      const buttons = reportButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].targetType()).toBe('ANSWER');
+      expect(buttons[0].targetId()).toBe('answer-1');
+      expect(buttons[0].cohortId()).toBe('c-100');
+      expect(buttons[0].author()).toBe('Alan Turing');
+    });
+
+    it('offers the report action on the question when someone else wrote it', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      await render();
+
+      const post = reportButtons().find(button => button.targetType() === 'POST');
+      expect(post?.targetId()).toBe('post-1');
+      expect(post?.author()).toBe('Ada Lovelace');
+      expect(reportButtons()).toHaveLength(2);
+    });
+
+    it('hides the report action on deleted content', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          isDeleted: true,
+          answers: [{ ...mockPost.answers[0], isDeleted: true }],
+        }),
+      );
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('hides the report action when the community is read-only', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('keeps the report action next to the answer actions menu', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+      await render();
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector(
+        '#answer-answer-1 .answer-header-actions',
+      );
+      expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
     });
   });
 });
