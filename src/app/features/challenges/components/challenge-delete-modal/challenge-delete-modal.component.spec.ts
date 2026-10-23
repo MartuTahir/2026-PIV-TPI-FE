@@ -178,7 +178,7 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(serviceStub.callCount).toBe(1);
     expect(component.isDeleting()).toBe(false);
     expect(deletedEmitted).toBe(false);
-    expect(failure).toBe('Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
   });
 
   it('falls back to the archive error text when the error detail is missing', () => {
@@ -189,6 +189,6 @@ describe('ChallengeDeleteModalComponent', () => {
 
     component.onConfirm();
 
-    expect(failure).toBe('Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
   });
 });
