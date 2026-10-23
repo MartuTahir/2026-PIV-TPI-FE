@@ -15,7 +15,6 @@ import {
 import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { environment } from '../../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -2634,10 +2633,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
   describe('sample challenge button', () => {
     const SAMPLE_LABEL = 'Cargar desafío de ejemplo';
-    const originalProduction = environment.production;
-    afterEach(() => {
-      environment.production = originalProduction;
-    });
     const sampleButton = (): HTMLButtonElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         `button[aria-label="${SAMPLE_LABEL}"]`,
@@ -2664,8 +2659,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('is rendered in production builds too and still asks before overwriting files', () => {
-      environment.production = true;
+    it('is rendered whenever the editor has files and still asks before overwriting them', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
 
