@@ -18,6 +18,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
@@ -507,6 +508,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 })
 export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
@@ -629,7 +631,10 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
+  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
+  readonly canCreateSubject = computed(
+    () => this.permissions.can('createSubject') || this.facade.isGestor(),
+  );
   readonly canCreateCohort = computed(() => !this.isAdmin());
 
   // Toolbar state
@@ -791,7 +796,7 @@ export class CourseListPageComponent {
   }
 
   openCreateModal(): void {
-    if (!this.isGestor()) {
+    if (!this.canCreateSubject()) {
       return;
     }
     this.requestError.set('');
@@ -825,7 +830,7 @@ export class CourseListPageComponent {
   }
 
   createCourseBase(payload: CreateCourseBaseRequest): void {
-    if (!this.isGestor()) {
+    if (!this.canCreateSubject()) {
       return;
     }
     this.isSubmitting.set(true);

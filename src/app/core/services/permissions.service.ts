@@ -33,6 +33,8 @@ const RULES = {
   correctAttempts: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Creating a subject (course base): Course answers POST `/course/course-base` to GESTOR and ADMIN. */
+  createSubject: ['GESTOR', 'ADMIN'],
   /** Read-only staff directory access can also be granted by the Users permission catalogue. */
   readUsers: ['ADMIN', 'GESTOR'],
   manageUsers: ['ADMIN', 'GESTOR'],
@@ -138,6 +140,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  createSubject: ['course.course-base.write'],
   editUsers: ['users.users.write'],
   manageUserRoles: ['users.roles.write'],
   managePlatformOrganizations: [

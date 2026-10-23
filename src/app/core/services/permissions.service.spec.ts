@@ -79,6 +79,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageUserRoles',
     'editUsers',
     'editCourseCatalog',
+    'createSubject',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -101,6 +102,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'editGlobalConfig',
     'manageTerms',
     'editCourseCatalog',
+    'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'viewCourseAttempts',
@@ -199,6 +201,18 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('grants user management to a GESTOR with the write permission', () => {
     expect(permissionsFor('GESTOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(true);
+  });
+
+  it('grants subject creation to any role holding the course base write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['course.course-base.write']).can('createSubject'),
+    ).toBe(true);
+  });
+
+  it('denies subject creation to a ready snapshot with only the course base read permission', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['course.course-base.read']).can('createSubject'),
+    ).toBe(false);
   });
 
   it('grants user management to any role with the write permission', () => {

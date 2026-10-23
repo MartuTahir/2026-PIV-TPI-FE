@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -8,6 +9,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
@@ -205,6 +207,7 @@ describe('CourseListPageComponent', () => {
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
   let router: Router;
+  let permissions: { can: ReturnType<typeof vi.fn> };
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -215,6 +218,7 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    permissions = { can: vi.fn(() => false) };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -222,6 +226,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
@@ -321,6 +326,24 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+      authService.currentUser.set({
+        id: 'user-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Org',
+        lastName: 'Admin',
+        role: 'admin' as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture.detectChanges();
+
+      expect(component.canCreateSubject()).toBe(true);
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeTruthy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
