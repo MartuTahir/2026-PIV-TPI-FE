@@ -14,7 +14,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
@@ -56,7 +55,6 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericSkeleton,
     GenericEmptyState,
     GenericCallout,
-    GenericBadge,
     GenericButtonStyle,
     GenericConfirmModal,
     GenericDrawer,

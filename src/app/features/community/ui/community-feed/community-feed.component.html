@@ -68,11 +68,11 @@
 
   <generic-view-toggle
     class="view-toggle"
-    [view]="viewMode()"
-    [legend]="'community.feed.view.group' | t"
+    [mode]="viewMode()"
+    [groupLabel]="'community.feed.view.group' | t"
     [cardsLabel]="'community.feed.view.cards' | t"
     [listLabel]="'community.feed.view.list' | t"
-    (viewChange)="viewModeChange.emit($event)"
+    (modeChange)="viewModeChange.emit($event)"
   />
 </div>
 
