@@ -99,6 +99,14 @@ interface Options {
   equipAnswer?: Observable<BackendEquipSelection>;
 }
 
+type LogCall = (message: string, data?: unknown) => void;
+
+/** Fake of the levels the page logs with. */
+interface FakeLogger {
+  error: ReturnType<typeof vi.fn<LogCall>>;
+  warn: ReturnType<typeof vi.fn<LogCall>>;
+}
+
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
 interface Asked {
   coins: () => AccountingHistoryQuery | undefined;
@@ -115,6 +123,8 @@ interface Opened {
   lives: HttpResourceRef<LivesPage | undefined>;
   /** The equipment saves the page sent. */
   equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
+  /** What the page logged. */
+  logger: FakeLogger;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
@@ -140,6 +150,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const equip = vi.fn<(courseId: string, ids: string[]) => unknown>(
     () => options.equipAnswer ?? of({ equipped: [], unequipped: [], rejected: [] }),
   );
+  const logger: FakeLogger = { error: vi.fn<LogCall>(), warn: vi.fn<LogCall>() };
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
@@ -170,6 +181,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           replaceMyEquipment: equip,
         },
       },
+      { provide: LoggerService, useValue: logger },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -184,6 +196,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     coins,
     lives,
     equip,
+    logger,
   };
 }
 
@@ -610,6 +623,18 @@ describe('AccountingPageComponent', () => {
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
     });
 
+    it('logs a failed list of courses', async () => {
+      const { logger } = await open('/accounting', {
+        enrollments: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE') },
+      });
+
+      expect(logger.error).toHaveBeenCalledWith('[Accounting] The courses could not be loaded', {
+        kind: 'unavailable',
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+      });
+    });
+
     it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
@@ -630,20 +655,34 @@ describe('AccountingPageComponent', () => {
     });
 
     it('logs the request id of a failed course instead of showing it', async () => {
-      const logged = vi.spyOn(LoggerService.prototype, 'error').mockImplementation(() => undefined);
-      const { host } = await open('/accounting', {
+      const { host, logger } = await open('/accounting', {
         accounting: { error: true, failure: apiError(500, 'INTERNAL_ERROR', 'req-42') },
       });
 
       expect(host.textContent).toContain('Ocurrió un error inesperado');
       expect(host.textContent).not.toContain('req-42');
-      expect(logged).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
+      expect(logger.error).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
         kind: 'unknown',
         status: 500,
         code: 'INTERNAL_ERROR',
         requestId: 'req-42',
       });
-      logged.mockRestore();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('logs an account that does not exist yet as a warning, without showing its id', async () => {
+      const { host, logger } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND', 'req-43') },
+      });
+
+      expect(host.textContent).not.toContain('req-43');
+      expect(logger.warn).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
+        kind: 'no-account',
+        status: 404,
+        code: 'ACCOUNTING_ACCOUNT_NOT_FOUND',
+        requestId: 'req-43',
+      });
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {
