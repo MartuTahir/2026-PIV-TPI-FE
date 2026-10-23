@@ -358,6 +358,16 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
         'Editar meta colectiva',
       ],
     ],
+    ['/marketplace/manage/c-1/sales', ['Mercado', 'Gestión', 'Catálogo', 'Análisis']],
+    ['/marketplace/manage/c-1/auctions', ['Mercado', 'Gestión', 'Catálogo', 'Subastas']],
+    [
+      '/marketplace/manage/c-1/auctions/new',
+      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Nueva subasta'],
+    ],
+    [
+      '/marketplace/manage/c-1/auctions/a-1/edit',
+      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+    ],
   ])('shows every level it hangs from at %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);
   });

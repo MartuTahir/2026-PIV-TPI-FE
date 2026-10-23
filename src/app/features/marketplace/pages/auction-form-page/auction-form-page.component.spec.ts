@@ -1,0 +1,206 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { textOf } from '../../../../testing/dom.testing';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
+import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
+import { AuctionFormPageComponent } from './auction-form-page.component';
+
+const BASE = '/api/market/courses/C1/auctions';
+const TEMPLATES = [
+  {
+    template_id: 'shield',
+    item_type: 'SHIELD',
+    name: 'Escudo',
+    default_coin_price: 100,
+    parameters: [],
+    default_configuration: {},
+  },
+  {
+    template_id: 'life',
+    item_type: 'LIFE',
+    name: 'Vida extra',
+    default_coin_price: 100,
+    parameters: [],
+    default_configuration: {},
+  },
+];
+
+const FORM: AuctionFormValue = {
+  ...emptyAuctionForm(),
+  templateId: 'shield',
+  itemType: 'SHIELD',
+  charges: '2',
+  days: '1',
+  hours: '0',
+  finalPhase: '30',
+};
+
+describe('AuctionFormPageComponent', () => {
+  let fixture: ComponentFixture<AuctionFormPageComponent>;
+  let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  async function render(auctionId?: string): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [AuctionFormPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        courseMarketContextDouble(signal(false), { name: signal('Programación II') }),
+      ],
+    }).compileComponents();
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(AuctionFormPageComponent);
+    fixture.componentRef.setInput('courseId', 'C1');
+    if (auctionId) fixture.componentRef.setInput('auctionId', auctionId);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/market/templates').flush(TEMPLATES);
+  }
+
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function form(): AuctionFormComponent {
+    return fixture.debugElement.query(By.directive(AuctionFormComponent))
+      .componentInstance as AuctionFormComponent;
+  }
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('heads the form with a way back to Subastas and offers no life template', async () => {
+    await render();
+    await settle();
+
+    expect(textOf(fixture)).toContain('Nueva subasta');
+    expect(textOf(fixture)).toContain('Subastá un ítem entre los alumnos de Programación II.');
+    expect(textOf(fixture)).toContain('Volver a Subastas');
+    expect(
+      form()
+        .templates()
+        .map(template => template.templateId),
+    ).toEqual(['shield']);
+  });
+
+  it('saves a draft and goes back to the list with a toast', async () => {
+    await render();
+    await settle();
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+    form().submitted.emit({ ...FORM, launch: 'DRAFT' });
+    const request = http.expectOne(`${BASE}/drafts`);
+    expect(request.request.method).toBe('POST');
+    const body = request.request.body as { lot: { template_id: string }; duration_minutes: number };
+    expect(body.lot.template_id).toBe('shield');
+    expect(body.duration_minutes).toBe(1440);
+    request.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
+
+    expect(success).toHaveBeenCalledWith('Borrador de subasta guardado.');
+    expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'auctions']);
+  });
+
+  it('schedules a new auction as a draft and then its opening', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, launch: 'SCHEDULED', start: '2030-10-28T09:00' });
+    http
+      .expectOne(`${BASE}/drafts`)
+      .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
+    const schedule = http.expectOne(`${BASE}/a1/schedule`);
+    expect(schedule.request.body).toEqual({
+      scheduled_start_at: '2030-10-28T09:00:00',
+      version: 0,
+    });
+    schedule.flush({ id: 'a1', status: 'SCHEDULED', mode: 'VISIBLE', version: 1 });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('launches an auction right away when it opens now', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, launch: 'OPEN' });
+    const request = http.expectOne(BASE);
+    expect(request.request.method).toBe('POST');
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 0 });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('keeps the form and explains a failed save', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, launch: 'DRAFT' });
+    http.expectOne(`${BASE}/drafts`).flush({}, { status: 500, statusText: 'Error' });
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos guardar la subasta');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('edits a saved draft with a merge patch carrying its version', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 3,
+      lot: {
+        template_id: 'shield',
+        item_type: 'SHIELD',
+        name: 'Escudo del final',
+        configuration: { charges: 2 },
+      },
+      duration_minutes: 1440,
+      final_phase_minutes: 30,
+    });
+    await settle();
+
+    expect(textOf(fixture)).toContain('Editar subasta');
+    expect(form().value().name).toBe('Escudo del final');
+
+    form().submitted.emit({ ...form().value(), base: '50' });
+    const patch = http.expectOne(`${BASE}/a1`);
+    expect(patch.request.method).toBe('PATCH');
+    const body = patch.request.body as { version: number; base_amount: number };
+    expect(body.version).toBe(3);
+    expect(body.base_amount).toBe(50);
+    patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 4 });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('does not edit an auction that already opened', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 3 });
+    await settle();
+
+    expect(textOf(fixture)).toContain('Solo se pueden editar los borradores');
+    expect(fixture.debugElement.query(By.directive(AuctionFormComponent))).toBeNull();
+  });
+});

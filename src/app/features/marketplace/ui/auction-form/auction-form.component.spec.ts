@@ -1,0 +1,120 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { elementOf, textOf } from '../../../../testing/dom.testing';
+import { AuctionFormValue } from '../../data-access/auction-form';
+import { AuctionFormComponent, AuctionTemplateOption } from './auction-form.component';
+
+const TEMPLATES: AuctionTemplateOption[] = [
+  { templateId: 'shield', itemType: 'SHIELD', name: 'Escudo', description: 'Absorbe fallos' },
+  { templateId: 'boost_xp', itemType: 'BOOST_XP', name: 'Potenciador de XP', description: 'XP' },
+];
+
+describe('AuctionFormComponent', () => {
+  let fixture: ComponentFixture<AuctionFormComponent>;
+  let submitted: AuctionFormValue[];
+  let cancelled: number;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AuctionFormComponent],
+      providers: [provideRouter([]), provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AuctionFormComponent);
+    fixture.componentRef.setInput('templates', TEMPLATES);
+    submitted = [];
+    cancelled = 0;
+    fixture.componentInstance.submitted.subscribe(value => submitted.push(value));
+    fixture.componentInstance.cancelled.subscribe(() => cancelled++);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  function text(): string {
+    return textOf(fixture);
+  }
+
+  function button(label: string): HTMLButtonElement | undefined {
+    return Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+  }
+
+  function next(): void {
+    button('Siguiente')?.click();
+    fixture.detectChanges();
+  }
+
+  it('walks the four steps of the prototype', () => {
+    const steps = Array.from(elementOf(fixture).querySelectorAll('generic-stepper li')).map(step =>
+      textOf(step as HTMLElement).trim(),
+    );
+    expect(steps.join(' | ')).toContain('Tipo de ítem');
+    expect(steps.join(' | ')).toContain('Apertura');
+    expect(text()).toContain('Elegí qué vas a subastar');
+    expect(text()).toContain('Las vidas no se subastan');
+  });
+
+  it('cancels from the first step and asks for a template before moving on', () => {
+    button('Cancelar')?.click();
+    expect(cancelled).toBe(1);
+
+    next();
+    expect(text()).toContain('Elegí una plantilla base.');
+    expect(text()).toContain('Elegí qué vas a subastar');
+  });
+
+  it('shows the mechanics of the chosen type and only the visible rules for visible bidding', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'boost_xp', itemType: 'BOOST_XP' });
+    next();
+    expect(text()).toContain('Multiplicador');
+    expect(text()).not.toContain('Cargas');
+
+    next();
+    expect(text()).toContain('Fase final ciega (minutos)');
+    form.patch({ mode: 'BLIND' });
+    fixture.detectChanges();
+    expect(text()).not.toContain('Fase final ciega (minutos)');
+    expect(text()).not.toContain('Incremento mínimo por puja');
+  });
+
+  it('previews the lot as the students see it', () => {
+    fixture.componentInstance.patch({
+      templateId: 'shield',
+      itemType: 'SHIELD',
+      name: 'Escudo del final',
+    });
+    fixture.detectChanges();
+
+    const preview = elementOf(fixture).querySelector('aside app-auction-card');
+    expect(preview?.textContent).toContain('Escudo del final');
+    expect(preview?.querySelector('button')).toBeNull();
+  });
+
+  it('submits the whole form with the chosen opening', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    next();
+    next();
+    next();
+    expect(text()).toContain('Cuándo se abre');
+    form.patch({ launch: 'OPEN' });
+    fixture.detectChanges();
+
+    button('Abrir subasta')?.click();
+    expect(submitted.length).toBe(1);
+    expect(submitted[0].launch).toBe('OPEN');
+    expect(submitted[0].templateId).toBe('shield');
+  });
+
+  it('keeps the submit button busy while saving', () => {
+    fixture.componentRef.setInput('saving', true);
+    fixture.componentInstance.step.set(3);
+    fixture.detectChanges();
+
+    expect(button('Guardando…')?.disabled).toBe(true);
+  });
+});
