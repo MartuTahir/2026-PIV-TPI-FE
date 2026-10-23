@@ -18984,7 +18984,15 @@
     "errorState": {
       "title": "Could not load community",
       "description": "An error occurred while contacting the server. Check your connection and try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "notFound": {
+        "title": "We could not find this thread",
+        "description": "It may have been deleted or moved. Go back to the community or try loading it again."
+      },
+      "forbidden": {
+        "title": "You don't have access to this thread",
+        "description": "This thread belongs to a community you are not part of. Go back to the community or ask a teacher."
+      }
     },
     "forumsError": {
       "title": "Error loading forums",

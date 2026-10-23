@@ -18984,7 +18984,15 @@
     "errorState": {
       "title": "No pudimos cargar la comunidad",
       "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "notFound": {
+        "title": "No encontramos este hilo",
+        "description": "Puede haber sido eliminado o movido. Volvé a la comunidad o intentá cargarlo de nuevo."
+      },
+      "forbidden": {
+        "title": "No tenés acceso a este hilo",
+        "description": "Este hilo es de una comunidad a la que no pertenecés. Volvé a la comunidad o consultalo con un docente."
+      }
     },
     "forumsError": {
       "title": "Error al cargar los foros",
