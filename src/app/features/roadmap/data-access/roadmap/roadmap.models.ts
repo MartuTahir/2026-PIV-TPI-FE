@@ -121,7 +121,9 @@ export interface Activity {
   name: string;
   type: NodeType;
   isMandatory: boolean;
-  allowedRetries: number; // 0-3 (RF-DES-07)
+  // Attempts the Motor allows for this node's challenge (backend `allowed_retries`). Absent means
+  // the node sets no override and the Motor applies its own default (P-23): it is not "zero".
+  allowedRetries?: number;
   challengeId?: string;
   description?: string;
   // Evaluated and awards XP (every type except 'milestone' and 'theory').
@@ -155,6 +157,12 @@ export interface Activity {
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
   biome?: Biome;
+  // Availability window of the node, as the backend keeps it: ISO-8601 instants normalized to UTC
+  // (the editor works with them verbatim, it never re-parses the date). Absent means no bound.
+  availableFrom?: string;
+  availableUntil?: string;
+  // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
+  timeLimitMinutes?: number;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
 }
@@ -266,7 +274,9 @@ export interface NewActivity {
   name: string;
   type: NodeType;
   isMandatory: boolean;
-  allowedRetries: number;
+  // Attempts the challenge allows (backend `allowed_retries`). Absent sends no override, so the
+  // Motor keeps deciding (P-23); it is not the same as zero attempts.
+  allowedRetries?: number;
   description?: string;
   difficulty?: Difficulty;
   resourceUrl?: string;
@@ -284,6 +294,12 @@ export interface NewActivity {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  // Availability window of the node, ISO-8601 instants (the backend normalizes them to UTC).
+  // Absent on a create leaves the node without a bound; the editor has no field for them yet.
+  availableFrom?: string;
+  availableUntil?: string;
+  // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
+  timeLimitMinutes?: number;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }
@@ -307,6 +323,10 @@ export interface Section {
   // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
   // Absent for no rule or a flat one, which is read from the two fields above.
   rule?: RuleGroup;
+  // Availability window of the unit, ISO-8601 instants as the backend normalizes them to UTC.
+  // Absent means the unit has no bound.
+  availableFrom?: string;
+  availableUntil?: string;
 }
 
 export interface Roadmap {

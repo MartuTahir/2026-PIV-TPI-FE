@@ -899,7 +899,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       name: dto.name.trim(),
       type: dto.type,
       isMandatory: dto.isMandatory,
-      allowedRetries: isChallenge ? Math.max(0, Math.min(3, dto.allowedRetries)) : 0,
+      allowedRetries: isChallenge ? Math.max(0, Math.min(3, dto.allowedRetries ?? 1)) : 0,
       challengeId: isChallenge
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,

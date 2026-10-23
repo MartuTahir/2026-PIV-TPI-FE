@@ -82,7 +82,6 @@ describe('roadmap-mapper', () => {
       name: 'Quiz',
       type: 'theoretical-challenge',
       isMandatory: true,
-      allowedRetries: 0,
       challengeId: 'ch-1',
       positionX: 0,
       positionY: 0,
@@ -297,6 +296,7 @@ describe('roadmap-mapper', () => {
       name: 'Lab',
       sortOrder: 1,
       mandatory: true,
+      allowedRetries: 2,
     });
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
@@ -344,6 +344,7 @@ describe('roadmap-mapper', () => {
       sortOrder: 1,
       mandatory: true,
       iconKey: 'GENERIC_SWORD',
+      allowedRetries: 2,
     });
   });
 
@@ -382,6 +383,7 @@ describe('roadmap-mapper', () => {
       name: 'Intro',
       sortOrder: 1,
       mandatory: false,
+      allowedRetries: 0,
       description: 'What is a roadmap',
       difficulty: 'BASIC',
       resourceUrl: 'https://example.test/m.pdf',
@@ -393,6 +395,140 @@ describe('roadmap-mapper', () => {
     expect(
       toBackendNodePatchBody({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 }),
     ).toEqual({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 });
+  });
+
+  describe('availability window and challenge parameters (backend NodeRequest/SectionRequest)', () => {
+    it('reads the window and the challenge parameters the backend sends', () => {
+      const activity = backendNodeToActivity({
+        id: 'n-1',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+      });
+
+      expect(activity.availableFrom).toBe('2026-01-10T10:00:00Z');
+      expect(activity.availableUntil).toBe('2026-02-10T10:00:00Z');
+      expect(activity.allowedRetries).toBe(2);
+      expect(activity.timeLimitMinutes).toBe(45);
+    });
+
+    it('keeps zero and drops null, because "no attempt" and "no override" are different answers', () => {
+      const zero = backendNodeToActivity({
+        id: 'n-1',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: null,
+        allowedRetries: 0,
+        timeLimitMinutes: null,
+      });
+      const unset = backendNodeToActivity({
+        id: 'n-2',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Quiz',
+        sortOrder: 2,
+        mandatory: true,
+      });
+
+      expect(zero.allowedRetries).toBe(0);
+      expect(zero.availableUntil).toBeUndefined();
+      expect(zero.timeLimitMinutes).toBeUndefined();
+      expect('allowedRetries' in unset).toBe(false);
+      expect('timeLimitMinutes' in unset).toBe(false);
+      expect('availableFrom' in unset).toBe(false);
+      expect('availableUntil' in unset).toBe(false);
+    });
+
+    it('reads the window of a unit, and leaves a unit without it as before', () => {
+      const unit = backendSectionToSection({
+        id: 's-1',
+        name: 'Unidad 1',
+        sortOrder: 1,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+        nodes: [],
+      });
+      const open = backendSectionToSection({
+        id: 's-2',
+        name: 'Unidad 2',
+        sortOrder: 2,
+        nodes: [],
+      });
+
+      expect(unit.availableFrom).toBe('2026-01-10T10:00:00Z');
+      expect(unit.availableUntil).toBe('2026-02-10T10:00:00Z');
+      expect('availableFrom' in open).toBe(false);
+      expect('availableUntil' in open).toBe(false);
+    });
+
+    it('sends the window and the challenge parameters on create', () => {
+      const body = toBackendNodeBody(
+        {
+          name: 'Lab',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 2,
+          timeLimitMinutes: 45,
+          availableFrom: '2026-01-10T10:00:00Z',
+          availableUntil: '2026-02-10T10:00:00Z',
+        },
+        1,
+      );
+
+      expect(body).toEqual({
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+      });
+    });
+
+    it('sends zero attempts, and omits what the front does not know', () => {
+      const zero = toBackendNodeBody(
+        { name: 'Lab', type: 'practical-challenge', isMandatory: true, allowedRetries: 0 },
+        1,
+      );
+      const unknown = toBackendNodeBody(
+        { name: 'Quiz', type: 'practical-challenge', isMandatory: true },
+        2,
+      );
+
+      expect(zero.allowedRetries).toBe(0);
+      expect('allowedRetries' in unknown).toBe(false);
+      expect('timeLimitMinutes' in unknown).toBe(false);
+      expect('availableFrom' in unknown).toBe(false);
+      expect('availableUntil' in unknown).toBe(false);
+    });
+
+    it('sends the unit window with the body, because the PUT replaces the whole section', () => {
+      expect(
+        toBackendSectionBody('Unidad 1', 1, 'Desert', {
+          availableFrom: '2026-01-10T10:00:00Z',
+          availableUntil: '2026-02-10T10:00:00Z',
+        }),
+      ).toEqual({
+        name: 'Unidad 1',
+        sortOrder: 1,
+        biome: 'DESERT',
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+      });
+      // A unit without a window still sends the meaning "no bound" (absent on the wire), like the biome.
+      const open = toBackendSectionBody('Unidad 2', 2, undefined);
+      expect('availableFrom' in open).toBe(false);
+      expect('availableUntil' in open).toBe(false);
+    });
   });
 
   it('falls back to the requested ids when the rules response omits them', () => {
