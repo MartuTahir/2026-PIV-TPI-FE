@@ -14727,7 +14727,7 @@
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
-    "list": "📋 Ver en lista",
+    "list": "Ver lista",
     "avatarTitle": "Tu personaje del editor de avatar",
     "cameraHelpTitle": "Cambiar de cámara",
     "camFirstFull": "Primera persona",
@@ -15304,7 +15304,7 @@
     }
   },
   "courseEditor": {
-    "backToCourse": "← Volver a la materia",
+    "backToCourse": "Volver a la materia",
     "newCourse": "Curso nuevo",
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
