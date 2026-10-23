@@ -11372,7 +11372,7 @@
       "loadErrorBody": "Revisa que el backend esté activo e intenta de nuevo.",
       "studentNumber": "Legajo {{ value }}",
       "noStudentNumber": "Sin legajo declarado",
-      "requestedAt": "Solicitado el {{ date }} · ID de alumno: {{ id }}",
+      "requestedAt": "Solicitado el {{ date }}",
       "reject": "Rechazar",
       "approve": "Aprobar",
       "withdraw": "Dar de baja",
@@ -16932,7 +16932,7 @@
     "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
     "summary": "{{ count }} alumnos en {{ group }}",
     "tableLabel": "Avance de los alumnos de {{ group }}",
-    "unknownStudent": "Estudiante {{ id }}",
+    "unknownStudent": "Estudiante sin identificar",
     "nodes": "{{ completed }} de {{ total }} nodos",
     "noNodes": "Sin nodos disponibles",
     "columns": {

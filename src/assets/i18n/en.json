@@ -11372,7 +11372,7 @@
       "loadErrorBody": "Check that the backend is running and try again.",
       "studentNumber": "Student ID {{ value }}",
       "noStudentNumber": "No student ID declared",
-      "requestedAt": "Requested on {{ date }} · Student ID: {{ id }}",
+      "requestedAt": "Requested on {{ date }}",
       "reject": "Reject",
       "approve": "Approve",
       "withdraw": "Withdraw",
@@ -16932,7 +16932,7 @@
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
     "tableLabel": "Progress of the students of {{ group }}",
-    "unknownStudent": "Student {{ id }}",
+    "unknownStudent": "Unidentified student",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",
     "columns": {
