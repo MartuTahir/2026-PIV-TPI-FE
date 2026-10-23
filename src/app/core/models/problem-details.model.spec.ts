@@ -49,7 +49,9 @@ describe('ApiError message', () => {
     );
   });
 
-  it('keeps the detail of an error with a code while no dictionary can translate it', () => {
+  // Known gap, documented in AGENTS.md: until the dictionary is loaded an error with a code falls
+  // back to its detail rather than to a raw key. It is not a text meant to reach the person.
+  it('keeps the detail of an error with a code only while no dictionary can translate it', () => {
     const p = toProblemDetails({
       status: 409,
       code: 'SOME_NEW_CODE',
