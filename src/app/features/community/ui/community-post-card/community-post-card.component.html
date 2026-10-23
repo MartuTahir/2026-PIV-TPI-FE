@@ -22,15 +22,19 @@
   @if (card().tags.length > 0) {
     <div footer class="tags">
       @for (tag of card().tags; track tag) {
-        <generic-badge
-          class="tag-chip"
-          tone="neutral"
-          appearance="outline"
+        <button
+          genericButton
+          class="tag-button"
+          variant="quiet"
           size="sm"
+          type="button"
+          [attr.aria-label]="'community.feed.card.filterByTag' | t: { tag }"
           (click)="onTagClick($event, tag)"
         >
-          {{ tag }}
-        </generic-badge>
+          <generic-badge class="tag-chip" tone="neutral" appearance="outline" size="sm">
+            {{ tag }}
+          </generic-badge>
+        </button>
       }
     </div>
   }

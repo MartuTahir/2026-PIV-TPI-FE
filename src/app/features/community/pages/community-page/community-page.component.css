@@ -37,6 +37,13 @@
   color: var(--tpi-text-secondary, inherit);
 }
 
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  flex-wrap: wrap;
+}
+
 .primary-action {
   display: flex;
   align-items: center;

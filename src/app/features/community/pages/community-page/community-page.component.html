@@ -4,7 +4,7 @@
     <div class="titles">
       <div class="title-with-help">
         <generic-title [level]="1" id="community-page-title">
-          {{ 'community.title' | t }}
+          {{ community()?.name || ('community.title' | t) }}
         </generic-title>
         <app-help-hint [topic]="helpTopic" />
       </div>
@@ -12,20 +12,34 @@
         {{ 'community.subtitle' | t: { course: courseDisplayName() } }}
       </p>
     </div>
-    @if (canCreatePosts()) {
-      <div class="primary-action">
-        <a
-          genericButton
-          variant="primary"
-          size="md"
-          [routerLink]="['new']"
-          [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
-        >
-          <generic-icon name="plus" [size]="16" />
-          <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
-        </a>
-      </div>
-    }
+    <div class="head-actions">
+      @if (canManageForums()) {
+        <app-community-forum-actions
+          class="forums-actions"
+          [canManage]="canManageForums()"
+          [readOnly]="isReadOnly()"
+          [forum]="selectedForum()"
+          (createRequested)="openCreateForm()"
+          (editRequested)="openEditForm()"
+          (archiveRequested)="requestArchive()"
+          (restoreRequested)="restoreForum()"
+        />
+      }
+      @if (canCreatePosts()) {
+        <div class="primary-action">
+          <a
+            genericButton
+            variant="primary"
+            size="md"
+            [routerLink]="['new']"
+            [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
+          >
+            <generic-icon name="plus" [size]="16" />
+            <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
+          </a>
+        </div>
+      }
+    </div>
   </header>
 
   <!-- Archived / Read-Only Callout -->

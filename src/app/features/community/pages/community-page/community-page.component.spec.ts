@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -19,6 +20,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -124,7 +126,28 @@ describe('CommunityPageComponent', () => {
       updateForum: vi.fn(),
     };
 
-    await TestBed.configureTestingModule({
+    const mockFeedStore = {
+      query: signal({ tab: 'unanswered', q: '', tag: '', page: 0, size: 12 }),
+      cards: signal([]),
+      total: signal(0),
+      feed: {
+        isLoading: signal(false),
+        error: signal(null),
+        reload: vi.fn(),
+      },
+      viewMode: signal('cards'),
+      searchText: signal(''),
+      setTab: vi.fn(),
+      setPage: vi.fn(),
+      setPageSize: vi.fn(),
+      setTag: vi.fn(),
+      clearTag: vi.fn(),
+      clearFilters: vi.fn(),
+      setViewMode: vi.fn(),
+      reload: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
       providers: [
         provideHttpClient(),
@@ -134,7 +157,13 @@ describe('CommunityPageComponent', () => {
         provideRouter([]),
         provideFakeI18n(),
       ],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(CommunityPageComponent, {
+      set: {
+        providers: [{ provide: CommunityFeedStore, useValue: mockFeedStore }],
+      },
+    });
+    await TestBed.compileComponents();
 
     store = TestBed.inject(CommunityStore);
     router = TestBed.inject(Router);

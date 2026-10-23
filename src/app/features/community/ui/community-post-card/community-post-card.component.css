@@ -17,6 +17,14 @@
   flex-wrap: wrap;
 }
 
+.tag-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+}
+
 .tag-chip {
   cursor: pointer;
 }

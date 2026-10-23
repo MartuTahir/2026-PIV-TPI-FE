@@ -218,7 +218,7 @@ describe('CommunityFeedComponent', () => {
 
       host.querySelector<HTMLButtonElement>('app-community-post-card .tags button')?.click();
 
-      expect(host.querySelector('.list')?.getAttribute('role')).toBe('list');
+      expect(host.querySelector('ul.cards')?.getAttribute('role')).toBe('list');
       expect(tags).toEqual(['java']);
     });
 

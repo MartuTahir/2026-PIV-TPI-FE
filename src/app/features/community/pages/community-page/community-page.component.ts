@@ -36,6 +36,7 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
@@ -63,6 +64,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericIcon,
     HelpHintComponent,
     OverlayFocusDirective,
+    CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityFeedComponent,
     RouterLink,

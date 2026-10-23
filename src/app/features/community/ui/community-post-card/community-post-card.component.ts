@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericBadge, GenericContentCard, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericContentCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
@@ -19,7 +19,7 @@ const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
 @Component({
   selector: 'app-community-post-card',
   standalone: true,
-  imports: [GenericBadge, GenericContentCard, GenericIcon, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericContentCard, GenericIcon, TPipe],
   templateUrl: './community-post-card.component.html',
   styleUrl: './community-post-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

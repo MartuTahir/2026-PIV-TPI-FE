@@ -1,9 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter, Router } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -13,6 +14,7 @@ try {
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -73,7 +75,28 @@ describe('CommunityPageComponent with the forums API', () => {
   let router: Router;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
+    const mockFeedStore = {
+      query: signal({ tab: 'unanswered', q: '', tag: '', page: 0, size: 12 }),
+      cards: signal([]),
+      total: signal(0),
+      feed: {
+        isLoading: signal(false),
+        error: signal(null),
+        reload: vi.fn(),
+      },
+      viewMode: signal('cards'),
+      searchText: signal(''),
+      setTab: vi.fn(),
+      setPage: vi.fn(),
+      setPageSize: vi.fn(),
+      setTag: vi.fn(),
+      clearTag: vi.fn(),
+      clearFilters: vi.fn(),
+      setViewMode: vi.fn(),
+      reload: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -81,7 +104,13 @@ describe('CommunityPageComponent with the forums API', () => {
         provideRouter([]),
         provideFakeI18n(),
       ],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(CommunityPageComponent, {
+      set: {
+        providers: [{ provide: CommunityFeedStore, useValue: mockFeedStore }],
+      },
+    });
+    await TestBed.compileComponents();
 
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(CommunityStore);

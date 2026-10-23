@@ -20,6 +20,7 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericTabs,
+  GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
@@ -52,6 +53,7 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericSelect,
     GenericSkeleton,
     GenericTabs,
+    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',

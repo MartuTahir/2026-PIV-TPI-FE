@@ -8,52 +8,6 @@
     />
   </div>
 
-  @if (canManageForums() && !isReadOnly()) {
-    <div class="cm-forum-actions">
-      <button
-        genericButton
-        variant="ghost"
-        size="sm"
-        type="button"
-        (click)="createForumRequested.emit()"
-      >
-        {{ 'community.forums.actions.createShort' | t }}
-      </button>
-      @if (selectedForum()) {
-        <button
-          genericButton
-          variant="ghost"
-          size="sm"
-          type="button"
-          (click)="editForumRequested.emit()"
-        >
-          {{ 'community.forums.actions.editShort' | t }}
-        </button>
-        @if (!selectedForum()?.isArchived) {
-          <button
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="archiveForumRequested.emit()"
-          >
-            {{ 'community.forums.actions.archiveShort' | t }}
-          </button>
-        } @else {
-          <button
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="restoreForumRequested.emit()"
-          >
-            {{ 'community.forums.actions.restore' | t }}
-          </button>
-        }
-      }
-    </div>
-  }
-
   <div class="grow">
     <generic-search-field
       class="search"
@@ -63,6 +17,17 @@
       [clearLabel]="'community.feed.search.clear' | t"
     />
   </div>
+
+  <generic-view-toggle
+    class="view-toggle"
+    [mode]="viewMode()"
+    (modeChange)="viewModeChange.emit($event)"
+    [groupLabel]="'community.feed.view.group' | t"
+    [cardsLabel]="'community.feed.view.cards' | t"
+    [cardsTitle]="'community.feed.view.cards' | t"
+    [listLabel]="'community.feed.view.list' | t"
+    [listTitle]="'community.feed.view.list' | t"
+  />
 </div>
 
 @if (query().tag; as tag) {
@@ -153,16 +118,18 @@
         }
       </generic-empty-state>
     } @else {
-      <div class="list" role="list">
+      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
         @for (card of cards(); track card.id) {
-          <app-community-post-card
-            [card]="card"
-            [cohortId]="cohortId()"
-            [accentColor]="accentColor()"
-            (tagSelected)="tagSelected.emit($event)"
-          />
+          <li>
+            <app-community-post-card
+              [card]="card"
+              [cohortId]="cohortId()"
+              [accentColor]="accentColor()"
+              (tagSelected)="tagSelected.emit($event)"
+            />
+          </li>
         }
-      </div>
+      </ul>
     }
   </div>
 
