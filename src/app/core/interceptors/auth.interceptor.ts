@@ -130,7 +130,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     if (routeSlug) return routeSlug;
     const sessionSlug =
       typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
-    return sessionSlug;
+    if (sessionSlug) return sessionSlug;
+    // A 401 that arrives after another one already cleared the session.
+    return typeof tokenStore.rememberedOrganizationSlug === 'function'
+      ? tokenStore.rememberedOrganizationSlug()
+      : null;
   };
 
   const gateTree = (segment: string): UrlTree => {

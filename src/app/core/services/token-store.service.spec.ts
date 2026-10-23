@@ -199,6 +199,18 @@ describe('TokenStoreService', () => {
       expect(service.organizationId()).toBe('org-tup');
       expect(service.organizationSlug()).toBe('tup');
     });
+
+    it('remembers the slug after clear(), and forgets it when a platform session starts', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+      service.clear({ broadcast: false });
+
+      expect(service.organizationSlug()).toBeNull();
+      expect(service.rememberedOrganizationSlug()).toBe('tup');
+
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+
+      expect(service.rememberedOrganizationSlug()).toBeNull();
+    });
   });
 
   describe('gitLinkRequired', () => {

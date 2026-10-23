@@ -27,6 +27,7 @@ describe('authInterceptor', () => {
   let tokenStoreSpy: {
     patchClaims: ReturnType<typeof vi.fn>;
     organizationSlug: ReturnType<typeof vi.fn>;
+    rememberedOrganizationSlug?: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -139,6 +140,28 @@ describe('authInterceptor', () => {
       });
       expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
+      // The first 401 already cleared the claims: only the remembered slug is left.
+      tokenStoreSpy.organizationSlug = vi.fn(() => null);
+      tokenStoreSpy.rememberedOrganizationSlug = vi.fn(() => 'tup');
+      routerSpy.url = '/profile';
+
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/profile' },
+        fragment: undefined,
+      });
     });
 
     it('keeps the incoming organization when router startup has not left root and claims are stale', () => {

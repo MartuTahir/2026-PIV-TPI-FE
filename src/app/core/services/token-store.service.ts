@@ -74,6 +74,7 @@ export class TokenStoreService {
   private readonly _authenticated = signal(false);
   private readonly _scopeRevision = signal(0);
   private remoteSessionCleanup: (() => void) | null = null;
+  private lastOrganizationSlug: string | null = null;
 
   readonly claims = this._claims.asReadonly();
   readonly isAuthenticated = this._authenticated.asReadonly();
@@ -129,6 +130,7 @@ export class TokenStoreService {
     }
     this._claims.set(claims);
     this._authenticated.set(true);
+    this.lastOrganizationSlug = claims.organizationSlug ?? null;
     this.channel?.postMessage({
       type: SESSION_CHANGED,
       userId: me.id,
@@ -136,6 +138,15 @@ export class TokenStoreService {
       organizationSlug: me.organizationSlug ?? null,
     });
     this.writeSessionHint(true);
+  }
+
+  /**
+   * The organization slug of the last session this tab held, which survives clear(). A second
+   * 401 that lands after the first one cleared the session still needs it to find the login of
+   * that organization, instead of falling to the platform login on a URL with no slug.
+   */
+  rememberedOrganizationSlug(): string | null {
+    return this.lastOrganizationSlug;
   }
 
   /**
