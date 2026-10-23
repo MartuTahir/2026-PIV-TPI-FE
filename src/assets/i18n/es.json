@@ -5491,6 +5491,18 @@
           }
         }
       }
+    },
+    "professor": {
+      "nav": {
+        "eyebrow": "Mercado del curso",
+        "aria": "Secciones del mercado del curso",
+        "store": "Tienda",
+        "goals": "Metas colaborativas",
+        "auctions": "Subastas",
+        "analysis": "Análisis",
+        "filters": "Filtros",
+        "results": "Resultados"
+      }
     }
   },
   "chat": {

@@ -5491,6 +5491,18 @@
           }
         }
       }
+    },
+    "professor": {
+      "nav": {
+        "eyebrow": "Course market",
+        "aria": "Course market sections",
+        "store": "Store",
+        "goals": "Collective goals",
+        "auctions": "Auctions",
+        "analysis": "Analysis",
+        "filters": "Filters",
+        "results": "Results"
+      }
     }
   },
   "chat": {
