@@ -276,6 +276,18 @@ describe('COURSES_ROUTES', () => {
     expect(calibration?.canDeactivate).toBeUndefined();
   });
 
+  it('asks before leaving the question editor with unsaved edits, not the bank (HU59)', () => {
+    const bank = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'question-bank',
+    );
+    const editor = (path: string): Route | undefined =>
+      bank?.children?.find(child => child.path === path);
+
+    expect(editor('questions/:itemId/edit')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(editor('')?.canDeactivate).toBeUndefined();
+  });
+
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const calibration = settings?.children?.find(child => child.path === 'calibration');
