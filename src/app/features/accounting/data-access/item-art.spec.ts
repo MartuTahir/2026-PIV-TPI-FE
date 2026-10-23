@@ -29,7 +29,7 @@ describe('tileScope', () => {
     expect(tileScope('ALL')).toBe('general');
     expect(tileScope('PRACTICAL_ONLY')).toBe('practice');
     expect(tileScope('THEORETICAL_ONLY')).toBe('theory');
-    expect(tileScope('NO_EXAMS')).toBe('llm');
+    expect(tileScope('NO_EXAMS')).toBe('general');
     expect(tileScope('OTHER')).toBe('general');
   });
 });

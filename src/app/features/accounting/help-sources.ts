@@ -32,5 +32,10 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     OWNER,
   ],
   items: [`${MODEL} (L238, L265-269, L688, L1204)`, ITEM_LISTS, OWNER],
+  available: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/item-art.ts (tileScope)',
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (canEquipIn)',
+    'defined by Melina Abril (Equipamiento screen), 2026-10-23',
+  ],
   equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
 };
