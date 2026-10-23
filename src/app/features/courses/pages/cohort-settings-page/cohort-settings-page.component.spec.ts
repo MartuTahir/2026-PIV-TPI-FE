@@ -2,7 +2,13 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { MockInstance, vi } from 'vitest';
 
@@ -10,6 +16,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
+import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
@@ -68,6 +75,20 @@ class CoursesServiceStub {
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
+  readonly gitValue = signal<CohortGitConfigResponse | undefined>(undefined);
+  readonly gitLoading = signal(false);
+  readonly gitError = signal<unknown>(null);
+  getCohortGitConfigResource = vi.fn(
+    (): HttpResourceRef<CohortGitConfigResponse | undefined> =>
+      ({
+        value: this.gitValue,
+        hasValue: () => this.gitValue() !== undefined,
+        isLoading: this.gitLoading,
+        error: this.gitError,
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<CohortGitConfigResponse | undefined>,
+  );
+  startCohortGithubInstallation = vi.fn();
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -79,6 +100,7 @@ describe('CohortSettingsPageComponent', () => {
   let activationResponse: Observable<CourseCohortResponse>;
   let requestedCohortId = '';
   let requestedAiEnabled: boolean | undefined;
+  let queryParams: Record<string, string> = {};
   const cohortList = { reload: vi.fn<() => void>() };
 
   const cohort: CourseCohortDetail = {
@@ -116,6 +138,7 @@ describe('CohortSettingsPageComponent', () => {
   beforeEach(async () => {
     service = new CoursesServiceStub();
     cohortList.reload.mockClear();
+    queryParams = {};
 
     activationResponse = of({
       id: 'cohort-1',
@@ -137,6 +160,16 @@ describe('CohortSettingsPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap(): ParamMap {
+                return convertToParamMap(queryParams);
+              },
+            },
+          },
+        },
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
@@ -314,11 +347,59 @@ describe('CohortSettingsPageComponent', () => {
     // The external groups moved to the invitation centre of the notifications page.
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeNull();
     expect(section('integrations').querySelector('app-course-alert-rules')).toBeTruthy();
+    expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
     expect(
       section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
     ).toBeTruthy();
     expect(section('danger').querySelector('app-cohort-archive-card')).toBeTruthy();
     expect(section('danger').textContent).toContain('Dar de baja este curso');
+  });
+
+  function withQuery(
+    params: Record<string, string>,
+  ): ComponentFixture<CohortSettingsPageComponent> {
+    queryParams = params;
+    const created = TestBed.createComponent(CohortSettingsPageComponent);
+    created.detectChanges();
+    return created;
+  }
+
+  it('shows the linked result from the callback and removes only the callback params', () => {
+    const created = withQuery({ git: 'linked', utm: 'challenge' });
+
+    expect(created.componentInstance.gitLinkResult()).toEqual({ status: 'linked' });
+    const extras = vi.mocked(router.navigate).mock.calls[0]?.[1];
+    expect(extras?.queryParams).toEqual({ utm: 'challenge' });
+    expect(extras?.replaceUrl).toBe(true);
+  });
+
+  it('shows the cancelled and error results from the callback', () => {
+    expect(withQuery({ git: 'cancelled' }).componentInstance.gitLinkResult()).toEqual({
+      status: 'cancelled',
+    });
+    expect(
+      withQuery({ git: 'error', code: 'github_unavailable' }).componentInstance.gitLinkResult(),
+    ).toEqual({ status: 'error', code: 'github_unavailable' });
+  });
+
+  it('ignores an unknown callback status', () => {
+    expect(withQuery({ git: 'something-else' }).componentInstance.gitLinkResult()).toBeNull();
+  });
+
+  it('feeds the integrations summary from the canonical Git state', async () => {
+    service.gitValue.set({
+      provider: 'GITHUB',
+      organization: 'utn-frc-piv-2026',
+      configured: true,
+      enabled: true,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+
+    expect(component.gitConnected()).toBe(true);
+    expect(form.gitConnected()).toBe(true);
   });
 
   it('counts the external groups that are ready in the integrations summary', () => {

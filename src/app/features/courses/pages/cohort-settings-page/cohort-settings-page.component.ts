@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
@@ -45,6 +45,10 @@ import {
   nameConflictOf,
 } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import {
+  CohortGitIntegrationComponent,
+  GitLinkResult,
+} from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
@@ -66,6 +70,15 @@ const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> =
   checking: 'info',
   unknown: 'info',
 };
+
+/** Reads the Git link result from the callback query; unknown values are ignored. */
+function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
+  const status = query.get('git');
+  if (status === 'error') {
+    return { status, code: query.get('code') ?? undefined };
+  }
+  return status === 'linked' || status === 'cancelled' ? { status } : null;
+}
 
 /** Backend activation messages mapped to i18n keys. */
 const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -159,6 +172,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    CohortGitIntegrationComponent,
     CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     OverlayFocusDirective,
@@ -282,6 +296,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
+          [gitConnected]="gitConnected()"
           [aiEnabled]="aiEnabled()"
           [aiCalibrationHint]="aiCalibrationHint()"
           [aiTurnOnBlocked]="aiTurnOnBlocked()"
@@ -289,6 +304,14 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
+          <app-cohort-git-integration
+            settingsIntegrations
+            [cohortId]="current.id"
+            [readOnly]="readOnlyReason() !== ''"
+            [unsavedChanges]="hasUnsavedChanges()"
+            [result]="gitLinkResult()"
+            (linkedChange)="gitConnected.set($event)"
+          />
           <app-course-alert-rules
             settingsIntegrations
             [courseId]="current.id"
@@ -487,6 +510,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -505,6 +529,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  /** Git link outcome from the callback redirect, shown once and then removed from the URL. */
+  readonly gitLinkResult = signal<GitLinkResult | null>(null);
+  /** Canonical linked state published by the Git panel, counted in the integrations summary. */
+  readonly gitConnected = signal(false);
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -673,6 +701,25 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly losesChangesOnLeave = computed(
     () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
   );
+
+  constructor() {
+    const query = this.route.snapshot.queryParamMap;
+    this.gitLinkResult.set(gitLinkResultFrom(query));
+    if (query.has('git') || query.has('code')) {
+      const queryParams: Record<string, string> = {};
+      for (const key of query.keys) {
+        const value = query.get(key);
+        if (key !== 'git' && key !== 'code' && value !== null) {
+          queryParams[key] = value;
+        }
+      }
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams,
+        replaceUrl: true,
+      });
+    }
+  }
 
   /** Holds a navigation back while the form has unsaved changes and asks first. */
   canLeave(targetUrl: string): boolean {
