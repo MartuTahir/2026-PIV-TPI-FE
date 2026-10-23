@@ -155,12 +155,13 @@ export function levelProgress(level: StudentLevel | null | undefined): LevelProg
   if (!level) {
     return null;
   }
-  const levelXp = level.nextLevelXp ?? 0;
+  // Roadmap sends where the current and the next level start: the bar shows the XP within the level.
+  const currentXp = Math.max(level.totalXp - level.currentLevelXp, 0);
   return {
     level: level.level,
     totalXp: level.totalXp,
-    currentXp: level.currentLevelXp,
-    levelXp,
+    currentXp,
+    levelXp: levelSpan(level) ?? 0,
     xpToNextLevel: level.xpToNextLevel,
     maxLevel: level.maxLevel,
     percent: levelPercent(level),
@@ -256,13 +257,23 @@ export function studentProgressView(
   };
 }
 
+/** XP the current level spans, or `null` at the last level or when Roadmap sends no usable span. */
+function levelSpan(level: StudentLevel): number | null {
+  if (level.nextLevelXp === null || level.nextLevelXp <= level.currentLevelXp) {
+    return null;
+  }
+  return level.nextLevelXp - level.currentLevelXp;
+}
+
 /** Percent through the current level, or `100` on the last level; `null` without a bar. */
 function levelPercent(level: StudentLevel): number | null {
   if (level.maxLevel) {
     return 100;
   }
-  if (level.nextLevelXp === null || level.nextLevelXp <= 0) {
+  const span = levelSpan(level);
+  if (span === null) {
     return null;
   }
-  return Math.min(100, Math.max(0, Math.round((level.currentLevelXp / level.nextLevelXp) * 100)));
+  const within = level.totalXp - level.currentLevelXp;
+  return Math.min(100, Math.max(0, Math.round((within / span) * 100)));
 }

@@ -63,9 +63,9 @@ const progress = {
 
 const level = {
   level: 2,
-  totalXp: 120,
-  currentLevelXp: 50,
-  nextLevelXp: 100,
+  totalXp: 150,
+  currentLevelXp: 100,
+  nextLevelXp: 200,
   xpToNextLevel: 50,
   maxLevel: false,
 };
