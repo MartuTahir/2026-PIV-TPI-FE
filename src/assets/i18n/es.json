@@ -16265,6 +16265,36 @@
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
   },
+  "integrityResolution": {
+    "actionsLabel": "Resolver la alerta de integridad",
+    "dismiss": "Descartar",
+    "annulItem": "Anular pregunta",
+    "annulAttempt": "Anular intento",
+    "alreadyResolved": "Esta alerta ya fue resuelta.",
+    "dialog": {
+      "dismissTitle": "¿Descartar esta alerta?",
+      "dismissMessage": "La nota no cambia. La alerta queda descartada.",
+      "annulItemTitle": "¿Anular la pregunta?",
+      "annulItemMessage": "El puntaje de la pregunta pasa a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "annulAttemptTitle": "¿Anular el intento?",
+      "annulAttemptMessage": "Todas las preguntas del intento pasan a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "reason": {
+      "label": "Motivo",
+      "requiredHint": "Obligatorio para anular: entre 10 y 500 caracteres.",
+      "optionalHint": "Opcional.",
+      "requiredError": "Para anular, escribí un motivo de al menos 10 caracteres."
+    },
+    "errors": {
+      "invalid": "El motivo no es válido. Revisalo y probá de nuevo.",
+      "conflict": "La alerta no se puede resolver en este estado. Actualizá la página y revisá si la pregunta ya fue corregida.",
+      "forbidden": "No tenés permiso para resolver esta alerta.",
+      "notFound": "No encontramos la alerta. Puede que ya no exista.",
+      "generic": "No se pudo resolver la alerta. Probá de nuevo."
+    }
+  },
   "theoryBankUi": {
     "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
     "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
