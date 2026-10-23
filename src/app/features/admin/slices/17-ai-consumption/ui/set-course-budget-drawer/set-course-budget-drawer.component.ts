@@ -129,7 +129,9 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
       </div>
     </generic-drawer>
 
+    <!-- destructive: focus starts on cancel, so a second Enter from the form never confirms. -->
     <generic-confirm-modal
+      destructive
       [(open)]="confirmOpen"
       [title]="'admin.aiConsumption.users.budget.confirmTitle' | t"
       [message]="confirmMessage()"

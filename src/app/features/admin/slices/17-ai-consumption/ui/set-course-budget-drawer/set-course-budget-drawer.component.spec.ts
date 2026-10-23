@@ -129,6 +129,18 @@ describe('SetCourseBudgetDrawerComponent', () => {
     expect(dialog?.textContent).toContain('US$ 1.234,50');
   });
 
+  it('starts the focus on cancel, so a second Enter from the form does not confirm', async () => {
+    // GIVEN / WHEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+    await fixture.whenStable();
+
+    // THEN
+    expect(document.activeElement?.textContent).toContain('Cancelar');
+    expect(document.activeElement?.closest('[role="alertdialog"]')).not.toBeNull();
+  });
+
   it('keeps the form and sends nothing when the confirmation is cancelled', () => {
     // GIVEN
     setAmount('50');
