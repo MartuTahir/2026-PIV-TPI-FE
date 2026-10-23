@@ -15410,7 +15410,11 @@
     "legendMandatory": "Obligatoria",
     "legendRecommended": "Recomendada",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
   },
   "entityEditor": {
     "challengeList": {

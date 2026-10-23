@@ -91,6 +91,8 @@ export interface BackendSectionResponse {
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
   nodes: BackendNodeResponse[];
+  /** Subsections of the unit (HU-58), nested; empty or absent for a subsection and older backends. */
+  subsections?: BackendSectionResponse[] | null;
 }
 
 /**
