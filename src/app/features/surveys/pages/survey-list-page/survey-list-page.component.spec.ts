@@ -33,4 +33,24 @@ describe('SurveyListPageComponent', () => {
 
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the survey title and never its raw id', () => {
+    const items = {
+      isLoading: signal(false),
+      error: signal<unknown>(undefined),
+      value: signal<unknown[]>([
+        { id: '3f2b8c1e-aaaa-bbbb-cccc-111122223333', title: 'Encuesta de cierre' },
+      ]),
+      reload: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [SurveyListPageComponent],
+      providers: [{ provide: SurveysService, useValue: { items } }],
+    });
+    const fixture = TestBed.createComponent(SurveyListPageComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Encuesta de cierre');
+    expect(text).not.toContain('3f2b8c1e');
+  });
 });

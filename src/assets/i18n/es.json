@@ -4386,7 +4386,7 @@
       "loadingOffer": "Cargando oferta...",
       "offerLoadFailedTitle": "No pudimos cargar la oferta",
       "offerNotFoundTitle": "No encontramos la oferta",
-      "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
+      "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
       "searchLabel": "Buscar ofertas"
@@ -4697,7 +4697,7 @@
         "editSubtitle": "Modificá la meta de {{ name }}.",
         "editFailedTitle": "No se pudieron guardar los cambios",
         "notFoundTitle": "Meta no encontrada",
-        "notFoundDescription": "La meta #{{ id }} no existe o no pertenece a este curso.",
+        "notFoundDescription": "La meta solicitada no existe, fue eliminada o no pertenece a este curso.",
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "contributorsCountOne": "{{ count }} aportante",
@@ -6482,7 +6482,7 @@
         "filterTo": "Hasta",
         "clear": "Limpiar filtros",
         "system": "Sistema",
-        "draftOf": "Borrador {{ id }}",
+        "draftOf": "Borrador",
         "about": "sobre {{ person }}",
         "details": {
           "signUp": "Al registrarse",
@@ -9189,7 +9189,7 @@
       "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
       "exporting": "Exportando...",
       "export": "Exportar no entregadas",
-      "exportFileName": "invitaciones-no-entregadas-{{ cohortId }}.csv",
+      "exportFileName": "invitaciones-no-entregadas",
       "sendToNotInvited": "Enviar a no invitados",
       "refresh": "Actualizar",
       "summary": {
@@ -9645,6 +9645,7 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja por el Motor",
+    "untitled": "Desafío sin título",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",
     "toggle": "Desplegar lista de desafíos",
@@ -9689,6 +9690,18 @@
     }
   },
   "courses": {
+    "errorCodes": {
+      "COURSE_SECTION_RESTRICTION_CYCLE": "Esa sección previa ya depende de esta, así que se formaría un ciclo. Elegí otra sección.",
+      "COURSE_SECTION_ORDER_INVALID": "Las secciones cambiaron mientras las ordenabas. Recargá y volvé a intentar.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Las subsecciones se pueden anidar hasta {{ max }} niveles.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "No podés cambiar tu propio rol ni darte de baja del curso.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Tu rol no permite hacer ese cambio sobre este participante.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "El curso tiene que tener al menos un profesor titular activo.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso."
+    },
     "parameters": {
       "title": "Parámetros del curso",
       "subtitle": "Valores actuales del curso y ajustes personalizados.",
@@ -10989,12 +11002,13 @@
       "loading": "Cargando recursos...",
       "aria": "Recursos de la sección",
       "title": "Recursos",
-      "openFileAria": "Abrir archivo {{ title }} en una pestaña nueva",
+      "openFileAria": "Ver el archivo {{ title }}",
       "newTab": "en una pestaña nueva",
       "externalLink": "Enlace externo",
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
-      "sizeUnavailable": "Tamaño no disponible"
+      "sizeUnavailable": "Tamaño no disponible",
+      "openVideoAria": "Ver el video {{ title }}"
     },
     "content": {
       "types": {
@@ -11197,10 +11211,10 @@
       "errors": {
         "dateRequired": "Cada condición de fecha necesita apertura, cierre o ambos.",
         "dateOrder": "La fecha de apertura debe ser anterior a la fecha de cierre.",
-        "groupUuid": "Cada condición de grupo necesita un UUID válido.",
+        "groupUuid": "Elegí un grupo para cada condición de grupo.",
         "groupInactive": "El grupo debe estar activo y pertenecer a este curso.",
         "sectionRequired": "Cada condición de sección previa necesita una sección.",
-        "sectionUuid": "La sección previa seleccionada debe tener un UUID válido.",
+        "sectionUuid": "La sección previa elegida no es válida. Elegí otra de la lista.",
         "sectionInactive": "La sección previa debe estar activa y pertenecer a este curso."
       }
     },
@@ -11452,7 +11466,7 @@
       "loadErrorBody": "Revisa que el backend esté activo e intenta de nuevo.",
       "studentNumber": "Legajo {{ value }}",
       "noStudentNumber": "Sin legajo declarado",
-      "requestedAt": "Solicitado el {{ date }} · ID de alumno: {{ id }}",
+      "requestedAt": "Solicitado el {{ date }}",
       "reject": "Rechazar",
       "approve": "Aprobar",
       "withdraw": "Dar de baja",
@@ -12558,7 +12572,7 @@
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones-curso-{{ id }}.csv"
+        "fileName": "calificaciones"
       },
       "csv": {
         "studentNumber": "Legajo"
@@ -12707,7 +12721,8 @@
           "title": "¿Volver a la calibración del curso?",
           "body": "El desafío deja de usar su calibración propia. Podés volver a crearla cuando quieras.",
           "cancel": "Cancelar",
-          "confirm": "Volver a heredar"
+          "confirm": "Volver a heredar",
+          "inheriting": "Volviendo a heredar…"
         },
         "own": {
           "title": "Calibración propia",
@@ -12733,7 +12748,9 @@
           "outOfTolerance": "No cumple la tolerancia: el error medio tiene que ser hasta 5 y ningún error individual mayor a 10.",
           "technicalFailure": "La calibración no pudo ejecutarse. Podés intentarlo de nuevo.",
           "activate": "Hacer que rija",
-          "runAgain": "Calibrar de nuevo"
+          "runAgain": "Calibrar de nuevo",
+          "applyingGoldenSet": "Aplicando…",
+          "activating": "Activando…"
         },
         "runState": {
           "QUEUED": "En cola",
@@ -12758,7 +12775,8 @@
           "title": "Rúbrica del desafío",
           "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
           "link": "Ver o editar la rúbrica del desafío"
-        }
+        },
+        "rebasing": "Actualizando borrador…"
       },
       "caseEditor": {
         "addMessage": "Agregar mensaje",
@@ -12860,13 +12878,13 @@
         },
         "version": "Versión {{ version }}",
         "view": "Ver",
-        "viewCase": "Ver el caso {{ order }}"
+        "viewCase": "Ver el caso {{ order }}",
+        "removing": "Quitando…"
       },
       "publishConfirm": {
         "cancel": "Cancelar",
         "consequence": "El curso tiene una calibración activa que usa esta versión. Al publicar, esa calibración queda suspendida: hay que volver a calibrar y, mientras tanto, el evaluador del curso queda pendiente.",
         "publish": "Publicar",
-        "publishing": "Publicando…",
         "title": "¿Publicar {{ subject }}?",
         "undo": "Una versión publicada no se puede editar; para cambiarla, se crea la versión siguiente."
       },
@@ -13141,7 +13159,8 @@
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
-        "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva."
+        "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
+        "deleting": "Eliminando…"
       },
       "history": {
         "link": "Ver historial",
@@ -13181,7 +13200,8 @@
           "rubric": "Rúbrica",
           "goldenSet": "Golden Set",
           "detail": "Detalle"
-        }
+        },
+        "refreshing": "Actualizando…"
       },
       "runDetail": {
         "open": "Ver detalle",
@@ -13194,9 +13214,6 @@
         "following": "La página se actualiza sola hasta que la corrida termine.",
         "created": "Inicio",
         "finished": "Fin",
-        "steps": {
-          "finished": "Terminada"
-        },
         "review": "Revisar",
         "reviewHint": "Si un puntaje de referencia del Golden Set está mal, revisalo: las correcciones se publican juntas como una versión nueva.",
         "reviewAction": "Revisar puntaje",
@@ -13464,7 +13481,8 @@
           "removeBody": "Se retira el pack entero, con todas sus versiones. No se puede deshacer.",
           "removeConfirm": "Retirar",
           "removed": "Pack retirado",
-          "example": "Ejemplo"
+          "example": "Ejemplo",
+          "retiring": "Retirando…"
         },
         "errors": {
           "required": "Completá este campo.",
@@ -13693,6 +13711,30 @@
       "topUpReason": "Incremento uniforme de asignación solicitado por el docente desde la cohorte.",
       "tooMany": "La operación admite hasta 500 alumnos activos.",
       "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas."
+    },
+    "preview": {
+      "routeTitle": "Vista previa del archivo",
+      "back": "Volver al curso",
+      "loading": "Cargando la vista previa...",
+      "retry": "Reintentar",
+      "openInNewTab": "Abrir en pestaña nueva",
+      "opening": "Abriendo...",
+      "download": "Descargar",
+      "downloading": "Preparando descarga...",
+      "loadErrorTitle": "No pudimos cargar el archivo",
+      "loadErrorBody": "Revisá tu conexión y volvé a intentarlo.",
+      "notFoundTitle": "No encontramos este archivo",
+      "notFoundBody": "Puede que lo hayan quitado del curso o que no tengas acceso. Volvé al curso para ver los recursos disponibles.",
+      "previewErrorTitle": "No pudimos mostrar la vista previa",
+      "previewErrorBody": "Reintentá, o abrilo en una pestaña nueva o descargalo con los botones de arriba.",
+      "unsupportedTitle": "Este archivo no tiene vista previa",
+      "unsupportedBody": "El navegador no puede mostrar archivos de Word, Excel ni PowerPoint. Descargalo para abrirlo en tu equipo.",
+      "truncatedTitle": "Vista previa parcial",
+      "textTruncated": "El archivo es muy largo: se muestra solo el comienzo. Descargalo para verlo completo.",
+      "tableTruncated": "Se muestran las primeras {{ rows }} filas. Descargalo para verlo completo.",
+      "emptyTable": "El archivo no tiene filas.",
+      "column": "Columna {{ number }}",
+      "openVideoSite": "Abrir en {{ site }}"
     }
   },
   "attemptLaunch": {
@@ -16241,6 +16283,36 @@
     "historyTitle": "Contactos guardados de esta alerta",
     "invalid": "El mensaje no es válido. Escribí entre 1 y 500 caracteres."
   },
+  "integrityResolution": {
+    "actionsLabel": "Resolver la alerta de integridad",
+    "dismiss": "Descartar",
+    "annulItem": "Anular pregunta",
+    "annulAttempt": "Anular intento",
+    "alreadyResolved": "Esta alerta ya fue resuelta.",
+    "dialog": {
+      "dismissTitle": "¿Descartar esta alerta?",
+      "dismissMessage": "La nota no cambia. La alerta queda descartada.",
+      "annulItemTitle": "¿Anular la pregunta?",
+      "annulItemMessage": "El puntaje de la pregunta pasa a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "annulAttemptTitle": "¿Anular el intento?",
+      "annulAttemptMessage": "Todas las preguntas del intento pasan a 0 y la nota se recalcula. Si la nota cambia, queda registrada como rectificación con tu motivo.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "reason": {
+      "label": "Motivo",
+      "requiredHint": "Obligatorio para anular: entre 10 y 500 caracteres.",
+      "optionalHint": "Opcional.",
+      "requiredError": "Para anular, escribí un motivo de al menos 10 caracteres."
+    },
+    "errors": {
+      "invalid": "El motivo no es válido. Revisalo y probá de nuevo.",
+      "conflict": "La alerta no se puede resolver en este estado. Actualizá la página y revisá si la pregunta ya fue corregida.",
+      "forbidden": "No tenés permiso para resolver esta alerta.",
+      "notFound": "No encontramos la alerta. Puede que ya no exista.",
+      "generic": "No se pudo resolver la alerta. Probá de nuevo."
+    }
+  },
   "theoryBankUi": {
     "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
     "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
@@ -16293,7 +16365,7 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
-    "createdNumbered": "Pregunta #{{ id }} creada",
+    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
@@ -16353,11 +16425,11 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "createAnother": "Crear y cargar otra",
       "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
-      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
       "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
@@ -16419,7 +16491,7 @@
         "confirm": "Borrar categoría"
       },
       "rowAction": "Categorías",
-      "assignTitle": "Categorías de la pregunta #{{ id }}",
+      "assignTitle": "Categorías de la pregunta",
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
@@ -16440,7 +16512,7 @@
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
-    "discarded": "Pregunta #{{ id }} dada de baja",
+    "discarded": "Pregunta dada de baja",
     "actions": {
       "view": "Ver",
       "edit": "Editar",
@@ -16448,7 +16520,7 @@
       "discard": "Dar de baja"
     },
     "preview": {
-      "title": "Pregunta #{{ id }}",
+      "title": "Pregunta",
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
@@ -17102,7 +17174,7 @@
     "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
     "summary": "{{ count }} alumnos en {{ group }}",
     "tableLabel": "Avance de los alumnos de {{ group }}",
-    "unknownStudent": "Estudiante {{ id }}",
+    "unknownStudent": "Estudiante sin identificar",
     "nodes": "{{ completed }} de {{ total }} nodos",
     "noNodes": "Sin nodos disponibles",
     "columns": {

@@ -4386,7 +4386,7 @@
       "loadingOffer": "Loading offer...",
       "offerLoadFailedTitle": "We could not load the offer",
       "offerNotFoundTitle": "We could not find the offer",
-      "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
+      "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers"
@@ -4697,7 +4697,7 @@
         "editSubtitle": "Modify the goal for {{ name }}.",
         "editFailedTitle": "Could not save changes",
         "notFoundTitle": "Goal not found",
-        "notFoundDescription": "Goal #{{ id }} does not exist or does not belong to this course.",
+        "notFoundDescription": "The requested goal does not exist, was deleted or does not belong to this course.",
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "contributorsCountOne": "{{ count }} contributor",
@@ -6482,7 +6482,7 @@
         "filterTo": "To",
         "clear": "Clear filters",
         "system": "System",
-        "draftOf": "Draft {{ id }}",
+        "draftOf": "Draft",
         "about": "about {{ person }}",
         "details": {
           "signUp": "On sign-up",
@@ -9189,7 +9189,7 @@
       "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
-      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Invite those not yet invited",
       "refresh": "Refresh",
       "summary": {
@@ -9645,6 +9645,7 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived by the Engine",
+    "untitled": "Untitled challenge",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",
@@ -9689,6 +9690,18 @@
     }
   },
   "courses": {
+    "errorCodes": {
+      "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
+      "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course."
+    },
     "parameters": {
       "title": "Course parameters",
       "subtitle": "Current course values and personalized settings.",
@@ -10989,12 +11002,13 @@
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",
-      "openFileAria": "Open file {{ title }} in a new tab",
+      "openFileAria": "View the file {{ title }}",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
       "file": "File · {{ size }}",
-      "sizeUnavailable": "Size not available"
+      "sizeUnavailable": "Size not available",
+      "openVideoAria": "Watch the video {{ title }}"
     },
     "content": {
       "types": {
@@ -11197,10 +11211,10 @@
       "errors": {
         "dateRequired": "Each date condition needs an opening, a closing or both.",
         "dateOrder": "The opening date must be before the closing date.",
-        "groupUuid": "Each group condition needs a valid UUID.",
+        "groupUuid": "Choose a group for each group condition.",
         "groupInactive": "The group must be active and belong to this course.",
         "sectionRequired": "Each previous-section condition needs a section.",
-        "sectionUuid": "The selected previous section must have a valid UUID.",
+        "sectionUuid": "The selected previous section is not valid. Choose another one from the list.",
         "sectionInactive": "The previous section must be active and belong to this course."
       }
     },
@@ -11452,7 +11466,7 @@
       "loadErrorBody": "Check that the backend is running and try again.",
       "studentNumber": "Student ID {{ value }}",
       "noStudentNumber": "No student ID declared",
-      "requestedAt": "Requested on {{ date }} · Student ID: {{ id }}",
+      "requestedAt": "Requested on {{ date }}",
       "reject": "Reject",
       "approve": "Approve",
       "withdraw": "Withdraw",
@@ -12558,7 +12572,7 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades"
       },
       "csv": {
         "studentNumber": "File number"
@@ -12707,7 +12721,8 @@
           "title": "Go back to the course calibration?",
           "body": "The challenge stops using its own calibration. You can create it again at any time.",
           "cancel": "Cancel",
-          "confirm": "Go back"
+          "confirm": "Go back",
+          "inheriting": "Going back…"
         },
         "own": {
           "title": "Own calibration",
@@ -12733,7 +12748,9 @@
           "outOfTolerance": "Out of tolerance: the mean error must be up to 5 and no individual error above 10.",
           "technicalFailure": "The calibration could not run. You can try again.",
           "activate": "Put it in use",
-          "runAgain": "Calibrate again"
+          "runAgain": "Calibrate again",
+          "applyingGoldenSet": "Applying…",
+          "activating": "Putting it in use…"
         },
         "runState": {
           "QUEUED": "Queued",
@@ -12758,7 +12775,8 @@
           "title": "Challenge rubric",
           "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
           "link": "View or edit the challenge rubric"
-        }
+        },
+        "rebasing": "Updating draft…"
       },
       "caseEditor": {
         "addMessage": "Add message",
@@ -12860,13 +12878,13 @@
         },
         "version": "Version {{ version }}",
         "view": "View",
-        "viewCase": "View case {{ order }}"
+        "viewCase": "View case {{ order }}",
+        "removing": "Removing…"
       },
       "publishConfirm": {
         "cancel": "Cancel",
         "consequence": "The course has an active calibration that uses this version. Publishing suspends it: the course has to be calibrated again and, until then, the course evaluator stays pending.",
         "publish": "Publish",
-        "publishing": "Publishing…",
         "title": "Publish {{ subject }}?",
         "undo": "A published version cannot be edited; to change it, create the next version."
       },
@@ -13141,7 +13159,8 @@
         "name": "Golden Set name",
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
-        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version.",
+        "deleting": "Deleting…"
       },
       "history": {
         "link": "View history",
@@ -13181,7 +13200,8 @@
           "rubric": "Rubric",
           "goldenSet": "Golden Set",
           "detail": "Detail"
-        }
+        },
+        "refreshing": "Refreshing…"
       },
       "runDetail": {
         "open": "View detail",
@@ -13194,9 +13214,6 @@
         "following": "The page refreshes on its own until the run finishes.",
         "created": "Started",
         "finished": "Finished",
-        "steps": {
-          "finished": "Finished"
-        },
         "review": "Review",
         "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
         "reviewAction": "Review score",
@@ -13464,7 +13481,8 @@
           "removeBody": "The whole pack is retired, with all its versions. This cannot be undone.",
           "removeConfirm": "Retire",
           "removed": "Pack retired",
-          "example": "Example"
+          "example": "Example",
+          "retiring": "Retiring…"
         },
         "errors": {
           "required": "Fill in this field.",
@@ -13693,6 +13711,30 @@
       "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
       "tooMany": "This operation supports up to 500 active students.",
       "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
+    },
+    "preview": {
+      "routeTitle": "File preview",
+      "back": "Back to the course",
+      "loading": "Loading the preview...",
+      "retry": "Try again",
+      "openInNewTab": "Open in a new tab",
+      "opening": "Opening...",
+      "download": "Download",
+      "downloading": "Preparing download...",
+      "loadErrorTitle": "We could not load the file",
+      "loadErrorBody": "Check your connection and try again.",
+      "notFoundTitle": "We could not find this file",
+      "notFoundBody": "It may have been removed from the course or you may not have access. Go back to the course to see the available resources.",
+      "previewErrorTitle": "We could not show the preview",
+      "previewErrorBody": "Try again, or open it in a new tab or download it with the buttons above.",
+      "unsupportedTitle": "This file has no preview",
+      "unsupportedBody": "The browser cannot show Word, Excel or PowerPoint files. Download it to open it on your device.",
+      "truncatedTitle": "Partial preview",
+      "textTruncated": "The file is very long: only the beginning is shown. Download it to see all of it.",
+      "tableTruncated": "The first {{ rows }} rows are shown. Download it to see all of it.",
+      "emptyTable": "The file has no rows.",
+      "column": "Column {{ number }}",
+      "openVideoSite": "Open on {{ site }}"
     }
   },
   "attemptLaunch": {
@@ -16241,6 +16283,36 @@
     "historyTitle": "Contacts saved for this alert",
     "invalid": "The message is not valid. Write between 1 and 500 characters."
   },
+  "integrityResolution": {
+    "actionsLabel": "Resolve the integrity alert",
+    "dismiss": "Dismiss",
+    "annulItem": "Void question",
+    "annulAttempt": "Void attempt",
+    "alreadyResolved": "This alert has already been resolved.",
+    "dialog": {
+      "dismissTitle": "Dismiss this alert?",
+      "dismissMessage": "The grade does not change. The alert is dismissed.",
+      "annulItemTitle": "Void this question?",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptTitle": "Void this attempt?",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "reason": {
+      "label": "Reason",
+      "requiredHint": "Required to void: between 10 and 500 characters.",
+      "optionalHint": "Optional.",
+      "requiredError": "To void, write a reason of at least 10 characters."
+    },
+    "errors": {
+      "invalid": "The reason is not valid. Check it and try again.",
+      "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
+      "forbidden": "You are not allowed to resolve this alert.",
+      "notFound": "We could not find the alert. It may no longer exist.",
+      "generic": "The alert could not be resolved. Try again."
+    }
+  },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
     "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
@@ -16293,7 +16365,7 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
-    "createdNumbered": "Question #{{ id }} created",
+    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
@@ -16353,11 +16425,11 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
       "createAnother": "Create and add another",
       "typeLocked": "The type of a saved question cannot be changed.",
-      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
@@ -16419,7 +16491,7 @@
         "confirm": "Delete category"
       },
       "rowAction": "Categories",
-      "assignTitle": "Categories of question #{{ id }}",
+      "assignTitle": "Question categories",
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
@@ -16440,7 +16512,7 @@
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
-    "discarded": "Question #{{ id }} retired",
+    "discarded": "Question retired",
     "actions": {
       "view": "View",
       "edit": "Edit",
@@ -16448,7 +16520,7 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question #{{ id }}",
+      "title": "Question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -17102,7 +17174,7 @@
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
     "tableLabel": "Progress of the students of {{ group }}",
-    "unknownStudent": "Student {{ id }}",
+    "unknownStudent": "Unidentified student",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",
     "columns": {

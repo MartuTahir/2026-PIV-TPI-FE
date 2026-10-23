@@ -264,7 +264,7 @@
                         (click)="selectChallenge(challenge)"
                       >
                         <strong class="item-name">
-                          {{ challenge.title || challenge.challengeId }}
+                          {{ challenge.title || ('challengePool.untitled' | t) }}
                         </strong>
                         <span class="item-badge">
                           <generic-badge tone="neutral" appearance="soft" size="sm">
