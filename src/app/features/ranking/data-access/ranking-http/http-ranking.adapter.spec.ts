@@ -272,7 +272,7 @@ describe('HttpRankingAdapter', () => {
 
     expect(view.role).toBe('TEACHER');
     expect(view.cutoffs).toEqual({ p90: 1, p10: 10 });
-    expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: 'aaaaaaaa', position: 1 });
+    expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: '', position: 1 });
   });
 
   it.each([

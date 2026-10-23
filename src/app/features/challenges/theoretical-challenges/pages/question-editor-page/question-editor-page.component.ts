@@ -352,7 +352,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.isSaving.set(false);
           this.categoryService.reload();
-          const created = this.i18n.t('theoryBankUi.createdNumbered', { id: response.itemId });
+          const created = this.i18n.t('theoryBankUi.created');
           if (another) {
             // Said next to the buttons, not in a toast: a toast would cover them while the
             // professor goes on loading questions.
@@ -421,7 +421,6 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.activeItem.set(response);
           const updated = this.i18n.t('theoryBankUi.editor.updated', {
-            id,
             number: response.versionNumber,
           });
           // HU110: categories chosen along with the edit are saved after the new version.

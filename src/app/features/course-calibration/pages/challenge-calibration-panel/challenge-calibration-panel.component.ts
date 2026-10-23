@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -49,6 +50,9 @@ import {
 
 /** Where the teacher is in "use an own calibration". */
 type OwnStep = 'idle' | 'golden-set' | 'ready' | 'running' | 'finished';
+
+/** The requests of the panel: the button of the one running shows the busy text. */
+type PanelAction = 'draft' | 'goldenSet' | 'start' | 'activate' | 'inherit' | 'rebase';
 
 /** Codes this panel explains, with their i18n key; anything else gets the generic text. */
 const EXPLAINED_CODES: Partial<Record<CalibrationErrorCode, string>> = {
@@ -126,6 +130,13 @@ export class ChallengeCalibrationPanelComponent {
     computation: () => null,
   });
   readonly busy = linkedSignal<string, boolean>({ source: this.target, computation: () => false });
+  /** Which action `busy` is running: its button shows the busy text, the others only wait. */
+  private readonly action = signal<PanelAction | null>(null);
+
+  /** @param action a button of the panel @returns whether that action is the one running */
+  running(action: PanelAction): boolean {
+    return this.busy() && this.action() === action;
+  }
   readonly problem = linkedSignal<string, CalibrationErrorCode | 'GENERIC' | null>({
     source: this.target,
     computation: () => null,
@@ -286,6 +297,7 @@ export class ChallengeCalibrationPanelComponent {
       return;
     }
     this.perform(
+      'draft',
       this.challenges.createDraft(this.courseId(), this.challengeId(), baseline),
       overlay => {
         this.overlay.set(overlay);
@@ -306,11 +318,15 @@ export class ChallengeCalibrationPanelComponent {
     if (!id) {
       return;
     }
-    this.perform(this.challenges.useGoldenSet(this.courseId(), this.challengeId(), id), overlay => {
-      this.overlay.set(overlay);
-      this.step.set('ready');
-      this.announce('courses.calibration.challenge.announce.goldenSetSaved');
-    });
+    this.perform(
+      'goldenSet',
+      this.challenges.useGoldenSet(this.courseId(), this.challengeId(), id),
+      overlay => {
+        this.overlay.set(overlay);
+        this.step.set('ready');
+        this.announce('courses.calibration.challenge.announce.goldenSetSaved');
+      },
+    );
   }
 
   /** "Calibrar el desafío": one run, followed until it ends. */
@@ -323,7 +339,7 @@ export class ChallengeCalibrationPanelComponent {
       `${courseId}|${challengeId}|${this.overlay()?.goldenSetVersionId ?? ''}`,
       key => this.challenges.start(courseId, challengeId, key),
     );
-    this.perform(request, run => {
+    this.perform('start', request, run => {
       this.followStartedAt = Date.now();
       this.run.set(run);
       this.step.set(isFinalRun(run.state) ? 'finished' : 'running');
@@ -337,11 +353,15 @@ export class ChallengeCalibrationPanelComponent {
     if (!run) {
       return;
     }
-    this.perform(this.challenges.activate(this.courseId(), this.challengeId(), run.id), () => {
-      this.reset();
-      this.governing.reload();
-      this.announce('courses.calibration.challenge.announce.activated');
-    });
+    this.perform(
+      'activate',
+      this.challenges.activate(this.courseId(), this.challengeId(), run.id),
+      () => {
+        this.reset();
+        this.governing.reload();
+        this.announce('courses.calibration.challenge.announce.activated');
+      },
+    );
   }
 
   askInherit(): void {
@@ -354,7 +374,7 @@ export class ChallengeCalibrationPanelComponent {
 
   /** "Volver a heredar la del curso": reversible, so an inline confirmation is enough. */
   inherit(): void {
-    this.perform(this.challenges.inherit(this.courseId(), this.challengeId()), () => {
+    this.perform('inherit', this.challenges.inherit(this.courseId(), this.challengeId()), () => {
       this.confirmingInherit.set(false);
       this.reset();
       this.governing.reload();
@@ -378,6 +398,7 @@ export class ChallengeCalibrationPanelComponent {
       return;
     }
     this.perform(
+      'rebase',
       this.challenges.rebase(this.courseId(), this.challengeId(), baseline, draft.revision),
       overlay => {
         this.overlay.set(overlay);
@@ -407,8 +428,9 @@ export class ChallengeCalibrationPanelComponent {
   }
 
   /** An answer that arrives after the panel moved to another challenge is dropped. */
-  private perform<T>(request: Observable<T>, done: (value: T) => void): void {
+  private perform<T>(action: PanelAction, request: Observable<T>, done: (value: T) => void): void {
     const target = this.target();
+    this.action.set(action);
     this.busy.set(true);
     this.problem.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
