@@ -138,6 +138,19 @@ describe('ExecutionTargetStore', () => {
     expect(store.saveStatus()).toBe('locked');
   });
 
+  it('assignReloadsAndReportsUnavailableWhenTheTargetIsNoLongerAssignable', () => {
+    store.load(SCOPE);
+    service.get.mockClear();
+    service.assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    const settled = vi.fn();
+
+    store.assign(SCOPE, 2, settled);
+
+    expect(store.saveStatus()).toBe('unavailable');
+    expect(service.get).toHaveBeenCalledTimes(1);
+    expect(settled).toHaveBeenCalledWith(false);
+  });
+
   it('assignReportsAnyOtherFailureWithoutReloading', () => {
     store.load(SCOPE);
     service.get.mockClear();

@@ -15,10 +15,10 @@ import {
   AttemptHistoryRow,
   ChallengeAttemptList,
   ChallengeProgress,
-  Correction,
+  CountedAttemptRef,
   CourseProgressWirePage,
-  MotorAttemptResult,
-  ReviewRef,
+  MotorAttemptReview,
+  NodeCountedAttempt,
   SubmissionDiff,
   SubmissionFiles,
   SubmissionMetadata,
@@ -36,19 +36,13 @@ const MAX_CACHED_READS = 48;
 const encode = (value: string): string => encodeURIComponent(value);
 
 /**
- * Data source of the practical review screen. The page talks only to this service, so the day
- * Motor publishes a composed review endpoint the sources below change here and nowhere else.
+ * Data source of the practical review screen. The page talks only to this service.
  *
- * v1 sources (no new Motor endpoint):
- * - Motor: the student's own attempt list, the attempt result and the course progress.
- * - Practical, through the gateway: the correction, the submission metadata and its files.
- *
- * Known limitations of v1:
- * - The correction read is the latest one (`/correction`). If the attempt was corrected again,
- *   it may not be the one behind the grade Motor shows, until Motor stores the `correction_id`
- *   it received. The screen shows `evaluatedAt` next to the feedback so the student can tell.
- * - Motor exposes no field that says which attempt is the one that counts, so this service does
- *   not compute it; it only passes along the counted score of the challenge when Motor sends it.
+ * Sources (issue #316 of the engine):
+ * - Motor: the composed review (academic result plus the technical detail of the correction that
+ *   set it, read by its `correction_id`, never the latest), the attempt that counts for the
+ *   roadmap node, the student's own attempt list and the course progress.
+ * - Practical, through the gateway: the submission metadata, its files and the AI-use evaluation.
  *
  * Practical travels snake_case, so every request goes through the shared case converter.
  */
@@ -107,28 +101,14 @@ export class AttemptFeedbackService {
     );
   }
 
-  /** Academic result of the attempt (Motor). 404/403 mean it is not available to this student. */
-  result(ref: () => ReviewRef | undefined): ResourceRef<MotorAttemptResult | undefined> {
-    return rxResource({
-      params: ref,
-      stream: ({ params }) =>
-        this.remember(
-          `result:${params.challengeId}:${params.attemptId}`,
-          () =>
-            this.http.get<MotorAttemptResult>(
-              `/engine-challenge/challenges/${encode(params.challengeId)}/intentos/${encode(params.attemptId)}`,
-            ),
-          value => value.status === 'COMPLETED',
-        ),
-    });
-  }
-
   /**
-   * Latest correction of the attempt (Practical). Sends the UI language as `Accept-Language`
-   * on this request only, and reads the language signal inside the request so a language
-   * change reads the same stored correction again in the new language.
+   * Review composed by Motor: the academic result and the technical detail of the same
+   * correction that set it. 404/403 mean it is not available to this student. Sends the UI
+   * language as `Accept-Language`, which Motor forwards to Practical, and reads the language
+   * signal inside the request so a language change reads the review again in the new language.
+   * Only a review with its feedback is cached: a hidden, pending or unavailable one may change.
    */
-  correction(attemptId: () => string | undefined): ResourceRef<Correction | undefined> {
+  review(attemptId: () => string | undefined): ResourceRef<MotorAttemptReview | undefined> {
     return rxResource({
       params: () => {
         const id = attemptId();
@@ -136,13 +116,38 @@ export class AttemptFeedbackService {
       },
       stream: ({ params }) =>
         this.remember(
-          `correction:${params.id}:${params.locale}`,
+          `review:${params.id}:${params.locale}`,
           () =>
-            this.http.get<Correction>(
-              `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params.id)}/correction`,
-              { headers: { 'Accept-Language': params.locale } },
+            this.http.get<MotorAttemptReview>(
+              `/engine-challenge/attempts/${encode(params.id)}/review`,
+              {
+                headers: { 'Accept-Language': params.locale },
+              },
             ),
-          value => value.status === 'COMPLETED',
+          value => value.feedbackState === 'AVAILABLE',
+        ),
+    });
+  }
+
+  /**
+   * Attempt that counts for the roadmap node of the reviewed attempt, by the challenge rule, with
+   * the attempts left (Motor). Not read for attempts opened without a node. Only a `COUNTED`
+   * answer is cached: a pending or in-progress one changes as soon as the correction lands.
+   */
+  countedAttempt(
+    ref: () => CountedAttemptRef | undefined,
+  ): ResourceRef<NodeCountedAttempt | undefined> {
+    return rxResource({
+      params: ref,
+      stream: ({ params }) =>
+        this.remember(
+          `counted:${params.courseId}:${params.nodeId}:${params.challengeId}`,
+          () =>
+            this.http.get<NodeCountedAttempt>(
+              `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
+                `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+            ),
+          value => value.state === 'COUNTED',
         ),
     });
   }

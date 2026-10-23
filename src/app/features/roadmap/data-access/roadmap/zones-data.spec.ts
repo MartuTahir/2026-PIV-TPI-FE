@@ -8,7 +8,7 @@ const COURSE = 'zones-course';
 
 describe('zones on the wire (HU-58)', () => {
   it('sends the unit of a new zone only when there is one', () => {
-    expect(toBackendSectionBody('Bosque', 1, undefined, 'u2')).toEqual({
+    expect(toBackendSectionBody('Bosque', 1, undefined, {}, 'u2')).toEqual({
       name: 'Bosque',
       sortOrder: 1,
       biome: null,

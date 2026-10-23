@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -16,7 +16,7 @@ import {
 @Component({
   selector: 'app-student-course-hud',
   standalone: true,
-  imports: [GenericIcon, GenericProgress, TPipe],
+  imports: [GenericIcon, GenericProgress, GenericTooltip, TPipe],
   templateUrl: './student-course-hud.component.html',
   styleUrl: './student-course-hud.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

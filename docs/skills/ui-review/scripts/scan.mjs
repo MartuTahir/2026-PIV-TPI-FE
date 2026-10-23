@@ -7,7 +7,6 @@ import { join, relative } from 'node:path';
 export const EXCLUDED = [
   'ui/arcade-walkway/',
   'ui/rosco-',
-  'ui/avatar-sprite/',
   'roadmap/engine/',
   'roadmap/domain/',
   'pages/worlds-page/',

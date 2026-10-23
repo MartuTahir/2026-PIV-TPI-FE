@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -62,6 +63,7 @@ import {
   buildStudentTableColumns,
   describePanelFailure,
   isAccessDenied,
+  livesSourceNoteKey,
   riskFilterItems,
   rowStudentIds,
   sameIds,
@@ -75,6 +77,7 @@ import {
 import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
+import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
@@ -125,6 +128,7 @@ export const SEARCH_MIN_LENGTH = 2;
     HelpHintComponent,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
+    TeacherPanelLivesHeartsComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
@@ -319,7 +323,18 @@ export class TeacherPanelPageComponent {
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities(), this.i18n);
+    return toStudentRows(visible, this.identities(), this.i18n, this.panel()?.livesConfig);
+  });
+
+  /**
+   * i18n key of the note that says the hearts follow the global PAR-12 or the factory default,
+   * because the course has no configuration of its own. Only while some student on screen has
+   * hearts: without them there is no maximum to explain.
+   */
+  readonly livesSourceNote = computed(() => {
+    const rows = this.rows();
+    const withHearts = rows.find(row => row.lives !== null && row.maxLives !== null);
+    return withHearts ? livesSourceNoteKey(withHearts.livesSource) : null;
   });
 
   /** Student whose detail is open; asking for another course closes it. */
@@ -513,7 +528,9 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => candidate.studentId === id);
-    return student ? toStudentRows([student], this.identities(), this.i18n)[0] : null;
+    return student
+      ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
+      : null;
   });
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
@@ -667,9 +684,11 @@ export class TeacherPanelPageComponent {
           this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },
-        error: () => {
+        error: (error: unknown) => {
           this.remindSending.set(false);
-          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+          this.toastService.error(
+            `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
+          );
         },
       });
   }

@@ -15,6 +15,7 @@ import {
   NodeMaterial,
   NewActivity,
   NodeBlockReason,
+  NodeBoundary,
   NodeDetail,
   MissingRule,
   NodeProgress,
@@ -31,6 +32,8 @@ import {
   UnitMaterial,
   UnlockedNodeDetail,
   CourseMaterials,
+  ITEM_EFFECTS,
+  type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
@@ -68,7 +71,15 @@ const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
   milestone: 'UNIT',
 };
 
-const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
+/** Backend types the front can draw and edit: every one but the unit boundaries (HU-64). */
+type EditableBackendNodeType = Exclude<BackendNodeType, 'START' | 'END'>;
+
+/** Whether the backend type belongs to the editable catalog (i.e. it is not a boundary). */
+function isEditableBackendNodeType(type: BackendNodeType): type is EditableBackendNodeType {
+  return type !== 'START' && type !== 'END';
+}
+
+const BACKEND_TO_FRONT_TYPE: Record<EditableBackendNodeType, NodeType> = {
   CONTENT: 'theory',
   THEORETICAL_CHALLENGE: 'theoretical-challenge',
   PRACTICAL_CHALLENGE: 'practical-challenge',
@@ -76,14 +87,28 @@ const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
   UNIT: 'milestone',
 };
 
-/** Front node type -> backend node type. */
+/** Backend boundary type -> the marker the front keeps. The editable catalog has no entry. */
+const BACKEND_TO_BOUNDARY: Record<'START' | 'END', NodeBoundary> = {
+  START: 'start',
+  END: 'end',
+};
+
+/**
+ * Front node type -> backend node type. A `NodeType` is the editable catalog, so this never
+ * produces `START`/`END`: a boundary is created by the system, never by the front (HU-64).
+ */
 export function frontNodeTypeToBackend(type: NodeType): BackendNodeType {
   return FRONT_TO_BACKEND_TYPE[type];
 }
 
-/** Backend node type -> front node type. */
-export function backendNodeTypeToFront(type: BackendNodeType): NodeType {
-  return BACKEND_TO_FRONT_TYPE[type];
+/** Backend node type -> front node type; a boundary (`START`/`END`) has none. */
+export function backendNodeTypeToFront(type: BackendNodeType): NodeType | undefined {
+  return isEditableBackendNodeType(type) ? BACKEND_TO_FRONT_TYPE[type] : undefined;
+}
+
+/** Backend boundary type -> front marker; an editable node has none. */
+export function backendNodeTypeToBoundary(type: BackendNodeType): NodeBoundary | undefined {
+  return isEditableBackendNodeType(type) ? undefined : BACKEND_TO_BOUNDARY[type];
 }
 
 const FRONT_TO_BACKEND_ICON_KEY: Record<IconKey, BackendIconKey> = {
@@ -119,16 +144,30 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
 }
 
 /**
- * Backend node -> front activity. Editor fields (T-41.2) come from the backend;
- * only `allowedRetries` stays mock-local (retries belong to the Motor, P-23).
+ * Backend node -> front activity. Editor fields (T-41.2) and the challenge parameters
+ * (`allowed_retries`, `time_limit_minutes`) come from the backend.
+ *
+ * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name and place, and carries no
+ * `type`, no rules and no challenge, because it is not an activity of the catalog.
  */
 export function backendNodeToActivity(node: BackendNodeResponse): Activity {
+  if (!isEditableBackendNodeType(node.type)) {
+    return {
+      id: node.id,
+      name: node.name,
+      boundary: BACKEND_TO_BOUNDARY[node.type],
+      isMandatory: node.mandatory,
+      positionX: node.positionX ?? 0,
+      positionY: node.positionY ?? 0,
+      sortOrder: node.sortOrder,
+      available: node.available ?? true,
+    };
+  }
   return {
     id: node.id,
     name: node.name,
-    type: backendNodeTypeToFront(node.type),
+    type: BACKEND_TO_FRONT_TYPE[node.type],
     isMandatory: node.mandatory,
-    allowedRetries: 0,
     challengeId: node.challengeId,
     description: node.description,
     difficulty: node.difficulty,
@@ -145,7 +184,64 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
+    ...availabilityOf(node),
+    ...challengeParametersOf(node),
+    ...itemEffectsOf(node),
+    ...aiUsageOf(node),
   };
+}
+
+/** `uses_ai` of a node; absent (or null) means off, so no `usesAi` key is added. */
+function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
+  return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+}
+
+/**
+ * Effects the node allows, filtered to the closed catalog: the Motor's names are the only ones
+ * that mean something, and an unknown value is dropped instead of reaching the screen.
+ */
+function itemEffectsOf(dto: { allowedItemEffects?: string[] | null }): {
+  allowedItemEffects?: ItemEffect[];
+} {
+  if (!Array.isArray(dto.allowedItemEffects)) return {};
+  const known = dto.allowedItemEffects.filter((effect): effect is ItemEffect =>
+    (ITEM_EFFECTS as readonly string[]).includes(effect),
+  );
+  return { allowedItemEffects: known };
+}
+
+/** Availability window of a unit or a node, as the front keeps it: the ISO-8601 instants verbatim. */
+export interface AvailabilityWindow {
+  availableFrom?: string;
+  availableUntil?: string;
+}
+
+/**
+ * Backend availability window -> front one. Null and absent both mean "no bound", so neither
+ * reaches the screen: the editor must not show an empty field as a configured date.
+ */
+export function availabilityOf(dto: {
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+}): AvailabilityWindow {
+  const window: AvailabilityWindow = {};
+  if (dto.availableFrom) window.availableFrom = dto.availableFrom;
+  if (dto.availableUntil) window.availableUntil = dto.availableUntil;
+  return window;
+}
+
+/**
+ * Challenge parameters of a node -> front ones. Absent means the node sets no override (the Motor
+ * decides), which is why zero is kept and null is dropped: they are different answers.
+ */
+function challengeParametersOf(dto: {
+  allowedRetries?: number | null;
+  timeLimitMinutes?: number | null;
+}): { allowedRetries?: number; timeLimitMinutes?: number } {
+  const parameters: { allowedRetries?: number; timeLimitMinutes?: number } = {};
+  if (typeof dto.allowedRetries === 'number') parameters.allowedRetries = dto.allowedRetries;
+  if (typeof dto.timeLimitMinutes === 'number') parameters.timeLimitMinutes = dto.timeLimitMinutes;
+  return parameters;
 }
 
 /**
@@ -213,6 +309,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
+    ...availabilityOf(section),
     activities: section.nodes.map(backendNodeToActivity),
     ...(section.subsections?.length
       ? { subsections: section.subsections.map(backendSectionToSection) }
@@ -281,19 +378,23 @@ function flattenBackendSections(
 }
 
 /**
- * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
- * full replacement, so leaving it out would turn the section back to meadow.
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a full
+ * replacement, so leaving it out would turn the section back to meadow. The availability window
+ * goes the same way, so a caller that knows it must always pass it.
  */
 export function toBackendSectionBody(
   name: string,
   sortOrder: number,
   biome: Biome | undefined,
+  window: AvailabilityWindow = {},
   parentSectionId?: string,
 ): BackendSectionRequest {
   return {
     name,
     sortOrder,
     biome: toBackendBiome(biome),
+    ...(window.availableFrom !== undefined ? { availableFrom: window.availableFrom } : {}),
+    ...(window.availableUntil !== undefined ? { availableUntil: window.availableUntil } : {}),
     // A zone of a unit (HU-58): the backend only reads it on create
     ...(parentSectionId ? { parentSectionId } : {}),
   };
@@ -317,6 +418,10 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.positionX !== undefined) body.positionX = dto.positionX;
   if (dto.positionY !== undefined) body.positionY = dto.positionY;
   if (dto.biome !== undefined) body.biome = dto.biome;
+  if (dto.availableFrom !== undefined) body.availableFrom = dto.availableFrom;
+  if (dto.availableUntil !== undefined) body.availableUntil = dto.availableUntil;
+  if (dto.allowedRetries !== undefined) body.allowedRetries = dto.allowedRetries;
+  if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
   return body;
 }
 
@@ -539,7 +644,8 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
-    type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
+    // The endpoint only serves content nodes, so a boundary (or an absent type) reads as content.
+    type: (dto.type ? backendNodeTypeToFront(dto.type) : undefined) ?? 'theory',
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
   };

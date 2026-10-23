@@ -9,7 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -39,6 +45,7 @@ const PERIOD_DEBOUNCE_MS = 400;
     GenericCallout,
     GenericInput,
     GenericSkeleton,
+    GenericTitle,
     TPipe,
     ManageForbiddenStateComponent,
     SalesFailuresTableComponent,
@@ -53,7 +60,7 @@ const PERIOD_DEBOUNCE_MS = 400;
         <div class="top">
           <div class="head-block">
             <header>
-              <h1>{{ 'salesSummary.title' | t }}</h1>
+              <generic-title [level]="1">{{ 'salesSummary.title' | t }}</generic-title>
               <p class="subtitle">{{ 'salesSummary.subtitle' | t }}</p>
             </header>
           </div>
@@ -160,10 +167,10 @@ export class SalesSummaryPageComponent {
   readonly data = computed(() => (this.summary.error() ? undefined : this.summary.value()));
 
   /**
-   * Offers per page. Five rows plus the header and the pager fit the panel
-   * under the stats at 1366x768 without scrolling the page.
+   * Offers per page. Ten rows plus the header and the pager are meant to fit the panel under the
+   * stats at 1366x768 without scrolling the page.
    */
-  readonly offersPageSize = 5;
+  readonly offersPageSize = 10;
 
   /** Term the offers are searched by (all of them, not just the visible page). */
   readonly offerSearch = signal('');

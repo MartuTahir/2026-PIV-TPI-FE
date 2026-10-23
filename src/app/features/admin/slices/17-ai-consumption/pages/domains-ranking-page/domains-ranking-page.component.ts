@@ -57,18 +57,15 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
     DomainsRankingTableComponent,
   ],
   template: `
-    <section class="domains-ranking-page" aria-labelledby="domains-page-title">
+    <section class="domains-ranking-page page" aria-labelledby="domains-page-title">
       <header class="page-header">
         <div>
           <div class="title-row">
             <generic-title id="domains-page-title" [level]="1">
               {{ 'admin.aiConsumption.domainsRanking.title' | t }}
             </generic-title>
-            <app-help-hint [topic]="help.estimatedAmounts" />
+            <app-help-hint [topic]="help.domainUsage" />
           </div>
-          <p class="page-subtitle">
-            {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
-          </p>
         </div>
       </header>
 

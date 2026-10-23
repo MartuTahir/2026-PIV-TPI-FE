@@ -471,5 +471,29 @@ describe('ExecutionLimitsFormComponent', () => {
           ?.textContent,
       ).toContain('No se pudo guardar el destino.');
     });
+
+    it('announcesTheRefusalAsAnAlert', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetError', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      const alert = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="target-error"] [role="alert"], [data-testid="target-error"][role="alert"]',
+      );
+
+      expect(alert?.textContent).toContain('Ya hay entregas de alumnos.');
+    });
+
+    it('doesNotRepeatTheLockedReasonWhileTheRefusalIsShown', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
+      fixture.componentRef.setInput('targetError', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('[data-testid="target-error"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="target-locked"]')).toBeNull();
+    });
   });
 });

@@ -25,6 +25,7 @@ import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
+  isEditableActivity,
   prerequisiteModeOf,
   type Activity,
   type Connection,
@@ -54,6 +55,7 @@ import {
 } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
+  drawableConnections,
   isContentStretch,
   worldSectionOf,
   worldZoneOf,
@@ -87,10 +89,16 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import {
+  NodeFeedbackService,
+  type AttemptFeedbackSummary,
+  type NodeCountedAttempt,
+} from '../../data-access/challenge-attempt/node-feedback.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
 
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
 const MARKET_ROUTE = '/marketplace';
@@ -146,8 +154,9 @@ import {
   GenericIconButton,
   type GenericMenuItem,
   GenericPopover,
-  GenericProgress,
+  GenericSpinner,
   GenericSkeleton,
+  GenericProgress,
   GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -184,8 +193,9 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericDropdown,
     GenericIconButton,
     GenericPopover,
-    GenericProgress,
+    GenericSpinner,
     GenericSkeleton,
+    GenericProgress,
     GenericTitle,
     GenericTooltip,
     GenericCallout,
@@ -209,6 +219,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
+  protected readonly levelFailed = this.store.levelFailed;
+
+  protected retryLevel(): void {
+    this.store.retryLevel();
+  }
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
    * payload the world already loads. 0 while the progress is not available, so the flame stays
@@ -230,6 +245,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  private readonly nodeFeedback = inject(NodeFeedbackService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
   /** The tower button waits, except to come back to the attempt this very tower is creating. */
@@ -339,7 +355,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionTitle: this.title(),
       challengeTitle: tower?.title ?? '',
       challenge: tower?.challenge ?? 'practical',
-      passed: this.towerPassed(npc.moduleId),
+      passed: this.towerDisplayState(npc.moduleId) === 'passed',
+      hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
+      pendingCorrection: this.towerDisplayState(npc.moduleId) === 'pending',
+      attemptState: this.countedAttempts().get(npc.moduleId)?.state,
+      attemptVerdict: this.countedAttempts().get(npc.moduleId)?.verdict,
+      attemptsLeft: this.countedAttempts().get(npc.moduleId)?.attemptsLeft,
+      countedAttemptId: this.countedAttempts().get(npc.moduleId)?.countedAttemptId,
       annexes: this.annexesOf(npc.moduleId),
       unit: {
         annexesRead: this.visitedIds().length,
@@ -647,7 +669,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!section) return [];
     // A teacher/gestor preview sees every node as available: nothing is locked for them.
     if (!this.isStudentSession()) {
-      return section.activities.map(activity => ({
+      return section.activities.filter(isEditableActivity).map(activity => ({
         id: activity.id,
         type: activity.type,
         status: 'enabled' as const,
@@ -723,6 +745,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
+  readonly feedback = signal<{
+    tower: ModulePlaced;
+    status: 'loading' | 'ready' | 'error';
+    counted?: NodeCountedAttempt;
+    summary?: AttemptFeedbackSummary;
+  } | null>(null);
+  private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
+  private readonly countedAttemptReads = new Set<string>();
+  private countedAttemptPollBusy = false;
+  private readonly countedAttemptPrefetch = effect(() => {
+    const tower = this.nearTower();
+    if (tower) this.prefetchCountedAttempt(tower);
+  });
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
   // What this browser marked (VisitService). Kept so the island still plays offline, but the
@@ -732,12 +767,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly localPassed = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
+  private readonly activitiesByNodeId = computed(() => {
+    const activities = new Map<string, Activity>();
+    for (const section of this.store.roadmap()?.sections ?? []) {
+      for (const activity of section.activities) activities.set(activity.id, activity);
+    }
+    return activities;
+  });
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
-  readonly passedIds = computed(() =>
-    this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
-  );
+  readonly passedIds = computed(() => {
+    const completed = new Set(this.store.completedNodeIds());
+    return [...new Set([...this.localPassed(), ...completed])].filter(id => {
+      if (!this.layoutIds().towers.has(id)) return false;
+      const activity = this.activitiesByNodeId().get(id);
+      return !activity?.challengeId || completed.has(id);
+    });
+  });
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
@@ -839,6 +886,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   };
 
   constructor() {
+    pollEvery(() => void this.refreshPendingCountedAttempts(), {
+      intervalMs: 15_000,
+      isBusy: () => this.countedAttemptPollBusy,
+    });
     document.addEventListener('visibilitychange', this.onVisibility);
     // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
     // only schedules the request, so a still-resolved status with the old detail is not the end.
@@ -1018,7 +1069,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
-          onNearNpc: near => this.nearNpc.set(near),
+          onNearNpc: near => {
+            this.nearNpc.set(near);
+            if (near?.role === 'keeper') {
+              const tower = this.layout?.modules.find(module => module.moduleId === near.moduleId);
+              if (tower) this.prefetchCountedAttempt(tower);
+            }
+          },
           isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
@@ -1241,6 +1298,50 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.passedIds().includes(moduleId);
   }
 
+  /** One display-only interpretation shared by the tower panel and its keeper dialogue. */
+  towerDisplayState(moduleId: string): 'passed' | 'pending' | 'failed' | 'normal' {
+    if (this.towerPassed(moduleId)) return 'passed';
+    const attempt = this.countedAttempts().get(moduleId);
+    if (attempt && this.isPendingCountedAttempt(attempt)) return 'pending';
+    if (attempt?.state === 'COUNTED' && attempt.verdict === 'PASSED') return 'passed';
+    if (attempt?.state === 'COUNTED' && attempt.verdict === 'FAILED') return 'failed';
+    return 'normal';
+  }
+
+  /** Known backend states mapped to translation keys, with safe copy for future values. */
+  feedbackStateKey(state: string): string {
+    const knownStates = [
+      'AVAILABLE',
+      'IN_PROGRESS',
+      'PENDING_CORRECTION',
+      'NO_RESULT',
+      'NO_ATTEMPTS',
+      'NO_HISTORICAL_REFERENCE',
+      'NOT_PRACTICAL',
+      'WITHHELD_BY_POLICY',
+      'NOT_CORRECTED',
+      'TEMPORARILY_UNAVAILABLE',
+    ];
+    return knownStates.includes(state)
+      ? `hexWorld.feedback.state.${state}`
+      : 'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE';
+  }
+
+  feedbackVerdictKey(verdict: string | null | undefined): string {
+    return verdict === 'PASSED' || verdict === 'FAILED'
+      ? `hexWorld.feedback.verdict.${verdict}`
+      : 'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE';
+  }
+
+  findingTrackKey(item: {
+    code: string | null;
+    file: string | null;
+    line: number | null;
+    message: string;
+  }): string {
+    return `${item.code ?? ''}:${item.file ?? ''}:${item.line ?? ''}:${item.message}`;
+  }
+
   isVisited(attachmentId: string): boolean {
     return this.visitedIds().includes(attachmentId);
   }
@@ -1253,7 +1354,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Real Activity (type, challengeId) behind a tower's moduleId — towers keep the node id (see worldSectionOf). */
-  private activityOf(nodeId: string): Activity | undefined {
+  activityOf(nodeId: string): Activity | undefined {
     for (const section of this.store.roadmap()?.sections ?? []) {
       const found = section.activities.find(activity => activity.id === nodeId);
       if (found) return found;
@@ -1346,7 +1447,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     const derived = worldUnlockOf({
       towerIds,
-      connections: this.store.connections(),
+      connections: this.worldConnections(),
       completed: this.completedNodeIds(),
       stretchOf: (nodeId: string): string | undefined => {
         const chest = attachments.find(a => a.attachmentId === nodeId);
@@ -1367,6 +1468,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   /**
+   * Prerequisite graph the world reads: the roadmap's edges without the ones that touch a unit
+   * boundary (HU-64), which is system bookkeeping and never a node the student completes.
+   */
+  private readonly worldConnections = computed(() =>
+    drawableConnections(this.store.sections(), this.store.connections()),
+  );
+
+  /**
    * Name of the node the fogged target still waits for; undefined when there is none to name (the
    * generic "previous challenge" message is shown then). It reads the target's own rule
    * (`Roadmap.connections`), so a chest with its own prerequisite names that prerequisite and a
@@ -1374,7 +1483,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   private fogBlockerTitle(nodeId: string): string | undefined {
     const done = this.completedNodeIds();
-    const pending = prerequisitesOf(this.store.connections(), nodeId).find(id => !done.has(id));
+    const pending = prerequisitesOf(this.worldConnections(), nodeId).find(id => !done.has(id));
     return pending ? this.activityOf(pending)?.name : undefined;
   }
 
@@ -1410,7 +1519,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const fogNode = fogNodeOf(chest, chest.moduleId);
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
-      connections: this.store.connections(),
+      connections: this.worldConnections(),
       completed: this.completedNodeIds(),
       modeOf: id => {
         const activity = this.activityOf(id);
@@ -1556,6 +1665,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
+      // Returning from any real challenge must read its latest state, not the pre-launch cache.
+      this.countedAttempts.update(current => {
+        const next = new Map(current);
+        next.delete(t.moduleId);
+        return next;
+      });
+      this.countedAttemptReads.delete(t.moduleId);
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
@@ -1569,6 +1685,144 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.challenge.set(t);
     this.wrongMsg.set('');
     this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
+  }
+
+  /** Reads a completed practical result without ever creating or opening an attempt. */
+  async viewFeedback(tower: ModulePlaced): Promise<void> {
+    const activity = this.activityOf(tower.moduleId);
+    if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
+    this.audio.playClick();
+    this.feedback.set({ tower, status: 'loading' });
+    try {
+      const counted = await firstValueFrom(
+        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+      );
+      if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
+        this.feedback.set({ tower, status: 'ready', counted });
+        return;
+      }
+      this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
+      const summary = await firstValueFrom(this.nodeFeedback.summary(counted.countedAttemptId));
+      this.feedback.set({ tower, status: 'ready', counted, summary });
+    } catch {
+      this.feedback.set({ tower, status: 'error' });
+    }
+  }
+
+  closeFeedback(): void {
+    this.feedback.set(null);
+  }
+
+  viewAttempts(): void {
+    this.audio.playClick();
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/attempts']);
+  }
+
+  /** Opens the theoretical attempt review when the Motor knows the counted attempt id. */
+  viewTheoreticalReview(tower: ModulePlaced): void {
+    const attemptId = this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
+    if (!attemptId) return;
+    this.audio.playClick();
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review']);
+  }
+
+  hasCountedAttemptId(tower: ModulePlaced): boolean {
+    return !!this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
+  }
+
+  attemptsLeft(tower: ModulePlaced): number | null {
+    return this.countedAttempts().get(tower.moduleId)?.attemptsLeft ?? null;
+  }
+
+  countedScore(tower: ModulePlaced): number | null {
+    return this.countedAttempts().get(tower.moduleId)?.countedScore ?? null;
+  }
+
+  countedAttemptState(tower: ModulePlaced): NodeCountedAttempt['state'] | null {
+    return this.countedAttempts().get(tower.moduleId)?.state ?? null;
+  }
+
+  private prefetchCountedAttempt(tower: ModulePlaced): void {
+    const activity = this.activityOf(tower.moduleId);
+    if (
+      !this.isStudentSession() ||
+      (activity?.type !== 'practical-challenge' && activity?.type !== 'theoretical-challenge') ||
+      !activity.challengeId ||
+      this.countedAttempts().has(tower.moduleId) ||
+      this.countedAttemptReads.has(tower.moduleId)
+    )
+      return;
+    this.countedAttemptReads.add(tower.moduleId);
+    void firstValueFrom(
+      this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+    )
+      .then(attempt =>
+        this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
+      )
+      .catch(() => this.countedAttemptReads.delete(tower.moduleId));
+  }
+
+  private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
+    return (
+      attempt.state === 'PENDING_CORRECTION' ||
+      (attempt.state === 'COUNTED' && attempt.verdict === 'PENDING')
+    );
+  }
+
+  /** Re-reads only cached correction-pending towers; this is a read, never an attempt launch. */
+  private async refreshPendingCountedAttempts(): Promise<void> {
+    if (!this.isStudentSession()) return;
+    const pending = [...this.countedAttempts().entries()].filter(([nodeId, attempt]) => {
+      const activity = this.activityOf(nodeId);
+      return (
+        this.isPendingCountedAttempt(attempt) &&
+        (activity?.type === 'practical-challenge' || activity?.type === 'theoretical-challenge') &&
+        !!activity.challengeId
+      );
+    });
+    if (!pending.length) return;
+
+    this.countedAttemptPollBusy = true;
+    let didSettle = false;
+    try {
+      await Promise.all(
+        pending.map(async ([nodeId]) => {
+          const activity = this.activityOf(nodeId);
+          if (!activity?.challengeId) return;
+          try {
+            const attempt = await firstValueFrom(
+              this.nodeFeedback.countedAttempt(this.aid(), nodeId, activity.challengeId),
+            );
+            if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
+            this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));
+            if (this.isPendingCountedAttempt(attempt)) return;
+            didSettle = true;
+          } catch {
+            // A background read is intentionally silent; retain the cached state and retry later.
+          }
+        }),
+      );
+      if (didSettle) this.store.reload();
+    } finally {
+      this.countedAttemptPollBusy = false;
+    }
+  }
+
+  openReview(): void {
+    const fb = this.feedback();
+    const attemptId = fb?.counted?.countedAttemptId;
+    if (!fb || !attemptId) return;
+    const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
+    if (!challengeId) return;
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/attempts', attemptId, 'review'], {
+      queryParams: { challengeId, courseId: this.aid() },
+    });
   }
 
   answer(n: number): void {
@@ -1645,6 +1899,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         () => this.departTo(talk.npc),
         HexWorldPageComponent.DEPARTURE_MS,
       );
+    } else if (id === 'attempts') {
+      this.closeTalk();
+      this.viewAttempts();
+    } else if (id === 'feedback') {
+      const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
+      this.closeTalk();
+      if (tower) void this.viewFeedback(tower);
+    } else if (id === 'review') {
+      const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
+      this.closeTalk();
+      if (tower) this.viewTheoreticalReview(tower);
     } else {
       this.closeTalk();
     }
@@ -1653,7 +1918,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private departTo(npc: NpcSpot): void {
     const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
     this.closeTalk();
-    if (tower) this.openChallenge(tower, this.towerPassed(tower.moduleId));
+    if (tower) this.openChallenge(tower, this.towerDisplayState(tower.moduleId) === 'passed');
   }
 
   private closeTalk(): void {

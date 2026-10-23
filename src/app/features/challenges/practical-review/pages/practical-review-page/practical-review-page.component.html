@@ -201,6 +201,7 @@
         }
       </p>
     }
+    <app-counted-attempt-card [counted]="counted()" />
     <div class="title-row">
       <generic-title [level]="2">{{ 'practicalReview.metrics.label' | t }}</generic-title>
       <app-help-hint [topic]="help.grade" />
@@ -212,7 +213,7 @@
       [quality]="quality()"
       [technical]="technical()"
       [late]="late()"
-      [technicalLoading]="correction.isLoading()"
+      [technicalLoading]="correctionLoading()"
     />
   </ng-template>
   <ng-template #feedbackContent>
@@ -227,7 +228,7 @@
         </generic-title>
         <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
 
-        @if ((correction.isLoading() && !correctionData()) || inlinePending()) {
+        @if ((correctionLoading() && !correctionData()) || inlinePending()) {
           <generic-skeleton variant="text" [lines]="4" />
         } @else if (correctionFailure(); as failure) {
           @if (failure === 'unavailable') {
@@ -288,7 +289,9 @@
 
   <ng-template #codeContent>
     <section class="block">
-      @if (deliveredAt() || elapsed() || shortSha()) {
+      <!-- UUID-017: the commit short sha is audit data, so only the teacher view renders it;
+           the student keeps the delivery date and the elapsed time. -->
+      @if (deliveredAt() || elapsed() || (isTeacher && shortSha())) {
         <dl class="delivery">
           @if (deliveredAt(); as when) {
             <div>
@@ -302,7 +305,7 @@
               <dd>{{ span }}</dd>
             </div>
           }
-          @if (shortSha(); as sha) {
+          @if (isTeacher && shortSha(); as sha) {
             <div>
               <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
               <dd class="mono">{{ sha }}</dd>
@@ -338,6 +341,9 @@
           [regradeNeedsSuggestion]="regradeRound() === null"
           [regradeBusy]="regrades.isLoading()"
           (regradeRequest)="requestRegrade()"
+          [gradeAdjustments]="gradeInfo()"
+          [adjustAvailable]="lastPublished() !== null"
+          (gradeAdjust)="adjustGrade($event)"
         />
       }
     </section>
@@ -353,7 +359,7 @@
         [quality]="quality()"
         [technical]="technical()"
         [late]="late()"
-        [technicalLoading]="correction.isLoading()"
+        [technicalLoading]="correctionLoading()"
       />
       @if (correctionData()) {
         @if (dimensions().length > 0) {

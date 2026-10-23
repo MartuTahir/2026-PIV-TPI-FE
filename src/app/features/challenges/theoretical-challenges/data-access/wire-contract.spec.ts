@@ -16,6 +16,7 @@ import { StudentAttemptService } from './student-attempt.service';
 import {
   FORWARD_ONLY_KEY,
   WIZARD_ARCADE_KEY,
+  backendProblemValue,
   hasBackendProblem,
   parseBackendError,
   TheoryItem,
@@ -337,9 +338,13 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       { status: 422, statusText: 'Unprocessable Entity' },
     );
 
-    const { fieldErrors } = parseBackendError(i18n, error);
-    expect(fieldErrors['points']).toBe('content.points.total_mismatch');
-    expect(fieldErrors['sum']).toBe('90.00');
+    // UUID-013: the translated view genericizes unknown codes; the raw channel is the one
+    // that keeps the exact `field: key` and `field: value` text the backend builds.
+    expect(hasBackendProblem(error, 'points', 'content.points.total_mismatch')).toBe(true);
+    expect(backendProblemValue(error, 'sum')).toBe('90.00');
+    expect(parseBackendError(i18n, error).fieldErrors['points']).toBe(
+      i18n.t('theoryBank.invalidField'),
+    );
   });
 
   it('marks the bank form field the validator names in snake_case', () => {

@@ -1,6 +1,12 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { RoadmapDataPort } from './roadmap-data.port';
+import {
+  activitiesOf,
+  isBoundaryNode,
+  isEditableActivity,
+  withSubsections,
+} from './roadmap.models';
 import type {
   NodeBlockReason,
   NodeDetail,
@@ -12,7 +18,6 @@ import type {
   Section,
   UnlockedNodeDetail,
 } from './roadmap.models';
-import { activitiesOf, withSubsections } from './roadmap.models';
 
 /** Content nodes of a unit as the student sees them (HU-05, T-05.4). */
 export interface UnitContent {
@@ -130,6 +135,8 @@ export function visibleNodeNamesOf(
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const names = new Map<string, string>();
   for (const activity of activitiesOf(sections)) {
+    // A boundary is not a node a rule can name (HU-64): it is system bookkeeping.
+    if (isBoundaryNode(activity)) continue;
     const row = progressById.get(activity.id);
     if (row && row.status !== 'locked' && !row.hidden && activity.name) {
       names.set(activity.id, activity.name);
@@ -147,6 +154,9 @@ export function visibleNodeNamesOf(
  * missing row — the progress resource reloading, or the detail not yet loaded — must not hide it.
  * Only an explicit lock (the detail or the progress row) locks it. Non-content nodes keep the old
  * rule: a node with no progress row is locked.
+ *
+ * The start/end boundaries of a unit (HU-64) are not listed: they are not something the student can
+ * enter, so they are neither a pending node nor a reason to call the whole unit locked.
  */
 export function unitNodeEntriesOf(
   section: Section,
@@ -156,6 +166,7 @@ export function unitNodeEntriesOf(
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const detailById = new Map(contentDetails.map(detail => [detail.id, detail]));
   return section.activities
+    .filter(isEditableActivity)
     .filter(activity => {
       const nodeProgress = progressById.get(activity.id);
       return !nodeProgress?.hidden;

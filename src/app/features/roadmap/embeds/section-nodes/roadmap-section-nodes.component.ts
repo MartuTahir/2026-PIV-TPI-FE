@@ -27,6 +27,7 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -54,6 +55,7 @@ import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/n
 import type {
   Activity,
   Difficulty,
+  EditableActivity,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -65,6 +67,7 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import {
   activitiesOf,
+  isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
   withSubsections,
@@ -77,6 +80,7 @@ import {
   isRuleGroup,
 } from '../../domain/rule-tree';
 import {
+  connectionsWithoutBoundary,
   nodeRuleCandidates,
   prerequisitesOf,
   type RuleCandidate,
@@ -114,7 +118,10 @@ import {
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
 
-interface Editing {
+interface Editing extends Pick<
+  EditorResult,
+  'availableFrom' | 'availableUntil' | 'allowedRetries' | 'timeLimitMinutes' | 'allowedItemEffects'
+> {
   isNew: boolean;
   sectionId: string;
   nodeId?: string;
@@ -134,6 +141,8 @@ interface Editing {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
+  usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }
@@ -144,7 +153,7 @@ interface Editing {
  * first time it is edited or given rules.
  */
 type NodeRow =
-  | { readonly kind: 'node'; readonly node: Activity; readonly resource?: SectionResource }
+  | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
 /** A prerequisite of the node in focus, in course order, with the unit it lives in. */
@@ -208,6 +217,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
  * roadmap unit named after it (HU-36); the `RoadmapStore` must already be open on the cohort,
  * which `RoadmapCourseStatusComponent` does once for the whole page.
  */
+/** What the teacher leaves to make for a new reading: a file, or an HTML page. */
+export type ResourceTarget = 'file' | 'html';
+
 @Component({
   selector: 'app-roadmap-section-nodes',
   standalone: true,
@@ -219,6 +231,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericIcon,
     GenericModal,
@@ -256,11 +269,16 @@ export class RoadmapSectionNodesComponent {
   readonly canLeaveToCreate = input(false);
   /** Courses section these nodes belong to, so the page reopens it on the way back. */
   readonly courseSectionId = input('');
-  /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
-  readonly addResource = output<void>();
+  /**
+   * The teacher leaves to make the resource of a new reading, a file or an HTML page; the draft
+   * waits for them.
+   */
+  readonly addResource = output<ResourceTarget>();
 
   /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
   readonly canWrite = input(true);
+  /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
+  readonly aiEnabled = input(true);
   /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
@@ -279,6 +297,8 @@ export class RoadmapSectionNodesComponent {
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
+  /** The code of an HTML page of the section is edited in its own page: emits its content id. */
+  readonly editHtmlPage = output<string>();
 
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
@@ -314,11 +334,12 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
-   * that are not a node yet.
+   * that are not a node yet. The start/end boundaries a unit may carry (HU-64) are left out: they
+   * are created by the system, the map draws them read-only, and this list only edits nodes.
    */
   readonly rows = computed<NodeRow[]>(() => {
     const resources = this.resources();
-    const nodes = this.unit()?.activities ?? [];
+    const nodes = (this.unit()?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -723,7 +744,12 @@ export class RoadmapSectionNodesComponent {
       }
     }
     const prerequisites = new Map<string, string[]>();
-    for (const connection of this.store.connections()) {
+    // Boundary wiring (START/END) is the system's: it is not a dependency the teacher set.
+    const roadmapConnections = connectionsWithoutBoundary(
+      this.store.sections(),
+      this.store.connections(),
+    );
+    for (const connection of roadmapConnections) {
       const origins = prerequisites.get(connection.nodeDestinationId);
       if (origins) origins.push(connection.nodeOriginId);
       else prerequisites.set(connection.nodeDestinationId, [connection.nodeOriginId]);
@@ -1001,12 +1027,19 @@ export class RoadmapSectionNodesComponent {
   }
 
   prerequisiteCountFor(nodeId: string): number {
-    return this.store.connections().filter(c => c.nodeDestinationId === nodeId).length;
+    return connectionsWithoutBoundary(this.store.sections(), this.store.connections()).filter(
+      connection => connection.nodeDestinationId === nodeId,
+    ).length;
   }
 
   /** Names of what a node requires, in course order, for its «Requiere: …» line. */
   private prerequisiteNamesOf(nodeId: string): string[] {
-    const required = new Set(prerequisitesOf(this.store.connections(), nodeId));
+    const required = new Set(
+      prerequisitesOf(
+        connectionsWithoutBoundary(this.store.sections(), this.store.connections()),
+        nodeId,
+      ),
+    );
     return activitiesOf(this.store.sections())
       .filter(activity => required.has(activity.id))
       .map(activity => activity.name);
@@ -1169,6 +1202,7 @@ export class RoadmapSectionNodesComponent {
           livesPolicy: r.livesPolicy,
           available: r.available,
           iconKey: r.iconKey,
+          usesAi: r.usesAi,
         },
       });
     }
@@ -1176,7 +1210,8 @@ export class RoadmapSectionNodesComponent {
     this.cancelEditing();
     void this.router.navigate(['/challenges', 'new'], {
       queryParams: {
-        title: r.title || null,
+        // The node name is not inherited: the challenge gets its own title, which starts empty.
+        // The node is named when it is saved, after coming back.
         description: r.description || null,
         difficulty: r.difficulty ?? null,
         origin: 'course',
@@ -1191,6 +1226,11 @@ export class RoadmapSectionNodesComponent {
         returnUrl,
       },
     });
+  }
+
+  /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
+  onChallengeSelected(challengeId: string): void {
+    this.loadRetriesFromMotor(challengeId || undefined);
   }
 
   /**
@@ -1209,7 +1249,7 @@ export class RoadmapSectionNodesComponent {
    * The dialog sends the teacher to upload the resource of a new reading: keep what was typed,
    * with the files listed now so the uploaded one can be told apart, and let the page go.
    */
-  leaveToAddResource(r: EditorResult): void {
+  leaveToAddResource(r: EditorResult, target: ResourceTarget = 'file'): void {
     const e = this.editing();
     if (!e?.isNew) return;
     this.drafts.save({
@@ -1225,10 +1265,11 @@ export class RoadmapSectionNodesComponent {
         url: r.url ?? '',
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
+        usesAi: r.usesAi,
       },
     });
     this.cancelEditing();
-    this.addResource.emit();
+    this.addResource.emit(target);
   }
 
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
@@ -1260,6 +1301,7 @@ export class RoadmapSectionNodesComponent {
       livesPolicy: draft.form.livesPolicy,
       available: draft.form.available,
       iconKey: draft.form.iconKey,
+      usesAi: draft.form.usesAi,
       pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
     });
   }
@@ -1283,6 +1325,8 @@ export class RoadmapSectionNodesComponent {
   }
 
   editNode(sectionId: string, node: Activity): void {
+    // A start/end boundary has no editable type and the backend refuses its edit (HU-64).
+    if (!isEditableActivity(node)) return;
     this.editing.set({
       isNew: false,
       sectionId,
@@ -1301,6 +1345,12 @@ export class RoadmapSectionNodesComponent {
       iconKey: node.iconKey,
       contentId: node.contentId,
       difficulty: node.difficulty,
+      availableFrom: node.availableFrom,
+      availableUntil: node.availableUntil,
+      allowedRetries: node.allowedRetries,
+      timeLimitMinutes: node.timeLimitMinutes,
+      allowedItemEffects: node.allowedItemEffects,
+      usesAi: node.usesAi ?? false,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
@@ -1368,6 +1418,8 @@ export class RoadmapSectionNodesComponent {
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
+        // The new challenge decides the retries an empty field inherits.
+        this.loadRetriesFromMotor(challenge.id);
       },
       error: missing,
     });
@@ -1525,19 +1577,41 @@ export class RoadmapSectionNodesComponent {
     } else if (e.nodeId) {
       const nodeId: string = e.nodeId;
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
-      if (!current) return;
+      // A boundary has no editable type and the backend refuses its edit (HU-64).
+      if (!current || !isEditableActivity(current)) return;
       const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
-      // The rule (edited in the same dialog) travels last, on its own endpoint too.
-      const saveRules = (): void => {
-        if (r.ruleIds === undefined) {
+      // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
+      const saveAi = (): void => {
+        const usesAi = r.usesAi ?? false;
+        if (usesAi === (current.usesAi ?? false)) {
           close();
           return;
         }
-        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], close);
+        this.store.updateAiUsage(nodeId, usesAi, close);
+      };
+      const saveRules = (): void => {
+        if (r.ruleIds === undefined) {
+          saveEffects();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveEffects);
+      };
+      const saveEffects = (): void => {
+        const effects = r.allowedItemEffects;
+        const currentEffects = current.allowedItemEffects ?? [];
+        if (
+          effects === undefined ||
+          (effects.length === currentEffects.length &&
+            effects.every(effect => currentEffects.includes(effect)))
+        ) {
+          saveAi();
+          return;
+        }
+        this.store.updateItemEffects(nodeId, effects, saveAi);
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
@@ -1564,7 +1638,6 @@ function readingNodeOf(resource: SectionResource): NewActivity {
     name: resource.title,
     type: 'theory',
     isMandatory: true,
-    allowedRetries: 1,
     resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
     contentId: resource.kind === 'FILE' ? resource.id : undefined,
   };

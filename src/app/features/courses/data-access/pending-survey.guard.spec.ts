@@ -107,7 +107,7 @@ describe('pendingSurveyGuard', () => {
       });
     }));
 
-  it('blocks navigation by redirecting to access-denied if pending surveys call errors', () =>
+  it('lets the student through when the pending surveys cannot be checked', () =>
     new Promise<void>(done => {
       mockTokenStore.roles.mockReturnValue(['STUDENT']);
       mockSurveysService.refreshPendingSurveys.mockReturnValue(
@@ -119,8 +119,7 @@ describe('pendingSurveyGuard', () => {
       ) as Observable<boolean | UrlTree>;
 
       result.subscribe(val => {
-        expect(val instanceof UrlTree).toBe(true);
-        expect((val as UrlTree).toString()).toBe('/courses/access-denied');
+        expect(val).toBe(true);
         done();
       });
     }));

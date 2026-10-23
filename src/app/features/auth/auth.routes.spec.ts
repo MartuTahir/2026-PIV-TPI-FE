@@ -1,7 +1,14 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { Route, Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { AuthService } from '../../core/auth/auth.service';
+import { provideFakeI18n } from '../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AUTH_ROUTES } from './auth.routes';
+import { ForgotPasswordPageComponent } from './pages/forgot-password-page/forgot-password-page.component';
 import { InvitationPageComponent } from './pages/invitation-page/invitation-page.component';
 
 function routeAt(path: string): Route {
@@ -33,4 +40,26 @@ describe('AUTH_ROUTES', () => {
     expect(routeAt('activate').canActivate).toBeUndefined();
     expect(routeAt('reset').canActivate).toBeUndefined();
   });
+
+  for (const authenticated of [true, false]) {
+    it(`opens password recovery with an ${authenticated ? 'active' : 'absent'} session`, async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(AUTH_ROUTES),
+          provideFakeI18n(),
+          { provide: AuthService, useValue: {} },
+          {
+            provide: TokenStoreService,
+            useValue: { isAuthenticated: (): boolean => authenticated },
+          },
+        ],
+      });
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl('/forgot-password', ForgotPasswordPageComponent);
+
+      expect(TestBed.inject(Router).url).toBe('/forgot-password');
+      expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
+    });
+  }
 });
