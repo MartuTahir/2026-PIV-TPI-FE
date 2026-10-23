@@ -2806,7 +2806,8 @@
         "tooManyAttempts": "Too many attempts. Try again in a while.",
         "retryIn": "Try again in {{ seconds }} seconds.",
         "validation": "Check the email and password you entered.",
-        "network": "We couldn't reach the server. Try again."
+        "network": "We couldn't reach the server. Try again.",
+        "generic": "We couldn't sign you in. Try again."
       },
       "reasons": {
         "sessionSuperseded": "You signed in on another device, so we closed this session.",
@@ -2836,6 +2837,7 @@
         "invalid": "That code isn't the one we sent, or it expired.",
         "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
         "network": "We couldn't verify the code. Try again.",
+        "resendFailed": "We couldn't resend the code. Try again.",
         "secondaryNotVerified": "There is no verified backup address"
       },
       "done": {

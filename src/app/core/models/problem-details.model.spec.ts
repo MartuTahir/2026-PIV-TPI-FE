@@ -7,6 +7,7 @@ import {
   ApiError,
   codeToSlug,
   ERROR_MESSAGES,
+  GENERIC_ERROR_MESSAGE,
   ErrorTypeSlug,
   ProblemDetails,
   errorCodeMessageKey,
@@ -41,9 +42,29 @@ describe('ApiError message', () => {
     expect(new ApiError(p, problemTypeSlug(p)).message).toBe('El campo email es obligatorio');
   });
 
-  it('falls back to the title when there is no detail', () => {
-    const p = problem('some-unknown-type', '');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe('Raw Title');
+  it('hides the detail and the title of an error with neither a code nor an agreed type', () => {
+    const p = problem('some-unknown-type', 'Raw backend detail');
+    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(
+      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+    );
+  });
+
+  // Known gap, documented in AGENTS.md: until the dictionary is loaded an error with a code falls
+  // back to its detail rather than to a raw key. It is not a text meant to reach the person.
+  it('keeps the detail of an error with a code only while no dictionary can translate it', () => {
+    const p = toProblemDetails({
+      status: 409,
+      code: 'SOME_NEW_CODE',
+      params: {},
+      detail: 'Sin stock',
+    });
+    expect(new ApiError(p!, problemSlug(p)).message).toBe('Sin stock');
+  });
+});
+
+describe('GENERIC_ERROR_MESSAGE', () => {
+  it('mirrors the unexpected-error text of the Spanish dictionary', () => {
+    expect(GENERIC_ERROR_MESSAGE).toBe(es.errors.unexpected);
   });
 });
 
@@ -279,9 +300,13 @@ describe('resolveErrorMessage', () => {
     expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
   });
 
-  it('leaves a legacy body without a code as it was', () => {
-    const p = problem('some-unknown-type', 'Legacy detail');
-    expect(resolveErrorMessage(i18n, p, problemTypeSlug(p))).toBeUndefined();
+  it('gives a body without a code the text of its status, never its detail', () => {
+    const legacy = { ...problem('some-unknown-type', 'Legacy detail'), status: 403 };
+    expect(resolveErrorMessage(i18n, legacy, problemTypeSlug(legacy))).toBe('Forbidden text');
+    const noStatusText = problem('some-unknown-type', 'Legacy detail');
+    expect(resolveErrorMessage(i18n, noStatusText, problemTypeSlug(noStatusText))).toBe(
+      'Unexpected',
+    );
   });
 
   it('gives nothing without the i18n layer', () => {
