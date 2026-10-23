@@ -426,7 +426,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const current = roadmap.sections.find((section: Section) => section.id === sectionId);
+        // A zone at any depth is edited the same way as a unit (HU-58)
+        const current = withSubsections(roadmap.sections).find(
+          (section: Section) => section.id === sectionId,
+        );
         if (!current) {
           return throwError(
             () => new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId),
@@ -449,6 +452,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: saved.nodes.map(backendNodeToActivity),
           biome: fromBackendBiome(saved.biome),
           ...availabilityOf(saved),
+          ...(saved.parentSectionId ? { parentSectionId: saved.parentSectionId } : {}),
         };
       }),
       this.fail('updateSection'),
