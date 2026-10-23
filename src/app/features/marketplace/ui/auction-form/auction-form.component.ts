@@ -339,7 +339,13 @@ export class AuctionFormComponent {
   readonly submitted = output<AuctionFormValue>();
   readonly cancelled = output<void>();
 
-  readonly value = linkedSignal(() => this.initial() ?? emptyAuctionForm());
+  /** The values the form started with: the defaults, or the saved auction. */
+  private readonly pristine = computed(() => this.initial() ?? emptyAuctionForm());
+  readonly value = linkedSignal(() => this.pristine());
+  /** True while the form differs from the values it started with. */
+  readonly isDirty = computed(
+    () => JSON.stringify(this.value()) !== JSON.stringify(this.pristine()),
+  );
   readonly step = signal(0);
   /** Errors of the step the professor tried to leave; cleared when it passes. */
   readonly errors = signal<AuctionFormErrors>({});

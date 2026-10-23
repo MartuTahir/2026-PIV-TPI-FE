@@ -12,10 +12,12 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { textOf } from '../../../../testing/dom.testing';
+import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
+import { MARKETPLACE_ROUTES } from '../../marketplace.routes';
+import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { AuctionFormPageComponent } from './auction-form-page.component';
 
 const BASE = '/api/market/courses/C1/auctions';
@@ -202,5 +204,104 @@ describe('AuctionFormPageComponent', () => {
 
     expect(textOf(fixture)).toContain('Solo se pueden editar los borradores');
     expect(fixture.debugElement.query(By.directive(AuctionFormComponent))).toBeNull();
+  });
+  describe('leaving with unsaved changes', () => {
+    const LIST_URL = '/marketplace/manage/C1/auctions';
+
+    function confirmModal(): Element | null {
+      return elementOf(fixture).querySelector('generic-confirm-modal');
+    }
+
+    it('guards the create and edit routes', () => {
+      const flatten = (routes: typeof MARKETPLACE_ROUTES): typeof MARKETPLACE_ROUTES =>
+        routes.flatMap(route => [route, ...flatten(route.children ?? [])]);
+      const formRoutes = flatten(MARKETPLACE_ROUTES).filter(
+        route => route.component === AuctionFormPageComponent,
+      );
+
+      expect(formRoutes.map(route => route.path)).toEqual(['new', 'edit']);
+      for (const route of formRoutes) {
+        expect(route.canDeactivate ?? []).toContain(unsavedChangesGuard);
+      }
+    });
+
+    it('leaves without asking while the form is untouched', async () => {
+      await render();
+      await settle();
+
+      expect(fixture.componentInstance.canLeave(LIST_URL)).toBe(true);
+      expect(confirmModal()).toBeNull();
+    });
+
+    it('asks before leaving with changes and stays when the professor keeps editing', async () => {
+      await render();
+      await settle();
+      form().patch({ name: 'Escudo a medias' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave(LIST_URL)).toBe(false);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('Tenés cambios sin guardar. ¿Salir igual?');
+
+      fixture.componentInstance.leave.stay();
+      fixture.detectChanges();
+      expect(confirmModal()).toBeNull();
+      expect(form().value().name).toBe('Escudo a medias');
+    });
+
+    it('resumes the held navigation once the professor confirms', async () => {
+      await render();
+      await settle();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      form().patch({ name: 'Escudo a medias' });
+      fixture.componentInstance.canLeave(LIST_URL);
+      fixture.detectChanges();
+
+      fixture.componentInstance.leave.confirm();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(LIST_URL, { replaceUrl: false });
+      expect(confirmModal()).toBeNull();
+    });
+
+    it('does not count a loaded auction as a change until it is edited', async () => {
+      await render('a1');
+      http.expectOne(`${BASE}/a1`).flush({
+        id: 'a1',
+        status: 'DRAFT',
+        mode: 'VISIBLE',
+        version: 3,
+        lot: { template_id: 'shield', item_type: 'SHIELD', name: 'Escudo', configuration: {} },
+        duration_minutes: 1440,
+        final_phase_minutes: 30,
+      });
+      await settle();
+
+      expect(fixture.componentInstance.canLeave(LIST_URL)).toBe(true);
+      form().patch({ base: '40' });
+      expect(fixture.componentInstance.canLeave(LIST_URL)).toBe(false);
+      fixture.componentInstance.leave.stay();
+    });
+
+    it('does not ask after saving, even if the form still holds its values', async () => {
+      await render();
+      await settle();
+      form().patch({ name: 'Escudo del final' });
+      const navigateAfterSave = vi
+        .spyOn(TestBed.inject(Router), 'navigate')
+        .mockImplementation(() => {
+          expect(fixture.componentInstance.canLeave(LIST_URL)).toBe(true);
+          return Promise.resolve(true);
+        });
+
+      form().submitted.emit({ ...FORM, launch: 'DRAFT' });
+      http
+        .expectOne(`${BASE}/drafts`)
+        .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
+
+      expect(navigateAfterSave).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'auctions']);
+    });
   });
 });

@@ -1,9 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Observable, switchMap } from 'rxjs';
 
-import { GenericButtonStyle, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
+
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -21,6 +36,7 @@ import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { FormLeave } from '../../data-access/form-leave';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import {
   AuctionFormComponent,
@@ -43,6 +59,7 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
     ErrorStateComponent,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericPageLoading,
     ManageForbiddenStateComponent,
     OfferEditorHeadComponent,
@@ -104,10 +121,22 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
             [editing]="editing()"
             [saving]="saving()"
             (submitted)="save($event)"
-            (cancelled)="leave()"
+            (cancelled)="backToSection()"
           />
         }
       </section>
+    }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
     }
   `,
   styles: `
@@ -124,7 +153,7 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AuctionFormPageComponent {
+export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly service = inject(AuctionManageService);
   private readonly catalog = inject(CatalogManageService);
@@ -148,6 +177,15 @@ export class AuctionFormPageComponent {
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.auctionId(),
   );
+
+  private readonly form = viewChild(AuctionFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
 
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -230,7 +268,8 @@ export class AuctionFormPageComponent {
     if (this.editing()) this.saved.reload();
   }
 
-  leave(): void {
+  /** Cancel: goes back to the list, through the guard when there are changes. */
+  backToSection(): void {
     void this.router.navigate(this.sectionLink());
   }
 
@@ -242,7 +281,7 @@ export class AuctionFormPageComponent {
       next: () => {
         this.saving.set(false);
         this.toast.success(this.successMessage(value));
-        this.leave();
+        this.leave.leaveAfterSave(this.sectionLink());
       },
       error: (error: unknown) => {
         this.saving.set(false);

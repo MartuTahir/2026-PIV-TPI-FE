@@ -147,6 +147,7 @@ export const MARKETPLACE_ROUTES: Routes = [
               {
                 path: 'new',
                 title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
+                canDeactivate: [unsavedChangesGuard],
                 component: AuctionFormPageComponent,
               },
               {
@@ -159,6 +160,7 @@ export const MARKETPLACE_ROUTES: Routes = [
                     path: 'edit',
                     title: () =>
                       inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+                    canDeactivate: [unsavedChangesGuard],
                     component: AuctionFormPageComponent,
                   },
                 ],
