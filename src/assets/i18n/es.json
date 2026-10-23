@@ -2895,7 +2895,7 @@
       "accept": "Aceptar",
       "reject": "No acepto",
       "errors": {
-        "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+        "acceptFailed": "No pudimos registrar tu aceptación de los términos. Revisá tu conexión y probá de nuevo en unos segundos."
       },
       "rejectConfirm": {
         "title": "¿Rechazar los términos?",
@@ -3008,7 +3008,7 @@
       "signIn": "Iniciá sesión normalmente",
       "errors": {
         "title": "No se pudo validar la invitación",
-        "invalid": "El enlace de invitación no es válido o venció.",
+        "invalid": "El enlace de invitación no es válido o venció. Pedile una nueva invitación a quien te la envió.",
         "firstNames": "Ingresá tu nombre.",
         "lastNames": "Ingresá tu apellido.",
         "password": "Usá al menos 12 caracteres con mayúscula, minúscula y número.",
@@ -3016,7 +3016,9 @@
         "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
-        "validation": "Revisá los datos ingresados."
+        "validation": "Revisá los datos ingresados.",
+        "unavailable": "No pudimos completar este paso por un problema de conexión o del servidor. Probá de nuevo en unos minutos.",
+        "verificationUncertain": "No pudimos confirmar si se completó la verificación. Probá iniciar sesión con el correo de la invitación y tu contraseña."
       },
       "otp": {
         "title": "Verificá tu correo",
@@ -3044,7 +3046,11 @@
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
-      "httpError": "No pudimos enviar el enlace",
+      "httpError": "No pudimos enviar el enlace al correo secundario. Probá de nuevo en unos minutos.",
+      "errors": {
+        "tooManyAttempts": "Pediste el enlace varias veces seguidas. Esperá {{ minutes }} min y probá de nuevo.",
+        "generic": "Revisá que el correo esté bien escrito y probá de nuevo en unos minutos."
+      },
       "title": "Recuperar contraseña",
       "subtitle": "Te enviamos un enlace para restablecerla",
       "emailValid": "Ingresá un email válido.",
@@ -3110,9 +3116,10 @@
       "updating": "Actualizando contraseña…",
       "submit": "Restablecer contraseña",
       "errorTitle": "No pudimos restablecer la contraseña",
+      "requestNewLink": "Pedir un enlace nuevo",
       "errors": {
-        "invalidToken": "El enlace no tiene un token válido.",
-        "expiredLink": "El enlace es inválido, ya fue usado, o venció (dura 15 minutos).",
+        "invalidToken": "El enlace de recuperación está incompleto. Abrí el enlace completo del correo o pedí uno nuevo.",
+        "expiredLink": "El enlace ya se usó o venció (dura 15 minutos). Pedí uno nuevo para restablecer tu contraseña.",
         "policy": "La contraseña no cumple la política requerida.",
         "generic": "No pudimos restablecer la contraseña. Probá de nuevo."
       }
@@ -7406,7 +7413,11 @@
           "sending": "Guardando…",
           "save": "Guardar total",
           "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
-          "reasonRequired": "Contanos el motivo del cambio."
+          "reasonRequired": "Contanos el motivo del cambio.",
+          "maximumUsd": "El total no puede superar {{ maximum }}.",
+          "confirmTitle": "Confirmar nuevo total",
+          "confirmMessage": "Vas a fijar el total de {{ course }} en {{ total }}. Esto cambia lo que el curso puede gastar en IA.",
+          "confirm": "Confirmar total"
         },
         "setBudgetEmpty": "Sin curso para editar"
       },
@@ -9586,7 +9597,7 @@
       "intro": "Recibiste una invitación para matricularte en un curso. Presioná el botón para verla; no se consume nada al consultarla.",
       "loading": "Revisando…",
       "continue": "Continuar con mi invitación",
-      "invalidLink": "El enlace no tiene un token de invitación válido.",
+      "invalidLink": "El enlace de invitación está incompleto. Abrí el enlace completo del correo o pedile una nueva invitación a quien te la envió.",
       "peekFailed": "No pudimos leer la invitación. Probá de nuevo en unos minutos.",
       "kind": {
         "new": "Todavía no tenés cuenta en la plataforma. Completá tus datos y subí una foto para crearla y matricularte.",
@@ -19345,7 +19356,11 @@
         "title": "Todavía no hay resoluciones acá.",
         "description": "Las soluciones compartidas por estudiantes y docentes aparecerán acá una vez liberadas."
       },
-      "publishResolution": "Publicar resolución"
+      "publishResolution": "Publicar resolución",
+      "pageUnavailable": {
+        "title": "Esta página no tiene preguntas disponibles.",
+        "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      }
     },
     "emptyForums": {
       "title": "No hay foros disponibles",
@@ -20092,7 +20107,65 @@
       "validationSummary": "Revisá los errores antes de continuar:",
       "successToastTitle": "Publicación creada",
       "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
-      "successResolutionBody": "Tu resolución ha sido publicada con éxito."
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
+      "challengesLoading": "Cargando desafíos completados…",
+      "challengesFailure": "No pudimos cargar los desafíos. Podés reintentar o ingresar el identificador del desafío.",
+      "titleCount": "{{ count }}/{{ max }} caracteres"
+    },
+    "questionEditor": {
+      "heading": "Hacer una pregunta",
+      "back": "Volver a la comunidad",
+      "forumContext": "Publicar en",
+      "titleLabel": "Título (obligatorio)",
+      "titleHint": "Entre 10 y 255 caracteres. Contá qué necesitás resolver.",
+      "bodyLabel": "Pregunta (obligatoria)",
+      "bodyHint": "Usá Markdown para explicar el problema, lo que intentaste y el resultado esperado. Hasta 30.000 caracteres.",
+      "tagsLabel": "Etiquetas (obligatorias)",
+      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "selectedTags": "Etiquetas de la pregunta",
+      "write": "Escribir",
+      "preview": "Vista previa",
+      "previewEmpty": "Escribí tu pregunta para ver la vista previa.",
+      "suggestions": "Elegí una sugerencia o escribí una etiqueta nueva.",
+      "tagsLoading": "Buscando etiquetas…",
+      "tagsFailure": "No pudimos cargar las sugerencias. Podés escribir tus etiquetas o reintentar.",
+      "retry": "Reintentar",
+      "publish": "Publicar pregunta",
+      "publishing": "Publicando…",
+      "loading": "Cargando la comunidad…",
+      "readOnly": "Esta comunidad es de solo lectura. Podés consultar las preguntas, pero no publicar nuevas.",
+      "forumUnavailable": "Este foro no está disponible para publicar. Volvé a la comunidad y elegí un foro activo.",
+      "forbidden": "No tenés permiso para publicar en esta comunidad. Consultá con el equipo docente.",
+      "leaveTitle": "¿Salir sin publicar?",
+      "leaveMessage": "Vas a perder el contenido de esta pregunta.",
+      "leaveConfirm": "Salir sin publicar",
+      "leaveCancel": "Seguir escribiendo",
+      "validation": {
+        "summary": "Revisá los campos marcados antes de publicar.",
+        "title": "Ingresá un título de entre 10 y 255 caracteres, sin caracteres nulos.",
+        "body": "Ingresá una pregunta de hasta 30.000 caracteres, sin caracteres nulos.",
+        "tags": "Ingresá entre 1 y 5 etiquetas. Cada una debe tener entre 1 y 50 caracteres válidos.",
+        "serverField": "El servidor no aceptó este campo. Revisalo y volvé a publicar."
+      },
+      "errors": {
+        "offline": "No hay conexión. Tu pregunta sigue acá; revisá tu conexión y volvé a publicar.",
+        "session": "Tu sesión venció. Iniciá sesión para publicar.",
+        "forbidden": "Ya no tenés permiso para publicar. Tu pregunta sigue acá; consultá con el equipo docente.",
+        "notFound": "Este foro ya no está disponible. Copiá tu pregunta y volvé a la comunidad para elegir otro.",
+        "conflict": "El foro cambió o fue archivado. Copiá tu pregunta y volvé a la comunidad.",
+        "readOnly": "La comunidad pasó a solo lectura. Tu pregunta sigue acá para que puedas copiarla.",
+        "invalid": "No pudimos validar la pregunta. Revisá el título, el contenido y las etiquetas y volvé a publicar.",
+        "tooMany": "Hiciste varios intentos seguidos. Esperá un momento y volvé a publicar.",
+        "unavailable": "La comunidad no está disponible en este momento. Tu pregunta sigue acá; volvé a intentar en unos minutos.",
+        "server": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "contract": "No pudimos comunicarnos con la comunidad. Tu pregunta sigue acá; volvé a intentar más tarde.",
+        "unexpected": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "serverField": "Revisá este campo y volvé a intentar."
+      },
+      "newTags": "Podés crear una etiqueta nueva escribiéndola en el campo."
+    },
+    "author": {
+      "unknown": "Autor desconocido"
     }
   },
   "homeSummary": {
@@ -20365,7 +20438,8 @@
       "noSnapshots": "No hay capturas de texto para mostrar.",
       "play": "Reproducir",
       "pause": "Pausar",
-      "progress": "Avance de la respuesta"
+      "progress": "Avance de la respuesta",
+      "purged": "Las fotos del texto ya no se conservan: se vaciaron el {{ date }}, cuando la integridad del intento quedó resuelta."
     }
   },
   "npcDialogue": {
