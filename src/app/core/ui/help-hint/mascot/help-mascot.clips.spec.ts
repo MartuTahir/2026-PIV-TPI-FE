@@ -22,9 +22,26 @@ describe('help mascot clips', () => {
       idle: 'CharacterArmature|Idle',
       greet: 'CharacterArmature|Wave',
       hop: 'CharacterArmature|Jump',
-      cheer: 'CharacterArmature|Wave',
+      cheer: 'CharacterArmature|Yes',
       sig: 'CharacterArmature|Wave',
     });
+  });
+
+  it('jumps with the air and landing clips when the jump comes split in three (cactoro...)', () => {
+    const names = [
+      'CharacterArmature|Idle',
+      'CharacterArmature|Jump',
+      'CharacterArmature|Jump_Idle',
+      'CharacterArmature|Jump_Land',
+      'CharacterArmature|Yes',
+    ];
+
+    const roles = resolveClipRoles(names);
+
+    // `Jump` alone is only the take-off: it is not used.
+    expect(roles.hop).toBeUndefined();
+    expect(roles.air).toBe('CharacterArmature|Jump_Idle');
+    expect(roles.land).toBe('CharacterArmature|Jump_Land');
   });
 
   it('picks the clips of a flying pet (ghost, demon, dragon...)', () => {
@@ -63,23 +80,34 @@ describe('help mascot clips', () => {
     expect(roles.greet).toBe('RobotArmature|Robot_Wave');
   });
 
-  it('uses only what the model has: the fox eats, it does not wave', () => {
-    const names = ['Attack', 'Death', 'Eating', 'Gallop', 'Idle', 'Idle_2', 'Jump_ToIdle', 'Walk'];
+  it('uses only what the model has: the fox jumps and gallops on its legs, it does not wave', () => {
+    const names = [
+      'Attack',
+      'Death',
+      'Eating',
+      'Gallop',
+      'Gallop_Jump',
+      'Idle',
+      'Idle_2',
+      'Jump_ToIdle',
+      'Walk',
+    ];
 
     const roles = resolveClipRoles(names);
 
     expect(roles.idle).toBe('Idle');
     expect(roles.hop).toBe('Jump_ToIdle');
+    expect(roles.cheer).toBe('Gallop_Jump');
     expect(roles.sig).toBe('Eating');
+    expect(roles.fidget).toBe('Idle_2');
     expect(roles.greet).toBeUndefined();
-    expect(roles.cheer).toBeUndefined();
   });
 
   it('works with a model that has a single idle-like clip, or none at all', () => {
     expect(resolveClipRoles(['Bat_Attack', 'Bat_Flying', 'Bat_Hit'])).toEqual({
       idle: 'Bat_Flying',
     });
-    expect(resolveClipRoles(['jump', 'walk'])).toEqual({ hop: 'jump', cheer: 'jump' });
+    expect(resolveClipRoles(['jump', 'walk'])).toEqual({ hop: 'jump' });
     expect(resolveClipRoles([])).toEqual({});
   });
 });

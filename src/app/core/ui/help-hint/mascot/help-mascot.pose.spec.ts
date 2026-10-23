@@ -1,4 +1,4 @@
-import { ClipRole, MascotMotion, PetType } from './help-mascot.pose';
+import { ClipRole, MascotMotion, PetType, cheerOf } from './help-mascot.pose';
 
 /** A motion with a fixed random source, so every run is the same. */
 function motionOf(
@@ -70,6 +70,25 @@ describe('MascotMotion', () => {
       expect(motion.gone).toBe(true);
     });
 
+    it('looks towards the pop: right when the button is on its left, left when it is on its right', () => {
+      const buttonOnTheLeft = motionOf('cactoro', 'ground');
+      const buttonOnTheRight = motionOf('cactoro', 'ground');
+      buttonOnTheLeft.enter(0, { x: -1, y: 0 });
+      buttonOnTheRight.enter(0, { x: 1, y: 0 });
+
+      expect(buttonOnTheLeft.update(0.7).yaw).toBeGreaterThan(0.2);
+      expect(buttonOnTheRight.update(0.7).yaw).toBeLessThan(-0.2);
+    });
+
+    it('a ground pet stands on the floor: it breathes but does not float', () => {
+      const motion = settled('cactoro', 'ground');
+
+      // Before its first gesture (a peck at 5.7 s with this random source), it only breathes.
+      const heights = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5].map(time => motion.update(time).y);
+
+      expect(Math.max(...heights.map(Math.abs))).toBeLessThan(0.02);
+    });
+
     it('is gone at once when it leaves without having entered', () => {
       const motion = motionOf('fox', 'ground');
 
@@ -92,8 +111,8 @@ describe('MascotMotion', () => {
 
   describe('reactions', () => {
     it('hops: rises above where it was resting and asks for the jump clip', () => {
-      const withHop = settled('fox', 'ground');
-      const without = settled('fox', 'ground');
+      const withHop = settled('cactoro', 'ground');
+      const without = settled('cactoro', 'ground');
       withHop.hop(1);
 
       const hopping = withHop.update(1 + 0.225);
@@ -101,6 +120,48 @@ describe('MascotMotion', () => {
 
       expect(hopping.y - resting.y).toBeGreaterThan(0.08);
       expect(withHop.takeClipRequests()).toEqual([{ role: 'hop', cap: 0.9 }]);
+    });
+
+    it('crouches before it jumps and squashes when it lands, like a game character', () => {
+      const motion = settled('cactoro', 'ground');
+      motion.hop(1);
+
+      const crouching = motion.update(1.06);
+      const landing = motion.update(1.47);
+
+      expect(crouching.squashY).toBeLessThan(0.95);
+      expect(landing.squashY).toBeLessThan(0.95);
+    });
+
+    it('plays the air and landing clips of a split jump when the body reaches each part', () => {
+      const motion = settled('cactoro', 'ground');
+      motion.setClipRoles(new Set<ClipRole>(['idle', 'air', 'land']));
+      motion.hop(1);
+      motion.takeClipRequests();
+
+      motion.update(1.15);
+      const inTheAir = motion.takeClipRequests();
+      motion.update(1.47);
+      const touchingDown = motion.takeClipRequests();
+
+      expect(inTheAir.map(request => request.role)).toEqual(['air']);
+      expect(touchingDown.map(request => request.role)).toEqual(['land']);
+    });
+
+    it('the fox jumps with its own clip, legs and all, and the body adds no jump', () => {
+      const fox = settled('fox', 'ground');
+      const rest = settled('fox', 'ground');
+      fox.setClipRoles(new Set<ClipRole>(['idle', 'hop']));
+      rest.setClipRoles(new Set<ClipRole>(['idle', 'hop']));
+      fox.hop(1);
+
+      const jumping = fox.update(1.3);
+      const still = rest.update(1.3);
+
+      // The whole clip plays: it lands and goes back to rest by itself.
+      expect(fox.takeClipRequests()).toEqual([{ role: 'hop', cap: 1.4 }]);
+      expect(jumping.y).toBe(still.y);
+      expect(jumping.squashY).toBe(still.squashY);
     });
 
     it('the bat rises softly: it does not squash or stretch', () => {
@@ -131,6 +192,34 @@ describe('MascotMotion', () => {
       expect(rollTurn).toBeGreaterThan(Math.PI * 0.9);
       expect(pitchTurn).toBeGreaterThan(Math.PI * 0.9);
       expect(drone.update(at).spin).toBeGreaterThan(1);
+    });
+
+    it('each pet has its own celebration, not the same turn for all', () => {
+      expect(cheerOf('cactoro', 'ground')).toBe('hooray');
+      expect(cheerOf('robot', 'ground')).toBe('dance');
+      expect(cheerOf('fox', 'ground')).toBe('clip');
+      expect(cheerOf('dragon', 'fly')).toBe('loop');
+      expect(cheerOf('ninja', 'ground')).toBe('flip');
+      expect(cheerOf('ghost', 'fly')).toBe('spin');
+      // A pet with no celebration of its own jumps for joy, or loops if it flies.
+      expect(cheerOf('somebody', 'ground')).toBe('hooray');
+      expect(cheerOf('somebody', 'fly')).toBe('loop');
+    });
+
+    it('a jump of joy says "yes!" once it lands, not while it is in the air', () => {
+      const motion = settled('cactoro', 'ground');
+      motion.setClipRoles(new Set<ClipRole>(['idle', 'air', 'land', 'cheer']));
+
+      motion.cheer(1);
+      const atStart = motion.takeClipRequests();
+      motion.update(1.25);
+      const inTheAir = motion.takeClipRequests();
+      motion.update(1.7);
+      const landed = motion.takeClipRequests();
+
+      expect(atStart).toEqual([]);
+      expect(inTheAir.map(request => request.role)).toEqual(['air']);
+      expect(landed.map(request => request.role)).toEqual(['land', 'cheer']);
     });
 
     it('asks for the cheer clip', () => {

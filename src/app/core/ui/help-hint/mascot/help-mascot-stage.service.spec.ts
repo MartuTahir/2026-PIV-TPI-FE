@@ -152,7 +152,8 @@ describe('HelpMascotStage', () => {
   it('passes the greeting and the reactions to the renderer as clip requests', async () => {
     configure(fakeRenderer(new Set<ClipRole>(['idle', 'greet', 'hop', 'cheer'])));
     const stage = TestBed.inject(HelpMascotStage);
-    await stage.show(request('fox'));
+    // The robot hops and dances the standard way: its clips are asked for right away.
+    await stage.show(request('robot'));
     clock = 10.1;
     stage.advance(clock);
     const greeting = lastDraw()[1];

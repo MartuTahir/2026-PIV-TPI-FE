@@ -11,12 +11,33 @@ import type { ClipRole } from './help-mascot.pose';
 const ROLE_PATTERNS: Readonly<Record<ClipRole, readonly RegExp[]>> = {
   idle: [/^(flying_idle|idle|robot_idle|robot_standing|stand|bat_flying)$/i],
   greet: [/^(wave|robot_wave)$/i, /^yes$/i],
-  hop: [/^(jump|robot_jump|jump_toidle)$/i, /^(yes|robot_yes)$/i],
-  cheer: [/^robot_dance$/i, /^(wave|robot_wave)$/i, /^fast_flying$/i, /^jump$/i],
+  hop: [/^(jump|robot_jump)$/i, /^jump_toidle$/i, /^(yes|robot_yes)$/i],
+  // A jump split in three clips (take-off, in the air, landing): the air and landing parts
+  // follow the jump of the body, phase by phase.
+  air: [/^jump_idle$/i],
+  land: [/^jump_land$/i],
+  cheer: [
+    /^robot_dance$/i,
+    /^fast_flying$/i,
+    /^(yes|robot_yes)$/i,
+    /^(wave|robot_wave)$/i,
+    /^gallop_jump$/i,
+  ],
   sig: [/^(wave|robot_wave|robot_thumbsup)$/i, /^eating$/i, /^(no|robot_no)$/i, /^yes$/i],
+  // A second rest pose, played now and then so the pet does not stand like a statue.
+  fidget: [/^(idle_2|idle_2_headlow|idle_headlow)$/i],
 };
 
-const ROLES: readonly ClipRole[] = ['idle', 'greet', 'hop', 'cheer', 'sig'];
+const ROLES: readonly ClipRole[] = [
+  'idle',
+  'greet',
+  'hop',
+  'air',
+  'land',
+  'cheer',
+  'sig',
+  'fidget',
+];
 
 /** Clip name without its armature prefix. */
 export function shortClipName(name: string): string {
@@ -39,5 +60,8 @@ export function resolveClipRoles(names: readonly string[]): Partial<Record<ClipR
       }
     }
   }
+  // In a split jump, `Jump` is only the take-off: played alone it ends right after leaving the
+  // floor and looks like a stumble. Those models jump with their air and landing clips instead.
+  if (resolved.air && resolved.land) delete resolved.hop;
   return resolved;
 }

@@ -43,7 +43,8 @@ const PETS: Readonly<Record<string, PetSpec>> = {
   drone: glb('Drone.glb', 'fly'),
   ghost: glb('Ghost.glb', 'fly', 1.0),
   demon: glb('Demon.glb', 'fly'),
-  bat: glb('Bat.glb', 'fly'),
+  // Its wings spread wide: at the standard size it looked bigger than the other pets.
+  bat: glb('Bat.glb', 'fly', 0.85),
   alpaking: glb('Alpaking.glb', 'fly'),
   dragon: glb('Dragon.glb', 'fly', 1.15),
   owl: {
@@ -51,7 +52,8 @@ const PETS: Readonly<Record<string, PetSpec>> = {
     url: null,
     size: 1.2,
   },
-  fox: glb('Fox.glb', 'ground'),
+  // A long animal seen from the front: fitted by its length it looked tiny next to the others.
+  fox: glb('Fox.glb', 'ground', 1.5),
   robot: glb('Robot.glb', 'ground'),
   alien: glb('AlienPet2.glb', 'ground'),
   cactoro: glb('Cactoro.glb', 'ground'),
