@@ -97,6 +97,54 @@ preview, 40rem breakpoint) has no runnable RED in jsdom and was checked structur
 `/impeccable audit`, manual keyboard, screen reader and 320px passes, and an unsaved-changes guard
 on the auction form.
 
+## Follow-up tasks (second worker, 2026-10-23)
+
+Route: inline, single writer (dispatched Orca worker). The a11y mapping (more than 5 lookups over
+11 screens) went to one read-only explorer; its findings were spot-checked before fixing. Writes
+stayed inline because each item touches files the previous items already loaded.
+
+- [x] **PM-7 Unsaved-changes guard on the auction form** — reuses the marketplace `FormLeave`
+      helper (same as goals and offers) and the core `unsavedChangesGuard` on the `new` and
+      `:auctionId/edit` routes; `GenericConfirmModal` destructive with the `marketplace.unsavedLeave`
+      keys; a save leaves without asking; `AuctionFormComponent.isDirty` compares with the values
+      it started with (defaults or the saved auction).
+- [x] **PM-8 Accessibility pass** — header/nav, Tienda, Metas, Análisis, Subastas list/detail/form.
+- [x] **PM-9 Honest tests for PM-1 and the view helpers** — strengthened and mutation-checked.
+- [x] **PM-10 `/impeccable audit`** — not available: the Impeccable skill is not installed in this
+      environment (no skill under `~/.claude` or the repo, no `impeccable` binary), so the audit was
+      not run.
+
+| Task  | Status  | Commit    | Evidence                                                                                                                                                                                                                                                                                                    |
+| ----- | ------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PM-7  | done    | b4f6ad629 | RED: page spec failed to compile (no `canLeave`/`leave`); GREEN 19/19. Mutation: `isDirty` forced false failed 3 specs; removing the `new` route guard failed the route spec (an `expect(undefined).toContain(...)` passed silently in vitest, so the spec now asserts on `canDeactivate ?? []`).           |
+| PM-8  | done    | bb547dfb6 | Specs first, 7 RED then GREEN: step focus, single top heading while loading (kit `GenericTitle` is `role="heading"`), preview card `h3`, auctions view toggle name, sales offer count status, no duplicate Metas range region, Tienda list `h2`. Heading spec re-checked by removing `[level]="2"` (fails). |
+| PM-9  | done    | 10eff9fff | 13 new assertions (card view actions/bids/labels/base, date and duration formats, header fallbacks, switcher while loading, course switch keeping each section). All 13 failed with the covered code broken, then restored. The link test found the course id encoded twice in the header tabs (fixed).     |
+| PM-10 | not run | —         | Impeccable not installed.                                                                                                                                                                                                                                                                                   |
+
+PM-8 findings fixed: auction form focus lost when the step changes (now the opened step or its
+first invalid field); two top headings on the form page while templates load (`GenericPageLoading`
+defaults to level 1); Tienda list card `h3` under the `h1` (now `h2`); auction preview name `h2`
+beside its own section heading (now `h3`) and truncated names get a `title`; `GenericSearchField`
+clear button kept the kit's Spanish default (now `marketplace.manage.clearSearch`); auctions view
+toggle named "Subastas" (now `marketplace.professor.auctions.viewLabel`); Metas range announced
+twice (pager directive + local region; the local region is gone); sales offer search had no count
+announcement (`salesSummary.offers.countOne/countMany` in a `role="status"` line).
+
+Checked and left as is: one sr-only `h1` per section with `aria-current` tabs; translated pager,
+table, select and radio labels; `aria-busy` lists with hidden skeletons; status always carries text;
+no clickable `div`s or `tabindex > 0`; the schedule modal imports `OverlayFocusDirective`; the only
+transition (auction card) is disabled under `prefers-reduced-motion`; 320px reflow (frame column
+collapses at 40rem, grids use `min(100%, …)`).
+
+Not done, with reason: the auction duration days/hours inputs are not marked invalid and the
+template error line is not linked to `GenericOptionCards` — both are the kit gaps already tagged
+`TODO(ui-kit#pending)` below (no ui-kit issues in this run). Tienda card view keeps the kit's fixed
+`h3` in `GenericOfferCard` (new `TODO(ui-kit#pending)`). Manual keyboard, screen reader and 320px
+passes in a real browser were not run (jsdom only).
+
+Final check: marketplace specs 111 files, 1885 tests passed; `npm run check:fast` on the branch diff
+printed `[check:fast] OK`.
+
 ## Gaps (reported)
 
 ### TODO(backend)
@@ -119,7 +167,10 @@ on the auction form.
 - `GenericOptionCards` has no `error` input: the "Elegí una plantilla base." line is a local alert.
 - No kit duration field (days + hours with one error): two `GenericInput` in a fieldset with a
   local error line.
+- `GenericOfferCard` names the offer with a fixed `<h3>` and has no heading level input, so the
+  Tienda card view skips `h2` under the page `h1`.
 
 ## Next step
 
-Human review; the backend endpoints listed under Gaps.
+Human review; the backend endpoints listed under Gaps; `/impeccable audit` and manual keyboard,
+screen reader and 320px passes once Impeccable and a browser session are available.
