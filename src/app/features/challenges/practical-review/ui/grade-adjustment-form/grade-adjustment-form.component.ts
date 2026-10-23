@@ -66,37 +66,7 @@ const KEY = 'practicalReview.code.review.grade';
       </generic-callout>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    .grade {
-      display: grid;
-      gap: var(--space-3);
-      padding-top: var(--space-3);
-      border-top: 1px solid var(--tpi-border);
-    }
-    .grade-title {
-      margin: 0;
-      font-size: var(--fs-body);
-      font-weight: 600;
-    }
-    .facts {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-4);
-      margin: 0;
-    }
-    .fact dt {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .fact dd {
-      margin: 0;
-      font-weight: 600;
-    }
-  `,
+  styleUrl: './grade-adjustment-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradeAdjustmentFormComponent {

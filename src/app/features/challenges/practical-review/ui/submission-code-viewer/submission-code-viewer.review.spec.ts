@@ -470,6 +470,20 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(component().adjustQuality()).toBe('');
     });
 
+    it('renders a single grade form even though two modals declare it', () => {
+      setup(true, { draft: null, published: withDraft.published });
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('app-grade-adjustment-form').length).toBe(0);
+
+      component().openAdjust();
+      flush();
+      expect(host.querySelectorAll('app-grade-adjustment-form').length).toBe(1);
+      const ids = Array.from(host.querySelectorAll('[id]')).map(element => element.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
     it('cannot adjust without a published round', () => {
       setup(true, withDraft);
 
