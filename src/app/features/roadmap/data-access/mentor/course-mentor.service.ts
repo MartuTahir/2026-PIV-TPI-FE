@@ -1,8 +1,12 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { firstValueFrom, map, type Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { cleanMentorName, type MentorLook, sanitizeMentorLook } from '../../domain/npc/mentor-look';
 
 /** The course's guide character (HU-69, T-69.2). Null fields keep the defaults. */
@@ -30,6 +34,7 @@ interface BackendCourseMentor {
 @Injectable({ providedIn: 'root' })
 export class CourseMentorService {
   /** Optional like the avatar's: without HTTP (unit tests) the course keeps Hernán. */
+  private readonly logger = inject(LoggerService);
   private readonly http = inject(HttpGenericService, { optional: true });
 
   /**
@@ -40,8 +45,15 @@ export class CourseMentorService {
   async mentorOf(courseCohortId: string): Promise<CourseMentor> {
     if (!this.http || !courseCohortId) return DEFAULT_COURSE_MENTOR;
     try {
-      return await firstValueFrom(this.fetch(courseCohortId));
-    } catch {
+      return await firstValueFrom(this.fetch(courseCohortId, true));
+    } catch (error: unknown) {
+      const status =
+        error instanceof ApiError
+          ? error.problem.status
+          : typeof error === 'object' && error !== null && 'status' in error
+            ? error.status
+            : undefined;
+      this.logger.error('Course mentor unavailable; using the default guide', { status });
       return DEFAULT_COURSE_MENTOR;
     }
   }
@@ -49,11 +61,15 @@ export class CourseMentorService {
   /**
    * The course's guide, as an observable for the teacher's editor (errors reach the caller).
    * @param courseCohortId course-cohort
+   * @param quiet the world handles a failed optional read with its default guide
    * @returns name and look
    */
-  fetch(courseCohortId: string): Observable<CourseMentor> {
+  fetch(courseCohortId: string, quiet = false): Observable<CourseMentor> {
     return this.requireHttp()
-      .get<ApiResponse<BackendCourseMentor>>(mentorUrl(courseCohortId))
+      .get<ApiResponse<BackendCourseMentor>>(
+        mentorUrl(courseCohortId),
+        quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : undefined,
+      )
       .pipe(map(response => fromBackend(response.data)));
   }
 

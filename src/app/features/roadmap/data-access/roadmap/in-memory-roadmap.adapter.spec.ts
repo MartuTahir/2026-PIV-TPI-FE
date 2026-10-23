@@ -783,4 +783,255 @@ describe('InMemoryRoadmapAdapter', () => {
     expect(kept.contentId).toBe('mat-1');
     expect(unlinked.contentId).toBeUndefined();
   });
+
+  describe('drag and drop of the map', () => {
+    it('exchanges the place of two siblings and keeps the rest of the unit', async () => {
+      const section = seed.sections.find(candidate => candidate.activities.length >= 2);
+      if (!section) throw new Error('seed without a unit of two nodes');
+      const [first, second, third] = section.activities;
+      const before = section.activities.map(activity => activity.id);
+
+      await firstValueFrom(
+        adapter.swapActivityOrder(COURSE_SEED_ID, section.id, first.id, second.id),
+      );
+
+      const after = (await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).sections.find(
+        candidate => candidate.id === section.id,
+      );
+      const ids = after?.activities.map(activity => activity.id) ?? [];
+      expect(ids.slice(0, 2)).toEqual([second.id, first.id]);
+      if (third) expect(ids.slice(2)).toEqual(before.slice(2));
+      expect(after?.activities.map(activity => activity.sortOrder)).toEqual(
+        ids.map((_, index) => index + 1),
+      );
+    });
+
+    it('moves a node to the end of another unit and renumbers both', async () => {
+      const [origin, target] = seed.sections;
+      const moving = origin.activities[0];
+      if (!moving) throw new Error('seed without nodes');
+
+      await firstValueFrom(adapter.moveActivityToSection(COURSE_SEED_ID, moving.id, target.id));
+
+      const roadmap = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      const from = roadmap.sections.find(section => section.id === origin.id);
+      const to = roadmap.sections.find(section => section.id === target.id);
+      expect(from?.activities.some(activity => activity.id === moving.id)).toBe(false);
+      expect(to?.activities.at(-1)?.id).toBe(moving.id);
+      expect(to?.activities.map(activity => activity.sortOrder)).toEqual(
+        to?.activities.map((_, index) => index + 1),
+      );
+    });
+
+    it('rejects a node moved to a unit of another roadmap', async () => {
+      const moving = seed.sections[0].activities[0];
+      if (!moving) throw new Error('seed without nodes');
+
+      const err = await failure(
+        firstValueFrom(adapter.moveActivityToSection(COURSE_SEED_ID, moving.id, 'missing-unit')),
+      );
+
+      expect(err.status).toBe(404);
+    });
+
+    it('edits the type, label and visibility of a typed relation', async () => {
+      const [source, target] = nodeIds;
+      const created = await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: source,
+          targetId: target,
+          relationType: 'RECOMMENDS',
+        }),
+      );
+
+      const updated = await firstValueFrom(
+        adapter.updateRelation(COURSE_SEED_ID, created.id, {
+          relationType: 'RELATED_TO',
+          label: 'Se lee junto',
+          visible: false,
+        }),
+      );
+
+      expect(updated).toMatchObject({
+        relationType: 'RELATED_TO',
+        label: 'Se lee junto',
+        visible: false,
+      });
+    });
+
+    it('refuses to turn a relation into a requires: it belongs to the rules', async () => {
+      const [source, target] = nodeIds;
+      const created = await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: source,
+          targetId: target,
+          relationType: 'RECOMMENDS',
+        }),
+      );
+
+      const err = await failure(
+        firstValueFrom(
+          adapter.updateRelation(COURSE_SEED_ID, created.id, { relationType: 'REQUIRES' }),
+        ),
+      );
+
+      expect(err.status).toBe(400);
+    });
+  });
+
+  describe('typed relations (HU-65)', () => {
+    const informativeTypes = ['RECOMMENDS', 'BELONGS_TO', 'PART_OF', 'RELATED_TO'] as const;
+
+    it('creates and removes a relation of each informative type', async () => {
+      const [origin, target] = nodeIds;
+
+      for (const relationType of informativeTypes) {
+        const created = await firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: origin,
+            targetId: target,
+            relationType,
+          }),
+        );
+
+        expect(created).toMatchObject({
+          sourceId: origin,
+          targetId: target,
+          relationType,
+          visible: true,
+          affectsUnlock: false,
+        });
+
+        const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+        expect(saved.relations?.map(relation => relation.id)).toContain(created.id);
+
+        await firstValueFrom(adapter.removeRelation(COURSE_SEED_ID, created.id));
+
+        const afterRemoval = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+        expect(afterRemoval.relations?.map(relation => relation.id)).not.toContain(created.id);
+      }
+    });
+
+    it('keeps the same pair once per type', async () => {
+      const [origin, target] = nodeIds;
+
+      await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: origin,
+          targetId: target,
+          relationType: 'RECOMMENDS',
+        }),
+      );
+      // A different type between the same pair is a different edge.
+      await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: origin,
+          targetId: target,
+          relationType: 'RELATED_TO',
+        }),
+      );
+
+      const err = await failure(
+        firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: origin,
+            targetId: target,
+            relationType: 'RECOMMENDS',
+          }),
+        ),
+      );
+
+      expect(err.status).toBe(409);
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(
+        saved.relations?.filter(
+          relation => relation.sourceId === origin && relation.targetId === target,
+        ),
+      ).toHaveLength(2);
+    });
+
+    it('refuses requires: it is created from the node rules, not as a relation', async () => {
+      const [origin, target] = nodeIds;
+
+      const err = await failure(
+        firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: origin,
+            targetId: target,
+            relationType: 'REQUIRES',
+          }),
+        ),
+      );
+
+      expect(err.status).toBe(400);
+    });
+
+    it('rejects a type outside the catalog', async () => {
+      const [origin, target] = nodeIds;
+
+      const err = await failure(
+        firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: origin,
+            targetId: target,
+            relationType: 'depends_on' as never,
+          }),
+        ),
+      );
+
+      expect(err.status).toBe(400);
+    });
+
+    it('rejects a self loop and endpoints of another level', async () => {
+      const [origin, target] = nodeIds;
+      const sectionId = seed.sections[0].id;
+
+      const self = await failure(
+        firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: origin,
+            targetId: origin,
+            relationType: 'RECOMMENDS',
+          }),
+        ),
+      );
+      const crossLevel = await failure(
+        firstValueFrom(
+          adapter.addRelation(COURSE_SEED_ID, {
+            sourceId: sectionId,
+            targetId: target,
+            relationType: 'PART_OF',
+          }),
+        ),
+      );
+
+      expect(self.status).toBe(400);
+      expect(crossLevel.status).toBe(400);
+    });
+
+    it('answers 404 when removing a relation that does not exist', async () => {
+      const err = await failure(
+        firstValueFrom(adapter.removeRelation(COURSE_SEED_ID, 'rel-does-not-exist')),
+      );
+
+      expect(err.status).toBe(404);
+    });
+
+    it('persists the relations with the roadmap, so they survive a reload', async () => {
+      const [origin, target] = nodeIds;
+      const created = await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: origin,
+          targetId: target,
+          relationType: 'BELONGS_TO',
+        }),
+      );
+
+      const reloaded = await firstValueFrom(
+        new InMemoryRoadmapAdapter().getRoadmap(COURSE_SEED_ID),
+      );
+
+      expect(reloaded.relations?.map(relation => relation.id)).toEqual([created.id]);
+    });
+  });
 });

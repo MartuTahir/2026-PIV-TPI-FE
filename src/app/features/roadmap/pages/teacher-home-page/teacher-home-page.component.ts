@@ -12,7 +12,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericIcon,
-  GenericSkeleton,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -49,7 +49,7 @@ interface TeacherCourse extends CourseOverview {
     GenericCard,
     GenericEmptyState,
     GenericIcon,
-    GenericSkeleton,
+    GenericSpinner,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
