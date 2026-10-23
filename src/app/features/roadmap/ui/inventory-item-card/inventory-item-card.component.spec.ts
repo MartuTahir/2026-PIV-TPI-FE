@@ -68,15 +68,22 @@ describe('InventoryItemCardComponent', () => {
   });
 
   it.each([
-    ['AVAILABLE', 'success'],
-    ['EQUIPPED', 'primary'],
-    ['RESERVED', 'gold'],
-    ['CONSUMED', 'neutral'],
-  ] as const)('maps %s status to tone "%s"', (status, expectedTone) => {
+    ['AVAILABLE', 'tpi-badge tpi-badge-success tpi-sm', true],
+    ['EQUIPPED', 'tpi-badge tpi-badge-primary tpi-sm', true],
+    ['RESERVED', 'tpi-badge tpi-badge-gold tpi-sm', true],
+    ['CONSUMED', 'tpi-badge tpi-badge-outline tpi-sm', false],
+    ['LEGACY_UNKNOWN', 'tpi-badge tpi-badge-outline tpi-sm', false],
+  ] as const)('renders the %s badge with its family look', (status, classes, hasIcon) => {
     const fixture = render(item({ status }));
-    expect((fixture.componentInstance as unknown as { tone: () => string }).tone()).toBe(
-      expectedTone,
+    const badge = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'generic-badge .tpi-badge',
     );
+    expect(
+      Array.from(badge?.classList ?? [])
+        .sort()
+        .join(' '),
+    ).toBe(classes);
+    expect(badge?.querySelector('generic-icon') !== null).toBe(hasIcon);
   });
 
   it('renders no action button: the card is read-only', () => {

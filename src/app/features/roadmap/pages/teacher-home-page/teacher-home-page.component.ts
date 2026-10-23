@@ -11,10 +11,12 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericIcon,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { StatusView, statusView } from '../../../../core/ui/status/status-tone';
 import { CohortStatus, MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -46,6 +48,7 @@ interface TeacherCourse extends CourseOverview {
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericIcon,
     GenericSkeleton,
     TPipe,
   ],
@@ -123,18 +126,9 @@ export class TeacherHomePageComponent {
     return this.i18n.has(key) ? key : status;
   }
 
-  protected statusTone(status: CohortStatus): 'success' | 'neutral' {
-    switch (status) {
-      case 'ACTIVE':
-        return 'success';
-      case 'DRAFT':
-      default:
-        return 'neutral';
-    }
-  }
-
-  protected statusAppearance(status: CohortStatus): 'outline' | 'soft' {
-    return status === 'DRAFT' ? 'outline' : 'soft';
+  /** Tone, appearance and icon of the course badge: a current course is done, the rest idle (§12). */
+  protected statusBadge(status: CohortStatus): StatusView {
+    return statusView(status === 'ACTIVE' ? 'done' : 'idle');
   }
 }
 
