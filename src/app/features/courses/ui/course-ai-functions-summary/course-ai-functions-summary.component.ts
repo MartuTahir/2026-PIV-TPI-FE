@@ -10,14 +10,14 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  COURSE_FUNCTIONS,
   CourseAssignment,
   CourseDeployment,
+  FUNCTIONS,
   PersonalKeyActivation,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 
 /**
- * "Lo que usan tus alumnos": which AI each student function of the course runs with, read only.
+ * "Modelos del curso": which model each AI function of the course runs with, read only.
  * Since 2026-10-21 only an ADMIN changes them; a teacher's personal key may only answer the tutor.
  */
 @Component({
@@ -40,8 +40,8 @@ export class CourseAiFunctionsSummaryComponent {
 
   readonly items = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    // The practical generator is a teacher's tool, not something the students run on.
-    return COURSE_FUNCTIONS.filter(fn => fn.key !== 'AUTHORING').map(fn => ({
+    // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
+    return FUNCTIONS.filter(fn => fn.key !== 'EMBEDDING').map(fn => ({
       label: this.i18n.t(`admin.llm.functions.${fn.key}.name`),
       value: this.valueOf(fn.key),
     }));

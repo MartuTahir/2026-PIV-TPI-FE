@@ -13,6 +13,10 @@
   margin: 0;
 }
 
+.keys-link {
+  justify-self: start;
+}
+
 .intro {
   max-width: 62ch;
   margin: 0;

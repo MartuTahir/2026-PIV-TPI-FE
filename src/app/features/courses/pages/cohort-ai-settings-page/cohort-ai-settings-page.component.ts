@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericDisclosure, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericDisclosure, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
@@ -27,11 +27,13 @@ import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys
   selector: 'app-cohort-ai-settings-page',
   imports: [
     CourseAiFunctionsSummaryComponent,
+    GenericButtonStyle,
     GenericDisclosure,
     GenericSkeleton,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
     PersonalKeysPanelComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',

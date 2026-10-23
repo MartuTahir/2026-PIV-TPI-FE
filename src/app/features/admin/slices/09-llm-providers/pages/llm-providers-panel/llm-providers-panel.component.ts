@@ -115,6 +115,9 @@ const PANEL_COPY: Readonly<
   },
 };
 
+/** Key of llm-service's test protocol, which answers canned replies. */
+const FAKE_PROTOCOL = 'fake';
+
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
@@ -181,6 +184,10 @@ export class LlmProvidersPanelComponent {
   );
   readonly keyCount = computed(
     () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
+  );
+  /** llm-service's test protocol ("Fake (modo de prueba)") is not offered as a real provider. */
+  readonly addableProtocols = computed(() =>
+    this.protocols.value().filter(protocol => protocol.key !== FAKE_PROTOCOL),
   );
   /** Built-in protocols already present cannot be added again. */
   readonly present = computed(() =>

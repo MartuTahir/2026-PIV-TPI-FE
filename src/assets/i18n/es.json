@@ -12298,8 +12298,8 @@
         "loadError": "No se pudo cargar tu key en este curso."
       },
       "functions": {
-        "title": "Lo que usan tus alumnos",
-        "lede": "Las funciones de los alumnos usan la IA de la plataforma. Las cambia solo la administración.",
+        "title": "Modelos del curso",
+        "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
         "platform": "Plataforma",
         "course": "Elegido para este curso",
         "pending": "Espera la calibración del curso",

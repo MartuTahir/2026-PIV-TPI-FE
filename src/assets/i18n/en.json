@@ -12298,8 +12298,8 @@
         "loadError": "Your key in this course could not be loaded."
       },
       "functions": {
-        "title": "What your students use",
-        "lede": "The student functions use the platform AI. Only the administration changes them.",
+        "title": "Course models",
+        "lede": "Which model each AI function uses in this course. Only the administration changes them.",
         "platform": "Platform",
         "course": "Picked for this course",
         "pending": "Waiting for the course calibration",

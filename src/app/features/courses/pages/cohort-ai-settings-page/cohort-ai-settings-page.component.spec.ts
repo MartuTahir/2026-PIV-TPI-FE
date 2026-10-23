@@ -75,7 +75,10 @@ describe('CohortAiSettingsPageComponent', () => {
     TestBed.tick();
 
     expect(host.textContent).toContain('Tu key en este curso');
-    expect(host.textContent).toContain('Lo que usan tus alumnos');
+    expect(host.textContent).toContain('Modelos del curso');
+    const keysLink = host.querySelector<HTMLAnchorElement>('a.keys-link');
+    expect(keysLink?.textContent?.trim()).toBe('Mis keys de IA');
+    expect(keysLink?.getAttribute('href')).toBe('/profile/ai-keys');
     expect(host.querySelector('app-personal-keys-panel')).not.toBeNull();
     expect(host.querySelector('app-course-ai-functions-summary')).not.toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
