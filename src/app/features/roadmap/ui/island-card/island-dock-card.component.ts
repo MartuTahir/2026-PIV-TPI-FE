@@ -30,6 +30,9 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title">{{ section().title }}</h2>
+            @if (orderLabel(); as label) {
+              <span class="island-order">{{ label }}</span>
+            }
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.complete' | t }}
@@ -125,6 +128,8 @@ export class IslandDockCardComponent {
   readonly total = input(0);
   readonly docking = input(false);
   readonly label = input('');
+  /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
+  readonly orderLabel = input<string | null>(null);
   /** Set when the unit cannot be entered yet: says which units to complete and blocks entering. */
   readonly lockedMessage = input<string | null>(null);
   /** What the student has to do to unlock it, shown under the reason (never colour-only). */

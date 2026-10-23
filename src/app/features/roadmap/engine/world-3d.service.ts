@@ -39,7 +39,7 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { fogAnchorsOf, fogNodeOf } from '../domain/world-gen/fog-spots';
+import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
@@ -3449,37 +3449,38 @@ export class World3dService {
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
     const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
-    const puffs = anchors.flatMap(anchor =>
-      Array.from({ length: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT }, (_, puff) => ({
-        anchor,
-        puff,
-      })),
-    );
-    this.ensureFogPool(Math.min(puffs.length, FOG_POOL_MAX));
+    // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
+    const clouds = anchors.flatMap(anchor => {
+      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      return fogPuffsOf({
+        x,
+        z,
+        dense: anchor.dense,
+        count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
+        seed: anchor.q + anchor.r,
+        phaseSeed: anchor.q,
+        spread: anchor.dense ? 1.5 : 0.7,
+        baseY: anchor.dense ? 0.75 : 0.45,
+        heightStep: anchor.dense ? 0.35 : 0.25,
+        scale: anchor.dense ? 2.3 : 1.3,
+        scaleStep: anchor.dense ? 0.3 : 0.2,
+      });
+    });
+    this.ensureFogPool(Math.min(clouds.length, FOG_POOL_MAX));
     this.fogWall.forEach((sprite, index) => {
-      const item = puffs[index];
-      if (!item) {
+      const cloud = clouds[index];
+      if (!cloud) {
         sprite.visible = false;
         return;
       }
-      const { anchor, puff } = item;
-      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
-      const count = anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT;
-      const angle = (puff / count) * Math.PI * 2 + anchor.q + anchor.r;
-      const spread = anchor.dense ? 1.5 : 0.7;
-      const radius = spread * (0.3 + ((puff * 7) % 5) / 8);
-      const bx = x + Math.cos(angle) * radius;
-      const bz = z + Math.sin(angle) * radius;
-      const by = anchor.dense ? 0.75 + (puff % 3) * 0.35 : 0.45 + (puff % 2) * 0.25;
-      const scale = anchor.dense ? 2.3 + (puff % 3) * 0.3 : 1.3 + (puff % 2) * 0.2;
-      sprite.userData['bx'] = bx;
-      sprite.userData['by'] = by;
-      sprite.userData['bz'] = bz;
-      sprite.userData['ph'] = puff * 0.85 + anchor.q;
-      sprite.userData['rotSpeed'] = (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1);
-      sprite.scale.set(scale, scale * 0.7, 1);
-      sprite.material.opacity = anchor.dense ? 0.62 : 0.32;
-      sprite.position.set(bx, by, bz);
+      sprite.userData['bx'] = cloud.bx;
+      sprite.userData['by'] = cloud.by;
+      sprite.userData['bz'] = cloud.bz;
+      sprite.userData['ph'] = cloud.phase;
+      sprite.userData['rotSpeed'] = cloud.rotSpeed;
+      sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+      sprite.material.opacity = cloud.opacity;
+      sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
     });
   }

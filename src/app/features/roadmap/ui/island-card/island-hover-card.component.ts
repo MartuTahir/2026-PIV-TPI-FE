@@ -28,6 +28,9 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
+            @if (orderLabel(); as label) {
+              <generic-badge tone="primary" size="sm">{{ label }}</generic-badge>
+            }
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.completeShort' | t }}
@@ -101,6 +104,8 @@ export class IslandHoverCardComponent {
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);
+  /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
+  readonly orderLabel = input<string | null>(null);
   /** Set when the unit cannot be entered yet: shown as a lock badge and the reason in words. */
   readonly lockMessage = input<string | null>(null);
 }

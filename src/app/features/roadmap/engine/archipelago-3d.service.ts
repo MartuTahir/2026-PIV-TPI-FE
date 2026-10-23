@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
+import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { TabletopBuilder } from './tabletop-props';
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
@@ -21,6 +22,8 @@ export interface ArchipelagoSection {
   visited: number;
   complete: boolean;
   locked?: boolean;
+  /** `Section.order`: the number the island shows over the route. Falls back to its place. */
+  order?: number;
 }
 
 export interface Island3dNode {
@@ -186,9 +189,24 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
+  // Route of the units: the number of each island over the path and the fog of the locked ones.
+  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
+  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  private orderBadges: THREE.Sprite[] = [];
+  private islandFogPuffs: {
+    sprite: THREE.Sprite;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+    rotSpeed: number;
+    baseScale: number;
+  }[] = [];
+
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
   private static cachedFogTex: THREE.Texture | null = null;
+  private static orderBadgeTex = new Map<number, THREE.Texture>();
 
   // Wide ocean circuits for dolphins patrolling the 4 corners of the map
   private static dolphinCurve1 = new THREE.CatmullRomCurve3(
@@ -351,6 +369,8 @@ export class Archipelago3dService {
     this.windmills = [];
     this.volcanoLights = [];
     this.fogPuffs = [];
+    this.orderBadges = [];
+    this.islandFogPuffs = [];
     this.wakeParticles = [];
     this.seagulls = [];
     this.dolphins = [];
@@ -441,6 +461,12 @@ export class Archipelago3dService {
     this.routesGroup = new THREE.Group();
     this.scene.add(this.routesGroup);
     this.setupTreasureRoutes();
+
+    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
+    // the ones whose unit is still locked.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(sections);
+    this.buildIslandFog(sections);
 
     // 9. Navigable 3D boat (ship-large.glb)
     this.setupBoat();
@@ -575,6 +601,20 @@ export class Archipelago3dService {
         this.routesGroup.remove(child);
       }
     }
+
+    // The number badges and the island fog share cached textures (one per number, one puff for the
+    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    for (const badge of this.orderBadges) {
+      badge.material.dispose();
+      this.scene?.remove(badge);
+    }
+    this.orderBadges = [];
+    for (const puff of this.islandFogPuffs) {
+      puff.sprite.material.dispose();
+      this.scene?.remove(puff.sprite);
+    }
+    this.islandFogPuffs = [];
+
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
       this.scene?.remove(this.questBeaconLight);
@@ -600,6 +640,12 @@ export class Archipelago3dService {
 
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
+
+    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
+    // the fog leaves the island the moment its unit unlocks.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(newSections);
+    this.buildIslandFog(newSections);
 
     // 6. If the boat was docked at an island that still exists, keep it there;
     // if it was removed while docked, smoothly transfer it to the first available one.
@@ -2883,6 +2929,205 @@ export class Archipelago3dService {
     }
   }
 
+  // -------------------------------------------------------------
+  // Route of the units: start and goal, the order over the path and the fog of the locked ones
+  // -------------------------------------------------------------
+
+  /**
+   * Marks where the route begins and ends: a pole with a flag and a lit lantern, green at the
+   * start and gold at the goal, plus a label so the ends never depend on the colour alone.
+   */
+  private setupRouteEnds(): void {
+    const first = this.islands[0];
+    const last = this.islands[this.islands.length - 1];
+    if (!first || !last) return;
+    this.routesGroup.add(this.buildRouteEndMarker(first, 'start', 0));
+    // A course with one unit starts and ends on the same island: the goal moves aside so both
+    // markers stay visible.
+    this.routesGroup.add(this.buildRouteEndMarker(last, 'goal', first === last ? 2.6 : 0));
+  }
+
+  private buildRouteEndMarker(
+    island: Island3dNode,
+    kind: 'start' | 'goal',
+    offsetX: number,
+  ): THREE.Group {
+    const group = new THREE.Group();
+    const color = kind === 'start' ? 0x22c55e : 0xfbbf24;
+    group.position.set(island.dockX + offsetX, 0, island.dockZ);
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3f2a16, roughness: 0.8 }),
+    );
+    pole.position.y = 1.7;
+    group.add(pole);
+
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.9, 1, 1),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 0.5,
+      }),
+    );
+    flag.position.set(0.78, 2.9, 0);
+    group.add(flag);
+
+    const lantern = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 10),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    lantern.position.y = 3.6;
+    group.add(lantern);
+
+    const label = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: Archipelago3dService.getRouteLabelTexture(
+          this.i18n.t(kind === 'start' ? 'worldsPage.routeStart' : 'worldsPage.routeGoal'),
+          kind === 'start' ? '#bbf7d0' : '#fde68a',
+        ),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    // Above the fog and the island props: the ends of the route are always readable.
+    label.renderOrder = 1001;
+    label.scale.set(4.2, 1.4, 1);
+    label.position.set(0, 4.6, 0);
+    group.add(label);
+
+    return group;
+  }
+
+  /**
+   * Number of each island over the route. `Section.order` is the position the course list edits,
+   * so the number matches the unit the student sees in the course, not the array index.
+   */
+  private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
+    sections.forEach((section, index) => {
+      const island = this.islands[index];
+      if (!island) return;
+      const order = section.order ?? index + 1;
+      const badge = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: Archipelago3dService.getOrderBadgeTexture(order),
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      );
+      // Always drawn after the fog: the number and the state of a locked unit stay readable.
+      badge.renderOrder = 1000;
+      badge.scale.set(3.4, 3.4, 1);
+      badge.position.set(island.x, 8.6, island.z);
+      this.scene.add(badge);
+      this.orderBadges.push(badge);
+    });
+  }
+
+  /**
+   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
+   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
+   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   */
+  private buildIslandFog(sections: ArchipelagoSection[]): void {
+    const texture = Archipelago3dService.getFogTexture();
+    sections.forEach((section, index) => {
+      if (!section.locked) return;
+      const island = this.islands[index];
+      if (!island) return;
+      for (const cloud of fogPuffsOf({
+        x: island.x,
+        z: island.z,
+        dense: true,
+        count: 7,
+        seed: index,
+        spread: 5.5,
+        baseY: 1.8,
+        heightStep: 0.4,
+        scale: 3.2,
+        scaleStep: 0.4,
+      })) {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texture,
+            transparent: true,
+            depthWrite: false,
+            opacity: cloud.opacity,
+            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
+          }),
+        );
+        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
+        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+        this.scene.add(sprite);
+        this.islandFogPuffs.push({
+          sprite,
+          baseX: cloud.bx,
+          baseY: cloud.by,
+          baseZ: cloud.bz,
+          phase: cloud.phase,
+          rotSpeed: cloud.rotSpeed,
+          baseScale: cloud.scale,
+        });
+      }
+    });
+  }
+
+  /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
+  private static getOrderBadgeTexture(order: number): THREE.Texture {
+    const cached = Archipelago3dService.orderBadgeTex.get(order);
+    if (cached) return cached;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.beginPath();
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 62px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(order), 64, 68);
+
+    const texture = new THREE.CanvasTexture(c);
+    Archipelago3dService.orderBadgeTex.set(order, texture);
+    return texture;
+  }
+
+  /** Label of the route's ends, on a wide canvas so the word never shrinks to unreadable. */
+  private static getRouteLabelTexture(text: string, color: string): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.86)';
+    ctx.beginPath();
+    // Older canvases have no roundRect: a plain rectangle keeps the label readable instead of
+    // breaking the whole scene.
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(8, 24, 496, 112, 40);
+    else ctx.rect(8, 24, 496, 112);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 58px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 82);
+    return new THREE.CanvasTexture(c);
+  }
+
   private spawnKrakenTentacles(islandX: number, islandZ: number): void {
     const tentacleConfigs = [
       { dx: 5.6, dz: 1.8, scale: 0.25, phase: 0.0, rotY: 0.6 },
@@ -3154,6 +3399,17 @@ export class Archipelago3dService {
         f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.8;
         f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.2;
         f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.5;
+        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
+        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
+        f.sprite.material.rotation += f.rotSpeed * animDt;
+      }
+
+      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
+      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
+      for (const f of this.islandFogPuffs) {
+        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
+        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
+        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
         const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
         f.sprite.scale.set(s * 1.35, s * 0.85, 1);
         f.sprite.material.rotation += f.rotSpeed * animDt;

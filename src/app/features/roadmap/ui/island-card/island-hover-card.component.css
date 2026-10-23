@@ -99,6 +99,7 @@
 
 .hover-tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--space-1) * 1.5);
   margin-top: calc(var(--space-1) / 2);

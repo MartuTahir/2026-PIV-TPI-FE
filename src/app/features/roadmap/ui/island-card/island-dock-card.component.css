@@ -112,6 +112,20 @@
   text-overflow: ellipsis;
 }
 
+/* Place on the route: words, not only the number the map draws over the island. */
+.island-order {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
+  font-family: var(--font-ui);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
 .island-desc {
   display: -webkit-box;
   -webkit-line-clamp: 1;

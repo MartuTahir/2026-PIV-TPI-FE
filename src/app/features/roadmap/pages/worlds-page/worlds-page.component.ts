@@ -29,6 +29,11 @@ import {
   unitLockReasonKey,
 } from '../../domain/unlock-rules';
 import { unitOverviewsOf } from '../../domain/unit-overview';
+import {
+  unitRouteStopsOf,
+  unitRouteStateKey,
+  type UnitRouteStop,
+} from '../../domain/world-gen/unit-route';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
@@ -175,12 +180,56 @@ function supportsWebgl(): boolean {
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
+                  [orderLabel]="routeOrderLabel(hu.id)"
                   [lockMessage]="lockMessage(hu.id)"
                 />
               }
             </div>
           } @else {
-            <generic-empty-state [title]="'worldsPage.no3d' | t" />
+            <!-- Without WebGL the route is drawn in DOM: the same islands, in the same order, over
+                 one line, so the student still reads the path instead of a list. -->
+            <div class="worlds-route-fallback">
+              <p class="worlds-route-hint">{{ 'worldsPage.routeHint' | t }}</p>
+              <div class="worlds-route-scroll">
+                <div
+                  class="worlds-route"
+                  role="group"
+                  [attr.aria-label]="'worldsPage.routeAria' | t"
+                >
+                  @for (stop of routeStops(); track stop.id) {
+                    <button
+                      type="button"
+                      genericButton
+                      variant="quiet"
+                      class="route-stop"
+                      [class.route-stop-locked]="stop.state === 'locked'"
+                      [class.route-stop-complete]="stop.state === 'complete'"
+                      [attr.aria-current]="chosenId() === stop.id ? 'true' : null"
+                      [attr.aria-label]="routeStopLabel(stop)"
+                      (click)="choose(stop.id, true)"
+                    >
+                      <span class="route-marker" aria-hidden="true">
+                        @if (stop.isStart) {
+                          <generic-icon class="route-end-icon" name="map" [size]="18" />
+                        } @else if (stop.isGoal) {
+                          <generic-icon class="route-end-icon" name="trophy" [size]="18" />
+                        }
+                        <span class="route-order">{{ stop.order }}</span>
+                      </span>
+                      <span class="route-name">{{ stop.name }}</span>
+                      <span class="route-state">{{ routeStateLabel(stop) }}</span>
+                      @if (stop.isStart || stop.isGoal) {
+                        <span class="route-end">
+                          {{
+                            (stop.isStart ? 'worldsPage.routeStart' : 'worldsPage.routeGoal') | t
+                          }}
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
           }
         </main>
 
@@ -194,6 +243,7 @@ function supportsWebgl(): boolean {
             [total]="attachmentsOf(u.id)"
             [docking]="docking()"
             [label]="enterLabel(u.id)"
+            [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
             [nextStep]="nextStep(u.id)"
             (enter)="enter()"
@@ -355,6 +405,9 @@ export class WorldsPageComponent implements OnDestroy {
     // islands show actually changed, not on every progress refetch.
     effect(() => {
       this.store.completedNodeIds();
+      // Unlocking also comes from XP, not only from completed nodes: the fog of a unit leaves the
+      // island as soon as the progress says it is open.
+      this.store.progress();
       this.i18n.lang();
       // Switching groups brings another roadmap: when it lands after the progress, the islands of
       // the previous group must not stay on screen (T-33.1).
@@ -550,6 +603,38 @@ export class WorldsPageComponent implements OnDestroy {
     return this.i18n.t(unit.nextStep.key, unit.nextStep.params);
   }
 
+  /**
+   * Stops of the route the map draws, in the order the course list edits, with the first unit as
+   * the start and the last one as the goal. It feeds both the 3D path and the DOM one.
+   */
+  protected readonly routeStops = computed(() => unitRouteStopsOf(this.unitOrder()));
+
+  /** "Unit 3 of 5": the place on the route, read in words and never by colour or fog alone. */
+  protected routeOrderLabel(sectionId: string): string | null {
+    this.i18n.lang();
+    const stop = this.routeStops().find(candidate => candidate.id === sectionId);
+    if (!stop) return null;
+    return this.i18n.t('worldsPage.routePosition', {
+      position: stop.order,
+      total: this.routeStops().length,
+    });
+  }
+
+  /** State of a stop in words, for the DOM route (the map's fog is not a label). */
+  protected routeStateLabel(stop: UnitRouteStop): string {
+    this.i18n.lang();
+    return this.i18n.t(unitRouteStateKey(stop.state));
+  }
+
+  /** Accessible name of a DOM route stop: its number, its name, its state and whether it starts. */
+  protected routeStopLabel(stop: UnitRouteStop): string {
+    this.i18n.lang();
+    const parts = [this.routeOrderLabel(stop.id) ?? '', stop.name, this.routeStateLabel(stop)];
+    if (stop.isStart) parts.push(this.i18n.t('worldsPage.routeStart'));
+    if (stop.isGoal) parts.push(this.i18n.t('worldsPage.routeGoal'));
+    return parts.filter(Boolean).join('. ');
+  }
+
   protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -600,15 +685,20 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
   private sections3d(): ArchipelagoSection[] {
-    return (this.course()?.sections ?? []).map(u => ({
-      id: u.id,
-      title: u.title,
-      biome: u.biome,
-      attachments: this.attachmentsOf(u.id),
-      visited: this.visitedOf(u.id),
-      complete: this.complete(u.id),
-      locked: this.isLocked(u.id),
-    }));
+    // The engine draws them in array order and numbers them with `order`, so the path follows the
+    // order the course list edits, not the order the backend happened to send them in.
+    return [...(this.course()?.sections ?? [])]
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((u, index) => ({
+        id: u.id,
+        title: u.title,
+        biome: u.biome,
+        attachments: this.attachmentsOf(u.id),
+        visited: this.visitedOf(u.id),
+        complete: this.complete(u.id),
+        locked: this.isLocked(u.id),
+        order: u.order ?? index + 1,
+      }));
   }
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
