@@ -161,6 +161,8 @@ export interface NpcChallengeContext {
   challengeTitle: string;
   challenge: NpcChallengeKind;
   passed: boolean;
+  /** False for the local practice towers that do not reference a real challenge. */
+  hasRealChallenge: boolean;
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
@@ -169,7 +171,7 @@ export interface NpcChallengeContext {
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
-export type NpcAction = 'next' | 'go' | 'bye' | `annex:${string}`;
+export type NpcAction = 'next' | 'go' | 'bye' | 'attempts' | `annex:${string}`;
 
 export interface NpcLine {
   text: string;
@@ -260,7 +262,15 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
   }
   if (ctx.challenge === 'practical') {
     return ctx.passed
-      ? { text: t(i18n, 'towerPassed', { title }), options: [bye(i18n)] }
+      ? {
+          text: t(i18n, 'towerPassed', { title }),
+          options: [
+            ...(ctx.hasRealChallenge
+              ? [{ id: 'attempts' as const, label: t(i18n, 'viewFeedback') }]
+              : []),
+            bye(i18n),
+          ],
+        }
       : {
           text: t(i18n, 'towerOpen', { title }),
           options: [{ id: 'bye', label: t(i18n, 'toTower') }],

@@ -21,6 +21,7 @@ import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -75,6 +76,55 @@ async function settle(): Promise<void> {
 /** Root element of a rendered page. */
 function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
+}
+
+async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
+  const mockWorld3d = {
+    init: vi.fn().mockResolvedValue(undefined),
+    setView: vi.fn(),
+    applyTheme: vi.fn(),
+    setEffectsEnabled: vi.fn(),
+    refreshVisibility: vi.fn(),
+    destroy: vi.fn(),
+    dispose: vi.fn(),
+  };
+  await TestBed.configureTestingModule({
+    imports: [HexWorldPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+      { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: signal({ id: 'student-1', role: 'student' }),
+          roles: computed(() => 'student'),
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            queryParamMap: { get: (): string | null => null },
+            paramMap: {
+              get: (key: string): string | null =>
+                key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+            },
+          },
+        },
+      },
+    ],
+  })
+    .overrideComponent(HexWorldPageComponent, {
+      set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+    })
+    .compileComponents();
+  const fixture = TestBed.createComponent(HexWorldPageComponent);
+  fixture.detectChanges();
+  await settle();
+  fixture.detectChanges();
+  return fixture;
 }
 
 describe('PlayComponent', () => {
@@ -3129,6 +3179,93 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
+    });
+
+    it('navigates to all attempts without opening a challenge attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const openSpy = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      comp.viewAttempts({ moduleId: 'tower-1' } as ModulePlaced);
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/attempts']);
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+
+    it('shows three available findings and a no-historical-reference result', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+        summary: {
+          feedbackState: 'AVAILABLE',
+          summaryItems: [1, 2, 3, 4].map(n => ({
+            severity: 'warning',
+            message: `Hallazgo ${n}`,
+            code: null,
+            file: null,
+            line: null,
+          })),
+        },
+      });
+      fixture.detectChanges();
+      const ready = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(ready).toContain('Hallazgo 1');
+      expect(ready).toContain('Hallazgo 3');
+      expect(ready).not.toContain('Hallazgo 4');
+
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'NO_HISTORICAL_REFERENCE',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        },
+      });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Resultado no disponible',
+      );
+    });
+
+    it('keeps a failed feedback read in an error state without opening an attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+      const openSpy = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      await comp.viewFeedback({ moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced);
+      fixture.detectChanges();
+
+      expect(comp.feedback()?.status).toBe('error');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se pudo cargar el feedback.',
+      );
+      expect(openSpy).not.toHaveBeenCalled();
     });
   });
 });

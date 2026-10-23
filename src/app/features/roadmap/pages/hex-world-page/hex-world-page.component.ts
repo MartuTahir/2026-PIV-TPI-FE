@@ -75,6 +75,11 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import {
+  NodeFeedbackService,
+  type AttemptFeedbackSummary,
+  type NodeCountedAttempt,
+} from '../../data-access/challenge-attempt/node-feedback.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -212,6 +217,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  private readonly nodeFeedback = inject(NodeFeedbackService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
   /** The tower button waits, except to come back to the attempt this very tower is creating. */
@@ -279,6 +285,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       challengeTitle: tower?.title ?? '',
       challenge: tower?.challenge ?? 'practical',
       passed: this.towerPassed(npc.moduleId),
+      hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
       annexes: this.annexesOf(npc.moduleId),
       unit: {
         annexesRead: this.visitedIds().length,
@@ -675,6 +682,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
+  readonly feedback = signal<{
+    tower: ModulePlaced;
+    status: 'loading' | 'ready' | 'error';
+    counted?: NodeCountedAttempt;
+    summary?: AttemptFeedbackSummary;
+  } | null>(null);
+  private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
+  private readonly countedAttemptReads = new Set<string>();
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
   // What this browser marked (VisitService). Kept so the island still plays offline, but the
@@ -687,9 +702,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
-  readonly passedIds = computed(() =>
-    this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
-  );
+  readonly passedIds = computed(() => {
+    const completed = new Set(this.store.completedNodeIds());
+    return [...new Set([...this.localPassed(), ...completed])].filter(id => {
+      if (!this.layoutIds().towers.has(id)) return false;
+      const activity = this.activityOf(id);
+      return !activity?.challengeId || completed.has(id);
+    });
+  });
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
@@ -949,6 +969,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           onNearAttachment: attachment => this.near.set(attachment),
           onNearTower: tower => {
             this.nearTower.set(tower);
+            if (tower) this.prefetchCountedAttempt(tower);
             // Space: a locked tower points out right away who has its annexes
             if (this.towerHint()) this.showHolder();
           },
@@ -1178,7 +1199,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Real Activity (type, challengeId) behind a tower's moduleId — towers keep the node id (see worldSectionOf). */
-  private activityOf(nodeId: string): Activity | undefined {
+  activityOf(nodeId: string): Activity | undefined {
     for (const section of this.store.roadmap()?.sections ?? []) {
       const found = section.activities.find(activity => activity.id === nodeId);
       if (found) return found;
@@ -1489,6 +1510,73 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
   }
 
+  /** Reads a completed practical result without ever creating or opening an attempt. */
+  async viewFeedback(tower: ModulePlaced): Promise<void> {
+    const activity = this.activityOf(tower.moduleId);
+    if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
+    this.audio.playClick();
+    this.feedback.set({ tower, status: 'loading' });
+    try {
+      const counted = await firstValueFrom(
+        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+      );
+      if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
+        this.feedback.set({ tower, status: 'ready', counted });
+        return;
+      }
+      this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
+      const summary = await firstValueFrom(this.nodeFeedback.summary(counted.countedAttemptId));
+      this.feedback.set({ tower, status: 'ready', counted, summary });
+    } catch {
+      this.feedback.set({ tower, status: 'error' });
+    }
+  }
+
+  closeFeedback(): void {
+    this.feedback.set(null);
+  }
+
+  viewAttempts(_tower: ModulePlaced): void {
+    this.audio.playClick();
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/attempts']);
+  }
+
+  attemptsLeft(tower: ModulePlaced): number | null {
+    return this.countedAttempts().get(tower.moduleId)?.attemptsLeft ?? null;
+  }
+
+  private prefetchCountedAttempt(tower: ModulePlaced): void {
+    const activity = this.activityOf(tower.moduleId);
+    if (
+      !this.isStudentSession() ||
+      !this.towerPassed(tower.moduleId) ||
+      activity?.type !== 'practical-challenge' ||
+      !activity.challengeId ||
+      this.countedAttempts().has(tower.moduleId) ||
+      this.countedAttemptReads.has(tower.moduleId)
+    )
+      return;
+    this.countedAttemptReads.add(tower.moduleId);
+    void firstValueFrom(
+      this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
+    )
+      .then(attempt =>
+        this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
+      )
+      .catch(() => undefined);
+  }
+
+  openReview(): void {
+    const fb = this.feedback();
+    const attemptId = fb?.counted?.countedAttemptId;
+    if (!fb || !attemptId) return;
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/attempts', attemptId, 'review']);
+  }
+
   answer(n: number): void {
     const q = this.question();
     const t = this.challenge();
@@ -1563,6 +1651,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         () => this.departTo(talk.npc),
         HexWorldPageComponent.DEPARTURE_MS,
       );
+    } else if (id === 'attempts') {
+      const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
+      this.closeTalk();
+      if (tower) void this.viewFeedback(tower);
     } else {
       this.closeTalk();
     }

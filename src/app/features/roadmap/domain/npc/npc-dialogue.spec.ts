@@ -31,6 +31,7 @@ const ctx = (over: Partial<NpcChallengeContext> = {}): NpcChallengeContext => ({
   challengeTitle: 'Variables',
   challenge: 'theoretical',
   passed: false,
+  hasRealChallenge: false,
   annexes: [],
   unit: { annexesRead: 1, annexesTotal: 4, challengesPassed: 0, challengesTotal: 2 },
   ...over,
@@ -134,6 +135,20 @@ describe('challengeTalk', () => {
     const line = departureLine(i18n, ctx());
     expect(line.text).toContain('«Variables»');
     expect(line.options).toEqual([]);
+  });
+
+  it('offers feedback for a passed real practical challenge, but not a local tower', () => {
+    const practical = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', passed: true, hasRealChallenge: true }),
+    );
+    expect(practical.at(-1)?.options.map(option => option.id)).toContain('attempts');
+
+    const localTower = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', passed: true, hasRealChallenge: false }),
+    );
+    expect(localTower.at(-1)?.options.map(option => option.id)).not.toContain('attempts');
   });
 });
 
