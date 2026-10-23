@@ -4,7 +4,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+} from '../../../../core/interceptors/auth.interceptor';
 
 import {
   PracticalAuthoringDecision,
@@ -219,6 +222,9 @@ export class PracticalAuthoringService {
     return this.write<PracticalAuthoringProposal>(
       practicalAuthoringDecisionEndpoint(input.challengeId, input.proposalId),
       body,
+      {
+        context: new HttpContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+      },
     );
   }
 

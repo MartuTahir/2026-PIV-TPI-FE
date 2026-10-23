@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
+import { SKIP_SERVICE_UNAVAILABLE_RETRY } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -197,6 +198,38 @@ describe('PracticalAuthoringService', () => {
 
     const error = await pending.catch((failure: unknown) => failure);
     expect((error as PracticalAuthoringError).retryAfter).toBe('7');
+  });
+
+  it('opts the decision out of the automatic 503 retry and leaves creation retryable', async () => {
+    const decisionPending = firstValueFrom(
+      service.decideProposal({
+        challengeId: 'challenge-1',
+        proposalId: 'proposal-1',
+        decision: 'REJECT',
+        acceptedPaths: [],
+      }),
+    );
+    const decision = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision',
+    );
+    expect(decision.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+    decision.flush(proposalWire({ status: 'REJECTED', operations: [] }));
+    await decisionPending;
+
+    const createPending = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá una validación.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-1',
+      }),
+    );
+    const create = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect(create.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(false);
+    create.flush(operationWire());
+    await createPending;
   });
 
   it('decides an ACCEPT with the explicit path subset and keeps path/content bytes intact', async () => {

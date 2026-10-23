@@ -13,6 +13,7 @@ import {
   CONNECTION_NOTICE_WINDOW_MS,
   SILENT_AUTH_CHECK,
   SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
   authInterceptor,
 } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
@@ -898,6 +899,40 @@ describe('authInterceptor', () => {
         queryParams: { reason: 'not-authenticated' },
       });
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('does not resend a request that opts out of the automatic retry', async () => {
+      vi.useFakeTimers();
+      try {
+        const url =
+          '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+        const context = new HttpContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+        let errorResponse: unknown;
+
+        httpClient.post(url, { decision: 'ACCEPT' }, { context }).subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne(url).flush(
+          {
+            type: 'https://api.example.com/errors/service-unavailable',
+            status: 503,
+            title: 'Service Unavailable',
+          },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+        );
+
+        await vi.advanceTimersByTimeAsync(31_000);
+
+        httpTestingController.expectNone(url);
+        expect(errorResponse).toBeInstanceOf(ApiError);
+        expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('routes failed 503 retry returning pending-account through handleHttpError', async () => {

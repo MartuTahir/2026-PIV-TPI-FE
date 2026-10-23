@@ -211,6 +211,14 @@ function readProblemBody(body: unknown): unknown {
 }
 
 /**
+ * Opts one request out of the automatic `service-unavailable` retry. The retry
+ * re-sends the same request after `Retry-After`, which is safe for reads and
+ * idempotent writes but not for a non-idempotent decision: a lost response is an
+ * uncertain state the caller must present, never a silent second POST.
+ */
+export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
+/**
  * Branches on the ProblemDetails slug (its `type`, or its `code` when the body has no usable
  * `type`; see `problemSlug`), never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
@@ -318,6 +326,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'service-unavailable': {
+        if (currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)) {
+          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
+            toast.error(apiError.message);
+          }
+          return throwError(() => apiError);
+        }
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);
