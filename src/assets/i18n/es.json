@@ -2808,7 +2808,6 @@
       "dashboard": "Inicio",
       "courses": "Cursos",
       "challenges": "Desafíos",
-      "aiTutor": "Tutor IA",
       "accounting": "Inventario",
       "marketplace": "Mercado",
       "roadmap": "Roadmap",
@@ -20465,13 +20464,6 @@
       "retry": "Reintentar",
       "save": "No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.",
       "forbidden": "Solo el profesor creador del desafío puede editar esta rúbrica."
-    }
-  },
-  "aiTutor": {
-    "chatPage": {
-      "title": "Chat con el Tutor IA",
-      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.",
-      "challengeContext": "Estás consultando al tutor sobre un desafío puntual."
     }
   }
 }

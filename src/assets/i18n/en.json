@@ -2808,7 +2808,6 @@
       "dashboard": "Dashboard",
       "courses": "Courses",
       "challenges": "Challenges",
-      "aiTutor": "AI Tutor",
       "accounting": "Inventory",
       "marketplace": "Marketplace",
       "roadmap": "Roadmap",
@@ -20465,13 +20464,6 @@
       "retry": "Retry",
       "save": "The LLM rubric could not be saved. Check the data and try again.",
       "forbidden": "Only the professor who created the challenge can edit this rubric."
-    }
-  },
-  "aiTutor": {
-    "chatPage": {
-      "title": "Chat with the AI Tutor",
-      "sampleData": "Sample data. Replace it once the real API contract exists.",
-      "challengeContext": "You are asking the tutor about one specific challenge."
     }
   }
 }
